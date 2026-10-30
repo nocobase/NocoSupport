@@ -1,0 +1,858 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Outlet, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import MyTicketsPage from '../../client/pages/support/my-tickets.js';
+import TicketPage from '../../client/pages/support/tickets/detail/index.js';
+import EditTicketPage from '../../client/pages/support/tickets/edit.js';
+import TicketsPage from '../../client/pages/support/tickets/index.js';
+import TicketListPage from '../../client/pages/support/tickets/list.js';
+import NewTicketPage from '../../client/pages/support/tickets/new.js';
+import {
+  agent,
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+// The tickets pages against the server contract (server/routes/support/ticket-schemas.ts), as client/routes.ts
+// declares them: the views as tabs, the create dialog and the ticket page over a view, and the edit dialog over the
+// ticket page.
+
+const substatus = (
+  id: string,
+  key: string,
+  status: 'pending' | 'paused' | 'done',
+  isDefault = false,
+) => ({
+  id,
+  key,
+  name: null,
+  status,
+  needsPausedUntil: key === 'scheduled',
+  isDefault,
+});
+const options = {
+  tags: [{ id: 'tag-1', name: 'Outage', color: 'red', description: null }],
+  substatuses: {
+    pending: [
+      substatus('s-new', 'new', 'pending', true),
+      substatus('s-progress', 'inProgress', 'pending'),
+    ],
+    paused: [
+      substatus('s-wait', 'waitingCustomer', 'paused', true),
+      substatus('s-sched', 'scheduled', 'paused'),
+    ],
+    done: [substatus('s-resolved', 'resolved', 'done', true)],
+  },
+};
+const timer = (state: string) => ({
+  state,
+  target: 60,
+  dueAt: '2026-10-29T10:00:00.000Z',
+  at: null,
+  remainingMinutes: 45,
+});
+const summary = {
+  id: 't-1',
+  number: 1024,
+  title: 'Console shows a blank page',
+  status: 'pending',
+  substatus: substatus('s-new', 'new', 'pending'),
+  priority: 'urgent',
+  source: 'manual',
+  company: { id: 'c-1', name: 'Acme Robotics' },
+  contact: { id: 'p-1', name: 'Li Lei' },
+  serviceId: 'svc-1',
+  ownerId: agent.id,
+  owner: agent,
+  participantIds: [],
+  tags: [{ id: 'tag-1', name: 'Outage', color: 'red' }],
+  sla: { status: 'warning', dueAt: '2099-01-01T00:00:00.000Z' },
+  createdAt: '2026-10-29T08:00:00.000Z',
+  updatedAt: '2026-10-29T09:00:00.000Z',
+};
+const pause = {
+  name: 'pause',
+  title: 'Pause',
+  to: ['paused'],
+  allowed: true,
+  blockers: [],
+};
+const complete = {
+  name: 'complete',
+  title: 'Complete',
+  to: ['done'],
+  allowed: true,
+  blockers: [],
+};
+const detail = {
+  ...summary,
+  description: 'The console is **blank** after signing in.',
+  company: { id: 'c-1', name: 'Acme Robotics', status: 'active' },
+  contact: {
+    id: 'p-1',
+    name: 'Li Lei',
+    email: 'li@acme.test',
+    phone: null,
+    employed: true,
+  },
+  service: {
+    id: 'svc-1',
+    name: 'Standard support',
+    isDefault: false,
+    companyServiceId: 'cs-1',
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    termStatus: 'active',
+  },
+  serviceNeedsChoice: false,
+  participants: [],
+  createdBy: agent,
+  pausedUntil: null,
+  completedAt: null,
+  reopenUntil: null,
+  statusChangedAt: '2026-10-29T08:00:00.000Z',
+  sla: {
+    status: 'warning',
+    dueAt: '2026-10-29T10:00:00.000Z',
+    hours: {
+      mode: 'always',
+      workDays: null,
+      dayStart: null,
+      dayEnd: null,
+      timezone: null,
+    },
+    warnPercent: 20,
+    pausedMinutes: 0,
+    timers: {
+      firstResponse: timer('warning'),
+      nextResponse: {
+        ...timer('none'),
+        target: null,
+        dueAt: null,
+        remainingMinutes: null,
+      },
+      resolution: timer('ok'),
+    },
+  },
+  version: 3,
+  available: [
+    pause,
+    complete,
+    {
+      name: 'changePendingSubstatus',
+      title: 'Change sub-status',
+      to: ['pending'],
+      allowed: true,
+      blockers: [],
+    },
+  ],
+  can: { handle: true, assign: false },
+};
+const entries = {
+  data: [
+    {
+      id: 'e-1',
+      ticketId: 't-1',
+      at: '2026-10-29T08:00:00.000Z',
+      type: 'activity',
+      actorType: 'person',
+      actorId: agent.id,
+      actor: agent,
+      content: null,
+      action: 'statusChanged',
+      changes: [
+        { field: 'status', from: 'paused', to: 'pending' },
+        { field: 'substatusId', from: 's-wait', to: 's-new' },
+      ],
+      customerVisible: false,
+    },
+  ],
+  meta: {
+    hasMore: false,
+    cursor: null,
+    refs: {
+      users: { [agent.id]: { name: agent.name } },
+      tags: {},
+      substatuses: {
+        's-wait': { key: 'waitingCustomer', name: null, status: 'paused' },
+        's-new': { key: 'new', name: null, status: 'pending' },
+      },
+      services: {},
+    },
+  },
+};
+const handler: Grants = {
+  'page:support.tickets': ['access'],
+  'composite:support.tickets': ['view', 'create', 'handle'],
+};
+
+let listAnswer: (call: ApiCall) => unknown;
+let detailAnswer: () => unknown;
+let entriesAnswer: () => unknown;
+let postEntry: (call: ApiCall) => unknown;
+let createTicket: (call: ApiCall) => unknown;
+let patchTicket: (call: ApiCall) => unknown;
+const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'GET' && call.path === 'tickets') return listAnswer(call);
+  if (call.method === 'POST' && call.path === 'tickets')
+    return createTicket(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1')
+    return detailAnswer();
+  if (call.method === 'PATCH' && call.path === 'tickets/t-1')
+    return patchTicket(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1/entries')
+    return entriesAnswer();
+  if (call.method === 'POST' && call.path === 'tickets/t-1/entries')
+    return postEntry(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1/serviceOptions')
+    return { data: [] };
+  if (call.method === 'GET' && call.path === 'ticketOptions')
+    return { data: options };
+  if (call.method === 'GET' && call.path === 'ticketOptions/services')
+    return { data: [] };
+  if (call.method === 'GET' && call.path === 'ticketOptions/companies')
+    return { data: [{ id: 'c-1', name: 'Acme Robotics', status: 'active' }] };
+  if (call.method === 'GET' && call.path === 'ticketOptions/contacts')
+    return { data: [{ id: 'p-1', name: 'Li Lei', email: null, phone: null }] };
+  if (call.method === 'GET' && call.path === 'supportAssignees')
+    return { data: [agent] };
+  if (call.method === 'GET' && call.path === 'lifecycles/tickets/t-1')
+    return {
+      data: {
+        record: {},
+        state: 'pending',
+        version: 3,
+        available: [],
+        history: { transitions: [], effectRuns: [] },
+      },
+    };
+  if (call.method === 'GET' && call.path === 'lifecycles/tickets/lifecycle')
+    return apiError(404, 'NOT_HANDLED');
+  return apiError(404, 'NOT_HANDLED');
+});
+
+function page(rows: unknown[], total = rows.length) {
+  return { data: rows, meta: { page: 1, pageSize: 20, total } };
+}
+
+function Pages() {
+  const ticket = (
+    <Route path=':ticketId' element={<TicketPage />}>
+      <Route path='edit' element={<EditTicketPage />} />
+    </Route>
+  );
+  return (
+    <Routes>
+      <Route path='/tickets' element={<TicketsPage />}>
+        <Route path=':view' element={<TicketListPage />}>
+          <Route path='new' element={<NewTicketPage />} />
+          {ticket}
+        </Route>
+      </Route>
+      <Route path='/my-tickets' element={<MyTicketsPage />}>
+        {ticket}
+      </Route>
+      <Route
+        path='/other'
+        element={<Outlet context={{ reload: () => undefined }} />}
+      />
+    </Routes>
+  );
+}
+
+/** The `Idempotency-Key` of every write, in order, by path. */
+let keys: { readonly path: string; readonly key: string | null }[] = [];
+function render(route: string, grants: Grants = handler) {
+  return renderSupport(<Pages />, {
+    route,
+    grants,
+    api,
+    onRequest: ({ url, method, headers }) => {
+      if (method !== 'GET')
+        keys.push({
+          path: url.replace(/^.*\/api\//u, ''),
+          key: headers.get('Idempotency-Key'),
+        });
+    },
+  });
+}
+
+beforeEach(() => {
+  api.mockClear();
+  keys = [];
+  listAnswer = () => page([summary]);
+  detailAnswer = () => ({ data: detail });
+  entriesAnswer = () => entries;
+  postEntry = () => apiError(500);
+  createTicket = () => apiError(500);
+  patchTicket = () => apiError(500);
+});
+
+describe('tickets list', () => {
+  it('opens on All, keeping the query, and lists the tickets with their header action', async () => {
+    await render('/tickets?priority=urgent');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/all?priority=urgent',
+      ),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'NS-1024' }),
+    ).toHaveAttribute('href', '/tickets/all/t-1?priority=urgent');
+    expect(
+      screen.getByRole('button', { name: enUS.tickets.create.action }),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tickets',
+        query: expect.objectContaining({
+          view: 'all',
+          priority: 'urgent',
+          sort: 'updatedAt',
+          order: 'desc',
+        }),
+      }),
+    );
+  });
+
+  it('drops the page and the owner filter when moving to Mine', async () => {
+    await render('/tickets/all?page=2&ownerId=agent-9&priority=high');
+
+    const views = await screen.findByRole('navigation', {
+      name: enUS.tickets.views.label,
+    });
+    expect(
+      within(views).getByRole('link', { name: enUS.tickets.views.mine }),
+    ).toHaveAttribute('href', '/tickets/mine?priority=high');
+    expect(
+      within(views).getByRole('link', { name: enUS.tickets.views.warning }),
+    ).toHaveAttribute('href', '/tickets/warning?ownerId=agent-9&priority=high');
+  });
+
+  it('puts New ticket only in the empty state while All is empty', async () => {
+    listAnswer = () => page([]);
+    await render('/tickets/all');
+
+    expect(
+      await screen.findByText(enUS.tickets.empty.title),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.tickets.create.action }),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the header action on an empty view other than All', async () => {
+    listAnswer = () => page([]);
+    await render('/tickets/unassigned');
+
+    expect(
+      await screen.findByText(enUS.tickets.empty.unassigned.title),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS.tickets.empty.unassigned.description),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.tickets.create.action }),
+    ).toHaveLength(1);
+    // The owner filter would contradict the view, so it is not offered.
+    expect(
+      screen.queryByRole('combobox', { name: enUS.tickets.filters.owner }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no New ticket without create', async () => {
+    await render('/tickets/all', {
+      'page:support.tickets': ['access'],
+      'composite:support.tickets': ['view'],
+    });
+
+    expect(
+      await screen.findByRole('link', { name: 'NS-1024' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.tickets.create.action }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('new ticket', () => {
+  it('validates on submit and keeps the contact closed until a company is chosen', async () => {
+    await render('/tickets/all/new');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.create.title,
+    });
+    expect(
+      within(dialog).getByRole('combobox', {
+        name: enUS.tickets.fields.contact,
+      }),
+    ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.tickets.form.companyRequired),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.tickets.form.titleRequired),
+    ).toBeInTheDocument();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: 'tickets' }),
+    );
+  });
+});
+
+describe('ticket page', () => {
+  it("says a reply reaches the customer and their colleagues on a ticket the company's portal shows, and marks customer messages", async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        source: 'portal',
+        portalVisible: true,
+        portalAudience: 'company',
+      },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-9',
+          ticketId: 't-1',
+          at: '2026-10-29T09:30:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: 'p-1',
+          actor: { id: 'p-1', name: 'Li Lei' },
+          content: 'Still broken.',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByText(enUS.tickets.composer.hint.replyPortalCompany),
+    ).toBeInTheDocument();
+    const message = (await screen.findByText('Still broken.')).closest(
+      'article',
+    )!;
+    expect(
+      within(message).getByText(enUS.tickets.timeline.customerBadge),
+    ).toBeInTheDocument();
+    expect(
+      within(message).getByText(`· ${enUS.tickets.timeline.customerSent}`),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the original-channel wording on a ticket the portal does not show', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, portalVisible: false, portalAudience: null },
+    });
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByText(enUS.tickets.composer.hint.replyManual),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the ticket, its translated history and its status actions', async () => {
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByRole('heading', { name: summary.title }),
+    ).toBeInTheDocument();
+    // The activity reads in words: who moved it from where to where.
+    expect(
+      await screen.findByText(
+        /Agent One changed the status from Paused · Waiting on customer to Open · New/u,
+      ),
+    ).toBeInTheDocument();
+    // The description comes first, labelled as such.
+    expect(
+      screen.getAllByText(enUS.tickets.timeline.description).length,
+    ).toBeGreaterThan(0);
+    // The state changes the ticket offers now.
+    expect(
+      screen.getByRole('button', { name: enUS.tickets.transitions.pause }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: enUS.tickets.transitions.complete }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: enUS.tickets.transitions.reopen }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('disables Reopen past the reopen period and says why', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        status: 'done',
+        substatus: substatus('s-resolved', 'resolved', 'done'),
+        reopenUntil: null,
+        available: [
+          {
+            name: 'reopen',
+            title: 'Reopen',
+            to: ['pending'],
+            allowed: false,
+            blockers: [
+              {
+                source: 'guard',
+                kind: 'precondition',
+                code: 'REOPEN_WINDOW_PASSED',
+                message: 'x',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    await render('/tickets/all/t-1');
+
+    const reopen = await screen.findByRole('button', {
+      name: enUS.tickets.transitions.reopen,
+    });
+    expect(reopen).toBeDisabled();
+    await userEvent.hover(reopen.parentElement!);
+    expect(
+      await screen.findByText(
+        enUS.tickets.lifecycle.blockers.REOPEN_WINDOW_PASSED,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('replies and waits for the customer in one request', async () => {
+    postEntry = vi.fn((call: ApiCall) => ({
+      data: {
+        entries: [
+          {
+            id: 'e-2',
+            ticketId: 't-1',
+            at: '2026-10-29T09:30:00.000Z',
+            type: 'reply',
+            actorType: 'person',
+            actorId: agent.id,
+            actor: agent,
+            content: (call.json as { content: string }).content,
+            action: null,
+            changes: null,
+            customerVisible: true,
+          },
+        ],
+        ticket: { ...detail, status: 'paused', version: 5 },
+      },
+    }));
+    const view = await render('/tickets/all/t-1');
+
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    await userEvent.type(
+      within(composer).getByRole('textbox'),
+      'Please send us a screenshot.',
+    );
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: 'Reply and set to "Waiting on customer"',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(postEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: {
+            type: 'reply',
+            content: 'Please send us a screenshot.',
+            then: { transition: 'pause', substatusId: 's-wait' },
+          },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText('Please send us a screenshot.'),
+    ).toBeInTheDocument();
+    expect(within(composer).getByRole('textbox')).toHaveValue('');
+    expect(view.toasts()).toEqual([
+      expect.objectContaining({
+        type: 'success',
+        title: 'Replied; ticket set to "Waiting on customer"',
+      }),
+    ]);
+  });
+
+  it('keeps the text and refuses an empty reply', async () => {
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.reply,
+      }),
+    );
+    expect(
+      await within(composer).findByText(enUS.attachments.contentOrFiles),
+    ).toBeInTheDocument();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: 'tickets/t-1/entries' }),
+    );
+  });
+
+  it('is read-only for who does not handle the ticket', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, can: { handle: false, assign: false } },
+    });
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByText(enUS.tickets.detail.readOnly),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: enUS.tickets.composer.label }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.tickets.transitions.pause }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says a ticket that is gone does not exist, without Retry', async () => {
+    detailAnswer = () => apiError(404, 'TICKET_NOT_FOUND');
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByText(enUS.tickets.error.notFound),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.navigation.back }),
+    ).toBeInTheDocument();
+  });
+
+  it('edits the title from the latest ticket', async () => {
+    const patch = vi.fn((call: ApiCall) => ({
+      data: {
+        ...detail,
+        title: (call.json as { title: string }).title,
+        version: 4,
+      },
+    }));
+    patchTicket = patch;
+    const view = await render('/tickets/all/t-1/edit');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.edit.title,
+    });
+    const title = await within(dialog).findByRole('textbox', {
+      name: new RegExp(enUS.tickets.fields.title, 'u'),
+    });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Console blank after login');
+    fireEvent.submit(title.closest('form')!);
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: { version: 3, title: 'Console blank after login' },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(view.toasts()).toEqual([
+        expect.objectContaining({ title: 'Saved ticket NS-1024' }),
+      ]),
+    );
+  });
+});
+
+describe('ticket dialogs and filters', () => {
+  it('shows a ticket gone on save inside the edit dialog, with Close', async () => {
+    patchTicket = () => apiError(404, 'TICKET_NOT_FOUND');
+    await render('/tickets/all/t-1/edit');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.edit.title,
+    });
+    const title = await within(dialog).findByRole('textbox', {
+      name: new RegExp(enUS.tickets.fields.title, 'u'),
+    });
+    await userEvent.type(title, '!');
+    fireEvent.submit(title.closest('form')!);
+
+    expect(
+      await within(dialog).findByText(enUS.tickets.error.notFound),
+    ).toBeInTheDocument();
+    // The footer's Close, beside the dialog's own × button (the footer can settle a render after the message).
+    await waitFor(() =>
+      expect(
+        within(dialog).getAllByRole('button', { name: enUS.actions.close }),
+      ).toHaveLength(2),
+    );
+    expect(
+      within(dialog).queryByRole('button', { name: enUS.actions.save }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names an owner filter from the people list when no row carries it', async () => {
+    listAnswer = () => page([]);
+    await render('/tickets/all?ownerId=agent-1');
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: enUS.tickets.filters.owner }),
+      ).toHaveValue(agent.name),
+    );
+  });
+});
+
+describe('my tickets', () => {
+  it('asks for the urgency order and says when nothing needs the viewer', async () => {
+    listAnswer = () => page([]);
+    await render('/my-tickets', {
+      'page:support.myTickets': ['access'],
+      'composite:support.tickets': ['view', 'handle'],
+    });
+
+    expect(
+      await screen.findByText(enUS.myTickets.empty.title),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tickets',
+        query: expect.objectContaining({ view: 'mine', sort: 'attention' }),
+      }),
+    );
+  });
+
+  it('shows the viewer’s role on each ticket', async () => {
+    await render('/my-tickets');
+    expect(
+      await screen.findByText(enUS.myTickets.me.owner),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('an unknown result (5xx) in the ticket composer', () => {
+  const entryOf = (json: { type: string; content: string }, id: string) => ({
+    id,
+    ticketId: 't-1',
+    at: new Date().toISOString(),
+    type: json.type,
+    actorType: 'person',
+    actorId: agent.id,
+    actor: agent,
+    content: json.content,
+    action: null,
+    changes: null,
+    customerVisible: json.type === 'reply',
+  });
+  const entryKeys = () =>
+    keys.filter((item) => item.path === 'tickets/t-1/entries');
+
+  async function failOnce() {
+    let calls = 0;
+    const saved: ReturnType<typeof entryOf>[] = [];
+    entriesAnswer = () => ({ ...entries, data: [...entries.data, ...saved] });
+    postEntry = (call) => {
+      calls += 1;
+      if (calls === 1) return apiError(503);
+      const entry = entryOf(
+        call.json as { type: string; content: string },
+        `e-${calls}`,
+      );
+      saved.push(entry);
+      return { data: { entries: [entry], ticket: detail } };
+    };
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    const box = within(composer).getByRole('textbox');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'We are on it.');
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.reply,
+      }),
+    );
+    expect(
+      await within(composer).findByText(enUS.support.unknownOutcome.message),
+    ).toBeInTheDocument();
+    expect(
+      within(composer).queryByText(enUS.tickets.composer.failed),
+    ).not.toBeInTheDocument();
+    return { composer, box, saved };
+  }
+
+  it('sends the same reply again with the same key', async () => {
+    const { composer, box } = await failOnce();
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.support.unknownOutcome.resend,
+      }),
+    );
+    expect(await screen.findByText('We are on it.')).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(entryKeys()).toHaveLength(2);
+    expect(entryKeys()[1]?.key).toBe(entryKeys()[0]?.key);
+  });
+
+  it('explains a changed entry, then finds the first one sent and lets the change go', async () => {
+    const { composer, box, saved } = await failOnce();
+    // Another mode is another request: refused while the first is unknown, and said so.
+    await userEvent.click(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    );
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.note,
+      }),
+    );
+    expect(
+      await within(composer).findByText(
+        new RegExp(enUS.support.unknownOutcome.blocked, 'u'),
+      ),
+    ).toBeInTheDocument();
+    expect(entryKeys()).toHaveLength(1);
+
+    // The first reply did reach the server.
+    saved.push(entryOf({ type: 'reply', content: 'We are on it.' }, 'e-1x'));
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.support.unknownOutcome.check,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(composer).queryByText(
+          new RegExp(enUS.support.unknownOutcome.message, 'u'),
+        ),
+      ).not.toBeInTheDocument(),
+    );
+    expect(box).toHaveValue('');
+    await userEvent.type(box, 'Customer called back.');
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.note,
+      }),
+    );
+    expect(
+      await screen.findByText('Customer called back.'),
+    ).toBeInTheDocument();
+    expect(entryKeys()).toHaveLength(2);
+    expect(entryKeys()[1]?.key).not.toBe(entryKeys()[0]?.key);
+  });
+});

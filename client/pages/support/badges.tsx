@@ -1,0 +1,344 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+
+import { StatusBadge } from '#components/status-badge';
+import { cn } from 'cn';
+
+import type { CustomerStatus } from '../portal/types.js';
+import type { ApprovalState } from './approvals/types.js';
+import type { TaskState } from './tasks/types.js';
+import { useTicketFormat } from './tickets/format.js';
+import type {
+  SlaStatus,
+  SubstatusRef,
+  TagColor,
+  TagRef,
+  TicketState,
+} from './tickets/types.js';
+import type {
+  CompanyStatus,
+  CompanyType,
+  Priority,
+  ServiceTermStatus,
+} from './values.js';
+
+// Enumerated values as text in a Badge, the tone only an aid (guideline T1.4). Every value of each family needs its
+// key in both locale files.
+
+const COMPANY_STATUS_TONE = {
+  active: 'success',
+  inactive: 'neutral',
+} as const satisfies Record<CompanyStatus, string>;
+
+export function CompanyStatusBadge({
+  status,
+}: {
+  readonly status: CompanyStatus;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge tone={COMPANY_STATUS_TONE[status]}>
+      {t(`companies.status.${status}`)}
+    </StatusBadge>
+  );
+}
+
+export function CompanyTypeBadge({
+  type,
+}: {
+  readonly type: CompanyType | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (!type) return <span className='text-muted-foreground'>—</span>;
+  return <StatusBadge>{t(`companies.type.${type}`)}</StatusBadge>;
+}
+
+const TERM_TONE = {
+  notStarted: 'info',
+  active: 'success',
+  expiring: 'warning',
+  expired: 'neutral',
+} as const satisfies Record<ServiceTermStatus, string>;
+
+export function ServiceTermBadge({
+  status,
+}: {
+  readonly status: ServiceTermStatus;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge tone={TERM_TONE[status]}>
+      {t(`companyServices.status.${status}`)}
+    </StatusBadge>
+  );
+}
+
+/** A contact's flags in a list: "Primary contact" and "Left". */
+export function ContactFlagBadge({
+  kind,
+}: {
+  readonly kind: 'primary' | 'left';
+}): ReactElement {
+  const { t } = useTranslation();
+  return kind === 'primary' ? (
+    <StatusBadge tone='info'>{t('contacts.badge.primary')}</StatusBadge>
+  ) : (
+    <StatusBadge>{t('contacts.badge.left')}</StatusBadge>
+  );
+}
+
+export function ServiceEnabledBadge({
+  enabled,
+}: {
+  readonly enabled: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  return enabled ? (
+    <StatusBadge tone='success'>{t('services.status.enabled')}</StatusBadge>
+  ) : (
+    <StatusBadge>{t('services.status.disabled')}</StatusBadge>
+  );
+}
+
+// Tickets.
+
+const TICKET_STATE_TONE = {
+  pending: 'info',
+  paused: 'neutral',
+  done: 'success',
+} as const satisfies Record<TicketState, string>;
+
+/** A ticket's status, with its sub-status after it when given: "Open · New". */
+export function TicketStatusBadge({
+  status,
+  substatus,
+  size,
+  wrap = false,
+}: {
+  readonly status: TicketState;
+  readonly substatus?: Pick<SubstatusRef, 'key' | 'name'> | null;
+  readonly size?: 'sm';
+  /** Lets a long "Paused · Waiting on customer" wrap inside a narrow column instead of overflowing it. */
+  readonly wrap?: boolean;
+}): ReactElement {
+  const format = useTicketFormat();
+  return (
+    <StatusBadge
+      tone={TICKET_STATE_TONE[status]}
+      size={size}
+      className={
+        wrap ? 'h-auto w-fit max-w-full text-left whitespace-normal' : undefined
+      }
+    >
+      {substatus === undefined
+        ? format.statusLine(status, null)
+        : format.statusLine(status, substatus)}
+    </StatusBadge>
+  );
+}
+
+const PRIORITY_TONE = {
+  urgent: 'danger',
+  high: 'warning',
+  normal: 'neutral',
+  low: 'neutral',
+} as const satisfies Record<Priority, string>;
+
+export function PriorityBadge({
+  priority,
+  size,
+}: {
+  readonly priority: Priority;
+  readonly size?: 'sm';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge tone={PRIORITY_TONE[priority]} size={size}>
+      {t(`services.priority.${priority}`)}
+    </StatusBadge>
+  );
+}
+
+const SLA_TONE = {
+  none: 'neutral',
+  ok: 'success',
+  warning: 'warning',
+  breached: 'danger',
+} as const satisfies Record<SlaStatus, string>;
+
+/** The overall SLA state; `withPrefix` reads "SLA At risk", as beside a ticket's title. */
+export function SlaBadge({
+  status,
+  size,
+  withPrefix = false,
+}: {
+  readonly status: SlaStatus;
+  readonly size?: 'sm';
+  readonly withPrefix?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const label = t(`tickets.sla.status.${status}`);
+  return (
+    <StatusBadge tone={SLA_TONE[status]} size={size}>
+      {withPrefix ? t('tickets.sla.badge', { status: label }) : label}
+    </StatusBadge>
+  );
+}
+
+const TAG_DOT = {
+  gray: 'bg-tag-gray',
+  red: 'bg-tag-red',
+  orange: 'bg-tag-orange',
+  amber: 'bg-tag-amber',
+  green: 'bg-tag-green',
+  teal: 'bg-tag-teal',
+  blue: 'bg-tag-blue',
+  violet: 'bg-tag-violet',
+  pink: 'bg-tag-pink',
+} as const satisfies Record<TagColor, string>;
+
+/** A tag's colour as a dot; the name always shows beside it (guideline A2). */
+export function TagDot({
+  color,
+  className,
+}: {
+  readonly color: TagColor;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <span
+      aria-hidden='true'
+      className={cn(
+        'inline-block size-2 shrink-0 rounded-full',
+        TAG_DOT[color] ?? TAG_DOT.gray,
+        className,
+      )}
+    />
+  );
+}
+
+export function TagBadge({
+  tag,
+  size,
+}: {
+  readonly tag: Pick<TagRef, 'name' | 'color'>;
+  readonly size?: 'sm';
+}): ReactElement {
+  return (
+    <StatusBadge size={size} className='max-w-40 gap-1.5'>
+      <TagDot color={tag.color} />
+      <span className='truncate'>{tag.name}</span>
+    </StatusBadge>
+  );
+}
+
+// Tasks.
+
+const TASK_STATE_TONE = {
+  todo: 'info',
+  done: 'success',
+  cancelled: 'neutral',
+} as const satisfies Record<TaskState, string>;
+
+/** A task's status: 待办, 已完成 or 已取消. */
+export function TaskStatusBadge({
+  status,
+  size,
+  id,
+  tabIndex,
+  className,
+}: {
+  readonly status: TaskState;
+  readonly size?: 'sm';
+  readonly id?: string;
+  /** `-1` makes it a focus target, such as after a status change (design §3.4). */
+  readonly tabIndex?: number;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge
+      id={id}
+      tabIndex={tabIndex}
+      tone={TASK_STATE_TONE[status]}
+      size={size}
+      className={className}
+    >
+      {t(`tasks.status.${status}`)}
+    </StatusBadge>
+  );
+}
+
+// Approvals.
+
+const APPROVAL_STATE_TONE = {
+  draft: 'neutral',
+  pending: 'info',
+  approved: 'success',
+  rejected: 'danger',
+  withdrawn: 'neutral',
+} as const satisfies Record<ApprovalState, string>;
+
+/** An approval's status as text (T1.4): 草稿, 审批中, 已通过, 已拒绝 or 已撤回. */
+export function ApprovalStatusBadge({
+  status,
+  size,
+  id,
+  tabIndex,
+  className,
+}: {
+  readonly status: ApprovalState;
+  readonly size?: 'sm';
+  readonly id?: string;
+  /** `-1` makes it a focus target, such as after a decision (approvals design §3.4). */
+  readonly tabIndex?: number;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge
+      id={id}
+      tabIndex={tabIndex}
+      tone={APPROVAL_STATE_TONE[status]}
+      size={size}
+      className={className}
+    >
+      {t(`approvals.status.${status}`)}
+    </StatusBadge>
+  );
+}
+
+/** 已逾期: a task still to do past its due time (design §3.11). The caller decides when it shows. */
+export function OverdueBadge({ size }: { readonly size?: 'sm' }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge tone='danger' size={size}>
+      {t('tasks.due.overdue')}
+    </StatusBadge>
+  );
+}
+
+// The customer portal.
+
+const PORTAL_STATUS_TONE = {
+  inProgress: 'info',
+  waitingForYou: 'warning',
+  resolved: 'success',
+  closed: 'neutral',
+} as const satisfies Record<CustomerStatus, string>;
+
+/** A ticket's status as the customer is told it: 处理中, 等待你回复, 已解决 or 已关闭. */
+export function PortalStatusBadge({
+  status,
+  size,
+}: {
+  readonly status: CustomerStatus;
+  readonly size?: 'sm';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <StatusBadge tone={PORTAL_STATUS_TONE[status]} size={size}>
+      {t(`portal.status.${status}`)}
+    </StatusBadge>
+  );
+}

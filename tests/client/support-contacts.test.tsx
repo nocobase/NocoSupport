@@ -1,0 +1,398 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import ContactDrawerPage from '../../client/pages/support/contacts/detail.js';
+import ContactsPage from '../../client/pages/support/contacts/index.js';
+import NewContactPage from '../../client/pages/support/contacts/new.js';
+import {
+  agent,
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+const acme = { id: 'c-1', name: 'Acme Robotics' };
+const summary = {
+  id: 'p-1',
+  name: 'Li Lei',
+  companyId: acme.id,
+  company: acme,
+  phone: '13800005217',
+  email: 'lilei@acme.test',
+  jobTitle: 'CTO',
+  employed: true,
+  primary: false,
+  updatedAt: '2026-10-01T08:00:00.000Z',
+};
+const detail = {
+  ...summary,
+  gender: 'unknown',
+  ownerId: agent.id,
+  owner: agent,
+  portalAccess: false,
+  createdAt: '2026-09-01T08:00:00.000Z',
+  version: 3,
+  can: { edit: true, delete: true },
+};
+const all: Grants = {
+  'composite:support.contacts': ['view', 'create', 'edit', 'delete'],
+};
+
+let createAnswer: (call: ApiCall) => unknown;
+let patchAnswer: (call: ApiCall) => unknown;
+let detailAnswer: () => unknown;
+const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'GET' && call.path === 'contacts')
+    return { data: [summary], meta: { page: 1, pageSize: 20, total: 1 } };
+  if (call.method === 'GET' && call.path === 'contacts/p-1')
+    return detailAnswer();
+  if (call.method === 'PATCH' && call.path === 'contacts/p-1')
+    return patchAnswer(call);
+  if (call.method === 'POST' && call.path === 'contacts')
+    return createAnswer(call);
+  if (call.method === 'GET' && call.path === 'companyOptions')
+    return { data: [acme] };
+  if (call.method === 'GET' && call.path === 'supportAssignees')
+    return { data: [agent] };
+  return apiError(404, 'NOT_HANDLED');
+});
+
+function Pages() {
+  return (
+    <Routes>
+      <Route path='/contacts' element={<ContactsPage />}>
+        <Route path='new' element={<NewContactPage />} />
+        <Route path=':contactId' element={<ContactDrawerPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+function render(route: string, grants: Grants = all) {
+  return renderSupport(<Pages />, { route, grants, api });
+}
+
+beforeEach(() => {
+  api.mockClear();
+  detailAnswer = () => ({ data: detail });
+  createAnswer = () => apiError(500);
+  patchAnswer = () => apiError(500);
+});
+
+describe('contact drawer', () => {
+  it('says who stopped being the primary contact when another one is made primary', async () => {
+    patchAnswer = vi.fn(() => ({
+      data: { ...detail, primary: true, version: 4 },
+      previousPrimary: { id: 'p-2', name: 'Han Meimei' },
+    }));
+    const view = await render('/contacts/p-1?employed=true');
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    await userEvent.click(
+      within(drawer).getByRole('switch', {
+        name: enUS.contacts.fields.primary,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(view.toasts()).toEqual([
+        expect.objectContaining({
+          type: 'success',
+          title: enUS.contacts.primary.replaced
+            .replace('{{name}}', detail.name)
+            .replace('{{previous}}', 'Han Meimei'),
+        }),
+      ]),
+    );
+    expect(patchAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ json: { version: 3, primary: true } }),
+    );
+    expect(
+      within(drawer).getByRole('switch', {
+        name: enUS.contacts.fields.primary,
+      }),
+    ).toBeChecked();
+  });
+
+  it('keeps a refused switch where it was and explains why under it', async () => {
+    patchAnswer = () =>
+      apiError(400, 'COMPANY_INACTIVE', {
+        fieldViolations: [
+          { field: 'portalAccess', reason: 'COMPANY_INACTIVE' },
+        ],
+      });
+    await render('/contacts/p-1');
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    const portal = within(drawer).getByRole('switch', {
+      name: enUS.contacts.fields.portalAccess,
+    });
+    await userEvent.click(portal);
+
+    expect(
+      await within(drawer).findByText(enUS.contacts.portal.companyInactive),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(portal).not.toBeChecked());
+  });
+
+  it('shows the one-time password once portal access is turned on, and keeps it out of the record', async () => {
+    patchAnswer = vi.fn(() => ({
+      data: {
+        ...detail,
+        portalAccess: true,
+        version: 4,
+        portal: {
+          enabled: true,
+          userId: 'u-9',
+          lastSignInAt: null,
+          initialPassword: 'Tr7-kq9-Lm2',
+        },
+      },
+    }));
+    await render('/contacts/p-1');
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    await userEvent.click(
+      within(drawer).getByRole('switch', {
+        name: enUS.contacts.fields.portalAccess,
+      }),
+    );
+    const issued = await screen.findByRole('dialog', {
+      name: enUS.contacts.portal.created.title.replace('{{name}}', detail.name),
+    });
+    expect(within(issued).getByText('Tr7-kq9-Lm2')).toBeInTheDocument();
+    expect(within(issued).getByText(detail.email)).toBeInTheDocument();
+    expect(
+      within(issued).getByRole('button', {
+        name: enUS.contacts.portal.copyPassword,
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(issued).getByRole('button', { name: enUS.contacts.portal.done }),
+    );
+    await waitFor(() => expect(screen.queryByText('Tr7-kq9-Lm2')).toBeNull());
+    expect(
+      within(drawer).getByRole('button', {
+        name: enUS.contacts.portal.resetAction,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(enUS.contacts.portal.neverSignedIn),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before turning portal access off', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        portalAccess: true,
+        portal: { enabled: true, userId: 'u-9', lastSignInAt: null },
+      },
+    });
+    patchAnswer = vi.fn(() => ({
+      data: { ...detail, portalAccess: false, version: 4 },
+    }));
+    const view = await render('/contacts/p-1');
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    await userEvent.click(
+      within(drawer).getByRole('switch', {
+        name: enUS.contacts.fields.portalAccess,
+      }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(patchAnswer).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: enUS.contacts.portal.disable.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(patchAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: { version: 3, portalAccess: false },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(view.toasts()).toEqual([
+        expect.objectContaining({
+          title: enUS.contacts.portal.disable.done.replace(
+            '{{name}}',
+            detail.name,
+          ),
+        }),
+      ]),
+    );
+  });
+
+  it('keeps the switch off, with the reason, for a contact without an email', async () => {
+    detailAnswer = () => ({ data: { ...detail, email: null } });
+    await render('/contacts/p-1');
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    expect(
+      within(drawer).getByRole('switch', {
+        name: enUS.contacts.fields.portalAccess,
+      }),
+    ).toHaveAttribute('data-disabled');
+    expect(
+      within(drawer).getByText(enUS.contacts.portal.needsEmail),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the record as gone, with Close, when it was deleted', async () => {
+    detailAnswer = () => apiError(404, 'CONTACT_NOT_FOUND');
+    await render('/contacts/p-1');
+
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      await within(drawer).findByText(enUS.support.error.notFound),
+    ).toBeInTheDocument();
+    // The footer's "Close", beside the corner's ×.
+    expect(
+      within(drawer).getAllByRole('button', { name: enUS.actions.close }),
+    ).toHaveLength(2);
+    expect(
+      within(drawer).queryByRole('button', { name: enUS['status.retry'] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads as text, without Delete, for a viewer who may not change it', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, can: { edit: false, delete: false } },
+    });
+    await render('/contacts/p-1', { 'composite:support.contacts': ['view'] });
+
+    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    expect(within(drawer).getByText(detail.email)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('switch')).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole('button', {
+        name: enUS.support.actions.delete,
+      }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('new contact dialog', () => {
+  async function fill(): Promise<HTMLElement> {
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.contacts.create.title,
+    });
+    await userEvent.type(within(dialog).getByLabelText(/^Name/u), 'Wang Fang');
+    await userEvent.click(within(dialog).getByLabelText(/^Company/u));
+    await userEvent.click(
+      await screen.findByRole('option', { name: acme.name }),
+    );
+    return dialog;
+  }
+
+  it('checks the email format before sending', async () => {
+    createAnswer = vi.fn(() => apiError(500));
+    await render('/contacts/new');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.contacts.create.title,
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText(enUS.contacts.fields.email),
+      'not-an-email',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.contacts.form.emailInvalid),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.contacts.form.nameRequired),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.contacts.form.companyRequired),
+    ).toBeInTheDocument();
+    expect(createAnswer).not.toHaveBeenCalled();
+  });
+
+  it('shows EMAIL_TAKEN under the email', async () => {
+    createAnswer = () =>
+      apiError(409, 'EMAIL_TAKEN', {
+        fieldViolations: [{ field: 'email', reason: 'EMAIL_TAKEN' }],
+      });
+    await render('/contacts/new');
+
+    const dialog = await fill();
+    await userEvent.type(
+      within(dialog).getByLabelText(enUS.contacts.fields.email),
+      'lilei@acme.test',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.contacts.form.emailTaken),
+    ).toBeInTheDocument();
+  });
+
+  it('shows COMPANY_INACTIVE under the company', async () => {
+    createAnswer = () =>
+      apiError(400, 'COMPANY_INACTIVE', {
+        fieldViolations: [{ field: 'companyId', reason: 'COMPANY_INACTIVE' }],
+      });
+    await render('/contacts/new');
+
+    const dialog = await fill();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.contacts.form.companyInactive),
+    ).toBeInTheDocument();
+  });
+
+  it('creates and stays on the list it opened over', async () => {
+    createAnswer = vi.fn((call: ApiCall) => ({
+      data: {
+        ...detail,
+        id: 'p-9',
+        name: (call.json as { name: string }).name,
+      },
+    }));
+    const view = await render('/contacts/new?employed=true');
+
+    const dialog = await fill();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/contacts\?employed=true$/u,
+      ),
+    );
+    expect(createAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: {
+          name: 'Wang Fang',
+          companyId: acme.id,
+          phone: null,
+          email: null,
+          jobTitle: null,
+        },
+      }),
+    );
+    expect(view.toasts()).toEqual([
+      expect.objectContaining({
+        type: 'success',
+        title: enUS.contacts.create.success.replace('{{name}}', 'Wang Fang'),
+      }),
+    ]);
+  });
+});

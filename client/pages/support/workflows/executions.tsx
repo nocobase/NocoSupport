@@ -1,0 +1,300 @@
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { SearchIcon } from 'lucide-react';
+import { type ReactElement, useMemo, useRef } from 'react';
+import { Outlet, useLocation, useOutlet } from 'react-router';
+
+import { RecordLink } from '#components/record-link';
+import { Button } from '#components/ui/button';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import { WorkflowExecutionList } from '#extensions/nocobase-workflow-management/execution-list';
+import { useListData } from '#hooks/use-list-data';
+import { useUrlSearch } from '#hooks/use-url-search';
+
+import {
+  ApprovalStatusBadge,
+  TaskStatusBadge,
+  TicketStatusBadge,
+} from '../badges.js';
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { FilterSelect } from '../tickets/filter-select.js';
+import { useTicketFormat } from '../tickets/format.js';
+import { useTicketOptions } from '../tickets/options.js';
+import { useApprovalFormat } from '../approvals/format.js';
+import { APPROVAL_STATES } from '../approvals/types.js';
+import { TASK_STATES } from '../tasks/types.js';
+import { isOneOfValues, TICKET_STATES } from '../tickets/types.js';
+import type { ListBody } from '../types.js';
+import { useWorkflowTitle, type WorkflowName, WORKFLOWS } from './labels.js';
+
+const PAGE_SIZE = 20;
+
+export interface Execution {
+  readonly recordId: string;
+  /** Null for a task, which has no number. */
+  readonly number: number | null;
+  readonly title: string;
+  readonly state: string;
+  readonly substatusId: string | null;
+  readonly ownerId: string | null;
+  /** Null when unassigned, or when the person is gone. */
+  readonly owner: { readonly id: string; readonly name: string } | null;
+  readonly statusChangedAt: string;
+  readonly createdAt: string;
+}
+
+/**
+ * Tab `executions` of Workflow management: the records one workflow runs on — tickets or tasks, picked by the
+ * 工作流 control, since the server lists one workflow at a time — with their current status, searched and paged by
+ * the server; workflow, search, status, order and page in the URL (Lifecycle UI, tasks design §3.10).
+ */
+export default function WorkflowExecutionsPage(): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const location = useLocation();
+  const child = useOutlet();
+  const format = useTicketFormat();
+  const workflowTitle = useWorkflowTitle();
+  const approvalFormat = useApprovalFormat();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { searchParams, search, text, inputProps, updateParams, clear } =
+    useUrlSearch({ resetParams: ['page'] });
+  const workflowParam = searchParams.get('workflow');
+  const workflow: WorkflowName = isOneOfValues(WORKFLOWS, workflowParam)
+    ? workflowParam
+    : 'tickets';
+  const states: readonly string[] =
+    workflow === 'tasks'
+      ? TASK_STATES
+      : workflow === 'approvals'
+        ? APPROVAL_STATES
+        : TICKET_STATES;
+  const statusParam = searchParams.get('status');
+  const status =
+    statusParam && states.includes(statusParam) ? statusParam : undefined;
+  const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const ticketOptions = useTicketOptions(
+    child === null && workflow === 'tickets',
+  );
+  const substatusById = useMemo(() => {
+    const map = new Map<string, { key: string; name: string | null }>();
+    const options = ticketOptions.options?.substatuses;
+    if (options)
+      for (const state of TICKET_STATES)
+        for (const item of options[state]) map.set(item.id, item);
+    return map;
+  }, [ticketOptions.options]);
+  const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
+    ...(status ? { status } : {}),
+    order,
+    page: String(page),
+    pageSize: String(PAGE_SIZE),
+  });
+  const request = useListData<ListBody<Execution>>(
+    `workflows/${workflow}/executions?${remote}`,
+    { active: child === null, keepPreviousData: true },
+  );
+  const dateFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    [locale],
+  );
+  if (child) return <Outlet />;
+
+  const rows = request.data?.data ?? [];
+  const total = request.data?.meta.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filtered = Boolean(search || status);
+  const setPage = (next: number) =>
+    updateParams((params) => {
+      if (next > 1) params.set('page', String(next));
+      else params.delete('page');
+    });
+
+  return (
+    <WorkflowExecutionList
+      rows={rows.map((row) => ({
+        id: row.recordId,
+        record: (
+          <RecordLink
+            to={{
+              pathname: `${workflow}/${encodeURIComponent(row.recordId)}`,
+              search: location.search,
+            }}
+          >
+            {workflow === 'approvals' && row.number !== null
+              ? approvalFormat.number(row.number)
+              : row.number === null
+                ? row.title
+                : `${format.number(row.number)} ${row.title}`}
+          </RecordLink>
+        ),
+        workflow: workflowTitle({ name: workflow, title: '' }),
+        state:
+          workflow === 'tasks' && isOneOfValues(TASK_STATES, row.state) ? (
+            <TaskStatusBadge status={row.state} />
+          ) : workflow === 'approvals' &&
+            isOneOfValues(APPROVAL_STATES, row.state) ? (
+            <ApprovalStatusBadge status={row.state} />
+          ) : workflow === 'tickets' &&
+            isOneOfValues(TICKET_STATES, row.state) ? (
+            <TicketStatusBadge
+              status={row.state}
+              substatus={
+                (row.substatusId ? substatusById.get(row.substatusId) : null) ??
+                null
+              }
+            />
+          ) : (
+            row.state
+          ),
+        owner: row.owner ? (
+          row.owner.name
+        ) : (
+          <span className='text-muted-foreground'>
+            {row.ownerId
+              ? t('workflows.executions.history.unknownUser')
+              : t('tickets.unassigned')}
+          </span>
+        ),
+        createdAt: dateFormat.format(new Date(row.statusChangedAt)),
+      }))}
+      loaded={request.data !== undefined && !request.error}
+      loading={request.loading}
+      filters={
+        <>
+          {/* A view control rather than a filter: it picks the list, resets the filters, and 清除筛选 leaves it. */}
+          <FilterSelect
+            value={workflow === 'tickets' ? undefined : workflow}
+            allLabel={workflowTitle({ name: 'tickets', title: '' })}
+            groups={[
+              {
+                options: [
+                  {
+                    value: 'tasks',
+                    label: workflowTitle({ name: 'tasks', title: '' }),
+                  },
+                  {
+                    value: 'approvals',
+                    label: workflowTitle({ name: 'approvals', title: '' }),
+                  },
+                ],
+              },
+            ]}
+            onChange={(value) =>
+              updateParams((params) => {
+                for (const name of ['q', 'status', 'page', 'order'])
+                  params.delete(name);
+                if (value) params.set('workflow', value);
+                else params.delete('workflow');
+              })
+            }
+            aria-label={t('workflows.executions.workflowFilter')}
+          />
+          <InputGroup className='w-full sm:w-72'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={
+                workflow === 'tasks'
+                  ? t('workflows.executions.taskSearchPlaceholder')
+                  : workflow === 'approvals'
+                    ? t('workflows.executions.approvalSearchPlaceholder')
+                    : t('workflows.executions.search.placeholder')
+              }
+              aria-label={t('workflows.executions.search.label')}
+            />
+          </InputGroup>
+          <FilterSelect
+            value={status}
+            allLabel={t('workflows.executions.filters.allStates')}
+            groups={[
+              {
+                options: states.map((value) => ({
+                  value,
+                  label:
+                    workflow === 'tasks'
+                      ? t(`tasks.status.${value}`)
+                      : workflow === 'approvals'
+                        ? t(`approvals.status.${value}`)
+                        : t(`tickets.status.${value}`),
+                })),
+              },
+            ]}
+            onChange={(value) =>
+              updateParams((params) => {
+                if (value) params.set('status', value);
+                else params.delete('status');
+                params.delete('page');
+              })
+            }
+            aria-label={t('workflows.executions.filters.state')}
+          />
+          {text.trim() || status ? (
+            <Button
+              variant='ghost'
+              onClick={() => {
+                clear((params) => params.delete('status'));
+                searchRef.current?.focus();
+              }}
+            >
+              {t('support.filters.clear')}
+            </Button>
+          ) : null}
+        </>
+      }
+      status={
+        request.error ? (
+          <LoadError error={request.error} onRetry={request.reload} />
+        ) : request.data === undefined ? (
+          <TableSkeleton />
+        ) : null
+      }
+      empty={
+        filtered
+          ? t('workflows.executions.noResults')
+          : `${t('workflows.executions.empty.title')} ${t('workflows.executions.empty.description')}`
+      }
+      labels={{
+        refresh: t('actions.refresh'),
+        record:
+          workflow === 'tasks'
+            ? t('workflows.executions.task')
+            : workflow === 'approvals'
+              ? t('workflows.executions.approval')
+              : t('workflows.executions.record'),
+        workflow: t('workflows.executions.workflow'),
+        state: t('workflows.executions.state'),
+        owner: t('workflows.executions.owner'),
+        createdAt: t('workflows.executions.changedAt'),
+        previous: t('workflows.executions.previous'),
+        next: t('workflows.executions.next'),
+      }}
+      order={order === 'desc' ? 'newest' : 'oldest'}
+      onSort={() =>
+        updateParams((params) => {
+          params.set('order', order === 'desc' ? 'asc' : 'desc');
+          params.delete('page');
+        })
+      }
+      onRefresh={request.reload}
+      pagination={t('workflows.executions.page', { page, pages })}
+      previousDisabled={page <= 1 || request.loading}
+      nextDisabled={page >= pages || request.loading}
+      onPrevious={() => setPage(page - 1)}
+      onNext={() => setPage(page + 1)}
+    />
+  );
+}

@@ -1,0 +1,584 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import { tasksResource } from '../../server/support/resources.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+const operationKey = () => `${Date.now()}.${randomUUID()}`;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = operationKey(),
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+/** A request without an operation key or a valid body: permission is still judged first. */
+async function bare(session: Session, method: string, path: string) {
+  const response = await session.fetch(path, {
+    method,
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: '{}',
+  });
+  return response.status;
+}
+
+async function person(
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+const fire = (
+  session: Session,
+  taskId: string,
+  transition: string,
+  expectVersion?: number,
+) =>
+  send(session, 'POST', `/lifecycles/tasks/${taskId}/fire`, {
+    transition,
+    input: {},
+    requestId: randomUUID(),
+    ...(expectVersion === undefined ? {} : { expectVersion }),
+  });
+
+const actions = async (session: Session, path: string) =>
+  ((await send(session, 'GET', path)).body.data as Body[]).map(
+    (entry) => entry.action as string | null,
+  );
+
+let worlds = 0;
+
+/** People, a customer and a ticket of their own: one application serves the whole file. */
+async function world(testApp: Parameters<typeof signIn>[0]) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  const other = await person(testApp, admin, `other${n}`, ['support-agent']);
+  const third = await person(testApp, admin, `third${n}`, ['support-agent']);
+  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
+  const nobody = await person(testApp, admin, `nobody${n}`, []);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: '韩梅梅',
+      companyId: company.id,
+    })
+  ).body.data;
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: '系统报错',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const leadTicket = (
+    await send(lead, 'POST', '/tickets', {
+      title: '主管的工单',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  return {
+    agent,
+    other,
+    third,
+    lead,
+    nobody,
+    company,
+    ticket,
+    leadTicket,
+  };
+}
+
+test('declares every route and asks for a session', async ({
+  app,
+  request,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of [
+    '/tasks',
+    '/tasks/x',
+    '/tasks/x/entries',
+    '/taskOptions',
+    '/tickets/x/tasks',
+    '/lifecycles/tasks/lifecycle',
+    '/lifecycles/tasks/x',
+  ])
+    expect({ path, status: (await request(path)).status }).toEqual({
+      path,
+      status: 401,
+    });
+});
+
+test('a task is created from a ticket, and handled by its owner and creator only', async ({
+  testApp,
+}) => {
+  const { agent, other, third, lead, nobody, ticket, leadTicket } =
+    await world(testApp);
+  const input = {
+    title: '回访客户',
+    description: '确认问题已解决。',
+    ownerId: other.user.id,
+    dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+    ticketIds: [ticket.id],
+  };
+  expect((await send(nobody, 'GET', '/tasks')).status).toBe(403);
+  expect((await send(nobody, 'POST', '/tasks', input)).status).toBe(403);
+  expect(
+    (await send(agent, 'POST', '/tasks', { ...input, ownerId: 'nobody' })).body
+      .error.reason,
+  ).toBe('OWNER_INVALID');
+  // Linking needs `handle` on the ticket too.
+  expect(
+    (
+      await send(agent, 'POST', '/tasks', {
+        ...input,
+        ticketIds: [leadTicket.id],
+      })
+    ).body.error.reason,
+  ).toBe('TICKET_HANDLE_DENIED');
+
+  const key = operationKey();
+  const created = await send(agent, 'POST', '/tasks', input, key);
+  expect(created.status).toBe(201);
+  const task = created.body.data;
+  expect(task).toMatchObject({
+    title: '回访客户',
+    status: 'todo',
+    ownerId: other.user.id,
+    owner: { id: other.user.id },
+    createdById: agent.user.id,
+    overdue: false,
+    ticketCount: 1,
+    tickets: [{ id: ticket.id, number: ticket.number, status: 'pending' }],
+    version: 1,
+    can: { handle: true, delete: false },
+  });
+  expect(task.available.map((t: Body) => t.name).sort()).toEqual([
+    'cancel',
+    'complete',
+  ]);
+  expect((await send(agent, 'POST', '/tasks', input, key)).body.data.id).toBe(
+    task.id,
+  );
+
+  // Both timelines record the link.
+  expect(await actions(agent, `/tickets/${ticket.id}/entries`)).toContain(
+    'taskLinked',
+  );
+  expect(await actions(agent, `/tasks/${task.id}/entries`)).toEqual([
+    'created',
+    'ticketLinked',
+  ]);
+  expect(
+    (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.taskCount,
+  ).toBe(1);
+
+  // The owner handles it as well; a colleague only sees it.
+  expect(
+    (await send(other, 'GET', `/tasks/${task.id}`)).body.data.can.handle,
+  ).toBe(true);
+  const seen = await send(third, 'GET', `/tasks/${task.id}`);
+  expect(seen.body.data.can).toEqual({ handle: false, delete: false });
+  expect(
+    seen.body.data.available.every(
+      (t: Body) =>
+        !t.allowed &&
+        t.blockers.some((b: Body) => b.code === 'TASK_HANDLE_DENIED'),
+    ),
+  ).toBe(true);
+  expect(
+    (
+      await send(third, 'PATCH', `/tasks/${task.id}`, {
+        version: task.version,
+        title: '我来',
+      })
+    ).body.error.reason,
+  ).toBe('TASK_HANDLE_DENIED');
+  expect(
+    (
+      await send(third, 'POST', `/tasks/${task.id}/entries`, {
+        type: 'note',
+        content: '看一下',
+      })
+    ).status,
+  ).toBe(403);
+  expect((await fire(third, task.id, 'complete')).status).toBe(403);
+  // Refused for permission before the missing key or the empty body is looked at.
+  expect(await bare(third, 'POST', `/tasks/${task.id}/entries`)).toBe(403);
+  expect(await bare(nobody, 'POST', `/tasks/${task.id}/entries`)).toBe(403);
+  expect(await bare(third, 'PATCH', `/tasks/${task.id}`)).toBe(403);
+  expect(await bare(third, 'POST', `/lifecycles/tasks/${task.id}/fire`)).toBe(
+    403,
+  );
+  expect(await bare(nobody, 'POST', '/tasks')).toBe(403);
+  expect((await send(agent, 'DELETE', `/tasks/${task.id}`)).status).toBe(403);
+
+  // Whoever handles it may hand it on; a stale version is refused.
+  const handedOn = await send(other, 'PATCH', `/tasks/${task.id}`, {
+    version: task.version,
+    ownerId: third.user.id,
+    dueAt: null,
+  });
+  expect(handedOn.body.data).toMatchObject({
+    ownerId: third.user.id,
+    dueAt: null,
+    version: task.version + 1,
+  });
+  const stale = await send(agent, 'PATCH', `/tasks/${task.id}`, {
+    version: task.version,
+    title: '旧版本',
+  });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error).toMatchObject({
+    reason: 'RECORD_CHANGED',
+    metadata: { record: { version: task.version + 1 } },
+  });
+  expect(await actions(agent, `/tasks/${task.id}/entries`)).toEqual([
+    'created',
+    'ticketLinked',
+    'ownerChanged',
+    'dueChanged',
+  ]);
+
+  const note = await send(third, 'POST', `/tasks/${task.id}/entries`, {
+    type: 'note',
+    content: '已电话联系',
+  });
+  expect(note.status).toBe(201);
+  expect(note.body.data.entries).toMatchObject([
+    { type: 'note', content: '已电话联系', actor: { id: third.user.id } },
+  ]);
+  expect((await send(lead, 'GET', `/tasks?view=mine`)).body.meta.total).toBe(0);
+  expect(
+    (await send(third, 'GET', `/tasks?view=mine`)).body.data.map(
+      (t: Body) => t.id,
+    ),
+  ).toEqual([task.id]);
+});
+
+test('status changes are told to every linked ticket', async ({ testApp }) => {
+  const { agent, ticket } = await world(testApp);
+  const task = (
+    await send(agent, 'POST', '/tasks', {
+      title: '寄送备件',
+      ownerId: agent.user.id,
+      ticketIds: [ticket.id],
+    })
+  ).body.data;
+
+  expect((await fire(agent, task.id, 'complete', 7)).status).toBe(409);
+  expect((await fire(agent, task.id, 'restore')).body.error.reason).toBe(
+    'INVALID_STATE',
+  );
+  const done = await fire(agent, task.id, 'complete', task.version);
+  expect(done.body.data).toMatchObject({ state: 'done' });
+  expect(
+    (await send(agent, 'GET', `/tasks/${task.id}`)).body.data.completedAt,
+  ).not.toBeNull();
+  await fire(agent, task.id, 'reopen');
+  await fire(agent, task.id, 'cancel');
+
+  const entries = (await send(agent, 'GET', `/tickets/${ticket.id}/entries`))
+    .body.data as Body[];
+  const changes = entries
+    .filter((entry) => entry.action === 'taskStatusChanged')
+    .map((entry) => entry.changes);
+  expect(changes).toEqual([
+    [
+      { field: 'taskId', from: task.id, to: task.id },
+      { field: 'taskTitle', from: '寄送备件', to: '寄送备件' },
+      { field: 'status', from: 'todo', to: 'done' },
+    ],
+    expect.arrayContaining([{ field: 'status', from: 'done', to: 'todo' }]),
+    expect.arrayContaining([
+      { field: 'status', from: 'todo', to: 'cancelled' },
+    ]),
+  ]);
+  expect(await actions(agent, `/tasks/${task.id}/entries`)).toEqual([
+    'created',
+    'ticketLinked',
+    'statusChanged',
+    'statusChanged',
+    'statusChanged',
+  ]);
+  expect(
+    (await send(agent, 'GET', '/tasks?status=cancelled&view=mine')).body.data,
+  ).toMatchObject([{ id: task.id }]);
+});
+
+test('tasks are linked to and unlinked from tickets, and a deleted task is remembered by title', async ({
+  testApp,
+}) => {
+  const { agent, lead, company, ticket } = await world(testApp);
+  const leadTask = (
+    await send(lead, 'POST', '/tasks', {
+      title: '协调研发',
+      ownerId: lead.user.id,
+      dueAt: new Date(Date.now() - 3_600_000).toISOString(),
+    })
+  ).body.data;
+  expect(leadTask.overdue).toBe(true);
+  const own = (
+    await send(agent, 'POST', '/tasks', {
+      title: '整理日志',
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+
+  // The agent may not link a task they do not handle.
+  expect(
+    (await send(agent, 'PUT', `/tickets/${ticket.id}/tasks/${leadTask.id}`))
+      .body.error.reason,
+  ).toBe('TASK_HANDLE_DENIED');
+  const options = await send(
+    agent,
+    'GET',
+    `/taskOptions?excludeTicketId=${ticket.id}`,
+  );
+  expect(options.body.data.map((t: Body) => t.id)).toEqual([own.id]);
+
+  for (const task of [leadTask, own]) {
+    const session = task === own ? agent : lead;
+    const linked = await send(
+      session,
+      'PUT',
+      `/tickets/${ticket.id}/tasks/${task.id}`,
+    );
+    expect(linked.status).toBe(200);
+    expect(linked.body.data.tickets).toMatchObject([{ id: ticket.id }]);
+  }
+  // Linking again changes nothing.
+  await send(agent, 'PUT', `/tickets/${ticket.id}/tasks/${own.id}`);
+  const listed = await send(agent, 'GET', `/tickets/${ticket.id}/tasks`);
+  // To do by due time: the overdue one first. Only the agent's own task can be unlinked by them.
+  expect(listed.body.data.map((t: Body) => [t.id, t.canUnlink])).toEqual([
+    [leadTask.id, false],
+    [own.id, true],
+  ]);
+  expect(await actions(agent, `/tasks/${own.id}/entries`)).toEqual([
+    'created',
+    'ticketLinked',
+  ]);
+  const linkEntries = await send(agent, 'GET', `/tasks/${own.id}/entries`);
+  expect(linkEntries.body.data[1].changes).toEqual([
+    { field: 'ticketId', from: null, to: ticket.id },
+  ]);
+  expect(linkEntries.body.meta.refs.tickets[ticket.id]).toEqual({
+    id: ticket.id,
+    number: ticket.number,
+    title: ticket.title,
+  });
+  // The task page's picker offers the tickets the agent handles, without those already linked.
+  const another = (
+    await send(agent, 'POST', '/tickets', {
+      title: '另一张工单',
+      companyId: company.id,
+      contactId: ticket.contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const pick = await send(agent, 'GET', `/taskTicketOptions?taskId=${own.id}`);
+  const offered = pick.body.data.map((t: Body) => t.id);
+  expect(offered).toContain(another.id);
+  expect(offered).not.toContain(ticket.id);
+  expect(
+    (await send(agent, 'GET', `/taskTicketOptions?q=NS-${another.number}`)).body
+      .data,
+  ).toMatchObject([{ id: another.id, company: { id: company.id } }]);
+  expect(
+    (await send(agent, 'GET', `/tasks?companyId=${company.id}`)).body.meta
+      .total,
+  ).toBe(2);
+  expect(
+    (await send(agent, 'GET', `/tasks?overdue=true&ticketId=${ticket.id}`)).body
+      .data,
+  ).toMatchObject([{ id: leadTask.id }]);
+  expect(
+    (await send(lead, 'GET', `/companies/${company.id}`)).body.data.taskCount,
+  ).toBe(2);
+  expect(
+    (await send(agent, 'GET', `/taskOptions?excludeTicketId=${ticket.id}`)).body
+      .data,
+  ).toEqual([]);
+
+  expect(
+    (await send(agent, 'DELETE', `/tickets/${ticket.id}/tasks/${own.id}`))
+      .status,
+  ).toBe(204);
+  expect(
+    (await send(agent, 'DELETE', `/tickets/${ticket.id}/tasks/${own.id}`)).body
+      .error.reason,
+  ).toBe('LINK_NOT_FOUND');
+  expect(await actions(agent, `/tasks/${own.id}/entries`)).toEqual([
+    'created',
+    'ticketLinked',
+    'ticketUnlinked',
+  ]);
+
+  expect((await send(lead, 'DELETE', `/tasks/${leadTask.id}`)).status).toBe(
+    204,
+  );
+  expect((await send(lead, 'GET', `/tasks/${leadTask.id}`)).status).toBe(404);
+  const ticketEntries = (
+    await send(agent, 'GET', `/tickets/${ticket.id}/entries`)
+  ).body.data as Body[];
+  expect(
+    ticketEntries
+      .filter((entry) => entry.action?.startsWith('task'))
+      .map((entry) => [entry.action, entry.changes[1].from]),
+  ).toEqual([
+    ['taskLinked', null],
+    ['taskLinked', null],
+    ['taskUnlinked', '整理日志'],
+    ['taskDeleted', '协调研发'],
+  ]);
+  expect(
+    (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.taskCount,
+  ).toBe(0);
+});
+
+test('workflow management lists the tasks lifecycle and its executions', async ({
+  testApp,
+}) => {
+  const { agent, lead } = await world(testApp);
+  const task = (
+    await send(agent, 'POST', '/tasks', {
+      title: '流程任务',
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  await fire(agent, task.id, 'complete');
+  const catalog = await send(lead, 'GET', '/workflows');
+  expect(catalog.body.data.map((w: Body) => w.name)).toEqual([
+    'tickets',
+    'tasks',
+    'approvals',
+  ]);
+  expect((await send(lead, 'GET', '/workflows/tasks')).body.data).toMatchObject(
+    { name: 'tasks', parameterGroups: [] },
+  );
+  const executions = await send(
+    lead,
+    'GET',
+    `/workflows/tasks/executions?q=${encodeURIComponent('流程任务')}`,
+  );
+  expect(executions.body.data).toMatchObject([
+    {
+      recordId: task.id,
+      number: null,
+      substatusId: null,
+      state: 'done',
+      ownerId: agent.user.id,
+      owner: { id: agent.user.id, name: agent.user.name },
+    },
+  ]);
+  const detail = await send(
+    lead,
+    'GET',
+    `/workflows/tasks/executions/${task.id}`,
+  );
+  expect(
+    detail.body.data.history.transitions.map((t: Body) => t.transition),
+  ).toEqual(['$create', 'complete']);
+});
+
+test('the seed gives agents and supervisors their task grants', async ({
+  connection,
+}) => {
+  const rows = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select(['key', 'grants'])
+    .where('key', 'in', ['support-agent', 'support-supervisor'])
+    .execute();
+  const grants = Object.fromEntries(
+    rows.map((row) => {
+      let stored: unknown = row.grants;
+      while (typeof stored === 'string') stored = JSON.parse(stored);
+      return [String(row.key), stored];
+    }),
+  );
+  const all = 'allRecords';
+  const page = {
+    resource: { type: 'page', id: 'support.tasks' },
+    actions: [{ action: 'access' }],
+  };
+  expect(grants['support-agent']).toEqual(
+    expect.arrayContaining([
+      page,
+      tasksResource.reference().grant({
+        view: { tasks: all },
+        create: { tasks: all },
+        handle: { tasks: 'support.tasksInvolved' },
+      }),
+    ]),
+  );
+  expect(grants['support-supervisor']).toEqual(
+    expect.arrayContaining([
+      page,
+      tasksResource.reference().grant({
+        view: { tasks: all },
+        create: { tasks: all },
+        handle: { tasks: all },
+        delete: { tasks: all },
+      }),
+    ]),
+  );
+});

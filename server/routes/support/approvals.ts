@@ -1,0 +1,931 @@
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  emptyResponse,
+  executeIdempotentMutation,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import type { RepositorySort } from '@nocobase/repository-input';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+
+import {
+  amountOf,
+  APPROVAL_LIFECYCLE,
+  SubmitRefused,
+} from '../../lifecycles/approvals.js';
+import {
+  APPROVAL_RULES_SETTINGS,
+  APPROVALS_RESOURCE,
+  TICKETS_RESOURCE,
+} from '../../support/resources.js';
+import {
+  approvalDetail,
+  approvalSummaries,
+  approverSuggestion,
+  createApproval,
+  ruleApprover,
+  submitApproval,
+  updateApprovalIf,
+  type ApprovalDetailView,
+} from '../../support/approvals.js';
+import { activeUsers, byIds } from '../../support/tickets.js';
+import { attachFiles, copyFiles, detachFiles } from '../../support/files.js';
+import {
+  ANY_APPROVAL_ACTION,
+  approvalDenied,
+  approvalNotFound,
+  approvalPolicy,
+  openableApproval,
+  reachesApproval,
+  takesPartInApprovals,
+} from './approval-access.js';
+import {
+  ApprovalDetail as ApprovalDetailSchema,
+  ApprovalParams,
+  ApprovalSummary,
+  ApprovalTicketOption,
+  ApproverPreview,
+  ApproverPreviewQuery,
+  ApproversQuery,
+  CreateApprovalInput,
+  ListApprovalsQuery,
+  TicketApprovalRow,
+  TicketOptionsQuery,
+  UpdateApprovalInput,
+} from './approval-schemas.js';
+import { recordLifecycleRoutes } from './lifecycle-routes.js';
+import { Assignee } from './schemas.js';
+import {
+  allOf,
+  fieldError,
+  ListMeta,
+  notCustomer,
+  recordChanged,
+  requireAction,
+  requireActionOrSettings,
+  str,
+  SUPPORT_DOMAIN,
+  userIdOf,
+  type SupportEnv,
+} from './shared.js';
+import {
+  availableTransitionsOf,
+  denied,
+  handleDenied,
+  lifecycleApiError,
+  reachesTicket,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+import { IdempotencyHeader, TicketParams } from './ticket-schemas.js';
+
+type Row = Record<string, unknown>;
+const tags = ['Approvals'];
+const create = { resource: APPROVALS_RESOURCE, action: 'create' } as const;
+
+export interface ApprovalRouteDeps {
+  database: DatabaseManager;
+  runtime: () => LifecycleRuntime;
+  appName: string;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+}
+
+const DECISIONS = new Set(['approve', 'reject']);
+
+/** Deleting what is no longer a draft: it was submitted since the page read it. */
+const notDraft = () =>
+  new ApiError({
+    status: 'ABORTED',
+    reason: 'APPROVAL_NOT_DRAFT',
+    domain: SUPPORT_DOMAIN,
+    message:
+      'Only a draft can be deleted; a submitted approval stays on record.',
+  });
+const COPYABLE = new Set(['rejected', 'withdrawn']);
+
+/** A refused submission as field violations with their reasons; any other lifecycle refusal as usual. */
+function submitError(error: unknown, inputField?: string): unknown {
+  if (error instanceof SubmitRefused) {
+    const [first] = error.submitProblems;
+    return new ApiError({
+      status: 'INVALID_ARGUMENT',
+      reason: first.reason,
+      domain: SUPPORT_DOMAIN,
+      message: first.message,
+      fieldViolations: error.submitProblems.map((problem) => ({
+        field: problem.field,
+        reason: problem.reason,
+        description: problem.message,
+      })),
+    });
+  }
+  return lifecycleApiError(error, inputField);
+}
+
+/** Whether the caller may take part in this approval's progress: as an applicant (`create`) or a decider. */
+async function takesPart(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  approvalId: string,
+): Promise<boolean> {
+  return (
+    Boolean(await approvalPolicy(authz, 'create')) ||
+    (await reachesApproval(database, authz, 'decide', approvalId))
+  );
+}
+
+/** The approval as its page shows it to this caller. */
+async function detailFor(
+  deps: Pick<ApprovalRouteDeps, 'database' | 'runtime'>,
+  authz: AuthorizationContext,
+  userId: string,
+  row: Row,
+): Promise<ApprovalDetailView> {
+  const id = str(row.id);
+  const [creates, decides, deletes, ticketCanOpen, history] = await Promise.all(
+    [
+      approvalPolicy(authz, 'create').then(Boolean),
+      reachesApproval(deps.database, authz, 'decide', id),
+      reachesApproval(deps.database, authz, 'delete', id),
+      reachesTicket(deps.database, authz, 'view', str(row.ticketId)),
+      deps.runtime().history(APPROVAL_LIFECYCLE, id),
+    ],
+  );
+  const available = await availableTransitionsOf(
+    deps.runtime(),
+    APPROVAL_LIFECYCLE,
+    id,
+    userId,
+    creates || decides,
+    'APPROVAL_ACTION_DENIED',
+  );
+  const allowed = (name: string) =>
+    available.some(
+      (transition) => transition.name === name && transition.allowed,
+    );
+  const status = str(row.status);
+  const draft = status === 'draft';
+  const applicant = str(row.applicantId) === userId;
+  return approvalDetail(deps.database.connection(), row, {
+    can: {
+      edit: draft && applicant && creates,
+      delete: draft && deletes,
+      submit: creates && allowed('submit'),
+      withdraw: creates && allowed('withdraw'),
+      decide: decides && (allowed('approve') || allowed('reject')),
+      copy: creates && COPYABLE.has(status),
+    },
+    available,
+    ticketCanOpen,
+    userId,
+    transitions: [...history.transitions].sort((a, b) => a.version - b.version),
+  });
+}
+
+/** The approval the caller may open, or 404. */
+async function visibleApproval(
+  c: Context<SupportEnv>,
+  database: DatabaseManager,
+  approvalId: string,
+): Promise<Row> {
+  const row = await openableApproval(
+    database,
+    c.get('authz'),
+    userIdOf(c),
+    approvalId,
+  );
+  if (!row) throw approvalNotFound(approvalId);
+  return row;
+}
+
+async function checkItem(
+  connection: DatabaseConnection,
+  itemId: string,
+  keep?: string,
+): Promise<void> {
+  const item = await connection.query
+    .selectFrom('approvalItems')
+    .select(['id', 'enabled'])
+    .where('id', '=', itemId)
+    .executeTakeFirst();
+  if (!item)
+    throw fieldError(
+      'itemId',
+      'ITEM_INVALID',
+      'The approval item does not exist.',
+    );
+  if (!item.enabled && itemId !== keep)
+    throw fieldError(
+      'itemId',
+      'ITEM_DISABLED',
+      'This approval item is no longer in use: choose another.',
+    );
+}
+
+/** An approver the applicant chooses: an enabled colleague other than themselves. */
+async function checkApprover(
+  connection: DatabaseConnection,
+  approverId: string,
+  applicantId: string,
+): Promise<void> {
+  if (approverId === applicantId)
+    throw fieldError(
+      'approverId',
+      'APPROVER_IS_APPLICANT',
+      'Nobody approves their own request.',
+    );
+  if (!(await activeUsers(connection, [approverId])).has(approverId))
+    throw fieldError(
+      'approverId',
+      'APPROVER_INVALID',
+      'The approver does not exist, is disabled or is not a colleague.',
+    );
+}
+
+export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = deps;
+  const root = () => database.connection();
+  const routes = new Hono<SupportEnv>();
+  const participating = requireAction(ANY_APPROVAL_ACTION, ['approvals']);
+  const creating = requireAction(create, ['approvals']);
+
+  /** The draft the URL names, editable by the caller: their own, still a draft. Ahead of the validators. */
+  const ownDraft: MiddlewareHandler<SupportEnv> = async (c, next) => {
+    const approvalId = c.req.param('approvalId') ?? '';
+    const row = await visibleApproval(c, database, approvalId);
+    if (str(row.applicantId) !== userIdOf(c))
+      throw denied(
+        'APPROVAL_APPLICANT_ONLY',
+        'Only the applicant can change their approval.',
+      );
+    // Submitted since it was read, perhaps by this very request's first attempt: answer the approval as it is.
+    if (row.status !== 'draft')
+      throw recordChanged(
+        await detailFor(deps, c.get('authz'), userIdOf(c), row),
+      );
+    return next();
+  };
+
+  routes.get(
+    '/approvals',
+    authenticate,
+    authorization,
+    participating,
+    describeRoute({
+      tags,
+      summary: 'List approvals',
+      operationId: 'listApprovals',
+      description:
+        'Requires any `support.approvals` action. `view=approver` lists the approvals the caller decides (any status), `view=mine` those they applied for, `view=all` everything within `view` (403 `APPROVAL_VIEW_DENIED` without it).',
+      responses: {
+        '200': listResponse(ApprovalSummary, ListMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ListApprovalsQuery),
+    async (c) => {
+      const query = c.req.valid('query');
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      // `mine` and `approver` are the caller's own; `all` is what `view` reaches.
+      const policy =
+        query.view === 'all' ? await approvalPolicy(authz, 'view') : undefined;
+      if (query.view === 'all' && !policy)
+        throw denied(
+          'APPROVAL_VIEW_DENIED',
+          'Viewing every approval is not allowed.',
+        );
+      const approvals = policy
+        ? database.repository('approvals').withPolicy(policy)
+        : database.repository('approvals');
+      const q = query.q?.trim();
+      const approvalNumber = q ? /^(?:AP-)?(\d{1,9})$/i.exec(q) : null;
+      const ticketNumber = q ? /^(?:NS-)?(\d{1,9})$/i.exec(q) : null;
+      const where = allOf([
+        query.view === 'mine' && ((f) => f.string('applicantId').eq(me)),
+        query.view === 'approver' && ((f) => f.string('approverId').eq(me)),
+        query.status && ((f) => f.string('status').eq(query.status!)),
+        query.itemId && ((f) => f.string('itemId').eq(query.itemId!)),
+        query.ticketId && ((f) => f.string('ticketId').eq(query.ticketId!)),
+        q &&
+          ((f) =>
+            f.or([
+              f
+                .relation('ticket')
+                .some((ticket) =>
+                  ticket.or([
+                    ticket.string('title').includes(q, { mode: 'insensitive' }),
+                    ...(ticketNumber && !/^AP-/i.test(q)
+                      ? [ticket.number('number').eq(Number(ticketNumber[1]))]
+                      : []),
+                  ]),
+                ),
+              ...(approvalNumber && !/^NS-/i.test(q)
+                ? [f.number('number').eq(Number(approvalNumber[1]))]
+                : []),
+            ])),
+      ]);
+      const sort: RepositorySort<Row> = (s) => [
+        s.field(query.sort)[query.order]().nullsLast(),
+        s.field('id').asc(),
+      ];
+      const [rows, total] = await Promise.all([
+        approvals.findMany({
+          ...where,
+          sort,
+          limit: query.pageSize,
+          offset: (query.page - 1) * query.pageSize,
+        }),
+        approvals.count(where),
+      ]);
+      return c.json({
+        data: await approvalSummaries(root(), rows),
+        meta: { page: query.page, pageSize: query.pageSize, total },
+      });
+    },
+  );
+
+  routes.get(
+    '/approvals/approverPreview',
+    authenticate,
+    authorization,
+    creating,
+    describeRoute({
+      tags,
+      summary: 'Preview whom the rules pick as approver',
+      operationId: 'previewApprover',
+      description:
+        'Requires `support.approvals` `create`. The approver the current rules give the caller’s request for this item and amount, with the rule that matched, skipping a rule whose approver is the caller; null when no rule applies. Writes nothing.',
+      responses: {
+        '200': dataResponse(ApproverPreview),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ApproverPreviewQuery),
+    async (c) => {
+      const { itemId, amount } = c.req.valid('query');
+      return c.json({
+        data: await approverSuggestion(root(), {
+          itemId,
+          amount: amount ?? null,
+          applicantId: userIdOf(c),
+        }),
+      });
+    },
+  );
+
+  routes.get(
+    '/approvalApprovers',
+    authenticate,
+    authorization,
+    requireActionOrSettings([create], {
+      id: APPROVAL_RULES_SETTINGS,
+      action: 'read',
+    }),
+    describeRoute({
+      tags,
+      summary: 'List the people who can be approvers',
+      operationId: 'listApprovalApprovers',
+      description: `Requires \`support.approvals\` \`create\` or the \`${APPROVAL_RULES_SETTINGS}\` settings item's \`read\`. Enabled people by name, never customer (portal) accounts, matching \`q\` by name or email, at most \`limit\` (50 by default). The caller is left out unless \`includeSelf=true\` (the rules editor); nobody approves their own request.`,
+      responses: {
+        '200': dataResponse(Assignee.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ApproversQuery),
+    async (c) => {
+      const { q, limit, includeSelf } = c.req.valid('query');
+      let query = database
+        .query()
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('kind', '=', 'person')
+        .where('disabledAt', 'is', null)
+        .where('deletedAt', 'is', null)
+        .where(notCustomer);
+      if (includeSelf !== 'true') query = query.where('id', '!=', userIdOf(c));
+      if (q) {
+        // A `%` or `_` the person typed widens the match a little; it reveals nothing beyond the list itself.
+        const pattern = `%${q}%`;
+        query = query.where((eb) =>
+          eb.or([eb('name', 'like', pattern), eb('email', 'like', pattern)]),
+        );
+      }
+      const rows = await query.orderBy('name', 'asc').limit(limit).execute();
+      return c.json({
+        data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),
+      });
+    },
+  );
+
+  routes.get(
+    '/approvalTicketOptions',
+    authenticate,
+    authorization,
+    creating,
+    describeRoute({
+      tags,
+      summary: 'List the tickets an approval can be started on',
+      operationId: 'listApprovalTicketOptions',
+      description:
+        'Requires `support.approvals` `create`. Tickets the caller handles (`support.tickets` `handle`), most recently updated first, matching `q` by number (`NS-1009`, `1009`) or title; empty without `handle`. Creating an approval checks again.',
+      responses: {
+        '200': dataResponse(ApprovalTicketOption.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', TicketOptionsQuery),
+    async (c) => {
+      const { q, limit } = c.req.valid('query');
+      const policy = await ticketPolicy(c.get('authz'), 'handle');
+      if (!policy) return c.json({ data: [] });
+      const words = q?.trim();
+      const number = words ? /^(?:NS-)?(\d{1,9})$/i.exec(words) : null;
+      const where = allOf([
+        words &&
+          ((f) =>
+            f.or([
+              f.string('title').includes(words, { mode: 'insensitive' }),
+              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+            ])),
+      ]);
+      const rows = await database
+        .repository('tickets')
+        .withPolicy(policy)
+        .findMany({
+          ...where,
+          sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
+          limit,
+        });
+      const companies = await byIds(
+        root(),
+        'companies',
+        ['id', 'name'],
+        rows.map((row) => row.companyId),
+      );
+      return c.json({
+        data: rows.map((row) => {
+          const company = companies.get(str(row.companyId));
+          return {
+            id: str(row.id),
+            number: Number(row.number),
+            title: str(row.title),
+            company: company
+              ? { id: str(company.id), name: str(company.name) }
+              : null,
+          };
+        }),
+      });
+    },
+  );
+
+  routes.post(
+    '/approvals',
+    authenticate,
+    authorization,
+    creating,
+    describeRoute({
+      tags,
+      summary: 'Start an approval',
+      operationId: 'createApproval',
+      description:
+        'Requires `support.approvals` `create` and `support.tickets` `handle` on the ticket. Creates a draft; the approver is the applicant’s choice, or the rules’ (`approverSource`). With `submit: true` the draft is submitted in the same transaction, and a refusal creates nothing. Send an `Idempotency-Key`. A draft writes nothing on the ticket.',
+      responses: {
+        '201': dataResponse(ApprovalDetailSchema, 'The approval.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`TICKET_INVALID`, `ITEM_INVALID`, `ITEM_DISABLED`, `APPROVER_INVALID`, `APPROVER_IS_APPLICANT`, and with `submit` also `DESCRIPTION_REQUIRED`, `APPROVER_REQUIRED`), each under its field; or the operation key is invalid.',
+        ),
+        '403': apiErrorResponse(
+          403,
+          'The caller does not handle the ticket (`TICKET_HANDLE_DENIED`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateApprovalInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      if (!(await reachesTicket(database, authz, 'view', input.ticketId)))
+        throw fieldError(
+          'ticketId',
+          'TICKET_INVALID',
+          'The ticket does not exist.',
+        );
+      if (!(await reachesTicket(database, authz, 'handle', input.ticketId)))
+        throw handleDenied();
+      await checkItem(root(), input.itemId);
+      if (input.approverId) await checkApprover(root(), input.approverId, me);
+      // Copying files needs the source approval to be one the caller may open.
+      if (
+        input.copyFilesFrom &&
+        !(await openableApproval(database, authz, me, input.copyFilesFrom))
+      )
+        throw fieldError(
+          'copyFilesFrom',
+          'APPROVAL_NOT_FOUND',
+          'The approval to copy files from does not exist.',
+        );
+      let result;
+      try {
+        result = await executeIdempotentMutation({
+          connection: root(),
+          key,
+          principal: `${deps.appName}:${me}`,
+          operation: 'approvals/create',
+          input,
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (transaction) => {
+            const created = await createApproval(
+              transaction,
+              deps.runtime(),
+              {
+                ticketId: input.ticketId,
+                itemId: input.itemId,
+                amount: amountOf(input.amount),
+                description: input.description ?? null,
+                approverId: input.approverId ?? null,
+              },
+              me,
+            );
+            if (input.copyFilesFrom)
+              await copyFiles(
+                transaction,
+                { ownerType: 'approval', ownerId: input.copyFilesFrom },
+                { ownerType: 'approval', ownerId: created.id, actorId: me },
+              );
+            await attachFiles(transaction, {
+              fileIds: input.fileIds,
+              ownerType: 'approval',
+              ownerId: created.id,
+              actorId: me,
+            });
+            if (input.submit)
+              await submitApproval(
+                transaction,
+                deps.runtime(),
+                created.id,
+                me,
+                1,
+              );
+            return created;
+          },
+        });
+      } catch (error) {
+        throw submitError(error);
+      }
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const row = await visibleApproval(c, database, result.data.id);
+      return c.json({ data: await detailFor(deps, authz, me, row) }, 201);
+    },
+  );
+
+  routes.get(
+    '/approvals/:approvalId',
+    authenticate,
+    authorization,
+    participating,
+    describeRoute({
+      tags,
+      summary: 'Get an approval',
+      operationId: 'getApproval',
+      description:
+        'Requires `support.approvals` `view` reaching it, or being its applicant or approver while holding any approvals action. `can` says what the caller may do; `available` lists the status changes with their blockers; `history` is the log with names; a draft carries the rules’ `suggestedApprover`.',
+      responses: {
+        '200': dataResponse(ApprovalDetailSchema),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The approval does not exist, or the caller may not open it (`APPROVAL_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', ApprovalParams),
+    async (c) => {
+      const { approvalId } = c.req.valid('param');
+      const row = await visibleApproval(c, database, approvalId);
+      return c.json({
+        data: await detailFor(deps, c.get('authz'), userIdOf(c), row),
+      });
+    },
+  );
+
+  routes.patch(
+    '/approvals/:approvalId',
+    authenticate,
+    authorization,
+    creating,
+    ownDraft,
+    describeRoute({
+      tags,
+      summary: 'Change a draft approval',
+      operationId: 'updateApproval',
+      description:
+        'Requires `support.approvals` `create`; the applicant’s own draft only. Send the fields that change with the `version` that was read. `approverId: null` goes back to the rules, which a changed item or amount asks again. With `submit: true` the draft is saved and submitted in one transaction, the rules asked once more unless the applicant chose the approver; a refusal keeps the draft as it was. A retry after an unknown outcome answers 409 with the approval as it is.',
+      responses: {
+        '200': dataResponse(ApprovalDetailSchema, 'The approval.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`ITEM_INVALID`, `ITEM_DISABLED`, `APPROVER_INVALID`, `APPROVER_IS_APPLICANT`, with `submit` also `DESCRIPTION_REQUIRED`, `APPROVER_REQUIRED`).',
+        ),
+        '403': apiErrorResponse(
+          403,
+          'Not the applicant (`APPROVAL_APPLICANT_ONLY`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The approval does not exist (`APPROVAL_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The approval changed since it was read, or is no longer a draft (`RECORD_CHANGED`); `metadata.record` is the latest.',
+        ),
+      },
+    }),
+    apiValidator('param', ApprovalParams),
+    apiValidator('json', UpdateApprovalInput),
+    async (c) => {
+      const { approvalId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      const stale = async () => {
+        const row = await database
+          .repository('approvals')
+          .findOne({ filter: { id: approvalId } });
+        return recordChanged(
+          row ? await detailFor(deps, authz, me, row) : null,
+        );
+      };
+      let outcome: 'saved' | 'stale';
+      try {
+        outcome = await database.transaction(async (connection) => {
+          const row = await connection
+            .repository('approvals')
+            .findOne({ filter: { id: approvalId } });
+          if (
+            !row ||
+            row.status !== 'draft' ||
+            Number(row.lifecycleVersion) !== input.version
+          )
+            return 'stale' as const;
+          const values: Record<string, unknown> = {};
+          if (input.itemId !== undefined && input.itemId !== str(row.itemId)) {
+            await checkItem(connection, input.itemId, str(row.itemId));
+            values.itemId = input.itemId;
+          }
+          if (input.amount !== undefined)
+            values.amount = amountOf(input.amount);
+          if (input.description !== undefined)
+            values.description = input.description;
+          const itemId =
+            (values.itemId as string | undefined) ?? str(row.itemId);
+          const amount =
+            input.amount !== undefined
+              ? amountOf(input.amount)
+              : amountOf(row.amount);
+          const manual =
+            input.approverId !== undefined
+              ? input.approverId !== null
+              : row.approverSource === 'manual';
+          if (input.approverId) {
+            await checkApprover(connection, input.approverId, me);
+            Object.assign(values, {
+              approverId: input.approverId,
+              approverSource: 'manual',
+              ruleId: null,
+            });
+          } else if (!manual) {
+            // Following the rules: ask them again for the item and amount as they now are.
+            const choice = await ruleApprover(connection, {
+              itemId,
+              amount,
+              applicantId: me,
+            });
+            Object.assign(values, {
+              approverId: choice?.approverId ?? null,
+              approverSource: choice ? 'rule' : null,
+              ruleId: choice?.ruleId ?? null,
+            });
+          }
+          if (
+            !(await updateApprovalIf(connection, approvalId, input.version, {
+              ...values,
+              updatedAt: new Date(),
+            }))
+          )
+            return 'stale' as const;
+          if (input.fileIds !== undefined) {
+            // The whole set: kept ones stay, new uploads are attached, the rest go back to the uploader.
+            const held = new Set(
+              (
+                await connection.query
+                  .selectFrom('supportFiles')
+                  .select('id')
+                  .where('ownerType', '=', 'approval')
+                  .where('ownerId', '=', approvalId)
+                  .execute()
+              ).map((file) => str(file.id)),
+            );
+            const keep = input.fileIds.filter((id) => held.has(id));
+            await detachFiles(connection, 'approval', approvalId, keep);
+            await attachFiles(connection, {
+              fileIds: input.fileIds.filter((id) => !held.has(id)),
+              ownerType: 'approval',
+              ownerId: approvalId,
+              actorId: me,
+            });
+          }
+          if (input.submit)
+            await submitApproval(
+              connection,
+              deps.runtime(),
+              approvalId,
+              me,
+              input.version + 1,
+            );
+          return 'saved' as const;
+        });
+      } catch (error) {
+        throw submitError(error);
+      }
+      if (outcome === 'stale') throw await stale();
+      const row = await visibleApproval(c, database, approvalId);
+      return c.json({ data: await detailFor(deps, authz, me, row) });
+    },
+  );
+
+  routes.delete(
+    '/approvals/:approvalId',
+    authenticate,
+    authorization,
+    requireAction({ resource: APPROVALS_RESOURCE, action: 'delete' }, [
+      'approvals',
+    ]),
+    async (c, next) => {
+      const approvalId = c.req.param('approvalId') ?? '';
+      const row = await visibleApproval(c, database, approvalId);
+      if (
+        !(await reachesApproval(database, c.get('authz'), 'delete', approvalId))
+      )
+        throw denied(
+          'APPROVAL_DELETE_DENIED',
+          'Deleting this approval is not allowed.',
+        );
+      if (row.status !== 'draft') throw notDraft();
+      return next();
+    },
+    describeRoute({
+      tags,
+      summary: 'Delete a draft approval',
+      operationId: 'deleteApproval',
+      description:
+        'Requires `support.approvals` `delete` on this approval (one’s own drafts, or every draft). A submitted approval stays on record.',
+      responses: {
+        '204': emptyResponse('The draft was deleted.'),
+        ...apiErrorResponses,
+        '403': apiErrorResponse(
+          403,
+          'Not one the caller may delete (`APPROVAL_DELETE_DENIED`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'It was submitted since it was read (`APPROVAL_NOT_DRAFT`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The approval does not exist (`APPROVAL_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', ApprovalParams),
+    async (c) => {
+      const { approvalId } = c.req.valid('param');
+      await database.transaction(async (connection) => {
+        const result = await connection.repository('approvals').deleteMany({
+          filter: { id: approvalId, status: 'draft' },
+        });
+        if (!result.deletedCount) throw notDraft();
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/approvals',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'view' }, ['tickets']),
+    describeRoute({
+      tags,
+      summary: 'List a ticket’s approvals',
+      operationId: 'listTicketApprovals',
+      description:
+        'Requires `support.tickets` `view` on the ticket and any `support.approvals` action (403 `APPROVAL_VIEW_DENIED` without one). Every approval of the ticket, newest first; `canOpen` says whether the caller may open it.',
+      responses: {
+        '200': dataResponse(TicketApprovalRow.array()),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const authz = c.get('authz');
+      const me = userIdOf(c);
+      if (!(await reachesTicket(database, authz, 'view', ticketId)))
+        throw ticketNotFound(ticketId);
+      if (!(await takesPartInApprovals(authz)))
+        throw denied(
+          'APPROVAL_VIEW_DENIED',
+          'Viewing approvals is not allowed.',
+        );
+      const rows = await database.repository('approvals').findMany({
+        filter: { ticketId },
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').asc()],
+        limit: 200,
+      });
+      const policy = await approvalPolicy(authz, 'view');
+      const viewable = new Set(
+        policy
+          ? (
+              await database
+                .repository('approvals')
+                .withPolicy(policy)
+                .findMany({ filter: { ticketId }, limit: 200 })
+            ).map((row) => str(row.id))
+          : [],
+      );
+      const summaries = await approvalSummaries(root(), rows);
+      return c.json({
+        data: summaries.map((summary, index) => {
+          const row = rows[index];
+          return {
+            ...summary,
+            canOpen:
+              viewable.has(summary.id) ||
+              str(row.applicantId) === me ||
+              str(row.approverId) === me,
+          };
+        }),
+      });
+    },
+  );
+
+  routes.route(
+    '/',
+    recordLifecycleRoutes(
+      {
+        lifecycle: APPROVAL_LIFECYCLE,
+        collection: 'approvals',
+        resource: APPROVALS_RESOURCE,
+        noun: 'Approval',
+        policy: (authz, action) =>
+          approvalPolicy(authz, action === 'handle' ? 'decide' : 'view'),
+        notFound: approvalNotFound,
+        handleDenied: approvalDenied,
+        deniedCode: 'APPROVAL_ACTION_DENIED',
+        viewActions: ['view', 'create', 'decide'],
+        canView: async (c, id) =>
+          Boolean(
+            await openableApproval(database, c.get('authz'), userIdOf(c), id),
+          ),
+        fireActions: ['create', 'decide'],
+        canFire: (c, id) => takesPart(database, c.get('authz'), id),
+        // Deciding takes `decide` on this approval; submitting and withdrawing, `create`. The guards then say whose.
+        mayFire: async (c, id, transition) =>
+          DECISIONS.has(transition)
+            ? reachesApproval(database, c.get('authz'), 'decide', id)
+            : Boolean(await approvalPolicy(c.get('authz'), 'create')),
+        mapError: (error) => submitError(error, 'input'),
+      },
+      database,
+      deps.runtime,
+      authenticate,
+      authorization,
+    ),
+  );
+
+  return routes;
+}

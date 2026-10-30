@@ -1,0 +1,748 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+const operationKey = () => `${Date.now()}.${randomUUID()}`;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = operationKey(),
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+
+/** Staff, a company with two contacts and another company, one application for the whole file. */
+async function world(testApp: TestApp) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
+  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const other = (
+    await send(lead, 'POST', '/companies', {
+      name: `别家${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = async (companyId: string, name: string, email?: string) =>
+    (
+      await send(lead, 'POST', '/contacts', {
+        name,
+        companyId,
+        ...(email ? { email } : {}),
+      })
+    ).body.data;
+  return {
+    admin,
+    lead,
+    agent,
+    company,
+    other,
+    alice: await contact(company.id, `Alice${n}`, `alice${n}@customer.test`),
+    bob: await contact(company.id, `Bob${n}`, `bob${n}@customer.test`),
+    carol: await contact(other.id, `Carol${n}`, `carol${n}@other.test`),
+    nomail: await contact(company.id, `NoMail${n}`),
+  };
+}
+
+/** Turns portal access on and signs the contact in with the password it answered. */
+async function admit(testApp: TestApp, lead: Session, contact: Body) {
+  const turned = await send(lead, 'PATCH', `/contacts/${contact.id}`, {
+    version: contact.version,
+    portalAccess: true,
+  });
+  expect(turned.status).toBe(200);
+  const password = turned.body.data.portal.initialPassword as string;
+  const session = await signIn(testApp, { email: contact.email, password });
+  return { session, password, contact: turned.body.data as Body };
+}
+
+test('declares every route, asks for a session, and nobody can register', async ({
+  app,
+  request,
+  connection,
+}) => {
+  // Self-registration is off: accounts are made by administrators and, for customers, by staff on contacts.
+  const signUp = await request('/auth/sign-up/email', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({
+      name: 'Walk-in',
+      email: 'walk-in@example.test',
+      password: 'Walk-in-test-123!',
+    }),
+  });
+  expect(signUp.status).toBeGreaterThanOrEqual(400);
+  expect(
+    await connection.query
+      .selectFrom('user')
+      .select('id')
+      .where('email', '=', 'walk-in@example.test')
+      .executeTakeFirst(),
+  ).toBeUndefined();
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of [
+    '/portal/session',
+    '/portal/me',
+    '/portal/tickets',
+    '/portal/tickets/x',
+    '/portal/tickets/x/messages',
+  ])
+    expect({ path, status: (await request(path)).status }).toEqual({
+      path,
+      status: 401,
+    });
+});
+
+test('turning access on issues an account with a password shown once; customers never reach staff data', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, lead, agent, alice, bob, nomail } = await world(testApp);
+
+  // Staff are told they are not customers, and the portal refuses them.
+  expect((await send(lead, 'GET', '/portal/session')).body.data).toEqual({
+    portal: false,
+  });
+  expect((await send(lead, 'GET', '/portal/me')).body.error.reason).toBe(
+    'PORTAL_ACCESS_DENIED',
+  );
+  expect((await send(agent, 'GET', '/portal/tickets')).status).toBe(403);
+
+  const { session, password, contact } = await admit(testApp, lead, alice);
+  expect(password).toMatch(/^[A-HJ-NP-Za-km-z2-9]{16}$/);
+  expect(contact.portal).toMatchObject({
+    enabled: true,
+    userId: expect.any(String),
+  });
+  const read = await send(lead, 'GET', `/contacts/${alice.id}`);
+  expect(read.body.data.portal).toEqual({
+    enabled: true,
+    userId: contact.portal.userId,
+    lastSignInAt: expect.any(String),
+  });
+  expect(JSON.stringify(read.body)).not.toContain(password);
+
+  expect((await send(session, 'GET', '/portal/session')).body.data).toEqual({
+    portal: true,
+  });
+  expect((await send(session, 'GET', '/portal/me')).body.data).toMatchObject({
+    contact: { id: alice.id, name: alice.name, email: alice.email },
+    company: { shareTickets: false },
+  });
+  // A portal session reaches no staff data: every business, settings and administration endpoint refuses it.
+  for (const path of [
+    '/tickets',
+    '/tickets/x',
+    '/ticketOptions',
+    '/taskTicketOptions',
+    '/companies',
+    `/companies/${alice.companyId}`,
+    '/contacts',
+    `/contacts/${alice.id}`,
+    '/tasks',
+    '/taskOptions',
+    '/supportAssignees',
+    '/tags',
+    '/ticketSubstatuses',
+    '/services',
+    '/workflows',
+    '/workflows/tickets/executions',
+    '/lifecycles/tickets/lifecycle',
+    '/users',
+  ])
+    expect({ path, status: (await send(session, 'GET', path)).status }).toEqual(
+      {
+        path,
+        status: 403,
+      },
+    );
+  expect(
+    (
+      await send(session, 'POST', '/tickets', {
+        title: 'x',
+        companyId: alice.companyId,
+        contactId: alice.id,
+      })
+    ).status,
+  ).toBe(403);
+  // No role, no permission set: the account is a customer only.
+  const assignments = await connection.query
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('permissionSetKey')
+    .where('subjectId', '=', contact.portal.userId)
+    .execute();
+  expect(assignments).toEqual([]);
+  // User management may not give it roles either.
+  const roled = await send(admin, 'PATCH', `/users/${contact.portal.userId}`, {
+    roleScopes: { app: ['support-agent'] },
+  });
+  expect(roled.status).toBe(400);
+  expect(roled.body.error.reason).toBe('CUSTOMER_ACCOUNT_NO_ROLES');
+
+  // A customer account is never a colleague.
+  const people = await send(
+    lead,
+    'GET',
+    `/supportAssignees?q=${encodeURIComponent(alice.name)}`,
+  );
+  expect(people.body.data).toEqual([]);
+  const ticket = (
+    await send(lead, 'POST', '/tickets', {
+      title: '工单',
+      companyId: alice.companyId,
+      contactId: alice.id,
+    })
+  ).body.data;
+  expect(
+    (
+      await send(lead, 'PATCH', `/tickets/${ticket.id}`, {
+        version: ticket.version,
+        ownerId: contact.portal.userId,
+      })
+    ).body.error.reason,
+  ).toBe('OWNER_INVALID');
+  expect(
+    (
+      await send(lead, 'PATCH', `/tickets/${ticket.id}`, {
+        version: ticket.version,
+        participantIds: [contact.portal.userId],
+      })
+    ).body.error.reason,
+  ).toBe('PARTICIPANT_INVALID');
+  expect(
+    (
+      await send(lead, 'POST', '/tasks', {
+        title: '任务',
+        ownerId: contact.portal.userId,
+      })
+    ).body.error.reason,
+  ).toBe('OWNER_INVALID');
+
+  // Refusals when access cannot be turned on.
+  expect(
+    (
+      await send(lead, 'PATCH', `/contacts/${nomail.id}`, {
+        version: nomail.version,
+        portalAccess: true,
+      })
+    ).body.error.reason,
+  ).toBe('PORTAL_EMAIL_REQUIRED');
+  const leftCompany = (
+    await send(lead, 'PATCH', `/contacts/${bob.id}`, {
+      version: bob.version,
+      employed: false,
+    })
+  ).body.data;
+  expect(
+    (
+      await send(lead, 'PATCH', `/contacts/${bob.id}`, {
+        version: leftCompany.version,
+        portalAccess: true,
+      })
+    ).body.error.reason,
+  ).toBe('CONTACT_NOT_EMPLOYED');
+  const colleagueEmail = (
+    await send(lead, 'PATCH', `/contacts/${bob.id}`, {
+      version: leftCompany.version,
+      employed: true,
+      email: agent.user.email,
+    })
+  ).body.data;
+  const taken = await send(lead, 'PATCH', `/contacts/${bob.id}`, {
+    version: colleagueEmail.version,
+    portalAccess: true,
+  });
+  expect(taken.status).toBe(409);
+  expect(taken.body.error.reason).toBe('PORTAL_EMAIL_TAKEN');
+  // Nothing was written: the contact is still off.
+  expect(
+    (await send(lead, 'GET', `/contacts/${bob.id}`)).body.data.portal.enabled,
+  ).toBe(false);
+
+  // An email change follows to the account, and must be free.
+  expect(
+    (
+      await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+        version: contact.version,
+        email: lead.user.email,
+      })
+    ).body.error.reason,
+  ).toBe('PORTAL_EMAIL_TAKEN');
+  const moved = await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+    version: contact.version,
+    email: `new-${alice.email}`,
+  });
+  expect(moved.status).toBe(200);
+  expect(moved.body.data.portal.initialPassword).toBeUndefined();
+  await signIn(testApp, { email: `new-${alice.email}`, password });
+});
+
+test('turning access off, resetting the password and leaving the company end the sessions', async ({
+  testApp,
+}) => {
+  const { lead, company, alice, bob } = await world(testApp);
+  const first = await admit(testApp, lead, alice);
+
+  const off = await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+    version: first.contact.version,
+    portalAccess: false,
+  });
+  expect(off.body.data.portal).toEqual({
+    enabled: false,
+    userId: first.contact.portal.userId,
+    lastSignInAt: null,
+  });
+  expect((await send(first.session, 'GET', '/portal/me')).status).toBe(401);
+  await expect(
+    signIn(testApp, { email: alice.email, password: first.password }),
+  ).rejects.toThrow();
+  expect(
+    (await send(lead, 'POST', `/contacts/${alice.id}/portalPassword`)).body
+      .error.reason,
+  ).toBe('PORTAL_ACCESS_OFF');
+
+  // On again: the same account, a new password.
+  const again = await admit(testApp, lead, off.body.data);
+  expect(again.contact.portal.userId).toBe(first.contact.portal.userId);
+  expect(again.password).not.toBe(first.password);
+
+  const reset = await send(
+    lead,
+    'POST',
+    `/contacts/${alice.id}/portalPassword`,
+  );
+  expect(reset.status).toBe(200);
+  expect((await send(again.session, 'GET', '/portal/me')).status).toBe(401);
+  const third = await signIn(testApp, {
+    email: alice.email,
+    password: reset.body.data.password as string,
+  });
+  expect((await send(third, 'GET', '/portal/me')).status).toBe(200);
+
+  // No longer employed: access goes off with the sessions.
+  const current = (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data;
+  const left = await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+    version: current.version,
+    employed: false,
+  });
+  expect(left.body.data).toMatchObject({
+    portalAccess: false,
+    portal: { enabled: false },
+  });
+  expect((await send(third, 'GET', '/portal/me')).status).toBe(401);
+
+  // An inactive company: all its contacts lose access.
+  const bobIn = await admit(testApp, lead, bob);
+  const latest = (await send(lead, 'GET', `/companies/${company.id}`)).body
+    .data;
+  expect(
+    (
+      await send(lead, 'PATCH', `/companies/${company.id}`, {
+        version: latest.version,
+        status: 'inactive',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await send(bobIn.session, 'GET', '/portal/me')).status).toBe(401);
+  expect(
+    (await send(lead, 'GET', `/contacts/${bob.id}`)).body.data.portal.enabled,
+  ).toBe(false);
+});
+
+test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({
+  testApp,
+}) => {
+  const { lead, company, alice, bob, carol } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+
+  const key = operationKey();
+  const input = { title: '无法导出报表', description: '点导出没有反应。' };
+  const created = await send(customer, 'POST', '/portal/tickets', input, key);
+  expect(created.status).toBe(201);
+  const ticket = created.body.data;
+  expect(ticket).toMatchObject({
+    title: '无法导出报表',
+    description: '点导出没有反应。',
+    customerStatus: 'inProgress',
+    contact: { name: alice.name },
+    fromMe: true,
+    canReply: true,
+    canResolve: true,
+  });
+  expect(Object.keys(ticket).sort()).toEqual(
+    [
+      'canReply',
+      'canResolve',
+      'closedReason',
+      'contact',
+      'createdAt',
+      'customerStatus',
+      'description',
+      'descriptionFiles',
+      'fromMe',
+      'id',
+      'lastActivityAt',
+      'number',
+      'title',
+    ].sort(),
+  );
+  // A ticket staff entered by hand stays internal.
+  const manual = (
+    await send(lead, 'POST', '/tickets', {
+      title: '内部登记',
+      companyId: company.id,
+      contactId: alice.id,
+    })
+  ).body.data;
+  expect(
+    (await send(customer, 'GET', `/portal/tickets/${manual.id}`)).status,
+  ).toBe(404);
+  expect(
+    (await send(lead, 'GET', `/tickets/${manual.id}`)).body.data,
+  ).toMatchObject({ portalVisible: false, portalAudience: null });
+  expect(
+    (await send(customer, 'GET', '/portal/tickets?status=all')).body.data.map(
+      (t: Body) => t.id,
+    ),
+  ).toEqual([ticket.id]);
+  expect(
+    (await send(customer, 'POST', '/portal/tickets', input, key)).body.data.id,
+  ).toBe(ticket.id);
+
+  // Staff see a portal ticket written by the customer.
+  const staffView = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
+    .data;
+  expect(staffView).toMatchObject({
+    source: 'portal',
+    ownerId: null,
+    contact: { id: alice.id },
+  });
+  const created1 = (await send(lead, 'GET', `/tickets/${ticket.id}/entries`))
+    .body.data[0];
+  expect(created1).toMatchObject({
+    action: 'created',
+    actorType: 'customer',
+    actor: { id: alice.id, name: alice.name },
+  });
+
+  // An internal note and a reply that waits for the customer.
+  await send(lead, 'POST', `/tickets/${ticket.id}/entries`, {
+    type: 'note',
+    content: '内部：怀疑是浏览器缓存',
+  });
+  await send(lead, 'POST', `/tickets/${ticket.id}/entries`, {
+    type: 'reply',
+    content: '请清除缓存后再试。',
+    then: { transition: 'pause' },
+  });
+  const waiting = await send(customer, 'GET', `/portal/tickets/${ticket.id}`);
+  expect(waiting.body.data.customerStatus).toBe('waitingForYou');
+  const [row] = (await send(customer, 'GET', '/portal/tickets')).body.data;
+  expect(Object.keys(row).sort()).toEqual(
+    [
+      'contact',
+      'createdAt',
+      'customerStatus',
+      'fromMe',
+      'id',
+      'lastActivityAt',
+      'lastSupportReplyAt',
+      'number',
+      'title',
+    ].sort(),
+  );
+  expect(row.lastSupportReplyAt).not.toBeNull();
+  // The internal note did not move what the customer sees; the reply did.
+  expect(row.lastActivityAt).toBe(row.lastSupportReplyAt);
+  const conversation = await send(
+    customer,
+    'GET',
+    `/portal/tickets/${ticket.id}/messages`,
+  );
+  expect(conversation.body.data).toEqual([
+    {
+      id: expect.any(String),
+      at: expect.any(String),
+      kind: 'support',
+      author: { name: lead.user.name },
+      fromMe: false,
+      content: '请清除缓存后再试。',
+      files: [],
+    },
+  ]);
+  expect(JSON.stringify(conversation.body)).not.toContain('内部');
+
+  // The customer's reply resumes the ticket.
+  const replied = await send(
+    customer,
+    'POST',
+    `/portal/tickets/${ticket.id}/messages`,
+    { content: '清了，还是不行。' },
+  );
+  expect(replied.status).toBe(201);
+  expect(replied.body.data).toMatchObject({
+    message: { kind: 'customer', author: { name: alice.name }, fromMe: true },
+    ticket: { customerStatus: 'inProgress' },
+  });
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data.status,
+  ).toBe('pending');
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ portalVisible: true, portalAudience: 'contact' });
+
+  // The customer confirms it is solved; a later message does not reopen it.
+  const resolved = await send(
+    customer,
+    'POST',
+    `/portal/tickets/${ticket.id}/resolve`,
+  );
+  expect(resolved.body.data).toMatchObject({
+    customerStatus: 'resolved',
+    canResolve: false,
+    canReply: true,
+  });
+  expect(
+    (await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`)).body
+      .error.reason,
+  ).toBe('STATE_CHANGED');
+  await send(customer, 'POST', `/portal/tickets/${ticket.id}/messages`, {
+    content: '谢谢！',
+  });
+  const staffAfter = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
+    .data;
+  expect(staffAfter.status).toBe('done');
+  // The message on the resolved ticket is in the conversation, and it may still be answered.
+  const afterResolve = await send(
+    customer,
+    'GET',
+    `/portal/tickets/${ticket.id}/messages`,
+  );
+  expect(afterResolve.body.data.at(-1)).toMatchObject({
+    kind: 'customer',
+    fromMe: true,
+    content: '谢谢！',
+  });
+  expect(
+    (await send(customer, 'GET', `/portal/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ customerStatus: 'resolved', canReply: true });
+  const staffEntries = (
+    await send(lead, 'GET', `/tickets/${ticket.id}/entries`)
+  ).body.data as Body[];
+  expect(
+    staffEntries.find(
+      (entry) =>
+        entry.action === 'statusChanged' &&
+        entry.changes.some((c: Body) => c.to === 'done'),
+    ),
+  ).toMatchObject({ actorType: 'customer', actor: { id: alice.id } });
+
+  // Another contact of the company sees it only when the company shares tickets.
+  const { session: colleague } = await admit(testApp, lead, bob);
+  for (const path of [
+    `/portal/tickets/${ticket.id}`,
+    `/portal/tickets/${ticket.id}/messages`,
+  ])
+    expect((await send(colleague, 'GET', path)).status).toBe(404);
+  expect(
+    (
+      await send(colleague, 'POST', `/portal/tickets/${ticket.id}/messages`, {
+        content: '我也有这个问题',
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (await send(colleague, 'GET', '/portal/tickets?scope=company')).body.error
+      .reason,
+  ).toBe('PORTAL_SHARING_OFF');
+  const companyRow = (await send(lead, 'GET', `/companies/${company.id}`)).body
+    .data;
+  await send(lead, 'PATCH', `/companies/${company.id}`, {
+    version: companyRow.version,
+    shareTickets: true,
+  });
+  const shared = await send(
+    colleague,
+    'GET',
+    '/portal/tickets?scope=company&status=all',
+  );
+  expect(shared.body.data.map((t: Body) => [t.id, t.fromMe])).toEqual([
+    [ticket.id, false],
+  ]);
+  expect(
+    (await send(colleague, 'GET', '/portal/tickets?status=all')).body.meta
+      .total,
+  ).toBe(0);
+  expect(
+    (await send(colleague, 'GET', `/portal/tickets/${ticket.id}`)).status,
+  ).toBe(200);
+  // The colleague reads Alice's messages as hers, not theirs; every message has exactly these fields.
+  const seenByColleague = (
+    await send(colleague, 'GET', `/portal/tickets/${ticket.id}/messages`)
+  ).body.data as Body[];
+  expect(
+    seenByColleague.filter((m) => m.kind === 'customer').map((m) => m.fromMe),
+  ).toEqual([false, false]);
+  for (const message of seenByColleague)
+    expect(Object.keys(message).sort()).toEqual(
+      ['at', 'author', 'content', 'files', 'fromMe', 'id', 'kind'].sort(),
+    );
+
+  // Another company's customer never does.
+  const { session: stranger } = await admit(testApp, lead, carol);
+  expect(
+    (await send(stranger, 'GET', `/portal/tickets/${ticket.id}`)).status,
+  ).toBe(404);
+  expect(
+    (await send(stranger, 'POST', `/portal/tickets/${ticket.id}/resolve`))
+      .status,
+  ).toBe(404);
+  // Shared with the company, the ticket stays visible there when only a colleague can sign in.
+  const aliceNow = (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data;
+  await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+    version: aliceNow.version,
+    portalAccess: false,
+  });
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ portalVisible: true, portalAudience: 'company' });
+  const shareOn = (await send(lead, 'GET', `/companies/${company.id}`)).body
+    .data;
+  await send(lead, 'PATCH', `/companies/${company.id}`, {
+    version: shareOn.version,
+    shareTickets: false,
+  });
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ portalVisible: false, portalAudience: null });
+
+  // A closed ticket takes no more messages.
+  const done = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  expect(
+    (
+      await send(lead, 'POST', `/lifecycles/tickets/${ticket.id}/fire`, {
+        transition: 'changeDoneSubstatus',
+        input: { substatusId: 'substatus-closed' },
+        requestId: randomUUID(),
+        expectVersion: done.version,
+      })
+    ).status,
+  ).toBe(200);
+  const aliceOff = (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data;
+  const { session: back } = await admit(testApp, lead, aliceOff);
+  expect(
+    (await send(back, 'GET', `/portal/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ customerStatus: 'closed', canReply: false });
+  const closed = await send(
+    back,
+    'POST',
+    `/portal/tickets/${ticket.id}/messages`,
+    { content: '还有一个问题' },
+  );
+  expect(closed.status).toBe(409);
+  expect(closed.body.error.reason).toBe('STATE_CHANGED');
+});
+
+test('a customer account manages no API keys and approves no device sign-in; staff still do', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+
+  for (const [method, path, body] of [
+    ['POST', '/auth/api-key/create', { name: 'mine' }],
+    ['GET', '/auth/api-key/list', undefined],
+    ['POST', '/auth/device/approve', { userCode: 'ABCD-EFGH' }],
+    ['POST', '/auth/device/deny', { userCode: 'ABCD-EFGH' }],
+  ] as const) {
+    const refused = await send(customer, method, path, body);
+    expect({
+      path,
+      status: refused.status,
+      // Better Auth's endpoints answer in its own shape, `{ code, message }`.
+      reason: refused.body.code,
+    }).toEqual({
+      path,
+      status: 403,
+      reason: 'PORTAL_ACCOUNT_NOT_ALLOWED',
+    });
+  }
+  const own = await send(customer, 'POST', '/apiKeys', { name: 'mine' });
+  expect(own.status).toBe(403);
+  expect(own.body.error.reason).toBe('API_KEY_CREATION_FORBIDDEN');
+
+  // Staff keep both.
+  const key = await send(lead, 'POST', '/auth/api-key/create', { name: 'cli' });
+  expect(key.status).toBe(200);
+  expect((await send(lead, 'GET', '/auth/api-key/list')).status).toBe(200);
+  const approve = await send(lead, 'POST', '/auth/device/approve', {
+    userCode: 'ABCD-EFGH',
+  });
+  expect(approve.body?.error?.reason).not.toBe('PORTAL_ACCOUNT_NOT_ALLOWED');
+  expect(approve.status).not.toBe(403);
+});

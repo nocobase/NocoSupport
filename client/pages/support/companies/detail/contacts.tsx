@@ -1,0 +1,214 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { PaginationState } from '@tanstack/react-table';
+import { ContactIcon, PlusIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { Button } from '#components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+
+import { useContactColumns } from '../../contacts/use-contact-columns.js';
+import { DeleteDialog, type DeleteTarget } from '../../delete-dialog.js';
+import { LoadError } from '../../load-error.js';
+import { TableSkeleton } from '../../skeletons.js';
+import type {
+  CompanyPageOutletContext,
+  ContactSummary,
+  ContactsOutletContext,
+  ListBody,
+} from '../../types.js';
+
+const PAGE_SIZE = 20;
+
+/**
+ * Tab `contacts` of a company's page: its contacts, latest update first, 20 a page (design §3). The page number stays
+ * in this tab's state rather than the URL, whose `page` belongs to the companies list underneath.
+ */
+export default function CompanyContactsTab(): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const pageContext = useOutletContext<CompanyPageOutletContext>();
+  const { company, reloadCompany, reportRows, focusTitle } = pageContext;
+  const createPermission = useCan({
+    resource: { type: 'composite', id: 'support.contacts' },
+    action: 'create',
+  });
+  const deletePermission = useCan({
+    resource: { type: 'composite', id: 'support.contacts' },
+    action: 'delete',
+  });
+
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
+  const query = new URLSearchParams({
+    companyId: company.id,
+    page: String(pagination.pageIndex + 1),
+    pageSize: String(PAGE_SIZE),
+    sort: 'updatedAt',
+    order: 'desc',
+  });
+  const request = useListData<ListBody<ContactSummary>>(`contacts?${query}`, {
+    keepPreviousData: true,
+  });
+  const { reload, loading, error } = request;
+  const rows = request.data?.data;
+  const total = request.data?.meta.total;
+  const hasRows = error || rows === undefined ? undefined : (total ?? 0) > 0;
+  useEffect(() => {
+    reportRows('contacts', hasRows);
+  }, [reportRows, hasRows]);
+  useEffect(() => () => reportRows('contacts', undefined), [reportRows]);
+
+  // A page past the end after a delete moves back to the last one.
+  const lastPage = Math.max(0, Math.ceil((total ?? 0) / PAGE_SIZE) - 1);
+  if (
+    !loading &&
+    !error &&
+    total !== undefined &&
+    pagination.pageIndex > lastPage
+  )
+    setPagination({ pageIndex: lastPage, pageSize: PAGE_SIZE });
+
+  // A new or deleted contact changes the tab's count, which the company's detail carries (design §3).
+  const reloadAll = useCallback(() => {
+    reload();
+    reloadCompany();
+  }, [reload, reloadCompany]);
+  const outletContext = useMemo<
+    CompanyPageOutletContext & ContactsOutletContext
+  >(
+    () => ({
+      ...pageContext,
+      reload: reloadAll,
+      // A contact deleted from its drawer: the drawer closes over the tab, and focus goes to the company's name.
+      afterDelete: () => {
+        reloadAll();
+        focusTitle();
+      },
+      fixedCompany: { id: company.id, name: company.name },
+    }),
+    [pageContext, reloadAll, focusTitle, company.id, company.name],
+  );
+
+  const [deletion, setDeletion] = useState<{
+    readonly open: boolean;
+    readonly target: DeleteTarget | null;
+  }>({ open: false, target: null });
+  const onDelete = useCallback(
+    (contact: ContactSummary) =>
+      setDeletion({
+        open: true,
+        target: {
+          name: contact.name,
+          path: `contacts/${encodeURIComponent(contact.id)}`,
+        },
+      }),
+    [],
+  );
+  const columns = useContactColumns({
+    withCompany: false,
+    withUpdatedAt: false,
+    onDelete: deletePermission.can ? onDelete : undefined,
+  });
+
+  let content: ReactElement;
+  if (error) {
+    content = <LoadError error={error} onRetry={reload} />;
+  } else if (rows === undefined) {
+    content = <TableSkeleton />;
+  } else if (total === 0) {
+    content = (
+      <Empty className='min-h-48 border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <ContactIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t('contacts.companyEmpty.title')}</EmptyTitle>
+          <EmptyDescription>
+            {createPermission.can
+              ? t('contacts.companyEmpty.description')
+              : t('support.noCreatePermission')}
+          </EmptyDescription>
+        </EmptyHeader>
+        {createPermission.can ? (
+          <EmptyContent>
+            <Button
+              nativeButton={false}
+              render={
+                <Link to={{ pathname: 'new', search: location.search }} />
+              }
+            >
+              <PlusIcon data-icon='inline-start' />
+              {t('contacts.create.action')}
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </Empty>
+    );
+  } else {
+    content = (
+      <DataTable
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        manualPagination
+        rowCount={total ?? 0}
+        paginationState={pagination}
+        onPaginationChange={(next) =>
+          setPagination((current) =>
+            typeof next === 'function' ? next(current) : next,
+          )
+        }
+        pageSizeOptions={[PAGE_SIZE]}
+        showSelectedCount={false}
+        loading={loading}
+      />
+    );
+  }
+
+  return (
+    <>
+      {loading && rows !== undefined ? (
+        <Spinner className='self-end text-muted-foreground' />
+      ) : null}
+      {content}
+      <DeleteDialog
+        open={deletion.open}
+        onOpenChange={(open) =>
+          setDeletion((current) => ({ ...current, open }))
+        }
+        target={deletion.target}
+        title={(name) => t('contacts.delete.title', { name })}
+        description={t('contacts.delete.description')}
+        success={(name) => t('contacts.delete.success', { name })}
+        onDeleted={() => {
+          setDeletion((current) => ({ ...current, open: false }));
+          reloadAll();
+          focusTitle();
+        }}
+        onUncertain={reloadAll}
+      />
+      {/* The new-contact dialog and a contact's drawer open over this tab (I9). */}
+      <Outlet context={outletContext} />
+    </>
+  );
+}

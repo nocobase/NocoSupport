@@ -1,0 +1,204 @@
+import { z } from 'zod';
+
+import { TASK_STATES } from '../../lifecycles/tasks.js';
+import { TICKET_STATES } from '../../support/values.js';
+import { Page, PageSize, Search } from './shared.js';
+import {
+  AvailableTransition,
+  FileIds,
+  SubstatusRef,
+  SupportFile,
+} from './ticket-schemas.js';
+
+// Request and response schemas of the tasks feature's endpoints.
+
+const Id = z.string().min(1).max(64);
+const Name = (max: number) => z.string().trim().min(1).max(max);
+const Named = z.object({ id: z.string(), name: z.string() });
+const Instant = z.iso.datetime();
+const InstantInput = z.iso.datetime({ offset: true });
+
+export const TaskState = z.enum(TASK_STATES);
+
+export const TaskParams = z.object({ taskId: Id });
+export const TicketTaskParams = z.object({ ticketId: Id, taskId: Id });
+
+export const TicketRef = z
+  .object({ id: z.string(), number: z.number().int(), title: z.string() })
+  .meta({ ref: 'SupportTicketRef' });
+
+export const TaskSummary = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    status: TaskState,
+    ownerId: z.string(),
+    owner: Named.nullable(),
+    dueAt: Instant.nullable(),
+    overdue: z.boolean().meta({
+      description: 'Still to do and past its due time.',
+    }),
+    ticketCount: z.number().int(),
+    tickets: TicketRef.array().meta({
+      description: 'The first three linked tickets, in link order.',
+    }),
+    completedAt: Instant.nullable(),
+    createdAt: Instant,
+    updatedAt: Instant,
+  })
+  .meta({ ref: 'SupportTaskSummary' });
+
+export const LinkedTicket = TicketRef.extend({
+  status: z.enum(TICKET_STATES),
+  substatus: SubstatusRef.nullable(),
+  ownerId: z.string().nullable(),
+  company: Named.nullable(),
+}).meta({ ref: 'SupportTaskLinkedTicket' });
+
+export const TaskDetail = TaskSummary.extend({
+  description: z.string().nullable(),
+  createdById: z.string().nullable(),
+  createdBy: Named.nullable(),
+  statusChangedAt: Instant,
+  version: z.number().int().meta({
+    description:
+      'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
+  }),
+  tickets: LinkedTicket.array().meta({
+    description: 'Every linked ticket, in link order.',
+  }),
+  available: AvailableTransition.array(),
+  can: z.object({ handle: z.boolean(), delete: z.boolean() }),
+}).meta({ ref: 'SupportTaskDetail' });
+
+export const ListTasksQuery = z.object({
+  view: z.enum(['all', 'mine']).default('all').meta({
+    description: '`mine`: the tasks the caller owns.',
+  }),
+  status: z.enum([...TASK_STATES, 'all']).default('todo'),
+  ownerId: Id.optional().meta({ description: 'Ignored with `view=mine`.' }),
+  ticketId: Id.optional(),
+  companyId: Id.optional().meta({
+    description: 'Tasks linked to any ticket of the company.',
+  }),
+  overdue: z.enum(['true', 'false']).optional().meta({
+    description: '`true`: only tasks still to do and past their due time.',
+  }),
+  q: Search.meta({ description: 'Words of the title.' }),
+  page: Page,
+  pageSize: PageSize,
+  sort: z.enum(['dueAt', 'updatedAt', 'createdAt']).default('dueAt'),
+  order: z.enum(['asc', 'desc']).default('asc').meta({
+    description: 'Tasks without a due time come last when sorted by it.',
+  }),
+});
+
+export const CreateTaskInput = z.strictObject({
+  title: Name(255),
+  description: z.string().max(30000).nullable().optional(),
+  ownerId: Id,
+  dueAt: InstantInput.nullable().optional(),
+  ticketIds: z.array(Id).max(20).optional().meta({
+    description: 'Tickets to link it to at once; `handle` on each is required.',
+  }),
+});
+
+export const UpdateTaskInput = z
+  .strictObject({
+    version: z.number().int().min(0).meta({
+      description: 'The task `version` as it was read.',
+    }),
+    title: Name(255).optional(),
+    description: z.string().max(30000).nullable().optional(),
+    ownerId: Id.optional(),
+    dueAt: InstantInput.nullable().optional(),
+  })
+  .refine((input) => Object.keys(input).length > 1, {
+    message: 'Send at least one field to change.',
+  });
+
+export const TaskOptionsQuery = z.object({
+  q: Search,
+  excludeTicketId: Id.optional().meta({
+    description: 'Leave out the tasks already linked to this ticket.',
+  }),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const TaskEntry = z
+  .object({
+    id: z.string(),
+    taskId: z.string(),
+    at: Instant,
+    type: z.enum(['note', 'activity']),
+    actorType: z.enum(['person', 'system']),
+    actorId: z.string().nullable(),
+    actor: Named.nullable(),
+    content: z.string().nullable(),
+    action: z.string().nullable(),
+    changes: z
+      .array(
+        z.object({
+          field: z.string(),
+          // An id, a state, a time, or `{ id, number, title }` for a ticket: whatever the field holds.
+          from: z.unknown(),
+          to: z.unknown(),
+        }),
+      )
+      .nullable(),
+    files: SupportFile.array().meta({
+      description:
+        'Sent with the note; notes are append-only, so are their files.',
+    }),
+  })
+  .meta({ ref: 'SupportTaskEntry' });
+
+export const TaskEntriesMeta = z.object({
+  hasMore: z.boolean(),
+  cursor: z.string().nullable().meta({
+    description: 'Pass as `before` for the page of older entries.',
+  }),
+  refs: z.object({
+    users: z.record(z.string(), z.object({ name: z.string() })),
+    tickets: z.record(z.string(), TicketRef).meta({
+      description: 'The tickets `ticketId` changes name.',
+    }),
+  }),
+});
+
+export const CreateTaskEntryInput = z
+  .strictObject({
+    type: z.literal('note'),
+    content: z.string().trim().max(30000).default('').meta({
+      description: 'May be empty when files are sent.',
+    }),
+    fileIds: FileIds,
+  })
+  .refine((input) => input.content !== '' || Boolean(input.fileIds?.length), {
+    message: 'Write something or attach a file.',
+    path: ['content'],
+  });
+
+export const CreatedTaskEntries = z.object({
+  entries: TaskEntry.array(),
+  task: TaskDetail,
+});
+
+export const LinkedTask = TaskSummary.extend({
+  canUnlink: z.boolean().meta({
+    description: 'The caller handles both the ticket and the task.',
+  }),
+}).meta({ ref: 'SupportLinkedTask' });
+
+export const TicketOptionsQuery = z.object({
+  q: Search,
+  taskId: Id.optional().meta({
+    description: 'Leave out the tickets already linked to this task.',
+  }),
+  limit: z.coerce.number().int().min(1).max(20).default(20),
+});
+
+export const TicketOption = TicketRef.extend({
+  status: z.enum(TICKET_STATES),
+  company: Named.nullable(),
+}).meta({ ref: 'SupportTaskTicketOption' });

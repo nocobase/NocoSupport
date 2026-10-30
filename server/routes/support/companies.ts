@@ -1,0 +1,531 @@
+import { randomUUID } from 'node:crypto';
+
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  emptyResponse,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseManager } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import type { z } from 'zod';
+
+import { TICKETS_RESOURCE } from '../../support/resources.js';
+import { linkedTaskCount } from './task-access.js';
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import { closeCompanyPortal } from '../../support/portal.js';
+import { isCountryCode } from '../../support/values.js';
+import {
+  CompanyDetail,
+  CompanyOptionsQuery,
+  CompanyParams,
+  CompanySummary,
+  Company as CompanySchema,
+  CreateCompanyInput,
+  ListCompaniesQuery,
+  UpdateCompanyInput,
+} from './schemas.js';
+import {
+  allOf,
+  authorizeAction,
+  fieldError,
+  isActiveUser,
+  isVersionConflict,
+  iso,
+  ListMeta,
+  notFound,
+  ownerInvalid,
+  policyOf,
+  precondition,
+  presentValues,
+  recordChanged,
+  requireAction,
+  str,
+  text,
+  userIdOf,
+  userNames,
+  type SupportEnv,
+  type UserRef,
+} from './shared.js';
+
+type CompanyView = z.infer<typeof CompanySchema>;
+type CompanySummaryView = z.infer<typeof CompanySummary>;
+type Row = Record<string, unknown>;
+
+const RESOURCE = 'support.companies';
+const tags = ['Companies'];
+
+export function companyView(
+  row: Row,
+  owners: Map<string, UserRef>,
+): CompanyView {
+  return {
+    ...companySummaryView(row, owners),
+    address: text(row.address),
+    website: text(row.website),
+    employees: text(row.employees) as CompanyView['employees'],
+    description: text(row.description),
+    shareTickets: Boolean(row.shareTickets),
+    createdAt: iso(row.createdAt),
+    version: Number(row.version),
+  };
+}
+
+function companySummaryView(
+  row: Row,
+  owners: Map<string, UserRef>,
+): CompanySummaryView {
+  const ownerId = str(row.ownerId);
+  return {
+    id: str(row.id),
+    name: str(row.name),
+    type: text(row.type) as CompanyView['type'],
+    industry: text(row.industry) as CompanyView['industry'],
+    country: text(row.country),
+    state: text(row.state),
+    city: text(row.city),
+    ownerId,
+    owner: owners.get(ownerId) ?? null,
+    status: str(row.status) as CompanyView['status'],
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+const companyNotFound = (id: string) =>
+  notFound('COMPANY_NOT_FOUND', `Company ${id} was not found.`);
+
+async function readCompany(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  id: string,
+): Promise<CompanyView | undefined> {
+  const view = await authorizeAction(
+    authz,
+    { resource: RESOURCE, action: 'view' },
+    ['companies'],
+  );
+  if (!view.policies) return undefined;
+  const row = await database
+    .repository('companies')
+    .withPolicy(view.policies.companies)
+    .findOne({ filter: { id } });
+  if (!row) return undefined;
+  return companyView(row, await userNames(database, [row.ownerId]));
+}
+
+/** Whether `action` reaches this company under the caller's grants. */
+async function canReach(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  action: string,
+  id: string,
+): Promise<boolean> {
+  const result = await authorizeAction(authz, { resource: RESOURCE, action }, [
+    'companies',
+  ]);
+  if (!result.policies) return false;
+  return database
+    .repository('companies')
+    .withPolicy(result.policies.companies)
+    .exists({ filter: { id } });
+}
+
+/** How many rows of a child collection belong to the company, as far as the caller may view them. */
+async function childCount(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  resource: string,
+  collection: 'contacts' | 'companyServices' | 'tickets',
+  companyId: string,
+): Promise<number | null> {
+  const result = await authorizeAction(authz, { resource, action: 'view' }, [
+    collection,
+  ]);
+  if (!result.policies) return null;
+  return database
+    .repository(collection)
+    .withPolicy(result.policies[collection])
+    .count({ filter: { companyId } });
+}
+
+export function companyRoutes(
+  database: DatabaseManager,
+  authenticate: MiddlewareHandler,
+  authorization: MiddlewareHandler,
+  accounts: UserAdministrationService,
+): Hono<SupportEnv> {
+  const routes = new Hono<SupportEnv>();
+
+  routes.get(
+    '/companies',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'view' }, ['companies']),
+    describeRoute({
+      tags,
+      summary: 'List companies',
+      operationId: 'listCompanies',
+      description: 'Requires `support.companies` `view`.',
+      responses: {
+        '200': listResponse(CompanySummary, ListMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ListCompaniesQuery),
+    async (c) => {
+      const { page, pageSize, q, type, status, ownerId, sort, order } =
+        c.req.valid('query');
+      const where = allOf([
+        q && ((f) => f.string('name').includes(q, { mode: 'insensitive' })),
+        type && ((f) => f.string('type').eq(type)),
+        status && ((f) => f.string('status').eq(status)),
+        ownerId && ((f) => f.string('ownerId').eq(ownerId)),
+      ]);
+      const companies = database
+        .repository('companies')
+        .withPolicy(policyOf(c, 'companies'));
+      const [rows, total] = await Promise.all([
+        companies.findMany({
+          ...where,
+          sort: (s) => [s.field(sort)[order](), s.field('id').asc()],
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        }),
+        companies.count(where),
+      ]);
+      const owners = await userNames(
+        database,
+        rows.map((row) => row.ownerId),
+      );
+      return c.json({
+        data: rows.map((row) => companySummaryView(row, owners)),
+        meta: { page, pageSize, total },
+      });
+    },
+  );
+
+  routes.get(
+    '/companies/:companyId',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'view' }, ['companies']),
+    describeRoute({
+      tags,
+      summary: 'Get a company',
+      operationId: 'getCompany',
+      description:
+        'Requires `support.companies` `view`. The contact, service and ticket counts follow the caller’s own view permissions.',
+      responses: {
+        '200': dataResponse(CompanyDetail),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The company does not exist (`COMPANY_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', CompanyParams),
+    async (c) => {
+      const { companyId } = c.req.valid('param');
+      const authz = c.get('authz');
+      const row = await database
+        .repository('companies')
+        .withPolicy(policyOf(c, 'companies'))
+        .findOne({ filter: { id: companyId } });
+      if (!row) throw companyNotFound(companyId);
+      const [
+        owners,
+        contactCount,
+        serviceCount,
+        ticketCount,
+        taskCount,
+        edit,
+        remove,
+      ] = await Promise.all([
+        userNames(database, [row.ownerId]),
+        childCount(database, authz, 'support.contacts', 'contacts', companyId),
+        childCount(
+          database,
+          authz,
+          'support.companyServices',
+          'companyServices',
+          companyId,
+        ),
+        childCount(database, authz, TICKETS_RESOURCE, 'tickets', companyId),
+        linkedTaskCount(database, authz, { companyId }),
+        canReach(database, authz, 'edit', companyId),
+        canReach(database, authz, 'delete', companyId),
+      ]);
+      return c.json({
+        data: {
+          ...companyView(row, owners),
+          contactCount,
+          serviceCount,
+          ticketCount,
+          taskCount,
+          can: { edit, delete: remove },
+        },
+      });
+    },
+  );
+
+  routes.post(
+    '/companies',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'create' }, ['companies']),
+    describeRoute({
+      tags,
+      summary: 'Create a company',
+      operationId: 'createCompany',
+      description: 'Requires `support.companies` `create`.',
+      responses: {
+        '201': dataResponse(CompanySchema, 'The created company.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The owner does not exist or is disabled (`OWNER_INVALID`).',
+        ),
+      },
+    }),
+    apiValidator('json', CreateCompanyInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      if (!(await isActiveUser(database, input.ownerId))) throw ownerInvalid();
+      const now = new Date();
+      const { record } = await database
+        .repository('companies')
+        .withPolicy(policyOf(c, 'companies'))
+        .createOne({
+          values: {
+            id: randomUUID(),
+            name: input.name,
+            type: input.type ?? null,
+            industry: input.industry ?? null,
+            website: input.website ?? null,
+            ownerId: input.ownerId,
+            status: 'active',
+            shareTickets: false,
+            createdById: userIdOf(c),
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+      return c.json(
+        {
+          data: companyView(
+            record,
+            await userNames(database, [record.ownerId]),
+          ),
+        },
+        201,
+      );
+    },
+  );
+
+  routes.patch(
+    '/companies/:companyId',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'edit' }, ['companies']),
+    describeRoute({
+      tags,
+      summary: 'Update a company',
+      operationId: 'updateCompany',
+      description:
+        'Requires `support.companies` `edit`. Send only the fields that change, with the `version` that was read. Making the company inactive turns customer portal access off for all its contacts.',
+      responses: {
+        '200': dataResponse(CompanySchema, 'The updated company.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The company does not exist (`COMPANY_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'Someone saved the company since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+        ),
+      },
+    }),
+    apiValidator('param', CompanyParams),
+    apiValidator('json', UpdateCompanyInput),
+    async (c) => {
+      const { companyId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      if (input.ownerId && !(await isActiveUser(database, input.ownerId)))
+        throw ownerInvalid();
+      if (input.country && !isCountryCode(input.country))
+        throw fieldError('country', 'COUNTRY_INVALID', 'Unknown country code.');
+      const policy = policyOf(c, 'companies');
+      const companies = database.repository('companies').withPolicy(policy);
+      if (!(await companies.exists({ filter: { id: companyId } })))
+        throw companyNotFound(companyId);
+      const values = presentValues(input, [
+        'name',
+        'type',
+        'industry',
+        'country',
+        'state',
+        'city',
+        'address',
+        'website',
+        'employees',
+        'description',
+        'ownerId',
+        'status',
+        'shareTickets',
+      ]);
+      for (const key of ['state', 'city', 'address'] as const)
+        if (values[key] === '') values[key] = null;
+      try {
+        const record = await database.transaction(async (connection) => {
+          const { record } = await connection
+            .repository('companies')
+            .withPolicy(policy)
+            .updateOne({
+              filter: { id: companyId },
+              ifVersion: input.version,
+              values: { ...values, updatedAt: new Date() },
+            });
+          // An inactive company's contacts no longer sign in to the customer portal.
+          if (input.status === 'inactive')
+            await closeCompanyPortal(
+              connection,
+              accounts.withConnection(connection),
+              companyId,
+            );
+          return record;
+        });
+        return c.json({
+          data: companyView(
+            record,
+            await userNames(database, [record.ownerId]),
+          ),
+        });
+      } catch (error) {
+        if (isVersionConflict(error))
+          throw recordChanged(
+            await readCompany(database, c.get('authz'), companyId),
+          );
+        throw error;
+      }
+    },
+  );
+
+  routes.delete(
+    '/companies/:companyId',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'delete' }, ['companies']),
+    describeRoute({
+      tags,
+      summary: 'Delete a company',
+      operationId: 'deleteCompany',
+      description:
+        'Requires `support.companies` `delete`. Only a company with no contacts, services or tickets can be deleted.',
+      responses: {
+        '204': emptyResponse('The company was deleted.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The company still has contacts, services or tickets (`COMPANY_IN_USE`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The company does not exist (`COMPANY_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', CompanyParams),
+    async (c) => {
+      const { companyId } = c.req.valid('param');
+      const policy = policyOf(c, 'companies');
+      await database.transaction(async (connection) => {
+        const companies = connection.repository('companies').withPolicy(policy);
+        if (!(await companies.exists({ filter: { id: companyId } })))
+          throw companyNotFound(companyId);
+        // Whether anything still belongs to the company, whoever may see it: the rows are not disclosed.
+        const [contact, service, ticket] = await Promise.all([
+          connection.query
+            .selectFrom('contacts')
+            .select('id')
+            .where('companyId', '=', companyId)
+            .executeTakeFirst(),
+          connection.query
+            .selectFrom('companyServices')
+            .select('id')
+            .where('companyId', '=', companyId)
+            .executeTakeFirst(),
+          connection.query
+            .selectFrom('tickets')
+            .select('id')
+            .where('companyId', '=', companyId)
+            .executeTakeFirst(),
+        ]);
+        if (contact || service || ticket)
+          throw precondition(
+            'COMPANY_IN_USE',
+            'The company still has contacts, services or tickets.',
+          );
+        await companies.deleteOne({ filter: { id: companyId } });
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  routes.get(
+    '/companyOptions',
+    authenticate,
+    authorization,
+    requireAction({ resource: 'support.contacts', action: 'create' }, [
+      'companies',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'List companies to add a contact to',
+      operationId: 'listCompanyOptions',
+      description:
+        'Active companies only. Requires `support.contacts` `create`.',
+      responses: {
+        '200': dataResponse(
+          CompanySummary.pick({ id: true, name: true }).array(),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', CompanyOptionsQuery),
+    async (c) => {
+      const { q, limit } = c.req.valid('query');
+      const rows = await database
+        .repository('companies')
+        .withPolicy(policyOf(c, 'companies'))
+        .findMany({
+          filter: (f) =>
+            f.and([
+              f.string('status').eq('active'),
+              ...(q
+                ? [f.string('name').includes(q, { mode: 'insensitive' })]
+                : []),
+            ]),
+          sort: (s) => [s.field('name').asc(), s.field('id').asc()],
+          limit,
+        });
+      return c.json({
+        data: rows.map((row) => ({
+          id: str(row.id),
+          name: str(row.name),
+        })),
+      });
+    },
+  );
+
+  return routes;
+}

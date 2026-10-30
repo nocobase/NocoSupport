@@ -1,0 +1,63 @@
+import { ApiClientError } from '@nocobase/app-client';
+
+// Readers for the standard error body, `{ error: { reason, metadata, fieldViolations } }`. Pages branch on
+// `reason` and on the fields a violation names, never on the English `message`.
+
+interface ErrorBody {
+  readonly error?: {
+    readonly metadata?: {
+      readonly record?: unknown;
+      readonly fileIds?: unknown;
+    };
+    readonly fieldViolations?: readonly {
+      readonly field?: string;
+      readonly reason?: string;
+    }[];
+  };
+}
+
+function body(error: unknown): ErrorBody | undefined {
+  if (!(error instanceof ApiClientError)) return undefined;
+  const payload = error.payload;
+  if (!payload || typeof payload !== 'object') return undefined;
+  const parsed: ErrorBody = payload;
+  return parsed;
+}
+
+export function statusOf(error: unknown): number | undefined {
+  return error instanceof ApiClientError ? error.status : undefined;
+}
+
+export function reasonOf(error: unknown): string | undefined {
+  return error instanceof ApiClientError ? error.reason : undefined;
+}
+
+/** The fields an INVALID_INPUT (or a business field error) names, in the order the server listed them. */
+export function violatedFields(error: unknown): string[] {
+  return (body(error)?.error?.fieldViolations ?? [])
+    .map((violation) => violation.field ?? '')
+    .filter((field) => field !== '')
+    .map((field) => field.replace(/^(?:json|body)\./u, ''));
+}
+
+/** A 409 RECORD_CHANGED answer carries the latest record, so the page can show it at once. */
+export function changedRecord<T>(error: unknown): T | undefined {
+  if (statusOf(error) !== 409 || reasonOf(error) !== 'RECORD_CHANGED')
+    return undefined;
+  const record = body(error)?.error?.metadata?.record;
+  return record && typeof record === 'object' ? (record as T) : undefined;
+}
+
+/** Network failures and 5xx leave the outcome unknown: a list behind should be read again. */
+export function isUncertain(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === undefined || status >= 500;
+}
+
+/** The files a `FILE_NOT_ATTACHABLE` answer names (`metadata.fileIds`); empty when it names none. */
+export function unattachableFiles(error: unknown): string[] {
+  const ids = body(error)?.error?.metadata?.fileIds;
+  return Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === 'string')
+    : [];
+}

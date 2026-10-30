@@ -1,0 +1,352 @@
+import { z } from 'zod';
+
+import {
+  COMPANY_STATUSES,
+  COMPANY_TYPES,
+  EMPLOYEE_RANGES,
+  GENDERS,
+  INDUSTRIES,
+  PRIORITIES,
+  SERVICE_TERM_STATUSES,
+  TARGET_KINDS,
+} from '../../support/values.js';
+import { Order, Page, PageSize, Search, Version } from './shared.js';
+
+// Request and response schemas of the customers feature's endpoints.
+
+const Id = z.string().min(1).max(64);
+const Name = (max: number) => z.string().trim().min(1).max(max);
+const Optional = <T extends z.ZodType>(schema: T) =>
+  schema.nullable().optional();
+const Url = z
+  .string()
+  .trim()
+  .max(2048)
+  .regex(
+    /^https?:\/\/[^\s]+$/i,
+    'Enter a URL starting with http:// or https://.',
+  );
+const Day = z.iso.date();
+const LongText = z.string().max(30000);
+
+const UserRef = z.object({ id: z.string(), name: z.string() });
+const Named = z.object({ id: z.string(), name: z.string() });
+
+// Companies
+
+export const CompanyType = z.enum(COMPANY_TYPES);
+export const CompanyStatus = z.enum(COMPANY_STATUSES);
+export const Industry = z.enum(INDUSTRIES);
+export const EmployeeRange = z.enum(EMPLOYEE_RANGES);
+
+export const CompanyParams = z.object({ companyId: Id });
+
+export const ListCompaniesQuery = z.object({
+  page: Page,
+  pageSize: PageSize,
+  q: Search,
+  type: CompanyType.optional(),
+  status: CompanyStatus.optional(),
+  ownerId: Id.optional(),
+  sort: z.enum(['updatedAt']).default('updatedAt'),
+  order: Order,
+});
+
+export const CreateCompanyInput = z.strictObject({
+  name: Name(255),
+  type: Optional(CompanyType),
+  industry: Optional(Industry),
+  website: Optional(Url),
+  ownerId: Id,
+});
+
+export const UpdateCompanyInput = z.strictObject({
+  version: Version,
+  name: Name(255).optional(),
+  type: Optional(CompanyType),
+  industry: Optional(Industry),
+  country: Optional(z.string().regex(/^[A-Z]{2}$/)),
+  state: Optional(z.string().trim().max(100)),
+  city: Optional(z.string().trim().max(100)),
+  address: Optional(z.string().trim().max(255)),
+  website: Optional(Url),
+  employees: Optional(EmployeeRange),
+  description: Optional(LongText),
+  ownerId: Id.optional(),
+  status: CompanyStatus.optional(),
+  shareTickets: z.boolean().optional(),
+});
+
+export const CompanySummary = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    type: CompanyType.nullable(),
+    industry: Industry.nullable(),
+    country: z.string().nullable(),
+    state: z.string().nullable(),
+    city: z.string().nullable(),
+    ownerId: z.string(),
+    owner: UserRef.nullable(),
+    status: CompanyStatus,
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ ref: 'SupportCompanySummary' });
+
+export const Company = CompanySummary.extend({
+  address: z.string().nullable(),
+  website: z.string().nullable(),
+  employees: EmployeeRange.nullable(),
+  description: z.string().nullable(),
+  shareTickets: z.boolean(),
+  createdAt: z.iso.datetime(),
+  version: z.number().int(),
+}).meta({ ref: 'SupportCompany' });
+
+export const CompanyDetail = Company.extend({
+  contactCount: z
+    .number()
+    .int()
+    .nullable()
+    .meta({ description: 'Null when the caller may not view contacts.' }),
+  serviceCount: z.number().int().nullable().meta({
+    description: "Null when the caller may not view the company's services.",
+  }),
+  ticketCount: z
+    .number()
+    .int()
+    .nullable()
+    .meta({ description: 'Null when the caller may not view tickets.' }),
+  taskCount: z.number().int().nullable().meta({
+    description:
+      "Tasks linked to the company's tickets; null when the caller may not view tasks.",
+  }),
+  can: z.object({ edit: z.boolean(), delete: z.boolean() }),
+}).meta({ ref: 'SupportCompanyDetail' });
+
+export const CompanyOptionsQuery = z.object({
+  q: Search,
+  limit: z.coerce.number().int().min(1).max(20).default(20),
+});
+
+// Contacts
+
+export const Gender = z.enum(GENDERS);
+
+export const ContactParams = z.object({ contactId: Id });
+
+export const ListContactsQuery = z.object({
+  page: Page,
+  pageSize: PageSize,
+  q: Search,
+  companyId: Id.optional(),
+  employed: z.enum(['true', 'false']).optional(),
+  sort: z.enum(['updatedAt']).default('updatedAt'),
+  order: Order,
+});
+
+const Email = z.string().trim().toLowerCase().max(320).pipe(z.email());
+const Phone = z.string().trim().max(64);
+
+export const CreateContactInput = z.strictObject({
+  name: Name(255),
+  companyId: Id,
+  phone: Optional(Phone),
+  email: Optional(Email),
+  jobTitle: Optional(z.string().trim().max(255)),
+  ownerId: Optional(Id),
+});
+
+export const UpdateContactInput = z.strictObject({
+  version: Version,
+  name: Name(255).optional(),
+  phone: Optional(Phone),
+  email: Optional(Email),
+  jobTitle: Optional(z.string().trim().max(255)),
+  gender: Gender.optional(),
+  employed: z.boolean().optional(),
+  primary: z.boolean().optional(),
+  ownerId: Id.optional(),
+  portalAccess: z.boolean().optional(),
+});
+
+export const ContactSummary = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    companyId: z.string(),
+    company: Named.nullable(),
+    phone: z.string().nullable(),
+    email: z.string().nullable(),
+    jobTitle: z.string().nullable(),
+    employed: z.boolean(),
+    primary: z.boolean(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ ref: 'SupportContactSummary' });
+
+export const Contact = ContactSummary.extend({
+  gender: Gender,
+  ownerId: z.string(),
+  owner: UserRef.nullable(),
+  portalAccess: z.boolean(),
+  portal: z
+    .object({
+      enabled: z.boolean().meta({
+        description: 'The contact can sign in to the customer portal now.',
+      }),
+      userId: z.string().nullable().meta({
+        description: 'The contact’s portal account, kept when access is off.',
+      }),
+      lastSignInAt: z.iso.datetime().nullable().meta({
+        description:
+          'When the latest session still open began; null when none is (signed out, or access reset).',
+      }),
+      initialPassword: z.string().optional().meta({
+        description:
+          'Only in the response that turned access on: the generated password, shown once and never again.',
+      }),
+    })
+    .meta({ ref: 'SupportContactPortal' }),
+  createdAt: z.iso.datetime(),
+  version: z.number().int(),
+}).meta({ ref: 'SupportContact' });
+
+export const PortalPassword = z
+  .object({
+    password: z.string().meta({
+      description: 'The new password, shown once and never again.',
+    }),
+  })
+  .meta({ ref: 'SupportPortalPassword' });
+
+export const ContactDetail = Contact.extend({
+  can: z.object({ edit: z.boolean(), delete: z.boolean() }),
+}).meta({ ref: 'SupportContactDetail' });
+
+export const UpdatedContact = z.object({
+  data: Contact,
+  previousPrimary: Named.nullable().meta({
+    description:
+      'The contact that stopped being the primary contact, when this update made another one primary.',
+  }),
+});
+
+// A company's services
+
+export const ServiceTermStatus = z.enum(SERVICE_TERM_STATUSES);
+
+export const CompanyServiceParams = z.object({ companyServiceId: Id });
+
+export const CreateCompanyServiceInput = z.strictObject({
+  serviceId: Id,
+  startDate: Day,
+  endDate: Day,
+});
+
+export const UpdateCompanyServiceInput = z.strictObject({
+  version: Version,
+  serviceId: Id.optional(),
+  startDate: Day.optional(),
+  endDate: Day.optional(),
+});
+
+export const CompanyService = z
+  .object({
+    id: z.string(),
+    companyId: z.string(),
+    serviceId: z.string(),
+    service: Named.nullable(),
+    startDate: Day,
+    endDate: Day,
+    status: ServiceTermStatus,
+    updatedAt: z.iso.datetime(),
+    version: z.number().int(),
+  })
+  .meta({ ref: 'SupportCompanyService' });
+
+export const ServiceOption = Named.meta({ ref: 'SupportServiceOption' });
+
+// The service catalog
+
+export const ServiceParams = z.object({ serviceId: Id });
+
+const Minutes = z
+  .number()
+  .int()
+  .min(1)
+  .max(366 * 24 * 60)
+  .nullable();
+const TargetRow = z.strictObject(
+  Object.fromEntries(TARGET_KINDS.map((kind) => [kind, Minutes])) as Record<
+    (typeof TARGET_KINDS)[number],
+    typeof Minutes
+  >,
+);
+export const SlaTargets = z.strictObject(
+  Object.fromEntries(
+    PRIORITIES.map((priority) => [priority, TargetRow]),
+  ) as Record<(typeof PRIORITIES)[number], typeof TargetRow>,
+);
+
+const HourMinute = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const HoursMode = z.enum(['always', 'custom']);
+
+export const ServiceInput = z.strictObject({
+  name: Name(64),
+  description: Optional(z.string().trim().max(255)),
+  sort: z.number().int().min(-100000).max(100000),
+  enabled: z.boolean(),
+  isDefault: z.boolean(),
+  hoursMode: HoursMode,
+  workDays: z
+    .array(z.number().int().min(1).max(7))
+    .max(7)
+    .nullable()
+    .optional(),
+  dayStart: HourMinute.nullable().optional(),
+  dayEnd: HourMinute.nullable().optional(),
+  timezone: z.string().max(64).nullable().optional(),
+  warnPercent: z.number().int().min(1).max(99),
+  targets: SlaTargets,
+});
+
+export const UpdateServiceInput = ServiceInput.extend({ version: Version });
+
+export const ListServicesQuery = z.object({
+  q: Search,
+  sort: z.enum(['sort', 'updatedAt', 'companyCount']).default('sort'),
+  order: z.enum(['asc', 'desc']).default('asc'),
+});
+
+export const Service = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    sort: z.number().int(),
+    enabled: z.boolean(),
+    isDefault: z.boolean(),
+    hoursMode: HoursMode,
+    workDays: z.array(z.number().int()).nullable(),
+    dayStart: z.string().nullable(),
+    dayEnd: z.string().nullable(),
+    timezone: z.string().nullable(),
+    warnPercent: z.number().int(),
+    targets: SlaTargets,
+    companyCount: z.number().int(),
+    updatedAt: z.iso.datetime(),
+    version: z.number().int(),
+  })
+  .meta({ ref: 'SupportService' });
+
+// Assignees
+
+export const AssigneesQuery = z.object({
+  q: Search,
+  limit: z.coerce.number().int().min(1).max(500).default(50).meta({
+    description:
+      'At most this many people; a select that lists everyone asks for up to 500.',
+  }),
+});
+export const Assignee = UserRef.meta({ ref: 'SupportAssignee' });

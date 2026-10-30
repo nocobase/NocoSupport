@@ -1,0 +1,483 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  MoreHorizontalIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  TagsIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { DataTableColumnHeader } from '#components/data-table/column-header';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { RecordLink } from '#components/record-link';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+import { useListLocation } from '#hooks/use-list-location';
+import { useTableUrlState } from '#hooks/use-table-url-state';
+import { useUrlSearch } from '#hooks/use-url-search';
+
+import { InlineSwitch } from '../inline-fields.js';
+import { TagDot } from '../badges.js';
+import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
+import { changedRecord, statusOf } from '../errors.js';
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { TruncatedText } from '../truncated.js';
+import type { ListOutletContext } from '../types.js';
+import type { Tag } from '../tickets/types.js';
+
+const PAGE_SIZES = [10, 20, 50] as const;
+const SORTABLE = ['sort', 'ticketCount', 'updatedAt'] as const;
+/** The server answers every tag; past this many the page says only part is shown (guideline T1.10). */
+const CAP = 1000;
+
+/**
+ * Route `/settings/tags`: the tag dictionary, opened with the settings item's `read`; changes need `update`. The
+ * whole list loads once and is searched, sorted and paged in the browser, its state in the URL (design §3.7). It
+ * keeps the order administrators set by default, a departure from T1.8 recorded in the design.
+ */
+export default function TagsPage(): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const location = useLocation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const update = useCan({
+    resource: { type: 'settings', id: 'support.tags' },
+    action: 'update',
+  });
+  const canUpdate = update.can;
+
+  const { search, text, inputProps, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
+  const hasFilters = text.trim() !== '';
+  function clearFilters(): void {
+    clear();
+    searchRef.current?.focus();
+  }
+
+  const { active } = useListLocation();
+  const request = useListData<{ data: Tag[] }>('tags', {
+    active,
+    keepPreviousData: true,
+  });
+  const all = request.data?.data;
+  const needle = search.trim().toLocaleLowerCase(locale);
+  const rows = useMemo(
+    () =>
+      all && needle
+        ? all.filter((tag) =>
+            tag.name.toLocaleLowerCase(locale).includes(needle),
+          )
+        : all,
+    [all, needle, locale],
+  );
+  const tableState = useTableUrlState({
+    active,
+    revision: request.revision,
+    defaultPageSize: 20,
+    pageSizeOptions: PAGE_SIZES,
+    sortColumns: SORTABLE,
+    defaultSorting: [{ id: 'sort', desc: false }],
+    rowCount: !request.loading && !request.error ? rows?.length : undefined,
+  });
+  const { reload } = request;
+  const loading = request.loading && active;
+  const error = tableState.error ?? request.error;
+
+  const focusSearchAfterReloadRef = useRef(false);
+  useEffect(() => {
+    if (loading || !focusSearchAfterReloadRef.current) return;
+    focusSearchAfterReloadRef.current = false;
+    searchRef.current?.focus();
+  }, [loading]);
+  const outletContext = useMemo<ListOutletContext>(
+    () => ({
+      reload,
+      afterDelete: () => {
+        focusSearchAfterReloadRef.current = true;
+        reload();
+      },
+    }),
+    [reload],
+  );
+
+  const [deletion, setDeletion] = useState<{
+    readonly open: boolean;
+    readonly target: DeleteTarget | null;
+  }>({ open: false, target: null });
+
+  const toggle = useCallback(
+    async (tag: Tag, enabled: boolean): Promise<void> => {
+      try {
+        await api.request({
+          path: `tags/${encodeURIComponent(tag.id)}`,
+          method: 'PATCH',
+          json: { version: tag.version, enabled },
+        });
+        toaster.show({
+          type: 'success',
+          title: enabled
+            ? t('tags.enabledToast', { name: tag.name })
+            : t('tags.disabledToast', { name: tag.name }),
+        });
+      } catch (failure: unknown) {
+        toaster.show({
+          type: 'error',
+          title: changedRecord(failure)
+            ? t('support.saveError.changed')
+            : statusOf(failure) === 403
+              ? t('support.saveError.forbidden')
+              : t('support.saveError.failed'),
+        });
+      } finally {
+        reload();
+      }
+    },
+    [api, reload, t, toaster],
+  );
+
+  const countFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const dateFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    [locale],
+  );
+  const columns = useMemo<ColumnDef<Tag>[]>(() => {
+    const list: ColumnDef<Tag>[] = [
+      {
+        accessorKey: 'name',
+        enableHiding: false,
+        enableSorting: false,
+        header: t('tags.fields.name'),
+        cell: ({ row }) => (
+          <span className='flex max-w-56 min-w-0 items-center gap-2'>
+            <TagDot color={row.original.color} />
+            {canUpdate ? (
+              <RecordLink
+                className='truncate'
+                to={{
+                  pathname: `${encodeURIComponent(row.original.id)}/edit`,
+                  search: location.search,
+                }}
+              >
+                {row.original.name}
+              </RecordLink>
+            ) : (
+              <span className='truncate'>{row.original.name}</span>
+            )}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'description',
+        enableSorting: false,
+        header: t('tags.fields.description'),
+        cell: ({ row }) => (
+          <TruncatedText
+            className='max-w-64'
+            value={row.original.description}
+          />
+        ),
+      },
+      {
+        accessorKey: 'ticketCount',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('tags.fields.ticketCount')}
+            className='justify-end text-right'
+          />
+        ),
+        cell: ({ row }) => (
+          <div className='text-right tabular-nums'>
+            {countFormat.format(row.original.ticketCount)}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'sort',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('tags.fields.sort')}
+            className='justify-end text-right'
+          />
+        ),
+        cell: ({ row }) => (
+          <div className='text-right tabular-nums'>
+            {countFormat.format(row.original.sort)}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'enabled',
+        enableSorting: false,
+        header: t('tags.fields.enabled'),
+        cell: ({ row }) => (
+          <InlineSwitch
+            id={`tag-enabled-${row.original.id}`}
+            label={t('tags.fields.enabled')}
+            checked={row.original.enabled}
+            editable={canUpdate}
+            onSave={(checked) => toggle(row.original, checked)}
+          />
+        ),
+      },
+      {
+        accessorKey: 'updatedAt',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('support.fields.updatedAt')}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap text-muted-foreground'>
+            {dateFormat.format(new Date(row.original.updatedAt))}
+          </span>
+        ),
+      },
+    ];
+    if (canUpdate)
+      list.push({
+        id: 'actions',
+        enableHiding: false,
+        enableSorting: false,
+        header: () => (
+          <span className='sr-only'>{t('support.actions.label')}</span>
+        ),
+        cell: ({ row }) => (
+          <div className='flex justify-end'>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('support.actions.more', {
+                      name: row.original.name,
+                    })}
+                  />
+                }
+              >
+                <MoreHorizontalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-40'>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        to={{
+                          pathname: `${encodeURIComponent(row.original.id)}/edit`,
+                          search: location.search,
+                        }}
+                      />
+                    }
+                  >
+                    <PencilIcon />
+                    {t('support.actions.edit')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={() =>
+                      setDeletion({
+                        open: true,
+                        target: {
+                          name: row.original.name,
+                          path: `tags/${encodeURIComponent(row.original.id)}`,
+                        },
+                      })
+                    }
+                  >
+                    <Trash2Icon />
+                    {t('support.actions.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ),
+      });
+    return list;
+  }, [canUpdate, countFormat, dateFormat, location.search, t, toggle]);
+
+  const createButton = (
+    <Button
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+      nativeButton={false}
+    >
+      <PlusIcon data-icon='inline-start' />
+      {t('tags.new')}
+    </Button>
+  );
+
+  const filtered = needle !== '';
+  let content: ReactElement;
+  if (error) {
+    content = (
+      <LoadError
+        error={error}
+        onRetry={() => {
+          focusSearchAfterReloadRef.current = true;
+          reload();
+        }}
+      />
+    );
+  } else if (rows === undefined) {
+    content = <TableSkeleton />;
+  } else if (all?.length === 0) {
+    content = (
+      <Empty className='min-h-48 border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <TagsIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t('tags.empty.title')}</EmptyTitle>
+          <EmptyDescription>
+            {canUpdate
+              ? t('tags.empty.description')
+              : t('support.noCreatePermission')}
+          </EmptyDescription>
+        </EmptyHeader>
+        {canUpdate ? <EmptyContent>{createButton}</EmptyContent> : null}
+      </Empty>
+    );
+  } else {
+    content = (
+      <DataTable
+        {...tableState}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        showSelectedCount={false}
+        loading={loading}
+        emptyMessage={
+          <div className='flex flex-col items-center gap-2'>
+            <span>{t('tags.empty.noResults')}</span>
+            <Button variant='link' size='sm' onClick={clearFilters}>
+              {t('support.filters.clear')}
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('tags.title')}
+        description={
+          <>
+            {t('tags.description')}
+            {!update.isPending && !canUpdate ? (
+              <span className='block'>{t('tags.readOnly')}</span>
+            ) : null}
+          </>
+        }
+        actions={
+          canUpdate &&
+          all !== undefined &&
+          !error &&
+          (all.length > 0 || filtered)
+            ? createButton
+            : null
+        }
+      />
+      <div className='flex flex-wrap items-center gap-2'>
+        <InputGroup className='w-full sm:max-w-xs'>
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            ref={searchRef}
+            {...inputProps}
+            placeholder={t('tags.search.placeholder')}
+            aria-label={t('tags.search.label')}
+          />
+        </InputGroup>
+        {hasFilters ? (
+          <Button variant='ghost' onClick={clearFilters}>
+            {t('support.filters.clear')}
+          </Button>
+        ) : null}
+        {loading && rows !== undefined ? (
+          <Spinner className='text-muted-foreground' />
+        ) : null}
+      </div>
+      {all && all.length >= CAP ? (
+        <p role='status' className='text-sm text-muted-foreground'>
+          {t('tags.capNotice', { count: CAP })}
+        </p>
+      ) : null}
+      {content}
+
+      <DeleteDialog
+        open={deletion.open}
+        onOpenChange={(open) =>
+          setDeletion((current) => ({ ...current, open }))
+        }
+        target={deletion.target}
+        title={(name) => t('tags.delete.title', { name })}
+        description={t('tags.delete.description')}
+        success={(name) => t('tags.delete.success', { name })}
+        refusals={{ TAG_IN_USE: t('tags.delete.inUse') }}
+        onDeleted={() => {
+          setDeletion((current) => ({ ...current, open: false }));
+          reload();
+        }}
+        onUncertain={reload}
+        deletedFocusRef={searchRef}
+      />
+
+      {/* The new and edit dialogs open over the list, its search and sorting kept in the URL. */}
+      <Outlet context={outletContext} />
+    </PageContainer>
+  );
+}

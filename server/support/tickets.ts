@@ -1,0 +1,1051 @@
+// The tickets feature's domain operations and read models, shared by its routes and the lifecycle sweep. Writes
+// take the transaction they run in; status changes go through the lifecycle runtime, never through these functions.
+
+import { randomUUID } from 'node:crypto';
+
+import { ApiError } from '@nocobase/app-server/router';
+import type { DatabaseConnection } from '@nocobase/db';
+import { noticeSafely } from './inbox.js';
+import { serviceExpiringDays } from './settings.js';
+import { autoAssign } from './assignment.js';
+import { attachFiles, filesOf, type FileView } from './files.js';
+import { ticketEntryNotices } from './inbox-senders.js';
+import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
+
+import {
+  reopenUntil,
+  REOPEN_WINDOW_DEFAULT,
+  TICKET_LIFECYCLE,
+} from '../lifecycles/tickets.js';
+import {
+  slaPolicyOf,
+  slaSchedule,
+  slaView,
+  storedSlaStatus,
+  tracksAny,
+  type ServiceSlaSource,
+  type SlaPolicy,
+  type SlaView,
+} from './sla.js';
+import {
+  parseJson,
+  slaPolicyOfRow,
+  slaRecordOf,
+  sortableId,
+  toDate,
+} from './ticket-rows.js';
+import {
+  localDate,
+  SCHEDULED_SUBSTATUS,
+  serviceTermStatus,
+  type Priority,
+  type ServiceTermStatus,
+  type SlaTargets,
+  type TicketState,
+} from './values.js';
+
+type Row = Record<string, unknown>;
+
+export const SUPPORT_DOMAIN = 'support';
+const TICKET_NUMBER_COUNTER = 'ticketNumber';
+const FIRST_TICKET_NUMBER = 1001;
+
+const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : '';
+const text = (value: unknown): string | null =>
+  value === null || value === undefined ? null : str(value);
+const iso = (value: unknown): string | null =>
+  toDate(value)?.toISOString() ?? null;
+const unique = (values: readonly unknown[]): string[] => [
+  ...new Set(
+    values.filter((v): v is string => typeof v === 'string' && v !== ''),
+  ),
+];
+
+export interface Named {
+  id: string;
+  name: string;
+}
+
+// Lookups read once for a whole list.
+
+export async function byIds(
+  connection: DatabaseConnection,
+  table: string,
+  columns: readonly string[],
+  ids: readonly unknown[],
+): Promise<Map<string, Row>> {
+  const wanted = unique(ids);
+  if (!wanted.length) return new Map();
+  const rows = await connection.query
+    .selectFrom(table)
+    .select([...columns])
+    .where('id', 'in', wanted)
+    .execute();
+  return new Map(rows.map((row) => [str(row.id), row]));
+}
+
+export async function userNames(
+  connection: DatabaseConnection,
+  ids: readonly unknown[],
+): Promise<Map<string, Named>> {
+  const rows = await byIds(connection, 'user', ['id', 'name'], ids);
+  return new Map(
+    [...rows].map(([id, row]) => [id, { id, name: str(row.name) }]),
+  );
+}
+
+/** The users that exist, are enabled people and are not customers: who may own or take part in a ticket or task. */
+export async function activeUsers(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await connection.query
+    .selectFrom('user')
+    .select('id')
+    .where('id', 'in', [...ids])
+    .where('kind', '=', 'person')
+    .where('disabledAt', 'is', null)
+    .where('deletedAt', 'is', null)
+    .where((eb) =>
+      eb(
+        'id',
+        'not in',
+        eb
+          .selectFrom('contacts')
+          .select('userId')
+          .where('userId', 'is not', null),
+      ),
+    )
+    .execute();
+  return new Set(rows.map((row) => str(row.id)));
+}
+
+export interface SubstatusView {
+  id: string;
+  key: string;
+  name: string | null;
+  status: TicketState;
+  needsPausedUntil: boolean;
+}
+
+function substatusView(row: Row): SubstatusView {
+  return {
+    id: str(row.id),
+    key: str(row.key),
+    name: text(row.name),
+    status: str(row.status) as TicketState,
+    needsPausedUntil: row.key === SCHEDULED_SUBSTATUS,
+  };
+}
+
+export async function substatusesById(
+  connection: DatabaseConnection,
+  ids: readonly unknown[],
+): Promise<Map<string, SubstatusView>> {
+  const rows = await byIds(
+    connection,
+    'ticketSubstatuses',
+    ['id', 'key', 'name', 'status'],
+    ids,
+  );
+  return new Map([...rows].map(([id, row]) => [id, substatusView(row)]));
+}
+
+export interface TagRef {
+  id: string;
+  name: string;
+  color: string;
+}
+
+/** Each ticket's tags, by ticket id, in tag order. */
+async function tagsOf(
+  connection: DatabaseConnection,
+  ticketIds: readonly string[],
+): Promise<Map<string, TagRef[]>> {
+  const result = new Map<string, TagRef[]>();
+  if (!ticketIds.length) return result;
+  const links = await connection.query
+    .selectFrom('ticketTags')
+    .select(['ticketId', 'tagId'])
+    .where('ticketId', 'in', [...ticketIds])
+    .execute();
+  const tags = await connection.query
+    .selectFrom('tags')
+    .select(['id', 'name', 'color', 'sort'])
+    .where('id', 'in', unique(links.map((link) => link.tagId)))
+    .execute();
+  const byId = new Map(tags.map((tag) => [str(tag.id), tag]));
+  for (const link of links) {
+    const tag = byId.get(str(link.tagId));
+    if (!tag) continue;
+    const list = result.get(str(link.ticketId)) ?? [];
+    list.push({ id: str(tag.id), name: str(tag.name), color: str(tag.color) });
+    result.set(str(link.ticketId), list);
+  }
+  for (const list of result.values())
+    list.sort((a, b) => {
+      const sa = Number(byId.get(a.id)?.sort ?? 0);
+      const sb = Number(byId.get(b.id)?.sort ?? 0);
+      return sa - sb || a.name.localeCompare(b.name);
+    });
+  return result;
+}
+
+/** Each ticket's participant ids, by ticket id. */
+async function participantsOf(
+  connection: DatabaseConnection,
+  ticketIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  if (!ticketIds.length) return result;
+  const rows = await connection.query
+    .selectFrom('ticketParticipants')
+    .select(['ticketId', 'userId', 'createdAt'])
+    .where('ticketId', 'in', [...ticketIds])
+    .orderBy('createdAt', 'asc')
+    .execute();
+  for (const row of rows) {
+    const list = result.get(str(row.ticketId)) ?? [];
+    list.push(str(row.userId));
+    result.set(str(row.ticketId), list);
+  }
+  return result;
+}
+
+// Services and SLA.
+
+function serviceSource(row: Row): ServiceSlaSource {
+  return {
+    hoursMode: row.hoursMode === 'custom' ? 'custom' : 'always',
+    workDays: parseJson<number[]>(row.workDays),
+    dayStart: text(row.dayStart),
+    dayEnd: text(row.dayEnd),
+    timezone: text(row.timezone),
+    warnPercent: Number(row.warnPercent ?? 20),
+    targets: parseJson<SlaTargets>(row.targets) as SlaTargets,
+  };
+}
+
+export function slaPolicyFor(service: Row, priority: Priority): SlaPolicy {
+  return slaPolicyOf(serviceSource(service), priority);
+}
+
+export interface ServiceOption {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  companyServiceId: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  termStatus: ServiceTermStatus | null;
+}
+
+interface CompanyTerms {
+  terms: {
+    id: string;
+    serviceId: string;
+    startDate: string;
+    endDate: string;
+    status: ServiceTermStatus;
+  }[];
+  services: Map<string, Row>;
+  defaultService: Row | undefined;
+}
+
+async function companyTerms(
+  connection: DatabaseConnection,
+  companyId: string,
+  today: string,
+): Promise<CompanyTerms> {
+  const rows = await connection.query
+    .selectFrom('companyServices')
+    .select(['id', 'serviceId', 'startDate', 'endDate'])
+    .where('companyId', '=', companyId)
+    .execute();
+  const expiringDays = await serviceExpiringDays(connection);
+  const terms = rows.map((row) => {
+    const startDate = str(row.startDate).slice(0, 10);
+    const endDate = str(row.endDate).slice(0, 10);
+    return {
+      id: str(row.id),
+      serviceId: str(row.serviceId),
+      startDate,
+      endDate,
+      status: serviceTermStatus({ startDate, endDate }, today, expiringDays),
+    };
+  });
+  const serviceRows = await connection.repository('services').findMany({
+    filter: (f) =>
+      f.or([
+        f.boolean('isDefault').isTrue(),
+        ...unique(terms.map((term) => term.serviceId)).map((id) =>
+          f.string('id').eq(id),
+        ),
+      ]),
+  });
+  const services = new Map(serviceRows.map((row) => [str(row.id), row]));
+  return {
+    terms,
+    services,
+    defaultService: serviceRows.find((row) => Boolean(row.isDefault)),
+  };
+}
+
+const isActiveTerm = (status: ServiceTermStatus) =>
+  status === 'active' || status === 'expiring';
+
+/** The company's active services, then the catalog default: what a ticket of that company may use. */
+export async function serviceOptionsOf(
+  connection: DatabaseConnection,
+  companyId: string,
+  today: string = localDate(),
+): Promise<ServiceOption[]> {
+  const { terms, services, defaultService } = await companyTerms(
+    connection,
+    companyId,
+    today,
+  );
+  // One option per service: a service held under overlapping terms is offered once, with the term that runs
+  // longest, and the default service is not offered again when the company holds it under a term.
+  const latest = new Map<string, (typeof terms)[number]>();
+  for (const term of terms) {
+    if (!isActiveTerm(term.status) || !services.has(term.serviceId)) continue;
+    const held = latest.get(term.serviceId);
+    if (!held || term.endDate > held.endDate) latest.set(term.serviceId, term);
+  }
+  const defaultId = defaultService ? str(defaultService.id) : null;
+  const options: ServiceOption[] = [...latest.values()]
+    .sort((a, b) => a.endDate.localeCompare(b.endDate))
+    .map((term) => ({
+      id: term.serviceId,
+      name: str(services.get(term.serviceId)?.name),
+      isDefault: term.serviceId === defaultId,
+      companyServiceId: term.id,
+      startDate: term.startDate,
+      endDate: term.endDate,
+      termStatus: term.status,
+    }));
+  if (defaultService && !latest.has(str(defaultService.id)))
+    options.push({
+      id: str(defaultService.id),
+      name: str(defaultService.name),
+      isDefault: true,
+      companyServiceId: null,
+      startDate: null,
+      endDate: null,
+      termStatus: null,
+    });
+  return options;
+}
+
+/**
+ * The service a new ticket of the company gets: its one active service; the catalog default, to be chosen by
+ * hand, when it holds several; the default when it holds none.
+ */
+export async function matchService(
+  connection: DatabaseConnection,
+  companyId: string,
+  today: string = localDate(),
+): Promise<{ service: Row; needsChoice: boolean }> {
+  const { terms, services, defaultService } = await companyTerms(
+    connection,
+    companyId,
+    today,
+  );
+  const active = unique(
+    terms
+      .filter((term) => isActiveTerm(term.status))
+      .map((term) => term.serviceId),
+  ).filter((id) => services.has(id));
+  if (active.length === 1)
+    return { service: services.get(active[0])!, needsChoice: false };
+  if (!defaultService)
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      reason: 'DEFAULT_SERVICE_REQUIRED',
+      domain: SUPPORT_DOMAIN,
+      message: 'The service catalog has no default service.',
+    });
+  return { service: defaultService, needsChoice: active.length > 1 };
+}
+
+/** The ticket's service as the detail shows it: which of the company's terms it follows, and where that term is. */
+async function serviceOfTicket(
+  connection: DatabaseConnection,
+  ticket: Row,
+  today: string,
+): Promise<ServiceOption | null> {
+  const { terms, services } = await companyTerms(
+    connection,
+    str(ticket.companyId),
+    today,
+  );
+  const serviceId = str(ticket.serviceId);
+  let service = services.get(serviceId);
+  if (!service) {
+    const rows = await byIds(
+      connection,
+      'services',
+      ['id', 'name', 'isDefault'],
+      [serviceId],
+    );
+    service = rows.get(serviceId);
+  }
+  if (!service) return null;
+  const own = terms
+    .filter((term) => term.serviceId === serviceId)
+    .sort(
+      (a, b) =>
+        Number(isActiveTerm(b.status)) - Number(isActiveTerm(a.status)) ||
+        b.endDate.localeCompare(a.endDate),
+    )[0];
+  return {
+    id: serviceId,
+    name: str(service.name),
+    isDefault: !own,
+    companyServiceId: own?.id ?? null,
+    startDate: own?.startDate ?? null,
+    endDate: own?.endDate ?? null,
+    termStatus: own?.status ?? null,
+  };
+}
+
+// Creating a ticket.
+
+/**
+ * The next number of a counter (`supportCounters`), taken inside the creating transaction so a rollback gives it back.
+ * A conditional increment: a concurrent taker makes this one read again.
+ */
+export async function allocateNumber(
+  connection: DatabaseConnection,
+  key: string,
+  first: number = FIRST_TICKET_NUMBER,
+): Promise<number> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const row = await connection.query
+      .selectFrom('supportCounters')
+      .select('value')
+      .where('key', '=', key)
+      .executeTakeFirst();
+    if (!row) {
+      // Seeded on install; recreated here if it went missing. A savepoint keeps a concurrent insert from
+      // aborting the surrounding transaction.
+      try {
+        await connection.transaction(async (nested) => {
+          await nested.query
+            .insertInto('supportCounters')
+            .values({ key, value: first - 1 })
+            .execute();
+        });
+      } catch {
+        // Another request created it; read it again.
+      }
+      continue;
+    }
+    const current = Number(row.value);
+    const result = await connection.query
+      .updateTable('supportCounters')
+      .set({ value: current + 1 })
+      .where('key', '=', key)
+      .where('value', '=', current)
+      .execute();
+    if (Number(result.updatedCount ?? 0) > 0) return current + 1;
+  }
+  throw new Error(`Could not allocate a number from ${key}.`);
+}
+
+/** The next ticket number. */
+export function allocateTicketNumber(
+  connection: DatabaseConnection,
+): Promise<number> {
+  return allocateNumber(connection, TICKET_NUMBER_COUNTER);
+}
+
+export interface NewTicket {
+  title: string;
+  description: string | null;
+  companyId: string;
+  contactId: string;
+  priority: Priority;
+  tagIds: readonly string[];
+  ownerId: string | null;
+  /** `portal` when the customer submitted it; `manual` by default. */
+  source?: 'manual' | 'portal';
+}
+
+export interface TimelineEntryValues {
+  ticketId: string;
+  at: Date;
+  type: 'customerMessage' | 'reply' | 'note' | 'activity';
+  actorType: 'person' | 'agent' | 'system' | 'customer';
+  actorId: string | null;
+  content?: string | null;
+  action?: string | null;
+  changes?: readonly { field: string; from: unknown; to: unknown }[] | null;
+  customerVisible?: boolean;
+  /** The writer's own unattached uploads to send with it (`attachFiles`): a refusal fails the whole write. */
+  fileIds?: readonly string[];
+}
+
+export async function appendEntry(
+  connection: DatabaseConnection,
+  entry: TimelineEntryValues,
+): Promise<Row> {
+  const { record } = await connection.repository('ticketEntries').createOne({
+    values: {
+      id: sortableId(),
+      ticketId: entry.ticketId,
+      at: entry.at,
+      type: entry.type,
+      actorType: entry.actorType,
+      actorId: entry.actorId,
+      content: entry.content ?? null,
+      action: entry.action ?? null,
+      changes: entry.changes ? entry.changes.map((c) => ({ ...c })) : null,
+      customerVisible: entry.customerVisible ?? false,
+    },
+  });
+  const fileCount = entry.fileIds?.length
+    ? await attachFiles(connection, {
+        fileIds: entry.fileIds,
+        ownerType: 'ticketEntry',
+        ownerId: str(record.id),
+        actorId: str(entry.actorId),
+      })
+    : 0;
+  // Tells the new owner, or the owner and participants of a customer's message; never fails the write.
+  await noticeSafely(connection, 'ticketEntry', (savepoint) =>
+    ticketEntryNotices(savepoint, { ...entry, id: str(record.id), fileCount }),
+  );
+  // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
+  if (entry.customerVisible)
+    await connection.repository('tickets').updateMany({
+      filter: { id: entry.ticketId },
+      values: { customerActivityAt: entry.at },
+    });
+  return record;
+}
+
+/** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
+export async function createTicket(
+  connection: DatabaseConnection,
+  runtime: LifecycleRuntime,
+  input: NewTicket,
+  actorId: string,
+): Promise<{ id: string; number: number }> {
+  const now = new Date();
+  const [{ service, needsChoice }, initial, number] = [
+    await matchService(connection, input.companyId),
+    await connection
+      .repository('ticketSubstatuses')
+      .findOne({ filter: { status: 'pending', isDefault: true } }),
+    await allocateTicketNumber(connection),
+  ];
+  if (!initial) throw new Error('No default pending sub-status exists.');
+  const policy = slaPolicyFor(service, input.priority);
+  const id = randomUUID();
+  const schedule = slaSchedule(policy, {
+    status: 'pending',
+    createdAt: now,
+    firstRespondedAt: null,
+    nextResponseStartedAt: null,
+    pausedMinutes: 0,
+    pausedAt: null,
+    completedAt: null,
+    slaBreached: false,
+  });
+  await runtime.create(
+    TICKET_LIFECYCLE,
+    {
+      id,
+      number,
+      title: input.title,
+      description: input.description,
+      companyId: input.companyId,
+      contactId: input.contactId,
+      serviceId: str(service.id),
+      source: input.source ?? 'manual',
+      priority: input.priority,
+      ownerId: input.ownerId,
+      createdById: actorId,
+      substatusId: str(initial.id),
+      slaPolicy: policy,
+      pausedMinutes: 0,
+      slaBreached: false,
+      serviceNeedsChoice: needsChoice,
+      ...schedule,
+      customerActivityAt: now,
+      createdAt: now,
+      updatedAt: now,
+    },
+    { actor: { id: actorId }, transaction: connection },
+  );
+  for (const tagId of unique(input.tagIds))
+    await connection.query
+      .insertInto('ticketTags')
+      .values({ id: randomUUID(), ticketId: id, tagId, createdAt: now })
+      .execute();
+  await appendEntry(connection, {
+    ticketId: id,
+    at: now,
+    type: 'activity',
+    actorType: input.source === 'portal' ? 'customer' : 'person',
+    actorId,
+    action: 'created',
+    changes: [
+      { field: 'status', from: null, to: 'pending' },
+      { field: 'substatusId', from: null, to: str(initial.id) },
+      ...(input.ownerId
+        ? [{ field: 'ownerId', from: null, to: input.ownerId }]
+        : []),
+      ...(input.tagIds.length
+        ? [{ field: 'tagIds', from: [], to: unique(input.tagIds) }]
+        : []),
+    ],
+  });
+  // Nobody chosen: the assignment rules may give it an owner (the `assignment` preset).
+  if (!input.ownerId)
+    await autoAssign(connection, id, {
+      serviceId: str(service.id),
+      tagIds: unique(input.tagIds),
+      source: input.source ?? 'manual',
+      priority: input.priority,
+      at: now,
+    });
+  return { id, number };
+}
+
+/**
+ * Writes fields of a ticket that are not its status, on the condition that nobody — no person, no transition —
+ * changed it since `version` was read, and moves the version on so a transition decided on the old one is refused.
+ */
+export async function updateTicketIf(
+  connection: DatabaseConnection,
+  id: string,
+  version: number,
+  values: Record<string, unknown>,
+): Promise<boolean> {
+  const result = await connection.repository('tickets').updateMany({
+    filter: { id, lifecycleVersion: version },
+    values: { ...values, lifecycleVersion: version + 1 },
+  });
+  return result.updatedCount > 0;
+}
+
+/** Wakes the scheduled tickets whose time has come. Each wake is its own transition, keyed so a rerun replays. */
+export async function wakeDueTickets(
+  connection: DatabaseConnection,
+  runtime: LifecycleRuntime,
+  now: Date = new Date(),
+  onError?: (error: unknown, ticketId: string) => void,
+): Promise<number> {
+  const due = await connection.repository('tickets').findMany({
+    filter: (f) =>
+      f.and([
+        f.string('status').eq('paused'),
+        f.date('pausedUntil').notEmpty(),
+        f.date('pausedUntil').notAfter(now),
+      ]),
+    sort: (s) => [s.field('pausedUntil').asc(), s.field('id').asc()],
+    limit: 100,
+  });
+  let woken = 0;
+  for (const ticket of due) {
+    try {
+      await runtime.fire(TICKET_LIFECYCLE, str(ticket.id), 'wake', {
+        actor: SYSTEM_ACTOR,
+        requestId: `wake:${str(ticket.id)}:${Number(ticket.lifecycleVersion)}`,
+      });
+      woken += 1;
+    } catch (error) {
+      onError?.(error, str(ticket.id));
+    }
+  }
+  return woken;
+}
+
+/** The reopen window in days, as currently configured. */
+export async function reopenWithinDays(
+  runtime: LifecycleRuntime,
+  ticket: Row | null,
+): Promise<number> {
+  const parameters = (await runtime.resolveParameters(TICKET_LIFECYCLE, {
+    record: ticket as never,
+    transactionHandle: undefined,
+    purpose: 'preview',
+  })) as { reopenWithinDays?: number };
+  return Number(parameters.reopenWithinDays ?? REOPEN_WINDOW_DEFAULT);
+}
+
+// Read models.
+
+export interface TicketSummaryView {
+  id: string;
+  number: number;
+  title: string;
+  status: TicketState;
+  substatus: SubstatusView | null;
+  priority: Priority;
+  source: 'manual' | 'portal';
+  company: Named | null;
+  contact: Named | null;
+  serviceId: string;
+  ownerId: string | null;
+  owner: Named | null;
+  participantIds: string[];
+  tags: TagRef[];
+  sla: { status: SlaView['status']; dueAt: string | null };
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** List rows, with a fixed number of queries whatever the page size. */
+export async function ticketSummaries(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+  now: Date = new Date(),
+): Promise<TicketSummaryView[]> {
+  const ids = rows.map((row) => str(row.id));
+  const [companies, contacts, substatuses, tags, participants, owners] =
+    await Promise.all([
+      byIds(
+        connection,
+        'companies',
+        ['id', 'name'],
+        rows.map((r) => r.companyId),
+      ),
+      byIds(
+        connection,
+        'contacts',
+        ['id', 'name'],
+        rows.map((r) => r.contactId),
+      ),
+      substatusesById(
+        connection,
+        rows.map((r) => r.substatusId),
+      ),
+      tagsOf(connection, ids),
+      participantsOf(connection, ids),
+      userNames(
+        connection,
+        rows.map((r) => r.ownerId),
+      ),
+    ]);
+  const named = (map: Map<string, Row>, id: unknown): Named | null => {
+    const row = map.get(str(id));
+    return row ? { id: str(row.id), name: str(row.name) } : null;
+  };
+  return rows.map((row) => {
+    const id = str(row.id);
+    const ownerId = text(row.ownerId);
+    return {
+      id,
+      number: Number(row.number),
+      title: str(row.title),
+      status: str(row.status) as TicketState,
+      substatus: substatuses.get(str(row.substatusId)) ?? null,
+      priority: str(row.priority) as Priority,
+      source: row.source === 'portal' ? 'portal' : 'manual',
+      company: named(companies, row.companyId),
+      contact: named(contacts, row.contactId),
+      serviceId: str(row.serviceId),
+      ownerId,
+      owner: ownerId ? (owners.get(ownerId) ?? null) : null,
+      participantIds: participants.get(id) ?? [],
+      tags: tags.get(id) ?? [],
+      sla: {
+        status: storedSlaStatus(
+          {
+            slaBreached: Boolean(row.slaBreached),
+            slaDueAt: toDate(row.slaDueAt),
+            slaWarnAt: toDate(row.slaWarnAt),
+            tracked: tracksAny(slaPolicyOfRow(row)),
+          },
+          now,
+        ),
+        dueAt: iso(row.slaDueAt),
+      },
+      createdAt: iso(row.createdAt) ?? '',
+      updatedAt: iso(row.updatedAt) ?? '',
+    };
+  });
+}
+
+export interface TicketDetailExtras {
+  can: { handle: boolean; assign: boolean };
+  /** Linked tasks the caller may view, or null without the tasks `view`. */
+  taskCount: number | null;
+  /** The ticket's approvals, or null without any approvals action. */
+  approvalCount: number | null;
+  available: unknown[];
+  reopenWithinDays: number;
+}
+
+export async function ticketDetail(
+  connection: DatabaseConnection,
+  row: Row,
+  extras: TicketDetailExtras,
+  now: Date = new Date(),
+) {
+  const [summary] = await ticketSummaries(connection, [row], now);
+  const [company, contact, service, people] = await Promise.all([
+    byIds(connection, 'companies', ['id', 'name', 'status'], [row.companyId]),
+    byIds(
+      connection,
+      'contacts',
+      ['id', 'name', 'email', 'phone', 'employed'],
+      [row.contactId],
+    ),
+    serviceOfTicket(connection, row, localDate(now)),
+    userNames(connection, [...summary.participantIds, row.createdById]),
+  ]);
+  const companyRow = company.get(str(row.companyId));
+  const contactRow = contact.get(str(row.contactId));
+  const createdById = text(row.createdById);
+  const status = str(row.status) as TicketState;
+  const portalAudience = await portalAudienceOf(connection, row);
+  return {
+    portalVisible: portalAudience !== null,
+    portalAudience,
+    ...summary,
+    description: text(row.description),
+    company: companyRow
+      ? {
+          id: str(companyRow.id),
+          name: str(companyRow.name),
+          status:
+            companyRow.status === 'inactive'
+              ? ('inactive' as const)
+              : ('active' as const),
+        }
+      : null,
+    contact: contactRow
+      ? {
+          id: str(contactRow.id),
+          name: str(contactRow.name),
+          email: text(contactRow.email),
+          phone: text(contactRow.phone),
+          employed: Boolean(contactRow.employed),
+        }
+      : null,
+    service,
+    serviceNeedsChoice: Boolean(row.serviceNeedsChoice),
+    participants: summary.participantIds.map(
+      (id) => people.get(id) ?? { id, name: id },
+    ),
+    createdBy: createdById ? (people.get(createdById) ?? null) : null,
+    pausedUntil: iso(row.pausedUntil),
+    completedAt: iso(row.completedAt),
+    reopenUntil:
+      status === 'done'
+        ? (reopenUntil(
+            row.completedAt,
+            extras.reopenWithinDays,
+          )?.toISOString() ?? null)
+        : null,
+    statusChangedAt: iso(row.statusChangedAt) ?? '',
+    sla: slaView(slaPolicyOfRow(row), slaRecordOf(row), now),
+    version: Number(row.lifecycleVersion ?? 0),
+    taskCount: extras.taskCount,
+    approvalCount: extras.approvalCount,
+    descriptionFiles:
+      (await filesOf(connection, 'ticket', [str(row.id)])).get(str(row.id)) ??
+      [],
+    available: extras.available,
+    can: extras.can,
+  };
+}
+
+export type TicketDetailView = Awaited<ReturnType<typeof ticketDetail>>;
+
+/**
+ * Who sees this ticket's replies in the customer portal: its contact (`contact`), its company's contacts who sign
+ * in (`company`, when the company shares tickets), or nobody (null) — a ticket entered by hand stays internal.
+ */
+export async function portalAudienceOf(
+  connection: DatabaseConnection,
+  ticket: Row,
+): Promise<'contact' | 'company' | null> {
+  if (ticket.source !== 'portal') return null;
+  const company = await connection.query
+    .selectFrom('companies')
+    .select(['status', 'shareTickets'])
+    .where('id', '=', str(ticket.companyId))
+    .executeTakeFirst();
+  if (!company || company.status !== 'active') return null;
+  const admitted = (
+    query: ReturnType<DatabaseConnection['query']['selectFrom']>,
+  ) =>
+    query
+      .select('id')
+      .where('portalAccess', '=', true)
+      .where('employed', '=', true)
+      .where('userId', 'is not', null)
+      .executeTakeFirst();
+  if (company.shareTickets)
+    return (await admitted(
+      connection.query
+        .selectFrom('contacts')
+        .where('companyId', '=', str(ticket.companyId)),
+    ))
+      ? 'company'
+      : null;
+  return (await admitted(
+    connection.query
+      .selectFrom('contacts')
+      .where('id', '=', str(ticket.contactId)),
+  ))
+    ? 'contact'
+    : null;
+}
+
+export interface EntryView {
+  id: string;
+  ticketId: string;
+  at: string;
+  type: string;
+  actorType: string;
+  actorId: string | null;
+  actor: Named | null;
+  content: string | null;
+  action: string | null;
+  changes: { field: string; from: unknown; to: unknown }[] | null;
+  customerVisible: boolean;
+  files: FileView[];
+}
+
+export interface EntryRefs {
+  users: Record<string, { name: string }>;
+  tags: Record<string, { name: string; color: string }>;
+  substatuses: Record<
+    string,
+    { key: string; name: string | null; status: TicketState }
+  >;
+  services: Record<string, { name: string }>;
+}
+
+const USER_FIELDS = new Set(['ownerId', 'participantIds']);
+const TAG_FIELDS = new Set(['tagIds']);
+const SUBSTATUS_FIELDS = new Set(['substatusId']);
+const SERVICE_FIELDS = new Set(['serviceId']);
+
+/**
+ * The contacts behind customer portal accounts, by user id, as `{ id: contactId, name }`: a customer entry names the
+ * contact, never the account.
+ */
+export async function customerContacts(
+  connection: DatabaseConnection,
+  userIds: readonly unknown[],
+): Promise<Map<string, Named>> {
+  const wanted = [
+    ...new Set(
+      userIds.filter((id): id is string => typeof id === 'string' && id !== ''),
+    ),
+  ];
+  if (!wanted.length) return new Map();
+  const rows = await connection.query
+    .selectFrom('contacts')
+    .select(['id', 'name', 'userId'])
+    .where('userId', 'in', wanted)
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      str(row.userId),
+      { id: str(row.id), name: str(row.name) },
+    ]),
+  );
+}
+
+/** Timeline entries with their actors, and the names of every id their changes mention. */
+export async function entryViews(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+): Promise<{ entries: EntryView[]; refs: EntryRefs }> {
+  const ids = {
+    users: [] as unknown[],
+    tags: [] as unknown[],
+    substatuses: [] as unknown[],
+    services: [] as unknown[],
+  };
+  const customerIds: unknown[] = [];
+  const parsed = rows.map((row) => {
+    const changes = parseJson<{ field: string; from: unknown; to: unknown }[]>(
+      row.changes,
+    );
+    if (row.actorType === 'person') ids.users.push(row.actorId);
+    if (row.actorType === 'customer') customerIds.push(row.actorId);
+    for (const change of changes ?? []) {
+      const values = [change.from, change.to].flatMap((value): unknown[] =>
+        Array.isArray(value) ? (value as unknown[]) : [value],
+      );
+      if (USER_FIELDS.has(change.field)) ids.users.push(...values);
+      if (TAG_FIELDS.has(change.field)) ids.tags.push(...values);
+      if (SUBSTATUS_FIELDS.has(change.field)) ids.substatuses.push(...values);
+      if (SERVICE_FIELDS.has(change.field)) ids.services.push(...values);
+    }
+    return { row, changes };
+  });
+  const customers = await customerContacts(connection, customerIds);
+  const [users, tags, substatuses, services, files] = await Promise.all([
+    userNames(connection, ids.users),
+    byIds(connection, 'tags', ['id', 'name', 'color'], ids.tags),
+    substatusesById(connection, ids.substatuses),
+    byIds(connection, 'services', ['id', 'name'], ids.services),
+    filesOf(
+      connection,
+      'ticketEntry',
+      rows.map((row) => str(row.id)),
+    ),
+  ]);
+  const entries = parsed.map(({ row, changes }) => {
+    const actorId = text(row.actorId);
+    return {
+      id: str(row.id),
+      ticketId: str(row.ticketId),
+      at: iso(row.at) ?? '',
+      type: str(row.type),
+      actorType: str(row.actorType),
+      actorId,
+      actor:
+        actorId && row.actorType === 'customer'
+          ? (customers.get(actorId) ?? null)
+          : actorId && row.actorType === 'person'
+            ? (users.get(actorId) ?? null)
+            : null,
+      content: text(row.content),
+      action: text(row.action),
+      changes,
+      customerVisible: Boolean(row.customerVisible),
+      files: files.get(str(row.id)) ?? [],
+    };
+  });
+  return {
+    entries,
+    refs: {
+      users: Object.fromEntries(
+        [...users].map(([id, u]) => [id, { name: u.name }]),
+      ),
+      tags: Object.fromEntries(
+        [...tags].map(([id, t]) => [
+          id,
+          { name: str(t.name), color: str(t.color) },
+        ]),
+      ),
+      substatuses: Object.fromEntries(
+        [...substatuses].map(([id, s]) => [
+          id,
+          { key: s.key, name: s.name, status: s.status },
+        ]),
+      ),
+      services: Object.fromEntries(
+        [...services].map(([id, s]) => [id, { name: str(s.name) }]),
+      ),
+    },
+  };
+}

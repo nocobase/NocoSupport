@@ -1,0 +1,1203 @@
+import { randomUUID } from 'node:crypto';
+
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  executeIdempotentMutation,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import type { RepositorySort } from '@nocobase/repository-input';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { TICKETS_RESOURCE } from '../../support/resources.js';
+import {
+  slaOnCustomerMessage,
+  slaOnReply,
+  slaSchedule,
+  startOfLocalDay,
+} from '../../support/sla.js';
+import {
+  parseJson,
+  slaPolicyOfRow,
+  slaRecordOf,
+  slaValues,
+} from '../../support/ticket-rows.js';
+import {
+  activeUsers,
+  appendEntry,
+  createTicket,
+  entryViews,
+  reopenWithinDays,
+  serviceOptionsOf,
+  slaPolicyFor,
+  ticketDetail,
+  ticketSummaries,
+  updateTicketIf,
+  type TicketDetailView,
+} from '../../support/tickets.js';
+import { addDays, PRIORITIES, type Priority } from '../../support/values.js';
+import { ticketApprovalCount } from './approval-access.js';
+import { attachFiles } from '../../support/files.js';
+import {
+  availableTransitions,
+  denied,
+  handleDenied,
+  lifecycleApiError,
+  reachesTicket,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+import { linkedTaskCount } from './task-access.js';
+import {
+  CreatedEntries,
+  CreateEntryInput,
+  CreateTicketInput,
+  EntriesMeta,
+  EntriesQuery,
+  Entry,
+  IdempotencyHeader,
+  ListTicketsQuery,
+  ServiceOption,
+  TicketDetail as TicketDetailSchema,
+  TicketParams,
+  TicketSummary,
+  UpdateTicketInput,
+} from './ticket-schemas.js';
+import {
+  allOf,
+  fieldError,
+  ListMeta,
+  policyOf,
+  recordChanged,
+  requireAction,
+  str,
+  userIdOf,
+  type Condition,
+  type SupportEnv,
+} from './shared.js';
+
+type Row = Record<string, unknown>;
+type Sort = RepositorySort<Row>;
+
+/** The part of a policy-bound Repository a paged list needs. */
+interface PagedReader {
+  count(options: { filter?: Condition }): Promise<number>;
+  findMany(options: {
+    filter?: Condition;
+    sort: Sort;
+    limit: number;
+    offset: number;
+  }): Promise<Row[]>;
+}
+
+const tags = ['Tickets'];
+const view = { resource: TICKETS_RESOURCE, action: 'view' } as const;
+
+interface Bucket {
+  where: Condition | undefined;
+  sort: Sort;
+}
+
+const and = (
+  conditions: readonly (Condition | false | undefined | null | '')[],
+) => allOf(conditions).filter;
+
+/**
+ * Pages through `buckets` as if they were one list in that order: counts each, then reads only the rows the page
+ * needs. A fixed number of queries, so an order that SQL cannot express on one column still pages in the database.
+ */
+async function pageBuckets(
+  repository: PagedReader,
+  buckets: readonly Bucket[],
+  page: number,
+  pageSize: number,
+): Promise<{ rows: Row[]; total: number }> {
+  const counts = await Promise.all(
+    buckets.map((bucket) =>
+      repository.count(bucket.where ? { filter: bucket.where } : {}),
+    ),
+  );
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  let offset = (page - 1) * pageSize;
+  let remaining = pageSize;
+  const reads: Promise<Row[]>[] = [];
+  for (const [index, bucket] of buckets.entries()) {
+    const count = counts[index];
+    if (remaining <= 0) break;
+    if (offset >= count) {
+      offset -= count;
+      continue;
+    }
+    const take = Math.min(remaining, count - offset);
+    reads.push(
+      repository.findMany({
+        ...(bucket.where ? { filter: bucket.where } : {}),
+        sort: bucket.sort,
+        limit: take,
+        offset,
+      }),
+    );
+    remaining -= take;
+    offset = 0;
+  }
+  return { rows: (await Promise.all(reads)).flat(), total };
+}
+
+export interface TicketRouteDeps {
+  database: DatabaseManager;
+  runtime: () => LifecycleRuntime;
+  appName: string;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+}
+
+/** The ticket as its page shows it to this caller. */
+export async function detailFor(
+  deps: Pick<TicketRouteDeps, 'database' | 'runtime'>,
+  authz: AuthorizationContext,
+  userId: string,
+  row: Row,
+): Promise<TicketDetailView> {
+  const id = str(row.id);
+  const [handle, assign] = await Promise.all([
+    reachesTicket(deps.database, authz, 'handle', id),
+    reachesTicket(deps.database, authz, 'assign', id),
+  ]);
+  const runtime = deps.runtime();
+  const [available, days, taskCount, approvalCount] = await Promise.all([
+    availableTransitions(runtime, id, userId, handle),
+    reopenWithinDays(runtime, row),
+    linkedTaskCount(deps.database, authz, { ticketId: id }),
+    ticketApprovalCount(deps.database, authz, id),
+  ]);
+  return ticketDetail(deps.database.connection(), row, {
+    can: { handle, assign },
+    taskCount,
+    approvalCount,
+    available,
+    reopenWithinDays: days,
+  });
+}
+
+/** The ticket under the caller's `view`, or 404. */
+async function visibleTicket(
+  c: Context<SupportEnv>,
+  database: DatabaseManager,
+  ticketId: string,
+): Promise<Row> {
+  const policy = await ticketPolicy(c.get('authz'), 'view');
+  if (!policy)
+    throw denied('TICKET_VIEW_DENIED', 'Viewing tickets is not allowed.');
+  const row = await database
+    .repository('tickets')
+    .withPolicy(policy)
+    .findOne({ filter: { id: ticketId } });
+  if (!row) throw ticketNotFound(ticketId);
+  return row;
+}
+
+const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
+
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+async function tagIdsOf(connection: DatabaseConnection, ticketId: string) {
+  const rows = await connection.query
+    .selectFrom('ticketTags')
+    .select('tagId')
+    .where('ticketId', '=', ticketId)
+    .execute();
+  return rows.map((row) => str(row.tagId));
+}
+
+async function participantIdsOf(
+  connection: DatabaseConnection,
+  ticketId: string,
+) {
+  const rows = await connection.query
+    .selectFrom('ticketParticipants')
+    .select('userId')
+    .where('ticketId', '=', ticketId)
+    .execute();
+  return rows.map((row) => str(row.userId));
+}
+
+/** Tags that exist and are enabled, or — for those a ticket already carries — merely exist. */
+async function checkTags(
+  connection: DatabaseConnection,
+  wanted: readonly string[],
+  kept: readonly string[] = [],
+): Promise<void> {
+  if (!wanted.length) return;
+  const rows = await connection.query
+    .selectFrom('tags')
+    .select(['id', 'enabled'])
+    .where('id', 'in', [...wanted])
+    .execute();
+  const found = new Map(rows.map((row) => [str(row.id), Boolean(row.enabled)]));
+  for (const id of wanted)
+    if (!found.has(id) || (!found.get(id) && !kept.includes(id)))
+      throw fieldError(
+        'tagIds',
+        'TAG_INVALID',
+        `Tag ${id} does not exist or is disabled.`,
+      );
+}
+
+export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = deps;
+  const routes = new Hono<SupportEnv>();
+  const viewing = requireAction(view, ['tickets']);
+
+  routes.get(
+    '/tickets',
+    authenticate,
+    authorization,
+    viewing,
+    describeRoute({
+      tags,
+      summary: 'List tickets',
+      operationId: 'listTickets',
+      description:
+        'Requires `support.tickets` `view`. `view=mine` lists tickets the caller owns or takes part in; `sort=attention` orders open tickets breached, at risk, new, other pending, paused, then done.',
+      responses: {
+        '200': listResponse(TicketSummary, ListMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ListTicketsQuery),
+    async (c) => {
+      const query = c.req.valid('query');
+      const me = userIdOf(c);
+      const now = new Date();
+      const repository = database
+        .repository('tickets')
+        .withPolicy(policyOf(c, 'tickets')) as unknown as PagedReader;
+
+      const open: Condition = (f) =>
+        f.or([
+          f.string('status').eq('pending'),
+          f.string('status').eq('paused'),
+        ]);
+      const breached: Condition = (f) =>
+        f.or([
+          f.boolean('slaBreached').isTrue(),
+          f.and([
+            f.date('slaDueAt').notEmpty(),
+            f.date('slaDueAt').notAfter(now),
+          ]),
+        ]);
+      const notBreached: Condition = (f) =>
+        f.and([
+          f.boolean('slaBreached').isFalse(),
+          f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]),
+        ]);
+      const warning: Condition = (f) =>
+        f.and([
+          f.date('slaWarnAt').notEmpty(),
+          f.date('slaWarnAt').notAfter(now),
+        ]);
+      const quiet: Condition = (f) =>
+        f.and([
+          notBreached(f),
+          f.or([f.date('slaWarnAt').empty(), f.date('slaWarnAt').after(now)]),
+        ]);
+
+      const owner: Condition = (f) => f.string('ownerId').eq(me);
+      const participant: Condition = (f) =>
+        f
+          .relation('participantLinks')
+          .some((link) => link.string('userId').eq(me));
+
+      const statusFilter: Condition | undefined =
+        query.status === 'open'
+          ? open
+          : query.status
+            ? (f) => f.string('status').eq(query.status!)
+            : undefined;
+      // Queues of work leave done tickets out unless a status is asked for.
+      const defaultStatus: Condition | undefined =
+        statusFilter ??
+        ((query.view === 'mine' && query.includeDone !== 'true') ||
+        query.view === 'warning' ||
+        query.view === 'breached'
+          ? open
+          : undefined);
+
+      const number = query.q
+        ? /^(?:NS-)?(\d{1,9})$/i.exec(query.q.trim())
+        : null;
+      const createdFrom = query.createdFrom
+        ? query.createdFrom.length === 10
+          ? startOfLocalDay(query.createdFrom, query.timezone)
+          : new Date(query.createdFrom)
+        : undefined;
+      const createdBefore = query.createdTo
+        ? query.createdTo.length === 10
+          ? startOfLocalDay(addDays(query.createdTo, 1), query.timezone)
+          : undefined
+        : undefined;
+      const createdUntil =
+        query.createdTo && query.createdTo.length !== 10
+          ? new Date(query.createdTo)
+          : undefined;
+
+      const base: (Condition | false | undefined | null | '')[] = [
+        defaultStatus,
+        query.view === 'mine' &&
+          (query.role === 'owner'
+            ? owner
+            : query.role === 'participant'
+              ? participant
+              : (f) => f.or([owner(f), participant(f)])),
+        query.view === 'unassigned' && ((f) => f.string('ownerId').empty()),
+        query.view === 'warning' &&
+          ((f) => f.and([warning(f), notBreached(f)])),
+        query.view === 'breached' && breached,
+        query.substatusId &&
+          ((f) => f.string('substatusId').eq(query.substatusId!)),
+        query.priority && ((f) => f.string('priority').eq(query.priority!)),
+        query.ownerId &&
+          query.view !== 'mine' &&
+          query.view !== 'unassigned' &&
+          ((f) =>
+            query.ownerId === 'none'
+              ? f.string('ownerId').empty()
+              : f.string('ownerId').eq(query.ownerId!)),
+        query.companyId && ((f) => f.string('companyId').eq(query.companyId!)),
+        query.contactId && ((f) => f.string('contactId').eq(query.contactId!)),
+        query.serviceId && ((f) => f.string('serviceId').eq(query.serviceId!)),
+        query.source && ((f) => f.string('source').eq(query.source!)),
+        query.tagId &&
+          ((f) =>
+            f
+              .relation('tagLinks')
+              .some((link) => link.string('tagId').eq(query.tagId!))),
+        createdFrom && ((f) => f.date('createdAt').notBefore(createdFrom)),
+        createdBefore && ((f) => f.date('createdAt').before(createdBefore)),
+        createdUntil && ((f) => f.date('createdAt').notAfter(createdUntil)),
+        query.q &&
+          ((f) =>
+            f.or([
+              f.string('title').includes(query.q!, { mode: 'insensitive' }),
+              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+            ])),
+      ];
+
+      const within = (extra: readonly (Condition | undefined)[]) =>
+        and([...base, ...extra]);
+      const recent: Sort = (s) => [
+        s.field('updatedAt').desc(),
+        s.field('id').asc(),
+      ];
+
+      let buckets: Bucket[];
+      if (query.sort === 'attention') {
+        const fresh = await database
+          .connection()
+          .query.selectFrom('ticketSubstatuses')
+          .select('id')
+          .where('key', '=', 'new')
+          .executeTakeFirst();
+        const newId = fresh ? str(fresh.id) : '';
+        const byDue: Sort = (s) => [
+          s.field('slaDueAt').asc().nullsLast(),
+          s.field('createdAt').asc(),
+          s.field('id').asc(),
+        ];
+        const oldest: Sort = (s) => [
+          s.field('createdAt').asc(),
+          s.field('id').asc(),
+        ];
+        const pending: Condition = (f) => f.string('status').eq('pending');
+        buckets = [
+          { where: within([open, breached]), sort: byDue },
+          { where: within([open, notBreached, warning]), sort: byDue },
+          {
+            where: within([
+              pending,
+              quiet,
+              (f) => f.string('substatusId').eq(newId),
+            ]),
+            sort: oldest,
+          },
+          {
+            where: within([
+              pending,
+              quiet,
+              (f) => f.string('substatusId').ne(newId),
+            ]),
+            sort: oldest,
+          },
+          {
+            where: within([(f) => f.string('status').eq('paused'), quiet]),
+            sort: oldest,
+          },
+          {
+            where: within([(f) => f.string('status').eq('done')]),
+            sort: recent,
+          },
+        ];
+      } else if (query.sort === 'priority') {
+        const order: readonly Priority[] =
+          query.order === 'desc' ? PRIORITIES : [...PRIORITIES].reverse();
+        buckets = order.map((priority) => ({
+          where: within([(f) => f.string('priority').eq(priority)]),
+          sort: recent,
+        }));
+      } else if (query.sort === 'slaDueAt') {
+        buckets = [
+          {
+            where: within([]),
+            sort: (s) => [
+              s.field('slaDueAt')[query.order]().nullsLast(),
+              s.field('updatedAt').desc(),
+              s.field('id').asc(),
+            ],
+          },
+        ];
+      } else {
+        const field = query.sort;
+        buckets = [
+          {
+            where: within([]),
+            sort: (s) => [s.field(field)[query.order](), s.field('id').asc()],
+          },
+        ];
+      }
+
+      const { rows, total } = await pageBuckets(
+        repository,
+        buckets,
+        query.page,
+        query.pageSize,
+      );
+      return c.json({
+        data: await ticketSummaries(database.connection(), rows, now),
+        meta: { page: query.page, pageSize: query.pageSize, total },
+      });
+    },
+  );
+
+  routes.post(
+    '/tickets',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'create' }, [
+      'tickets',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Create a ticket',
+      operationId: 'createTicket',
+      description:
+        'Requires `support.tickets` `create`, and `assign` to make someone other than yourself the owner. A manual entry by staff. The service is matched from the company’s active services. Send an `Idempotency-Key`: a repeated request answers the ticket it created.',
+      responses: {
+        '201': dataResponse(TicketDetailSchema, 'The created ticket.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`COMPANY_INVALID`, `COMPANY_INACTIVE`, `CONTACT_INVALID`, `OWNER_INVALID`, `TAG_INVALID`), or the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateTicketInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      const connection = database.connection();
+
+      const company = await connection.query
+        .selectFrom('companies')
+        .select(['id', 'status'])
+        .where('id', '=', input.companyId)
+        .executeTakeFirst();
+      if (!company)
+        throw fieldError(
+          'companyId',
+          'COMPANY_INVALID',
+          'The company does not exist.',
+        );
+      if (company.status !== 'active')
+        throw fieldError(
+          'companyId',
+          'COMPANY_INACTIVE',
+          'The company is inactive.',
+        );
+      const contact = await connection.query
+        .selectFrom('contacts')
+        .select(['id', 'companyId', 'employed'])
+        .where('id', '=', input.contactId)
+        .executeTakeFirst();
+      if (
+        !contact ||
+        str(contact.companyId) !== input.companyId ||
+        !contact.employed
+      )
+        throw fieldError(
+          'contactId',
+          'CONTACT_INVALID',
+          'The contact is not an employed contact of this company.',
+        );
+      const ownerId = input.ownerId ?? null;
+      if (ownerId && ownerId !== me && !(await ticketPolicy(authz, 'assign')))
+        throw fieldError(
+          'ownerId',
+          'OWNER_INVALID',
+          'Without `assign`, only yourself can be the owner.',
+        );
+      if (ownerId && !(await activeUsers(connection, [ownerId])).has(ownerId))
+        throw fieldError(
+          'ownerId',
+          'OWNER_INVALID',
+          'The owner does not exist or is disabled.',
+        );
+      const tagIds = [...new Set(input.tagIds ?? [])];
+      await checkTags(connection, tagIds);
+
+      const viewPolicy = await ticketPolicy(authz, 'view');
+      const result = await executeIdempotentMutation({
+        connection,
+        key,
+        principal: principalOf(deps.appName, me),
+        operation: 'tickets/create',
+        input,
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: async (transaction) => {
+          const created = await createTicket(
+            transaction,
+            deps.runtime(),
+            {
+              title: input.title,
+              description: input.description ?? null,
+              companyId: input.companyId,
+              contactId: input.contactId,
+              priority: input.priority,
+              tagIds,
+              ownerId,
+            },
+            me,
+          );
+          // The description's files: set at creation only.
+          await attachFiles(transaction, {
+            fileIds: input.fileIds,
+            ownerType: 'ticket',
+            ownerId: created.id,
+            actorId: me,
+          });
+          return created;
+        },
+      });
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const row = viewPolicy
+        ? await database
+            .repository('tickets')
+            .withPolicy(viewPolicy)
+            .findOne({ filter: { id: result.data.id } })
+        : undefined;
+      // Created, but outside what the caller may view: answer the number only.
+      if (!row)
+        throw denied(
+          'TICKET_VIEW_DENIED',
+          `Ticket ${result.data.number} was created; viewing it is not allowed.`,
+        );
+      return c.json({ data: await detailFor(deps, authz, me, row) }, 201);
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId',
+    authenticate,
+    authorization,
+    viewing,
+    describeRoute({
+      tags,
+      summary: 'Get a ticket',
+      operationId: 'getTicket',
+      description:
+        'Requires `support.tickets` `view`. `can.handle` and `can.assign` say whether the caller may work on and reassign this ticket; `available` lists the status changes with their blockers.',
+      responses: {
+        '200': dataResponse(TicketDetailSchema),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const row = await visibleTicket(c, database, ticketId);
+      return c.json({
+        data: await detailFor(deps, c.get('authz'), userIdOf(c), row),
+      });
+    },
+  );
+
+  routes.patch(
+    '/tickets/:ticketId',
+    authenticate,
+    authorization,
+    requireAction(
+      [
+        { resource: TICKETS_RESOURCE, action: 'handle' },
+        { resource: TICKETS_RESOURCE, action: 'assign' },
+      ],
+      ['tickets'],
+    ),
+    describeRoute({
+      tags,
+      summary: 'Update a ticket',
+      operationId: 'updateTicket',
+      description:
+        'Requires `support.tickets` `handle` on this ticket for its title, description, priority, tags, participants and service, and `assign` for its owner. Send the fields that change with the ticket `version` that was read; each changed field is written to the timeline. Changing the priority or the service takes their SLA targets again.',
+      responses: {
+        '200': dataResponse(TicketDetailSchema, 'The updated ticket.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`OWNER_INVALID`, `TAG_INVALID`, `PARTICIPANT_INVALID`, `SERVICE_INVALID`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'Someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator('json', UpdateTicketInput),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      // Whether the ticket exists is judged by `view`; what may change, by `handle` and `assign` on it.
+      const current = await visibleTicket(c, database, ticketId);
+      const handles =
+        input.title !== undefined ||
+        input.description !== undefined ||
+        input.priority !== undefined ||
+        input.tagIds !== undefined ||
+        input.participantIds !== undefined ||
+        input.serviceId !== undefined;
+      if (
+        handles &&
+        !(await reachesTicket(database, authz, 'handle', ticketId))
+      )
+        throw handleDenied();
+      if (
+        input.ownerId !== undefined &&
+        !(await reachesTicket(database, authz, 'assign', ticketId))
+      )
+        throw denied(
+          'TICKET_ASSIGN_DENIED',
+          'Changing the owner of this ticket is not allowed.',
+        );
+
+      const stale = async () =>
+        recordChanged(
+          await detailFor(
+            deps,
+            authz,
+            me,
+            (await database
+              .repository('tickets')
+              .findOne({ filter: { id: ticketId } })) ?? current,
+          ),
+        );
+      if (Number(current.lifecycleVersion) !== input.version)
+        throw await stale();
+
+      const outcome = await database.transaction(async (connection) => {
+        const row = await connection
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        if (!row || Number(row.lifecycleVersion) !== input.version)
+          return 'stale' as const;
+        const now = new Date();
+        const values: Record<string, unknown> = {};
+        const activities: {
+          action: string;
+          changes: { field: string; from: unknown; to: unknown }[];
+        }[] = [];
+
+        if (input.title !== undefined && input.title !== str(row.title)) {
+          values.title = input.title;
+          activities.push({
+            action: 'titleChanged',
+            changes: [
+              { field: 'title', from: str(row.title), to: input.title },
+            ],
+          });
+        }
+        const description = input.description === '' ? null : input.description;
+        if (
+          description !== undefined &&
+          description !== (row.description ?? null)
+        ) {
+          values.description = description;
+          activities.push({
+            action: 'descriptionChanged',
+            changes: [{ field: 'description', from: null, to: null }],
+          });
+        }
+        if (
+          input.ownerId !== undefined &&
+          input.ownerId !== (row.ownerId ?? null)
+        ) {
+          if (
+            input.ownerId &&
+            !(await activeUsers(connection, [input.ownerId])).has(input.ownerId)
+          )
+            throw fieldError(
+              'ownerId',
+              'OWNER_INVALID',
+              'The owner does not exist or is disabled.',
+            );
+          values.ownerId = input.ownerId;
+          activities.push({
+            action: 'assigned',
+            changes: [
+              {
+                field: 'ownerId',
+                from: row.ownerId ?? null,
+                to: input.ownerId,
+              },
+            ],
+          });
+        }
+
+        let priority = str(row.priority) as Priority;
+        let serviceId = str(row.serviceId);
+        if (input.priority !== undefined && input.priority !== priority) {
+          activities.push({
+            action: 'priorityChanged',
+            changes: [
+              { field: 'priority', from: priority, to: input.priority },
+            ],
+          });
+          priority = input.priority;
+          values.priority = priority;
+        }
+        if (input.serviceId !== undefined) {
+          const options = await serviceOptionsOf(
+            connection,
+            str(row.companyId),
+          );
+          if (!options.some((option) => option.id === input.serviceId))
+            throw fieldError(
+              'serviceId',
+              'SERVICE_INVALID',
+              'Choose one of the company’s active services or the default service.',
+            );
+          if (input.serviceId !== serviceId) {
+            activities.push({
+              action: 'serviceChanged',
+              changes: [
+                { field: 'serviceId', from: serviceId, to: input.serviceId },
+              ],
+            });
+            serviceId = input.serviceId;
+            values.serviceId = serviceId;
+          }
+          if (row.serviceNeedsChoice) values.serviceNeedsChoice = false;
+        }
+        if (values.priority !== undefined || values.serviceId !== undefined) {
+          const service = await connection
+            .repository('services')
+            .findOne({ filter: { id: serviceId } });
+          if (!service)
+            throw fieldError(
+              'serviceId',
+              'SERVICE_INVALID',
+              'The service does not exist.',
+            );
+          const policy = slaPolicyFor(service, priority);
+          Object.assign(values, {
+            slaPolicy: policy,
+            ...slaSchedule(policy, slaRecordOf(row)),
+          });
+        }
+
+        if (input.tagIds !== undefined) {
+          const before = await tagIdsOf(connection, ticketId);
+          const after = [...new Set(input.tagIds)];
+          if (!sameIds(before, after)) {
+            await checkTags(connection, after, before);
+            const removed = before.filter((id) => !after.includes(id));
+            if (removed.length)
+              await connection.query
+                .deleteFrom('ticketTags')
+                .where('ticketId', '=', ticketId)
+                .where('tagId', 'in', removed)
+                .execute();
+            for (const tagId of after.filter((id) => !before.includes(id)))
+              await connection.query
+                .insertInto('ticketTags')
+                .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
+                .execute();
+            activities.push({
+              action: 'tagsChanged',
+              changes: [{ field: 'tagIds', from: before, to: after }],
+            });
+          }
+        }
+        if (input.participantIds !== undefined) {
+          const before = await participantIdsOf(connection, ticketId);
+          const after = [...new Set(input.participantIds)];
+          if (!sameIds(before, after)) {
+            const added = after.filter((id) => !before.includes(id));
+            const active = await activeUsers(connection, added);
+            const invalid = added.find((id) => !active.has(id));
+            if (invalid)
+              throw fieldError(
+                'participantIds',
+                'PARTICIPANT_INVALID',
+                `User ${invalid} does not exist or is disabled.`,
+              );
+            const removed = before.filter((id) => !after.includes(id));
+            if (removed.length)
+              await connection.query
+                .deleteFrom('ticketParticipants')
+                .where('ticketId', '=', ticketId)
+                .where('userId', 'in', removed)
+                .execute();
+            for (const userId of added)
+              await connection.query
+                .insertInto('ticketParticipants')
+                .values({ id: randomUUID(), ticketId, userId, createdAt: now })
+                .execute();
+            activities.push({
+              action: 'participantsChanged',
+              changes: [{ field: 'participantIds', from: before, to: after }],
+            });
+          }
+        }
+
+        if (!activities.length && values.serviceNeedsChoice === undefined)
+          return 'unchanged' as const;
+        if (
+          !(await updateTicketIf(connection, ticketId, input.version, {
+            ...values,
+            updatedAt: now,
+          }))
+        )
+          return 'stale' as const;
+        for (const activity of activities)
+          await appendEntry(connection, {
+            ticketId,
+            at: now,
+            type: 'activity',
+            actorType: 'person',
+            actorId: me,
+            ...activity,
+          });
+        return 'saved' as const;
+      });
+      if (outcome === 'stale') throw await stale();
+      const row = await visibleTicket(c, database, ticketId);
+      return c.json({ data: await detailFor(deps, authz, me, row) });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/serviceOptions',
+    authenticate,
+    authorization,
+    viewing,
+    describeRoute({
+      tags,
+      summary: 'List the services a ticket may use',
+      operationId: 'listTicketServiceOptions',
+      description:
+        'Requires `support.tickets` `view`. The company’s active services, then the catalog default.',
+      responses: {
+        '200': dataResponse(ServiceOption.array()),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const row = await visibleTicket(c, database, ticketId);
+      return c.json({
+        data: await serviceOptionsOf(database.connection(), str(row.companyId)),
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/entries',
+    authenticate,
+    authorization,
+    viewing,
+    describeRoute({
+      tags,
+      summary: 'List a ticket’s timeline',
+      operationId: 'listTicketEntries',
+      description:
+        'Requires `support.tickets` `view`. Pages backwards from the newest entry; each page is in ascending order. `meta.refs` names every user, tag, sub-status and service the entries mention.',
+      responses: {
+        '200': listResponse(Entry, EntriesMeta),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator('query', EntriesQuery),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { before, limit } = c.req.valid('query');
+      await visibleTicket(c, database, ticketId);
+      const cursor = before ? decodeCursor(before) : null;
+      if (before && !cursor)
+        throw fieldError(
+          'before',
+          'INVALID_INPUT',
+          'The cursor is not one this list gave.',
+        );
+      // Entry ids sort in the order the entries were written, so they page the timeline on their own.
+      let entries = database
+        .connection()
+        .query.selectFrom('ticketEntries')
+        .selectAll()
+        .where('ticketId', '=', ticketId);
+      if (cursor) entries = entries.where('id', '<', cursor);
+      const rows = await entries
+        .orderBy('id', 'desc')
+        .limit(limit + 1)
+        .execute();
+      const hasMore = rows.length > limit;
+      const page = rows.slice(0, limit).reverse();
+      const views = await entryViews(database.connection(), page);
+      const oldest = page[0];
+      return c.json({
+        data: views.entries,
+        meta: {
+          hasMore,
+          cursor: hasMore && oldest ? encodeCursor(oldest) : null,
+          refs: views.refs,
+        },
+      });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/entries',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    // Permission on the ticket the URL names, ahead of the declaration and the validators.
+    async (c, next) => {
+      const ticketId = c.req.param('ticketId') ?? '';
+      const authz = c.get('authz');
+      const viewPolicy = await ticketPolicy(authz, 'view');
+      const visible = viewPolicy
+        ? await database
+            .repository('tickets')
+            .withPolicy(viewPolicy)
+            .exists({ filter: { id: ticketId } })
+        : false;
+      if (!visible) throw ticketNotFound(ticketId);
+      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+        throw handleDenied();
+      return next();
+    },
+    describeRoute({
+      tags,
+      summary: 'Add to a ticket’s timeline',
+      operationId: 'createTicketEntry',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. Records a reply (in the original channel for a manual ticket), an internal note or the customer’s message. A reply meets the first response or the pending next response; a customer message starts the next response, and resumes a paused ticket. `then` pauses the ticket in the same transaction; if the pause is refused nothing is written. Send an `Idempotency-Key`.',
+      responses: {
+        '201': dataResponse(
+          CreatedEntries,
+          'The entries written, and the ticket.',
+        ),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The pause is refused (`INVALID_INPUT` under `then`, `INVALID_STATE`), `then` came with something other than a reply (`THEN_REPLY_ONLY`), or the operation key is invalid.',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The ticket changed while the entry was written (`RECORD_CHANGED`, `CONFLICT`), or the operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateEntryInput),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      if (input.then && input.type !== 'reply')
+        throw fieldError(
+          'then',
+          'THEN_REPLY_ONLY',
+          'Only a reply can pause the ticket.',
+        );
+
+      const runtime = deps.runtime();
+      let result;
+      try {
+        result = await executeIdempotentMutation({
+          connection: database.connection(),
+          key,
+          principal: principalOf(deps.appName, me),
+          operation: `tickets/${ticketId}/entries`,
+          input,
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (transaction) => {
+            const tickets = transaction.repository('tickets');
+            let row = await tickets.findOne({ filter: { id: ticketId } });
+            if (!row) throw ticketNotFound(ticketId);
+            const now = new Date();
+            await appendEntry(transaction, {
+              ticketId,
+              at: now,
+              type: input.type,
+              actorType: 'person',
+              actorId: me,
+              content: input.content || null,
+              customerVisible: input.type !== 'note',
+              // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
+              fileIds: input.fileIds,
+            });
+            if (input.type === 'customerMessage' && row.status === 'paused') {
+              await runtime.fire(
+                TICKET_LIFECYCLE,
+                ticketId,
+                'customerReplied',
+                {
+                  actor: { id: me },
+                  requestId: `customerReplied:${key}`,
+                  transaction,
+                },
+              );
+              row = (await tickets.findOne({ filter: { id: ticketId } }))!;
+            }
+            const policy = slaPolicyOfRow(row);
+            const changes =
+              input.type === 'reply'
+                ? slaOnReply(policy, slaRecordOf(row), now)
+                : input.type === 'customerMessage'
+                  ? slaOnCustomerMessage(policy, slaRecordOf(row), now)
+                  : null;
+            if (
+              !(await updateTicketIf(
+                transaction,
+                ticketId,
+                Number(row.lifecycleVersion),
+                {
+                  ...(changes ? slaValues(changes) : {}),
+                  updatedAt: now,
+                },
+              ))
+            )
+              throw recordChanged(null);
+            if (input.then)
+              await runtime.fire(TICKET_LIFECYCLE, ticketId, 'pause', {
+                actor: { id: me },
+                manual: true,
+                requestId: `pause:${key}`,
+                input: {
+                  ...(input.then.substatusId
+                    ? { substatusId: input.then.substatusId }
+                    : {}),
+                  ...(input.then.pausedUntil
+                    ? { pausedUntil: input.then.pausedUntil }
+                    : {}),
+                },
+                transaction,
+              });
+            const written = await transaction
+              .repository('ticketEntries')
+              .findMany({
+                filter: (f) =>
+                  f.and([
+                    f.string('ticketId').eq(ticketId),
+                    f.date('at').notBefore(now),
+                  ]),
+                sort: (s) => [s.field('at').asc(), s.field('id').asc()],
+              });
+            return { entryIds: written.map((entry) => str(entry.id)) };
+          },
+        });
+      } catch (error) {
+        throw lifecycleApiError(error, 'then');
+      }
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const rows = result.data.entryIds.length
+        ? await database.repository('ticketEntries').findMany({
+            filter: (f) =>
+              f.or(result.data.entryIds.map((id) => f.string('id').eq(id))),
+            sort: (s) => [s.field('at').asc(), s.field('id').asc()],
+          })
+        : [];
+      const { entries } = await entryViews(database.connection(), rows);
+      const row = await database
+        .repository('tickets')
+        .findOne({ filter: { id: ticketId } });
+      return c.json(
+        { data: { entries, ticket: await detailFor(deps, authz, me, row!) } },
+        201,
+      );
+    },
+  );
+
+  return routes;
+}
+
+export function encodeCursor(row: Row): string {
+  return Buffer.from(JSON.stringify({ id: str(row.id) })).toString('base64url');
+}
+
+export function decodeCursor(token: string): string | null {
+  try {
+    const parsed = parseJson<unknown>(
+      Buffer.from(token, 'base64url').toString('utf8'),
+    );
+    return z.object({ id: z.string().min(1).max(36) }).parse(parsed).id;
+  } catch {
+    return null;
+  }
+}

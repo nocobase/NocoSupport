@@ -1,0 +1,449 @@
+import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useRef, useState } from 'react';
+
+import { SessionExpiredAlert } from '#components/session-expired-alert';
+import { Alert, AlertDescription } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '#components/ui/field';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '#components/ui/input-group';
+import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
+
+import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { wholeNumber } from './numbers.js';
+import {
+  GROUP_SPECS,
+  type GroupSpec,
+  type ParameterGroup,
+  parameterFieldId,
+  parameterHeadingId,
+} from './parameter-specs.js';
+
+type Draft = Readonly<Record<string, string | boolean>>;
+
+function draftOf(group: ParameterGroup, spec: GroupSpec): Draft {
+  return Object.fromEntries(
+    spec.fields.map((field) => {
+      const value = group.values[field.key];
+      return [
+        field.key,
+        field.kind === 'switch'
+          ? value === true
+          : typeof value === 'number'
+            ? String(value)
+            : '',
+      ];
+    }),
+  );
+}
+
+function valuesOf(
+  draft: Draft,
+  spec: GroupSpec,
+  base: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const values: Record<string, unknown> = { ...base };
+  for (const field of spec.fields)
+    values[field.key] =
+      field.kind === 'switch'
+        ? draft[field.key] === true
+        : wholeNumber(String(draft[field.key] ?? ''));
+  return values;
+}
+
+function sameDraft(a: Draft, b: Draft, spec: GroupSpec): boolean {
+  return spec.fields.every((field) =>
+    field.kind === 'switch'
+      ? a[field.key] === b[field.key]
+      : wholeNumber(String(a[field.key] ?? '')) ===
+        wholeNumber(String(b[field.key] ?? '')),
+  );
+}
+
+type Problem =
+  | 'changed'
+  | 'unknown'
+  | 'notSaved'
+  | 'savedAfterAll'
+  | 'session'
+  | 'forbidden';
+
+const GROUP_DESCRIPTION: Readonly<Record<string, string>> = {
+  waitingCustomer: 'workflowPresets.waiting.description',
+  taskReturn: 'workflowPresets.taskReturn.description',
+  reopening: 'workflowPresets.reopen.description',
+};
+
+/**
+ * One parameter group as a Card with its own form and 保存 (design §4.1): complete-group saves with the revision read
+ * and a request id kept for retries of the same values (a resend replays, lifecycle.md §5); a 409 keeps the draft until
+ * 加载最新值; an unknown outcome offers 重新保存 and 查看当前值; a 403 turns the Card read-only, focus on its heading.
+ */
+export function ParameterGroupCard({
+  workflow,
+  group,
+  canUpdate,
+  onSaved,
+}: {
+  readonly workflow: string;
+  readonly group: ParameterGroup;
+  readonly canUpdate: boolean;
+  readonly onSaved: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const spec = GROUP_SPECS[group.key];
+  const [base, setBase] = useState(group);
+  const [draft, setDraft] = useState<Draft>(() =>
+    spec ? draftOf(group, spec) : {},
+  );
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [problem, setProblem] = useState<Problem>();
+  const [latest, setLatest] = useState<ParameterGroup>();
+  const [saving, setSaving] = useState(false);
+  const requestRef = useRef<{ input: string; id: string } | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  if (!spec) return null;
+  const groupSpec = spec;
+
+  const readOnly = !canUpdate || problem === 'forbidden';
+  const dirty = !sameDraft(draft, draftOf(base, spec), spec);
+  const title = t(`workflows.params.groups.${group.key}`);
+
+  function focusField(key: string): void {
+    document.getElementById(parameterFieldId(group.key, key))?.focus();
+  }
+
+  function validate(value: Draft): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const field of groupSpec.fields) {
+      if (field.kind !== 'days') continue;
+      const number = wholeNumber(String(value[field.key] ?? ''));
+      if (number === null || number < field.min || number > field.max)
+        found[field.key] = t('workflows.params.daysRange', {
+          min: field.min,
+          max: field.max,
+        });
+    }
+    if (Object.keys(found).length === 0 && groupSpec.validate) {
+      const cross = groupSpec.validate(valuesOf(value, groupSpec, {}));
+      if (cross) found[cross.field] = t(cross.message);
+    }
+    return found;
+  }
+
+  function change(key: string, value: string | boolean): void {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    if (Object.keys(errors).length > 0) setErrors(validate(next));
+  }
+
+  async function checkCurrent(): Promise<void> {
+    try {
+      const { data } = await api.request<{
+        data: { parameterGroups: readonly ParameterGroup[] };
+      }>({ path: `workflows/${encodeURIComponent(workflow)}` });
+      const current = data.parameterGroups.find(
+        (item) => item.key === group.key,
+      );
+      if (!current) return;
+      setBase(current);
+      requestRef.current = null;
+      // The answer replaces the unknown-outcome Alert in place (design §4.1): 已保存。 or 参数还没有保存….
+      if (sameDraft(draftOf(current, groupSpec), draft, groupSpec)) {
+        setProblem('savedAfterAll');
+        onSaved();
+      } else setProblem('notSaved');
+    } catch {
+      setProblem('unknown');
+    }
+  }
+
+  async function save(): Promise<void> {
+    const found = validate(draft);
+    setErrors(found);
+    const first = groupSpec.fields.find((field) => found[field.key]);
+    if (first) {
+      focusField(first.key);
+      return;
+    }
+    const values = valuesOf(draft, groupSpec, base.values);
+    const input = `${base.revision}:${JSON.stringify(values)}`;
+    if (requestRef.current?.input !== input)
+      requestRef.current = { input, id: createUuid() };
+    setSaving(true);
+    setProblem(undefined);
+    try {
+      const response = await api.request<{ data: ParameterGroup }>({
+        path: `workflows/${encodeURIComponent(workflow)}/parameters/${encodeURIComponent(group.key)}`,
+        method: 'PUT',
+        json: {
+          revision: base.revision,
+          requestId: requestRef.current.id,
+          values,
+        },
+      });
+      requestRef.current = null;
+      setBase(response.data);
+      setDraft(draftOf(response.data, groupSpec));
+      toaster.show({
+        type: 'success',
+        title: t('workflows.params.savedGroup', { group: title }),
+      });
+      onSaved();
+    } catch (failure: unknown) {
+      const reason = reasonOf(failure);
+      const status = statusOf(failure);
+      if (reason === 'CONFIGURATION_CONFLICT') {
+        const current = (
+          failure as {
+            payload?: { error?: { metadata?: { current?: ParameterGroup } } };
+          }
+        ).payload?.error?.metadata?.current;
+        setLatest(current);
+        setProblem('changed');
+      } else if (status === 400) {
+        const named = violatedFields(failure);
+        const field = groupSpec.fields.find((item) =>
+          named.some((name) => name.includes(item.key)),
+        );
+        setErrors(
+          field
+            ? { [field.key]: t('workflows.params.invalidValues') }
+            : { _: t('workflows.params.invalidValues') },
+        );
+        if (field) focusField(field.key);
+      } else if (status === 401) setProblem('session');
+      else if (status === 403) {
+        setProblem('forbidden');
+        requestAnimationFrame(() => headingRef.current?.focus());
+        // Read-only from now on: show what is stored rather than the draft that could not be saved (design §4.1).
+        void api
+          .request<{ data: { parameterGroups: readonly ParameterGroup[] } }>({
+            path: `workflows/${encodeURIComponent(workflow)}`,
+          })
+          .then(({ data }) => {
+            const current = data.parameterGroups.find(
+              (item) => item.key === group.key,
+            );
+            if (!current) return;
+            setBase(current);
+            setDraft(draftOf(current, groupSpec));
+            setErrors({});
+          })
+          .catch(() => undefined);
+      } else setProblem('unknown');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card id={spec.anchor} className='min-w-0 scroll-mt-20'>
+      <CardHeader>
+        <CardTitle>
+          <h2
+            ref={headingRef}
+            id={parameterHeadingId(group.key)}
+            tabIndex={-1}
+            className='outline-none'
+          >
+            {title}
+          </h2>
+        </CardTitle>
+        {/* What the preset does, as on 预置流程 (T4.1); readers also learn why the fields are disabled. */}
+        <CardDescription>
+          {GROUP_DESCRIPTION[group.key]
+            ? t(GROUP_DESCRIPTION[group.key])
+            : null}
+          {readOnly ? ` ${t('workflows.params.readOnlyHint')}` : null}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <FieldGroup>
+            {problem === 'session' ? <SessionExpiredAlert /> : null}
+            {problem === 'forbidden' ? (
+              <Alert variant='destructive'>
+                <AlertDescription>
+                  {t('workflows.params.forbidden')}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {problem === 'changed' ? (
+              <Alert variant='destructive'>
+                {/* The column is narrow: the button goes under the sentence. */}
+                <AlertDescription className='flex flex-col items-start gap-2'>
+                  <span>{t('workflows.params.conflict')}</span>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => {
+                      const current = latest ?? base;
+                      setBase(current);
+                      setDraft(draftOf(current, groupSpec));
+                      setProblem(undefined);
+                      requestRef.current = null;
+                      const first = groupSpec.fields[0];
+                      if (first) focusField(first.key);
+                    }}
+                  >
+                    {t('workflows.params.loadLatest')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {problem === 'savedAfterAll' ? (
+              <Alert>
+                <AlertDescription>
+                  {t('workflows.params.sameAsSaved')}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {problem === 'unknown' || problem === 'notSaved' ? (
+              <Alert variant='destructive'>
+                <AlertDescription className='flex flex-col items-start gap-2'>
+                  <span>
+                    {problem === 'unknown'
+                      ? t('workflows.params.unknown')
+                      : t('workflows.params.notSavedYet')}
+                  </span>
+                  {problem === 'unknown' ? (
+                    <span className='flex flex-wrap gap-2'>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() => void save()}
+                      >
+                        {t('workflows.params.resave')}
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() => void checkCurrent()}
+                      >
+                        {t('workflows.params.checkCurrent')}
+                      </Button>
+                    </span>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {errors._ ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {errors._}
+              </p>
+            ) : null}
+            {spec.fields.map((field) =>
+              field.kind === 'switch' ? (
+                <Field key={field.key} orientation='horizontal'>
+                  <Switch
+                    id={parameterFieldId(group.key, field.key)}
+                    checked={draft[field.key] === true}
+                    disabled={readOnly}
+                    aria-describedby={`${parameterFieldId(group.key, field.key)}-hint`}
+                    onCheckedChange={(next: boolean) => change(field.key, next)}
+                  />
+                  <div className='flex flex-col gap-0.5'>
+                    <FieldLabel
+                      htmlFor={parameterFieldId(group.key, field.key)}
+                    >
+                      {t('workflows.params.enabled')}
+                    </FieldLabel>
+                    <FieldDescription
+                      id={`${parameterFieldId(group.key, field.key)}-hint`}
+                    >
+                      {t('workflows.params.enabledHint')}
+                    </FieldDescription>
+                  </div>
+                </Field>
+              ) : (
+                <Field
+                  key={field.key}
+                  data-invalid={errors[field.key] ? true : undefined}
+                >
+                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
+                    {t(`workflows.params.${field.key}`)}
+                  </FieldLabel>
+                  <InputGroup className='sm:w-40'>
+                    <InputGroupInput
+                      id={parameterFieldId(group.key, field.key)}
+                      inputMode='numeric'
+                      value={String(draft[field.key] ?? '')}
+                      disabled={readOnly}
+                      aria-invalid={errors[field.key] ? true : undefined}
+                      onChange={(event) =>
+                        change(field.key, event.target.value)
+                      }
+                      onBlur={(event) => {
+                        const number = wholeNumber(event.target.value);
+                        if (number !== null) change(field.key, String(number));
+                      }}
+                    />
+                    <InputGroupAddon align='inline-end'>
+                      <InputGroupText>
+                        {t('workflows.params.unit')}
+                      </InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <FieldDescription>
+                    {field.key === 'reopenWithinDays'
+                      ? `${t('workflows.params.hint')} ${t('workflows.params.effective')}`
+                      : t(`workflows.params.${field.key}Hint`)}
+                  </FieldDescription>
+                  {errors[field.key] ? (
+                    <FieldError>{errors[field.key]}</FieldError>
+                  ) : null}
+                </Field>
+              ),
+            )}
+            {spec.note ? (
+              <p className='text-sm text-muted-foreground'>{t(spec.note)}</p>
+            ) : null}
+            {readOnly ? null : (
+              <div className='flex justify-end'>
+                <Button
+                  type='submit'
+                  disabled={saving || !dirty || problem === 'changed'}
+                  focusableWhenDisabled
+                >
+                  {saving ? <Spinner data-icon='inline-start' /> : null}
+                  {saving ? t('actions.saving') : t('actions.save')}
+                </Button>
+              </div>
+            )}
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

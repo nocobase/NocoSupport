@@ -1,0 +1,1015 @@
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  emptyResponse,
+  executeIdempotentMutation,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import type { RepositorySort } from '@nocobase/repository-input';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+
+import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
+import { TASKS_RESOURCE, TICKETS_RESOURCE } from '../../support/resources.js';
+import {
+  appendTaskEntry,
+  createTask,
+  deleteTask,
+  linkTask,
+  taskDetail,
+  taskEntryViews,
+  taskSummaries,
+  unlinkTask,
+  updateTaskIf,
+  type TaskDetailView,
+} from '../../support/tasks.js';
+import { toDate } from '../../support/ticket-rows.js';
+import { activeUsers, byIds } from '../../support/tickets.js';
+import { recordLifecycleRoutes } from './lifecycle-routes.js';
+import {
+  allOf,
+  fieldError,
+  ListMeta,
+  notFound,
+  policyOf,
+  recordChanged,
+  requireAction,
+  str,
+  userIdOf,
+  type Condition,
+  type SupportEnv,
+} from './shared.js';
+import {
+  reachesTask,
+  taskHandleDenied,
+  taskNotFound,
+  taskPolicy,
+} from './task-access.js';
+import {
+  CreatedTaskEntries,
+  CreateTaskEntryInput,
+  CreateTaskInput,
+  ListTasksQuery,
+  TaskDetail as TaskDetailSchema,
+  TaskEntriesMeta,
+  TaskEntry,
+  TaskOptionsQuery,
+  TaskParams,
+  LinkedTask,
+  TaskSummary,
+  TicketTaskParams,
+  TicketOption,
+  TicketOptionsQuery,
+  UpdateTaskInput,
+} from './task-schemas.js';
+import {
+  availableTransitionsOf,
+  denied,
+  handleDenied,
+  reachesTicket,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+import { EntriesQuery, IdempotencyHeader } from './ticket-schemas.js';
+import { TicketParams } from './ticket-schemas.js';
+import { decodeCursor, encodeCursor } from './tickets.js';
+
+type Row = Record<string, unknown>;
+const tags = ['Tasks'];
+const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
+
+export interface TaskRouteDeps {
+  database: DatabaseManager;
+  runtime: () => LifecycleRuntime;
+  appName: string;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+}
+
+const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
+
+/** The task as its page shows it to this caller. */
+async function detailFor(
+  deps: Pick<TaskRouteDeps, 'database' | 'runtime'>,
+  authz: AuthorizationContext,
+  userId: string,
+  row: Row,
+): Promise<TaskDetailView> {
+  const id = str(row.id);
+  const [handle, remove] = await Promise.all([
+    reachesTask(deps.database, authz, 'handle', id),
+    reachesTask(deps.database, authz, 'delete', id),
+  ]);
+  const available = await availableTransitionsOf(
+    deps.runtime(),
+    TASK_LIFECYCLE,
+    id,
+    userId,
+    handle,
+    'TASK_HANDLE_DENIED',
+  );
+  return taskDetail(deps.database.connection(), row, {
+    can: { handle, delete: remove },
+    available,
+  });
+}
+
+/**
+ * The task under the caller's `view` — or, without it, under their `handle`, so an owner or creator always reaches
+ * their own — or 404.
+ */
+async function visibleTask(
+  c: Context<SupportEnv>,
+  database: DatabaseManager,
+  taskId: string,
+): Promise<Row> {
+  const authz = c.get('authz');
+  const policy =
+    (await taskPolicy(authz, 'view')) ?? (await taskPolicy(authz, 'handle'));
+  if (!policy)
+    throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
+  const row = await database
+    .repository('tasks')
+    .withPolicy(policy)
+    .findOne({ filter: { id: taskId } });
+  if (!row) throw taskNotFound(taskId);
+  return row;
+}
+
+/** The ticket under the caller's ticket `view`, or 404. */
+async function visibleTicket(
+  c: Context<SupportEnv>,
+  database: DatabaseManager,
+  ticketId: string,
+): Promise<Row> {
+  const policy = await ticketPolicy(c.get('authz'), 'view');
+  const row = policy
+    ? await database
+        .repository('tickets')
+        .withPolicy(policy)
+        .findOne({ filter: { id: ticketId } })
+    : undefined;
+  if (!row) throw ticketNotFound(ticketId);
+  return row;
+}
+
+/** The owner a task may get: an enabled person. */
+async function checkOwner(database: DatabaseManager, ownerId: string) {
+  if (!(await activeUsers(database.connection(), [ownerId])).has(ownerId))
+    throw fieldError(
+      'ownerId',
+      'OWNER_INVALID',
+      'The owner does not exist or is disabled.',
+    );
+}
+
+export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = deps;
+  const routes = new Hono<SupportEnv>();
+  /**
+   * Permission on the task the URL names, ahead of the declaration and the validators: 404 for a task the caller
+   * cannot see, 403 for one they may not change, whatever the request holds.
+   */
+  const onTask =
+    (action: 'handle' | 'delete'): MiddlewareHandler<SupportEnv> =>
+    async (c, next) => {
+      const taskId = c.req.param('taskId') ?? '';
+      await visibleTask(c, database, taskId);
+      if (!(await reachesTask(database, c.get('authz'), action, taskId)))
+        throw action === 'handle'
+          ? taskHandleDenied()
+          : denied('TASK_DELETE_DENIED', 'Deleting this task is not allowed.');
+      return next();
+    };
+  // What a task's owner or creator reaches with `handle` alone: their own tasks and those tasks' pages.
+  const viewingOrHandling = requireAction(
+    [view, { resource: TASKS_RESOURCE, action: 'handle' }],
+    ['tasks'],
+  );
+  const handling = requireAction(
+    { resource: TASKS_RESOURCE, action: 'handle' },
+    ['tasks'],
+  );
+
+  routes.get(
+    '/tasks',
+    authenticate,
+    authorization,
+    viewingOrHandling,
+    describeRoute({
+      tags,
+      summary: 'List tasks',
+      operationId: 'listTasks',
+      description:
+        'Requires `support.tasks` `view`; `view=mine` without `ownerId` or `companyId` also answers to `handle` alone. To-do tasks by due time by default, overdue ones first; tasks without a due time come last in both orders.',
+      responses: {
+        '200': listResponse(TaskSummary, ListMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ListTasksQuery),
+    async (c) => {
+      const query = c.req.valid('query');
+      const me = userIdOf(c);
+      const now = new Date();
+      const where = allOf([
+        query.status !== 'all' && ((f) => f.string('status').eq(query.status)),
+        query.view === 'mine' && ((f) => f.string('ownerId').eq(me)),
+        query.view !== 'mine' &&
+          query.ownerId &&
+          ((f) => f.string('ownerId').eq(query.ownerId!)),
+        query.ticketId &&
+          ((f) =>
+            f
+              .relation('ticketLinks')
+              .some((link) => link.string('ticketId').eq(query.ticketId!))),
+        query.companyId &&
+          ((f) =>
+            f
+              .relation('ticketLinks')
+              .some((link) =>
+                link
+                  .relation('ticket')
+                  .some((ticket) =>
+                    ticket.string('companyId').eq(query.companyId!),
+                  ),
+              )),
+        query.overdue === 'true' &&
+          ((f) =>
+            f.and([
+              f.string('status').eq('todo'),
+              f.date('dueAt').notEmpty(),
+              f.date('dueAt').before(now),
+            ])),
+        query.q &&
+          ((f) =>
+            f.string('title').includes(query.q!, { mode: 'insensitive' })),
+      ]);
+      const sort: RepositorySort<Row> =
+        query.sort === 'dueAt'
+          ? (s) => [
+              s.field('dueAt')[query.order]().nullsLast(),
+              s.field('createdAt').asc(),
+              s.field('id').asc(),
+            ]
+          : (s) => [s.field(query.sort)[query.order](), s.field('id').asc()];
+      const authz = c.get('authz');
+      let policy = await taskPolicy(authz, 'view');
+      if (
+        !policy &&
+        query.view === 'mine' &&
+        !query.ownerId &&
+        !query.companyId
+      )
+        policy = await taskPolicy(authz, 'handle');
+      if (!policy)
+        throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
+      const tasks = database.repository('tasks').withPolicy(policy);
+      const [rows, total] = await Promise.all([
+        tasks.findMany({
+          ...where,
+          sort,
+          limit: query.pageSize,
+          offset: (query.page - 1) * query.pageSize,
+        }),
+        tasks.count(where),
+      ]);
+      return c.json({
+        data: await taskSummaries(database.connection(), rows, now),
+        meta: { page: query.page, pageSize: query.pageSize, total },
+      });
+    },
+  );
+
+  routes.post(
+    '/tasks',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
+    describeRoute({
+      tags,
+      summary: 'Create a task',
+      operationId: 'createTask',
+      description:
+        'Requires `support.tasks` `create`, and `support.tickets` `handle` on each ticket in `ticketIds`, which it is linked to at once. Any enabled person may own it. Send an `Idempotency-Key`: a repeated request answers the task it created.',
+      responses: {
+        '201': dataResponse(TaskDetailSchema, 'The created task.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'A field is invalid (`OWNER_INVALID`, `TICKET_INVALID`), or the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateTaskInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      await checkOwner(database, input.ownerId);
+      const ticketIds = [...new Set(input.ticketIds ?? [])];
+      if (ticketIds.length) {
+        const viewable = await ticketPolicy(authz, 'view');
+        for (const ticketId of ticketIds) {
+          const exists = viewable
+            ? await database
+                .repository('tickets')
+                .withPolicy(viewable)
+                .exists({ filter: { id: ticketId } })
+            : false;
+          if (!exists)
+            throw fieldError(
+              'ticketIds',
+              'TICKET_INVALID',
+              `Ticket ${ticketId} does not exist.`,
+            );
+          if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+            throw handleDenied();
+        }
+      }
+      const result = await executeIdempotentMutation({
+        connection: database.connection(),
+        key,
+        principal: principalOf(deps.appName, me),
+        operation: 'tasks/create',
+        input,
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: (transaction) =>
+          createTask(
+            transaction,
+            deps.runtime(),
+            {
+              title: input.title,
+              description: input.description || null,
+              ownerId: input.ownerId,
+              dueAt: input.dueAt ? new Date(input.dueAt) : null,
+              ticketIds,
+            },
+            me,
+          ),
+      });
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const row = await visibleTask(c, database, result.data.id);
+      return c.json({ data: await detailFor(deps, authz, me, row) }, 201);
+    },
+  );
+
+  routes.get(
+    '/tasks/:taskId',
+    authenticate,
+    authorization,
+    viewingOrHandling,
+    describeRoute({
+      tags,
+      summary: 'Get a task',
+      operationId: 'getTask',
+      description:
+        'Requires `support.tasks` `view`, or `handle` on this task. `can.handle` and `can.delete` say what the caller may do to it; `available` lists the status changes with their blockers.',
+      responses: {
+        '200': dataResponse(TaskDetailSchema),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const row = await visibleTask(c, database, taskId);
+      return c.json({
+        data: await detailFor(deps, c.get('authz'), userIdOf(c), row),
+      });
+    },
+  );
+
+  routes.patch(
+    '/tasks/:taskId',
+    authenticate,
+    authorization,
+    handling,
+    onTask('handle'),
+    describeRoute({
+      tags,
+      summary: 'Update a task',
+      operationId: 'updateTask',
+      description:
+        'Requires `support.tasks` `handle` on this task, the owner included. Send the fields that change with the task `version` that was read; each changed field is written to its timeline.',
+      responses: {
+        '200': dataResponse(TaskDetailSchema, 'The updated task.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The owner does not exist or is disabled (`OWNER_INVALID`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'Someone changed the task since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    apiValidator('json', UpdateTaskInput),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      if (input.ownerId) await checkOwner(database, input.ownerId);
+      const stale = async () => {
+        const row = await database
+          .repository('tasks')
+          .findOne({ filter: { id: taskId } });
+        return recordChanged(
+          row ? await detailFor(deps, authz, me, row) : null,
+        );
+      };
+      const outcome = await database.transaction(async (connection) => {
+        const row = await connection
+          .repository('tasks')
+          .findOne({ filter: { id: taskId } });
+        if (!row || Number(row.lifecycleVersion) !== input.version)
+          return 'stale' as const;
+        const now = new Date();
+        const values: Record<string, unknown> = {};
+        const activities: {
+          action: string;
+          changes: { field: string; from: unknown; to: unknown }[];
+        }[] = [];
+        if (input.title !== undefined && input.title !== str(row.title)) {
+          values.title = input.title;
+          activities.push({
+            action: 'titleChanged',
+            changes: [
+              { field: 'title', from: str(row.title), to: input.title },
+            ],
+          });
+        }
+        const description = input.description === '' ? null : input.description;
+        if (
+          description !== undefined &&
+          description !== (row.description ?? null)
+        ) {
+          values.description = description;
+          activities.push({
+            action: 'descriptionChanged',
+            changes: [{ field: 'description', from: null, to: null }],
+          });
+        }
+        if (input.ownerId !== undefined && input.ownerId !== str(row.ownerId)) {
+          values.ownerId = input.ownerId;
+          activities.push({
+            action: 'ownerChanged',
+            changes: [
+              { field: 'ownerId', from: str(row.ownerId), to: input.ownerId },
+            ],
+          });
+        }
+        if (input.dueAt !== undefined) {
+          const before = toDate(row.dueAt)?.toISOString() ?? null;
+          const after = input.dueAt
+            ? new Date(input.dueAt).toISOString()
+            : null;
+          if (before !== after) {
+            values.dueAt = after ? new Date(after) : null;
+            activities.push({
+              action: 'dueChanged',
+              changes: [{ field: 'dueAt', from: before, to: after }],
+            });
+          }
+        }
+        if (!activities.length) return 'unchanged' as const;
+        if (
+          !(await updateTaskIf(connection, taskId, input.version, {
+            ...values,
+            updatedAt: now,
+          }))
+        )
+          return 'stale' as const;
+        for (const activity of activities)
+          await appendTaskEntry(connection, {
+            taskId,
+            at: now,
+            type: 'activity',
+            actorType: 'person',
+            actorId: me,
+            ...activity,
+          });
+        return 'saved' as const;
+      });
+      if (outcome === 'stale') throw await stale();
+      const row = await visibleTask(c, database, taskId);
+      return c.json({ data: await detailFor(deps, authz, me, row) });
+    },
+  );
+
+  routes.delete(
+    '/tasks/:taskId',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'delete' }, ['tasks']),
+    onTask('delete'),
+    describeRoute({
+      tags,
+      summary: 'Delete a task',
+      operationId: 'deleteTask',
+      description:
+        'Requires `support.tasks` `delete` on this task. Its links and timeline go with it; each linked ticket’s timeline records the deletion with the task’s title.',
+      responses: {
+        '204': emptyResponse('The task was deleted.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      await database.transaction(async (connection) => {
+        const row = await connection
+          .repository('tasks')
+          .findOne({ filter: { id: taskId } });
+        if (!row) throw taskNotFound(taskId);
+        await deleteTask(connection, row, userIdOf(c));
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  routes.get(
+    '/tasks/:taskId/entries',
+    authenticate,
+    authorization,
+    viewingOrHandling,
+    describeRoute({
+      tags,
+      summary: 'List a task’s timeline',
+      operationId: 'listTaskEntries',
+      description:
+        'Requires `support.tasks` `view`, or `handle` on this task. Pages backwards from the newest entry; each page is in ascending order. `meta.refs.users` names the people the entries mention.',
+      responses: {
+        '200': listResponse(TaskEntry, TaskEntriesMeta),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    apiValidator('query', EntriesQuery),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const { before, limit } = c.req.valid('query');
+      await visibleTask(c, database, taskId);
+      const cursor = before ? decodeCursor(before) : null;
+      if (before && !cursor)
+        throw fieldError(
+          'before',
+          'INVALID_INPUT',
+          'The cursor is not one this list gave.',
+        );
+      // Entry ids sort in the order the entries were written, so they page the timeline on their own.
+      let entries = database
+        .connection()
+        .query.selectFrom('taskEntries')
+        .selectAll()
+        .where('taskId', '=', taskId);
+      if (cursor) entries = entries.where('id', '<', cursor);
+      const rows = await entries
+        .orderBy('id', 'desc')
+        .limit(limit + 1)
+        .execute();
+      const hasMore = rows.length > limit;
+      const page = rows.slice(0, limit).reverse();
+      const views = await taskEntryViews(database.connection(), page);
+      const oldest = page[0];
+      return c.json({
+        data: views.entries,
+        meta: {
+          hasMore,
+          cursor: hasMore && oldest ? encodeCursor(oldest) : null,
+          refs: views.refs,
+        },
+      });
+    },
+  );
+
+  routes.post(
+    '/tasks/:taskId/entries',
+    authenticate,
+    authorization,
+    handling,
+    onTask('handle'),
+    describeRoute({
+      tags,
+      summary: 'Add a note to a task',
+      operationId: 'createTaskEntry',
+      description:
+        'Requires `support.tasks` `handle` on this task. Send an `Idempotency-Key`.',
+      responses: {
+        '201': dataResponse(CreatedTaskEntries, 'The note, and the task.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateTaskEntryInput),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      const result = await executeIdempotentMutation({
+        connection: database.connection(),
+        key,
+        principal: principalOf(deps.appName, me),
+        operation: `tasks/${taskId}/entries`,
+        input,
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: async (transaction) => {
+          const now = new Date();
+          const entry = await appendTaskEntry(transaction, {
+            taskId,
+            at: now,
+            type: 'note',
+            actorType: 'person',
+            actorId: me,
+            content: input.content || null,
+            fileIds: input.fileIds,
+          });
+          // A note changes nothing a transition reads, so the version stays.
+          await transaction.query
+            .updateTable('tasks')
+            .set({ updatedAt: now })
+            .where('id', '=', taskId)
+            .execute();
+          return { entryIds: [str(entry.id)] };
+        },
+      });
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const rows = await database
+        .connection()
+        .query.selectFrom('taskEntries')
+        .selectAll()
+        .where('id', 'in', result.data.entryIds)
+        .orderBy('id', 'asc')
+        .execute();
+      const { entries } = await taskEntryViews(database.connection(), rows);
+      const row = await visibleTask(c, database, taskId);
+      return c.json(
+        { data: { entries, task: await detailFor(deps, authz, me, row) } },
+        201,
+      );
+    },
+  );
+
+  routes.get(
+    '/taskOptions',
+    authenticate,
+    authorization,
+    handling,
+    describeRoute({
+      tags,
+      summary: 'List tasks to link to a ticket',
+      operationId: 'listTaskOptions',
+      description:
+        'Requires `support.tasks` `handle`: the tasks the caller may link, to-do first, then by title.',
+      responses: {
+        '200': dataResponse(TaskSummary.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', TaskOptionsQuery),
+    async (c) => {
+      const { q, excludeTicketId, limit } = c.req.valid('query');
+      const policy = (await taskPolicy(c.get('authz'), 'handle'))!;
+      const where = allOf([
+        q && ((f) => f.string('title').includes(q, { mode: 'insensitive' })),
+        excludeTicketId &&
+          ((f) =>
+            f
+              .relation('ticketLinks')
+              .none((link) => link.string('ticketId').eq(excludeTicketId))),
+      ]);
+      const tasks = database.repository('tasks').withPolicy(policy);
+      // Open tasks are what one links; closed ones follow so a search still finds them.
+      const open: Condition = (f) => f.string('status').eq('todo');
+      const closed: Condition = (f) => f.string('status').ne('todo');
+      const read = (status: Condition, take: number) =>
+        take > 0
+          ? tasks.findMany({
+              filter: (f) =>
+                f.and([status(f), ...(where.filter ? [where.filter(f)] : [])]),
+              sort: (s) => [s.field('title').asc(), s.field('id').asc()],
+              limit: take,
+            })
+          : Promise.resolve([]);
+      const first = await read(open, limit);
+      const rest = await read(closed, limit - first.length);
+      return c.json({
+        data: await taskSummaries(database.connection(), [...first, ...rest]),
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/tasks',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'view' }, ['tickets']),
+    describeRoute({
+      tags,
+      summary: 'List a ticket’s tasks',
+      operationId: 'listTicketTasks',
+      description:
+        'Requires `support.tickets` `view`: a ticket’s tasks are seen through the ticket. Every linked task, to-do first by due time, then the others by last change; `canUnlink` says whether the caller handles both the ticket and the task.',
+      responses: {
+        '200': dataResponse(LinkedTask.array()),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await visibleTicket(c, database, ticketId);
+      const authz = c.get('authz');
+      const tasks = database.repository('tasks');
+      const linked: Condition = (f) =>
+        f
+          .relation('ticketLinks')
+          .some((link) => link.string('ticketId').eq(ticketId));
+      const [open, closed] = await Promise.all([
+        tasks.findMany({
+          filter: (f) => f.and([linked(f), f.string('status').eq('todo')]),
+          sort: (s) => [
+            s.field('dueAt').asc().nullsLast(),
+            s.field('createdAt').asc(),
+            s.field('id').asc(),
+          ],
+          limit: 200,
+        }),
+        tasks.findMany({
+          filter: (f) => f.and([linked(f), f.string('status').ne('todo')]),
+          sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
+          limit: 200,
+        }),
+      ]);
+      const rows = [...open, ...closed];
+      const [summaries, ticketHandled, handlePolicy] = await Promise.all([
+        taskSummaries(database.connection(), rows),
+        reachesTicket(database, authz, 'handle', ticketId),
+        taskPolicy(authz, 'handle'),
+      ]);
+      const handled =
+        ticketHandled && handlePolicy && rows.length
+          ? new Set(
+              (
+                await database
+                  .repository('tasks')
+                  .withPolicy(handlePolicy)
+                  .findMany({
+                    filter: (f) =>
+                      f.or(rows.map((row) => f.string('id').eq(str(row.id)))),
+                  })
+              ).map((row) => str(row.id)),
+            )
+          : new Set<string>();
+      return c.json({
+        data: summaries.map((summary) => ({
+          ...summary,
+          canUnlink: handled.has(summary.id),
+        })),
+      });
+    },
+  );
+
+  routes.get(
+    '/taskTicketOptions',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'List tickets to link a task to',
+      operationId: 'listTaskTicketOptions',
+      description:
+        'Requires `support.tickets` `handle`: the tickets the caller may link, matching `q` by number (with or without `NS-`) or title, leaving out those already linked to `taskId`; most recently changed first.',
+      responses: {
+        '200': dataResponse(TicketOption.array()),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('query', TicketOptionsQuery),
+    async (c) => {
+      const { q, taskId, limit } = c.req.valid('query');
+      let linked: string[] = [];
+      if (taskId) {
+        await visibleTask(c, database, taskId);
+        linked = (
+          await database
+            .connection()
+            .query.selectFrom('ticketTaskLinks')
+            .select('ticketId')
+            .where('taskId', '=', taskId)
+            .execute()
+        ).map((row) => str(row.ticketId));
+      }
+      const number = q ? /^(?:NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
+      const where = allOf([
+        q &&
+          ((f) =>
+            f.or([
+              f.string('title').includes(q, { mode: 'insensitive' }),
+              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+            ])),
+        linked.length > 0 &&
+          ((f) => f.and(linked.map((id) => f.string('id').ne(id)))),
+      ]);
+      const rows = await database
+        .repository('tickets')
+        .withPolicy(policyOf(c, 'tickets'))
+        .findMany({
+          ...where,
+          sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
+          limit,
+        });
+      const companies = await byIds(
+        database.connection(),
+        'companies',
+        ['id', 'name'],
+        rows.map((row) => row.companyId),
+      );
+      return c.json({
+        data: rows.map((row) => {
+          const company = companies.get(str(row.companyId));
+          return {
+            id: str(row.id),
+            number: Number(row.number),
+            title: str(row.title),
+            status: str(row.status) as 'pending' | 'paused' | 'done',
+            company: company
+              ? { id: str(company.id), name: str(company.name) }
+              : null,
+          };
+        }),
+      });
+    },
+  );
+
+  const linkDescription = (verb: string) =>
+    `Requires \`${TICKETS_RESOURCE}\` \`handle\` on the ticket and \`${TASKS_RESOURCE}\` \`handle\` on the task. ${verb} Both timelines record it.`;
+
+  /** The ticket and task of a link request, after authorization: 404 for what the caller cannot see, 403 to change. */
+  const linkParties = async (
+    c: Context<SupportEnv>,
+    ticketId: string,
+    taskId: string,
+  ) => {
+    const authz = c.get('authz');
+    const ticket = await visibleTicket(c, database, ticketId);
+    const task = await visibleTask(c, database, taskId);
+    if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+      throw handleDenied();
+    if (!(await reachesTask(database, authz, 'handle', taskId)))
+      throw taskHandleDenied();
+    return { ticket, task };
+  };
+
+  routes.put(
+    '/tickets/:ticketId/tasks/:taskId',
+    authenticate,
+    authorization,
+    handling,
+    describeRoute({
+      tags,
+      summary: 'Link a task to a ticket',
+      operationId: 'linkTicketTask',
+      description: linkDescription(
+        'Linking a task that is linked already changes nothing.',
+      ),
+      responses: {
+        '200': dataResponse(TaskSummary, 'The linked task.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket or the task does not exist (`TICKET_NOT_FOUND`, `TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketTaskParams),
+    async (c) => {
+      const { ticketId, taskId } = c.req.valid('param');
+      await linkParties(c, ticketId, taskId);
+      await database.transaction(async (connection) => {
+        const [ticket, task] = await Promise.all([
+          connection
+            .repository('tickets')
+            .findOne({ filter: { id: ticketId } }),
+          connection.repository('tasks').findOne({ filter: { id: taskId } }),
+        ]);
+        if (!ticket) throw ticketNotFound(ticketId);
+        if (!task) throw taskNotFound(taskId);
+        await linkTask(connection, ticket, task, userIdOf(c));
+      });
+      const row = await visibleTask(c, database, taskId);
+      const [summary] = await taskSummaries(database.connection(), [row]);
+      return c.json({ data: summary });
+    },
+  );
+
+  routes.delete(
+    '/tickets/:ticketId/tasks/:taskId',
+    authenticate,
+    authorization,
+    handling,
+    describeRoute({
+      tags,
+      summary: 'Unlink a task from a ticket',
+      operationId: 'unlinkTicketTask',
+      description: linkDescription('The task itself stays.'),
+      responses: {
+        '204': emptyResponse('The task was unlinked.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket, the task or the link does not exist (`TICKET_NOT_FOUND`, `TASK_NOT_FOUND`, `LINK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketTaskParams),
+    async (c) => {
+      const { ticketId, taskId } = c.req.valid('param');
+      const { ticket, task } = await linkParties(c, ticketId, taskId);
+      await database.transaction(async (connection) => {
+        if (!(await unlinkTask(connection, ticket, task, userIdOf(c))))
+          throw notFound(
+            'LINK_NOT_FOUND',
+            `Task ${taskId} is not linked to ticket ${ticketId}.`,
+          );
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  routes.route(
+    '/',
+    recordLifecycleRoutes(
+      {
+        lifecycle: TASK_LIFECYCLE,
+        collection: 'tasks',
+        resource: TASKS_RESOURCE,
+        noun: 'Task',
+        policy: taskPolicy,
+        notFound: taskNotFound,
+        handleDenied: taskHandleDenied,
+        deniedCode: 'TASK_HANDLE_DENIED',
+      },
+      database,
+      deps.runtime,
+      authenticate,
+      authorization,
+    ),
+  );
+
+  return routes;
+}

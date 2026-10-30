@@ -1,0 +1,846 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import { approvalsResource } from '../../server/support/resources.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+type TestApp = Parameters<typeof signIn>[0];
+type Body = Record<string, any>;
+
+const operationKey = () => `${Date.now()}.${randomUUID()}`;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = operationKey(),
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+/** A request without an operation key or a valid body: permission is still judged first. */
+async function bare(session: Session, method: string, path: string) {
+  const response = await session.fetch(path, {
+    method,
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: '{}',
+  });
+  return response.status;
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+const fire = (
+  session: Session,
+  approvalId: string,
+  transition: string,
+  input: Body = {},
+  expectVersion?: number,
+) =>
+  send(session, 'POST', `/lifecycles/approvals/${approvalId}/fire`, {
+    transition,
+    input,
+    requestId: randomUUID(),
+    ...(expectVersion === undefined ? {} : { expectVersion }),
+  });
+
+const entries = async (session: Session, ticketId: string) =>
+  (
+    (await send(session, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Body[]
+  ).filter((entry) => String(entry.action).startsWith('approval'));
+
+const reasons = (body: Body) =>
+  (body.error.fieldViolations as Body[]).map((v) => [v.field, v.reason]);
+
+let worlds = 0;
+
+/** People, a customer with a portal account, tickets and the built-in items: one application serves the file. */
+async function world(testApp: TestApp) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  const other = await person(testApp, admin, `other${n}`, ['support-agent']);
+  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
+  const boss = await person(testApp, admin, `boss${n}`, ['support-supervisor']);
+  const nobody = await person(testApp, admin, `nobody${n}`, []);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `审批客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: '韩梅梅',
+      email: `customer${n}@example.test`,
+      companyId: company.id,
+    })
+  ).body.data;
+  const portal = await send(lead, 'PATCH', `/contacts/${contact.id}`, {
+    version: contact.version,
+    portalAccess: true,
+  });
+  expect(portal.status).toBe(200);
+  const customerId = portal.body.data.portal.userId as string;
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: `退款申请${n}`,
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const leadTicket = (
+    await send(lead, 'POST', '/tickets', {
+      title: `主管的工单${n}`,
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
+  const item = (key: string) => items.find((entry) => entry.key === key)!;
+  // Clear rules other files' worlds left, so each world matches its own.
+  for (const rule of (await send(lead, 'GET', '/approvalRules')).body
+    .data as Body[])
+    await send(lead, 'DELETE', `/approvalRules/${rule.id}`);
+  return {
+    admin,
+    agent,
+    other,
+    lead,
+    boss,
+    nobody,
+    customerId,
+    ticket,
+    leadTicket,
+    refund: item('refund'),
+    discount: item('discount'),
+  };
+}
+
+test('declares every route and asks for a session', async ({
+  app,
+  request,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of [
+    '/approvals',
+    '/approvals/x',
+    '/approvals/approverPreview',
+    '/approvalApprovers',
+    '/approvalTicketOptions',
+    '/approvalItems',
+    '/approvalRules',
+    '/tickets/x/approvals',
+    '/lifecycles/approvals/lifecycle',
+    '/lifecycles/approvals/x',
+  ])
+    expect({ path, status: (await request(path)).status }).toEqual({
+      path,
+      status: 401,
+    });
+});
+
+test('an agent starts an approval on a ticket they handle; the rules pick the approver, who decides', async ({
+  testApp,
+}) => {
+  const { agent, other, lead, nobody, customerId, ticket, leadTicket, refund } =
+    await world(testApp);
+  const rule = await send(lead, 'POST', '/approvalRules', {
+    itemId: refund.id,
+    minAmount: '100',
+    approverId: lead.user.id,
+  });
+  expect(rule.status).toBe(201);
+  expect(rule.body.data).toMatchObject({
+    minAmount: '100.00',
+    item: { id: refund.id, key: 'refund', enabled: true },
+    approver: { id: lead.user.id, name: lead.user.name, enabled: true },
+    enabled: true,
+  });
+
+  const input = {
+    ticketId: ticket.id,
+    itemId: refund.id,
+    amount: '120.5',
+    description: '客户要求退款',
+  };
+  // Permission comes before the body and the operation key.
+  expect(await bare(nobody, 'POST', '/approvals')).toBe(403);
+  expect((await send(nobody, 'GET', '/approvals?view=mine')).status).toBe(403);
+  expect(
+    (
+      await send(agent, 'POST', '/approvals', {
+        ...input,
+        ticketId: leadTicket.id,
+      })
+    ).body.error.reason,
+  ).toBe('TICKET_HANDLE_DENIED');
+  expect(
+    (await send(agent, 'POST', '/approvals', { ...input, ticketId: 'missing' }))
+      .body.error.reason,
+  ).toBe('TICKET_INVALID');
+  expect(
+    (await send(agent, 'POST', '/approvals', { ...input, itemId: 'missing' }))
+      .body.error.reason,
+  ).toBe('ITEM_INVALID');
+  expect(
+    (
+      await send(agent, 'POST', '/approvals', {
+        ...input,
+        approverId: agent.user.id,
+      })
+    ).body.error.reason,
+  ).toBe('APPROVER_IS_APPLICANT');
+  // A customer's portal account is never an approver.
+  expect(
+    (
+      await send(agent, 'POST', '/approvals', {
+        ...input,
+        approverId: customerId,
+      })
+    ).body.error.reason,
+  ).toBe('APPROVER_INVALID');
+
+  // The rules' preview never names the caller.
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/approvals/approverPreview?itemId=${refund.id}&amount=120.5`,
+      )
+    ).body.data,
+  ).toMatchObject({
+    approver: { id: lead.user.id },
+    rule: {
+      id: rule.body.data.id,
+      minAmount: '100.00',
+      item: { key: 'refund' },
+    },
+  });
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/approvals/approverPreview?itemId=${refund.id}&amount=120.5`,
+      )
+    ).body.data,
+  ).toBeNull();
+
+  const key = operationKey();
+  const created = await send(agent, 'POST', '/approvals', input, key);
+  expect(created.status).toBe(201);
+  const draft = created.body.data;
+  expect(draft).toMatchObject({
+    status: 'draft',
+    amount: '120.50',
+    item: { id: refund.id, key: 'refund', name: null },
+    ticket: { id: ticket.id, number: ticket.number, canOpen: true },
+    applicant: { id: agent.user.id },
+    approver: { id: lead.user.id },
+    approverSource: 'rule',
+    rule: { id: rule.body.data.id },
+    suggestedApprover: { approver: { id: lead.user.id } },
+    isApplicant: true,
+    isApprover: false,
+    version: 1,
+    can: {
+      edit: true,
+      delete: true,
+      submit: true,
+      withdraw: false,
+      decide: false,
+      copy: false,
+    },
+    history: [
+      { transition: 'create', to: 'draft', actor: { id: agent.user.id } },
+    ],
+  });
+  expect(draft.number).toBeGreaterThanOrEqual(1001);
+  const replay = await send(agent, 'POST', '/approvals', input, key);
+  expect(replay.body.data.id).toBe(draft.id);
+  const next = (await send(agent, 'POST', '/approvals', input)).body.data;
+  expect(next.number).toBe(draft.number + 1);
+  // A draft says nothing on the ticket.
+  expect(await entries(agent, ticket.id)).toEqual([]);
+
+  // Only the applicant submits; only the approver decides, and a rejection needs a reason.
+  const foreign = await fire(other, draft.id, 'submit');
+  expect(foreign.status).toBe(403);
+  expect(foreign.body.error.metadata.blockers[0].code).toBe('APPLICANT_ONLY');
+  const submitted = await fire(agent, draft.id, 'submit', {}, draft.version);
+  expect(submitted.status).toBe(200);
+  expect(submitted.body.data.state).toBe('pending');
+  expect((await fire(other, draft.id, 'approve')).body.error.reason).toBe(
+    'APPROVAL_ACTION_DENIED',
+  );
+  expect((await fire(agent, draft.id, 'withdraw', {}, 1)).status).toBe(409);
+  const noReason = await fire(lead, draft.id, 'reject', { comment: ' ' });
+  expect(noReason.status).toBe(400);
+  expect(noReason.body.error.fieldViolations[0].field).toBe('input.comment');
+  const rejected = await fire(lead, draft.id, 'reject', {
+    comment: '超出授权',
+  });
+  expect(rejected.status).toBe(200);
+
+  const seen = (await send(agent, 'GET', `/approvals/${draft.id}`)).body.data;
+  expect(seen).toMatchObject({
+    status: 'rejected',
+    decisionComment: '超出授权',
+    can: { edit: false, delete: false, copy: true, decide: false },
+  });
+  expect(
+    seen.history.map((entry: Body) => [
+      entry.transition,
+      entry.actor.name,
+      entry.comment,
+      entry.approver?.id ?? null,
+    ]),
+  ).toEqual([
+    ['create', agent.user.name, null, null],
+    ['submit', agent.user.name, null, lead.user.id],
+    ['reject', lead.user.name, '超出授权', null],
+  ]);
+  const decider = (await send(lead, 'GET', `/approvals/${draft.id}`)).body.data;
+  expect(decider).toMatchObject({ isApprover: true, isApplicant: false });
+
+  // The ticket's timeline tells the submission and the decision, in text that outlives the records.
+  const actions = (await entries(agent, ticket.id)).map(
+    (entry) => entry.action,
+  );
+  expect(actions.sort()).toEqual(['approvalRejected', 'approvalSubmitted']);
+  const submittedEntry = (await entries(agent, ticket.id)).find(
+    (entry) => entry.action === 'approvalSubmitted',
+  )!;
+  expect(submittedEntry.customerVisible).toBe(false);
+  expect(submittedEntry.changes).toEqual(
+    expect.arrayContaining([
+      { field: 'approvalNumber', from: null, to: draft.number },
+      { field: 'approvalItemKey', from: null, to: 'refund' },
+      { field: 'approvalItemName', from: null, to: null },
+      { field: 'amount', from: null, to: '120.50' },
+      { field: 'approverId', from: null, to: lead.user.id },
+      { field: 'approverName', from: null, to: lead.user.name },
+    ]),
+  );
+
+  // The ticket lists its approvals and counts them.
+  const listed = await send(agent, 'GET', `/tickets/${ticket.id}/approvals`);
+  expect(listed.body.data.map((row: Body) => [row.id, row.canOpen])).toEqual([
+    [next.id, true],
+    [draft.id, true],
+  ]);
+  expect(
+    (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.approvalCount,
+  ).toBe(2);
+  expect(
+    (await send(nobody, 'GET', `/tickets/${ticket.id}/approvals`)).status,
+  ).toBe(403);
+});
+
+test('save and submit in one request; a refusal saves nothing, and submission asks the rules again', async ({
+  testApp,
+}) => {
+  const { agent, other, lead, boss, ticket, refund } = await world(testApp);
+  const rule = (
+    await send(lead, 'POST', '/approvalRules', {
+      itemId: null,
+      minAmount: null,
+      approverId: lead.user.id,
+    })
+  ).body.data;
+  const mine = async () =>
+    (await send(agent, 'GET', '/approvals?view=mine')).body.meta
+      .total as number;
+  const before = await mine();
+  const refused = await send(agent, 'POST', '/approvals', {
+    ticketId: ticket.id,
+    itemId: refund.id,
+    submit: true,
+  });
+  expect(refused.status).toBe(400);
+  expect(reasons(refused.body)).toEqual([
+    ['description', 'DESCRIPTION_REQUIRED'],
+  ]);
+  expect(await mine()).toBe(before);
+
+  // Created and submitted at once, to a person the applicant chose.
+  const direct = await send(agent, 'POST', '/approvals', {
+    ticketId: ticket.id,
+    itemId: refund.id,
+    description: '直接提交',
+    approverId: other.user.id,
+    submit: true,
+  });
+  expect(direct.status).toBe(201);
+  expect(direct.body.data).toMatchObject({
+    status: 'pending',
+    approver: { id: other.user.id },
+    approverSource: 'manual',
+    rule: null,
+    can: { withdraw: true, edit: false },
+  });
+  expect(
+    (await fire(agent, direct.body.data.id, 'withdraw')).body.data.state,
+  ).toBe('withdrawn');
+
+  // A draft follows the rules; when they change before submission, the submission takes the new approver.
+  const draft = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+    })
+  ).body.data;
+  expect(draft.approver.id).toBe(lead.user.id);
+  await send(lead, 'PATCH', `/approvalRules/${rule.id}`, {
+    version: rule.version,
+    approverId: boss.user.id,
+  });
+
+  // Only the applicant changes it; a stale version is refused with the latest.
+  expect(
+    (
+      await send(other, 'PATCH', `/approvals/${draft.id}`, {
+        version: draft.version,
+        description: 'x',
+      })
+    ).body.error.reason,
+  ).toBe('APPROVAL_APPLICANT_ONLY');
+  const empty = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: draft.version,
+    description: '  ',
+    submit: true,
+  });
+  expect(reasons(empty.body)).toEqual([
+    ['description', 'DESCRIPTION_REQUIRED'],
+  ]);
+  const kept = (await send(agent, 'GET', `/approvals/${draft.id}`)).body.data;
+  expect(kept).toMatchObject({
+    status: 'draft',
+    description: null,
+    version: draft.version,
+  });
+
+  const saved = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: draft.version,
+    description: '规则变了',
+    submit: true,
+  });
+  expect(saved.status).toBe(200);
+  expect(saved.body.data).toMatchObject({
+    status: 'pending',
+    approver: { id: boss.user.id },
+    approverSource: 'rule',
+    rule: { id: rule.id },
+  });
+  const stale = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: draft.version,
+    description: '再改',
+  });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error.reason).toBe('RECORD_CHANGED');
+  expect(stale.body.error.metadata.record.status).toBe('pending');
+
+  // Without a rule and without a choice, submitting asks for an approver.
+  await send(lead, 'DELETE', `/approvalRules/${rule.id}`);
+  const lonely = await send(agent, 'POST', '/approvals', {
+    ticketId: ticket.id,
+    itemId: refund.id,
+    description: '没有规则',
+    submit: true,
+  });
+  expect(reasons(lonely.body)).toEqual([['approverId', 'APPROVER_REQUIRED']]);
+  // Firing `submit` directly gives the same reasons.
+  const unassigned = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+    })
+  ).body.data;
+  const fired = await fire(agent, unassigned.id, 'submit');
+  expect(fired.status).toBe(400);
+  expect(reasons(fired.body)).toEqual([
+    ['description', 'DESCRIPTION_REQUIRED'],
+    ['approverId', 'APPROVER_REQUIRED'],
+  ]);
+
+  // The views: what the caller decides, what they applied for, everything.
+  const decides = (await send(boss, 'GET', '/approvals?view=approver')).body;
+  expect(decides.data.map((row: Body) => row.id)).toEqual([draft.id]);
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/approvals?view=mine&q=${encodeURIComponent(`AP-${draft.number}`)}`,
+      )
+    ).body.data.map((row: Body) => row.id),
+  ).toEqual([draft.id]);
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/approvals?view=all&q=${encodeURIComponent(`NS-${ticket.number}`)}`,
+      )
+    ).body.meta.total,
+  ).toBeGreaterThanOrEqual(2);
+});
+
+test('drafts are deleted by their applicant or a supervisor, and submitted ones stay', async ({
+  testApp,
+}) => {
+  const { agent, other, lead, ticket, refund } = await world(testApp);
+  const start = async (session: Session) =>
+    (
+      await send(session, 'POST', '/approvals', {
+        ticketId: ticket.id,
+        itemId: refund.id,
+        description: '草稿',
+        approverId: (session === lead ? agent : lead).user.id,
+      })
+    ).body.data;
+  const own = await start(agent);
+  const leads = await start(lead);
+  expect(
+    (await send(other, 'DELETE', `/approvals/${own.id}`)).body.error.reason,
+  ).toBe('APPROVAL_DELETE_DENIED');
+  expect((await send(agent, 'DELETE', `/approvals/${own.id}`)).status).toBe(
+    204,
+  );
+  expect((await send(agent, 'GET', `/approvals/${own.id}`)).status).toBe(404);
+  expect(
+    (await send(agent, 'DELETE', `/approvals/${leads.id}`)).body.error.reason,
+  ).toBe('APPROVAL_DELETE_DENIED');
+
+  const submitted = await start(agent);
+  await fire(agent, submitted.id, 'submit');
+  const late = await send(lead, 'DELETE', `/approvals/${submitted.id}`);
+  expect([late.status, late.body.error.reason]).toEqual([
+    409,
+    'APPROVAL_NOT_DRAFT',
+  ]);
+  expect(
+    (
+      await send(agent, 'PATCH', `/approvals/${submitted.id}`, {
+        version: 2,
+        description: 'x',
+      })
+    ).body.error,
+  ).toMatchObject({
+    reason: 'RECORD_CHANGED',
+    metadata: { record: { id: submitted.id, status: 'pending' } },
+  });
+  // The lead decides it, and deletes any draft.
+  expect(
+    (await fire(lead, submitted.id, 'approve', { comment: '同意' })).body.data
+      .state,
+  ).toBe('approved');
+  expect((await send(lead, 'DELETE', `/approvals/${leads.id}`)).status).toBe(
+    204,
+  );
+});
+
+test('approval items and rules are settings; agents read the items and the people they may choose', async ({
+  testApp,
+}) => {
+  const {
+    agent,
+    lead,
+    nobody,
+    customerId,
+    ticket,
+    leadTicket,
+    refund,
+    discount,
+  } = await world(testApp);
+  // Items: readable with `create`, written with the settings item.
+  expect((await send(agent, 'GET', '/approvalItems')).status).toBe(200);
+  expect((await send(nobody, 'GET', '/approvalItems')).status).toBe(403);
+  expect(await bare(agent, 'POST', '/approvalItems')).toBe(403);
+  const name = `加急服务${randomUUID().slice(0, 6)}`;
+  const custom = await send(lead, 'POST', '/approvalItems', { name, sort: 60 });
+  expect(custom.status).toBe(201);
+  expect(custom.body.data).toMatchObject({
+    name,
+    builtIn: false,
+    enabled: true,
+    approvalCount: 0,
+  });
+  expect(custom.body.data.key).toMatch(/^custom-/);
+  expect(
+    (await send(lead, 'POST', '/approvalItems', { name: name.toUpperCase() }))
+      .body.error.reason,
+  ).toBe('ITEM_NAME_TAKEN');
+  expect(
+    (await send(lead, 'DELETE', `/approvalItems/${refund.id}`)).body.error
+      .reason,
+  ).toBe('ITEM_BUILT_IN');
+  await send(agent, 'POST', '/approvals', {
+    ticketId: ticket.id,
+    itemId: custom.body.data.id,
+    approverId: lead.user.id,
+  });
+  expect(
+    (await send(lead, 'DELETE', `/approvalItems/${custom.body.data.id}`)).body
+      .error.reason,
+  ).toBe('ITEM_IN_USE');
+  const disabled = await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
+    version: discount.version,
+    enabled: false,
+  });
+  expect(disabled.body.data.enabled).toBe(false);
+  expect(
+    (
+      await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
+        version: discount.version,
+        sort: 1,
+      })
+    ).body.error.reason,
+  ).toBe('RECORD_CHANGED');
+  expect(
+    (await send(agent, 'GET', '/approvalItems?enabled=true')).body.data.some(
+      (entry: Body) => entry.id === discount.id,
+    ),
+  ).toBe(false);
+  expect(
+    (
+      await send(agent, 'POST', '/approvals', {
+        ticketId: ticket.id,
+        itemId: discount.id,
+      })
+    ).body.error.reason,
+  ).toBe('ITEM_DISABLED');
+  await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
+    version: disabled.body.data.version,
+    enabled: true,
+  });
+
+  // Rules: the settings item only; new ones go last; reordering is all or nothing.
+  expect((await send(agent, 'GET', '/approvalRules')).status).toBe(403);
+  expect(
+    (
+      await send(lead, 'POST', '/approvalRules', {
+        itemId: null,
+        approverId: customerId,
+      })
+    ).body.error.reason,
+  ).toBe('APPROVER_INVALID');
+  const first = (
+    await send(lead, 'POST', '/approvalRules', {
+      itemId: refund.id,
+      approverId: lead.user.id,
+    })
+  ).body.data;
+  const second = (
+    await send(lead, 'POST', '/approvalRules', {
+      itemId: null,
+      approverId: agent.user.id,
+    })
+  ).body.data;
+  expect(second.sort).toBeGreaterThan(first.sort);
+  const stale = await send(lead, 'POST', '/approvalRules/reorder', {
+    order: [
+      { id: second.id, version: second.version + 1 },
+      { id: first.id, version: first.version },
+    ],
+  });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error.metadata.record.map((r: Body) => r.id)).toEqual([
+    first.id,
+    second.id,
+  ]);
+  const reordered = await send(lead, 'POST', '/approvalRules/reorder', {
+    order: [
+      { id: second.id, version: second.version },
+      { id: first.id, version: first.version },
+    ],
+  });
+  expect(reordered.body.data.map((r: Body) => r.id)).toEqual([
+    second.id,
+    first.id,
+  ]);
+  expect(
+    (
+      await send(lead, 'PATCH', `/approvalRules/${first.id}`, {
+        version: first.version,
+        enabled: false,
+      })
+    ).body.error.reason,
+  ).toBe('RECORD_CHANGED');
+
+  // Approver candidates: staff only, never a portal account; the caller only when the rules editor asks.
+  const candidates = async (session: Session, query = '') =>
+    (
+      (await send(session, 'GET', `/approvalApprovers?limit=500${query}`)).body
+        .data as Body[]
+    ).map((entry) => entry.id);
+  const forAgent = await candidates(agent);
+  expect(forAgent).toContain(lead.user.id);
+  expect(forAgent).not.toContain(agent.user.id);
+  expect(forAgent).not.toContain(customerId);
+  expect(await candidates(lead, '&includeSelf=true')).toContain(lead.user.id);
+  expect((await send(nobody, 'GET', '/approvalApprovers')).status).toBe(403);
+  const assignees = (
+    (await send(lead, 'GET', '/supportAssignees?limit=500')).body.data as Body[]
+  ).map((entry) => entry.id);
+  expect(assignees).not.toContain(customerId);
+
+  // Ticket options: the tickets the caller handles.
+  const options = (
+    (await send(agent, 'GET', `/approvalTicketOptions?q=${ticket.number}`)).body
+      .data as Body[]
+  ).map((entry) => entry.id);
+  expect(options).toEqual([ticket.id]);
+  expect(
+    (
+      (
+        await send(
+          agent,
+          'GET',
+          `/approvalTicketOptions?q=NS-${leadTicket.number}`,
+        )
+      ).body.data as Body[]
+    ).length,
+  ).toBe(0);
+});
+
+test('workflow management lists the approvals lifecycle and its executions', async ({
+  testApp,
+}) => {
+  const { agent, lead, ticket, refund } = await world(testApp);
+  const approval = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+      description: '流程',
+      approverId: lead.user.id,
+      submit: true,
+    })
+  ).body.data;
+  const catalog = await send(lead, 'GET', '/workflows');
+  expect(catalog.body.data.map((w: Body) => w.name)).toEqual([
+    'tickets',
+    'tasks',
+    'approvals',
+  ]);
+  const executions = await send(
+    lead,
+    'GET',
+    `/workflows/approvals/executions?q=AP-${approval.number}`,
+  );
+  expect(executions.body.data).toMatchObject([
+    {
+      recordId: approval.id,
+      number: approval.number,
+      state: 'pending',
+      ownerId: lead.user.id,
+    },
+  ]);
+});
+
+test('the seed gives agents and supervisors their approval grants', async ({
+  connection,
+}) => {
+  const rows = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select(['key', 'grants'])
+    .where('key', 'in', ['support-agent', 'support-supervisor'])
+    .execute();
+  const grants = Object.fromEntries(
+    rows.map((row) => {
+      let stored: unknown = row.grants;
+      while (typeof stored === 'string') stored = JSON.parse(stored);
+      return [String(row.key), stored];
+    }),
+  );
+  const all = 'allRecords';
+  const page = {
+    resource: { type: 'page', id: 'support.approvals' },
+    actions: [{ action: 'access' }],
+  };
+  const settings = (id: string) => ({
+    resource: { type: 'settings', id },
+    actions: [{ action: 'read' }, { action: 'update' }],
+  });
+  expect(grants['support-agent']).toEqual(
+    expect.arrayContaining([
+      page,
+      approvalsResource.reference().grant({
+        view: { approvals: all },
+        create: { approvals: all },
+        decide: { approvals: 'support.approvalsAssigned' },
+        delete: { approvals: 'support.approvalsApplied' },
+      }),
+    ]),
+  );
+  expect(JSON.stringify(grants['support-agent'])).not.toContain(
+    'support.approvalRules',
+  );
+  expect(grants['support-supervisor']).toEqual(
+    expect.arrayContaining([
+      page,
+      approvalsResource.reference().grant({
+        view: { approvals: all },
+        create: { approvals: all },
+        decide: { approvals: 'support.approvalsAssigned' },
+        delete: { approvals: all },
+      }),
+      settings('support.approvalItems'),
+      settings('support.approvalRules'),
+    ]),
+  );
+});

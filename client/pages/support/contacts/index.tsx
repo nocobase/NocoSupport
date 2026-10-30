@@ -1,0 +1,372 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnSort } from '@tanstack/react-table';
+import { ContactIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+import { useListLocation } from '#hooks/use-list-location';
+import {
+  readTableUrlState,
+  useTableUrlState,
+} from '#hooks/use-table-url-state';
+import { useUrlSearch } from '#hooks/use-url-search';
+
+import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
+import { LoadError } from '../load-error.js';
+import { RemotePicker } from '../remote-picker.js';
+import { TableSkeleton } from '../skeletons.js';
+import type {
+  ContactSummary,
+  ContactsOutletContext,
+  ListBody,
+  Named,
+} from '../types.js';
+import { useContactColumns } from './use-contact-columns.js';
+
+const PAGE_SIZES = [10, 20, 50] as const;
+const SORTABLE = ['updatedAt'] as const;
+const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+const TABLE_OPTIONS = {
+  defaultPageSize: 20,
+  pageSizeOptions: PAGE_SIZES,
+  sortColumns: SORTABLE,
+  defaultSorting: [DEFAULT_SORT],
+};
+const EMPLOYED = ['true', 'false'] as const;
+const SELECT_CONTENT =
+  'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
+
+/** Route `/contacts`: every contact of the companies the viewer may see, paginated by the server (design §3). */
+export default function ContactsPage(): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const createPermission = useCan({
+    resource: { type: 'composite', id: 'support.contacts' },
+    action: 'create',
+  });
+  const deletePermission = useCan({
+    resource: { type: 'composite', id: 'support.contacts' },
+    action: 'delete',
+  });
+  const canCreate = createPermission.can;
+
+  const { searchParams, search, text, inputProps, updateParams, clear } =
+    useUrlSearch({ resetParams: ['page'] });
+  const companyId = searchParams.get('companyId') || undefined;
+  const employedParam = searchParams.get('employed');
+  const employed = EMPLOYED.find((value) => value === employedParam);
+  const { paginationState, sortingState } = readTableUrlState(
+    searchParams,
+    TABLE_OPTIONS,
+  );
+  const sort = sortingState[0] ?? DEFAULT_SORT;
+
+  function changeParam(name: string, value: string | null): void {
+    updateParams((params) => {
+      if (value && value !== 'all') params.set(name, value);
+      else params.delete(name);
+      params.delete('page');
+    });
+  }
+
+  const [pickedCompany, setPickedCompany] = useState<Named | null>(null);
+  const hasFilters = text.trim() !== '' || Boolean(companyId || employed);
+  function clearFilters(): void {
+    clear((params) => {
+      params.delete('companyId');
+      params.delete('employed');
+    });
+    setPickedCompany(null);
+    searchRef.current?.focus();
+  }
+
+  const { active } = useListLocation();
+  const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
+    ...(companyId ? { companyId } : {}),
+    ...(employed ? { employed } : {}),
+    page: String(paginationState.pageIndex + 1),
+    pageSize: String(paginationState.pageSize),
+    sort: sort.id,
+    order: sort.desc ? 'desc' : 'asc',
+  });
+  const request = useListData<ListBody<ContactSummary>>(`contacts?${remote}`, {
+    active,
+    keepPreviousData: true,
+  });
+  const tableState = useTableUrlState({
+    ...TABLE_OPTIONS,
+    active,
+    revision: request.revision,
+    rowCount:
+      !request.loading && !request.error ? request.data?.meta.total : undefined,
+  });
+  const { reload } = request;
+  // A covered list reads again only once it shows (useListLocation); until then it is not loading anything.
+  const loading = request.loading && active;
+  const error = tableState.error ?? request.error;
+  const rows = request.data?.data;
+  const total = request.data?.meta.total;
+  const shownQuery = new URLSearchParams(request.path.split('?')[1]);
+  const rowsFiltered = ['q', 'companyId', 'employed'].some((name) =>
+    shownQuery.get(name),
+  );
+
+  const selectedCompany: Named | null = companyId
+    ? pickedCompany?.id === companyId
+      ? pickedCompany
+      : (rows?.find((row) => row.companyId === companyId)?.company ?? {
+          id: companyId,
+          name: '',
+        })
+    : null;
+
+  const focusSearchAfterReloadRef = useRef(false);
+  useEffect(() => {
+    if (loading || !focusSearchAfterReloadRef.current) return;
+    focusSearchAfterReloadRef.current = false;
+    searchRef.current?.focus();
+  }, [loading]);
+
+  const outletContext = useMemo<ContactsOutletContext>(
+    () => ({
+      reload,
+      afterDelete: () => {
+        focusSearchAfterReloadRef.current = true;
+        reload();
+      },
+    }),
+    [reload],
+  );
+
+  const [deletion, setDeletion] = useState<{
+    readonly open: boolean;
+    readonly target: DeleteTarget | null;
+  }>({ open: false, target: null });
+  const onDelete = useCallback(
+    (contact: ContactSummary) =>
+      setDeletion({
+        open: true,
+        target: {
+          name: contact.name,
+          path: `contacts/${encodeURIComponent(contact.id)}`,
+        },
+      }),
+    [],
+  );
+  const columns = useContactColumns({
+    withCompany: true,
+    withUpdatedAt: true,
+    onDelete: deletePermission.can ? onDelete : undefined,
+  });
+
+  const employedItems = [
+    { value: 'all', label: t('contacts.filters.allEmployed') },
+    { value: 'true', label: t('contacts.filters.employedOnly') },
+    { value: 'false', label: t('contacts.filters.leftOnly') },
+  ];
+
+  const createButton = (
+    <Button
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+      nativeButton={false}
+    >
+      <PlusIcon data-icon='inline-start' />
+      {t('contacts.create.action')}
+    </Button>
+  );
+
+  let content: ReactElement;
+  if (error) {
+    content = (
+      <LoadError
+        error={error}
+        onRetry={() => {
+          reload();
+          searchRef.current?.focus();
+        }}
+      />
+    );
+  } else if (rows === undefined) {
+    content = <TableSkeleton />;
+  } else if (total === 0 && !rowsFiltered) {
+    content = (
+      <Empty className='min-h-48 border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <ContactIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t('contacts.empty.title')}</EmptyTitle>
+          <EmptyDescription>
+            {canCreate
+              ? t('contacts.empty.description')
+              : t('support.noCreatePermission')}
+          </EmptyDescription>
+        </EmptyHeader>
+        {canCreate ? <EmptyContent>{createButton}</EmptyContent> : null}
+      </Empty>
+    );
+  } else {
+    content = (
+      <DataTable
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        manualPagination
+        rowCount={total ?? 0}
+        paginationState={tableState.paginationState}
+        onPaginationChange={tableState.onPaginationChange}
+        manualSorting
+        sortingState={tableState.sortingState}
+        onSortingChange={tableState.onSortingChange}
+        pageSizeOptions={PAGE_SIZES}
+        showSelectedCount={false}
+        loading={loading}
+        emptyMessage={
+          rowsFiltered ? (
+            <div className='flex flex-col items-center gap-2'>
+              <span>{t('contacts.empty.noResults')}</span>
+              <Button variant='link' size='sm' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+    );
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('contacts.title')}
+        description={t('contacts.description')}
+        actions={
+          canCreate &&
+          rows !== undefined &&
+          !error &&
+          ((total ?? 0) > 0 || rowsFiltered)
+            ? createButton
+            : null
+        }
+      />
+      <div className='flex flex-wrap items-center gap-2'>
+        <InputGroup className='w-full sm:max-w-xs'>
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            ref={searchRef}
+            {...inputProps}
+            placeholder={t('contacts.search.placeholder')}
+            aria-label={t('contacts.search.label')}
+          />
+        </InputGroup>
+        {/* /companyOptions needs create permission; without it there is no company filter (design §3). */}
+        {canCreate ? (
+          <div className='w-full sm:w-48'>
+            <RemotePicker
+              path='companyOptions'
+              value={selectedCompany}
+              onChange={(company) => {
+                setPickedCompany(company);
+                changeParam('companyId', company?.id ?? null);
+              }}
+              placeholder={t('contacts.filters.allCompanies')}
+              aria-label={t('contacts.filters.company')}
+            />
+          </div>
+        ) : null}
+        <Select
+          items={employedItems}
+          value={employed ?? 'all'}
+          onValueChange={(value: string | null) =>
+            changeParam('employed', value)
+          }
+        >
+          <SelectTrigger
+            className='w-full sm:w-32'
+            aria-label={t('contacts.filters.employed')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className={SELECT_CONTENT}>
+            <SelectGroup>
+              {employedItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        {hasFilters ? (
+          <Button variant='ghost' onClick={clearFilters}>
+            {t('support.filters.clear')}
+          </Button>
+        ) : null}
+        {loading && rows !== undefined ? (
+          <Spinner className='text-muted-foreground' />
+        ) : null}
+      </div>
+      {content}
+
+      <DeleteDialog
+        open={deletion.open}
+        onOpenChange={(open) =>
+          setDeletion((current) => ({ ...current, open }))
+        }
+        target={deletion.target}
+        title={(name) => t('contacts.delete.title', { name })}
+        description={t('contacts.delete.description')}
+        success={(name) => t('contacts.delete.success', { name })}
+        onDeleted={() => {
+          setDeletion((current) => ({ ...current, open: false }));
+          reload();
+        }}
+        onUncertain={reload}
+        deletedFocusRef={searchRef}
+      />
+
+      {/* The create dialog and a contact's drawer render here, over the filtered list. */}
+      <Outlet context={outletContext} />
+    </PageContainer>
+  );
+}

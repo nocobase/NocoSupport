@@ -1,0 +1,929 @@
+import {
+  Building2,
+  ClipboardList,
+  Contact,
+  FileClock,
+  Home,
+  Inbox,
+  ListChecks,
+  ListTodo,
+  ListTree,
+  Paperclip,
+  Route,
+  Shuffle,
+  SquareCheckBig,
+  Stamp,
+  Tags,
+  Ticket,
+  Timer,
+  Workflow,
+} from 'lucide-react';
+import {
+  defineAppRoutes,
+  type AppClientRouteContribution,
+  type AppClientRouteDefinition,
+  type AppClientRoutePageDefinition,
+} from '@nocobase/app-client/plugins';
+
+import systemSettingsRoutes from './pages/settings/routes.js';
+
+/** A route the page builders below return: a page with its children, checked by the page above it. */
+type PageRoute = AppClientRoutePageDefinition & {
+  readonly name: string;
+  readonly path: string;
+  readonly children: AppClientRouteDefinition[];
+};
+
+/**
+ * A ticket's page and what opens over it, under every view that opens a ticket (design §3.1, I9): the edit dialog,
+ * the task dialogs and, unless `nested`, a linked task's page (tasks design §3.1: one level of nesting between task
+ * and ticket pages, so the routes do not recurse). The same modules, each route named after its owner so names
+ * stay unique. The children inherit the parent's page check.
+ */
+function ticketPageRoutes(owner: string, nested = false): PageRoute {
+  return {
+    name: `${owner}-ticket`,
+    path: ':ticketId',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/tickets/detail/index.js'),
+    children: [
+      {
+        name: `${owner}-ticket-edit`,
+        path: 'edit',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tickets/edit.js'),
+        children: [],
+      },
+      {
+        name: `${owner}-ticket-new-task`,
+        path: 'new-task',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tasks/new.js'),
+        children: [],
+      },
+      {
+        name: `${owner}-ticket-link-task`,
+        path: 'link-task',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tasks/link-task.js'),
+        children: [],
+      },
+      {
+        // 新建审批 over the ticket, the ticket fixed (approvals design §3.8).
+        name: `${owner}-ticket-new-approval`,
+        path: 'new-approval',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/approvals/new.js'),
+        children: [],
+      },
+      ...(nested
+        ? []
+        : [
+            {
+              ...taskPageRoutes(`${owner}-ticket`, true),
+              path: 'tasks/:taskId',
+            },
+            {
+              ...approvalPageRoutes(`${owner}-ticket`, true),
+              path: 'approvals/:approvalId',
+            },
+          ]),
+    ],
+  };
+}
+
+/**
+ * An approval's page, its edit and copy dialogs and, unless `nested`, its ticket's page, under every view that opens
+ * an approval (approvals design §3.1: one level of nesting between approval and ticket pages, as tasks).
+ */
+function approvalPageRoutes(owner: string, nested = false): PageRoute {
+  return {
+    name: `${owner}-approval`,
+    path: ':approvalId',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/approvals/detail/index.js'),
+    children: [
+      {
+        name: `${owner}-approval-edit`,
+        path: 'edit',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/approvals/edit.js'),
+        children: [],
+      },
+      {
+        name: `${owner}-approval-copy`,
+        path: 'copy',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/approvals/copy.js'),
+        children: [],
+      },
+      ...(nested
+        ? []
+        : [
+            {
+              ...ticketPageRoutes(`${owner}-approval`, true),
+              path: 'tickets/:ticketId',
+            },
+          ]),
+    ],
+  };
+}
+
+/**
+ * A task's page, its edit and link dialogs and, unless `nested`, a linked ticket's page, under every view that
+ * opens a task (tasks design §3.1).
+ */
+function taskPageRoutes(owner: string, nested = false): PageRoute {
+  return {
+    name: `${owner}-task`,
+    path: ':taskId',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/tasks/detail/index.js'),
+    children: [
+      {
+        name: `${owner}-task-edit`,
+        path: 'edit',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tasks/edit.js'),
+        children: [],
+      },
+      {
+        name: `${owner}-task-link-ticket`,
+        path: 'link-ticket',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tasks/link-ticket.js'),
+        children: [],
+      },
+      ...(nested
+        ? []
+        : [
+            {
+              ...ticketPageRoutes(`${owner}-task`, true),
+              path: 'tickets/:ticketId',
+            },
+          ]),
+    ],
+  };
+}
+
+/** A ticket opened from a contact's drawer: `tickets/:ticketId` below the drawer's route. */
+function contactTicketRoutes(owner: string) {
+  const page = ticketPageRoutes(owner);
+  return { ...page, path: 'tickets/:ticketId' };
+}
+
+const appRoutes: AppClientRouteContribution = defineAppRoutes([
+  {
+    // Every signed-in user reaches the landing page. `authz: 'skip'` takes it out of page authorization entirely, so
+    // no permission change can leave a user signed in with nowhere to land.
+    authz: 'skip',
+    auth: 'required',
+    componentLoader: () => import('./pages/home/index.js'),
+    name: 'home',
+    navigation: { title: 'navigation.home', icon: Home },
+    path: '/',
+  },
+  {
+    // 收件箱 (inbox design §3): right after Home, the first business entry, with the count of decisions waiting on the
+    // viewer (`AppLayout` passes it as the entry's badge). The plugin's API answers each person's own messages only, so
+    // the page needs no authorization of its own.
+    authz: 'skip',
+    auth: 'required',
+    componentLoader: () => import('./pages/inbox/index.js'),
+    name: 'inbox',
+    navigation: { title: 'navigation.inbox', icon: Inbox },
+    path: '/inbox',
+  },
+  {
+    // 通知设置 (inbox design §8): each colleague's own choices, opened from the account menu and the inbox, not from
+    // Settings (personal preferences stay with the account).
+    authz: 'skip',
+    auth: 'required',
+    breadcrumb: { title: 'navigation.notificationPreferences' },
+    componentLoader: () => import('./pages/account/notifications.js'),
+    name: 'accountNotifications',
+    path: '/account/notifications',
+  },
+  {
+    // My tickets: right after Home, at the top level (design §3.1). No count beside it (design §10).
+    name: 'myTickets',
+    path: '/my-tickets',
+    auth: 'required',
+    authz: {
+      resource: { type: 'page', id: 'support.myTickets' },
+      action: 'access',
+    },
+    navigation: { title: 'navigation.myTickets', icon: ListTodo },
+    componentLoader: () => import('./pages/support/my-tickets.js'),
+    children: [
+      ticketPageRoutes('my-tickets'),
+      {
+        // My tickets → 任务: the tab of tasks assigned to me (tasks design §3.8).
+        name: 'my-tickets-tasks',
+        path: 'tasks',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/tasks/my-tasks.js'),
+        children: [taskPageRoutes('my-tickets-tasks')],
+      },
+    ],
+  },
+  {
+    // The customer portal (portal design §3.1): the top-level group `portal` renders in the portal shell
+    // (`client/routing/app-router.tsx`), never in the staff one. Customers hold no business grants, so every page
+    // skips page authorization; the server authorizes every `/portal/*` call by the contact link.
+    name: 'portal',
+    path: '/portal',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/portal/index.js'),
+    children: [
+      {
+        name: 'portal-tickets',
+        path: 'tickets',
+        authz: 'skip',
+        componentLoader: () => import('./pages/portal/index.js'),
+        children: [
+          {
+            // /portal/tickets/:scope: 我的 or 公司的, as a tab.
+            name: 'portal-tickets-view',
+            path: ':scope',
+            authz: 'skip',
+            componentLoader: () => import('./pages/portal/tickets/list.js'),
+            children: [
+              {
+                name: 'portal-tickets-view-new',
+                path: 'new',
+                authz: 'skip',
+                componentLoader: () => import('./pages/portal/tickets/new.js'),
+              },
+              {
+                name: 'portal-ticket',
+                path: ':ticketId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/portal/tickets/detail.js'),
+                children: [
+                  {
+                    // 新建工单 over the ticket page (design §3.3).
+                    name: 'portal-ticket-new',
+                    path: 'new',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/portal/tickets/new.js'),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'portal-account',
+        path: 'account',
+        authz: 'skip',
+        componentLoader: () => import('./pages/portal/account.js'),
+      },
+    ],
+  },
+  {
+    auth: 'guest',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/login.js'),
+    name: 'login',
+    path: '/login',
+  },
+  {
+    auth: 'guest',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/register.js'),
+    name: 'register',
+    path: '/register',
+  },
+  {
+    auth: 'guest',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/forgot-password.js'),
+    name: 'forgot-password',
+    path: '/forgot-password',
+  },
+  {
+    auth: 'guest',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/reset-password.js'),
+    name: 'reset-password',
+    path: '/reset-password',
+  },
+  {
+    // Where a command line's sign-in sends the person to approve it (`pages/auth/device.tsx`). Optional rather than
+    // required so it renders outside the shell, like the sign-in pages; the page sends a guest to sign in and back.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/device.js'),
+    name: 'device',
+    path: '/device',
+  },
+  {
+    // The customers feature: a sidebar section of its own, the group itself without an icon (design §Navigation).
+    name: 'support',
+    navigation: { title: 'navigation.support' },
+    children: [
+      {
+        // The tickets: /tickets goes to its first view, /tickets/:view is a view as a tab (design §3.2).
+        name: 'tickets',
+        path: '/tickets',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'support.tickets' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.tickets', icon: Ticket },
+        componentLoader: () => import('./pages/support/tickets/index.js'),
+        children: [
+          {
+            name: 'tickets-view',
+            path: ':view',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/tickets/list.js'),
+            children: [
+              {
+                // …/:view/new: the create dialog, over the view.
+                name: 'tickets-view-new',
+                path: 'new',
+                authz: 'skip',
+                componentLoader: () => import('./pages/support/tickets/new.js'),
+              },
+              ticketPageRoutes('tickets-view'),
+            ],
+          },
+        ],
+      },
+      {
+        // The tasks: /tasks goes to 我负责的, /tasks/:view is a view as a tab (tasks design §3.2).
+        name: 'tasks',
+        path: '/tasks',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'support.tasks' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.tasks', icon: SquareCheckBig },
+        componentLoader: () => import('./pages/support/tasks/index.js'),
+        children: [
+          {
+            name: 'tasks-view',
+            path: ':view',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/tasks/list.js'),
+            children: [
+              {
+                // …/:view/new: the create dialog, over the view.
+                name: 'tasks-view-new',
+                path: 'new',
+                authz: 'skip',
+                componentLoader: () => import('./pages/support/tasks/new.js'),
+              },
+              taskPageRoutes('tasks-view'),
+            ],
+          },
+        ],
+      },
+      {
+        // The approvals: /approvals goes to its first allowed view, /approvals/:view is a view as a tab (approvals
+        // design §3.2).
+        name: 'approvals',
+        path: '/approvals',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'support.approvals' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.approvals', icon: Stamp },
+        componentLoader: () => import('./pages/support/approvals/index.js'),
+        children: [
+          {
+            name: 'approvals-view',
+            path: ':view',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/approvals/list.js'),
+            children: [
+              {
+                // …/:view/new: the create dialog, over the view.
+                name: 'approvals-view-new',
+                path: 'new',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/approvals/new.js'),
+              },
+              approvalPageRoutes('approvals-view'),
+            ],
+          },
+        ],
+      },
+      {
+        name: 'companies',
+        path: '/companies',
+        auth: 'required',
+        // Opens the page; its endpoints check the `support.companies` business actions instead.
+        authz: {
+          resource: { type: 'page', id: 'support.companies' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.companies', icon: Building2 },
+        componentLoader: () => import('./pages/support/companies/index.js'),
+        children: [
+          {
+            // /companies/new: the create dialog, over the list.
+            name: 'company-new',
+            path: 'new',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/companies/new.js'),
+          },
+          {
+            // /companies/:companyId: the company's page, covering the list, with a tab per child.
+            name: 'company-detail',
+            path: ':companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/companies/detail/index.js'),
+            children: [
+              {
+                name: 'company-detail-contacts',
+                path: 'contacts',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/companies/detail/contacts.js'),
+                children: [
+                  {
+                    // …/contacts/new: the new-contact dialog, over the tab; opened from the header too.
+                    name: 'company-detail-contacts-new',
+                    path: 'new',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/support/contacts/new.js'),
+                  },
+                  {
+                    // …/contacts/:contactId: the contact's drawer, over the tab.
+                    name: 'company-detail-contacts-detail',
+                    path: ':contactId',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/support/contacts/detail.js'),
+                    children: [
+                      contactTicketRoutes('company-detail-contacts-detail'),
+                    ],
+                  },
+                ],
+              },
+              {
+                name: 'company-detail-services',
+                path: 'services',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/companies/detail/services.js'),
+                children: [
+                  {
+                    // …/services/new: the add-service dialog, over the tab; opened from the header too.
+                    name: 'company-detail-services-new',
+                    path: 'new',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/support/company-services/new.js'),
+                  },
+                  {
+                    // …/services/:companyServiceId/edit: the edit dialog a row's menu opens, over the tab.
+                    name: 'company-detail-services-edit',
+                    path: ':companyServiceId/edit',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/support/company-services/edit.js'),
+                  },
+                ],
+              },
+              {
+                // The company's tickets, the last tab (design §3.6).
+                name: 'company-detail-tickets',
+                path: 'tickets',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/companies/detail/tickets.js'),
+                children: [
+                  {
+                    name: 'company-detail-tickets-new',
+                    path: 'new',
+                    authz: 'skip',
+                    componentLoader: () =>
+                      import('./pages/support/tickets/new.js'),
+                  },
+                  ticketPageRoutes('company-detail-tickets'),
+                ],
+              },
+              {
+                // Tasks linked to the company's tickets, after 工单 (tasks design §3.9).
+                name: 'company-detail-tasks',
+                path: 'tasks',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/companies/detail/tasks.js'),
+                children: [taskPageRoutes('company-detail-tasks')],
+              },
+              {
+                // The company's own files, after 任务 (attachments design §3.8); staff who see the company.
+                name: 'company-detail-attachments',
+                path: 'attachments',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/companies/detail/attachments.js'),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'contacts',
+        path: '/contacts',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'support.contacts' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.contacts', icon: Contact },
+        componentLoader: () => import('./pages/support/contacts/index.js'),
+        children: [
+          {
+            name: 'contact-new',
+            path: 'new',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/contacts/new.js'),
+          },
+          {
+            name: 'contact-detail',
+            path: ':contactId',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/contacts/detail.js'),
+            children: [contactTicketRoutes('contact-detail')],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // The service catalog, appended to the template's System settings group: /settings/services. It checks the
+    // `support.services` settings item, `read` to open and `update` to change, as its endpoints do.
+    parent: 'settings',
+    name: 'serviceCatalog',
+    path: '/services',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.services' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.services', icon: ClipboardList },
+    componentLoader: () => import('./pages/support/service-catalog/index.js'),
+    children: [
+      {
+        // A covering form page; only who may change the catalog creates in it.
+        name: 'serviceCatalogNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.services' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/service-catalog/form-page.js'),
+      },
+      {
+        // Read-only without `update`, so it inherits the page's `read`.
+        name: 'serviceCatalogEdit',
+        path: ':serviceId',
+        componentLoader: () =>
+          import('./pages/support/service-catalog/form-page.js'),
+      },
+    ],
+  },
+  {
+    // The tag dictionary: /settings/tags. `read` opens it; the dialogs change it, so they need `update`.
+    parent: 'settings',
+    name: 'ticketTags',
+    path: '/tags',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.tags' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.tags', icon: Tags },
+    componentLoader: () => import('./pages/support/tags/index.js'),
+    children: [
+      {
+        name: 'ticketTagsNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.tags' },
+          action: 'update',
+        },
+        componentLoader: () => import('./pages/support/tags/dialog.js'),
+      },
+      {
+        name: 'ticketTagsEdit',
+        path: ':tagId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.tags' },
+          action: 'update',
+        },
+        componentLoader: () => import('./pages/support/tags/dialog.js'),
+      },
+    ],
+  },
+  {
+    // The sub-statuses of each ticket status: /settings/ticket-statuses.
+    parent: 'settings',
+    name: 'ticketStatuses',
+    path: '/ticket-statuses',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.ticketStatuses' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.ticketStatuses', icon: ListChecks },
+    componentLoader: () => import('./pages/support/ticket-statuses/index.js'),
+    children: [
+      {
+        name: 'ticketStatusesNew',
+        path: ':status/new',
+        authz: {
+          resource: { type: 'settings', id: 'support.ticketStatuses' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/ticket-statuses/dialog.js'),
+      },
+      {
+        name: 'ticketStatusesEdit',
+        path: ':substatusId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.ticketStatuses' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/ticket-statuses/dialog.js'),
+      },
+    ],
+  },
+  {
+    // What an approval can be for: /settings/approval-items (approvals design §3.9). `read` opens it; the dialogs
+    // change it, so they need `update`.
+    parent: 'settings',
+    name: 'approvalItems',
+    path: '/approval-items',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.approvalItems' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.approvalItems', icon: ListTree },
+    componentLoader: () => import('./pages/support/approval-items/index.js'),
+    children: [
+      {
+        name: 'approvalItemsNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.approvalItems' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/approval-items/dialog.js'),
+      },
+      {
+        name: 'approvalItemsEdit',
+        path: ':itemId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.approvalItems' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/approval-items/dialog.js'),
+      },
+    ],
+  },
+  {
+    // Who approves what, in matching order: /settings/approval-rules (approvals design §3.10).
+    parent: 'settings',
+    name: 'approvalRules',
+    path: '/approval-rules',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.approvalRules' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.approvalRules', icon: Route },
+    componentLoader: () => import('./pages/support/approval-rules/index.js'),
+    children: [
+      {
+        name: 'approvalRulesNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.approvalRules' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/approval-rules/dialog.js'),
+      },
+      {
+        name: 'approvalRulesEdit',
+        path: ':ruleId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.approvalRules' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/approval-rules/dialog.js'),
+      },
+    ],
+  },
+  {
+    // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5), right
+    // after 审批规则. `read` opens it; the editor pages and every change need `update`.
+    parent: 'settings',
+    name: 'assignmentRules',
+    path: '/assignment-rules',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.assignmentRules' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.assignmentRules', icon: Shuffle },
+    componentLoader: () => import('./pages/support/assignment-rules/index.js'),
+    children: [
+      {
+        name: 'assignmentRulesNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.assignmentRules' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'assignmentRules.newTitle' },
+        componentLoader: () =>
+          import('./pages/support/assignment-rules/editor.js'),
+      },
+      {
+        name: 'assignmentRulesEdit',
+        path: ':ruleId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.assignmentRules' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'assignmentRules.editBreadcrumb' },
+        componentLoader: () =>
+          import('./pages/support/assignment-rules/editor.js'),
+      },
+    ],
+  },
+  {
+    // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
+    parent: 'settings',
+    name: 'workflows',
+    path: '/workflows',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.workflows' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.workflows', icon: Workflow },
+    componentLoader: () => import('./pages/support/workflows/index.js'),
+    children: [
+      {
+        // 预置流程 (preset workflows design §3): the overview, the ticket workflow's page opened from it, and
+        // 编辑提醒设置 over it.
+        name: 'workflowPresets',
+        path: 'presets',
+        breadcrumb: { title: 'workflows.tabs.presets' },
+        componentLoader: () => import('./pages/support/workflows/presets.js'),
+        children: [
+          {
+            name: 'workflowReminderSettings',
+            path: 'reminders',
+            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
+            componentLoader: () =>
+              import('./pages/support/workflows/reminders-dialog.js'),
+          },
+          {
+            name: 'workflowPresetDefinition',
+            path: ':lifecycle',
+            breadcrumb: { title: 'workflows.definitions.detailTitle' },
+            componentLoader: () =>
+              import('./pages/support/workflows/definition.js'),
+          },
+        ],
+      },
+      {
+        name: 'workflowDefinitions',
+        path: 'definitions',
+        componentLoader: () =>
+          import('./pages/support/workflows/definitions.js'),
+        children: [
+          {
+            name: 'workflowDefinition',
+            path: ':lifecycle',
+            breadcrumb: { title: 'workflows.definitions.detailTitle' },
+            componentLoader: () =>
+              import('./pages/support/workflows/definition.js'),
+          },
+        ],
+      },
+      {
+        name: 'workflowExecutions',
+        path: 'executions',
+        componentLoader: () =>
+          import('./pages/support/workflows/executions.js'),
+        children: [
+          {
+            // One record's run: `tickets/:id` or `tasks/:id` (tasks design §3.10).
+            name: 'workflowExecution',
+            path: ':lifecycle/:recordId',
+            breadcrumb: { title: 'workflows.executions.detailTitle' },
+            componentLoader: () =>
+              import('./pages/support/workflows/execution.js'),
+          },
+          {
+            // The address before tasks had a workflow: redirects to `tickets/:id`.
+            name: 'workflowExecutionLegacy',
+            path: ':legacyTicketId',
+            componentLoader: () =>
+              import('./pages/support/workflows/execution-legacy.js'),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // Attachments' administration (attachments design §3.9): the upload policy with the storage status, and every
+    // file's metadata. The settings item `support.attachments` its endpoints check.
+    parent: 'settings',
+    name: 'attachmentSettings',
+    path: '/attachments',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.attachments' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.attachments', icon: Paperclip },
+    componentLoader: () =>
+      import('./pages/support/attachment-settings/index.js'),
+    // The page's own URL shows 上传规则; 文件 is its child tab.
+    children: [
+      {
+        name: 'attachmentFiles',
+        path: 'files',
+        breadcrumb: { title: 'attachmentSettings.tabs.files' },
+        componentLoader: () =>
+          import('./pages/support/attachment-settings/files.js'),
+      },
+    ],
+  },
+  {
+    // The scheduled tasks (inbox design §9), such as the support reminders, on the scheduler plugin's API. The page
+    // checks the grant every scheduler route checks: the page `scheduler.schedules` / `access`. (The plugin also
+    // registers a settings item of the same id, which grants nothing its API checks; see `.agents/rules/components.md`.)
+    parent: 'settings',
+    name: 'scheduledTasks',
+    path: '/scheduled-tasks',
+    auth: 'required',
+    authz: {
+      resource: { type: 'page', id: 'scheduler.schedules' },
+      action: 'access',
+    },
+    navigation: { title: 'navigation.scheduledTasks', icon: Timer },
+    componentLoader: () => import('./pages/settings/scheduled-tasks/index.js'),
+    children: [
+      {
+        name: 'scheduledTask',
+        path: ':scheduleId',
+        breadcrumb: { title: 'scheduledTasks.detailTitle' },
+        componentLoader: () =>
+          import('./pages/settings/scheduled-tasks/detail.js'),
+      },
+    ],
+  },
+  {
+    // Notification delivery records (inbox design §10): the UI Library's notification logs block, behind the grant
+    // `/api/notifications/logs` checks, the page `notification.logs` / `access`.
+    parent: 'settings',
+    name: 'notificationLogs',
+    path: '/notification-logs',
+    auth: 'required',
+    authz: {
+      resource: { type: 'page', id: 'notification.logs' },
+      action: 'access',
+    },
+    navigation: { title: 'navigation.notificationLogs', icon: FileClock },
+    componentLoader: () => import('./pages/settings/notification-logs.js'),
+  },
+]);
+
+// The template's prepared Users and Permission management settings, registered once now that the application has
+// business capabilities to administer (AGENTS.md "System settings are part of feature delivery").
+const routes: readonly AppClientRouteContribution[] = [
+  appRoutes,
+  systemSettingsRoutes,
+];
+
+export default routes;

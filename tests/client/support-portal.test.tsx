@@ -1,0 +1,841 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
+import { Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  PortalContext,
+  type PortalContextValue,
+  type PortalMe,
+} from '../../client/layouts/portal-me.js';
+import enUS from '../../client/locales/en-US.js';
+import PortalIndexPage from '../../client/pages/portal/index.js';
+import PortalTicketPage from '../../client/pages/portal/tickets/detail.js';
+import PortalTicketListPage from '../../client/pages/portal/tickets/list.js';
+import PortalNewTicketPage from '../../client/pages/portal/tickets/new.js';
+import {
+  PortalIdentityProvider,
+  StaffOnly,
+} from '../../client/routing/portal-identity.js';
+import {
+  PortalIdentityContext,
+  type PortalIdentityState,
+} from '../../client/routing/portal-identity-context.js';
+import { apiError, renderSupport } from '../helpers/support-client.js';
+
+// The customer portal against its contract (server/routes/support/portal.ts): the shell guard, the list, the create
+// dialog and the ticket conversation, with `/portal/me` supplied as the portal layout supplies it.
+
+const me: PortalMe = {
+  contact: { id: 'p-1', name: 'Li Lei', email: 'lilei@acme.test' },
+  company: { id: 'c-1', name: 'Acme Robotics', shareTickets: true },
+};
+const row = {
+  id: 't-1',
+  number: 1024,
+  title: 'Export fails',
+  customerStatus: 'waitingForYou',
+  contact: { name: 'Li Lei' },
+  fromMe: true,
+  createdAt: '2026-10-29T08:00:00.000Z',
+  lastActivityAt: '2026-10-29T09:00:00.000Z',
+  lastSupportReplyAt: '2026-10-29T09:00:00.000Z',
+};
+const ticket = {
+  id: 't-1',
+  number: 1024,
+  title: 'Export fails',
+  description: 'The export says **permission denied**.',
+  customerStatus: 'waitingForYou',
+  contact: { name: 'Li Lei' },
+  fromMe: true,
+  createdAt: '2026-10-29T08:00:00.000Z',
+  lastActivityAt: '2026-10-29T09:00:00.000Z',
+  canReply: true,
+  canResolve: true,
+};
+const messages = {
+  data: [
+    {
+      id: 'm-1',
+      at: '2026-10-29T09:00:00.000Z',
+      kind: 'support',
+      fromMe: false,
+      author: { name: 'Agent One' },
+      content: 'Please send a screenshot.',
+    },
+  ],
+  meta: { hasMore: false, cursor: null },
+};
+
+let listAnswer: (call: ApiCall) => unknown;
+let messagesAnswer: () => unknown;
+let ticketAnswer: () => unknown;
+let postMessage: (call: ApiCall) => unknown;
+let resolveAnswer: () => unknown;
+let createAnswer: (call: ApiCall) => unknown;
+const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'GET' && call.path === 'portal/tickets')
+    return listAnswer(call);
+  if (call.method === 'POST' && call.path === 'portal/tickets')
+    return createAnswer(call);
+  if (call.method === 'GET' && call.path === 'portal/tickets/t-1')
+    return ticketAnswer();
+  if (call.method === 'GET' && call.path === 'portal/tickets/t-1/messages')
+    return messagesAnswer();
+  if (call.method === 'POST' && call.path === 'portal/tickets/t-1/messages')
+    return postMessage(call);
+  if (call.method === 'POST' && call.path === 'portal/tickets/t-1/resolve')
+    return resolveAnswer();
+  return apiError(404, 'NOT_HANDLED');
+});
+
+function page(rows: unknown[], total = rows.length) {
+  return { data: rows, meta: { page: 1, pageSize: 20, total } };
+}
+
+const accessEnded = vi.fn();
+function Portal({
+  children,
+  value = me,
+}: {
+  readonly children: ReactNode;
+  readonly value?: PortalMe;
+}): ReactElement {
+  const context: PortalContextValue = {
+    me: value,
+    meError: undefined,
+    reloadMe: () => undefined,
+    accessEnded,
+  };
+  return (
+    <PortalContext.Provider value={context}>{children}</PortalContext.Provider>
+  );
+}
+
+function Pages({ value }: { readonly value?: PortalMe }): ReactElement {
+  return (
+    <Portal value={value}>
+      <Routes>
+        <Route path='/portal' element={<PortalIndexPage />}>
+          <Route path='tickets' element={<PortalIndexPage />}>
+            <Route path=':scope' element={<PortalTicketListPage />}>
+              <Route path='new' element={<PortalNewTicketPage />} />
+              <Route path=':ticketId' element={<PortalTicketPage />}>
+                <Route path='new' element={<PortalNewTicketPage />} />
+              </Route>
+            </Route>
+          </Route>
+        </Route>
+      </Routes>
+    </Portal>
+  );
+}
+
+/** The `Idempotency-Key` of every write, in order, by path. */
+let keys: { readonly path: string; readonly key: string | null }[] = [];
+function render(route: string, value?: PortalMe) {
+  return renderSupport(<Pages value={value} />, {
+    route,
+    grants: {},
+    api,
+    onRequest: ({ url, method, headers }) => {
+      if (method !== 'GET')
+        keys.push({
+          path: url.replace(/^.*\/api\//u, ''),
+          key: headers.get('Idempotency-Key'),
+        });
+    },
+  });
+}
+
+beforeEach(() => {
+  api.mockClear();
+  accessEnded.mockClear();
+  keys = [];
+  listAnswer = () => page([row]);
+  messagesAnswer = () => messages;
+  ticketAnswer = () => ({ data: ticket });
+  postMessage = () => apiError(500);
+  resolveAnswer = () => apiError(500);
+  createAnswer = () => apiError(500);
+});
+
+describe('portal shell', () => {
+  function Guarded({ identity }: { readonly identity: PortalIdentityState }) {
+    return (
+      <PortalIdentityContext.Provider value={identity}>
+        <Routes>
+          <Route element={<StaffOnly />}>
+            <Route path='/' element={<p>Staff home</p>} />
+          </Route>
+          <Route path='/portal/tickets/mine' element={<p>Portal home</p>} />
+        </Routes>
+      </PortalIdentityContext.Provider>
+    );
+  }
+
+  it('sends a customer away from staff routes, and lets staff through', async () => {
+    await renderSupport(<Guarded identity={{ status: 'portal' }} />, {
+      route: '/',
+      grants: {},
+      api,
+    });
+    expect(await screen.findByText('Portal home')).toBeInTheDocument();
+    expect(screen.queryByText('Staff home')).not.toBeInTheDocument();
+  });
+
+  it('says the identity check failed, with retry and sign out, then retries', async () => {
+    let session: () => unknown = () => apiError(500);
+    const identityApi = vi.fn((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'portal/session'
+        ? session()
+        : api(call),
+    );
+    await renderSupport(
+      <PortalIdentityProvider>
+        <Routes>
+          <Route element={<StaffOnly />}>
+            <Route path='/' element={<p>Staff home</p>} />
+          </Route>
+          <Route path='/portal/tickets/mine' element={<p>Portal home</p>} />
+        </Routes>
+      </PortalIdentityProvider>,
+      { route: '/', grants: {}, api: identityApi },
+    );
+    expect(
+      await screen.findByRole('heading', { name: enUS['auth.identityFailed'] }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS['auth.identityFailedDescription']),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign out/iu })).toBeEnabled();
+    expect(screen.queryByText('Staff home')).not.toBeInTheDocument();
+
+    session = () => ({ data: { portal: true } });
+    await userEvent.click(screen.getByRole('button', { name: /retry/iu }));
+    expect(await screen.findByText('Portal home')).toBeInTheDocument();
+  });
+
+  it('shows staff their own pages', async () => {
+    await renderSupport(<Guarded identity={{ status: 'staff' }} />, {
+      route: '/',
+      grants: {},
+      api,
+    });
+    expect(await screen.findByText('Staff home')).toBeInTheDocument();
+  });
+});
+
+describe('portal list', () => {
+  it('opens on 我的, lists rows as links with their status, and offers 公司的 when shared', async () => {
+    await render('/portal');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine',
+      ),
+    );
+    const link = await screen.findByRole('link', { name: /Export fails/u });
+    expect(link).toHaveAttribute('href', '/portal/tickets/mine/t-1');
+    expect(
+      within(link).getByText(enUS.portal.status.waitingForYou),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({
+          scope: 'mine',
+          sort: 'lastActivityAt',
+          order: 'desc',
+        }),
+      }),
+    );
+  });
+
+  it('sends 公司的 back to 我的 when the company does not share tickets', async () => {
+    await render('/portal/tickets/company', {
+      ...me,
+      company: { ...me.company, shareTickets: false },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine',
+      ),
+    );
+    expect(
+      screen.queryByRole('navigation', { name: enUS.portal.list.tabs.label }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('puts 新建工单 only in the empty state while the customer has no ticket at all', async () => {
+    listAnswer = () => page([]);
+    await render('/portal/tickets/mine');
+
+    expect(
+      await screen.findByText(enUS.portal.list.empty.title),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.portal.list.new }),
+    ).toHaveLength(1);
+  });
+
+  it('says nothing is open, keeping the header action, while done tickets exist', async () => {
+    listAnswer = (call) =>
+      call.query?.status === 'all' ? page([row]) : page([]);
+    await render('/portal/tickets/mine');
+
+    expect(
+      await screen.findByText(enUS.portal.list.openEmpty.title),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.portal.list.new }),
+    ).toHaveLength(1);
+  });
+
+  it('shows the access-ended page when the portal refuses the person', async () => {
+    listAnswer = () => apiError(403, 'PORTAL_ACCESS_DENIED');
+    await render('/portal/tickets/mine');
+
+    await waitFor(() => expect(accessEnded).toHaveBeenCalled());
+  });
+});
+
+describe('new portal ticket', () => {
+  it('validates on submit, then opens the new ticket over the list', async () => {
+    createAnswer = (call) => ({
+      data: { ...ticket, title: (call.json as { title: string }).title },
+    });
+    await render('/portal/tickets/mine/new');
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.portal.new.titleRequired),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.portal.new.descriptionRequired),
+    ).toBeInTheDocument();
+    const title = within(dialog).getByLabelText(/Title/u);
+    expect(title).toHaveFocus();
+    await userEvent.type(title, 'Export fails');
+    expect(
+      within(dialog).queryByText(enUS.portal.new.titleRequired),
+    ).not.toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It says permission denied.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine/t-1',
+      ),
+    );
+  });
+});
+
+describe('new portal ticket, refused fields', () => {
+  it('says the ticket was not created when the server refuses a field the form finds valid', async () => {
+    createAnswer = () =>
+      apiError(400, 'INVALID_INPUT', {
+        fieldViolations: [{ field: 'json.title', description: 'blank' }],
+      });
+    await render('/portal/tickets/mine/new');
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It fails.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    // Not "enter a title" under a filled title: the plain failure, the input kept.
+    expect(
+      await within(dialog).findByText(enUS.portal.new.failed),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(enUS.portal.new.titleRequired),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Title/u)).toHaveValue('Export');
+  });
+});
+
+describe('portal ticket page', () => {
+  it('shows the description first, support by name, and posts a reply that keeps focus', async () => {
+    postMessage = (call) => ({
+      data: {
+        message: {
+          id: 'm-2',
+          at: '2026-10-29T10:00:00.000Z',
+          kind: 'customer',
+          fromMe: true,
+          author: { name: 'Li Lei' },
+          content: (call.json as { content: string }).content,
+        },
+        ticket: { ...ticket, customerStatus: 'inProgress' },
+      },
+    });
+    await render('/portal/tickets/mine/t-1');
+
+    expect(
+      await screen.findByRole('heading', { name: ticket.title }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        enUS.portal.ticket.support.replace('{{name}}', 'Agent One'),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.portal.ticket.you)).toBeInTheDocument();
+
+    const box = screen.getByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    await userEvent.type(box, 'Here it is.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(await screen.findByText('Here it is.')).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(box).toHaveFocus();
+    expect(
+      screen.getAllByText(enUS.portal.status.inProgress).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the text and says why when the ticket closed meanwhile', async () => {
+    postMessage = () => apiError(409, 'STATE_CHANGED');
+    await render('/portal/tickets/mine/t-1');
+
+    const box = await screen.findByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    await userEvent.type(box, 'One more thing');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(
+      await screen.findByText(enUS.portal.composer.closedMeanwhile),
+    ).toBeInTheDocument();
+    expect(box).toHaveValue('One more thing');
+  });
+
+  it('asks before marking it resolved, and says so after', async () => {
+    resolveAnswer = () => ({
+      data: {
+        ...ticket,
+        customerStatus: 'resolved',
+        canResolve: false,
+      },
+    });
+    const view = await render('/portal/tickets/mine/t-1');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.portal.resolve.action }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(
+      enUS.portal.resolve.title.replace('{{title}}', ticket.title),
+    );
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: enUS.portal.resolve.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(view.toasts()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            title: enUS.portal.resolve.done.replace('{{title}}', ticket.title),
+          }),
+        ]),
+      ),
+    );
+    expect(
+      await screen.findByText(enUS.portal.ticket.resolvedNote),
+    ).toBeInTheDocument();
+  });
+
+  it('says a missing ticket is gone, without a retry', async () => {
+    ticketAnswer = () => apiError(404, 'TICKET_NOT_FOUND');
+    await render('/portal/tickets/mine/t-1');
+
+    expect(
+      await screen.findByText(enUS.portal.ticket.notFound),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.portal.retry }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('failures on a ticket already on screen', () => {
+  it('says a failed refresh, keeping the ticket shown', async () => {
+    await render('/portal/tickets/mine/t-1');
+    expect(
+      await screen.findByRole('heading', { name: ticket.title }),
+    ).toBeInTheDocument();
+    ticketAnswer = () => apiError(503);
+    // The ticket page's, over the list's.
+    await userEvent.click(
+      screen.getAllByRole('button', { name: enUS.actions.refresh }).at(-1)!,
+    );
+    expect(await screen.findByText(enUS.portal.loadFailed)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: ticket.title }),
+    ).toBeInTheDocument();
+    ticketAnswer = () => ({ data: ticket });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.retry }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText(enUS.portal.loadFailed),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps a reply refused because the ticket really closed, with its text and the focus', async () => {
+    postMessage = () => {
+      ticketAnswer = () => ({
+        data: {
+          ...ticket,
+          customerStatus: 'closed',
+          canReply: false,
+          canResolve: false,
+        },
+      });
+      return apiError(409, 'STATE_CHANGED');
+    };
+    await render('/portal/tickets/mine/t-1');
+    const box = await screen.findByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'One more detail.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(
+      await screen.findByText(enUS.portal.ticket.closedNote),
+    ).toBeInTheDocument();
+    const alert = screen
+      .getByText(enUS.portal.composer.closedMeanwhile)
+      .closest('[role="alert"]') as HTMLElement;
+    expect(within(alert).getByText('One more detail.')).toBeInTheDocument();
+    expect(
+      within(alert).getByRole('button', {
+        name: enUS.portal.composer.copyUnsent,
+      }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(
+      screen.queryByRole('textbox', { name: enUS.portal.composer.label }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('whose message it is', () => {
+  it('reads the description by the ticket fromMe flag: a colleague of the same name is not 你', async () => {
+    ticketAnswer = () => ({ data: { ...ticket, fromMe: false } });
+    await render('/portal/tickets/company/t-1');
+    const description = (await screen.findByText(/permission denied/u)).closest(
+      'article',
+    );
+    expect(within(description!).getByText('Li Lei')).toBeInTheDocument();
+    expect(
+      within(description!).queryByText(enUS.portal.ticket.you),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads 你 by the server fromMe flag, not by the name', async () => {
+    messagesAnswer = () => ({
+      ...messages,
+      data: [
+        {
+          id: 'm-5',
+          at: '2026-10-29T09:30:00.000Z',
+          kind: 'customer',
+          fromMe: false,
+          author: { name: 'Li Lei' },
+          content: 'A colleague of the same name.',
+        },
+        {
+          id: 'm-6',
+          at: '2026-10-29T09:40:00.000Z',
+          kind: 'customer',
+          fromMe: true,
+          author: { name: 'Li Lei' },
+          content: 'Mine.',
+        },
+      ],
+    });
+    await render('/portal/tickets/mine/t-1');
+    const colleague = (
+      await screen.findByText('A colleague of the same name.')
+    ).closest('article');
+    const mine = screen.getByText('Mine.').closest('article');
+    expect(within(colleague!).getByText('Li Lei')).toBeInTheDocument();
+    expect(within(mine!).getByText(enUS.portal.ticket.you)).toBeInTheDocument();
+  });
+});
+
+describe('an unknown result (5xx) on a portal write', () => {
+  const sent = (content: string) => ({
+    data: {
+      message: {
+        id: `m-${content.length}`,
+        at: new Date().toISOString(),
+        kind: 'customer',
+        fromMe: true,
+        author: { name: 'Li Lei' },
+        content,
+      },
+      ticket,
+    },
+  });
+  const replyKeys = () =>
+    keys.filter((item) => item.path === 'portal/tickets/t-1/messages');
+
+  /** What the server holds after the failed attempt and later sends, as the conversation answers it. */
+  let thread: ReturnType<typeof sent>['data']['message'][] = [];
+  async function failOnce(text: string) {
+    let calls = 0;
+    thread = [];
+    messagesAnswer = () => ({
+      ...messages,
+      data: [...messages.data, ...thread],
+    });
+    postMessage = (call) => {
+      calls += 1;
+      if (calls === 1) return apiError(500);
+      const answer = sent((call.json as { content: string }).content);
+      thread.push(answer.data.message);
+      return answer;
+    };
+    await render('/portal/tickets/mine/t-1');
+    const box = await screen.findByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    // A draft an earlier test left for this ticket is kept while the app runs.
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(
+      await screen.findByText(enUS.support.unknownOutcome.message),
+    ).toBeInTheDocument();
+    expect(box).toHaveValue(text);
+    // The explanation replaces the plain failure.
+    expect(
+      screen.queryByText(enUS.portal.composer.failed),
+    ).not.toBeInTheDocument();
+    return box;
+  }
+
+  it('sends the same reply again with the same key, and it goes through', async () => {
+    const box = await failOnce('Here it is.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.unknownOutcome.resend }),
+    );
+    expect(await screen.findByText('Here it is.')).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(replyKeys()).toHaveLength(2);
+    expect(replyKeys()[1]?.key).toBe(replyKeys()[0]?.key);
+    expect(
+      screen.queryByText(enUS.support.unknownOutcome.message),
+    ).not.toBeInTheDocument();
+  });
+
+  it('checks the conversation, finds the reply, and releases the composer', async () => {
+    const box = await failOnce('Here it is.');
+    // The failed attempt did reach the server.
+    thread.push(sent('Here it is.').data.message);
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.unknownOutcome.check }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText(enUS.support.unknownOutcome.message),
+      ).not.toBeInTheDocument(),
+    );
+    expect(box).toHaveValue('');
+
+    await userEvent.type(box, 'One more thing.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(await screen.findByText('One more thing.')).toBeInTheDocument();
+    expect(replyKeys()).toHaveLength(2);
+    expect(replyKeys()[1]?.key).not.toBe(replyKeys()[0]?.key);
+  });
+
+  it('explains a changed reply instead of failing, and lets it go once the first is discarded', async () => {
+    const box = await failOnce('Here it is.');
+    await userEvent.type(box, ' Also the log.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(
+      await screen.findByText(
+        new RegExp(enUS.support.unknownOutcome.blocked, 'u'),
+      ),
+    ).toBeInTheDocument();
+    // Refused before any request: the first attempt still holds the key.
+    expect(replyKeys()).toHaveLength(1);
+    expect(box).toHaveValue('Here it is. Also the log.');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.unknownOutcome.check }),
+    );
+    expect(
+      await screen.findByText(enUS.support.unknownOutcome.notFound),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.unknownOutcome.discard }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(
+      await screen.findByText('Here it is. Also the log.'),
+    ).toBeInTheDocument();
+    expect(replyKeys()).toHaveLength(2);
+    expect(replyKeys()[1]?.key).not.toBe(replyKeys()[0]?.key);
+  });
+
+  it('after a reload, without the original, asks the person and lets them go on', async () => {
+    // What a reload leaves: the controller's key and digest, not the reply.
+    window.sessionStorage.setItem(
+      'nocobase:submission:agent-1:portal:message:t-1',
+      JSON.stringify({
+        key: `${Date.now()}.00000000-0000-4000-8000-000000000000`,
+        digest: 'x',
+      }),
+    );
+    postMessage = (call) => sent((call.json as { content: string }).content);
+    await render('/portal/tickets/mine/t-1');
+    expect(
+      await screen.findByText(enUS.support.unknownOutcome.message),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: enUS.support.unknownOutcome.resend,
+      }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.unknownOutcome.check }),
+    );
+    expect(
+      await screen.findByText(enUS.support.unknownOutcome.manual),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: enUS.support.unknownOutcome.alreadyThere,
+      }),
+    );
+    const box = screen.getByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'A new reply.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    expect(await screen.findByText('A new reply.')).toBeInTheDocument();
+  });
+
+  it('creates a ticket by sending the same request again, or finds it by checking', async () => {
+    let calls = 0;
+    createAnswer = (call) => {
+      calls += 1;
+      return calls === 1
+        ? apiError(502)
+        : {
+            data: { ...ticket, title: (call.json as { title: string }).title },
+          };
+    };
+    await render('/portal/tickets/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It fails.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.support.unknownOutcome.message),
+    ).toBeInTheDocument();
+
+    // Found by checking: the list has it, made since the attempt.
+    listAnswer = () =>
+      page([
+        {
+          ...row,
+          id: 't-7',
+          title: 'Export',
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: enUS.support.unknownOutcome.check,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine/t-7',
+      ),
+    );
+    expect(keys.filter((item) => item.path === 'portal/tickets')).toHaveLength(
+      1,
+    );
+  });
+
+  it('creates a ticket by sending the same request again with the same key', async () => {
+    let calls = 0;
+    createAnswer = () => {
+      calls += 1;
+      return calls === 1 ? apiError(500) : { data: ticket };
+    };
+    await render('/portal/tickets/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It fails.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('button', {
+        name: enUS.support.unknownOutcome.resend,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine/t-1',
+      ),
+    );
+    const creates = keys.filter((item) => item.path === 'portal/tickets');
+    expect(creates).toHaveLength(2);
+    expect(creates[1]?.key).toBe(creates[0]?.key);
+  });
+});

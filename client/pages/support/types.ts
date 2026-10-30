@@ -1,0 +1,172 @@
+import type {
+  CompanyStatus,
+  CompanyType,
+  EmployeeRange,
+  Gender,
+  Industry,
+  ServiceTermStatus,
+  SlaTargets,
+} from './values.js';
+
+// The shapes the customers endpoints answer (server/routes/support/schemas.ts). Ids are strings; datetimes are
+// RFC 3339 strings and calendar dates `YYYY-MM-DD`. Every record carries the `version` a PATCH sends back.
+
+export interface Named {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface ListMeta {
+  readonly page: number;
+  readonly pageSize: number;
+  /** The number of matching records on all pages. */
+  readonly total: number;
+}
+
+export interface ListBody<T> {
+  readonly data: T[];
+  readonly meta: ListMeta;
+}
+
+export interface RecordAbilities {
+  readonly edit: boolean;
+  readonly delete: boolean;
+}
+
+export interface CompanySummary {
+  readonly id: string;
+  readonly name: string;
+  readonly type: CompanyType | null;
+  readonly industry: Industry | null;
+  readonly country: string | null;
+  readonly state: string | null;
+  readonly city: string | null;
+  readonly ownerId: string;
+  readonly owner: Named | null;
+  readonly status: CompanyStatus;
+  readonly updatedAt: string;
+}
+
+export interface Company extends CompanySummary {
+  readonly address: string | null;
+  readonly website: string | null;
+  readonly employees: EmployeeRange | null;
+  readonly description: string | null;
+  readonly shareTickets: boolean;
+  readonly createdAt: string;
+  readonly version: number;
+}
+
+export interface CompanyDetail extends Company {
+  /** Null when the viewer may not view contacts. */
+  readonly contactCount: number | null;
+  /** Null when the viewer may not view the company's services. */
+  readonly serviceCount: number | null;
+  /** Null when the viewer may not view tickets. */
+  readonly ticketCount?: number | null;
+  /** Tasks linked to the company's tickets; null without tasks `view`. */
+  readonly taskCount?: number | null;
+  readonly can: RecordAbilities;
+}
+
+export interface ContactSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly companyId: string;
+  readonly company: Named | null;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly jobTitle: string | null;
+  readonly employed: boolean;
+  readonly primary: boolean;
+  readonly updatedAt: string;
+}
+
+export interface Contact extends ContactSummary {
+  readonly gender: Gender;
+  readonly ownerId: string;
+  readonly owner: Named | null;
+  readonly portalAccess: boolean;
+  /** The contact's customer portal account (portal design §3.7). */
+  readonly portal?: {
+    readonly enabled: boolean;
+    readonly userId: string | null;
+    readonly lastSignInAt: string | null;
+    /** Only in the response that turned access on: shown once, never kept. */
+    readonly initialPassword?: string;
+  };
+  readonly createdAt: string;
+  readonly version: number;
+}
+
+export interface ContactDetail extends Contact {
+  readonly can: RecordAbilities;
+}
+
+export interface CompanyService {
+  readonly id: string;
+  readonly companyId: string;
+  readonly serviceId: string;
+  readonly service: Named | null;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly status: ServiceTermStatus;
+  readonly updatedAt: string;
+  readonly version: number;
+}
+
+export interface Service {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sort: number;
+  readonly enabled: boolean;
+  readonly isDefault: boolean;
+  readonly hoursMode: 'always' | 'custom';
+  /** ISO weekdays, 1 Monday to 7 Sunday; null for 7×24. */
+  readonly workDays: number[] | null;
+  readonly dayStart: string | null;
+  readonly dayEnd: string | null;
+  readonly timezone: string | null;
+  readonly warnPercent: number;
+  readonly targets: SlaTargets;
+  /** How many companies use the service. */
+  readonly companyCount: number;
+  readonly updatedAt: string;
+  readonly version: number;
+}
+
+/** What a list passes to the overlays it opens: the create dialog and the record's drawer or page. */
+export interface ListOutletContext {
+  /** Refreshes the list in the background. */
+  readonly reload: () => void;
+  /** Called after the record was deleted from its drawer or page: refreshes, then moves focus to the search box. */
+  readonly afterDelete: () => void;
+}
+
+/** What the contact drawer reads from the view behind it, besides the list's functions. */
+export interface ContactsOutletContext extends ListOutletContext {
+  /** Set by a company's Contacts tab: a new contact belongs to that company, shown and not chosen (design I-2). */
+  readonly fixedCompany?: Named;
+}
+
+/** What the company page passes to its tabs, and each tab to the overlays it opens. */
+export interface CompanyPageOutletContext {
+  readonly company: CompanyDetail;
+  /** Refreshes the company, for its tab counts, and the list behind it. */
+  readonly reloadCompany: () => void;
+  /** A tab says whether its list has loaded with rows; the page header shows the tab's primary action only then. */
+  readonly reportRows: (
+    tab: 'contacts' | 'services' | 'tickets' | 'tasks',
+    hasRows: boolean | undefined,
+  ) => void;
+  /** Moves focus to the company's name, where it goes after a tab's row is deleted (the tabs have no search box). */
+  readonly focusTitle: () => void;
+  /** The 附件 tab says how many files it holds, for the tab's count (attachments design §3.8). */
+  readonly reportFiles: (count: number) => void;
+}
+
+/** What the add and edit dialogs of a company's services read from the tab behind them. */
+export interface CompanyServicesOutletContext extends CompanyPageOutletContext {
+  readonly reloadServices: () => void;
+}

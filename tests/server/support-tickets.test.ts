@@ -1,0 +1,815 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import {
+  apiDocsToken,
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+} from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import { ticketsResource } from '../../server/support/resources.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+const operationKey = () => `${Date.now()}.${randomUUID()}`;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = operationKey(),
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+/** A request without an operation key or a valid body: permission is still judged first. */
+async function bare(session: Session, method: string, path: string) {
+  const response = await session.fetch(path, {
+    method,
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: '{}',
+  });
+  return response.status;
+}
+
+async function person(
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+const fire = (
+  session: Session,
+  ticketId: string,
+  transition: string,
+  input: Body = {},
+  expectVersion?: number,
+) =>
+  send(session, 'POST', `/lifecycles/tickets/${ticketId}/fire`, {
+    transition,
+    input,
+    requestId: randomUUID(),
+    ...(expectVersion === undefined ? {} : { expectVersion }),
+  });
+
+let worlds = 0;
+
+/** People and a customer of their own: one application serves the whole file. */
+async function world(testApp: Parameters<typeof signIn>[0]) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  const other = await person(testApp, admin, `other${n}`, ['support-agent']);
+  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
+  const nobody = await person(testApp, admin, `nobody${n}`, []);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: '远山科技',
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: '李雷',
+      companyId: company.id,
+    })
+  ).body.data;
+  return { admin, agent, other, lead, nobody, company, contact };
+}
+
+test('declares every route and asks for a session', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  const document = await testApp.application.container
+    .resolve(apiDocsToken)
+    .getDocument();
+  expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+  for (const path of [
+    '/tickets',
+    '/tickets/x',
+    '/tickets/x/entries',
+    '/ticketOptions',
+    '/ticketOptions/companies',
+    '/tags',
+    '/ticketSubstatuses',
+    '/workflows',
+    '/lifecycles/tickets/lifecycle',
+    '/lifecycles/tickets/x',
+  ])
+    expect({ path, status: (await request(path)).status }).toEqual({
+      path,
+      status: 401,
+    });
+});
+
+test('creating a ticket checks its customer, owner and operation key', async ({
+  testApp,
+}) => {
+  const { agent, lead, nobody, company, contact } = await world(testApp);
+  const input = {
+    title: '无法登录',
+    description: '客户说登录页一直转圈。',
+    companyId: company.id,
+    contactId: contact.id,
+    ownerId: agent.user.id,
+  };
+  expect((await send(nobody, 'GET', '/tickets')).status).toBe(403);
+  expect((await send(nobody, 'POST', '/tickets', input)).status).toBe(403);
+  expect(await bare(nobody, 'POST', '/tickets')).toBe(403);
+
+  const key = operationKey();
+  const created = await send(agent, 'POST', '/tickets', input, key);
+  expect(created.status).toBe(201);
+  expect(created.body.data).toMatchObject({
+    number: 1001,
+    status: 'pending',
+    substatus: { key: 'new' },
+    priority: 'normal',
+    source: 'manual',
+    ownerId: agent.user.id,
+    service: { id: 'service-standard', isDefault: true },
+    serviceNeedsChoice: false,
+    version: 1,
+    can: { handle: true, assign: false },
+    sla: { status: 'ok' },
+  });
+  expect(created.body.data.available.map((t: Body) => t.name).sort()).toEqual([
+    'changePendingSubstatus',
+    'complete',
+    'pause',
+  ]);
+  // The same key answers the same ticket; another key makes another.
+  const replay = await send(agent, 'POST', '/tickets', input, key);
+  expect(replay.body.data.id).toBe(created.body.data.id);
+  expect(
+    (await send(agent, 'POST', '/tickets', { ...input, title: '换了' }, key))
+      .body.error.reason,
+  ).toBe('OPERATION_CONFLICT');
+  expect((await send(agent, 'POST', '/tickets', input)).body.data.number).toBe(
+    1002,
+  );
+
+  expect(
+    (
+      await send(agent, 'POST', '/tickets', {
+        ...input,
+        ownerId: lead.user.id,
+      })
+    ).body.error.reason,
+  ).toBe('OWNER_INVALID');
+  const other = (
+    await send(lead, 'POST', '/companies', {
+      name: '北辰制造',
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  expect(
+    (
+      await send(agent, 'POST', '/tickets', {
+        ...input,
+        companyId: other.id,
+      })
+    ).body.error.reason,
+  ).toBe('CONTACT_INVALID');
+  await send(lead, 'PATCH', `/companies/${other.id}`, {
+    version: other.version,
+    status: 'inactive',
+  });
+  expect(
+    (
+      await send(agent, 'POST', '/tickets', {
+        ...input,
+        companyId: other.id,
+      })
+    ).body.error.reason,
+  ).toBe('COMPANY_INACTIVE');
+  expect(
+    (await send(lead, 'POST', '/tickets', { ...input, ownerId: agent.user.id }))
+      .status,
+  ).toBe(201);
+
+  // The timeline starts with the creation.
+  const entries = await send(
+    agent,
+    'GET',
+    `/tickets/${created.body.data.id}/entries`,
+  );
+  expect(entries.body.data).toMatchObject([
+    { type: 'activity', action: 'created', actorId: agent.user.id },
+  ]);
+  expect(entries.body.meta.refs.users[agent.user.id]).toEqual({
+    name: agent.user.name,
+  });
+
+  // A company or contact with tickets cannot be deleted.
+  expect(
+    (await send(lead, 'DELETE', `/contacts/${contact.id}`)).body.error.reason,
+  ).toBe('CONTACT_IN_USE');
+  const detail = await send(lead, 'GET', `/companies/${company.id}`);
+  expect(detail.body.data.ticketCount).toBe(3);
+});
+
+test('agents handle their own tickets and those they take part in; supervisors handle all', async ({
+  testApp,
+}) => {
+  const { agent, other, lead, company, contact } = await world(testApp);
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: '打印机卡纸',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const id = ticket.id as string;
+
+  // Another agent sees it but may not work on it.
+  const seen = await send(other, 'GET', `/tickets/${id}`);
+  expect(seen.body.data.can).toEqual({ handle: false, assign: false });
+  expect(
+    seen.body.data.available.every(
+      (t: Body) =>
+        !t.allowed &&
+        t.blockers.some((b: Body) => b.code === 'TICKET_HANDLE_DENIED'),
+    ),
+  ).toBe(true);
+  expect(
+    (
+      await send(other, 'POST', `/tickets/${id}/entries`, {
+        type: 'note',
+        content: '我来看看',
+      })
+    ).status,
+  ).toBe(403);
+  expect((await fire(other, id, 'pause')).status).toBe(403);
+  // Refused for permission before the missing key or the empty body is looked at.
+  expect(await bare(other, 'POST', `/tickets/${id}/entries`)).toBe(403);
+  expect(await bare(other, 'POST', `/lifecycles/tickets/${id}/fire`)).toBe(403);
+  expect(
+    (
+      await send(other, 'PATCH', `/tickets/${id}`, {
+        version: ticket.version,
+        priority: 'high',
+      })
+    ).body.error.reason,
+  ).toBe('TICKET_HANDLE_DENIED');
+  // Changing the owner needs `assign`, which agents do not hold.
+  expect(
+    (
+      await send(agent, 'PATCH', `/tickets/${id}`, {
+        version: ticket.version,
+        ownerId: other.user.id,
+      })
+    ).body.error.reason,
+  ).toBe('TICKET_ASSIGN_DENIED');
+
+  // The supervisor adds the other agent, who may then handle it.
+  const added = await send(lead, 'PATCH', `/tickets/${id}`, {
+    version: ticket.version,
+    participantIds: [other.user.id],
+    priority: 'urgent',
+  });
+  expect(added.status).toBe(200);
+  expect(added.body.data).toMatchObject({
+    version: ticket.version + 1,
+    priority: 'urgent',
+    participantIds: [other.user.id],
+  });
+  expect(
+    (
+      await send(other, 'POST', `/tickets/${id}/entries`, {
+        type: 'note',
+        content: '我来看看',
+      })
+    ).status,
+  ).toBe(201);
+  const mine = await send(other, 'GET', '/tickets?view=mine');
+  expect(mine.body.data.map((t: Body) => t.id)).toEqual([id]);
+  expect(
+    (await send(other, 'GET', '/tickets?view=mine&role=owner')).body.meta.total,
+  ).toBe(0);
+
+  // A stale version is refused with the ticket as it is now.
+  const stale = await send(agent, 'PATCH', `/tickets/${id}`, {
+    version: ticket.version,
+    title: '新标题',
+  });
+  // The note moved the version on too: entries and edits must not race transitions.
+  const latest = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(stale.status).toBe(409);
+  expect(stale.body.error).toMatchObject({
+    reason: 'RECORD_CHANGED',
+    metadata: { record: { version: latest.version } },
+  });
+  const reassigned = await send(lead, 'PATCH', `/tickets/${id}`, {
+    version: latest.version,
+    ownerId: other.user.id,
+    tagIds: [],
+  });
+  expect(reassigned.body.data.ownerId).toBe(other.user.id);
+  const actions = (
+    await send(lead, 'GET', `/tickets/${id}/entries`)
+  ).body.data.map((entry: Body) => entry.action);
+  expect(actions).toEqual(
+    expect.arrayContaining([
+      'created',
+      'participantsChanged',
+      'priorityChanged',
+      'assigned',
+    ]),
+  );
+});
+
+test('status changes go through the lifecycle with its rules', async ({
+  testApp,
+  connection,
+}) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  const created = (
+    await send(agent, 'POST', '/tickets', {
+      title: '需要回电',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const id = created.id as string;
+  // Created later, but never moved after its creation.
+  const second = (
+    await send(agent, 'POST', '/tickets', {
+      title: '需要回电（二）',
+      companyId: company.id,
+      contactId: contact.id,
+    })
+  ).body.data.id as string;
+
+  expect((await fire(agent, id, 'wake')).body.error.reason).toBe('NOT_MANUAL');
+  expect((await fire(agent, id, 'pause', {}, 7)).status).toBe(409);
+  const scheduled = await fire(agent, id, 'pause', {
+    substatusId: 'substatus-scheduled',
+  });
+  expect(scheduled.status).toBe(400);
+  expect(scheduled.body.error.reason).toBe('INVALID_INPUT');
+
+  const until = new Date(Date.now() + 3_600_000).toISOString();
+  const paused = await fire(
+    agent,
+    id,
+    'pause',
+    { substatusId: 'substatus-scheduled', pausedUntil: until },
+    1,
+  );
+  expect(paused.status).toBe(200);
+  expect(paused.body.data).toMatchObject({ state: 'paused', version: 2 });
+
+  // The sweep wakes it once its time has passed.
+  await connection.query
+    .updateTable('tickets')
+    .set({ pausedUntil: new Date(Date.now() - 60_000) })
+    .where('id', '=', id)
+    .execute();
+  await testApp.application.container.resolve(lifecycleSweepToken).sweep();
+  const woken = await send(agent, 'GET', `/tickets/${id}`);
+  expect(woken.body.data).toMatchObject({
+    status: 'pending',
+    substatus: { key: 'new' },
+    pausedUntil: null,
+  });
+
+  expect((await fire(agent, id, 'complete')).status).toBe(200);
+  const done = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(done.reopenUntil).not.toBeNull();
+  // Ten days after completion the window of seven has closed.
+  await connection.query
+    .updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 10 * 86_400_000) })
+    .where('id', '=', id)
+    .execute();
+  const late = await fire(agent, id, 'reopen');
+  expect(late.status).toBe(400);
+  expect(late.body.error).toMatchObject({ status: 'FAILED_PRECONDITION' });
+  expect(late.body.error.metadata.blockers[0].code).toBe(
+    'REOPEN_WINDOW_PASSED',
+  );
+
+  // A supervisor widens the window in workflow management; it applies at once.
+  expect((await send(agent, 'GET', '/workflows')).status).toBe(403);
+  const workflows = await send(lead, 'GET', '/workflows');
+  expect(workflows.body.data).toMatchObject([
+    { name: 'tickets', stateCount: 3 },
+    { name: 'tasks', stateCount: 3 },
+    { name: 'approvals', stateCount: 5 },
+  ]);
+  const definition = await send(lead, 'GET', '/workflows/tickets');
+  expect(definition.body.data).toMatchObject({
+    can: { update: true },
+    parameterGroups: [
+      {
+        key: 'reopening',
+        revision: 0,
+        origin: 'default',
+        values: { reopenWithinDays: 7 },
+      },
+      {
+        key: 'waitingCustomer',
+        values: {
+          waitingCustomerEnabled: true,
+          remindAfterDays: 3,
+          closeAfterDays: 7,
+        },
+      },
+      { key: 'taskReturn', values: { taskReturnEnabled: true } },
+    ],
+  });
+  const save = (revision: number, days: number) =>
+    send(lead, 'PUT', '/workflows/tickets/parameters/reopening', {
+      revision,
+      requestId: randomUUID(),
+      values: { reopenWithinDays: days },
+    });
+  expect((await save(0, 120)).body.error.reason).toBe('CONFIGURATION_INVALID');
+  const saved = await save(0, 30);
+  expect(saved.body.data).toMatchObject({
+    revision: 1,
+    values: { reopenWithinDays: 30 },
+  });
+  const conflict = await save(0, 14);
+  expect(conflict.status).toBe(409);
+  expect(conflict.body.error.metadata.current.revision).toBe(1);
+  expect((await fire(agent, id, 'reopen')).body.data.state).toBe('pending');
+
+  const executions = await send(
+    lead,
+    'GET',
+    `/workflows/tickets/executions?q=NS-${created.number}`,
+  );
+  expect(executions.body.data).toMatchObject([
+    {
+      recordId: id,
+      state: 'pending',
+      ownerId: agent.user.id,
+      owner: { id: agent.user.id, name: agent.user.name },
+    },
+  ]);
+  // Executions are ordered by their latest transition, not by creation.
+  const byActivity = async (order: string) =>
+    (
+      await send(
+        lead,
+        'GET',
+        `/workflows/tickets/executions?q=${encodeURIComponent('需要回电')}&order=${order}`,
+      )
+    ).body.data.map((row: Body) => row.recordId);
+  expect(await byActivity('desc')).toEqual([id, second]);
+  expect(await byActivity('asc')).toEqual([second, id]);
+  const execution = await send(
+    lead,
+    'GET',
+    `/workflows/tickets/executions/${id}`,
+  );
+  expect(
+    execution.body.data.history.transitions.map((t: Body) => t.transition),
+  ).toEqual(['$create', 'pause', 'wake', 'complete', 'reopen']);
+  // Each step names who took it; the sweep's wake is the system's.
+  expect(
+    execution.body.data.history.transitions.map((t: Body) => [
+      t.actorType,
+      t.actor,
+    ]),
+  ).toEqual([
+    ['person', { id: agent.user.id, name: agent.user.name }],
+    ['person', { id: agent.user.id, name: agent.user.name }],
+    ['system', null],
+    ['person', { id: agent.user.id, name: agent.user.name }],
+    ['person', { id: agent.user.id, name: agent.user.name }],
+  ]);
+});
+
+test('the timeline records replies, notes and customer messages with their SLA effects', async ({
+  testApp,
+}) => {
+  const { agent, company, contact } = await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: '数据导出失败',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+
+  // A refused pause writes nothing.
+  const refused = await send(agent, 'POST', `/tickets/${id}/entries`, {
+    type: 'reply',
+    content: '我们先排查一下。',
+    then: { transition: 'pause', substatusId: 'substatus-scheduled' },
+  });
+  expect(refused.status).toBe(400);
+  expect(
+    (await send(agent, 'GET', `/tickets/${id}/entries`)).body.data,
+  ).toHaveLength(1);
+
+  const replied = await send(agent, 'POST', `/tickets/${id}/entries`, {
+    type: 'reply',
+    content: '请提供导出时间。',
+    then: { transition: 'pause' },
+  });
+  expect(replied.status).toBe(201);
+  expect(replied.body.data.entries.map((e: Body) => e.type)).toEqual([
+    'reply',
+    'activity',
+  ]);
+  expect(replied.body.data.ticket).toMatchObject({
+    status: 'paused',
+    substatus: { key: 'waitingCustomer' },
+    sla: { timers: { firstResponse: { state: 'met' } } },
+  });
+
+  const message = await send(agent, 'POST', `/tickets/${id}/entries`, {
+    type: 'customerMessage',
+    content: '昨天下午三点。',
+  });
+  expect(message.body.data.ticket).toMatchObject({
+    status: 'pending',
+    sla: { timers: { nextResponse: { state: 'ok' } } },
+  });
+  expect(
+    (
+      await send(agent, 'POST', `/tickets/${id}/entries`, {
+        type: 'note',
+        content: '',
+      })
+    ).status,
+  ).toBe(400);
+
+  // Paging backwards from the newest.
+  const first = await send(agent, 'GET', `/tickets/${id}/entries?limit=2`);
+  expect(first.body.meta.hasMore).toBe(true);
+  expect(first.body.data.map((e: Body) => e.type)).toEqual([
+    'customerMessage',
+    'activity',
+  ]);
+  const older = await send(
+    agent,
+    'GET',
+    `/tickets/${id}/entries?limit=10&before=${first.body.meta.cursor}`,
+  );
+  expect(older.body.data.map((e: Body) => e.type)).toEqual([
+    'activity',
+    'reply',
+    'activity',
+  ]);
+  expect(older.body.meta.hasMore).toBe(false);
+});
+
+test('a ticket takes the company’s service, or asks for one when it has several', async ({
+  testApp,
+}) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  const create = () =>
+    send(agent, 'POST', '/tickets', {
+      title: '服务匹配',
+      companyId: company.id,
+      contactId: contact.id,
+      priority: 'urgent',
+    });
+  const term = (serviceId: string) =>
+    send(lead, 'POST', `/companies/${company.id}/services`, {
+      serviceId,
+      startDate: '2020-01-01',
+      endDate: '2099-12-31',
+    });
+
+  expect((await create()).body.data.service).toMatchObject({
+    id: 'service-standard',
+    isDefault: true,
+  });
+  await term('service-premium');
+  const one = (await create()).body.data;
+  expect(one.service).toMatchObject({
+    id: 'service-premium',
+    isDefault: false,
+    termStatus: 'active',
+  });
+  // The premium service's urgent first response is 30 minutes.
+  expect(one.sla.timers.firstResponse.target).toBe(30);
+
+  await term('service-standard');
+  const several = (await create()).body.data;
+  expect(several).toMatchObject({
+    serviceNeedsChoice: true,
+    service: { id: 'service-standard' },
+  });
+  // A renewal that overlaps the first premium term: still one option, with the term that runs longest.
+  await send(lead, 'POST', `/companies/${company.id}/services`, {
+    serviceId: 'service-premium',
+    startDate: '2020-01-01',
+    endDate: '2098-12-31',
+  });
+  const options = await send(
+    agent,
+    'GET',
+    `/tickets/${several.id}/serviceOptions`,
+  );
+  // One option per service; the default service held under a term is that term's option, marked default.
+  expect(
+    options.body.data
+      .map((o: Body) => [o.id, o.isDefault, o.endDate])
+      .sort((a: string[], b: string[]) => a[0].localeCompare(b[0])),
+  ).toEqual([
+    ['service-premium', false, '2099-12-31'],
+    ['service-standard', true, '2099-12-31'],
+  ]);
+  expect(
+    (
+      await send(lead, 'PATCH', `/tickets/${several.id}`, {
+        version: several.version,
+        serviceId: 'nope',
+      })
+    ).body.error.reason,
+  ).toBe('SERVICE_INVALID');
+  const chosen = await send(lead, 'PATCH', `/tickets/${several.id}`, {
+    version: several.version,
+    serviceId: 'service-premium',
+  });
+  expect(chosen.body.data).toMatchObject({
+    serviceNeedsChoice: false,
+    service: { id: 'service-premium' },
+    sla: { timers: { firstResponse: { target: 30 } } },
+  });
+
+  // Lists filter and sort in the database.
+  const list = await send(
+    lead,
+    'GET',
+    `/tickets?view=unassigned&sort=priority&companyId=${company.id}`,
+  );
+  expect(list.body.meta.total).toBe(3);
+  expect(
+    (await send(lead, 'GET', `/tickets?q=NS-${one.number}`)).body.data,
+  ).toMatchObject([{ id: one.id }]);
+  expect(
+    (await send(lead, 'GET', '/tickets?view=mine&sort=attention')).body.meta
+      .total,
+  ).toBe(0);
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/tickets?sort=attention&status=open&companyId=${company.id}`,
+      )
+    ).body.meta.total,
+  ).toBe(3);
+});
+
+test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  expect((await send(agent, 'GET', '/tags')).status).toBe(403);
+  expect((await send(agent, 'GET', '/ticketOptions')).status).toBe(200);
+
+  const vip = await send(lead, 'POST', '/tags', { name: 'VIP', color: 'red' });
+  expect(vip.status).toBe(201);
+  expect(
+    (await send(lead, 'POST', '/tags', { name: 'vip' })).body.error.reason,
+  ).toBe('TAG_NAME_TAKEN');
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: '带标签',
+      companyId: company.id,
+      contactId: contact.id,
+      tagIds: [vip.body.data.id],
+    })
+  ).body.data;
+  expect(ticket.tags).toEqual([
+    { id: vip.body.data.id, name: 'VIP', color: 'red' },
+  ]);
+  expect(
+    (await send(lead, 'GET', `/tickets?tagId=${vip.body.data.id}`)).body.meta
+      .total,
+  ).toBe(1);
+  expect(
+    (await send(lead, 'DELETE', `/tags/${vip.body.data.id}`)).body.error.reason,
+  ).toBe('TAG_IN_USE');
+  expect((await send(lead, 'GET', '/tags')).body.data[0].ticketCount).toBe(1);
+
+  const statuses = await send(lead, 'GET', '/ticketSubstatuses');
+  expect(statuses.body.meta.total).toBe(7);
+  const scheduled = statuses.body.data.find((s: Body) => s.key === 'scheduled');
+  expect(scheduled.needsPausedUntil).toBe(true);
+  expect(
+    (
+      await send(lead, 'PATCH', `/ticketSubstatuses/${scheduled.id}`, {
+        version: scheduled.version,
+        isDefault: true,
+      })
+    ).body.error.reason,
+  ).toBe('DEFAULT_NEEDS_TIME');
+  expect(
+    (await send(lead, 'DELETE', '/ticketSubstatuses/substatus-closed')).body
+      .error.reason,
+  ).toBe('SUBSTATUS_BUILT_IN');
+  const custom = await send(lead, 'POST', '/ticketSubstatuses', {
+    status: 'pending',
+    name: '等待备件',
+    isDefault: true,
+  });
+  expect(custom.body.data).toMatchObject({ isDefault: true, builtIn: false });
+  const after = (await send(lead, 'GET', '/ticketSubstatuses')).body.data;
+  expect(
+    after.filter((s: Body) => s.status === 'pending' && s.isDefault),
+  ).toHaveLength(1);
+  expect(
+    (await send(lead, 'DELETE', `/ticketSubstatuses/${custom.body.data.id}`))
+      .body.error.reason,
+  ).toBe('DEFAULT_REQUIRED');
+});
+
+test('the seed gives agents and supervisors their ticket grants', async ({
+  connection,
+}) => {
+  const rows = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select(['key', 'grants'])
+    .where('key', 'in', ['support-agent', 'support-supervisor'])
+    .execute();
+  const grants = Object.fromEntries(
+    rows.map((row) => {
+      let stored: unknown = row.grants;
+      while (typeof stored === 'string') stored = JSON.parse(stored);
+      return [String(row.key), stored];
+    }),
+  );
+  const all = 'allRecords';
+  expect(grants['support-agent']).toEqual(
+    expect.arrayContaining([
+      ticketsResource.reference().grant({
+        view: { tickets: all },
+        create: { tickets: all },
+        handle: { tickets: 'support.ticketsInvolved' },
+      }),
+    ]),
+  );
+  expect(grants['support-supervisor']).toEqual(
+    expect.arrayContaining([
+      ticketsResource.reference().grant({
+        view: { tickets: all },
+        create: { tickets: all },
+        handle: { tickets: all },
+        assign: { tickets: all },
+      }),
+      {
+        resource: { type: 'settings', id: 'support.workflows' },
+        actions: [{ action: 'read' }, { action: 'update' }],
+      },
+    ]),
+  );
+});

@@ -1,0 +1,352 @@
+import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import type {
+  AuthorizationContext,
+  AuthorizationEnv,
+} from '@nocobase/app-plugin-authorization/server';
+import { ApiError } from '@nocobase/app-server/router';
+import {
+  AuthorizationDeniedError,
+  type AuthorizationDecision,
+} from '@nocobase/authorization/core';
+import {
+  RepositoryError,
+  type DatabaseManager,
+  type Expression,
+  type ExpressionBuilder,
+  type RepositoryPolicy,
+  type SqlBool,
+} from '@nocobase/db';
+import type { FilterBuilder, FilterNode } from '@nocobase/repository-input';
+import type { Context, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+export const SUPPORT_DOMAIN = 'support';
+
+export type SupportCollection =
+  | 'companies'
+  | 'contacts'
+  | 'companyServices'
+  | 'services'
+  | 'tickets'
+  | 'tasks'
+  | 'approvals';
+
+export type Policies<K extends SupportCollection> = Record<K, RepositoryPolicy>;
+
+export type SupportEnv = {
+  Variables: AuthEnv['Variables'] &
+    AuthorizationEnv['Variables'] & {
+      policies: Partial<Record<SupportCollection, RepositoryPolicy>>;
+    };
+};
+
+interface ActionChoice {
+  resource: string;
+  action: string;
+}
+
+/** The policy of each collection an action needs, or the decision that refused it. */
+export async function authorizeAction<K extends SupportCollection>(
+  authz: AuthorizationContext,
+  { resource, action }: ActionChoice,
+  collections: readonly K[],
+): Promise<
+  | { policies: Policies<K>; decision?: never }
+  | { policies?: never; decision: AuthorizationDecision }
+> {
+  const decision = await authz.authorize({
+    resource: { type: 'composite', id: resource },
+    action,
+  });
+  const database = (decision.conditions as { database?: unknown } | undefined)
+    ?.database as Partial<Record<string, RepositoryPolicy | false>> | undefined;
+  if (decision.effect === 'deny' || !database) return { decision };
+  const policies = {} as Policies<K>;
+  for (const collection of collections) {
+    const policy = database[collection];
+    if (!policy) return { decision };
+    policies[collection] = policy;
+  }
+  return { policies };
+}
+
+/**
+ * Permission middleware for a route: authorizes the first of `choices` the caller may perform and keeps the policy
+ * of each collection it needs for the handler. It runs before the validators, so a caller without permission gets
+ * 403 whatever the request holds.
+ */
+export function requireAction(
+  choices: ActionChoice | readonly ActionChoice[],
+  collections: readonly SupportCollection[],
+): MiddlewareHandler<SupportEnv> {
+  const list: readonly ActionChoice[] =
+    'resource' in choices ? [choices] : choices;
+  return async (c, next) => {
+    let denied: AuthorizationDecision | undefined;
+    for (const choice of list) {
+      const result = await authorizeAction(c.get('authz'), choice, collections);
+      if (result.policies) {
+        c.set('policies', result.policies);
+        return next();
+      }
+      denied ??= result.decision;
+    }
+    throw new AuthorizationDeniedError(denied!);
+  };
+}
+
+/** Permission middleware for a settings item's read or update. */
+export function requireSettings(
+  id: string,
+  action: 'read' | 'update',
+): MiddlewareHandler<SupportEnv> {
+  return async (c, next) => {
+    await c
+      .get('authz')
+      .require({ resource: { type: 'settings', id }, action });
+    return next();
+  };
+}
+
+/**
+ * Admits a caller holding any of the business actions or the settings item's permission: for a read that a form and
+ * a settings page both need, such as the approval items. Sets no policies; the route reads unscoped data.
+ */
+export function requireActionOrSettings(
+  choices: readonly ActionChoice[],
+  settings: { id: string; action: 'read' | 'update' },
+): MiddlewareHandler<SupportEnv> {
+  return async (c, next) => {
+    const authz = c.get('authz');
+    for (const choice of choices)
+      if ((await authorizeAction(authz, choice, [])).policies) return next();
+    const decision = await authz.authorize({
+      resource: { type: 'settings', id: settings.id },
+      action: settings.action,
+    });
+    if (decision.effect !== 'deny') return next();
+    throw new AuthorizationDeniedError(decision);
+  };
+}
+
+/** The policy `requireAction` kept for a collection. */
+export function policyOf(
+  c: Context<SupportEnv>,
+  collection: SupportCollection,
+): RepositoryPolicy {
+  const policy = c.get('policies')[collection];
+  if (!policy) throw new Error(`No policy was resolved for ${collection}.`);
+  return policy;
+}
+
+/** The signed-in user's id. */
+export function userIdOf(c: Context<SupportEnv>): string {
+  const auth = c.get('auth');
+  if (!auth) throw new Error('The route runs without a session.');
+  return auth.user.id;
+}
+
+export function notFound(reason: string, message: string): ApiError {
+  return new ApiError({
+    status: 'NOT_FOUND',
+    reason,
+    domain: SUPPORT_DOMAIN,
+    message,
+  });
+}
+
+/** A request refused because of one of its fields, answered with that field's violation. */
+export function fieldError(
+  field: string,
+  reason: string,
+  message: string,
+  status:
+    | 'INVALID_ARGUMENT'
+    | 'ALREADY_EXISTS'
+    | 'FAILED_PRECONDITION' = 'INVALID_ARGUMENT',
+): ApiError {
+  return new ApiError({
+    status,
+    reason,
+    domain: SUPPORT_DOMAIN,
+    message,
+    fieldViolations: [{ field, reason, description: message }],
+  });
+}
+
+export function precondition(reason: string, message: string): ApiError {
+  return new ApiError({
+    status: 'FAILED_PRECONDITION',
+    reason,
+    domain: SUPPORT_DOMAIN,
+    message,
+  });
+}
+
+/** Someone else saved the record since the caller read it; the error carries the latest version to show. */
+export function recordChanged(record: unknown): ApiError {
+  return new ApiError({
+    status: 'ABORTED',
+    reason: 'RECORD_CHANGED',
+    domain: SUPPORT_DOMAIN,
+    message: 'The record was changed after it was read.',
+    metadata: { record },
+  });
+}
+
+export function isVersionConflict(error: unknown): boolean {
+  return error instanceof RepositoryError && error.code === 'VERSION_CONFLICT';
+}
+
+/** A datetime as the API answers it. */
+export function iso(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return new Date(str(value)).toISOString();
+}
+
+/** A stored scalar as a string; anything else is the empty string. */
+export function str(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean')
+    return String(value);
+  if (value instanceof Date) return value.toISOString();
+  return '';
+}
+
+export function text(value: unknown): string | null {
+  return value === null || value === undefined ? null : str(value);
+}
+
+export function unique(values: readonly unknown[]): string[] {
+  return [
+    ...new Set(
+      values.filter((v): v is string => typeof v === 'string' && v !== ''),
+    ),
+  ];
+}
+
+export interface UserRef {
+  id: string;
+  name: string;
+}
+
+/** The names of the given users, enabled or not, read once for a whole list. */
+export async function userNames(
+  database: DatabaseManager,
+  ids: readonly unknown[],
+): Promise<Map<string, UserRef>> {
+  const wanted = unique(ids);
+  if (!wanted.length) return new Map();
+  const rows = await database
+    .query()
+    .selectFrom('user')
+    .select(['id', 'name'])
+    .where('id', 'in', wanted)
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      String(row.id),
+      { id: String(row.id), name: String(row.name) },
+    ]),
+  );
+}
+
+/**
+ * Leaves out customer portal accounts: a user linked to a contact is a customer, never a colleague, whatever roles
+ * someone may have given it.
+ */
+export function notCustomer(eb: ExpressionBuilder): Expression<SqlBool> {
+  return eb(
+    'id',
+    'not in',
+    eb.selectFrom('contacts').select('userId').where('userId', 'is not', null),
+  );
+}
+
+/** Whether a user exists, is an enabled person and not a customer: who may own a company or a contact. */
+export async function isActiveUser(
+  database: DatabaseManager,
+  id: string,
+): Promise<boolean> {
+  const row = await database
+    .query()
+    .selectFrom('user')
+    .select('id')
+    .where('id', '=', id)
+    .where('kind', '=', 'person')
+    .where('disabledAt', 'is', null)
+    .where('deletedAt', 'is', null)
+    .where(notCustomer)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
+export function ownerInvalid(): ApiError {
+  return fieldError(
+    'ownerId',
+    'OWNER_INVALID',
+    'The owner does not exist or is disabled.',
+  );
+}
+
+// Query schemas shared by the lists.
+
+export const Page = z.coerce.number().int().min(1).default(1);
+export const PageSize = z.coerce.number().int().min(1).max(100).default(20);
+export const Order = z.enum(['asc', 'desc']).default('desc');
+export const Search = z.string().trim().max(255).optional();
+
+export const Version = z
+  .number()
+  .int()
+  .min(1)
+  .meta({ description: 'The `version` of the record as it was read.' });
+
+export const ListMeta = z.object({
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+});
+
+/** Turns a PATCH body's present keys into Repository values, leaving out what was not sent. */
+export function presentValues<T extends Record<string, unknown>>(
+  input: T,
+  keys: readonly (keyof T & string)[],
+): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const key of keys)
+    if (input[key] !== undefined) values[key] = input[key];
+  return values;
+}
+
+export type Condition = (f: FilterBuilder) => FilterNode;
+
+/** The conjunction of the conditions a list was given, or nothing when none applies. */
+export function allOf(
+  conditions: readonly (Condition | false | undefined | null | '')[],
+): { filter?: Condition } {
+  const present = conditions.filter(
+    (c): c is Condition => typeof c === 'function',
+  );
+  if (!present.length) return {};
+  return { filter: (f) => f.and(present.map((condition) => condition(f))) };
+}
+
+interface ScopedReader {
+  findMany(options: {
+    filter: Condition;
+  }): PromiseLike<Record<string, unknown>[]>;
+}
+
+/** The rows with the given ids, read once for a whole list, keyed by id. */
+export async function findByIds(
+  repository: ScopedReader,
+  ids: readonly unknown[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const wanted = unique(ids);
+  if (!wanted.length) return new Map();
+  const rows = await repository.findMany({
+    filter: (f) => f.or(wanted.map((id) => f.string('id').eq(id))),
+  });
+  return new Map(rows.map((row) => [String(row.id), row]));
+}

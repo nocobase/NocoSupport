@@ -1,0 +1,236 @@
+// The support feature's own settings records: one versioned row per key in `supportSettings`, every saved version
+// kept in `supportSettingChanges` (who, when, what it was before). The values are read by the server logic they name
+// — never a form over a constant: `reminders` by the reminder sweep and every service term status, `assignment` by
+// the auto-assignment of new tickets. A key never saved reads as its defaults, with version 0.
+
+import { randomUUID } from 'node:crypto';
+
+import type { DatabaseConnection } from '@nocobase/db';
+import { z } from 'zod';
+
+import { parseJson, toDate } from './ticket-rows.js';
+
+export const ReminderSettings = z.strictObject({
+  /** A company's service is "expiring", and its owner reminded, this many days before it ends. */
+  serviceExpiringDays: z.number().int().min(1).max(180),
+  /** Whether ticket owners are told of SLA warnings and breaches. */
+  slaRemindersEnabled: z.boolean(),
+  /** Whether task owners are told of a task due soon, and how many hours ahead. */
+  taskDueSoonEnabled: z.boolean(),
+  taskDueSoonHours: z.number().int().min(1).max(168),
+});
+export type ReminderSettings = z.infer<typeof ReminderSettings>;
+
+export const AssignmentSettings = z.strictObject({
+  /** Whether a ticket created without an owner is given one by the assignment rules. */
+  enabled: z.boolean(),
+});
+export type AssignmentSettings = z.infer<typeof AssignmentSettings>;
+
+/** Never accepted by default: programs, scripts and active web content. */
+export const DEFAULT_BLOCKED_EXTENSIONS = [
+  'exe',
+  'msi',
+  'com',
+  'scr',
+  'bat',
+  'cmd',
+  'ps1',
+  'vbs',
+  'js',
+  'jse',
+  'wsf',
+  'sh',
+  'jar',
+  'dll',
+  'app',
+  'dmg',
+  'pkg',
+  'apk',
+  'html',
+  'htm',
+  'xhtml',
+  'svg',
+  'svgz',
+  'php',
+  'hta',
+];
+
+export const UploadSettings = z.strictObject({
+  /** The largest file accepted, in MB. */
+  maxFileSizeMb: z.number().int().min(1).max(100),
+  /** The most files one record (a message, a note, a ticket, an approval, a company) holds. */
+  maxFiles: z.number().int().min(1).max(50),
+  /** Lower-case extensions never accepted. */
+  blockedExtensions: z
+    .array(z.string().regex(/^[a-z0-9]{1,32}$/))
+    .max(200)
+    .refine((values) => new Set(values).size === values.length, {
+      message: 'List each extension once.',
+    }),
+});
+export type UploadSettings = z.infer<typeof UploadSettings>;
+
+export const SETTINGS = {
+  reminders: {
+    schema: ReminderSettings,
+    defaults: {
+      serviceExpiringDays: 30,
+      slaRemindersEnabled: true,
+      taskDueSoonEnabled: true,
+      taskDueSoonHours: 24,
+    } satisfies ReminderSettings,
+  },
+  assignment: {
+    schema: AssignmentSettings,
+    defaults: { enabled: true } satisfies AssignmentSettings,
+  },
+  uploads: {
+    schema: UploadSettings,
+    defaults: {
+      maxFileSizeMb: 20,
+      maxFiles: 10,
+      blockedExtensions: DEFAULT_BLOCKED_EXTENSIONS,
+    } satisfies UploadSettings,
+  },
+} as const;
+
+export type SettingKey = keyof typeof SETTINGS;
+export type SettingValues<K extends SettingKey> = z.infer<
+  (typeof SETTINGS)[K]['schema']
+>;
+
+export interface SettingRecord<K extends SettingKey> {
+  readonly key: K;
+  readonly values: SettingValues<K>;
+  readonly version: number;
+  readonly updatedAt: string | null;
+  readonly updatedById: string | null;
+}
+
+/** The record as saved, merged over its defaults (a value added to the code later reads as its default). */
+export async function readSetting<K extends SettingKey>(
+  connection: DatabaseConnection,
+  key: K,
+): Promise<SettingRecord<K>> {
+  const row = await connection.query
+    .selectFrom('supportSettings')
+    .selectAll()
+    .where('key', '=', key)
+    .executeTakeFirst();
+  const { schema, defaults } = SETTINGS[key];
+  const stored = parseJson<Record<string, unknown>>(row?.values) ?? {};
+  const merged = { ...defaults, ...stored };
+  const parsed = schema.safeParse(merged);
+  return {
+    key,
+    values: (parsed.success ? parsed.data : defaults) as SettingValues<K>,
+    version: row ? Number(row.version) : 0,
+    updatedAt: toDate(row?.updatedAt)?.toISOString() ?? null,
+    updatedById: typeof row?.updatedById === 'string' ? row.updatedById : null,
+  };
+}
+
+export type SaveOutcome = 'saved' | 'stale';
+
+/**
+ * Saves the complete record against the `version` that was read (0 before the first save), and keeps the version
+ * with who saved it and what it replaced. `stale` when someone saved since.
+ */
+export async function saveSetting<K extends SettingKey>(
+  connection: DatabaseConnection,
+  key: K,
+  values: SettingValues<K>,
+  version: number,
+  actorId: string,
+): Promise<SaveOutcome> {
+  return connection.transaction(async (tx) => {
+    const current = await readSetting(tx, key);
+    if (current.version !== version) return 'stale';
+    const now = new Date();
+    if (version === 0) {
+      try {
+        await tx.transaction((savepoint) =>
+          savepoint.query
+            .insertInto('supportSettings')
+            .values({
+              key,
+              values: JSON.stringify(values),
+              updatedById: actorId,
+              createdAt: now,
+              updatedAt: now,
+              version: 1,
+            })
+            .execute(),
+        );
+      } catch {
+        // Someone saved the first version at the same time.
+        return 'stale';
+      }
+    } else {
+      const result = await tx.query
+        .updateTable('supportSettings')
+        .set({
+          values: JSON.stringify(values),
+          updatedById: actorId,
+          updatedAt: now,
+          version: version + 1,
+        })
+        .where('key', '=', key)
+        .where('version', '=', version)
+        .execute();
+      if (!Number(result.updatedCount ?? 0)) return 'stale';
+    }
+    await tx.query
+      .insertInto('supportSettingChanges')
+      .values({
+        id: randomUUID(),
+        key,
+        version: version + 1,
+        values: JSON.stringify(values),
+        previous: version === 0 ? null : JSON.stringify(current.values),
+        actorId,
+        at: now,
+      })
+      .execute();
+    return 'saved';
+  });
+}
+
+export interface SettingChange {
+  readonly version: number;
+  readonly values: Record<string, unknown>;
+  readonly previous: Record<string, unknown> | null;
+  readonly actorId: string | null;
+  readonly at: string;
+}
+
+/** Every saved version of the record, newest first. */
+export async function settingHistory(
+  connection: DatabaseConnection,
+  key: SettingKey,
+  limit = 100,
+): Promise<SettingChange[]> {
+  const rows = await connection.query
+    .selectFrom('supportSettingChanges')
+    .selectAll()
+    .where('key', '=', key)
+    .orderBy('version', 'desc')
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    version: Number(row.version),
+    values: parseJson<Record<string, unknown>>(row.values) ?? {},
+    previous: parseJson<Record<string, unknown>>(row.previous),
+    actorId: typeof row.actorId === 'string' ? row.actorId : null,
+    at: toDate(row.at)?.toISOString() ?? '',
+  }));
+}
+
+/** The service-expiring window every term status and the reminder sweep use. */
+export async function serviceExpiringDays(
+  connection: DatabaseConnection,
+): Promise<number> {
+  return (await readSetting(connection, 'reminders')).values
+    .serviceExpiringDays;
+}

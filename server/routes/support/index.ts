@@ -1,0 +1,147 @@
+import {
+  authenticationToken,
+  userAdministrationServiceToken,
+} from '@nocobase/app-plugin-authentication';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  defineApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
+import { Hono } from 'hono';
+
+import { approvalSettingsRoutes } from './approval-settings.js';
+import { approvalRoutes } from './approvals.js';
+import { assigneeRoutes } from './assignees.js';
+import { inboxRoutes } from './inbox.js';
+import { presetRoutes } from './presets.js';
+import { companyRoutes } from './companies.js';
+import { companyServiceRoutes } from './company-services.js';
+import { contactRoutes } from './contacts.js';
+import { serviceRoutes } from './services.js';
+import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
+import { ticketOptionRoutes } from './ticket-options.js';
+import { ticketSettingsRoutes } from './ticket-settings.js';
+import { ticketRoutes } from './tickets.js';
+import { workflowRoutes } from './workflows.js';
+import { taskRoutes } from './tasks.js';
+import { portalRoutes } from './portal.js';
+import {
+  lifecycleParametersToken,
+  lifecycleRuntimeToken,
+} from '../../providers/lifecycles.js';
+
+/** The support feature's endpoints. Every route carries its own authentication and permission middleware. */
+export const supportRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const database = app.container.resolve(databaseManagerToken);
+    const authenticate = app.container.resolve(authenticationToken).required();
+    const authorization = app.container
+      .resolve(authorizationToken)
+      .middleware();
+    const router = new Hono();
+    const accounts = app.container.resolve(userAdministrationServiceToken);
+    const logger = app.container.resolve(loggingToken).getLogger('support');
+    router.route(
+      '/',
+      companyRoutes(database, authenticate, authorization, accounts),
+    );
+    router.route(
+      '/',
+      contactRoutes(database, authenticate, authorization, {
+        accounts,
+        audit: (message, details) => logger.info(details, message),
+        withoutRoles: async (connection, userId) => {
+          await app.container
+            .resolve(authorizationToken)
+            .permissionSets.withTransaction(connection)
+            .replaceSubjectAssignments({
+              subject: { type: 'user', id: userId },
+              managedPermissionSets: ['member'],
+              permissionSets: [],
+            });
+        },
+      }),
+    );
+    for (const routes of [companyServiceRoutes, serviceRoutes, assigneeRoutes])
+      router.route('/', routes(database, authenticate, authorization));
+    // Resolved on first use: the runtime is a service of the lifecycle provider.
+    const runtime = () => app.container.resolve(lifecycleRuntimeToken);
+    const parameters = () => app.container.resolve(lifecycleParametersToken);
+    router.route(
+      '/',
+      ticketSettingsRoutes(database, authenticate, authorization),
+    );
+    router.route(
+      '/',
+      ticketOptionRoutes(database, authenticate, authorization),
+    );
+    router.route(
+      '/',
+      ticketRoutes({
+        database,
+        runtime,
+        appName: app.appName,
+        authenticate,
+        authorization,
+      }),
+    );
+    // The customer portal authorizes by the contact link, not by business permissions.
+    router.route(
+      '/',
+      portalRoutes({ database, runtime, appName: app.appName, authenticate }),
+    );
+    router.route(
+      '/',
+      taskRoutes({
+        database,
+        runtime,
+        appName: app.appName,
+        authenticate,
+        authorization,
+      }),
+    );
+    router.route(
+      '/',
+      approvalRoutes({
+        database,
+        runtime,
+        appName: app.appName,
+        authenticate,
+        authorization,
+      }),
+    );
+    router.route(
+      '/',
+      approvalSettingsRoutes(database, authenticate, authorization),
+    );
+    router.route('/', inboxRoutes(database, authenticate));
+    router.route(
+      '/',
+      ticketLifecycleRoutes(database, runtime, authenticate, authorization),
+    );
+    // Before the workflow routes: `/workflows/presets` is not a workflow's name.
+    router.route(
+      '/',
+      presetRoutes(
+        database,
+        parameters,
+        app.appName,
+        authenticate,
+        authorization,
+      ),
+    );
+    router.route(
+      '/',
+      workflowRoutes(
+        database,
+        runtime,
+        parameters,
+        authenticate,
+        authorization,
+      ),
+    );
+    return router;
+  });

@@ -1,0 +1,383 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { LifecycleClient } from '@nocobase/lifecycle/react';
+import { LinkIcon, XIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useResolvedPath } from 'react-router';
+
+import {
+  PropertyCard,
+  PropertyRow,
+  PropertySelect,
+} from '#components/property-fields';
+import { RecordLink } from '#components/record-link';
+import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+
+import { TicketStatusBadge } from '../../badges.js';
+import { reasonOf, statusOf } from '../../errors.js';
+import { RowError, RowLabel } from '../../inline-fields.js';
+import { useTicketFormat } from '../../tickets/format.js';
+import type { Named } from '../../types.js';
+import { useInlineSave } from '../../use-inline-save.js';
+import { usePropertyLabels } from '../../use-property-labels.js';
+import { useFocusOnReturn } from '../../use-focus-on-return.js';
+import { SideCard } from '../side-card.js';
+import type { TaskDetail } from '../types.js';
+import { TaskDueField } from './due-field.js';
+import { TaskStatusRow } from './status-row.js';
+
+const ID = 'task-card';
+
+/**
+ * The people a task can be given to (`/supportAssignees`), with the current owner kept among them, and the load's
+ * failure with a retry under the row (design §5).
+ */
+function useOwnerOptions(
+  enabled: boolean,
+  current: Named | null,
+): {
+  readonly options: { value: string; label: string }[];
+  readonly loading: boolean;
+  readonly failed: boolean;
+  readonly retry: () => void;
+} {
+  const api = useApiClient();
+  const [state, setState] = useState<{
+    readonly people?: Named[];
+    readonly failed: boolean;
+  }>({ failed: false });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    api
+      .request<{ data: Named[] }>({
+        path: 'supportAssignees',
+        query: { limit: 500 },
+        signal: controller.signal,
+      })
+      .then(
+        ({ data }) => {
+          if (!controller.signal.aborted)
+            setState({ people: data, failed: false });
+        },
+        () => {
+          if (!controller.signal.aborted)
+            setState((previous) => ({ ...previous, failed: true }));
+        },
+      );
+    return () => controller.abort();
+  }, [api, enabled, attempt]);
+  const options = (state.people ?? []).map((person) => ({
+    value: person.id,
+    label: person.name,
+  }));
+  if (current && !options.some((option) => option.value === current.id))
+    options.unshift({ value: current.id, label: current.name });
+  const retry = useCallback(() => {
+    setState((previous) => ({ ...previous, failed: false }));
+    setAttempt((count) => count + 1);
+  }, []);
+  return {
+    options,
+    loading: enabled && state.people === undefined && !state.failed,
+    failed: state.failed,
+    retry,
+  };
+}
+
+/** The task's particulars: status, owner and due time edited in place, then who created it and when (§3.4). */
+export function TaskPropertiesCard({
+  task,
+  client,
+  onSaved,
+  onChanged,
+  onNotFound,
+}: {
+  readonly task: TaskDetail;
+  readonly client: LifecycleClient;
+  readonly onSaved: (task: TaskDetail) => void;
+  readonly onChanged: () => void;
+  readonly onNotFound: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const labels = usePropertyLabels();
+  const { saving, errors, denied, save } = useInlineSave<TaskDetail>({
+    path: `tasks/${encodeURIComponent(task.id)}`,
+    record: task,
+    onSaved,
+    onNotFound,
+    fieldMessage: (field, reason) =>
+      reason === 'OWNER_INVALID' || field === 'ownerId'
+        ? t('support.ownerInvalid')
+        : t('support.saveError.failed'),
+  });
+  const handle = task.can.handle && !denied;
+  const owners = useOwnerOptions(handle, task.owner);
+
+  return (
+    <PropertyCard
+      title={t('tasks.cards.properties')}
+      variant='inline'
+      labels={labels}
+    >
+      <PropertyRow label={t('tasks.fields.status')}>
+        <TaskStatusRow
+          task={task}
+          editable={handle}
+          client={client}
+          onChanged={onChanged}
+          onNotFound={onNotFound}
+        />
+      </PropertyRow>
+      <PropertyRow
+        htmlFor={`${ID}-owner`}
+        label={
+          <RowLabel saving={saving === 'ownerId' || owners.loading}>
+            {t('tasks.fields.owner')}
+          </RowLabel>
+        }
+      >
+        <PropertySelect
+          id={`${ID}-owner`}
+          aria-label={t('tasks.fields.owner')}
+          options={owners.options}
+          value={task.ownerId}
+          disabled={!handle}
+          onChange={(value) => {
+            if (value) void save('ownerId', value);
+          }}
+        />
+        <RowError message={errors.ownerId} />
+        {owners.failed ? (
+          <div className='flex flex-wrap items-center gap-2'>
+            <RowError message={t('support.picker.loadFailed')} />
+            <Button variant='outline' size='sm' onClick={owners.retry}>
+              {t('status.retry')}
+            </Button>
+          </div>
+        ) : null}
+      </PropertyRow>
+      <PropertyRow label={t('tasks.fields.dueAt')}>
+        <TaskDueField
+          task={task}
+          editable={handle}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+        />
+      </PropertyRow>
+      <PropertyRow label={t('tasks.fields.createdBy')}>
+        <span className='block py-1'>{task.createdBy?.name ?? '—'}</span>
+      </PropertyRow>
+      <PropertyRow label={t('tasks.fields.createdAt')}>
+        <span className='block py-1'>{format.dateTime(task.createdAt)}</span>
+      </PropertyRow>
+      {task.status === 'done' && task.completedAt ? (
+        <PropertyRow label={t('tasks.fields.completedAt')}>
+          <span className='block py-1'>
+            {format.dateTime(task.completedAt)}
+          </span>
+        </PropertyRow>
+      ) : null}
+    </PropertyCard>
+  );
+}
+
+/**
+ * The tickets the task is linked to (design §3.4): each opens the ticket page over this one, or reads as plain text
+ * when this page is itself opened over a ticket (one level of nesting, §3.1). Unlinking needs no confirmation.
+ */
+export function TaskTicketsCard({
+  task,
+  nested,
+  onChanged,
+  onNotFound,
+  focusTicketId,
+  onFocused,
+}: {
+  readonly task: TaskDetail;
+  readonly nested: boolean;
+  /** A link changed: read the task and its timeline again, and the view behind. */
+  readonly onChanged: () => void;
+  readonly onNotFound: () => void;
+  /** The ticket a dialog just linked: focused once it shows. */
+  readonly focusTicketId: string | null;
+  /** The new row took focus: clear `focusTicketId`. */
+  readonly onFocused: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const format = useTicketFormat();
+  const [unlinking, setUnlinking] = useState<string | null>(null);
+  const handle = task.can.handle;
+  const tickets = task.tickets;
+  // Back from a ticket opened over this task: focus its row again (A6), else 关联工单.
+  const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
+  const focusLink = useCallback(
+    () => document.getElementById(`${ID}-link`)?.focus(),
+    [],
+  );
+  useFocusOnReturn(
+    location.pathname.startsWith(`${ownPath}/tickets/`),
+    focusLink,
+    'tickets',
+  );
+
+  // Once: the new row takes focus when it first shows, then the request is spent, so later reloads (a note, the
+  // poll, Refresh) leave focus where the user is (A6, A7).
+  useEffect(() => {
+    if (!focusTicketId) return;
+    const row = document.querySelector<HTMLElement>(
+      `[data-task-ticket="${CSS.escape(focusTicketId)}"]`,
+    );
+    if (!row) return;
+    row.focus();
+    onFocused();
+  }, [focusTicketId, tickets, onFocused]);
+
+  async function unlink(index: number): Promise<void> {
+    const ticket = tickets[index];
+    if (!ticket || unlinking) return;
+    const number = format.number(ticket.number);
+    // Focus goes to the next row's ✕, else the previous one's, else 关联工单 (design §3.4).
+    const next = tickets[index + 1] ?? tickets[index - 1];
+    const focusNext = (): void => {
+      const target = next
+        ? document.querySelector<HTMLElement>(
+            `[data-unlink-ticket="${CSS.escape(next.id)}"]`,
+          )
+        : document.getElementById(`${ID}-link`);
+      target?.focus();
+    };
+    setUnlinking(ticket.id);
+    try {
+      await api.request({
+        path: `tickets/${encodeURIComponent(ticket.id)}/tasks/${encodeURIComponent(task.id)}`,
+        method: 'DELETE',
+      });
+      toaster.show({
+        type: 'success',
+        title: t('tasks.links.removed', { number }),
+      });
+      onChanged();
+      window.setTimeout(focusNext, 300);
+    } catch (error: unknown) {
+      const status = statusOf(error);
+      const reason = reasonOf(error);
+      if (reason === 'LINK_NOT_FOUND') {
+        onChanged();
+        window.setTimeout(focusNext, 300);
+      } else if (status === 404 && reason !== 'TICKET_NOT_FOUND') onNotFound();
+      else
+        toaster.show({
+          type: 'error',
+          title:
+            status === 403
+              ? t('tasks.error.ticketDeniedNamed', { number })
+              : t('tasks.links.unlinkFailed'),
+        });
+    } finally {
+      setUnlinking(null);
+    }
+  }
+
+  return (
+    <SideCard
+      title={t('tasks.cards.tickets')}
+      actions={
+        handle ? (
+          <Button
+            id={`${ID}-link`}
+            variant='outline'
+            size='sm'
+            nativeButton={false}
+            render={
+              <Link to={{ pathname: 'link-ticket', search: location.search }} />
+            }
+          >
+            <LinkIcon data-icon='inline-start' />
+            {t('tasks.links.add')}
+          </Button>
+        ) : undefined
+      }
+    >
+      {tickets.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('tasks.links.empty')}
+        </p>
+      ) : (
+        <ul className='flex flex-col gap-3'>
+          {tickets.map((ticket, index) => {
+            const label = `${format.number(ticket.number)} ${ticket.title}`;
+            const number = format.number(ticket.number);
+            return (
+              <li key={ticket.id} className='flex items-start gap-2 text-sm'>
+                <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                  {nested ? (
+                    // Plain text over a ticket (one level of nesting), still a focus target for a new link.
+                    <span
+                      data-task-ticket={ticket.id}
+                      tabIndex={-1}
+                      className='break-words outline-none'
+                    >
+                      {label}
+                    </span>
+                  ) : (
+                    <RecordLink
+                      data-task-ticket={ticket.id}
+                      to={{
+                        pathname: `tickets/${encodeURIComponent(ticket.id)}`,
+                        search: location.search,
+                      }}
+                      className='break-words'
+                    >
+                      {label}
+                    </RecordLink>
+                  )}
+                  <span className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
+                    <TicketStatusBadge
+                      status={ticket.status}
+                      substatus={ticket.substatus}
+                      size='sm'
+                    />
+                    {ticket.company?.name ?? null}
+                  </span>
+                </div>
+                {handle ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant='ghost'
+                          size='icon-sm'
+                          data-unlink-ticket={ticket.id}
+                          aria-label={t('tasks.links.unlink', { number })}
+                          aria-disabled={unlinking !== null || undefined}
+                          onClick={() => void unlink(index)}
+                        />
+                      }
+                    >
+                      {unlinking === ticket.id ? <Spinner /> : <XIcon />}
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t('tasks.links.unlink', { number })}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </SideCard>
+  );
+}

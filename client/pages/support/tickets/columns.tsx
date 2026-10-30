@@ -1,0 +1,221 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
+
+import { DataTableColumnHeader } from '#components/data-table/column-header';
+import { RecordLink } from '#components/record-link';
+
+import { PriorityBadge, TicketStatusBadge } from '../badges.js';
+import { TruncatedLink, TruncatedText } from '../truncated.js';
+import { useTicketFormat } from './format.js';
+import { SlaCell, TagsCell } from './cells.js';
+import type { TicketSummary } from './types.js';
+
+export type TicketColumn =
+  | 'number'
+  | 'title'
+  | 'status'
+  | 'priority'
+  | 'sla'
+  | 'company'
+  | 'contact'
+  | 'owner'
+  | 'tags'
+  | 'me'
+  | 'updatedAt'
+  | 'createdAt';
+
+export interface TicketColumnsOptions {
+  readonly columns: readonly TicketColumn[];
+  /** The columns whose header sorts; the others are plain text (guideline T1.8). */
+  readonly sortable?: readonly TicketColumn[];
+  /** For the "My role" column. */
+  readonly userId?: string;
+}
+
+/** The current time, moved on every minute, so "35 min left" keeps counting while the list stays open. */
+export function useNow(intervalMs = 60_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/** The ticket columns the tickets list, My tickets and a company's Tickets tab share (design §3.2). */
+export function useTicketColumns({
+  columns,
+  sortable = [],
+  userId,
+}: TicketColumnsOptions): ColumnDef<TicketSummary>[] {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const format = useTicketFormat();
+  const now = useNow();
+
+  return useMemo(() => {
+    const to = (ticket: TicketSummary) => ({
+      pathname: encodeURIComponent(ticket.id),
+      search: location.search,
+    });
+    const header = (
+      id: TicketColumn,
+      title: string,
+    ): ColumnDef<TicketSummary>['header'] =>
+      sortable.includes(id)
+        ? ({ column }) => (
+            <DataTableColumnHeader column={column} title={title} />
+          )
+        : title;
+    const all: Record<TicketColumn, ColumnDef<TicketSummary>> = {
+      number: {
+        id: 'number',
+        enableHiding: false,
+        enableSorting: false,
+        header: t('tickets.fields.number'),
+        cell: ({ row }) => (
+          <RecordLink to={to(row.original)} className='whitespace-nowrap'>
+            {format.number(row.original.number)}
+          </RecordLink>
+        ),
+      },
+      title: {
+        id: 'title',
+        enableSorting: false,
+        header: t('tickets.fields.title'),
+        cell: ({ row }) => (
+          <TruncatedLink
+            value={row.original.title}
+            to={to(row.original)}
+            className='max-w-72'
+          />
+        ),
+      },
+      status: {
+        id: 'status',
+        enableSorting: false,
+        header: t('tickets.fields.status'),
+        cell: ({ row }) => (
+          <div className='flex max-w-48 items-center gap-2'>
+            <TicketStatusBadge status={row.original.status} />
+            <TruncatedText
+              className='max-w-40 text-muted-foreground'
+              value={format.substatusName(row.original.substatus)}
+            />
+          </div>
+        ),
+      },
+      // Sortable columns need an accessor, or TanStack reports them unsortable and the header stays plain.
+      priority: {
+        id: 'priority',
+        accessorKey: 'priority',
+        enableSorting: sortable.includes('priority'),
+        header: header('priority', t('tickets.fields.priority')),
+        cell: ({ row }) => <PriorityBadge priority={row.original.priority} />,
+      },
+      sla: {
+        id: 'slaDueAt',
+        accessorFn: (row) => row.sla.dueAt,
+        enableSorting: sortable.includes('sla'),
+        header: header('sla', t('tickets.fields.sla')),
+        cell: ({ row }) => (
+          <SlaCell
+            sla={row.original.sla}
+            now={now}
+            duration={format.duration}
+          />
+        ),
+      },
+      company: {
+        id: 'company',
+        enableSorting: false,
+        header: t('tickets.fields.company'),
+        cell: ({ row }) => (
+          <div className='flex max-w-48 flex-col'>
+            <TruncatedText
+              className='max-w-48'
+              value={row.original.company?.name}
+            />
+            {columns.includes('contact') ? null : (
+              <TruncatedText
+                className='max-w-48 text-xs text-muted-foreground'
+                value={row.original.contact?.name}
+              />
+            )}
+          </div>
+        ),
+      },
+      contact: {
+        id: 'contact',
+        enableSorting: false,
+        header: t('tickets.fields.contact'),
+        cell: ({ row }) => (
+          <TruncatedText
+            className='max-w-40'
+            value={row.original.contact?.name}
+          />
+        ),
+      },
+      owner: {
+        id: 'owner',
+        enableSorting: false,
+        header: t('tickets.fields.owner'),
+        cell: ({ row }) =>
+          row.original.owner ? (
+            <TruncatedText
+              className='max-w-32'
+              value={row.original.owner.name}
+            />
+          ) : (
+            <span className='whitespace-nowrap text-muted-foreground'>
+              {t('tickets.unassigned')}
+            </span>
+          ),
+      },
+      tags: {
+        id: 'tags',
+        enableSorting: false,
+        header: t('tickets.fields.tags'),
+        cell: ({ row }) => <TagsCell tags={row.original.tags} />,
+      },
+      me: {
+        id: 'me',
+        enableSorting: false,
+        header: t('myTickets.column.me'),
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap'>
+            {row.original.ownerId === userId
+              ? t('myTickets.me.owner')
+              : t('myTickets.me.participant')}
+          </span>
+        ),
+      },
+      updatedAt: {
+        id: 'updatedAt',
+        accessorKey: 'updatedAt',
+        enableHiding: false,
+        enableSorting: sortable.includes('updatedAt'),
+        header: header('updatedAt', t('tickets.fields.updatedAt')),
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap text-muted-foreground'>
+            {format.dateTime(row.original.updatedAt)}
+          </span>
+        ),
+      },
+      createdAt: {
+        id: 'createdAt',
+        accessorKey: 'createdAt',
+        enableSorting: sortable.includes('createdAt'),
+        header: header('createdAt', t('tickets.fields.createdAt')),
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap text-muted-foreground'>
+            {format.dateTime(row.original.createdAt)}
+          </span>
+        ),
+      },
+    };
+    return columns.map((id) => all[id]);
+  }, [columns, sortable, userId, t, format, location.search, now]);
+}

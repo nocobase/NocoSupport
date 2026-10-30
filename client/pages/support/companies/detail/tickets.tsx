@@ -1,0 +1,180 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { PaginationState } from '@tanstack/react-table';
+import { PlusIcon, TicketIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useOutlet,
+  useOutletContext,
+} from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { Button } from '#components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+
+import { LoadError } from '../../load-error.js';
+import { TableSkeleton } from '../../skeletons.js';
+import { useTicketColumns } from '../../tickets/columns.js';
+import { RefreshButton } from '../../tickets/refresh-button.js';
+import { useFocusOnReturn } from '../../use-focus-on-return.js';
+import type {
+  TicketsOutletContext,
+  TicketSummary,
+} from '../../tickets/types.js';
+import type { CompanyPageOutletContext, ListBody } from '../../types.js';
+
+const PAGE_SIZE = 20;
+
+/**
+ * Tab `tickets` of a company's page (design §3.6): its tickets, latest update first, 20 a page. Like the Contacts
+ * tab, the page number stays in this tab's state rather than the URL, which belongs to the companies list.
+ */
+export default function CompanyTicketsTab(): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const pageContext = useOutletContext<CompanyPageOutletContext>();
+  const { company, reloadCompany, reportRows, focusTitle } = pageContext;
+  // Back from a ticket's page: focus its row again, or the company's name when the row is gone (A6; no search here).
+  useFocusOnReturn(useOutlet() !== null, focusTitle);
+  const createPermission = useCan({
+    resource: { type: 'composite', id: 'support.tickets' },
+    action: 'create',
+  });
+
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
+  const query = new URLSearchParams({
+    companyId: company.id,
+    page: String(pagination.pageIndex + 1),
+    pageSize: String(PAGE_SIZE),
+    sort: 'updatedAt',
+    order: 'desc',
+  });
+  const request = useListData<ListBody<TicketSummary>>(`tickets?${query}`, {
+    keepPreviousData: true,
+  });
+  const { reload, loading, error } = request;
+  const rows = request.data?.data;
+  const total = request.data?.meta.total;
+  const hasRows = error || rows === undefined ? undefined : (total ?? 0) > 0;
+  useEffect(() => {
+    reportRows('tickets', hasRows);
+  }, [reportRows, hasRows]);
+  useEffect(() => () => reportRows('tickets', undefined), [reportRows]);
+
+  // A new ticket changes the tab's count, which the company's detail carries.
+  const reloadAll = useCallback(() => {
+    reload();
+    reloadCompany();
+  }, [reload, reloadCompany]);
+  const outletContext = useMemo<TicketsOutletContext>(
+    () => ({
+      reload: reloadAll,
+      fixedCompany: { id: company.id, name: company.name },
+    }),
+    [reloadAll, company.id, company.name],
+  );
+
+  const columns = useTicketColumns({
+    columns: [
+      'number',
+      'title',
+      'status',
+      'priority',
+      'sla',
+      'contact',
+      'owner',
+      'updatedAt',
+    ],
+  });
+
+  let content: ReactElement;
+  if (error) {
+    content = <LoadError error={error} onRetry={reload} />;
+  } else if (rows === undefined) {
+    content = <TableSkeleton />;
+  } else if (total === 0) {
+    content = (
+      <Empty className='min-h-48 border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <TicketIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t('tickets.empty.companyTitle')}</EmptyTitle>
+          <EmptyDescription>
+            {createPermission.can
+              ? t('tickets.empty.companyDescription')
+              : t('support.noCreatePermission')}
+          </EmptyDescription>
+        </EmptyHeader>
+        {createPermission.can ? (
+          <EmptyContent>
+            <Button
+              nativeButton={false}
+              render={
+                <Link to={{ pathname: 'new', search: location.search }} />
+              }
+            >
+              <PlusIcon data-icon='inline-start' />
+              {t('tickets.create.action')}
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </Empty>
+    );
+  } else {
+    content = (
+      <DataTable
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        manualPagination
+        rowCount={total ?? 0}
+        paginationState={pagination}
+        onPaginationChange={(next) =>
+          setPagination((current) =>
+            typeof next === 'function' ? next(current) : next,
+          )
+        }
+        pageSizeOptions={[PAGE_SIZE]}
+        showSelectedCount={false}
+        loading={loading}
+      />
+    );
+  }
+
+  return (
+    <>
+      {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
+      <div className='flex items-center justify-end gap-2'>
+        {loading && rows !== undefined ? (
+          <Spinner className='text-muted-foreground' />
+        ) : null}
+        <RefreshButton loading={loading} onRefresh={reloadAll} />
+      </div>
+      {content}
+      {/* The create dialog and the ticket page open over this tab (I9). */}
+      <Outlet context={outletContext} />
+    </>
+  );
+}

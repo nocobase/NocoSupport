@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addBusinessMinutes,
+  businessMinutesBetween,
+  slaOnComplete,
+  slaOnCustomerMessage,
+  slaOnPause,
+  slaOnReply,
+  slaOnResume,
+  slaPolicyOf,
+  slaSchedule,
+  slaView,
+  storedSlaStatus,
+  type BusinessHours,
+  type SlaPolicy,
+  type SlaRecord,
+} from '../../server/support/sla.js';
+
+const always: BusinessHours = {
+  hoursMode: 'always',
+  workDays: null,
+  dayStart: null,
+  dayEnd: null,
+  timezone: null,
+};
+const shanghaiWeekdays: BusinessHours = {
+  hoursMode: 'custom',
+  workDays: [1, 2, 3, 4, 5],
+  dayStart: '09:00',
+  dayEnd: '18:00',
+  timezone: 'Asia/Shanghai',
+};
+const newYorkWeekdays: BusinessHours = {
+  hoursMode: 'custom',
+  workDays: [1, 2, 3, 4, 5],
+  dayStart: '09:00',
+  dayEnd: '17:00',
+  timezone: 'America/New_York',
+};
+
+const at = (value: string) => new Date(value);
+
+describe('business time', () => {
+  it('counts every minute around the clock', () => {
+    expect(
+      addBusinessMinutes(at('2026-10-30T09:00:00Z'), 90, always).toISOString(),
+    ).toBe('2026-10-30T10:30:00.000Z');
+    expect(
+      businessMinutesBetween(
+        at('2026-10-30T09:00:00Z'),
+        at('2026-10-31T09:00:00Z'),
+        always,
+      ),
+    ).toBe(1440);
+  });
+
+  it('skips the evening and the weekend in the service time zone', () => {
+    // Friday 17:00 in Shanghai, two working hours: one on Friday, one on Monday morning.
+    expect(
+      addBusinessMinutes(
+        at('2026-10-30T09:00:00Z'),
+        120,
+        shanghaiWeekdays,
+      ).toISOString(),
+    ).toBe('2026-11-02T02:00:00.000Z');
+    expect(
+      businessMinutesBetween(
+        at('2026-10-30T09:00:00Z'),
+        at('2026-11-02T02:00:00Z'),
+        shanghaiWeekdays,
+      ),
+    ).toBe(120);
+    // Starting outside working hours begins at the next working day's start.
+    expect(
+      addBusinessMinutes(
+        at('2026-10-31T03:00:00Z'),
+        30,
+        shanghaiWeekdays,
+      ).toISOString(),
+    ).toBe('2026-11-02T01:30:00.000Z');
+  });
+
+  it('follows a daylight saving change across the weekend', () => {
+    // Friday 16:00 EDT; New York falls back on Sunday 1 November, so Monday 10:00 is EST (UTC−5).
+    expect(
+      addBusinessMinutes(
+        at('2026-10-30T20:00:00Z'),
+        120,
+        newYorkWeekdays,
+      ).toISOString(),
+    ).toBe('2026-11-02T15:00:00.000Z');
+    expect(
+      businessMinutesBetween(
+        at('2026-10-30T20:00:00Z'),
+        at('2026-11-02T15:00:00Z'),
+        newYorkWeekdays,
+      ),
+    ).toBe(120);
+  });
+
+  it('measures a working window that contains the change itself', () => {
+    const night: BusinessHours = {
+      hoursMode: 'custom',
+      workDays: [1, 2, 3, 4, 5, 6, 7],
+      dayStart: '00:00',
+      dayEnd: '06:00',
+      timezone: 'America/New_York',
+    };
+    // 00:00 EDT to 06:00 EST on the day clocks go back: seven hours.
+    expect(
+      businessMinutesBetween(
+        at('2026-11-01T04:00:00Z'),
+        at('2026-11-01T11:00:00Z'),
+        night,
+      ),
+    ).toBe(420);
+    expect(
+      addBusinessMinutes(at('2026-11-01T04:00:00Z'), 420, night).toISOString(),
+    ).toBe('2026-11-01T11:00:00.000Z');
+  });
+
+  it('treats an incomplete schedule as around the clock', () => {
+    expect(
+      addBusinessMinutes(at('2026-10-30T09:00:00Z'), 60, {
+        ...shanghaiWeekdays,
+        workDays: [],
+      }).toISOString(),
+    ).toBe('2026-10-30T10:00:00.000Z');
+  });
+});
+
+const policy: SlaPolicy = {
+  ...always,
+  warnPercent: 20,
+  firstResponse: 60,
+  nextResponse: 120,
+  resolution: 600,
+};
+
+const fresh = (createdAt: string): SlaRecord => ({
+  status: 'pending',
+  createdAt: at(createdAt),
+  firstRespondedAt: null,
+  nextResponseStartedAt: null,
+  pausedMinutes: 0,
+  pausedAt: null,
+  completedAt: null,
+  slaBreached: false,
+});
+
+describe('ticket SLA', () => {
+  it('snapshots the targets of the ticket priority', () => {
+    const targets = {
+      urgent: { firstResponse: 10, nextResponse: 20, resolution: 30 },
+      high: { firstResponse: 1, nextResponse: 2, resolution: 3 },
+      normal: { firstResponse: null, nextResponse: null, resolution: 5 },
+      low: { firstResponse: 1, nextResponse: 1, resolution: 1 },
+    };
+    expect(
+      slaPolicyOf({ ...shanghaiWeekdays, warnPercent: 25, targets }, 'urgent'),
+    ).toEqual({
+      ...shanghaiWeekdays,
+      warnPercent: 25,
+      firstResponse: 10,
+      nextResponse: 20,
+      resolution: 30,
+    });
+    expect(
+      slaPolicyOf({ ...always, warnPercent: 20, targets }, 'normal'),
+    ).toMatchObject({ firstResponse: null, resolution: 5 });
+  });
+
+  it('dues from creation, the earliest open one first', () => {
+    const schedule = slaSchedule(policy, fresh('2026-10-30T00:00:00Z'));
+    expect(schedule.firstResponseDueAt?.toISOString()).toBe(
+      '2026-10-30T01:00:00.000Z',
+    );
+    expect(schedule.resolutionDueAt?.toISOString()).toBe(
+      '2026-10-30T10:00:00.000Z',
+    );
+    expect(schedule.slaDueAt?.toISOString()).toBe('2026-10-30T01:00:00.000Z');
+    // 20% of 60 minutes is 12: the warning starts 48 minutes in.
+    expect(schedule.slaWarnAt?.toISOString()).toBe('2026-10-30T00:48:00.000Z');
+    expect(
+      slaSchedule(null, fresh('2026-10-30T00:00:00Z')).slaDueAt,
+    ).toBeNull();
+  });
+
+  it('meets or breaches responses and starts the next one on a customer message', () => {
+    const record = fresh('2026-10-30T00:00:00Z');
+    const late = slaOnReply(policy, record, at('2026-10-30T01:30:00Z'));
+    expect(late.slaBreached).toBe(true);
+    const replied = slaOnReply(policy, record, at('2026-10-30T00:30:00Z'));
+    expect(replied.slaBreached).toBe(false);
+    expect(replied.slaDueAt?.toISOString()).toBe('2026-10-30T10:00:00.000Z');
+
+    const afterReply: SlaRecord = { ...record, ...replied };
+    const message = slaOnCustomerMessage(
+      policy,
+      afterReply,
+      at('2026-10-30T02:00:00Z'),
+    )!;
+    expect(message.nextResponseDueAt?.toISOString()).toBe(
+      '2026-10-30T04:00:00.000Z',
+    );
+    expect(message.slaDueAt?.toISOString()).toBe('2026-10-30T04:00:00.000Z');
+    // A message before any reply, or while one is pending, starts nothing.
+    expect(
+      slaOnCustomerMessage(policy, record, at('2026-10-30T02:00:00Z')),
+    ).toBeNull();
+    expect(
+      slaOnCustomerMessage(
+        policy,
+        { ...afterReply, ...message },
+        at('2026-10-30T02:10:00Z'),
+      ),
+    ).toBeNull();
+    const answered = slaOnReply(
+      policy,
+      { ...afterReply, ...message },
+      at('2026-10-30T03:00:00Z'),
+    );
+    expect(answered.nextResponseStartedAt).toBeNull();
+    expect(answered.nextResponseDueAt).toBeNull();
+  });
+
+  it('excludes paused time from the resolution and keeps response timers running', () => {
+    const record = {
+      ...fresh('2026-10-30T00:00:00Z'),
+      firstRespondedAt: at('2026-10-30T00:10:00Z'),
+    };
+    const paused = slaOnPause(policy, record, at('2026-10-30T01:00:00Z'));
+    const pausedRecord: SlaRecord = { ...record, ...paused, status: 'paused' };
+    expect(paused.slaDueAt).toBeNull();
+    const view = slaView(policy, pausedRecord, at('2026-10-30T05:00:00Z'));
+    expect(view.timers.resolution).toMatchObject({
+      state: 'paused',
+      remainingMinutes: 540,
+    });
+    const resumed = slaOnResume(
+      policy,
+      pausedRecord,
+      at('2026-10-30T03:00:00Z'),
+    );
+    expect(resumed.pausedMinutes).toBe(120);
+    expect(resumed.resolutionDueAt?.toISOString()).toBe(
+      '2026-10-30T12:00:00.000Z',
+    );
+  });
+
+  it('settles every timer on completion', () => {
+    const record = fresh('2026-10-30T00:00:00Z');
+    const done = slaOnComplete(policy, record, at('2026-10-30T02:00:00Z'));
+    // No reply before the first response was due: breached.
+    expect(done.slaBreached).toBe(true);
+    expect(done.slaDueAt).toBeNull();
+    const view = slaView(
+      policy,
+      { ...record, ...done, status: 'done' },
+      at('2026-10-30T03:00:00Z'),
+    );
+    expect(view.status).toBe('breached');
+    expect(view.timers.firstResponse.state).toBe('breached');
+    expect(view.timers.resolution.state).toBe('met');
+  });
+
+  it('reports ok, warning and breached as time passes', () => {
+    const record = fresh('2026-10-30T00:00:00Z');
+    expect(slaView(policy, record, at('2026-10-30T00:10:00Z')).status).toBe(
+      'ok',
+    );
+    const warning = slaView(policy, record, at('2026-10-30T00:50:00Z'));
+    expect(warning.status).toBe('warning');
+    expect(warning.timers.firstResponse).toMatchObject({
+      state: 'warning',
+      remainingMinutes: 10,
+    });
+    const breached = slaView(policy, record, at('2026-10-30T01:30:00Z'));
+    expect(breached.timers.firstResponse).toMatchObject({
+      state: 'breached',
+      remainingMinutes: -30,
+    });
+    expect(breached.status).toBe('breached');
+    expect(slaView(null, record, at('2026-10-30T01:30:00Z')).status).toBe(
+      'none',
+    );
+  });
+
+  it('derives a list status from the stored fields', () => {
+    const now = at('2026-10-30T01:00:00Z');
+    expect(
+      storedSlaStatus(
+        {
+          slaBreached: false,
+          slaDueAt: at('2026-10-30T02:00:00Z'),
+          slaWarnAt: at('2026-10-30T00:30:00Z'),
+          tracked: true,
+        },
+        now,
+      ),
+    ).toBe('warning');
+    expect(
+      storedSlaStatus(
+        { slaBreached: true, slaDueAt: null, slaWarnAt: null, tracked: true },
+        now,
+      ),
+    ).toBe('breached');
+    expect(
+      storedSlaStatus(
+        { slaBreached: false, slaDueAt: null, slaWarnAt: null, tracked: false },
+        now,
+      ),
+    ).toBe('none');
+  });
+});

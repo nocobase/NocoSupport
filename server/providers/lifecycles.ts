@@ -1,0 +1,404 @@
+import type { Application } from '@nocobase/app-server/application';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import {
+  databaseManagerToken,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
+import {
+  createRepositoryLifecycleStore,
+  LIFECYCLE_COLLECTIONS,
+  LIFECYCLE_PARAMETER_COLLECTIONS,
+  LifecycleRuntime,
+  StoredLifecycleParameters,
+  type LifecycleParameterStore,
+  type LifecycleStore,
+} from '@nocobase/lifecycle';
+import {
+  createLifecycleJobs,
+  type LifecycleJobs,
+} from '@nocobase/lifecycle/jobs';
+import {
+  createServiceToken,
+  ServiceProvider,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import {
+  approvalLifecycle,
+  type ApprovalLifecycleServices,
+} from '../lifecycles/approvals.js';
+import { ruleApprover } from '../support/approvals.js';
+import { activeUsers, userNames } from '../support/tickets.js';
+import { inboxRuntime, noticeSafely } from '../support/inbox.js';
+import { presetParameters, returnTicketsForTask } from '../support/presets.js';
+import { approvalNotices } from '../support/inbox-senders.js';
+import {
+  taskLifecycle,
+  type TaskLifecycleServices,
+} from '../lifecycles/tasks.js';
+import {
+  ticketLifecycle,
+  type SubstatusRef,
+  type TicketLifecycleServices,
+} from '../lifecycles/tickets.js';
+import { sortableId } from '../support/ticket-rows.js';
+import type { TicketState } from '../support/values.js';
+
+/** The application's package name, which scopes its jobs. */
+const SCOPE = 'nocosupport';
+
+/** Every stored lifecycle parameter of this application lives in this one scope. */
+export const LIFECYCLE_PARAMETER_SCOPE = 'default';
+
+export const lifecycleRuntimeToken: ServiceToken<LifecycleRuntime> =
+  createServiceToken<LifecycleRuntime>('app/lifecycle-runtime');
+
+/** The stored parameters, which workflow management reads and saves. */
+export const lifecycleParametersToken: ServiceToken<LifecycleParameterStore> =
+  createServiceToken<LifecycleParameterStore>('app/lifecycle-parameters');
+
+/** Work the sweep does besides triggers and pruning, such as waking scheduled tickets. */
+export const lifecycleSweepToken: ServiceToken<{
+  sweep(): Promise<void>;
+}> = createServiceToken('app/lifecycle-sweep');
+
+function substatusRef(row: Record<string, unknown>): SubstatusRef {
+  return {
+    id: String(row.id),
+    status: String(row.status) as TicketState,
+    key: String(row.key),
+    enabled: Boolean(row.enabled),
+    isDefault: Boolean(row.isDefault),
+  };
+}
+
+/** The tickets lifecycle's reads and writes, through the transaction a transition runs in. */
+export function ticketLifecycleServices(
+  connection: DatabaseConnection,
+): TicketLifecycleServices {
+  return {
+    substatuses: {
+      find: async (id) => {
+        const row = await connection
+          .repository('ticketSubstatuses')
+          .findOne({ filter: { id } });
+        return row ? substatusRef(row) : undefined;
+      },
+      defaultOf: async (status) => {
+        const row = await connection
+          .repository('ticketSubstatuses')
+          .findOne({ filter: { status, isDefault: true } });
+        return row ? substatusRef(row) : undefined;
+      },
+      // An enabled sub-status of the status by its built-in key, such as `closed`.
+      byKey: async (status, key) => {
+        const row = await connection
+          .repository('ticketSubstatuses')
+          .findOne({ filter: { status, key, enabled: true } });
+        return row ? substatusRef(row) : undefined;
+      },
+    },
+    timeline: {
+      activity: async ({ ticketId, at, actor, action, changes }) => {
+        // A transition a customer caused through the portal is theirs: their account is linked to a contact.
+        const customer =
+          !actor.system &&
+          Boolean(
+            await connection.query
+              .selectFrom('contacts')
+              .select('id')
+              .where('userId', '=', actor.id)
+              .executeTakeFirst(),
+          );
+        await connection.repository('ticketEntries').createOne({
+          values: {
+            id: sortableId(),
+            ticketId,
+            at,
+            type: 'activity',
+            actorType: actor.system
+              ? 'system'
+              : customer
+                ? 'customer'
+                : 'person',
+            actorId: actor.system ? null : actor.id,
+            content: null,
+            action,
+            changes: changes.map((change) => ({ ...change })),
+            customerVisible: false,
+          },
+        });
+        await connection.query
+          .updateTable('tickets')
+          .set({ updatedAt: at })
+          .where('id', '=', ticketId)
+          .execute();
+      },
+    },
+  };
+}
+
+/** The tasks lifecycle's writes, through the transaction a transition runs in. */
+export function taskLifecycleServices(
+  connection: DatabaseConnection,
+): TaskLifecycleServices {
+  const entry = (actorSystem: boolean | undefined, actorId: string) => ({
+    actorType: actorSystem ? 'system' : 'person',
+    actorId: actorSystem ? null : actorId,
+  });
+  return {
+    timeline: {
+      task: async (taskId, { at, actor, action, changes }) => {
+        await connection.repository('taskEntries').createOne({
+          values: {
+            id: sortableId(),
+            taskId,
+            at,
+            type: 'activity',
+            ...entry(actor.system, actor.id),
+            content: null,
+            action,
+            changes: changes.map((change) => ({ ...change })),
+          },
+        });
+      },
+      linkedTickets: async (taskId) => {
+        const rows = await connection.query
+          .selectFrom('ticketTaskLinks')
+          .select('ticketId')
+          .where('taskId', '=', taskId)
+          .orderBy('createdAt', 'asc')
+          .execute();
+        return rows.map((row) => String(row.ticketId));
+      },
+      ticket: async (ticketId, { at, actor, action, changes }) => {
+        await connection.repository('ticketEntries').createOne({
+          values: {
+            id: sortableId(),
+            ticketId,
+            at,
+            type: 'activity',
+            ...entry(actor.system, actor.id),
+            content: null,
+            action,
+            changes: changes.map((change) => ({ ...change })),
+            customerVisible: false,
+          },
+        });
+        await connection.query
+          .updateTable('tickets')
+          .set({ updatedAt: at })
+          .where('id', '=', ticketId)
+          .execute();
+      },
+    },
+    tickets: {
+      taskCompleted: async ({ taskId, title, actorId, entryId, tx }) => {
+        try {
+          await returnTicketsForTask(connection, tx, {
+            taskId,
+            title,
+            actorId,
+            entryId,
+          });
+        } catch (error) {
+          inboxRuntime.current?.warn(
+            'Bringing tickets back after a task failed.',
+            {
+              taskId,
+              error: error instanceof Error ? error.message : String(error),
+            },
+          );
+        }
+      },
+    },
+  };
+}
+
+/** The approvals lifecycle's reads and writes, through the transaction a transition runs in. */
+export function approvalLifecycleServices(
+  connection: DatabaseConnection,
+): ApprovalLifecycleServices {
+  return {
+    approvals: {
+      item: async (id) => {
+        const row = await connection.query
+          .selectFrom('approvalItems')
+          .select(['id', 'key', 'name', 'enabled'])
+          .where('id', '=', id)
+          .executeTakeFirst();
+        return row
+          ? {
+              id: String(row.id),
+              key: String(row.key),
+              name: typeof row.name === 'string' ? row.name : null,
+              enabled: Boolean(row.enabled),
+            }
+          : undefined;
+      },
+      eligibleApprover: async (userId) =>
+        (await activeUsers(connection, [userId])).has(userId),
+      personName: async (userId) =>
+        (await userNames(connection, [userId])).get(userId)?.name ?? null,
+      ruleApprover: (input) => ruleApprover(connection, input),
+    },
+    timeline: {
+      ticket: async (ticketId, { at, actor, action, changes }) => {
+        await connection.repository('ticketEntries').createOne({
+          values: {
+            id: sortableId(),
+            ticketId,
+            at,
+            type: 'activity',
+            actorType: actor.system ? 'system' : 'person',
+            actorId: actor.system ? null : actor.id,
+            content: null,
+            action,
+            changes: changes.map((change) => ({ ...change })),
+            customerVisible: false,
+          },
+        });
+        await connection.query
+          .updateTable('tickets')
+          .set({ updatedAt: at })
+          .where('id', '=', ticketId)
+          .execute();
+      },
+    },
+    inbox: {
+      approval: (record, fact, actorId) =>
+        noticeSafely(connection, 'approval', (savepoint) =>
+          approvalNotices(savepoint, record, fact, actorId),
+        ),
+    },
+  };
+}
+
+/** The one lifecycle runtime of the application, its store, its parameter store and the jobs that run its sweep. */
+export default class LifecycleProvider extends ServiceProvider<Application> {
+  public readonly name: string = 'app/lifecycle-provider';
+  private jobs: LifecycleJobs | undefined;
+  private runtime: LifecycleRuntime | undefined;
+  private store: LifecycleStore | undefined;
+
+  public override register(): void {
+    this.app.container.singleton(lifecycleRuntimeToken, () =>
+      this.lifecycleRuntime(),
+    );
+    this.app.container.singleton(lifecycleParametersToken, () =>
+      this.parameters(),
+    );
+    // The preset workflows read the tickets lifecycle's saved groups where no transition runs (the reminder sweep).
+    presetParameters.current = async (groupKey, transaction) =>
+      (
+        await this.parameters().read(
+          LIFECYCLE_PARAMETER_SCOPE,
+          groupKey,
+          transaction,
+        )
+      )?.values;
+  }
+
+  public override async start(): Promise<void> {
+    // Without the application's migrations (an embedded test scope, a database not yet migrated) there is nothing
+    // to sweep or recover: starting the jobs would only fail on the missing log tables.
+    const effectRuns = await this.database()
+      .collections()
+      .get(LIFECYCLE_COLLECTIONS.effectRuns)
+      .catch(() => undefined);
+    if (!effectRuns) {
+      this.app.container
+        .resolve(loggingToken)
+        .getLogger('lifecycle')
+        .warn(
+          'The lifecycle tables are missing: lifecycle jobs are not started.',
+        );
+      return;
+    }
+    await this.effectJobs().start(this.lifecycleRuntime());
+  }
+
+  public override async shutdown(): Promise<void> {
+    await this.jobs?.shutdown();
+  }
+
+  private database(): DatabaseManager {
+    return this.app.container.resolve(databaseManagerToken);
+  }
+
+  private lifecycleStore(): LifecycleStore {
+    this.store ??= createRepositoryLifecycleStore(this.database(), {
+      collections: LIFECYCLE_COLLECTIONS,
+    });
+    return this.store;
+  }
+
+  private parameters(): LifecycleParameterStore {
+    return new StoredLifecycleParameters(
+      this.lifecycleStore(),
+      LIFECYCLE_PARAMETER_COLLECTIONS,
+    );
+  }
+
+  private effectJobs(): LifecycleJobs {
+    if (this.jobs) return this.jobs;
+    const executors = this.app.container.resolve(jobExecutorServiceToken);
+    this.jobs = createLifecycleJobs({
+      jobs: executors.getJobExecutor(SCOPE),
+      schedule: executors.getScheduleExecutor(SCOPE),
+      jobName: `${SCOPE}/lifecycle-effect`, // stored with every queued task: keep it stable
+      sweepEveryMs: 60_000,
+      onSweep: async () => {
+        await this.lifecycleRuntime().prune({
+          olderThan: new Date(Date.now() - 7 * 86_400_000),
+        });
+        if (this.app.container.has(lifecycleSweepToken))
+          await this.app.container.resolve(lifecycleSweepToken).sweep();
+      },
+    });
+    return this.jobs;
+  }
+
+  private lifecycleRuntime(): LifecycleRuntime {
+    if (this.runtime) return this.runtime;
+    const logger = this.app.container
+      .resolve(loggingToken)
+      .getLogger('lifecycle');
+    const database = this.database();
+    const runtime = new LifecycleRuntime({
+      store: this.lifecycleStore(),
+      dispatcher: this.effectJobs(),
+      logger: {
+        warn: (message, details) => logger.warn({ details }, message),
+        error: (message, details) => logger.error({ details }, message),
+      },
+    });
+    runtime.register(ticketLifecycle, {
+      // A transition hands its transaction's connection; outside one, reads go through the default connection.
+      services: (handle) =>
+        ticketLifecycleServices(
+          (handle as DatabaseConnection | undefined) ?? database.connection(),
+        ),
+      parameterConfiguration: {
+        store: this.app.container.resolve(lifecycleParametersToken),
+        scope: () => LIFECYCLE_PARAMETER_SCOPE,
+      },
+    });
+    runtime.register(approvalLifecycle, {
+      services: (handle) =>
+        approvalLifecycleServices(
+          (handle as DatabaseConnection | undefined) ?? database.connection(),
+        ),
+    });
+    runtime.register(taskLifecycle, {
+      services: (handle) =>
+        taskLifecycleServices(
+          (handle as DatabaseConnection | undefined) ?? database.connection(),
+        ),
+    });
+    this.runtime = runtime;
+    return runtime;
+  }
+}

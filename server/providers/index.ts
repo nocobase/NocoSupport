@@ -1,0 +1,16 @@
+import FilesProvider from './files.js';
+import InboxProvider from './inbox.js';
+import LifecycleProvider from './lifecycles.js';
+import SubmissionProvider from './submission.js';
+import SupportProvider from './support.js';
+import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
+
+const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
+  SubmissionProvider,
+  LifecycleProvider,
+  SupportProvider,
+  InboxProvider,
+  FilesProvider,
+];
+
+export default serviceProviders;

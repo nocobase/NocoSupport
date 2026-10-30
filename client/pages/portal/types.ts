@@ -1,0 +1,58 @@
+import type { AttachedFile } from '../support/attachments/types.js';
+// The shapes `/portal/*` answers (server/routes/support/portal.ts): every field is listed there; nothing else of a
+// ticket reaches the portal.
+
+export const PORTAL_SCOPES = ['mine', 'company'] as const;
+export type PortalScope = (typeof PORTAL_SCOPES)[number];
+
+export type CustomerStatus =
+  'inProgress' | 'waitingForYou' | 'resolved' | 'closed';
+
+export interface PortalTicketSummary {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+  readonly customerStatus: CustomerStatus;
+  readonly contact: { readonly name: string };
+  /** Submitted by the calling contact. */
+  readonly fromMe: boolean;
+  readonly createdAt: string;
+  readonly lastActivityAt: string;
+  readonly lastSupportReplyAt: string | null;
+}
+
+export interface PortalTicket {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+  readonly description: string | null;
+  readonly customerStatus: CustomerStatus;
+  readonly contact: { readonly name: string };
+  readonly createdAt: string;
+  readonly lastActivityAt: string;
+  readonly canReply: boolean;
+  readonly canResolve: boolean;
+  /** `noReply`: closed automatically after the customer stopped replying (preset workflows design §8). */
+  readonly closedReason?: 'noReply' | null;
+  /** Submitted by the calling contact; a colleague of the same name is not. */
+  readonly fromMe: boolean;
+  /** The files the ticket was submitted with (attachments design §3.5). */
+  readonly descriptionFiles?: readonly AttachedFile[];
+}
+
+export interface PortalMessage {
+  readonly id: string;
+  readonly at: string;
+  readonly kind: 'customer' | 'support';
+  readonly author: { readonly name: string };
+  /** Written by the calling contact; a colleague of the same name is not. */
+  readonly fromMe: boolean;
+  readonly content: string;
+  /** Sent with it; only customer-visible messages reach the portal, so never a note's files. */
+  readonly files?: readonly AttachedFile[];
+}
+
+/** What the list passes to the pages over it (the create dialog, a ticket): reload the rows behind. */
+export interface PortalListContext {
+  readonly reload: () => void;
+}

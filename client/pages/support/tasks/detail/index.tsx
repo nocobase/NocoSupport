@@ -1,0 +1,518 @@
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  LinkIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
+
+import { BackButton } from '#components/back-button';
+import { LongText } from '#components/long-text';
+import { Markdown } from '#components/markdown';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { RouteChildPage } from '#components/route-child-page';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Skeleton } from '#components/ui/skeleton';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+
+import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
+import { statusOf } from '../../errors.js';
+import { LoadError } from '../../load-error.js';
+import { DetailSkeleton } from '../../skeletons.js';
+import { useNow } from '../../tickets/columns.js';
+import { useTicketFormat } from '../../tickets/format.js';
+import { useTicketLifecycle } from '../../tickets/options.js';
+import { RefreshButton } from '../../tickets/refresh-button.js';
+import {
+  isOverdue,
+  TASK_LIFECYCLE,
+  type TaskDetail,
+  type TaskEntry,
+  type TaskPageOutletContext,
+  type TasksOutletContext,
+} from '../types.js';
+import { TaskPropertiesCard, TaskTicketsCard } from './cards.js';
+import { TaskComposer } from './composer.js';
+import { TaskTimeline } from './timeline.js';
+import { useTaskTimeline } from './timeline-data.js';
+
+/**
+ * Route `:taskId` under every view that opens a task (the tasks views, My tickets → Tasks, a company's Tasks tab, a
+ * ticket page): the task's own page, covering that view (design §3.4). It leaves by the back button.
+ */
+export default function TaskPage(): ReactElement {
+  const { taskId = '' } = useParams();
+  return <TaskPageContent key={taskId} taskId={taskId} />;
+}
+
+function TaskPageContent({
+  taskId,
+}: {
+  readonly taskId: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const format = useTicketFormat();
+  const now = useNow();
+  const parent = useOutletContext<Partial<TasksOutletContext> | undefined>();
+  const reloadView = parent?.reload;
+  const focusAfterDelete = parent?.focusAfterDelete;
+  const nested = parent?.nested === true;
+
+  const request = useListData<{ data: TaskDetail }>(
+    `tasks/${encodeURIComponent(taskId)}`,
+  );
+  const { reload: reloadTask, replaceData } = request;
+  const [gone, setGone] = useState(false);
+  const notFound = gone || statusOf(request.error) === 404;
+  const task = notFound ? undefined : request.data?.data;
+  const timeline = useTaskTimeline(taskId);
+  const { reloadNewest, append } = timeline;
+  const lifecycle = useTicketLifecycle(TASK_LIFECYCLE, taskId);
+
+  useEffect(() => {
+    if (statusOf(request.error) === 404) reloadView?.();
+  }, [request.error, reloadView]);
+
+  const refreshAll = useCallback(() => {
+    reloadTask();
+    reloadNewest();
+    reloadView?.();
+  }, [reloadTask, reloadNewest, reloadView]);
+  const onSaved = useCallback(
+    (saved: TaskDetail) => {
+      replaceData({ data: saved });
+      // Each change writes its activity entry; the view behind shows it on return (design §3.4).
+      reloadNewest();
+      reloadView?.();
+    },
+    [replaceData, reloadNewest, reloadView],
+  );
+  const onNotFound = useCallback(() => {
+    setGone(true);
+    reloadView?.();
+  }, [reloadView]);
+
+  // Someone else moved the task on: the polled lifecycle view is ahead of the page (design §3.4). Notes and links do
+  // not move the version, so Refresh stays for them.
+  const polledVersion = lifecycle.view?.version ?? null;
+  const shownVersion = task?.version;
+  useEffect(() => {
+    if (
+      polledVersion !== null &&
+      shownVersion !== undefined &&
+      polledVersion > shownVersion
+    )
+      refreshAll();
+  }, [polledVersion, shownVersion, refreshAll]);
+
+  const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
+    null,
+  );
+  const focusTitle = useCallback(() => {
+    requestAnimationFrame(() => titleElement?.focus());
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) titleElement?.focus();
+    }, 400);
+  }, [titleElement]);
+  const focusOnLoad =
+    (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (!focusOnLoad || focusedRef.current || !task || !titleElement) return;
+    focusedRef.current = true;
+    titleElement.focus();
+  }, [focusOnLoad, task, titleElement]);
+
+  const notFoundRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gone) notFoundRef.current?.focus();
+  }, [gone]);
+
+  const endRef = useRef<HTMLDivElement>(null);
+  const onPosted = useCallback(
+    (entries: readonly TaskEntry[], saved: TaskDetail) => {
+      replaceData({ data: saved });
+      append(entries);
+      reloadNewest();
+      reloadView?.();
+      requestAnimationFrame(() =>
+        endRef.current?.scrollIntoView?.({ block: 'nearest' }),
+      );
+    },
+    [replaceData, append, reloadNewest, reloadView],
+  );
+
+  const [focusTicketId, setFocusTicketId] = useState<string | null>(null);
+  const clearFocusTicket = useCallback(() => setFocusTicketId(null), []);
+  const linksChanged = useCallback(() => {
+    reloadTask();
+    reloadNewest();
+    reloadView?.();
+  }, [reloadTask, reloadNewest, reloadView]);
+
+  const outletContext = useMemo<TaskPageOutletContext | undefined>(
+    () =>
+      task
+        ? {
+            task,
+            onSaved,
+            onNotFound,
+            focusTitle,
+            reload: linksChanged,
+            focusTicket: setFocusTicketId,
+            nested: true,
+          }
+        : undefined,
+    [task, onSaved, onNotFound, focusTitle, linksChanged],
+  );
+
+  const [deleting, setDeleting] = useState<'confirm' | 'busy' | null>(null);
+  const [deleteError, setDeleteError] = useState<string>();
+  async function remove(): Promise<void> {
+    if (!task) return;
+    setDeleting('busy');
+    setDeleteError(undefined);
+    const leave = (message: string): void => {
+      toaster.show({ type: 'success', title: message });
+      reloadView?.();
+      setDeleting(null);
+      // Back to the view behind (route-relative, so a task over a ticket returns to the ticket), focus set there.
+      void navigate(
+        { pathname: '..', search: location.search },
+        { relative: 'route', replace: true },
+      );
+      focusAfterDelete?.();
+    };
+    try {
+      await api.request({
+        path: `tasks/${encodeURIComponent(task.id)}`,
+        method: 'DELETE',
+      });
+      leave(t('tasks.deleted', { title: task.title }));
+    } catch (error: unknown) {
+      const status = statusOf(error);
+      if (status === 404)
+        leave(t('tasks.alreadyDeleted', { title: task.title }));
+      else {
+        setDeleting('confirm');
+        setDeleteError(
+          status === 403
+            ? t('support.deleteError.forbidden')
+            : t('tasks.error.deleteFailed'),
+        );
+      }
+    }
+  }
+
+  let body: ReactElement;
+  if (notFound || (request.error && !task)) {
+    body = (
+      <LoadError
+        ref={notFoundRef}
+        error={notFound ? undefined : request.error}
+        notFound={notFound}
+        notFoundMessage={t('tasks.error.notFound')}
+        onRetry={reloadTask}
+        notFoundAction={
+          <Button
+            variant='outline'
+            size='sm'
+            nativeButton={false}
+            render={
+              <Link
+                replace
+                to={{ pathname: '..', search: location.search }}
+                relative='route'
+              />
+            }
+          >
+            {t('navigation.back')}
+          </Button>
+        }
+      />
+    );
+  } else if (!task) {
+    body = (
+      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+        <div
+          role='status'
+          aria-label={t('status.loading')}
+          className='flex flex-col gap-3'
+        >
+          <Skeleton className='h-24 w-full' />
+          <Skeleton className='h-5 w-2/3' />
+          <Skeleton className='h-24 w-full' />
+        </div>
+        <div className='rounded-lg border p-4'>
+          <DetailSkeleton />
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+        <div className='flex min-w-0 flex-col gap-4'>
+          <section
+            aria-label={t('tasks.cards.description')}
+            className='flex flex-col gap-2 rounded-lg border bg-card p-4'
+          >
+            <h2 className='text-sm font-semibold'>
+              {t('tasks.cards.description')}
+            </h2>
+            {task.description?.trim() ? (
+              <LongText lines={5}>
+                <Markdown>{task.description}</Markdown>
+              </LongText>
+            ) : (
+              <p className='text-sm text-muted-foreground'>
+                {t('tasks.detail.noDescription')}
+              </p>
+            )}
+          </section>
+          <TaskTimeline timeline={timeline} />
+          {task.can.handle ? (
+            <TaskComposer
+              task={task}
+              onPosted={onPosted}
+              onRefresh={refreshAll}
+              onForbidden={reloadTask}
+              onNotFound={onNotFound}
+            />
+          ) : (
+            <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
+              {t('tasks.detail.readOnly')}
+            </p>
+          )}
+          <div ref={endRef} />
+        </div>
+        {/* Below the history on a narrow screen, beside it from lg up (design §3.4). */}
+        <div className='flex min-w-0 flex-col gap-4'>
+          <TaskPropertiesCard
+            task={task}
+            client={lifecycle.client}
+            onSaved={onSaved}
+            onChanged={refreshAll}
+            onNotFound={onNotFound}
+          />
+          <TaskTicketsCard
+            task={task}
+            nested={nested}
+            onChanged={linksChanged}
+            onNotFound={onNotFound}
+            focusTicketId={focusTicketId}
+            onFocused={clearFocusTicket}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const description = task ? (
+    <span className='flex flex-col gap-2'>
+      <span className='flex flex-wrap items-center gap-2'>
+        <TaskStatusBadge status={task.status} size='sm' />
+        {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+      </span>
+      <span>
+        {task.createdBy
+          ? t('tasks.detail.createdLine', {
+              name: task.createdBy.name,
+              time: format.dateTime(task.createdAt),
+            })
+          : t('tasks.detail.createdLineNoName', {
+              time: format.dateTime(task.createdAt),
+            })}
+      </span>
+    </span>
+  ) : undefined;
+
+  return (
+    <>
+      <RouteChildPage>
+        <PageContainer>
+          <BackButton />
+          <PageHeader
+            title={
+              <span
+                ref={setTitleElement}
+                tabIndex={-1}
+                className='break-words outline-none'
+              >
+                {task ? (
+                  task.title
+                ) : notFound || request.error ? (
+                  t('tasks.detail.title')
+                ) : (
+                  <Skeleton className='inline-block h-8 w-64 align-middle' />
+                )}
+              </span>
+            }
+            description={description}
+            actions={
+              task ? (
+                <>
+                  <RefreshButton
+                    loading={request.loading}
+                    onRefresh={refreshAll}
+                  />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant='outline'
+                          size='icon'
+                          aria-label={t('support.actions.moreActions')}
+                        />
+                      }
+                    >
+                      <MoreHorizontalIcon />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align='end'
+                      className='w-auto min-w-40'
+                    >
+                      <DropdownMenuGroup>
+                        {task.can.handle ? (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void navigate({
+                                pathname: 'edit',
+                                search: location.search,
+                              })
+                            }
+                          >
+                            <PencilIcon />
+                            {t('support.actions.edit')}
+                          </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuItem
+                          onClick={() => {
+                            void copyText(window.location.href).then((copied) =>
+                              toaster.show(
+                                copied
+                                  ? {
+                                      type: 'success',
+                                      title: t('tickets.detail.linkCopied'),
+                                    }
+                                  : {
+                                      type: 'error',
+                                      title: t('support.copyFailed'),
+                                    },
+                              ),
+                            );
+                          }}
+                        >
+                          <LinkIcon />
+                          {t('tickets.detail.copyLink')}
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                      {task.can.delete ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem
+                              variant='destructive'
+                              onClick={() => {
+                                setDeleteError(undefined);
+                                setDeleting('confirm');
+                              }}
+                            >
+                              <Trash2Icon />
+                              {t('support.actions.delete')}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ) : undefined
+            }
+          />
+          {body}
+        </PageContainer>
+      </RouteChildPage>
+      {task ? (
+        <AlertDialog
+          open={deleting !== null}
+          onOpenChange={(open) => {
+            if (!open && deleting !== 'busy') setDeleting(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('tasks.delete.title', { title: task.title })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('tasks.delete.description')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {deleteError ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {deleteError}
+              </p>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting === 'busy'}>
+                {t('actions.cancel')}
+              </AlertDialogCancel>
+              <Button
+                variant='destructive'
+                disabled={deleting === 'busy'}
+                onClick={() => void remove()}
+              >
+                {deleting === 'busy' ? (
+                  <Spinner data-icon='inline-start' />
+                ) : null}
+                {t('support.actions.delete')}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+      {/* The edit and link dialogs, and a linked ticket's page, stack on this page (I9). */}
+      {outletContext ? <Outlet context={outletContext} /> : null}
+    </>
+  );
+}

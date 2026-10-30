@@ -1,0 +1,505 @@
+import { z } from 'zod';
+
+import {
+  ACTOR_TYPES,
+  ENTRY_TYPES,
+  PRIORITIES,
+  SERVICE_TERM_STATUSES,
+  TAG_COLORS,
+  TICKET_SOURCES,
+  TICKET_STATES,
+} from '../../support/values.js';
+import { Page, PageSize, Search, Version } from './shared.js';
+
+// Request and response schemas of the tickets feature's endpoints.
+
+const Id = z.string().min(1).max(64);
+const Name = (max: number) => z.string().trim().min(1).max(max);
+const LongText = z.string().max(30000);
+const Named = z.object({ id: z.string(), name: z.string() });
+const Instant = z.iso.datetime();
+
+/** A file attached to something, as every response lists it; download it from `contentUrl` (an attachment). */
+export const SupportFile = z
+  .object({
+    id: z.string(),
+    filename: z.string(),
+    ext: z.string(),
+    mimeType: z.string(),
+    size: z.number().int(),
+    createdAt: Instant,
+    updatedAt: Instant,
+    contentUrl: z.string().meta({
+      description:
+        'The bytes, with the application base path; served as an attachment (`nosniff`, sandboxed) to who may see the record.',
+    }),
+  })
+  .meta({ ref: 'SupportFile' });
+
+/** Uploads to attach on save: the caller's own, not yet attached (`POST /api/supportFiles/uploadOne`). */
+export const FileIds = z.array(Id).max(50).optional().meta({
+  description:
+    'Ids of the caller’s own unattached uploads to attach; `FILE_NOT_ATTACHABLE` or `TOO_MANY_ATTACHMENTS` otherwise, and nothing is saved.',
+});
+
+export const TicketState = z.enum(TICKET_STATES);
+export const Priority = z.enum(PRIORITIES);
+export const TagColor = z.enum(TAG_COLORS);
+export const TicketSource = z.enum(TICKET_SOURCES);
+export const EntryType = z.enum(ENTRY_TYPES);
+
+// Tags
+
+export const TagParams = z.object({ tagId: Id });
+
+export const Tag = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    color: TagColor,
+    description: z.string().nullable(),
+    sort: z.number().int(),
+    enabled: z.boolean(),
+    ticketCount: z.number().int(),
+    updatedAt: Instant,
+    version: z.number().int(),
+  })
+  .meta({ ref: 'SupportTag' });
+
+export const CreateTagInput = z.strictObject({
+  name: Name(64),
+  color: TagColor.default('gray'),
+  description: z.string().trim().max(255).nullable().optional(),
+  sort: z.number().int().min(-100000).max(100000).default(0),
+  enabled: z.boolean().default(true),
+});
+
+export const UpdateTagInput = z.strictObject({
+  version: Version,
+  name: Name(64).optional(),
+  color: TagColor.optional(),
+  description: z.string().trim().max(255).nullable().optional(),
+  sort: z.number().int().min(-100000).max(100000).optional(),
+  enabled: z.boolean().optional(),
+});
+
+// Sub-statuses
+
+export const SubstatusParams = z.object({ substatusId: Id });
+
+export const Substatus = z
+  .object({
+    id: z.string(),
+    status: TicketState,
+    key: z.string(),
+    name: z.string().nullable().meta({
+      description:
+        'Null for a built-in shown with the translated label of its `key`.',
+    }),
+    builtIn: z.boolean(),
+    isDefault: z.boolean(),
+    needsPausedUntil: z.boolean().meta({
+      description:
+        'A ticket in it waits until `pausedUntil` and wakes then (`scheduled`); it cannot be the default.',
+    }),
+    sort: z.number().int(),
+    enabled: z.boolean(),
+    ticketCount: z.number().int(),
+    updatedAt: Instant,
+    version: z.number().int(),
+  })
+  .meta({ ref: 'SupportTicketSubstatus' });
+
+export const CreateSubstatusInput = z.strictObject({
+  status: TicketState,
+  name: Name(64),
+  sort: z.number().int().min(-100000).max(100000).default(0),
+  enabled: z.boolean().default(true),
+  isDefault: z.boolean().default(false),
+});
+
+export const UpdateSubstatusInput = z.strictObject({
+  version: Version,
+  name: Name(64).nullable().optional().meta({
+    description: 'Null puts a built-in back to its translated label.',
+  }),
+  sort: z.number().int().min(-100000).max(100000).optional(),
+  enabled: z.boolean().optional(),
+  isDefault: z.literal(true).optional().meta({
+    description:
+      'Makes this the default of its status; the previous default stops being one.',
+  }),
+});
+
+export const SubstatusRef = z
+  .object({
+    id: z.string(),
+    key: z.string(),
+    name: z.string().nullable(),
+    status: TicketState,
+    needsPausedUntil: z.boolean(),
+  })
+  .meta({ ref: 'SupportTicketSubstatusRef' });
+
+export const TagRef = z
+  .object({ id: z.string(), name: z.string(), color: TagColor })
+  .meta({ ref: 'SupportTagRef' });
+
+export const TicketOptions = z.object({
+  tags: TagRef.extend({ description: z.string().nullable() }).array(),
+  substatuses: z.object({
+    pending: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
+    paused: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
+    done: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
+  }),
+});
+
+export const OptionsQuery = z.object({
+  q: Search,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const CompanyOptionsQuery = OptionsQuery.extend({
+  includeInactive: z.enum(['true', 'false']).optional(),
+});
+
+export const ContactOptionsQuery = OptionsQuery.extend({ companyId: Id });
+
+export const CompanyOption = Named.extend({
+  status: z.enum(['active', 'inactive']),
+});
+export const ContactOption = Named.extend({
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export const ServiceFilterOption = Named.extend({
+  enabled: z.boolean(),
+  isDefault: z.boolean(),
+});
+
+// SLA
+
+const TimerState = z.enum([
+  'none',
+  'paused',
+  'met',
+  'breached',
+  'warning',
+  'ok',
+]);
+const SlaStatus = z.enum(['none', 'ok', 'warning', 'breached']);
+const Timer = z.object({
+  state: TimerState,
+  target: z.number().int().nullable().meta({ description: 'Minutes.' }),
+  dueAt: Instant.nullable(),
+  at: Instant.nullable().meta({
+    description: 'When the timer was met or settled.',
+  }),
+  remainingMinutes: z.number().int().nullable().meta({
+    description:
+      'Business minutes left, negative once overdue; frozen while paused.',
+  }),
+});
+export const Sla = z
+  .object({
+    status: SlaStatus,
+    dueAt: Instant.nullable(),
+    hours: z
+      .object({
+        mode: z.enum(['always', 'custom']),
+        workDays: z.array(z.number().int()).nullable(),
+        dayStart: z.string().nullable(),
+        dayEnd: z.string().nullable(),
+        timezone: z.string().nullable(),
+      })
+      .nullable(),
+    warnPercent: z.number().int().nullable(),
+    pausedMinutes: z.number().int(),
+    timers: z.object({
+      firstResponse: Timer,
+      nextResponse: Timer,
+      resolution: Timer,
+    }),
+  })
+  .meta({ ref: 'SupportTicketSla' });
+
+// Tickets
+
+export const TicketParams = z.object({ ticketId: Id });
+
+const DateOrInstant = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+
+export const ListTicketsQuery = z.object({
+  view: z
+    .enum(['all', 'mine', 'unassigned', 'warning', 'breached'])
+    .default('all'),
+  status: z.enum([...TICKET_STATES, 'open']).optional(),
+  substatusId: Id.optional(),
+  priority: Priority.optional(),
+  ownerId: Id.optional().meta({
+    description:
+      '`none` for unassigned. Ignored with `view=mine` and `view=unassigned`.',
+  }),
+  companyId: Id.optional(),
+  contactId: Id.optional(),
+  serviceId: Id.optional(),
+  tagId: Id.optional(),
+  source: TicketSource.optional(),
+  createdFrom: DateOrInstant.optional().meta({
+    description:
+      'Inclusive. A calendar date is read in `timezone` (the server zone without it).',
+  }),
+  createdTo: DateOrInstant.optional().meta({
+    description: 'Inclusive: a calendar date includes that whole day.',
+  }),
+  timezone: z.string().max(64).optional(),
+  role: z.enum(['owner', 'participant']).optional().meta({
+    description: 'With `view=mine`: only owned, or only participating.',
+  }),
+  includeDone: z.enum(['true', 'false']).optional().meta({
+    description:
+      'With `view=mine`: also list done tickets (last). They are left out by default unless `status` is given.',
+  }),
+  q: Search.meta({
+    description: 'A number, with or without `NS-`, or words of the title.',
+  }),
+  page: Page,
+  pageSize: PageSize,
+  sort: z
+    .enum(['createdAt', 'updatedAt', 'slaDueAt', 'priority', 'attention'])
+    .default('updatedAt'),
+  order: z.enum(['asc', 'desc']).default('desc').meta({
+    description:
+      '`priority` `desc` is urgent first; `slaDueAt` lists tickets without a due time last; `attention` ignores it.',
+  }),
+});
+
+export const TicketSummary = z
+  .object({
+    id: z.string(),
+    number: z.number().int(),
+    title: z.string(),
+    status: TicketState,
+    substatus: SubstatusRef.nullable(),
+    priority: Priority,
+    source: TicketSource,
+    company: Named.nullable(),
+    contact: Named.nullable(),
+    serviceId: z.string(),
+    ownerId: z.string().nullable(),
+    owner: Named.nullable(),
+    participantIds: z.array(z.string()),
+    tags: TagRef.array(),
+    sla: z.object({ status: SlaStatus, dueAt: Instant.nullable() }),
+    createdAt: Instant,
+    updatedAt: Instant,
+  })
+  .meta({ ref: 'SupportTicketSummary' });
+
+const Blocker = z.object({
+  source: z.enum(['state', 'guard', 'manual']),
+  kind: z.enum(['permission', 'precondition']),
+  code: z.string(),
+  message: z.string(),
+});
+export const AvailableTransition = z.object({
+  name: z.string(),
+  title: z.string(),
+  to: z.array(z.string()),
+  allowed: z.boolean(),
+  blockers: Blocker.array(),
+});
+
+export const TicketDetail = TicketSummary.extend({
+  description: z.string().nullable(),
+  contact: Named.extend({
+    email: z.string().nullable(),
+    phone: z.string().nullable(),
+    employed: z.boolean(),
+  }).nullable(),
+  company: Named.extend({ status: z.enum(['active', 'inactive']) }).nullable(),
+  service: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      isDefault: z.boolean().meta({
+        description:
+          'The catalog default, used because the company holds no active service of its own.',
+      }),
+      companyServiceId: z.string().nullable(),
+      startDate: z.iso.date().nullable(),
+      endDate: z.iso.date().nullable(),
+      termStatus: z.enum(SERVICE_TERM_STATUSES).nullable(),
+    })
+    .nullable(),
+  serviceNeedsChoice: z.boolean(),
+  participants: Named.array(),
+  createdBy: Named.nullable(),
+  pausedUntil: Instant.nullable(),
+  completedAt: Instant.nullable(),
+  reopenUntil: Instant.nullable().meta({
+    description: 'The last moment a done ticket can be reopened.',
+  }),
+  statusChangedAt: Instant,
+  sla: Sla,
+  version: z.number().int().meta({
+    description:
+      'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
+  }),
+  portalVisible: z.boolean().meta({
+    description:
+      'Whether the customer portal shows this ticket and its replies: a portal ticket someone there may see.',
+  }),
+  portalAudience: z.enum(['contact', 'company']).nullable().meta({
+    description:
+      'Who sees it there: its contact, or the company’s contacts when the company shares tickets.',
+  }),
+  taskCount: z.number().int().nullable().meta({
+    description: 'Linked tasks the caller may view; null without tasks `view`.',
+  }),
+  descriptionFiles: SupportFile.array().meta({
+    description: 'The files sent with the ticket when it was created.',
+  }),
+  approvalCount: z.number().int().nullable().meta({
+    description: 'The ticket’s approvals; null without any approvals action.',
+  }),
+  available: AvailableTransition.array(),
+  can: z.object({ handle: z.boolean(), assign: z.boolean() }),
+}).meta({ ref: 'SupportTicketDetail' });
+
+export const CreateTicketInput = z.strictObject({
+  title: Name(255),
+  description: LongText.nullable().optional(),
+  fileIds: FileIds,
+  companyId: Id,
+  contactId: Id,
+  priority: Priority.default('normal'),
+  tagIds: z.array(Id).max(20).optional(),
+  ownerId: Id.nullable().optional().meta({
+    description:
+      'Yourself or null without `assign`; anyone with it. Defaults to nobody.',
+  }),
+});
+
+export const UpdateTicketInput = z
+  .strictObject({
+    version: z.number().int().min(0).meta({
+      description: 'The ticket `version` as it was read.',
+    }),
+    title: Name(255).optional(),
+    description: LongText.nullable().optional(),
+    priority: Priority.optional(),
+    tagIds: z.array(Id).max(20).optional(),
+    ownerId: Id.nullable().optional(),
+    participantIds: z.array(Id).max(50).optional(),
+    serviceId: Id.optional(),
+  })
+  .refine((input) => Object.keys(input).length > 1, {
+    message: 'Send at least one field to change.',
+  });
+
+export const ServiceOption = z
+  .object({
+    id: z.string().meta({ description: 'The service id.' }),
+    name: z.string(),
+    isDefault: z.boolean(),
+    companyServiceId: z.string().nullable(),
+    startDate: z.iso.date().nullable(),
+    endDate: z.iso.date().nullable(),
+    termStatus: z.enum(SERVICE_TERM_STATUSES).nullable(),
+  })
+  .meta({ ref: 'SupportTicketServiceOption' });
+
+// Timeline
+
+export const Entry = z
+  .object({
+    id: z.string(),
+    ticketId: z.string(),
+    at: Instant,
+    type: EntryType,
+    actorType: z.enum(ACTOR_TYPES),
+    actorId: z.string().nullable(),
+    actor: Named.nullable(),
+    content: z.string().nullable(),
+    action: z.string().nullable(),
+    changes: z
+      .array(
+        z.object({
+          field: z.string(),
+          // An id, a key, a list of ids or a time: whatever the field holds; labels come from `refs`.
+          from: z.unknown(),
+          to: z.unknown(),
+        }),
+      )
+      .nullable(),
+    customerVisible: z.boolean(),
+    files: SupportFile.array().meta({
+      description:
+        'Sent with the entry; entries are append-only, so are their files.',
+    }),
+  })
+  .meta({ ref: 'SupportTicketEntry' });
+
+export const EntryRefs = z.object({
+  users: z.record(z.string(), z.object({ name: z.string() })),
+  tags: z.record(z.string(), z.object({ name: z.string(), color: TagColor })),
+  substatuses: z.record(
+    z.string(),
+    z.object({
+      key: z.string(),
+      name: z.string().nullable(),
+      status: TicketState,
+    }),
+  ),
+  services: z.record(z.string(), z.object({ name: z.string() })),
+});
+
+export const EntriesQuery = z.object({
+  before: z.string().max(200).optional().meta({
+    description:
+      'The `meta.cursor` of the previous page: entries older than it.',
+  }),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const EntriesMeta = z.object({
+  hasMore: z.boolean(),
+  cursor: z.string().nullable().meta({
+    description: 'Pass as `before` for the page of older entries.',
+  }),
+  refs: EntryRefs,
+});
+
+export const CreateEntryInput = z
+  .strictObject({
+    type: z.enum(['customerMessage', 'reply', 'note']),
+    content: z.string().trim().max(30000).default('').meta({
+      description: 'May be empty when files are sent.',
+    }),
+    fileIds: FileIds,
+    then: z
+      .strictObject({
+        transition: z.literal('pause'),
+        substatusId: Id.optional(),
+        pausedUntil: z.iso.datetime({ offset: true }).optional(),
+      })
+      .optional()
+      .meta({
+        description:
+          'With a reply: pause the ticket in the same transaction. Refused, nothing is written.',
+      }),
+  })
+  .refine((input) => input.content !== '' || Boolean(input.fileIds?.length), {
+    message: 'Write something or attach a file.',
+    path: ['content'],
+  });
+
+export const CreatedEntries = z.object({
+  entries: Entry.array(),
+  ticket: TicketDetail,
+});
+
+export const IdempotencyHeader = z.object({
+  'idempotency-key': z.string().min(1).max(200),
+});

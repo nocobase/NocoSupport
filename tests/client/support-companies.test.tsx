@@ -1,0 +1,312 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import CompaniesPage from '../../client/pages/support/companies/index.js';
+import NewCompanyPage from '../../client/pages/support/companies/new.js';
+import {
+  agent,
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+const company = {
+  id: 'c-1',
+  name: 'Acme Robotics',
+  type: 'direct',
+  industry: 'software',
+  country: 'CN',
+  state: 'Zhejiang',
+  city: 'Hangzhou',
+  ownerId: agent.id,
+  owner: agent,
+  status: 'active',
+  updatedAt: '2026-10-01T08:00:00.000Z',
+};
+const page = (rows: unknown[], total = rows.length) => ({
+  data: rows,
+  meta: { page: 1, pageSize: 20, total },
+});
+const all: Grants = {
+  'composite:support.companies': ['view', 'create', 'edit', 'delete'],
+};
+
+let listAnswer: (call: ApiCall) => unknown;
+let createAnswer: (call: ApiCall) => unknown;
+let deleteAnswer: (call: ApiCall) => unknown;
+const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'DELETE') return deleteAnswer(call);
+  if (call.method === 'GET' && call.path === 'companies')
+    return listAnswer(call);
+  if (call.method === 'POST' && call.path === 'companies')
+    return createAnswer(call);
+  if (call.method === 'GET' && call.path === 'supportAssignees')
+    return { data: [agent, { id: 'u-2', name: 'Bea Chen' }] };
+  return apiError(404, 'NOT_HANDLED');
+});
+
+function Pages() {
+  return (
+    <Routes>
+      <Route path='/companies' element={<CompaniesPage />}>
+        <Route path='new' element={<NewCompanyPage />} />
+        <Route path=':companyId' element={<h2>Company page</h2>} />
+      </Route>
+    </Routes>
+  );
+}
+
+function render(route = '/companies', grants: Grants = all) {
+  return renderSupport(<Pages />, { route, grants, api });
+}
+
+describe('companies list', () => {
+  beforeEach(() => {
+    api.mockClear();
+    listAnswer = () => page([company]);
+    createAnswer = () => apiError(500);
+    deleteAnswer = () => new Response(null, { status: 204 });
+  });
+
+  it('asks for the page the URL names, sorted by update time, and shows the rows', async () => {
+    await render('/companies?q=acme&status=active&page=2');
+
+    expect(
+      await screen.findByRole('link', { name: company.name }),
+    ).toHaveAttribute('href', expect.stringContaining('/companies/c-1'));
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'companies',
+        query: {
+          q: 'acme',
+          status: 'active',
+          page: '2',
+          pageSize: '20',
+          sort: 'updatedAt',
+          order: 'desc',
+        },
+      }),
+    );
+    // Rows loaded: the header carries the primary action.
+    expect(
+      screen.getByRole('button', { name: enUS.companies.create.action }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Direct')).toBeInTheDocument();
+  });
+
+  it('shows the empty state with its action, and none in the header', async () => {
+    listAnswer = () => page([]);
+    await render();
+
+    expect(
+      await screen.findByText(enUS.companies.empty.title),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.companies.create.action }),
+    ).toHaveLength(1);
+  });
+
+  it('asks for permission instead of offering to create without it', async () => {
+    listAnswer = () => page([]);
+    await render('/companies', {
+      'composite:support.companies': ['view'],
+    });
+
+    expect(
+      await screen.findByText(enUS.support.noCreatePermission),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.companies.create.action }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells no results apart from an empty list, and clears the filters', async () => {
+    listAnswer = (call) => (call.query?.q ? page([]) : page([company]));
+    await render('/companies?q=nothing');
+
+    expect(
+      await screen.findByText(enUS.companies.empty.noResults),
+    ).toBeInTheDocument();
+    const clear = screen.getAllByRole('button', {
+      name: enUS.support.filters.clear,
+    });
+    await userEvent.click(clear[0]!);
+
+    expect(
+      await screen.findByRole('link', { name: company.name }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/companies$/u);
+  });
+
+  it('offers a retry for a failure, and none for a missing permission', async () => {
+    listAnswer = () => apiError(500);
+    const first = await render();
+    expect(
+      await screen.findByText(enUS.support.error.requestFailed),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS['status.retry'] }),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    listAnswer = () => apiError(403, 'AUTHORIZATION_DENIED');
+    await render();
+    expect(
+      await screen.findByText(enUS.support.error.forbidden),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS['status.retry'] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('confirms a delete and explains a company still in use', async () => {
+    deleteAnswer = () => apiError(400, 'COMPANY_IN_USE');
+    await render();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.more.replace('{{name}}', company.name),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.support.actions.delete,
+      }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      enUS.companies.delete.title.replace('{{name}}', company.name),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.support.actions.delete }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.companies.delete.inUse),
+    ).toBeInTheDocument();
+    // A refusal a retry cannot change leaves only "Cancel".
+    expect(
+      within(dialog).queryByRole('button', {
+        name: enUS.support.actions.delete,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the row menu out without delete permission', async () => {
+    await render('/companies', {
+      'composite:support.companies': ['view', 'create'],
+    });
+
+    expect(
+      await screen.findByRole('link', { name: company.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: enUS.support.actions.more.replace('{{name}}', company.name),
+      }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('new company dialog', () => {
+  beforeEach(() => {
+    api.mockClear();
+    listAnswer = () => page([company]);
+  });
+
+  it('validates on submit, without sending anything', async () => {
+    createAnswer = vi.fn(() => apiError(500));
+    await render('/companies/new');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.companies.create.title,
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText(enUS.companies.fields.website),
+      'example.com',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.companies.form.nameRequired),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.companies.form.websiteInvalid),
+    ).toBeInTheDocument();
+    expect(createAnswer).not.toHaveBeenCalled();
+  });
+
+  it('shows OWNER_INVALID under the owner and keeps the input', async () => {
+    createAnswer = () =>
+      apiError(400, 'OWNER_INVALID', {
+        fieldViolations: [{ field: 'ownerId', reason: 'OWNER_INVALID' }],
+      });
+    await render('/companies/new');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.companies.create.title,
+    });
+    const name = within(dialog).getByLabelText(/Company name/u);
+    await userEvent.type(name, 'Bright Labs');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(
+      await within(dialog).findByText(enUS.support.ownerInvalid),
+    ).toBeInTheDocument();
+    expect(name).toHaveValue('Bright Labs');
+    expect(screen.getByTestId('location')).toHaveTextContent('/companies/new');
+  });
+
+  it('creates with the signed-in person as owner, then opens the company', async () => {
+    createAnswer = vi.fn((call: ApiCall) => ({
+      data: {
+        ...company,
+        id: 'c-9',
+        name: (call.json as { name: string }).name,
+      },
+    }));
+    const view = await render('/companies/new?status=active');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.companies.create.title,
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText(/Company name/u),
+      'Bright Labs',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/companies/c-9?status=active',
+      ),
+    );
+    expect(createAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: {
+          name: 'Bright Labs',
+          type: null,
+          industry: null,
+          website: null,
+          ownerId: agent.id,
+        },
+      }),
+    );
+    expect(view.toasts()).toEqual([
+      expect.objectContaining({
+        type: 'success',
+        title: enUS.companies.create.success.replace('{{name}}', 'Bright Labs'),
+      }),
+    ]);
+  });
+});

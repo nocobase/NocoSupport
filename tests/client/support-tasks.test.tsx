@@ -1,0 +1,719 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import TaskPage from '../../client/pages/support/tasks/detail/index.js';
+import { readDue } from '../../client/pages/support/tasks/due.js';
+import TasksPage from '../../client/pages/support/tasks/index.js';
+import TaskListPage from '../../client/pages/support/tasks/list.js';
+import NewTaskPage from '../../client/pages/support/tasks/new.js';
+import { TicketTasksCard } from '../../client/pages/support/tasks/ticket-card.js';
+import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
+import {
+  agent,
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+// The tasks pages against the server contract (server/routes/support/task-schemas.ts), as client/routes.ts declares
+// them: 我负责的 / 全部 as tabs, the create dialog and the task page over a view; the ticket page's 任务 card.
+
+const summary = {
+  id: 'k-1',
+  title: 'Call the customer back',
+  status: 'todo',
+  ownerId: agent.id,
+  owner: agent,
+  dueAt: '2020-01-01T10:00:00.000Z',
+  overdue: true,
+  ticketCount: 2,
+  tickets: [
+    { id: 't-1', number: 1024, title: 'Console shows a blank page' },
+    { id: 't-2', number: 1025, title: 'Export fails' },
+  ],
+  completedAt: null,
+  createdAt: '2026-10-29T08:00:00.000Z',
+  updatedAt: '2026-10-29T09:00:00.000Z',
+};
+const transition = (name: string, to: string) => ({
+  name,
+  title: name,
+  to: [to],
+  allowed: true,
+  blockers: [],
+});
+const detail = {
+  ...summary,
+  description: 'Ask about the **export** role.',
+  createdById: agent.id,
+  createdBy: agent,
+  statusChangedAt: '2026-10-29T08:00:00.000Z',
+  version: 2,
+  tickets: [
+    {
+      id: 't-1',
+      number: 1024,
+      title: 'Console shows a blank page',
+      status: 'pending',
+      substatus: null,
+      ownerId: agent.id,
+      company: { id: 'c-1', name: 'Acme Robotics' },
+    },
+  ],
+  available: [
+    transition('complete', 'done'),
+    transition('cancel', 'cancelled'),
+  ],
+  can: { handle: true, delete: true },
+};
+const entries = {
+  data: [
+    {
+      id: 'e-1',
+      taskId: 'k-1',
+      at: '2026-10-29T08:00:00.000Z',
+      type: 'activity',
+      actorType: 'person',
+      actorId: agent.id,
+      actor: agent,
+      content: null,
+      action: 'ticketLinked',
+      changes: [{ field: 'ticketId', from: null, to: 't-1' }],
+    },
+  ],
+  meta: {
+    hasMore: false,
+    cursor: null,
+    refs: {
+      users: { [agent.id]: { name: agent.name } },
+      tickets: { 't-1': { id: 't-1', number: 1024, title: 'Console' } },
+    },
+  },
+};
+const handler: Grants = {
+  'page:support.tasks': ['access'],
+  'composite:support.tasks': ['view', 'create', 'handle', 'delete'],
+};
+
+let listAnswer: (call: ApiCall) => unknown;
+let detailAnswer: () => unknown;
+let createTask: (call: ApiCall) => unknown;
+let fire: (call: ApiCall) => unknown;
+let ticketTasks: () => unknown;
+let entriesAnswer: () => unknown;
+let postNote: (call: ApiCall) => unknown;
+const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'GET' && call.path === 'tasks') return listAnswer(call);
+  if (call.method === 'POST' && call.path === 'tasks') return createTask(call);
+  if (call.method === 'GET' && call.path === 'tasks/k-1') return detailAnswer();
+  if (call.method === 'GET' && call.path === 'tasks/k-1/entries')
+    return entriesAnswer();
+  if (call.method === 'POST' && call.path === 'tasks/k-1/entries')
+    return postNote(call);
+  if (call.method === 'GET' && call.path === 'supportAssignees')
+    return { data: [agent] };
+  if (call.method === 'GET' && call.path === 'tickets/t-1/tasks')
+    return ticketTasks();
+  if (call.method === 'POST' && call.path === 'lifecycles/tasks/k-1/fire')
+    return fire(call);
+  if (call.method === 'GET' && call.path === 'lifecycles/tasks/k-1')
+    return {
+      data: {
+        record: {},
+        state: 'todo',
+        version: 2,
+        available: [],
+        history: { transitions: [], effectRuns: [] },
+      },
+    };
+  return apiError(404, 'NOT_HANDLED');
+});
+
+function page(rows: unknown[], total = rows.length) {
+  return { data: rows, meta: { page: 1, pageSize: 20, total } };
+}
+
+function Pages() {
+  return (
+    <Routes>
+      <Route path='/tasks' element={<TasksPage />}>
+        <Route path=':view' element={<TaskListPage />}>
+          <Route path='new' element={<NewTaskPage />} />
+          <Route path=':taskId' element={<TaskPage />} />
+        </Route>
+      </Route>
+      <Route
+        path='/card'
+        element={
+          <TicketTasksCard
+            ticketId='t-1'
+            canHandle
+            nested={false}
+            revision={0}
+            focusTaskId={null}
+            onFocused={() => undefined}
+            onChanged={() => undefined}
+          />
+        }
+      />
+      <Route path='/card-focus' element={<FocusHarness />} />
+    </Routes>
+  );
+}
+
+/** The card right after a link: the new row takes focus once, then later reloads leave focus alone. */
+function FocusHarness() {
+  const [focusTaskId, setFocusTaskId] = useState<string | null>('k-1');
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      <TicketTasksCard
+        ticketId='t-1'
+        canHandle
+        nested={false}
+        revision={revision}
+        focusTaskId={focusTaskId}
+        onFocused={() => setFocusTaskId(null)}
+        onChanged={() => undefined}
+      />
+      <input aria-label='Reply' />
+      <button
+        type='button'
+        // Keeps focus where it is, as the page's poll does.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setRevision((count) => count + 1)}
+      >
+        Reload
+      </button>
+    </>
+  );
+}
+
+/** The `Idempotency-Key` of every write, in order, by path. */
+let keys: { readonly path: string; readonly key: string | null }[] = [];
+function render(route: string, grants: Grants = handler) {
+  return renderSupport(<Pages />, {
+    route,
+    grants,
+    api,
+    onRequest: ({ url, method, headers }) => {
+      if (method !== 'GET')
+        keys.push({
+          path: url.replace(/^.*\/api\//u, ''),
+          key: headers.get('Idempotency-Key'),
+        });
+    },
+  });
+}
+
+beforeEach(() => {
+  api.mockClear();
+  keys = [];
+  entriesAnswer = () => entries;
+  postNote = () => apiError(500);
+  listAnswer = () => page([summary]);
+  detailAnswer = () => ({ data: detail });
+  createTask = () => apiError(500);
+  fire = () => apiError(500);
+  ticketTasks = () => ({ data: [{ ...summary, canUnlink: true }] });
+});
+
+describe('tasks list', () => {
+  it('opens on 我负责的 by due time, with the overdue marker and the header action', async () => {
+    await render('/tasks');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/tasks/mine'),
+    );
+    expect(
+      await screen.findByRole('link', { name: summary.title }),
+    ).toHaveAttribute('href', '/tasks/mine/k-1');
+    expect(screen.getByText(enUS.tasks.due.overdue)).toBeInTheDocument();
+    expect(screen.getByText('NS-1024')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.tasks.new }),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tasks',
+        query: expect.objectContaining({
+          view: 'mine',
+          sort: 'dueAt',
+          order: 'asc',
+        }),
+      }),
+    );
+  });
+
+  it('hides 全部 without task view', async () => {
+    await render('/tasks/mine', {
+      'page:support.tasks': ['access'],
+      'composite:support.tasks': ['handle'],
+    });
+
+    expect(
+      await screen.findByRole('link', { name: summary.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: enUS.tasks.views.label }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.tasks.new }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('puts 新建任务 only in the empty state while 全部 has no task in any status', async () => {
+    listAnswer = () => page([]);
+    await render('/tasks/all');
+
+    expect(await screen.findByText(enUS.tasks.empty.title)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.tasks.new }),
+    ).toHaveLength(1);
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tasks',
+        query: expect.objectContaining({ status: 'all', pageSize: '1' }),
+      }),
+    );
+  });
+
+  it('says nothing is to do, and keeps the header action, while done tasks exist', async () => {
+    listAnswer = (call) =>
+      call.query?.status === 'all' ? page([summary]) : page([]);
+    await render('/tasks/all');
+
+    expect(
+      await screen.findByText(enUS.tasks.empty.todoTitle),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: enUS.tasks.new }),
+    ).toHaveLength(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.empty.showAll }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tasks/all?status=all',
+      ),
+    );
+  });
+
+  it('offers 清除筛选 when a search matches nothing', async () => {
+    listAnswer = () => page([]);
+    await render('/tasks/all?q=nothing');
+
+    expect(await screen.findByText(enUS.tasks.noResults)).toBeInTheDocument();
+  });
+});
+
+describe('returning from a task', () => {
+  it("puts focus back on the task's row once its page closes", async () => {
+    await render('/tasks/mine');
+
+    await userEvent.click(
+      await screen.findByRole('link', { name: summary.title }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: summary.title }),
+    ).toBeInTheDocument();
+    const back = screen.getAllByRole('link', { name: 'Back' });
+    await userEvent.click(back[back.length - 1]!);
+
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: summary.title })).toHaveFocus(),
+    );
+  });
+});
+
+describe('new task', () => {
+  it('validates on submit, wants a date for a time, and lands on the new task', async () => {
+    createTask = (call) => ({
+      data: {
+        ...detail,
+        id: 'k-1',
+        title: (call.json as { title: string }).title,
+      },
+    });
+    await render('/tasks/mine/new');
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.tasks.form.titleRequired),
+    ).toBeInTheDocument();
+    const title = within(dialog).getByLabelText(/Title/u);
+    expect(title).toHaveFocus();
+    // Checked again as it changes after the failed submit (T3.3).
+    await userEvent.type(title, 'Follow up');
+    expect(
+      within(dialog).queryByText(enUS.tasks.form.titleRequired),
+    ).not.toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Time'), '1030');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.tasks.dueInput.dateRequired),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.tasks.dueInput.clear }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tasks/mine/k-1',
+      ),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: 'tasks',
+        json: expect.objectContaining({
+          title: 'Follow up',
+          ownerId: agent.id,
+          dueAt: null,
+        }),
+      }),
+    );
+  });
+});
+
+describe('due time rules', () => {
+  const t = (key: string) => key;
+  it('reads nothing as no due time, a time alone as a missing date, a date alone as a missing time', () => {
+    expect(readDue({ date: undefined, time: '' }, t)).toEqual({ iso: null });
+    expect(readDue({ date: undefined, time: '10:00' }, t)).toEqual({
+      errors: { date: 'tasks.dueInput.dateRequired' },
+    });
+    expect(readDue({ date: new Date(2026, 9, 30), time: '' }, t)).toEqual({
+      errors: { time: 'tasks.dueInput.timeRequired' },
+    });
+    expect(readDue({ date: new Date(2026, 9, 30), time: '18:00' }, t)).toEqual({
+      iso: new Date(2026, 9, 30, 18, 0).toISOString(),
+    });
+  });
+});
+
+describe('task page', () => {
+  it('shows the task, its linked ticket and history, and completes it with focus on the status', async () => {
+    fire = () => ({
+      data: { record: {}, state: 'done', version: 3, available: [] },
+    });
+    await render('/tasks/mine/k-1');
+
+    expect(
+      await screen.findByRole('heading', { name: summary.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'NS-1024 Console shows a blank page' }),
+    ).toHaveAttribute('href', '/tasks/mine/k-1/tickets/t-1');
+    expect(
+      await screen.findByText(/Agent One linked ticket NS-1024/u),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.transitions.complete }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'lifecycles/tasks/k-1/fire',
+          json: expect.objectContaining({
+            transition: 'complete',
+            expectVersion: 2,
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('asks before cancelling a task', async () => {
+    await render('/tasks/mine/k-1');
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.tasks.transitions.cancel,
+      }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(`Cancel task "${summary.title}"?`);
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: enUS.tasks.cancelConfirm.keep,
+      }),
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'lifecycles/tasks/k-1/fire' }),
+    );
+  });
+
+  it('reads as text for someone who cannot handle it, with no delete', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, can: { handle: false, delete: false } },
+    });
+    await render('/tasks/mine/k-1');
+
+    expect(
+      await screen.findByText(enUS.tasks.detail.readOnly),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.tasks.transitions.complete }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.actions.moreActions }),
+    );
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      enUS.tickets.detail.copyLink,
+    ]);
+  });
+
+  it('says a missing task is gone, without a retry', async () => {
+    detailAnswer = () => apiError(404, 'TASK_NOT_FOUND');
+    await render('/tasks/mine/k-1');
+
+    expect(
+      await screen.findByText(enUS.tasks.error.notFound),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("ticket's 任务 card", () => {
+  it('focuses a newly linked task once, and later reloads leave focus where the user is', async () => {
+    await render('/card-focus');
+
+    const row = await screen.findByRole('link', { name: summary.title });
+    await waitFor(() => expect(row).toHaveFocus());
+    const reply = screen.getByRole('textbox', { name: 'Reply' });
+    reply.focus();
+    const reads = api.mock.calls.filter(
+      ([call]) => call.path === 'tickets/t-1/tasks',
+    ).length;
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(([call]) => call.path === 'tickets/t-1/tasks')
+          .length,
+      ).toBeGreaterThan(reads),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reply).toHaveFocus();
+  });
+
+  it('lists linked tasks with their actions, and a retry when they fail to load', async () => {
+    await render('/card');
+
+    expect(
+      await screen.findByRole('link', { name: summary.title }),
+    ).toHaveAttribute('href', '/card/tasks/k-1');
+    expect(
+      screen.getByRole('button', {
+        name: `Unlink "${summary.title}"`,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.tickets.tasks.new)).toBeInTheDocument();
+  });
+
+  it('shows a task as plain text without task view unless it is mine', async () => {
+    ticketTasks = () => ({
+      data: [{ ...summary, ownerId: 'someone', owner: null, canUnlink: false }],
+    });
+    await render('/card', {
+      'composite:support.tasks': ['create'],
+    });
+
+    expect(await screen.findByText(summary.title)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: summary.title }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Unlink/u }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry when the tasks fail to load', async () => {
+    ticketTasks = () => apiError(500);
+    await render('/card');
+
+    expect(
+      await screen.findByText(enUS.tickets.tasks.failed),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe("ticket timeline's task entries", () => {
+  it('names the task as text, also once it is deleted', () => {
+    const t = (key: string, options?: Record<string, unknown>) =>
+      `${key} ${JSON.stringify(options)}`;
+    const entry = (action: string, changes: unknown[]) =>
+      ({
+        id: 'e',
+        ticketId: 't-1',
+        at: '2026-10-29T08:00:00.000Z',
+        type: 'activity',
+        actorType: 'person',
+        actorId: agent.id,
+        actor: agent,
+        content: null,
+        action,
+        changes,
+        customerVisible: false,
+      }) as Parameters<typeof activitySentences>[0];
+    const refs = { users: {}, tags: {}, substatuses: {}, services: {} };
+    const format = {} as Parameters<typeof activitySentences>[4];
+    expect(
+      activitySentences(
+        entry('taskDeleted', [
+          { field: 'taskTitle', from: 'Gone task', to: null },
+        ]),
+        refs,
+        'Agent One',
+        t,
+        format,
+      ),
+    ).toEqual([
+      'tickets.activity.taskDeleted {"actor":"Agent One","title":"Gone task"}',
+    ]);
+    expect(
+      activitySentences(
+        entry('taskStatusChanged', [
+          { field: 'taskTitle', from: null, to: 'Call back' },
+          { field: 'status', from: 'todo', to: 'done' },
+        ]),
+        refs,
+        'Agent One',
+        t,
+        format,
+      )[0],
+    ).toContain('"title":"Call back"');
+  });
+});
+
+describe('an unknown result (5xx) on a task write', () => {
+  const noteOf = (content: string, id: string) => ({
+    id,
+    taskId: 'k-1',
+    at: new Date().toISOString(),
+    type: 'note',
+    actorType: 'person',
+    actorId: agent.id,
+    actor: agent,
+    content,
+    action: null,
+    changes: null,
+  });
+
+  it('checks the history, finds the note, and releases the composer for the next one', async () => {
+    let calls = 0;
+    const saved: ReturnType<typeof noteOf>[] = [];
+    entriesAnswer = () => ({ ...entries, data: [...entries.data, ...saved] });
+    postNote = (call) => {
+      calls += 1;
+      if (calls === 1) return apiError(500);
+      const note = noteOf(
+        (call.json as { content: string }).content,
+        `n-${calls}`,
+      );
+      saved.push(note);
+      return { data: { entries: [note], task: detail } };
+    };
+    await render('/tasks/mine/k-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tasks.composer.label,
+    });
+    const box = within(composer).getByRole('textbox');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Called the vendor.');
+    await userEvent.click(
+      within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
+    );
+    expect(
+      await within(composer).findByText(enUS.support.unknownOutcome.message),
+    ).toBeInTheDocument();
+    expect(
+      within(composer).queryByText(enUS.tasks.composer.failed),
+    ).not.toBeInTheDocument();
+
+    // Without resolving it, a changed note is explained, not sent.
+    await userEvent.type(box, ' Twice.');
+    await userEvent.click(
+      within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
+    );
+    expect(
+      await within(composer).findByText(
+        new RegExp(enUS.support.unknownOutcome.blocked, 'u'),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      keys.filter((item) => item.path === 'tasks/k-1/entries'),
+    ).toHaveLength(1);
+
+    // The first note did reach the server: the check finds it and releases the composer.
+    saved.push(noteOf('Called the vendor.', 'n-1'));
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.support.unknownOutcome.check,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(composer).queryByRole('button', {
+          name: enUS.support.unknownOutcome.check,
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    // The edited text is not the one found, so it stays for its own send.
+    expect(box).toHaveValue('Called the vendor. Twice.');
+    await userEvent.click(
+      within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
+    );
+    expect(
+      await screen.findByText('Called the vendor. Twice.'),
+    ).toBeInTheDocument();
+    const sends = keys.filter((item) => item.path === 'tasks/k-1/entries');
+    expect(sends).toHaveLength(2);
+    expect(sends[1]?.key).not.toBe(sends[0]?.key);
+  });
+
+  it('creates a task by sending the same request again with the same key', async () => {
+    let calls = 0;
+    createTask = () => {
+      calls += 1;
+      return calls === 1 ? apiError(500) : { data: detail };
+    };
+    await render('/tasks/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Call back');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('button', {
+        name: enUS.support.unknownOutcome.resend,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tasks/mine/k-1',
+      ),
+    );
+    const creates = keys.filter((item) => item.path === 'tasks');
+    expect(creates).toHaveLength(2);
+    expect(creates[1]?.key).toBe(creates[0]?.key);
+  });
+});

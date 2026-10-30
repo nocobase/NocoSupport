@@ -1,0 +1,463 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
+
+import { RouteDialog } from '#components/route-dialog';
+import { SessionExpiredAlert } from '#components/session-expired-alert';
+import { Alert, AlertDescription } from '#components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '#components/ui/field';
+import { Input } from '#components/ui/input';
+import { Spinner } from '#components/ui/spinner';
+import { Textarea } from '#components/ui/textarea';
+import { useRouteOverlay } from '#components/use-route-overlay';
+
+import { isAccessDenied, usePortal } from '../../../layouts/portal-me.js';
+import {
+  AttachFilesField,
+  DropHint,
+} from '../../support/attachments/attach-files-field.js';
+import {
+  pasteFiles,
+  sendBlockedReason,
+  useFileDrop,
+} from '../../support/attachments/drop.js';
+import { usePendingFiles } from '../../support/attachments/use-pending-files.js';
+import {
+  reasonOf,
+  statusOf,
+  unattachableFiles,
+  violatedFields,
+} from '../../support/errors.js';
+import { RequiredMark } from '../../support/required-mark.js';
+import { useTicketFormat } from '../../support/tickets/format.js';
+import { useDiscardGuard } from '../../support/tickets/use-discard-guard.js';
+import { UnknownOutcome } from '../../support/unknown-outcome.js';
+import {
+  type OriginalAttempt,
+  recordedSince,
+  usePendingOutcome,
+} from '../../support/use-pending-outcome.js';
+import type {
+  PortalListContext,
+  PortalTicket,
+  PortalTicketSummary,
+} from '../types.js';
+
+const FORM_ID = 'portal-new-form';
+const TITLE_MAX = 255;
+const DESCRIPTION_MAX = 30000;
+
+interface NewTicketInput {
+  readonly title: string;
+  readonly description: string;
+  /** Sent with the ticket (attachments design §3.4). */
+  readonly fileIds?: readonly string[];
+}
+
+/**
+ * Route `new` over the list and over a ticket page (portal design §3.3): a customer's new ticket, title and what
+ * happened. Success opens the new ticket over the list, with its title focused.
+ */
+export default function PortalNewTicketPage(): ReactElement {
+  const { t } = useTranslation();
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const savedRef = useRef(false);
+  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
+  return (
+    // The default width: the form now holds a list of files (I1; attachments design §3.4). Full width on a phone.
+    <RouteDialog
+      title={t('portal.new.title')}
+      beforeClose={guard.beforeClose}
+      footer={<Footer submitting={submitting} />}
+    >
+      <NewTicketForm
+        onSubmittingChange={(value) => {
+          submittingRef.current = value;
+          setSubmitting(value);
+        }}
+        onDirtyChange={(dirty) => {
+          dirtyRef.current = dirty && !savedRef.current;
+        }}
+        onDone={() => {
+          savedRef.current = true;
+          dirtyRef.current = false;
+        }}
+      />
+      <AlertDialog
+        open={guard.dialog.open}
+        onOpenChange={(next) => {
+          if (!next) guard.dialog.onAnswer(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('portal.new.discardTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('portal.new.discardDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('portal.new.keepEditing')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => guard.dialog.onAnswer(true)}
+            >
+              {t('portal.new.discard')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </RouteDialog>
+  );
+}
+
+function Footer({
+  submitting,
+}: {
+  readonly submitting: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { close } = useRouteOverlay();
+  return (
+    <>
+      <Button
+        type='button'
+        variant='outline'
+        disabled={submitting}
+        onClick={() => void close()}
+      >
+        {t('actions.cancel')}
+      </Button>
+      <Button
+        type='submit'
+        form={FORM_ID}
+        disabled={submitting}
+        focusableWhenDisabled
+      >
+        {submitting ? <Spinner data-icon='inline-start' /> : null}
+        {submitting ? t('portal.new.creating') : t('portal.new.create')}
+      </Button>
+    </>
+  );
+}
+
+interface Errors {
+  readonly title?: string;
+  readonly description?: string;
+}
+
+function NewTicketForm({
+  onSubmittingChange,
+  onDirtyChange,
+  onDone,
+}: {
+  readonly onSubmittingChange: (submitting: boolean) => void;
+  readonly onDirtyChange: (dirty: boolean) => void;
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const format = useTicketFormat();
+  const { scope = 'mine' } = useParams();
+  const { session } = useAuthentication();
+  const { accessEnded } = usePortal();
+  const context = useOutletContext<Partial<PortalListContext> | undefined>();
+  const outcome = usePendingOutcome<NewTicketInput>(
+    `${session?.user.id}:portal:${FORM_ID}`,
+  );
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  // Set by a failed submit: from then on each field is checked again as it changes (guideline T3.3).
+  const [checking, setChecking] = useState(false);
+  const [failure, setFailure] = useState<'failed' | 'sessionExpired'>();
+  const entryRef = useRef(false);
+  // The ticket a check found: opened as a created one once the operation is released.
+  const foundRef = useRef<PortalTicketSummary | undefined>(undefined);
+  const pending = usePendingFiles({
+    kind: 'portal',
+    onSessionExpired: () => setFailure('sessionExpired'),
+  });
+  const drop = useFileDrop(pending);
+  const { setLocked } = pending;
+  useEffect(() => {
+    setLocked(outcome.unknown);
+  }, [outcome.unknown, setLocked]);
+  // Closed without submitting: the uploads go (best effort; the server's cleanup collects the rest).
+  const createdRef = useRef(false);
+  const discardRef = useRef(pending.discard);
+  discardRef.current = pending.discard;
+  useEffect(
+    () => () => {
+      if (!createdRef.current) discardRef.current();
+    },
+    [],
+  );
+  const [filesError, setFilesError] = useState<string>();
+
+  onDirtyChange(
+    title.trim() !== '' ||
+      description.trim() !== '' ||
+      pending.items.length > 0,
+  );
+
+  const titleError = (value: string): string | undefined =>
+    !value.trim()
+      ? t('portal.new.titleRequired')
+      : value.length > TITLE_MAX
+        ? t('portal.new.tooLong', { max: TITLE_MAX })
+        : undefined;
+  const descriptionError = (value: string): string | undefined =>
+    !value.trim()
+      ? t('portal.new.descriptionRequired')
+      : value.length > DESCRIPTION_MAX
+        ? t('portal.new.tooLong', { max: DESCRIPTION_MAX })
+        : undefined;
+
+  /** `again` repeats a create whose result is unknown, exactly as it was sent (same operation key). */
+  async function submit(again?: NewTicketInput): Promise<void> {
+    if (entryRef.current) return;
+    if (!again && pending.blocking) return;
+    const found: Errors = again
+      ? {}
+      : {
+          title: titleError(title),
+          description: descriptionError(description),
+        };
+    if (found.title || found.description) {
+      setErrors(found);
+      setChecking(true);
+      document
+        .getElementById(
+          found.title ? `${FORM_ID}-title` : `${FORM_ID}-description`,
+        )
+        ?.focus();
+      return;
+    }
+    setFilesError(undefined);
+    const json: NewTicketInput = again ?? {
+      title: title.trim(),
+      description,
+      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+    };
+    entryRef.current = true;
+    onSubmittingChange(true);
+    setFailure(undefined);
+    let created: PortalTicket;
+    try {
+      const result = await outcome.run(json, (key) =>
+        api.request<{ data: PortalTicket }>({
+          path: 'portal/tickets',
+          method: 'POST',
+          headers: { 'Idempotency-Key': key },
+          json,
+        }),
+      );
+      if (!result) return;
+      created = result.data;
+    } catch (error: unknown) {
+      const fields = violatedFields(error);
+      if (isAccessDenied(error)) accessEnded();
+      else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE')
+        pending.markNotAttachable(unattachableFiles(error));
+      else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS')
+        setFilesError(
+          t('attachments.tooManyOnSend', {
+            max: pending.policy?.maxFiles ?? pending.items.length,
+          }),
+        );
+      else if (
+        (fields.includes('title') && titleError(title)) ||
+        (fields.includes('description') && descriptionError(description))
+      ) {
+        // A field the server refused that also fails here: its own message under it, and the focus.
+        const refused: Errors = {
+          ...(fields.includes('title') ? { title: titleError(title) } : {}),
+          ...(fields.includes('description')
+            ? { description: descriptionError(description) }
+            : {}),
+        };
+        setChecking(true);
+        setErrors(refused);
+        document
+          .getElementById(
+            refused.title ? `${FORM_ID}-title` : `${FORM_ID}-description`,
+          )
+          ?.focus();
+      } else if (statusOf(error) === 401) setFailure('sessionExpired');
+      else setFailure('failed');
+      return;
+    } finally {
+      entryRef.current = false;
+      onSubmittingChange(false);
+    }
+    opened(created);
+  }
+
+  function opened(created: {
+    readonly id: string;
+    readonly number: number;
+  }): void {
+    createdRef.current = true;
+    onDone();
+    toaster.show({
+      type: 'success',
+      title: t('portal.new.created', { number: format.number(created.number) }),
+    });
+    context?.reload?.();
+    // The new ticket opens over the list, also when created from a ticket page; its title takes the focus.
+    void navigate(
+      {
+        pathname: `/portal/tickets/${encodeURIComponent(scope)}/${encodeURIComponent(created.id)}`,
+        search: location.search,
+      },
+      { replace: true, state: { focusTitle: true } },
+    );
+  }
+
+  /** The customer's tickets as the server has them: is one with this title, made since the attempt, there? */
+  async function check(
+    original: OriginalAttempt<NewTicketInput> | undefined,
+  ): Promise<'found' | 'notFound'> {
+    context?.reload?.();
+    if (!original) return 'notFound';
+    const { data } = await api.request<{ data: PortalTicketSummary[] }>({
+      path: 'portal/tickets',
+      query: { scope: 'mine', status: 'all', q: original.input.title },
+    });
+    const row = data.find(
+      (item) =>
+        item.title === original.input.title &&
+        recordedSince(item.createdAt, original),
+    );
+    if (!row) return 'notFound';
+    foundRef.current = row;
+    return 'found';
+  }
+
+  return (
+    <form
+      id={FORM_ID}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <FieldGroup>
+        <UnknownOutcome
+          outcome={outcome}
+          onResend={(input) => void submit(input)}
+          check={check}
+          onReleased={(result) => {
+            const row = foundRef.current;
+            foundRef.current = undefined;
+            if (result === 'committed' && row) opened(row);
+          }}
+        />
+        {failure === 'sessionExpired' ? (
+          <SessionExpiredAlert inline />
+        ) : failure && !(failure === 'failed' && outcome.unknown) ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{t('portal.new.failed')}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Field data-invalid={errors.title ? true : undefined}>
+          <FieldLabel htmlFor={`${FORM_ID}-title`}>
+            {t('portal.new.fieldTitle')}
+            <RequiredMark />
+          </FieldLabel>
+          <Input
+            id={`${FORM_ID}-title`}
+            value={title}
+            autoComplete='off'
+            aria-required='true'
+            aria-invalid={errors.title ? true : undefined}
+            onChange={(event) => {
+              const next = event.target.value;
+              setTitle(next);
+              if (checking)
+                setErrors((current) => ({
+                  ...current,
+                  title: titleError(next),
+                }));
+            }}
+          />
+          {errors.title ? <FieldError>{errors.title}</FieldError> : null}
+        </Field>
+        <Field data-invalid={errors.description ? true : undefined}>
+          <FieldLabel htmlFor={`${FORM_ID}-description`}>
+            {t('portal.new.fieldDescription')}
+            <RequiredMark />
+          </FieldLabel>
+          <Textarea
+            id={`${FORM_ID}-description`}
+            rows={6}
+            // The textarea sizes to its content; six rows' worth from the spacing scale (§3.3).
+            className='min-h-32'
+            value={description}
+            onPaste={pasteFiles(pending)}
+            aria-required='true'
+            aria-invalid={errors.description ? true : undefined}
+            onChange={(event) => {
+              const next = event.target.value;
+              setDescription(next);
+              if (checking)
+                setErrors((current) => ({
+                  ...current,
+                  description: descriptionError(next),
+                }));
+            }}
+          />
+          <FieldDescription>{t('portal.new.descriptionHint')}</FieldDescription>
+          {errors.description ? (
+            <FieldError>{errors.description}</FieldError>
+          ) : null}
+        </Field>
+        <Field
+          {...drop.handlers}
+          data-invalid={filesError ? true : undefined}
+          data-dragging={drop.dragging ? true : undefined}
+          className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'
+        >
+          <FieldLabel>{t('attachments.labels.title')}</FieldLabel>
+          <AttachFilesField pending={pending} />
+          <DropHint dragging={drop.dragging} />
+          {sendBlockedReason(pending, t) ? (
+            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
+          ) : null}
+          {filesError ? <FieldError>{filesError}</FieldError> : null}
+        </Field>
+      </FieldGroup>
+    </form>
+  );
+}

@@ -1,0 +1,62 @@
+import type { AppServerResource } from './en-US.js';
+
+const zhCN: AppServerResource = {
+  inbox: {
+    ticketAssigned: {
+      title: '{{actor}} 把 {{label}} 分给了你',
+      body: '{{title}}',
+    },
+    taskAssigned: {
+      title: '{{actor}} 把一个任务分给了你',
+      body: '{{title}}',
+    },
+    ticketCustomerMessage: {
+      title: '{{label}} 有新的客户消息',
+      body: '{{customer}}：{{excerpt}}',
+    },
+    ticketCustomerSilent: {
+      title: '{{label}} 已等待客户 {{days}} 天',
+      body: '{{title}}',
+    },
+    ticketTaskCompleted: {
+      title: '{{actor}}完成了 {{label}} 的任务“{{task}}”',
+      body: '{{title}}',
+    },
+    ticketSlaWarning: {
+      title: '{{label}} 的{{timer}}即将超时',
+      body: '{{title}}',
+    },
+    ticketSlaBreached: {
+      title: '{{label}} 的{{timer}}已超时',
+      body: '{{title}}',
+    },
+    taskDueSoon: {
+      title: '有任务将在 24 小时内到期',
+      body: '{{title}}',
+    },
+    serviceExpiring: {
+      title: '{{company}} 的{{service}}将于 {{endDate}} 到期',
+      body: '服务将在 30 天内到期。',
+    },
+    approvalDecided: {
+      title: '{{label}} {{outcome}}',
+      body: '{{item}} · {{actor}}',
+    },
+    outcomes: { approved: '已通过', rejected: '已拒绝' },
+    timers: {
+      firstResponse: '首次响应',
+      nextResponse: '下次响应',
+      resolution: '解决',
+    },
+    approvalItems: {
+      refund: '退款',
+      discount: '折扣',
+      extendService: '延长服务期',
+      outOfScope: '合同外服务',
+      other: '其他',
+    },
+    someone: '有人',
+  },
+};
+
+export default zhCN;
