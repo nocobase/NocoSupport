@@ -215,7 +215,9 @@ export function RouteOverlay({
                 <Button
                   variant='ghost'
                   size='icon-sm'
-                  className='absolute top-2 right-10'
+                  // On the close button's line (moved to top-4 right-4 in client/styles.css), one button and a gap to its
+                  // left.
+                  className='absolute top-4 right-12'
                   title={t('routeOverlay.openPage', {
                     defaultValue: 'Open full page',
                   })}
