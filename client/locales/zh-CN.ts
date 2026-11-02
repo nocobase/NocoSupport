@@ -328,7 +328,6 @@ const zhCN: AppResource = {
       owner: '负责人',
       portalAccess: '可登录客户工单中心',
     },
-    columns: { company: '公司', portal: '客户工单中心' },
     portalBadge: {
       on: '可登录',
       off: '未开通客户工单中心',

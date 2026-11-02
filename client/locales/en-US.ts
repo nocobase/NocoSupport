@@ -381,7 +381,6 @@ const enUS = {
       owner: 'Owner',
       portalAccess: 'Can sign in to the customer portal',
     },
-    columns: { company: 'Company', portal: 'Customer portal' },
     portalBadge: {
       on: 'Can sign in',
       off: 'No portal access',

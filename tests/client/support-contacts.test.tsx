@@ -129,8 +129,8 @@ beforeEach(() => {
 
 let listAnswer: () => unknown;
 
-describe('contacts list', () => {
-  it('shows who can sign in to the customer portal, a departed contact included', async () => {
+describe('contacts list, as the address book', () => {
+  it('marks who can sign in to the customer portal and who has left, with their company', async () => {
     listAnswer = () => ({
       data: [
         summary,
@@ -147,31 +147,45 @@ describe('contacts list', () => {
     });
     await render('/contacts');
 
-    expect(
-      await screen.findByRole('columnheader', {
-        name: enUS.contacts.columns.portal,
-      }),
-    ).toBeInTheDocument();
+    // One row per contact, in the server's order: no table, no folded former contacts.
     const departed = (
       await screen.findByRole('link', { name: 'Han Mei' })
-    ).closest('tr')!;
+    ).closest('li')!;
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const badge = within(departed).getByText(enUS.contacts.portalBadge.on);
     expect(badge).toHaveAccessibleName(
       `${enUS.contacts.fields.portalAccess} · ${enUS.contacts.portalBadge.neverSignedIn}`,
     );
-    const other = screen.getByRole('link', { name: 'Li Lei' }).closest('tr')!;
     expect(
-      within(other).getByText(enUS.contacts.portalBadge.off),
+      within(departed).getByText(enUS.contacts.badge.left),
     ).toBeInTheDocument();
+    expect(within(departed).getByText(acme.name)).toBeInTheDocument();
+    const other = screen.getByRole('link', { name: 'Li Lei' }).closest('li')!;
+    expect(
+      within(other).queryByText(enUS.contacts.portalBadge.on),
+    ).not.toBeInTheDocument();
+    expect(
+      within(other).queryByText(enUS.contacts.badge.left),
+    ).not.toBeInTheDocument();
   });
-});
 
-describe('contacts list, as the address book', () => {
+  it("pages through the server's results, as every list does", async () => {
+    listAnswer = () => ({
+      data: [summary],
+      meta: { page: 1, pageSize: 20, total: 45 },
+    });
+    await render('/contacts');
+
+    await screen.findByRole('link', { name: 'Li Lei' });
+    await userEvent.click(screen.getByRole('button', { name: /next page/iu }));
+    expect(screen.getByTestId('location')).toHaveTextContent('page=2');
+  });
+
   it('calls, writes and copies from the row', async () => {
     await render('/contacts');
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
-      'tr',
+      'li',
     )!;
     expect(
       within(row).getByRole('link', { name: /13800005217/u }),
@@ -198,7 +212,7 @@ describe("a contact's company", () => {
     });
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
-      'tr',
+      'li',
     )!;
     await userEvent.click(within(row).getByRole('link', { name: acme.name }));
     const drawer = await screen.findByRole('dialog', { name: acme.name });
@@ -226,7 +240,7 @@ describe("a contact's company", () => {
     await render('/contacts');
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
-      'tr',
+      'li',
     )!;
     expect(within(row).getByText(acme.name)).toBeInTheDocument();
     expect(

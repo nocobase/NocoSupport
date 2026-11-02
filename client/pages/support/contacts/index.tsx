@@ -1,6 +1,10 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnSort } from '@tanstack/react-table';
+import {
+  type ColumnSort,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
 import { ContactIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import {
   type ReactElement,
@@ -12,7 +16,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
-import { DataTable } from '#components/data-table';
+import { DataTablePagination } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
 import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
@@ -47,6 +51,7 @@ import {
   useTableUrlState,
 } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
+import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
@@ -58,7 +63,7 @@ import type {
   ListBody,
   Named,
 } from '../types.js';
-import { useContactColumns } from './use-contact-columns.js';
+import { ContactRow } from '../companies/detail/contact-directory.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 // Chinese free-text columns (name, company, job title, phone, email) do not sort: the database does not order them by
@@ -75,7 +80,10 @@ const EMPLOYED = ['true', 'false'] as const;
 const SELECT_CONTENT =
   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
-/** Route `/contacts`: every contact of the companies the viewer may see, paginated by the server (design §3). */
+/**
+ * Route `/contacts`: every contact of the companies the viewer may see, as an address book like a company's Contacts
+ * tab, paginated, searched and filtered by the server (design §3).
+ */
 export default function ContactsPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -200,10 +208,23 @@ export default function ContactsPage(): ReactElement {
       }),
     [],
   );
-  const columns = useContactColumns({
-    withCompany: true,
-    withUpdatedAt: true,
-    onDelete: deletePermission.can ? onDelete : undefined,
+  // Who may view companies opens a contact's company from its row, in a drawer over the list.
+  const companiesView = useCan({
+    resource: { type: 'composite', id: 'support.companies' },
+    action: 'view',
+  }).can;
+  // No table on screen: the instance only drives the pagination below the address book, so it reads and writes the
+  // URL's page as every list does.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const pager = useReactTable<ContactSummary>({
+    data: rows ?? [],
+    columns: [],
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    autoResetPageIndex: false,
+    rowCount: total ?? 0,
+    state: { pagination: tableState.paginationState },
+    onPaginationChange: tableState.onPaginationChange,
   });
 
   const employedItems = [
@@ -253,33 +274,42 @@ export default function ContactsPage(): ReactElement {
       </Empty>
     );
   } else {
-    content = (
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        manualPagination
-        rowCount={total ?? 0}
-        paginationState={tableState.paginationState}
-        onPaginationChange={tableState.onPaginationChange}
-        manualSorting
-        sortingState={tableState.sortingState}
-        onSortingChange={tableState.onSortingChange}
-        pageSizeOptions={PAGE_SIZES}
-        showSelectedCount={false}
-        loading={loading}
-        emptyMessage={
-          rowsFiltered ? (
-            <div className='flex flex-col items-center gap-2'>
-              <span>{t('contacts.empty.noResults')}</span>
-              <Button variant='link' size='sm' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            </div>
-          ) : null
-        }
-      />
-    );
+    content =
+      rows.length === 0 ? (
+        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+          <span>{t('contacts.empty.noResults')}</span>
+          <Button variant='link' size='sm' onClick={clearFilters}>
+            {t('support.filters.clear')}
+          </Button>
+        </div>
+      ) : (
+        <div className='flex flex-col gap-4'>
+          {/* An address book, as a company's Contacts tab: one row per contact, with their company; those who have
+              left are marked rather than folded, since the filter can show them alone. */}
+          <ul
+            className={cn(
+              'divide-y overflow-hidden rounded-lg border bg-card transition-opacity',
+              loading && 'opacity-60',
+            )}
+          >
+            {rows.map((contact) => (
+              <ContactRow
+                key={contact.id}
+                contact={contact}
+                company={companiesView ? 'link' : 'text'}
+                flagLeft
+                onDelete={deletePermission.can ? onDelete : undefined}
+              />
+            ))}
+          </ul>
+          <DataTablePagination
+            table={pager}
+            pageSizeOptions={PAGE_SIZES}
+            showSelectedCount={false}
+            disabled={loading}
+          />
+        </div>
+      );
   }
 
   return (

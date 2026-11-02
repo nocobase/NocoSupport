@@ -140,12 +140,23 @@ export function ContactDirectory({
   );
 }
 
-function ContactRow({
+/**
+ * One contact of an address book: the initial, the name that opens the contact, its badges and job title, then the
+ * phone and email to call, write or copy, and the row's menu. The contacts page, across companies, adds the company
+ * (opening in a drawer for who may view companies) and marks those who have left.
+ */
+export function ContactRow({
   contact,
   onDelete,
+  company,
+  flagLeft = false,
 }: {
   readonly contact: ContactSummary;
   readonly onDelete?: (contact: ContactSummary) => void;
+  /** The company after the job title: a link where it opens, or its name. */
+  readonly company?: 'link' | 'text';
+  /** Badge a contact who has left, where they are not folded away under their own heading. */
+  readonly flagLeft?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -174,6 +185,9 @@ function ContactRow({
           {contact.primary ? (
             <ContactFlagBadge kind='primary' size='sm' />
           ) : null}
+          {flagLeft && !contact.employed ? (
+            <ContactFlagBadge kind='left' size='sm' />
+          ) : null}
           {contact.portal.enabled ? (
             <ContactPortalBadge portal={contact.portal} size='sm' />
           ) : null}
@@ -181,6 +195,23 @@ function ContactRow({
             <span className='truncate text-sm text-muted-foreground'>
               {contact.jobTitle}
             </span>
+          ) : null}
+          {company && contact.company ? (
+            company === 'link' ? (
+              <Link
+                to={{
+                  pathname: `companies/${encodeURIComponent(contact.company.id)}`,
+                  search: location.search,
+                }}
+                className='truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+              >
+                {contact.company.name}
+              </Link>
+            ) : (
+              <span className='truncate text-sm text-muted-foreground'>
+                {contact.company.name}
+              </span>
+            )
           ) : null}
         </div>
         {contact.phone || contact.email ? (
