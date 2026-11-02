@@ -22,7 +22,7 @@ import type { ContactSummary } from '../types.js';
 export interface ContactColumnsOptions {
   /** The contacts list shows the company; a company's tab does not. */
   readonly withCompany: boolean;
-  /** The contacts list sorts by update time; a company's tab keeps the server's order and leaves it out. */
+  /** The contacts list shows the update time; a company's tab leaves it out. */
   readonly withUpdatedAt: boolean;
   /** Opens the delete confirmation; without it the row has no menu, its name opens the drawer. */
   readonly onDelete?: (contact: ContactSummary) => void;
@@ -112,15 +112,23 @@ export function useContactColumns({
       },
       {
         accessorKey: 'primary',
-        enableSorting: false,
-        header: t('contacts.fields.primary'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('contacts.fields.primary')}
+          />
+        ),
         cell: ({ row }) =>
           row.original.primary ? <ContactFlagBadge kind='primary' /> : null,
       },
       {
         accessorKey: 'employed',
-        enableSorting: false,
-        header: t('contacts.fields.employed'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('contacts.fields.employed')}
+          />
+        ),
         cell: ({ row }) =>
           row.original.employed ? null : <ContactFlagBadge kind='left' />,
       },

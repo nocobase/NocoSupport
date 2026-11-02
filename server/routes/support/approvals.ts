@@ -333,10 +333,17 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
                 : []),
             ])),
       ]);
-      const sort: RepositorySort<Row> = (s) => [
-        s.field(query.sort)[query.order]().nullsLast(),
-        s.field('id').asc(),
-      ];
+      const sort: RepositorySort<Row> =
+        query.sort === 'status'
+          ? (s) => [
+              s.field('status')[query.order](),
+              s.field('updatedAt').desc(),
+              s.field('id').asc(),
+            ]
+          : (s) => [
+              s.field(query.sort)[query.order]().nullsLast(),
+              s.field('id').asc(),
+            ];
       const [rows, total] = await Promise.all([
         approvals.findMany({
           ...where,

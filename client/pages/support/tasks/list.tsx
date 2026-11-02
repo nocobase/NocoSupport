@@ -275,7 +275,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
             'createdAt',
           ]
         : ['title', 'status', 'dueAt', 'tickets', 'updatedAt', 'createdAt'],
-    sortable: ['dueAt', 'updatedAt', 'createdAt'],
+    sortable: TASK_SORTABLE,
   });
 
   let content: ReactElement;

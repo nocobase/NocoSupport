@@ -62,7 +62,8 @@ type OwnerType = (typeof OWNER_TYPES)[number];
 const OWNER_FILTERS = [...OWNER_TYPES, 'unattached'] as const;
 // 50 per page, as the design's list (§3.9).
 const PAGE_SIZES = [20, 50, 100];
-// File names mix languages and extensions, so the name column does not sort (T1.8, design §12).
+// File names mix languages and extensions, so the name column does not sort (T1.8, design §12); the owner and the
+// uploader live in other tables, so they do not sort either.
 const SORTABLE = ['createdAt', 'size'];
 
 interface FileRow {

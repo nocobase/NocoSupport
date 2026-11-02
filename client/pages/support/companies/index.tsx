@@ -14,7 +14,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
-import { ListToolbar } from '#components/list-toolbar';
+import { ListToolbar, useListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -72,8 +72,9 @@ import { useRegions } from '../use-regions.js';
 import { COMPANY_STATUSES, COMPANY_TYPES, isOneOf } from '../values.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-// Only the update time sorts: the database does not order Chinese names by pinyin (design §12, T1.8).
-const SORTABLE = ['updatedAt'] as const;
+// Chinese free-text columns (name, short name, region, owner) do not sort: the database does not order them by pinyin.
+// Codes sort by their stored value, so the server must accept each id here as `sort`.
+const SORTABLE = ['type', 'industry', 'status', 'updatedAt'] as const;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 const TABLE_OPTIONS = {
   defaultPageSize: 20,
@@ -136,6 +137,10 @@ export default function CompaniesPage(): ReactElement {
   const [pickedOwner, setPickedOwner] = useState<Named | null>(null);
 
   const hasFilters = text.trim() !== '' || Boolean(type || status || ownerId);
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    activeCount: [search, type, status, ownerId].filter(Boolean).length,
+  });
   function clearFilters(): void {
     clear((params) => {
       params.delete('type');
@@ -263,14 +268,22 @@ export default function CompaniesPage(): ReactElement {
       },
       {
         accessorKey: 'type',
-        enableSorting: false,
-        header: t('companies.fields.type'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('companies.fields.type')}
+          />
+        ),
         cell: ({ row }) => <CompanyTypeBadge type={row.original.type} />,
       },
       {
         accessorKey: 'industry',
-        enableSorting: false,
-        header: t('companies.fields.industry'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('companies.fields.industry')}
+          />
+        ),
         cell: ({ row }) => (
           <TruncatedText
             className='max-w-40'
@@ -313,8 +326,12 @@ export default function CompaniesPage(): ReactElement {
       },
       {
         accessorKey: 'status',
-        enableSorting: false,
-        header: t('companies.fields.status'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('companies.fields.status')}
+          />
+        ),
         cell: ({ row }) => <CompanyStatusBadge status={row.original.status} />,
       },
       {
@@ -483,17 +500,25 @@ export default function CompaniesPage(): ReactElement {
       <PageHeader
         title={t('companies.title')}
         actions={
-          // Decided from loaded data: none while loading, none while the empty state carries it (L7).
-          canCreate &&
-          rows !== undefined &&
-          !error &&
-          ((total ?? 0) > 0 || rowsFiltered)
-            ? createButton
-            : null
+          <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
+            {
+              // Decided from loaded data: none while loading, none while the empty state carries it (L7).
+              canCreate &&
+              rows !== undefined &&
+              !error &&
+              ((total ?? 0) > 0 || rowsFiltered)
+                ? createButton
+                : null
+            }
+          </>
         }
       />
       <ListToolbar
-        activeCount={[type, status, ownerId].filter(Boolean).length}
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -506,11 +531,6 @@ export default function CompaniesPage(): ReactElement {
               aria-label={t('companies.search.label')}
             />
           </InputGroup>
-        }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
         }
         filters={
           <>

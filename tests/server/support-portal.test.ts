@@ -709,6 +709,37 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   expect(closed.body.error.reason).toBe('STATE_CHANGED');
 });
 
+test('the portal list sorts by the ticket number and refuses the title', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const submit = async (title: string) =>
+    (
+      await send(customer, 'POST', '/portal/tickets', {
+        title,
+        description: '详情',
+      })
+    ).body.data as Body;
+  const first = await submit('第一');
+  const second = await submit('第二');
+  const listed = async (order: string) => {
+    const response = await send(
+      customer,
+      'GET',
+      `/portal/tickets?sort=number&order=${order}`,
+    );
+    expect(response.status).toBe(200);
+    return response.body.data.map((t: Body) => t.id);
+  };
+  expect(await listed('asc')).toEqual([first.id, second.id]);
+  expect(await listed('desc')).toEqual([second.id, first.id]);
+  // Chinese text does not order by pinyin in the database: the title is not a sort.
+  expect(
+    (await send(customer, 'GET', '/portal/tickets?sort=title')).status,
+  ).toBe(400);
+});
+
 test('a customer account manages no API keys and approves no device sign-in; staff still do', async ({
   testApp,
 }) => {

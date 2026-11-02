@@ -162,7 +162,13 @@ export const ListApprovalsQuery = z.object({
   }),
   page: Page,
   pageSize: PageSize,
-  sort: z.enum(['updatedAt', 'submittedAt', 'amount']).default('updatedAt'),
+  sort: z
+    .enum(['updatedAt', 'submittedAt', 'amount', 'number', 'status'])
+    .default('updatedAt')
+    .meta({
+      description:
+        '`status` orders by the stored state code, the latest update first within a state; approvals without the sorted value come last.',
+    }),
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 

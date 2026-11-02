@@ -1,6 +1,10 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { PaginationState } from '@tanstack/react-table';
+import type {
+  OnChangeFn,
+  PaginationState,
+  SortingState,
+} from '@tanstack/react-table';
 import { PlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
@@ -32,7 +36,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
-import { useTicketColumns } from '../../tickets/columns.js';
+import { type TicketColumn, useTicketColumns } from '../../tickets/columns.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type {
@@ -42,10 +46,32 @@ import type {
 import type { CompanyPageOutletContext, ListBody } from '../../types.js';
 
 const PAGE_SIZE = 20;
+const DEFAULT_SORT = { id: 'updatedAt', desc: true };
+const DEFAULT_SORTING: SortingState = [DEFAULT_SORT];
+// Module constants, so the columns stay memoized and a re-render of the tab does not remount its cells.
+const COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'title',
+  'status',
+  'priority',
+  'sla',
+  'contact',
+  'owner',
+  'updatedAt',
+];
+// The title, contact and owner do not sort: the database does not order Chinese by pinyin, and the names live in
+// other tables. Column ids are the server's `sort` values.
+const SORTABLE_COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'status',
+  'priority',
+  'sla',
+  'updatedAt',
+];
 
 /**
  * Tab `tickets` of a company's page (design §3.6): its tickets, latest update first, 20 a page. Like the Contacts
- * tab, the page number stays in this tab's state rather than the URL, which belongs to the companies list.
+ * tab, the page number and the sort stay in this tab's state rather than the URL, which belongs to the companies list.
  */
 export default function CompanyTicketsTab(): ReactElement {
   const { t } = useTranslation();
@@ -63,12 +89,22 @@ export default function CompanyTicketsTab(): ReactElement {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+  const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING);
+  // A new sort starts again from the first page; the header menu never clears it, but an empty sort falls back.
+  const changeSorting: OnChangeFn<SortingState> = (next) => {
+    setSorting((current) => {
+      const value = typeof next === 'function' ? next(current) : next;
+      return value.length > 0 ? value : DEFAULT_SORTING;
+    });
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+  };
+  const sort = sorting[0] ?? DEFAULT_SORT;
   const query = new URLSearchParams({
     companyId: company.id,
     page: String(pagination.pageIndex + 1),
     pageSize: String(PAGE_SIZE),
-    sort: 'updatedAt',
-    order: 'desc',
+    sort: sort.id,
+    order: sort.desc ? 'desc' : 'asc',
   });
   const request = useListData<ListBody<TicketSummary>>(`tickets?${query}`, {
     keepPreviousData: true,
@@ -96,16 +132,8 @@ export default function CompanyTicketsTab(): ReactElement {
   );
 
   const columns = useTicketColumns({
-    columns: [
-      'number',
-      'title',
-      'status',
-      'priority',
-      'sla',
-      'contact',
-      'owner',
-      'updatedAt',
-    ],
+    columns: COLUMNS,
+    sortable: SORTABLE_COLUMNS,
   });
 
   let content: ReactElement;
@@ -156,6 +184,9 @@ export default function CompanyTicketsTab(): ReactElement {
             typeof next === 'function' ? next(current) : next,
           )
         }
+        manualSorting
+        sortingState={sorting}
+        onSortingChange={changeSorting}
         pageSizeOptions={[PAGE_SIZE]}
         showSelectedCount={false}
         loading={loading}

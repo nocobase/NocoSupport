@@ -43,7 +43,12 @@ import {
   updateTicketIf,
   type TicketDetailView,
 } from '../../support/tickets.js';
-import { addDays, PRIORITIES, type Priority } from '../../support/values.js';
+import {
+  addDays,
+  PRIORITIES,
+  TICKET_STATES,
+  type Priority,
+} from '../../support/values.js';
 import { ticketApprovalCount } from './approval-access.js';
 import { attachFiles } from '../../support/files.js';
 import {
@@ -446,11 +451,16 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             sort: recent,
           },
         ];
-      } else if (query.sort === 'priority') {
-        const order: readonly Priority[] =
-          query.order === 'desc' ? PRIORITIES : [...PRIORITIES].reverse();
-        buckets = order.map((priority) => ({
-          where: within([(f) => f.string('priority').eq(priority)]),
+      } else if (query.sort === 'priority' || query.sort === 'status') {
+        // An enum orders by its rank, not its code: one bucket per value, latest update first within.
+        const field = query.sort;
+        const ranked: readonly string[] =
+          field === 'priority' ? PRIORITIES : TICKET_STATES;
+        // Priority's rank runs urgent to low, so `desc` (most urgent first) is the rank order itself.
+        const forward = field === 'priority' ? 'desc' : 'asc';
+        const order = query.order === forward ? ranked : [...ranked].reverse();
+        buckets = order.map((value) => ({
+          where: within([(f) => f.string(field).eq(value)]),
           sort: recent,
         }));
       } else if (query.sort === 'slaDueAt') {

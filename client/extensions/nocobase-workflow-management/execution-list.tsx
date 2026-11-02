@@ -43,6 +43,12 @@ export interface WorkflowExecutionListProps {
   };
   order: 'newest' | 'oldest';
   onSort: () => void;
+  /**
+   * Application addition: when given, the state header sorts too and calls it. `sortedBy` names the column the
+   * rows are ordered by (the date unless it says `state`); with `state`, `order` is its direction, `oldest` ascending.
+   */
+  onSortState?: () => void;
+  sortedBy?: 'createdAt' | 'state';
   onRefresh: () => void;
   pagination: ReactNode;
   previousDisabled: boolean;
@@ -52,7 +58,11 @@ export interface WorkflowExecutionListProps {
 }
 
 type ExecutionDateMeta = ColumnMeta<WorkflowExecutionRow, unknown> &
-  Pick<WorkflowExecutionListProps, 'labels' | 'order' | 'onSort'>;
+  Pick<WorkflowExecutionListProps, 'labels' | 'order' | 'onSort' | 'sortedBy'>;
+type ExecutionStateMeta = ColumnMeta<WorkflowExecutionRow, unknown> &
+  Pick<WorkflowExecutionListProps, 'labels' | 'order' | 'sortedBy'> & {
+    onSortState: () => void;
+  };
 
 export function WorkflowExecutionList({
   rows,
@@ -65,6 +75,8 @@ export function WorkflowExecutionList({
   labels,
   order,
   onSort,
+  onSortState,
+  sortedBy = 'createdAt',
   onRefresh,
   pagination,
   previousDisabled,
@@ -72,7 +84,10 @@ export function WorkflowExecutionList({
   onPrevious,
   onNext,
 }: WorkflowExecutionListProps): ReactElement {
-  const activityMeta: ExecutionDateMeta = { labels, order, onSort };
+  const activityMeta: ExecutionDateMeta = { labels, order, onSort, sortedBy };
+  const stateMeta: ExecutionStateMeta | undefined = onSortState
+    ? { labels, order, sortedBy, onSortState }
+    : undefined;
   return (
     <section className='flex flex-col gap-4'>
       {/* Application change: a page-supplied toolbar replaces the filters row. */}
@@ -91,7 +106,7 @@ export function WorkflowExecutionList({
           getRowId={(row) => row.id}
           pagination={false}
           manualSorting
-          sortingState={[{ id: 'createdAt', desc: order === 'newest' }]}
+          sortingState={[{ id: sortedBy, desc: order === 'newest' }]}
           loading={loading}
           emptyMessage={
             loaded ? (
@@ -115,12 +130,22 @@ export function WorkflowExecutionList({
               enableSorting: false,
               cell: ExecutionWorkflowCell,
             },
-            {
-              id: 'state',
-              header: labels.state,
-              enableSorting: false,
-              cell: ExecutionStateCell,
-            },
+            // Application change: the state sorts when the page passes `onSortState`.
+            stateMeta
+              ? {
+                  id: 'state',
+                  accessorFn: () => null,
+                  enableSorting: true,
+                  meta: stateMeta,
+                  header: ExecutionStateHeader,
+                  cell: ExecutionStateCell,
+                }
+              : {
+                  id: 'state',
+                  header: labels.state,
+                  enableSorting: false,
+                  cell: ExecutionStateCell,
+                },
             // Application addition (tasks design §3.10): who the record belongs to, as both workflows' rows carry it.
             ...(labels.owner
               ? [
@@ -195,11 +220,35 @@ function ExecutionCreatedAtCell({
 function ExecutionDateHeader({
   column,
 }: HeaderContext<WorkflowExecutionRow, unknown>) {
-  const { labels, order, onSort } = column.columnDef.meta as ExecutionDateMeta;
+  const { labels, order, onSort, sortedBy } = column.columnDef
+    .meta as ExecutionDateMeta;
   return (
     <Button variant='ghost' size='sm' onClick={onSort}>
       {labels.createdAt}
-      {order === 'newest' ? <ArrowDown /> : <ArrowUp />}
+      {/* Application change: no arrow while another column orders the rows. */}
+      {sortedBy !== 'createdAt' ? null : order === 'newest' ? (
+        <ArrowDown />
+      ) : (
+        <ArrowUp />
+      )}
+    </Button>
+  );
+}
+
+/** Application addition: the state header, sortable like the date's. */
+function ExecutionStateHeader({
+  column,
+}: HeaderContext<WorkflowExecutionRow, unknown>) {
+  const { labels, order, onSortState, sortedBy } = column.columnDef
+    .meta as ExecutionStateMeta;
+  return (
+    <Button variant='ghost' size='sm' onClick={onSortState}>
+      {labels.state}
+      {sortedBy !== 'state' ? null : order === 'newest' ? (
+        <ArrowDown />
+      ) : (
+        <ArrowUp />
+      )}
     </Button>
   );
 }

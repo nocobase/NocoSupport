@@ -204,7 +204,13 @@ const ListQuery = z.object({
   }),
   page: Page,
   pageSize: PageSize,
-  sort: z.enum(['lastActivityAt', 'createdAt']).default('lastActivityAt'),
+  sort: z
+    .enum(['lastActivityAt', 'createdAt', 'number'])
+    .default('lastActivityAt')
+    .meta({
+      description:
+        'The title does not sort: Chinese text does not order by pinyin in the database.',
+    }),
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 const TicketParams = z.object({ ticketId: Id });
@@ -600,7 +606,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       const [rows, counted] = await Promise.all([
         filtered()
           .orderBy(
-            sort === 'createdAt' ? 'createdAt' : 'customerActivityAt',
+            sort === 'lastActivityAt' ? 'customerActivityAt' : sort,
             order,
           )
           .orderBy('createdAt', order)

@@ -793,6 +793,45 @@ test('workflow management lists the approvals lifecycle and its executions', asy
   ]);
 });
 
+test('the approvals list sorts by number and by status, and refuses an unknown sort', async ({
+  testApp,
+}) => {
+  const { agent, lead, ticket, refund } = await world(testApp);
+  const create = async (submit: boolean) => {
+    const created = await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+      description: '排序',
+      approverId: lead.user.id,
+      submit,
+    });
+    expect(created.status).toBe(201);
+    return created.body.data as Body;
+  };
+  const pending = await create(true);
+  const draft = await create(false);
+  const ids = async (query: string) =>
+    (
+      (
+        await send(
+          agent,
+          'GET',
+          `/approvals?view=mine&ticketId=${ticket.id}&${query}`,
+        )
+      ).body.data as Body[]
+    ).map((row) => row.id);
+  expect(draft.number).toBeGreaterThan(pending.number);
+  expect(await ids('sort=number&order=asc')).toEqual([pending.id, draft.id]);
+  expect(await ids('sort=number&order=desc')).toEqual([draft.id, pending.id]);
+  // Stored codes: `draft` before `pending`.
+  expect(await ids('sort=status&order=asc')).toEqual([draft.id, pending.id]);
+  expect(await ids('sort=status&order=desc')).toEqual([pending.id, draft.id]);
+  expect((await send(agent, 'GET', '/approvals?sort=item')).status).toBe(400);
+  expect((await send(agent, 'GET', '/approvals?sort=applicant')).status).toBe(
+    400,
+  );
+});
+
 test('the seed gives agents and supervisors their approval grants', async ({
   connection,
 }) => {

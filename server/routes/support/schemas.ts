@@ -48,7 +48,14 @@ export const ListCompaniesQuery = z.object({
   type: CompanyType.optional(),
   status: CompanyStatus.optional(),
   ownerId: Id.optional(),
-  sort: z.enum(['updatedAt']).default('updatedAt'),
+  // Free-text columns (name, short name) do not sort: the database does not order Chinese by pinyin.
+  sort: z
+    .enum(['type', 'industry', 'status', 'updatedAt'])
+    .default('updatedAt')
+    .meta({
+      description:
+        '`type`, `industry` and `status` sort by their code; companies without a type or industry come last.',
+    }),
   order: Order,
 });
 
@@ -147,7 +154,11 @@ export const ListContactsQuery = z.object({
   q: Search,
   companyId: Id.optional(),
   employed: z.enum(['true', 'false']).optional(),
-  sort: z.enum(['updatedAt']).default('updatedAt'),
+  // Free-text columns (name, job title, email, phone) do not sort: the database does not order Chinese by pinyin.
+  sort: z.enum(['primary', 'employed', 'updatedAt']).default('updatedAt').meta({
+    description:
+      '`primary` and `employed` sort `false` before `true` when `asc`; `desc` lists primary or employed contacts first.',
+  }),
   order: Order,
 });
 

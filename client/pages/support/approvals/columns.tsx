@@ -13,14 +13,17 @@ import type { ApprovalSummary } from './types.js';
 
 /** The sortable columns, by the server's sort names: the header id is what the URL keeps (`sort=submittedAt`). */
 export const APPROVAL_SORTABLE = [
+  'number',
   'amount',
+  'status',
   'submittedAt',
   'updatedAt',
 ] as const;
 
 /**
  * The approvals list's columns (design §3.2): the number opens the approval over the list; the ticket is text (one
- * link per row); the amount is right-aligned with separators (T1.6). Item, people and status do not sort (T1.8).
+ * link per row); the amount is right-aligned with separators (T1.6). Item, ticket and people do not sort: they live
+ * in other tables (T1.8). The status sorts by its stored code.
  */
 export function useApprovalColumns(): ColumnDef<ApprovalSummary>[] {
   const { t } = useTranslation();
@@ -43,9 +46,14 @@ export function useApprovalColumns(): ColumnDef<ApprovalSummary>[] {
     return [
       {
         id: 'number',
+        accessorKey: 'number',
         enableHiding: false,
-        enableSorting: false,
-        header: t('approvals.fields.number'),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('approvals.fields.number')}
+          />
+        ),
         cell: ({ row }) => (
           <RecordLink
             className='whitespace-nowrap'
@@ -128,8 +136,13 @@ export function useApprovalColumns(): ColumnDef<ApprovalSummary>[] {
       },
       {
         id: 'status',
-        enableSorting: false,
-        header: t('approvals.fields.status'),
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('approvals.fields.status')}
+          />
+        ),
         cell: ({ row }) => <ApprovalStatusBadge status={row.original.status} />,
       },
       {

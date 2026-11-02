@@ -70,17 +70,20 @@ export function useTicketColumns({
           )
         : title;
     const all: Record<TicketColumn, ColumnDef<TicketSummary>> = {
+      // Sortable columns need an accessor, or TanStack reports them unsortable and the header stays plain.
       number: {
         id: 'number',
+        accessorKey: 'number',
         enableHiding: false,
-        enableSorting: false,
-        header: t('tickets.fields.number'),
+        enableSorting: sortable.includes('number'),
+        header: header('number', t('tickets.fields.number')),
         cell: ({ row }) => (
           <RecordLink to={to(row.original)} className='whitespace-nowrap'>
             {format.number(row.original.number)}
           </RecordLink>
         ),
       },
+      // The title does not sort: the database does not order Chinese by pinyin (design §12, T1.8).
       title: {
         id: 'title',
         enableSorting: false,
@@ -93,10 +96,12 @@ export function useTicketColumns({
           />
         ),
       },
+      // By state (pending, paused, done), not by the sub-status name beside it.
       status: {
         id: 'status',
-        enableSorting: false,
-        header: t('tickets.fields.status'),
+        accessorKey: 'status',
+        enableSorting: sortable.includes('status'),
+        header: header('status', t('tickets.fields.status')),
         cell: ({ row }) => (
           <div className='flex max-w-48 items-center gap-2'>
             <TicketStatusBadge status={row.original.status} />
@@ -107,7 +112,6 @@ export function useTicketColumns({
           </div>
         ),
       },
-      // Sortable columns need an accessor, or TanStack reports them unsortable and the header stays plain.
       priority: {
         id: 'priority',
         accessorKey: 'priority',
@@ -128,6 +132,7 @@ export function useTicketColumns({
           />
         ),
       },
+      // Company, contact, owner and tags do not sort: their names are Chinese text in other tables.
       company: {
         id: 'company',
         enableSorting: false,

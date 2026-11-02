@@ -51,7 +51,8 @@ export interface Execution {
 /**
  * Tab `executions` of Workflow management: the records one workflow runs on — tickets or tasks, picked by the
  * Workflow control, since the server lists one workflow at a time — with their current status, searched and paged by
- * the server; workflow, search, status, order and page in the URL (Lifecycle UI, tasks design §3.10).
+ * the server, by the latest transition or by the state's stored code; workflow, search, status, sort, order and page in
+ * the URL (Lifecycle UI, tasks design §3.10). The record's title and owner do not sort (T1.8).
  */
 export default function WorkflowExecutionsPage(): ReactElement {
   const { t } = useTranslation();
@@ -77,7 +78,16 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const statusParam = searchParams.get('status');
   const status =
     statusParam && states.includes(statusParam) ? statusParam : undefined;
-  const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
+  // The date orders the rows unless the URL says `sort=status`; the state then sorts ascending by default.
+  const sortByStatus = searchParams.get('sort') === 'status';
+  const orderParam = searchParams.get('order');
+  const order = sortByStatus
+    ? orderParam === 'desc'
+      ? 'desc'
+      : 'asc'
+    : orderParam === 'asc'
+      ? 'asc'
+      : 'desc';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const ticketOptions = useTicketOptions(
     child === null && workflow === 'tickets',
@@ -93,6 +103,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
+    ...(sortByStatus ? { sort: 'status' } : {}),
     order,
     page: String(page),
     pageSize: String(PAGE_SIZE),
@@ -197,7 +208,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
                 ]}
                 onChange={(value) =>
                   updateParams((params) => {
-                    for (const name of ['q', 'status', 'page', 'order'])
+                    for (const name of ['q', 'status', 'page', 'sort', 'order'])
                       params.delete(name);
                     if (value) params.set('workflow', value);
                     else params.delete('workflow');
@@ -303,9 +314,22 @@ export default function WorkflowExecutionsPage(): ReactElement {
         next: t('workflows.executions.next'),
       }}
       order={order === 'desc' ? 'newest' : 'oldest'}
+      sortedBy={sortByStatus ? 'state' : 'createdAt'}
       onSort={() =>
         updateParams((params) => {
-          params.set('order', order === 'desc' ? 'asc' : 'desc');
+          // From the state, the date starts at its default, most recent first.
+          params.set(
+            'order',
+            !sortByStatus && order === 'desc' ? 'asc' : 'desc',
+          );
+          params.delete('sort');
+          params.delete('page');
+        })
+      }
+      onSortState={() =>
+        updateParams((params) => {
+          params.set('sort', 'status');
+          params.set('order', sortByStatus && order === 'asc' ? 'desc' : 'asc');
           params.delete('page');
         })
       }

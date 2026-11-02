@@ -271,11 +271,23 @@ export const ListTicketsQuery = z.object({
   page: Page,
   pageSize: PageSize,
   sort: z
-    .enum(['createdAt', 'updatedAt', 'slaDueAt', 'priority', 'attention'])
-    .default('updatedAt'),
+    .enum([
+      'number',
+      'status',
+      'priority',
+      'slaDueAt',
+      'createdAt',
+      'updatedAt',
+      'attention',
+    ])
+    .default('updatedAt')
+    .meta({
+      description:
+        'The title, company, contact, owner and tags do not sort: Chinese text does not order by pinyin in the database, and the names live in other tables.',
+    }),
   order: z.enum(['asc', 'desc']).default('desc').meta({
     description:
-      '`priority` `desc` is urgent first; `slaDueAt` lists tickets without a due time last; `attention` ignores it.',
+      '`status` `asc` is pending, paused, then done, and `priority` `desc` is urgent first, each latest update first within; `slaDueAt` lists tickets without a due time last; `attention` ignores it.',
   }),
 });
 

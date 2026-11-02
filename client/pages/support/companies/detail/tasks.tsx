@@ -1,5 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { PaginationState } from '@tanstack/react-table';
+import type {
+  ColumnSort,
+  OnChangeFn,
+  PaginationState,
+  SortingState,
+} from '@tanstack/react-table';
 import { SearchIcon } from 'lucide-react';
 import {
   type ReactElement,
@@ -37,11 +42,13 @@ import { RefreshButton } from '../../tickets/refresh-button.js';
 import type { CompanyPageOutletContext, ListBody } from '../../types.js';
 
 const PAGE_SIZE = 20;
+const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+const SORTABLE = ['status', 'dueAt', 'updatedAt'] as const;
 
 /**
- * Tab `tasks` of a company's page (tasks design §3.9): the tasks linked to any of its tickets, latest update first.
- * Like the Tickets tab, the search, status and page stay in this tab's state rather than the URL, which belongs to
- * the companies list behind (its `q` and page).
+ * Tab `tasks` of a company's page (tasks design §3.9): the tasks linked to any of its tickets, latest update first
+ * until a header sorts. Like the Tickets tab, the search, status, sort and page stay in this tab's state rather than
+ * the URL, which belongs to the companies list behind (its `q`, sort and page).
  */
 export default function CompanyTasksTab(): ReactElement {
   const { t } = useTranslation();
@@ -57,6 +64,14 @@ export default function CompanyTasksTab(): ReactElement {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+  const [sorting, setSorting] = useState<SortingState>([DEFAULT_SORT]);
+  const onSortingChange: OnChangeFn<SortingState> = (next) => {
+    setSorting((current) =>
+      typeof next === 'function' ? next(current) : next,
+    );
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+  };
+  const sort = sorting[0] ?? DEFAULT_SORT;
   // Typing searches about 300 ms after the last key; the box keeps its own text meanwhile (A7).
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -72,8 +87,8 @@ export default function CompanyTasksTab(): ReactElement {
   if (status) query.set('status', status);
   query.set('page', String(pagination.pageIndex + 1));
   query.set('pageSize', String(PAGE_SIZE));
-  query.set('sort', 'updatedAt');
-  query.set('order', 'desc');
+  query.set('sort', sort.id);
+  query.set('order', sort.desc ? 'desc' : 'asc');
   const request = useListData<ListBody<TaskSummary>>(`tasks?${query}`, {
     keepPreviousData: true,
   });
@@ -126,6 +141,7 @@ export default function CompanyTasksTab(): ReactElement {
 
   const columns = useTaskColumns({
     columns: ['title', 'status', 'dueAt', 'owner', 'tickets', 'updatedAt'],
+    sortable: SORTABLE,
   });
 
   let content: ReactElement;
@@ -174,6 +190,9 @@ export default function CompanyTasksTab(): ReactElement {
         manualPagination
         rowCount={total ?? 0}
         paginationState={pagination}
+        manualSorting
+        sortingState={sorting}
+        onSortingChange={onSortingChange}
         onPaginationChange={(next) =>
           setPagination((current) =>
             typeof next === 'function' ? next(current) : next,

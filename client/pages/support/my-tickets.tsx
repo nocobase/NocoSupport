@@ -47,11 +47,18 @@ import type { TicketsOutletContext, TicketSummary } from './tickets/types.js';
 import type { ListBody } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-// No default column sort: without one the list keeps the urgency order (design §3.5).
+// No default column sort: without one the list keeps the urgency order (design §3.5). The title, company and role do
+// not sort (Chinese text, other tables, or derived); ids are the server's `sort` values.
 const TABLE_OPTIONS = {
   defaultPageSize: 20,
   pageSizeOptions: PAGE_SIZES,
-  sortColumns: ['slaDueAt', 'updatedAt'] as const,
+  sortColumns: [
+    'number',
+    'status',
+    'slaDueAt',
+    'priority',
+    'updatedAt',
+  ] as const,
   defaultSorting: [],
 };
 const ROLES = ['owner', 'participant'] as const;
@@ -66,7 +73,13 @@ const COLUMNS: readonly TicketColumn[] = [
   'me',
   'updatedAt',
 ];
-const SORTABLE_COLUMNS: readonly TicketColumn[] = ['sla', 'updatedAt'];
+const SORTABLE_COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'status',
+  'sla',
+  'priority',
+  'updatedAt',
+];
 
 /**
  * Route `/my-tickets`: the tickets the signed-in person owns or takes part in, the most urgent first — breached, at

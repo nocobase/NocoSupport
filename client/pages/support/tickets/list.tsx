@@ -93,8 +93,16 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-// The title does not sort: the database does not order Chinese by pinyin (design §12, T1.8).
-const SORTABLE = ['priority', 'slaDueAt', 'updatedAt', 'createdAt'] as const;
+// Every column of the tickets table sorts; the title, company, owner and tags do not: the database does not order
+// Chinese by pinyin, and the names live in other tables (design §12, T1.8). Ids are the server's `sort` values.
+const SORTABLE = [
+  'number',
+  'status',
+  'priority',
+  'slaDueAt',
+  'updatedAt',
+  'createdAt',
+] as const;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 const TABLE_OPTIONS = {
   defaultPageSize: 20,
@@ -133,6 +141,8 @@ const COLUMNS: readonly TicketColumn[] = [
   'createdAt',
 ];
 const SORTABLE_COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'status',
   'priority',
   'sla',
   'updatedAt',

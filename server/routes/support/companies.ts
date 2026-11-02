@@ -200,7 +200,10 @@ export function companyRoutes(
       const [rows, total] = await Promise.all([
         companies.findMany({
           ...where,
-          sort: (s) => [s.field(sort)[order](), s.field('id').asc()],
+          sort: (s) => [
+            s.field(sort)[order]().nullsLast(),
+            s.field('id').asc(),
+          ],
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),

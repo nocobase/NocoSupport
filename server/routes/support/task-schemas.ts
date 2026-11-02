@@ -87,7 +87,13 @@ export const ListTasksQuery = z.object({
   q: Search.meta({ description: 'Words of the title.' }),
   page: Page,
   pageSize: PageSize,
-  sort: z.enum(['dueAt', 'updatedAt', 'createdAt']).default('dueAt'),
+  sort: z
+    .enum(['dueAt', 'status', 'updatedAt', 'createdAt'])
+    .default('dueAt')
+    .meta({
+      description:
+        '`status` orders by the stored state code. The title does not sort: the database does not order Chinese by pinyin.',
+    }),
   order: z.enum(['asc', 'desc']).default('asc').meta({
     description: 'Tasks without a due time come last when sorted by it.',
   }),

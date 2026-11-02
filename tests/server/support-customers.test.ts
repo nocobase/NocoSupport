@@ -230,6 +230,86 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
   expect(cleared.body!.data).toMatchObject({ shortName: null });
 });
 
+test('lists sort by codes and flags but not by free text', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'sorter', ['support-agent']);
+
+  const create = async (body: Record<string, unknown>) =>
+    (
+      await send(agent, 'POST', '/companies', {
+        ownerId: agent.user.id,
+        ...body,
+      })
+    ).body!.data as { id: string; version: number };
+  const partner = await create({
+    name: '甲方',
+    type: 'partner',
+    industry: 'retail',
+  });
+  const direct = await create({ name: '乙方', type: 'direct' });
+  const untyped = await create({ name: '丙方', industry: 'energy' });
+  const ids = async (path: string) =>
+    (await send(agent, 'GET', path)).body!.data.map(
+      (row: { id: string }) => row.id,
+    );
+
+  // Codes sort by their stored value, and a missing one comes last either way.
+  const mine = `/companies?ownerId=${agent.user.id}`;
+  expect(await ids(`${mine}&sort=type&order=asc`)).toEqual([
+    direct.id,
+    partner.id,
+    untyped.id,
+  ]);
+  expect(await ids(`${mine}&sort=industry&order=desc`)).toEqual([
+    partner.id,
+    untyped.id,
+    direct.id,
+  ]);
+  for (const sort of ['name', 'shortName', 'owner'])
+    expect((await send(agent, 'GET', `/companies?sort=${sort}`)).status).toBe(
+      400,
+    );
+
+  const contact = async (name: string) =>
+    (
+      await send(agent, 'POST', '/contacts', {
+        name,
+        companyId: partner.id,
+      })
+    ).body!.data as { id: string; version: number };
+  const plain = await contact('张三');
+  const main = await contact('李四');
+  const gone = await contact('王五');
+  expect(
+    (
+      await send(agent, 'PATCH', `/contacts/${main.id}`, {
+        version: main.version,
+        primary: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await send(agent, 'PATCH', `/contacts/${gone.id}`, {
+        version: gone.version,
+        employed: false,
+      })
+    ).status,
+  ).toBe(200);
+
+  // Ties keep the stable id order, so only the flagged contact's place is asserted.
+  const contacts = `/contacts?companyId=${partner.id}`;
+  expect((await ids(`${contacts}&sort=primary&order=desc`))[0]).toBe(main.id);
+  expect((await ids(`${contacts}&sort=employed&order=asc`))[0]).toBe(gone.id);
+  expect(await ids(`${contacts}&sort=employed&order=desc`)).toContain(plain.id);
+  for (const sort of ['name', 'email', 'company'])
+    expect((await send(agent, 'GET', `/contacts?sort=${sort}`)).status).toBe(
+      400,
+    );
+});
+
 test('a supervisor manages services, primary contacts and conflicts', async ({
   testApp,
 }) => {

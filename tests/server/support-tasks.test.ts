@@ -541,6 +541,47 @@ test('workflow management lists the tasks lifecycle and its executions', async (
   ).toEqual(['$create', 'complete']);
 });
 
+test('the task list and the executions sort by status, and refuse an unknown sort', async ({
+  testApp,
+}) => {
+  const { agent, lead } = await world(testApp);
+  const create = async (title: string) =>
+    (
+      await send(agent, 'POST', '/tasks', {
+        title,
+        ownerId: agent.user.id,
+      })
+    ).body.data;
+  const open = await create('排序任务甲');
+  const closed = await create('排序任务乙');
+  await fire(agent, closed.id, 'complete');
+  const q = encodeURIComponent('排序任务');
+  const ids = async (path: string) =>
+    ((await send(lead, 'GET', path)).body.data as Body[]).map(
+      (row) => row.id ?? row.recordId,
+    );
+  // Stored codes: `done` before `todo`.
+  expect(await ids(`/tasks?status=all&q=${q}&sort=status&order=asc`)).toEqual([
+    closed.id,
+    open.id,
+  ]);
+  expect(await ids(`/tasks?status=all&q=${q}&sort=status&order=desc`)).toEqual([
+    open.id,
+    closed.id,
+  ]);
+  expect(
+    await ids(`/workflows/tasks/executions?q=${q}&sort=status&order=asc`),
+  ).toEqual([closed.id, open.id]);
+  expect(
+    await ids(`/workflows/tasks/executions?q=${q}&sort=status&order=desc`),
+  ).toEqual([open.id, closed.id]);
+  expect((await send(lead, 'GET', '/tasks?sort=title')).status).toBe(400);
+  expect((await send(lead, 'GET', '/tasks?sort=owner')).status).toBe(400);
+  expect(
+    (await send(lead, 'GET', '/workflows/tasks/executions?sort=title')).status,
+  ).toBe(400);
+});
+
 test('the seed gives agents and supervisors their task grants', async ({
   connection,
 }) => {

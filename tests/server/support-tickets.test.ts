@@ -712,6 +712,61 @@ test('a ticket takes the company’s service, or asks for one when it has severa
   ).toBe(3);
 });
 
+test('lists sort by the ticket number and by status rank, and refuse other fields', async ({
+  testApp,
+}) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  const make = async (title: string) =>
+    (
+      await send(agent, 'POST', '/tickets', {
+        title,
+        companyId: company.id,
+        contactId: contact.id,
+        ownerId: agent.user.id,
+      })
+    ).body.data as Body;
+  const first = await make('第一');
+  const second = await make('第二');
+  const third = await make('第三');
+  expect((await fire(agent, first.id, 'complete')).status).toBe(200);
+  expect((await fire(agent, third.id, 'pause')).status).toBe(200);
+
+  const listed = async (sort: string, order: string) => {
+    const response = await send(
+      lead,
+      'GET',
+      `/tickets?companyId=${company.id}&sort=${sort}&order=${order}`,
+    );
+    expect(response.status).toBe(200);
+    return response.body.data.map((t: Body) => t.id);
+  };
+  expect(await listed('number', 'asc')).toEqual([
+    first.id,
+    second.id,
+    third.id,
+  ]);
+  expect(await listed('number', 'desc')).toEqual([
+    third.id,
+    second.id,
+    first.id,
+  ]);
+  // By rank, not by code: pending, paused, done (alphabetically done would come first).
+  expect(await listed('status', 'asc')).toEqual([
+    second.id,
+    third.id,
+    first.id,
+  ]);
+  expect(await listed('status', 'desc')).toEqual([
+    first.id,
+    third.id,
+    second.id,
+  ]);
+
+  // Chinese text does not order by pinyin in the database: the title is not a sort.
+  const title = await send(lead, 'GET', '/tickets?sort=title');
+  expect(title.status).toBe(400);
+});
+
 test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
   const { agent, lead, company, contact } = await world(testApp);
   expect((await send(agent, 'GET', '/tags')).status).toBe(403);

@@ -257,7 +257,14 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               s.field('createdAt').asc(),
               s.field('id').asc(),
             ]
-          : (s) => [s.field(query.sort)[query.order](), s.field('id').asc()];
+          : query.sort === 'status'
+            ? // By the stored state code, then the most pressing due time within a state.
+              (s) => [
+                s.field('status')[query.order](),
+                s.field('dueAt').asc().nullsLast(),
+                s.field('id').asc(),
+              ]
+            : (s) => [s.field(query.sort)[query.order](), s.field('id').asc()];
       const authz = c.get('authz');
       let policy = await taskPolicy(authz, 'view');
       if (

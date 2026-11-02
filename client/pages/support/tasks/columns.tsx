@@ -21,11 +21,17 @@ export type TaskColumn =
   | 'createdAt';
 
 /** The sortable columns and the server's sort names: the header id is what the URL keeps (`sort=dueAt`). */
-export const TASK_SORTABLE = ['dueAt', 'updatedAt', 'createdAt'] as const;
+export const TASK_SORTABLE = [
+  'status',
+  'dueAt',
+  'updatedAt',
+  'createdAt',
+] as const;
 
 /**
  * The task columns the tasks list, My tickets → Tasks and a company's Tasks tab share (design §3.2). The title does
- * not sort: the database does not order Chinese by pinyin, which T1.8 allows.
+ * not sort: the database does not order Chinese by pinyin, which T1.8 allows. Owner and tickets do not sort either:
+ * they live in other tables. The status sorts by its stored code.
  */
 export function useTaskColumns({
   columns,
@@ -69,13 +75,14 @@ export function useTaskColumns({
           />
         ),
       },
+      // Sortable columns need an accessor, or TanStack reports them unsortable and the header stays plain.
       status: {
         id: 'status',
-        enableSorting: false,
-        header: t('tasks.fields.status'),
+        accessorKey: 'status',
+        enableSorting: sortable.includes('status'),
+        header: header('status', t('tasks.fields.status')),
         cell: ({ row }) => <TaskStatusBadge status={row.original.status} />,
       },
-      // Sortable columns need an accessor, or TanStack reports them unsortable and the header stays plain.
       dueAt: {
         id: 'dueAt',
         accessorKey: 'dueAt',

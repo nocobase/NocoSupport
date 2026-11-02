@@ -1,6 +1,11 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { PaginationState } from '@tanstack/react-table';
+import type {
+  ColumnSort,
+  OnChangeFn,
+  PaginationState,
+  SortingState,
+} from '@tanstack/react-table';
 import { ContactIcon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
@@ -36,10 +41,13 @@ import type {
 } from '../../types.js';
 
 const PAGE_SIZE = 20;
+// Latest update first until a header sorts; the tab has no update-time column, so no header shows this order.
+const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 
 /**
- * Tab `contacts` of a company's page: its contacts, latest update first, 20 a page (design §3). The page number stays
- * in this tab's state rather than the URL, whose `page` belongs to the companies list underneath.
+ * Tab `contacts` of a company's page: its contacts, latest update first, 20 a page (design §3). The page number and
+ * the sort stay in this tab's state rather than the URL, whose `page` and `sort` belong to the companies list
+ * underneath.
  */
 export default function CompanyContactsTab(): ReactElement {
   const { t } = useTranslation();
@@ -59,12 +67,20 @@ export default function CompanyContactsTab(): ReactElement {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const onSortingChange: OnChangeFn<SortingState> = (next) => {
+    setSorting((current) =>
+      typeof next === 'function' ? next(current) : next,
+    );
+    setPagination({ pageIndex: 0, pageSize: PAGE_SIZE });
+  };
+  const sort = sorting[0] ?? DEFAULT_SORT;
   const query = new URLSearchParams({
     companyId: company.id,
     page: String(pagination.pageIndex + 1),
     pageSize: String(PAGE_SIZE),
-    sort: 'updatedAt',
-    order: 'desc',
+    sort: sort.id,
+    order: sort.desc ? 'desc' : 'asc',
   });
   const request = useListData<ListBody<ContactSummary>>(`contacts?${query}`, {
     keepPreviousData: true,
@@ -173,6 +189,9 @@ export default function CompanyContactsTab(): ReactElement {
         manualPagination
         rowCount={total ?? 0}
         paginationState={pagination}
+        manualSorting
+        sortingState={sorting}
+        onSortingChange={onSortingChange}
         onPaginationChange={(next) =>
           setPagination((current) =>
             typeof next === 'function' ? next(current) : next,

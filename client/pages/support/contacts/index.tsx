@@ -60,7 +60,9 @@ import type {
 import { useContactColumns } from './use-contact-columns.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-const SORTABLE = ['updatedAt'] as const;
+// Chinese free-text columns (name, company, job title, phone, email) do not sort: the database does not order them by
+// pinyin. The ids here are the server's `sort` values.
+const SORTABLE = ['primary', 'employed', 'updatedAt'] as const;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 const TABLE_OPTIONS = {
   defaultPageSize: 20,

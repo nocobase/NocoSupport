@@ -153,6 +153,10 @@ const ExecutionsQuery = z.object({
   status: z.string().max(64).optional(),
   page: Page,
   pageSize: PageSize,
+  sort: z.enum(['statusChangedAt', 'status']).default('statusChangedAt').meta({
+    description:
+      '`status` orders by the stored state code, the latest transition first within a state.',
+  }),
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 
@@ -461,7 +465,7 @@ export function workflowRoutes(
       tags,
       summary: 'List a workflow’s executions',
       operationId: 'listWorkflowExecutions',
-      description: `${description('read')} The records the lifecycle runs on, ordered by their latest transition (\`statusChangedAt\`, then \`recordId\` ascending), most recent first by default; \`q\` matches the title, and a ticket’s number (with or without \`NS-\`), \`status\` the current state.`,
+      description: `${description('read')} The records the lifecycle runs on, ordered by their latest transition (\`statusChangedAt\`, then \`recordId\` ascending), most recent first by default, or by \`sort=status\`; \`q\` matches the title, and a ticket’s number (with or without \`NS-\`), \`status\` the current state.`,
       responses: {
         '200': listResponse(Execution, ListMeta),
         ...apiErrorResponses,
@@ -475,7 +479,7 @@ export function workflowRoutes(
     apiValidator('query', ExecutionsQuery),
     async (c) => {
       const workflow = workflowOf(c.req.valid('param').workflowName);
-      const { q, status, page, pageSize, order } = c.req.valid('query');
+      const { q, status, page, pageSize, sort, order } = c.req.valid('query');
       const number =
         q && workflow.numbered
           ? /^(?:NS-|AP-)?(\d{1,9})$/i.exec(q.trim())
@@ -513,10 +517,14 @@ export function workflowRoutes(
           ...(filter ? { filter } : {}),
           // The lifecycle stamps statusChangedAt on every transition, creation and self-transitions included, so it
           // is the time of the record's latest transition.
-          sort: (s) => [
-            s.field('statusChangedAt')[order](),
-            s.field('id').asc(),
-          ],
+          sort: (s) =>
+            sort === 'status'
+              ? [
+                  s.field('status')[order](),
+                  s.field('statusChangedAt').desc(),
+                  s.field('id').asc(),
+                ]
+              : [s.field('statusChangedAt')[order](), s.field('id').asc()],
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
