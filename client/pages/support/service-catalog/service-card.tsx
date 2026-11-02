@@ -129,6 +129,7 @@ export function ServiceCard({
       onOpenChange={setOpen}
       className='rounded-lg border bg-card text-card-foreground'
     >
+      {/* The handle sits close by the chevron, the two reading as the row's start; the rest keep the row's gap. */}
       <div className='flex items-center gap-2 p-2 pr-3'>
         {reorder?.handle}
         <CollapsibleTrigger
@@ -137,7 +138,7 @@ export function ServiceCard({
               variant='ghost'
               // Open is shown by the chevron: the row keeps the card's white rather than the ghost button's grey,
               // with a light tint only under the pointer.
-              className='group min-w-0 flex-1 justify-start gap-2 px-2 text-left hover:bg-hover aria-expanded:bg-transparent aria-expanded:hover:bg-hover'
+              className='group min-w-0 flex-1 justify-start gap-2 pr-2 pl-0.5 text-left [&:not(:first-child)]:-ml-2 hover:bg-hover aria-expanded:bg-transparent aria-expanded:hover:bg-hover'
             />
           }
         >

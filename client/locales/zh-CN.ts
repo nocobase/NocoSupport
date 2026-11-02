@@ -524,7 +524,7 @@ const zhCN: AppResource = {
     setDefault: '设为默认服务',
     defaultMustBeEnabled: '默认服务必须启用',
     defaultHint: '客户没有生效中的服务时，工单按默认服务计算 SLA。',
-    search: { label: '搜索服务', placeholder: '搜索名称…' },
+    search: { label: '搜索服务', placeholder: '搜索服务名称…' },
     columns: {
       name: '名称',
       hours: '工作时间',

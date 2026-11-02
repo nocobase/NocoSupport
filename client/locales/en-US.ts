@@ -583,7 +583,7 @@ const enUS = {
     defaultMustBeEnabled: 'The default service must be enabled',
     defaultHint:
       'Tickets of a customer with no active service follow the default service.',
-    search: { label: 'Search services', placeholder: 'Search by name…' },
+    search: { label: 'Search services', placeholder: 'Search service names…' },
     columns: {
       name: 'Name',
       hours: 'Working hours',

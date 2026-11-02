@@ -180,7 +180,7 @@ export function useCatalogReorder({
           <span
             role='img'
             aria-label={t('services.reorder.handle', { name: service.name })}
-            className='flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing'
+            className='flex h-7 w-5 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-hover active:cursor-grabbing'
             onPointerDown={() => setArmed(service.id)}
             onPointerUp={() => setArmed(null)}
           >
