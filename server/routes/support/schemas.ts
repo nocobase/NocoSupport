@@ -287,6 +287,9 @@ export const ListContactsQuery = z.object({
   q: Search,
   companyId: Id.optional(),
   employed: z.enum(['true', 'false']).optional(),
+  portalAccess: z.enum(['true', 'false']).optional().meta({
+    description: 'Whether the contact can sign in to the customer portal.',
+  }),
   // Free-text columns (name, job title, email, phone) do not sort: the database does not order Chinese by pinyin.
   sort: z.enum(['primary', 'employed', 'updatedAt']).default('updatedAt').meta({
     description:

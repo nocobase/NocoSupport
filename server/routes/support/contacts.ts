@@ -232,8 +232,16 @@ export function contactRoutes(
     }),
     apiValidator('query', ListContactsQuery),
     async (c) => {
-      const { page, pageSize, q, companyId, employed, sort, order } =
-        c.req.valid('query');
+      const {
+        page,
+        pageSize,
+        q,
+        companyId,
+        employed,
+        portalAccess,
+        sort,
+        order,
+      } = c.req.valid('query');
       const phone = q ? normalizePhone(q) : null;
       const where = allOf([
         q &&
@@ -252,6 +260,11 @@ export function contactRoutes(
             employed === 'true'
               ? f.boolean('employed').isTrue()
               : f.boolean('employed').isFalse()),
+        portalAccess &&
+          ((f) =>
+            portalAccess === 'true'
+              ? f.boolean('portalAccess').isTrue()
+              : f.boolean('portalAccess').isFalse()),
       ]);
       const contacts = database
         .repository('contacts')

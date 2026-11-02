@@ -192,6 +192,105 @@ describe('contacts list, as the address book', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('filters through a menu, as the company list does, and shows the applied filters as chips', async () => {
+    await render('/contacts');
+    await screen.findByRole('link', { name: 'Li Lei' });
+
+    // No text search: the Filters menu alone sits in the header, before the create button.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const filters = screen.getByRole('button', {
+      name: enUS.listToolbar.filters,
+    });
+    const create = screen.getByRole('button', {
+      name: enUS.contacts.create.action,
+    });
+    expect(filters.compareDocumentPosition(create)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+
+    await userEvent.click(filters);
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.contacts.fields.employed,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.contacts.filters.leftOnly,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'contacts',
+          query: expect.objectContaining({ employed: 'false' }),
+        }),
+      ),
+    );
+    // The applied filter follows the menu as a chip that removes it.
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.contacts.fields.employed,
+        ),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/contacts$/u),
+    );
+  });
+
+  it('filters by portal sign-in, and searches the companies the company filter offers', async () => {
+    await render('/contacts');
+    await screen.findByRole('link', { name: 'Li Lei' });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.contacts.fields.portalAccess,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.contacts.filters.portalOn,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'contacts',
+          query: expect.objectContaining({ portalAccess: 'true' }),
+        }),
+      ),
+    );
+
+    // The menu stays open after a value is picked: the company filter is beside it.
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.contacts.fields.company,
+      }),
+    );
+    const search = await screen.findByRole('textbox', {
+      name: enUS.contacts.filters.searchCompany,
+    });
+    expect(
+      await screen.findByRole('menuitemradio', { name: acme.name }),
+    ).toBeInTheDocument();
+    await userEvent.type(search, 'Acme');
+    expect(search).toHaveValue('Acme');
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'companyOptions',
+          query: expect.objectContaining({ q: 'Acme' }),
+        }),
+      ),
+    );
+  });
+
   it("pages through the server's results, as every list does", async () => {
     listAnswer = () => ({
       data: [summary],

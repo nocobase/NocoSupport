@@ -381,17 +381,12 @@ const enUS = {
   contacts: {
     title: 'Contacts',
     description: 'The people you work with at your customer companies.',
-    search: {
-      label: 'Search contacts',
-      placeholder: 'Search by name, email or phone…',
-    },
     filters: {
-      company: 'Filter by company',
-      allCompanies: 'All companies',
-      employed: 'Filter by employment',
-      allEmployed: 'All',
       employedOnly: 'Employed',
       leftOnly: 'Left',
+      portalOn: 'Can sign in',
+      portalOff: 'Cannot sign in',
+      searchCompany: 'Search companies',
     },
     fields: {
       name: 'Name',

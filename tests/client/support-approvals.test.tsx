@@ -538,9 +538,14 @@ describe('approval page', () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Amount/u)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: enUS.approvals.actions.saveDraft }),
-    ).not.toBeInTheDocument();
+    // The footer follows the form's state a render later (it is reported up in an effect), so wait for Close.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: enUS.approvals.actions.saveDraft,
+        }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('after a 5xx on 通过, explains the unknown result and 重新发送 replays the same request id', async () => {

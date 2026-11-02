@@ -333,14 +333,12 @@ const zhCN: AppResource = {
   contacts: {
     title: '联系人',
     description: '客户公司里与你打交道的人。',
-    search: { label: '搜索联系人', placeholder: '按姓名、邮箱或电话搜索…' },
     filters: {
-      company: '按公司筛选',
-      allCompanies: '全部公司',
-      employed: '按在职状态筛选',
-      allEmployed: '全部',
       employedOnly: '在职',
       leftOnly: '已离职',
+      portalOn: '可登录',
+      portalOff: '不可登录',
+      searchCompany: '搜索公司',
     },
     fields: {
       name: '姓名',

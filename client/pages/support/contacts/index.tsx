@@ -5,7 +5,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { ContactIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { ContactIcon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -17,10 +17,9 @@ import {
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -30,19 +29,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -55,7 +41,6 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
-import { RemotePicker } from '../remote-picker.js';
 import { TableSkeleton } from '../skeletons.js';
 import type {
   ContactSummary,
@@ -76,9 +61,8 @@ const TABLE_OPTIONS = {
   sortColumns: SORTABLE,
   defaultSorting: [DEFAULT_SORT],
 };
+// The values of the yes-or-no filters (employed, portal access), as the URL and the server take them.
 const EMPLOYED = ['true', 'false'] as const;
-const SELECT_CONTENT =
-  'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
 /**
  * Route `/contacts`: every contact of the companies the viewer may see, as an address book like a company's Contacts
@@ -99,11 +83,14 @@ export default function ContactsPage(): ReactElement {
   });
   const canCreate = createPermission.can;
 
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const companyId = searchParams.get('companyId') || undefined;
   const employedParam = searchParams.get('employed');
   const employed = EMPLOYED.find((value) => value === employedParam);
+  const portalParam = searchParams.get('portalAccess');
+  const portalAccess = EMPLOYED.find((value) => value === portalParam);
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     TABLE_OPTIONS,
@@ -118,27 +105,38 @@ export default function ContactsPage(): ReactElement {
     });
   }
 
-  const [pickedCompany, setPickedCompany] = useState<Named | null>(null);
-  const hasFilters = text.trim() !== '' || Boolean(companyId || employed);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [search, companyId, employed].filter(Boolean).length,
-  });
+  // The companies the filter offers: /companyOptions needs create permission, so without it there is no company filter
+  // (design §3). It answers the first twenty; one picked beyond them is still named, from the rows.
+  // The menu's search box narrows them on the server, a moment after typing stops.
+  const [companyQuery, setCompanyQuery] = useState('');
+  const [companySearch, setCompanySearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setCompanySearch(companyQuery.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [companyQuery]);
+  const companyOptions = useListData<{ data: Named[] }>(
+    companySearch
+      ? `companyOptions?${new URLSearchParams({ q: companySearch })}`
+      : 'companyOptions',
+    { active: canCreate, keepPreviousData: true },
+  );
   function clearFilters(): void {
     clear((params) => {
       params.delete('companyId');
       params.delete('employed');
+      params.delete('portalAccess');
     });
-    setPickedCompany(null);
     searchRef.current?.focus();
   }
 
   const { active } = useListLocation();
   const remote = new URLSearchParams({
-    ...(search ? { q: search } : {}),
     ...(companyId ? { companyId } : {}),
     ...(employed ? { employed } : {}),
+    ...(portalAccess ? { portalAccess } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     sort: sort.id,
@@ -162,18 +160,13 @@ export default function ContactsPage(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'companyId', 'employed'].some((name) =>
+  const rowsFiltered = ['companyId', 'employed', 'portalAccess'].some((name) =>
     shownQuery.get(name),
   );
 
-  const selectedCompany: Named | null = companyId
-    ? pickedCompany?.id === companyId
-      ? pickedCompany
-      : (rows?.find((row) => row.companyId === companyId)?.company ?? {
-          id: companyId,
-          name: '',
-        })
-    : null;
+  const selectedCompanyName = companyId
+    ? rows?.find((row) => row.companyId === companyId)?.company?.name
+    : undefined;
 
   const focusSearchAfterReloadRef = useRef(false);
   useEffect(() => {
@@ -227,10 +220,48 @@ export default function ContactsPage(): ReactElement {
     onPaginationChange: tableState.onPaginationChange,
   });
 
-  const employedItems = [
-    { value: 'all', label: t('contacts.filters.allEmployed') },
-    { value: 'true', label: t('contacts.filters.employedOnly') },
-    { value: 'false', label: t('contacts.filters.leftOnly') },
+  // The filters, a menu in the header, as on the company list (no text search: the menu alone).
+  const filterDimensions: FilterDimension[] = [
+    ...(canCreate
+      ? [
+          {
+            key: 'companyId',
+            label: t('contacts.fields.company'),
+            options: (companyOptions.data?.data ?? []).map((company) => ({
+              value: company.id,
+              label: company.name,
+            })),
+            value: companyId ?? null,
+            valueLabel: selectedCompanyName || undefined,
+            onChange: (value: string | null) => changeParam('companyId', value),
+            search: {
+              value: companyQuery,
+              onChange: setCompanyQuery,
+              placeholder: t('contacts.filters.searchCompany'),
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'employed',
+      label: t('contacts.fields.employed'),
+      options: [
+        { value: 'true', label: t('contacts.filters.employedOnly') },
+        { value: 'false', label: t('contacts.filters.leftOnly') },
+      ],
+      value: employed ?? null,
+      onChange: (value) => changeParam('employed', value),
+    },
+    {
+      key: 'portalAccess',
+      label: t('contacts.fields.portalAccess'),
+      options: [
+        { value: 'true', label: t('contacts.filters.portalOn') },
+        { value: 'false', label: t('contacts.filters.portalOff') },
+      ],
+      value: portalAccess ?? null,
+      onChange: (value) => changeParam('portalAccess', value),
+    },
   ];
 
   const createButton = (
@@ -321,76 +352,14 @@ export default function ContactsPage(): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The filters, then the primary action on the right. */}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             {canCreate &&
             rows !== undefined &&
             !error &&
             ((total ?? 0) > 0 || rowsFiltered)
               ? createButton
               : null}
-          </>
-        }
-      />
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('contacts.search.placeholder')}
-              aria-label={t('contacts.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            {/* /companyOptions needs create permission; without it there is no company filter (design §3). */}
-            {canCreate ? (
-              <div className='w-full sm:w-48'>
-                <RemotePicker
-                  path='companyOptions'
-                  value={selectedCompany}
-                  onChange={(company) => {
-                    setPickedCompany(company);
-                    changeParam('companyId', company?.id ?? null);
-                  }}
-                  placeholder={t('contacts.filters.allCompanies')}
-                  aria-label={t('contacts.filters.company')}
-                />
-              </div>
-            ) : null}
-            <Select
-              items={employedItems}
-              value={employed ?? 'all'}
-              onValueChange={(value: string | null) =>
-                changeParam('employed', value)
-              }
-            >
-              <SelectTrigger
-                className='w-full sm:w-32'
-                aria-label={t('contacts.filters.employed')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className={SELECT_CONTENT}>
-                <SelectGroup>
-                  {employedItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
           </>
         }
       />

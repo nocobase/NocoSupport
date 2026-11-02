@@ -100,7 +100,6 @@ export function FilterMenu({
                         }}
                         placeholder={dimension.search.placeholder}
                         aria-label={dimension.search.placeholder}
-                        autoFocus
                         className='h-7'
                       />
                     </div>

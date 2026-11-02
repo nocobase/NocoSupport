@@ -868,6 +868,22 @@ test('a contact created with portal access signs in with the password answered o
     ).status,
   ).toBe(400);
 
+  // The list filters by who can sign in.
+  const listed = async (portalAccess: string) =>
+    (
+      await send(
+        lead,
+        'GET',
+        `/contacts?companyId=${company.id}&portalAccess=${portalAccess}`,
+      )
+    ).body.data.map((row: Body) => row.name);
+  expect(await listed('true')).toEqual(
+    expect.arrayContaining(['Erin', 'Finn']),
+  );
+  expect(await listed('true')).not.toContain(alice.name);
+  expect(await listed('false')).toContain(alice.name);
+  expect(await listed('false')).not.toContain('Erin');
+
   // The password is not part of the record afterwards, and Alice is no longer primary.
   const read = await send(lead, 'GET', `/contacts/${created.body.data.id}`);
   expect(read.body.data.portal.initialPassword).toBeUndefined();
