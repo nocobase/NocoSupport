@@ -256,26 +256,6 @@ export function CompanyCard({
           />
         </PropertyRow>
         <PropertyRow
-          htmlFor={`${ID}-location`}
-          copyable
-          onCopy={onCopy}
-          label={
-            <RowLabel saving={saving === 'location'}>
-              {t('companies.fields.location')}
-            </RowLabel>
-          }
-        >
-          {/* Country, state, city and street address on one row, saved together (as NocoCRM shows a location). */}
-          <LocationField
-            id={`${ID}-location`}
-            label={t('companies.fields.location')}
-            company={company}
-            editable={editable}
-            error={errors.location}
-            onSave={(values) => save('location', null, { ...values })}
-          />
-        </PropertyRow>
-        <PropertyRow
           htmlFor={`${ID}-website`}
           copyable
           onCopy={onCopy}
@@ -352,6 +332,26 @@ export function CompanyCard({
             editable={editable}
             error={errors.annualRevenue}
             onSave={(values) => save('annualRevenue', null, { ...values })}
+          />
+        </PropertyRow>
+        <PropertyRow
+          htmlFor={`${ID}-location`}
+          copyable
+          onCopy={onCopy}
+          label={
+            <RowLabel saving={saving === 'location'}>
+              {t('companies.fields.location')}
+            </RowLabel>
+          }
+        >
+          {/* Country, state, city and street address on one row, saved together (as NocoCRM shows a location). */}
+          <LocationField
+            id={`${ID}-location`}
+            label={t('companies.fields.location')}
+            company={company}
+            editable={editable}
+            error={errors.location}
+            onSave={(values) => save('location', null, { ...values })}
           />
         </PropertyRow>
         <PropertyRow
