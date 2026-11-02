@@ -4,7 +4,8 @@
 // `error` shown under it meanwhile (customers design I-6); and `PropertyOption.group`, which lists `PropertySelect`
 // options under a heading per group (the ticket status row); and in an inline card, every editable value's pencil
 // beside the copy button on hover (not only a link's), the value shaded with its row, and rows copyable unless
-// `copyable={false}` (a switch's or an option's row never offers to copy). Reapply them when the item is updated.
+// `copyable={false}` (a switch's or an option's row never offers to copy); `PropertyText`'s `multiline`, a growing
+// box for a long one-line value; and `PropertyLink`'s `display`, what its chip says. Reapply them when the item is updated.
 import { copyText } from '@nocobase/app-client';
 
 import { format, type Locale } from 'date-fns';
@@ -963,6 +964,7 @@ export function PropertyText({
   placeholder,
   error,
   onChange,
+  multiline = false,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
@@ -972,6 +974,11 @@ export function PropertyText({
   /** Why the last save was refused, shown under the value while it stays in editing. Optional. */
   readonly error?: string;
   readonly onChange: (value: string | null) => PropertyChangeResult;
+  /**
+   * Edited in a box that grows with the text, wrapping a long value in a narrow column instead of scrolling it out of
+   * sight; Enter still saves, as the value is one line (application addition).
+   */
+  readonly multiline?: boolean;
   /** The value's accessible name while an inline card shows it as text. */
   readonly 'aria-label'?: string;
 }): ReactElement {
@@ -995,6 +1002,44 @@ export function PropertyText({
       >
         {value ? value : <Empty placeholder={placeholder} />}
       </InlineValue>
+    );
+  if (multiline)
+    return (
+      <>
+        <Textarea
+          id={id}
+          autoFocus={inline}
+          rows={1}
+          value={draft.text}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+          aria-invalid={draft.rejected || undefined}
+          aria-describedby={draft.rejected && error ? `${id}-error` : undefined}
+          data-editing={inline ? '' : undefined}
+          className='field-sizing-content min-h-7 resize-none py-1'
+          onFocus={(event) =>
+            // At the end of the text, as an input opens.
+            event.currentTarget.setSelectionRange(
+              event.currentTarget.value.length,
+              event.currentTarget.value.length,
+            )
+          }
+          onChange={(event) =>
+            draft.setText(event.target.value.replace(/\n/gu, ' '))
+          }
+          onBlur={draft.commit}
+          onKeyDown={(event) => {
+            if (composing(event)) return;
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              draft.commit();
+            }
+            if (event.key === 'Escape') draft.cancel();
+          }}
+        />
+        <RefusedSave id={id} shown={draft.rejected} error={error} />
+      </>
     );
   return (
     <>
@@ -1295,6 +1340,7 @@ export function PropertyLink({
   error,
   onChange,
   labels,
+  display = hostOf,
 }: {
   readonly id: string;
   /** What the link is, such as "Website": the accessible name of its chip and its buttons. */
@@ -1306,6 +1352,8 @@ export function PropertyLink({
   readonly error?: string;
   readonly onChange: (value: string | null) => PropertyChangeResult;
   readonly labels?: PropertyFieldLabels;
+  /** What the chip says for the address; its host by default (application addition: a LinkedIn page's path). */
+  readonly display?: (value: string) => string;
 }): ReactElement {
   const card = useCard(labels);
   const [editing, setEditing] = useState(false);
@@ -1341,7 +1389,7 @@ export function PropertyLink({
               onDoubleClick={(event) => event.stopPropagation()}
               className='-my-0.5 inline-flex min-w-0 items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-foreground transition-colors hover:bg-hover'
             >
-              <span className='min-w-0 truncate'>{hostOf(value)}</span>
+              <span className='min-w-0 truncate'>{display(value)}</span>
               <ExternalLinkIcon
                 aria-hidden='true'
                 className='size-3 shrink-0 text-muted-foreground'

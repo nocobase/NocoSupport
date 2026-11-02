@@ -86,8 +86,11 @@ export function ServiceTermBadge({
  */
 export function ContactPortalBadge({
   portal,
+  size,
 }: {
   readonly portal: ContactPortalSummary;
+  /** `sm` beside a name, as in the company's address book. */
+  readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -108,30 +111,46 @@ export function ContactPortalBadge({
   return (
     <Tooltip>
       <TooltipTrigger
+        // The trigger renders the badge and would mark it `tooltip-trigger`; it stays a `badge`, so the application's
+        // badge shape (`client/styles.css`) applies, as on every other badge.
+        data-slot='badge'
         render={
           <StatusBadge
             tone='success'
-            aria-label={`${t('contacts.portalBadge.on')} · ${signedIn}`}
+            size={size}
+            aria-label={`${t('contacts.fields.portalAccess')} · ${signedIn}`}
           />
         }
       >
         {t('contacts.portalBadge.on')}
       </TooltipTrigger>
-      <TooltipContent>{signedIn}</TooltipContent>
+      {/* Says in full what the short badge means, then when the contact last signed in. */}
+      <TooltipContent>
+        {/* Two lines, one under the other: the tooltip lays its children out in a row. */}
+        <span className='flex flex-col items-start gap-0.5 text-left'>
+          <span>{t('contacts.fields.portalAccess')}</span>
+          <span className='opacity-70'>{signedIn}</span>
+        </span>
+      </TooltipContent>
     </Tooltip>
   );
 }
 
 export function ContactFlagBadge({
   kind,
+  size,
 }: {
   readonly kind: 'primary' | 'left';
+  /** `sm` beside a name, as in the company's address book. */
+  readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
   return kind === 'primary' ? (
-    <StatusBadge tone='info'>{t('contacts.badge.primary')}</StatusBadge>
+    <StatusBadge tone='info' size={size}>
+      {t('contacts.badge.primary')}
+    </StatusBadge>
   ) : (
-    <StatusBadge>{t('contacts.badge.left')}</StatusBadge>
+    <StatusBadge size={size}>{t('contacts.badge.left')}</StatusBadge>
   );
 }
 

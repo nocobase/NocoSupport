@@ -118,7 +118,7 @@ describe('contacts list', () => {
     ).closest('tr')!;
     const badge = within(departed).getByText(enUS.contacts.portalBadge.on);
     expect(badge).toHaveAccessibleName(
-      `${enUS.contacts.portalBadge.on} · ${enUS.contacts.portalBadge.neverSignedIn}`,
+      `${enUS.contacts.fields.portalAccess} · ${enUS.contacts.portalBadge.neverSignedIn}`,
     );
     const other = screen.getByRole('link', { name: 'Li Lei' }).closest('tr')!;
     expect(

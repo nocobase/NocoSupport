@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { linkedTaskCount } from './task-access.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import { linkedinPath } from '../../support/linkedin.js';
 import { closeCompanyPortal } from '../../support/portal.js';
 import { isCountryCode } from '../../support/values.js';
 import {
@@ -68,12 +69,22 @@ export function companyView(
     ...companySummaryView(row, owners),
     address: text(row.address),
     website: text(row.website),
+    linkedin: text(row.linkedin),
     employees: text(row.employees) as CompanyView['employees'],
+    annualRevenue: revenueText(row.annualRevenue),
+    currency: text(row.currency) as CompanyView['currency'],
     description: text(row.description),
     shareTickets: Boolean(row.shareTickets),
     createdAt: iso(row.createdAt),
     version: Number(row.version),
   };
+}
+
+/** A decimal as the database answers it (text or number), as two-decimal text; null when there is none. */
+function revenueText(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(2) : null;
 }
 
 function companySummaryView(
@@ -150,6 +161,8 @@ async function childCount(
   resource: string,
   collection: 'contacts' | 'companyServices' | 'tickets',
   companyId: string,
+  /** Narrows what is counted, such as the contacts with portal access. */
+  where: Record<string, unknown> = {},
 ): Promise<number | null> {
   const result = await authorizeAction(authz, { resource, action: 'view' }, [
     collection,
@@ -158,7 +171,7 @@ async function childCount(
   return database
     .repository(collection)
     .withPolicy(result.policies[collection])
-    .count({ filter: { companyId } });
+    .count({ filter: { ...where, companyId } });
 }
 
 export function companyRoutes(
@@ -230,7 +243,7 @@ export function companyRoutes(
       summary: 'Get a company',
       operationId: 'getCompany',
       description:
-        'Requires `support.companies` `view`. The contact, service and ticket counts follow the caller’s own view permissions.',
+        'Requires `support.companies` `view`. The contact, portal contact, service and ticket counts follow the caller’s own view permissions.',
       responses: {
         '200': dataResponse(CompanyDetail),
         ...apiErrorResponses,
@@ -252,6 +265,7 @@ export function companyRoutes(
       const [
         owners,
         contactCount,
+        portalContactCount,
         serviceCount,
         ticketCount,
         taskCount,
@@ -260,6 +274,10 @@ export function companyRoutes(
       ] = await Promise.all([
         userNames(database, [row.ownerId]),
         childCount(database, authz, 'support.contacts', 'contacts', companyId),
+        // Turning access on creates the contact's account, so these are the contacts who can sign in.
+        childCount(database, authz, 'support.contacts', 'contacts', companyId, {
+          portalAccess: true,
+        }),
         childCount(
           database,
           authz,
@@ -276,6 +294,7 @@ export function companyRoutes(
         data: {
           ...companyView(row, owners),
           contactCount,
+          portalContactCount,
           serviceCount,
           ticketCount,
           taskCount,
@@ -377,6 +396,28 @@ export function companyRoutes(
         throw ownerInvalid();
       if (input.country && !isCountryCode(input.country))
         throw fieldError('country', 'COUNTRY_INVALID', 'Unknown country code.');
+      // A company's LinkedIn is its company (or school, or showcase) page, not a person's profile.
+      if (
+        input.linkedin &&
+        !linkedinPath(input.linkedin).startsWith('company/')
+      )
+        throw fieldError(
+          'linkedin',
+          'LINKEDIN_INVALID',
+          'Not a LinkedIn company page address.',
+        );
+      // The amount and its currency change together: an amount needs a currency.
+      if ('annualRevenue' in input || 'currency' in input) {
+        const amount =
+          'annualRevenue' in input ? input.annualRevenue : undefined;
+        const currency = 'currency' in input ? input.currency : undefined;
+        if (amount !== null && amount !== undefined && !currency)
+          throw fieldError(
+            'currency',
+            'CURRENCY_REQUIRED',
+            'An annual revenue needs its currency.',
+          );
+      }
       const policy = policyOf(c, 'companies');
       const companies = database.repository('companies').withPolicy(policy);
       if (!(await companies.exists({ filter: { id: companyId } })))
@@ -391,14 +432,19 @@ export function companyRoutes(
         'city',
         'address',
         'website',
+        'linkedin',
         'employees',
+        'annualRevenue',
+        'currency',
         'description',
         'ownerId',
         'status',
         'shareTickets',
       ]);
-      for (const key of ['state', 'city', 'address'] as const)
+      for (const key of ['state', 'city', 'address', 'linkedin'] as const)
         if (values[key] === '') values[key] = null;
+      // No amount, no currency to keep.
+      if (values.annualRevenue === null) values.currency = null;
       try {
         const record = await database.transaction(async (connection) => {
           const { record } = await connection

@@ -59,6 +59,41 @@ export const ListCompaniesQuery = z.object({
   order: Order,
 });
 
+/** ISO 4217 codes a company's annual revenue may be in: a fixed list until the application has a currency setting. */
+export const CURRENCIES = [
+  'CNY',
+  'USD',
+  'EUR',
+  'HKD',
+  'JPY',
+  'GBP',
+  'SGD',
+  'AUD',
+  'CAD',
+  'KRW',
+] as const;
+const Currency = z.enum(CURRENCIES);
+/** An annual revenue: up to sixteen digits before the point and two after as decimal text, or a number. */
+const Revenue = z.union([
+  z
+    .number()
+    .finite()
+    .min(0)
+    // A number keeps cents exactly up to here; larger amounts are sent as text.
+    .max(9_999_999_999_999.99)
+    .refine((value) => Math.round(value * 100) === value * 100, {
+      message: 'Use at most two decimal places.',
+    }),
+  z
+    .string()
+    .trim()
+    .regex(
+      /^\d{1,16}(?:\.\d{1,2})?$/u,
+      'Enter an amount with at most two decimal places.',
+    ),
+]);
+const LinkedIn = z.string().trim().max(2048);
+
 export const CreateCompanyInput = z.strictObject({
   name: Name(255),
   shortName: Optional(Name(64)),
@@ -79,7 +114,12 @@ export const UpdateCompanyInput = z.strictObject({
   city: Optional(z.string().trim().max(100)),
   address: Optional(z.string().trim().max(255)),
   website: Optional(Url),
+  // A LinkedIn company or page address, kept as typed; checked by the route.
+  linkedin: Optional(LinkedIn),
   employees: Optional(EmployeeRange),
+  // Saved together: an amount needs its currency (checked by the route).
+  annualRevenue: Optional(Revenue),
+  currency: Optional(Currency),
   description: Optional(LongText),
   ownerId: Id.optional(),
   status: CompanyStatus.optional(),
@@ -109,7 +149,14 @@ export const CompanySummary = z
 export const Company = CompanySummary.extend({
   address: z.string().nullable(),
   website: z.string().nullable(),
+  linkedin: z.string().nullable().meta({
+    description: 'The company’s LinkedIn page, as typed.',
+  }),
   employees: EmployeeRange.nullable(),
+  annualRevenue: z.string().nullable().meta({
+    description: 'Two decimals, such as `"35000000.00"`, in `currency`.',
+  }),
+  currency: Currency.nullable(),
   description: z.string().nullable(),
   shareTickets: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -122,6 +169,10 @@ export const CompanyDetail = Company.extend({
     .int()
     .nullable()
     .meta({ description: 'Null when the caller may not view contacts.' }),
+  portalContactCount: z.number().int().nullable().meta({
+    description:
+      'The contacts who can sign in to the customer portal; null when the caller may not view contacts.',
+  }),
   serviceCount: z.number().int().nullable().meta({
     description: "Null when the caller may not view the company's services.",
   }),

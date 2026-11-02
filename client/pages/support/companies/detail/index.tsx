@@ -402,6 +402,10 @@ function CompanyPageContent({
             company={shown}
             onSaved={onSaved}
             onNotFound={onNotFound}
+            contactsTo={{
+              pathname: `${pagePath.pathname}/contacts`,
+              search: location.search,
+            }}
           />
         </aside>
       </div>

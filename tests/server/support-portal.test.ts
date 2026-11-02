@@ -199,6 +199,11 @@ test('turning access on issues an account with a password shown once; customers 
     portalAccess: false,
     portal: { enabled: false, lastSignInAt: null },
   });
+  // The company says how many of its contacts can sign in.
+  expect(
+    (await send(lead, 'GET', `/companies/${alice.companyId}`)).body.data
+      .portalContactCount,
+  ).toBe(1);
 
   expect((await send(session, 'GET', '/portal/session')).body.data).toEqual({
     portal: true,

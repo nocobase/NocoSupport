@@ -221,7 +221,7 @@ const enUS = {
       allOwners: 'All owners',
     },
     fields: {
-      name: 'Company name',
+      name: 'Name',
       shortName: 'Short name',
       shortNameHint:
         'What the team calls the company; lists and tickets show it in place of the full name',
@@ -233,11 +233,18 @@ const enUS = {
       city: 'City',
       address: 'Address',
       website: 'Website',
+      linkedin: 'LinkedIn',
+      annualRevenue: 'Annual revenue',
+      currency: 'Currency',
+      amount: 'Amount',
       employees: 'Employees',
-      description: 'About the company',
+      description: 'About',
       owner: 'Owner',
       status: 'Status',
       shareTickets: 'Share tickets',
+      portal: 'Customer portal',
+      portalSignIn: 'Can sign in',
+      location: 'Location',
     },
     type: {
       direct: 'Direct',
@@ -287,6 +294,11 @@ const enUS = {
       success: 'Created company "{{name}}"',
     },
     form: {
+      linkedinInvalid:
+        'Enter a LinkedIn company page address, such as linkedin.com/company/acme',
+      currencyRequired: 'Choose the currency of the amount',
+      revenueInvalid:
+        'Enter an amount of at most 16 digits, with at most two decimal places',
       nameRequired: 'Enter a company name',
       websiteInvalid: 'Enter a URL starting with http:// or https://',
       ownerRequired: 'Choose an owner',
@@ -295,6 +307,8 @@ const enUS = {
       countryInvalid: 'Choose a country or region from the list',
     },
     detail: {
+      portalPeople_one: '{{count}} contact',
+      portalPeople_other: '{{count}} contacts',
       title: 'Company',
       ownerLine: 'Owner {{name}}',
       card: 'Details',
@@ -358,7 +372,7 @@ const enUS = {
       neverSignedIn: 'Not signed in yet',
     },
     gender: { unknown: 'Unknown', male: 'Male', female: 'Female' },
-    badge: { primary: 'Primary contact', left: 'Left' },
+    badge: { primary: 'Primary', left: 'Left' },
     empty: {
       title: 'No contacts yet',
       description:

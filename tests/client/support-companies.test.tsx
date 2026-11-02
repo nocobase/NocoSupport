@@ -267,7 +267,7 @@ describe('new company dialog', () => {
     const dialog = await screen.findByRole('dialog', {
       name: enUS.companies.create.title,
     });
-    const name = within(dialog).getByLabelText(/Company name/u);
+    const name = within(dialog).getByLabelText(/^Name/u);
     await userEvent.type(name, 'Bright Labs');
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),
@@ -294,7 +294,7 @@ describe('new company dialog', () => {
       name: enUS.companies.create.title,
     });
     await userEvent.type(
-      within(dialog).getByLabelText(/Company name/u),
+      within(dialog).getByLabelText(/^Name/u),
       'Bright Labs',
     );
     await userEvent.type(

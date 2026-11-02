@@ -12,7 +12,6 @@ import {
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { Avatar, AvatarFallback } from '#components/ui/avatar';
 import { Button } from '#components/ui/button';
 import {
   Collapsible,
@@ -29,6 +28,7 @@ import {
 import { cn } from 'cn';
 
 import { ContactFlagBadge, ContactPortalBadge } from '../../badges.js';
+import { InitialAvatar } from '../../initial-avatar.js';
 import type { ContactSummary } from '../../types.js';
 
 /** Primary first, then by name in the reader's language. */
@@ -120,9 +120,8 @@ function ContactRow({
         !contact.employed && 'text-muted-foreground',
       )}
     >
-      <Avatar aria-hidden className='mt-0.5'>
-        <AvatarFallback>{Array.from(contact.name)[0] ?? '?'}</AvatarFallback>
-      </Avatar>
+      {/* The tint marks the circle, so it needs no ring. */}
+      <InitialAvatar id={contact.id} name={contact.name} className='mt-0.5' />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           <Link
@@ -131,9 +130,11 @@ function ContactRow({
           >
             {contact.name}
           </Link>
-          {contact.primary ? <ContactFlagBadge kind='primary' /> : null}
+          {contact.primary ? (
+            <ContactFlagBadge kind='primary' size='sm' />
+          ) : null}
           {contact.portal.enabled ? (
-            <ContactPortalBadge portal={contact.portal} />
+            <ContactPortalBadge portal={contact.portal} size='sm' />
           ) : null}
           {contact.jobTitle ? (
             <span className='truncate text-sm text-muted-foreground'>

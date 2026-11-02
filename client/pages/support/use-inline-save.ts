@@ -29,7 +29,12 @@ export interface InlineSave {
    * Saves one field. Resolves `false` for a field error, which keeps a text value in editing with what the user
    * typed (`property-fields`); resolves `true` otherwise, including the failures that put the value back.
    */
-  readonly save: (field: string, value: unknown) => Promise<boolean>;
+  readonly save: (
+    field: string,
+    value: unknown,
+    /** Several fields saved together under `field`'s name, such as a location's country, state, city and address. */
+    values?: Readonly<Record<string, unknown>>,
+  ) => Promise<boolean>;
   /** Forgets a field's error, when the user leaves the value as it was. */
   readonly clearError: (field: string) => void;
 }
@@ -70,13 +75,20 @@ export function useInlineSave<T extends { readonly version: number }>({
   }, []);
 
   const save = useCallback(
-    async (field: string, value: unknown): Promise<boolean> => {
+    async (
+      field: string,
+      value: unknown,
+      values?: Readonly<Record<string, unknown>>,
+    ): Promise<boolean> => {
       setSaving(field);
       try {
         const response = await api.request<{ data: T }>({
           path,
           method: 'PATCH',
-          json: { version: versionRef.current, [field]: value },
+          json: {
+            version: versionRef.current,
+            ...(values ?? { [field]: value }),
+          },
         });
         versionRef.current = response.data.version;
         clearError(field);

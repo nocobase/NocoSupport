@@ -177,7 +177,7 @@ const zhCN: AppResource = {
       allOwners: '全部负责人',
     },
     fields: {
-      name: '公司名称',
+      name: '公司名',
       shortName: '简称',
       shortNameHint: '团队平时怎么叫这家公司，列表和工单里优先显示简称',
       type: '类型',
@@ -188,11 +188,18 @@ const zhCN: AppResource = {
       city: '城市',
       address: '地址',
       website: '网站',
+      linkedin: 'LinkedIn',
+      annualRevenue: '年营收',
+      currency: '币种',
+      amount: '金额',
       employees: '员工数量',
-      description: '公司介绍',
+      description: '简介',
       owner: '负责人',
       status: '状态',
       shareTickets: '同事互看工单',
+      portal: '客户工单中心',
+      portalSignIn: '可登录',
+      location: '地址',
     },
     type: {
       direct: '直客',
@@ -241,6 +248,10 @@ const zhCN: AppResource = {
       success: '已创建公司“{{name}}”',
     },
     form: {
+      linkedinInvalid:
+        '请填写 LinkedIn 公司主页地址，例如 linkedin.com/company/acme',
+      currencyRequired: '请选择金额的币种',
+      revenueInvalid: '请输入不超过 16 位整数、最多两位小数的金额',
       nameRequired: '请输入公司名称',
       websiteInvalid: '请输入以 http:// 或 https:// 开头的网址',
       ownerRequired: '请选择负责人',
@@ -249,6 +260,8 @@ const zhCN: AppResource = {
       countryInvalid: '请从列表中选择国家/地区',
     },
     detail: {
+      portalPeople_one: '{{count}} 人',
+      portalPeople_other: '{{count}} 人',
       title: '公司',
       ownerLine: '负责人 {{name}}',
       card: '资料',
@@ -306,7 +319,7 @@ const zhCN: AppResource = {
       neverSignedIn: '还没有登录过',
     },
     gender: { unknown: '未知', male: '男', female: '女' },
-    badge: { primary: '主要联系人', left: '已离职' },
+    badge: { primary: '主联系人', left: '已离职' },
     empty: {
       title: '还没有联系人',
       description:

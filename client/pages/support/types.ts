@@ -52,6 +52,12 @@ export interface CompanySummary {
 export interface Company extends CompanySummary {
   readonly address: string | null;
   readonly website: string | null;
+  /** The company's LinkedIn page, as typed. */
+  readonly linkedin: string | null;
+  /** Two decimals, such as `"35000000.00"`, in `currency`. */
+  readonly annualRevenue: string | null;
+  /** An ISO 4217 code. */
+  readonly currency: string | null;
   readonly employees: EmployeeRange | null;
   readonly description: string | null;
   readonly shareTickets: boolean;
@@ -62,6 +68,8 @@ export interface Company extends CompanySummary {
 export interface CompanyDetail extends Company {
   /** Null when the viewer may not view contacts. */
   readonly contactCount: number | null;
+  /** Contacts who can sign in to the customer portal; null when the viewer may not view contacts. */
+  readonly portalContactCount?: number | null;
   /** Null when the viewer may not view the company's services. */
   readonly serviceCount: number | null;
   /** Null when the viewer may not view tickets. */

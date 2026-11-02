@@ -32,12 +32,16 @@ const company = {
   updatedAt: '2026-10-01T08:00:00.000Z',
   address: null,
   website: 'https://acme.test',
+  linkedin: 'https://www.linkedin.com/company/acme-robotics/',
+  annualRevenue: '35000000.00',
+  currency: 'CNY',
   employees: null,
   description: null,
   shareTickets: false,
   createdAt: '2026-09-01T08:00:00.000Z',
   version: 2,
   contactCount: 1,
+  portalContactCount: 2,
   serviceCount: 0,
   can: { edit: true, delete: true },
 };
@@ -277,26 +281,95 @@ describe('company page', () => {
     ).toHaveValue(company.name);
   });
 
-  it('shows the latest company after someone else changed it', async () => {
-    patchAnswer = () =>
+  it('counts who can sign in to the customer portal, beside the switch that shares tickets among them', async () => {
+    await render('/companies/c-1/contacts');
+
+    // A group of its own under the particulars.
+    const card = await screen.findByRole('region', {
+      name: enUS.companies.fields.portal,
+    });
+    const count = within(card).getByRole('link', {
+      name: enUS.companies.detail.portalPeople_other.replace('{{count}}', '2'),
+    });
+    expect(count).toHaveAttribute('href', '/companies/c-1/contacts');
+    // The portal's two rows are the card's last group, one under the other.
+    const shared = within(card).getByRole('switch', {
+      name: enUS.companies.fields.shareTickets,
+    });
+    expect(count.compareDocumentPosition(shared)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('shows the LinkedIn page by its path, and saves the revenue with its currency', async () => {
+    patchAnswer = vi.fn((call: ApiCall) => ({
+      data: { ...company, ...(call.json as object), version: 3 },
+    }));
+    await render('/companies/c-1/contacts');
+
+    const card = await screen.findByRole('region', {
+      name: enUS.companies.detail.card,
+    });
+    // The chip reads the page's path, the part that tells pages apart, and opens the address as typed.
+    const linkedin = within(card).getByRole('link', {
+      name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
+    });
+    expect(linkedin).toHaveTextContent('company/acme-robotics');
+    expect(linkedin).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/company/acme-robotics/',
+    );
+    const revenue = within(card).getByRole('button', {
+      name: enUS.companies.fields.annualRevenue,
+    });
+    expect(revenue).toHaveTextContent('CN¥35,000,000.00');
+
+    await userEvent.click(revenue);
+    const amount = await screen.findByLabelText(enUS.companies.fields.amount);
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '42000000{Enter}');
+    await waitFor(() =>
+      expect(patchAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: { version: 2, annualRevenue: '42000000', currency: 'CNY' },
+        }),
+      ),
+    );
+  });
+
+  it('saves the location as one, and shows the latest company after someone else changed it', async () => {
+    patchAnswer = vi.fn(() =>
       apiError(409, 'RECORD_CHANGED', {
         metadata: { record: { ...company, city: 'Ningbo', version: 3 } },
-      });
+      }),
+    );
     const view = await render('/companies/c-1/contacts');
 
     const card = await screen.findByRole('region', {
       name: enUS.companies.detail.card,
     });
-    fireEvent.doubleClick(
-      within(card).getByRole('button', { name: enUS.companies.fields.city }),
+    // One row for the country, state, city and address, edited together in a pop-up.
+    await userEvent.click(
+      within(card).getByRole('button', {
+        name: enUS.companies.fields.location,
+      }),
     );
-    const input = within(card).getByRole('textbox', {
-      name: enUS.companies.fields.city,
-    });
-    await userEvent.clear(input);
-    await userEvent.type(input, 'Suzhou{Enter}');
+    const city = await screen.findByLabelText(enUS.companies.fields.city);
+    await userEvent.clear(city);
+    await userEvent.type(city, 'Suzhou{Enter}');
 
-    expect(await within(card).findByText('Ningbo')).toBeInTheDocument();
+    expect(patchAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: {
+          version: 2,
+          country: 'CN',
+          state: null,
+          city: 'Suzhou',
+          address: null,
+        },
+      }),
+    );
+    expect(await within(card).findByText(/Ningbo/u)).toBeInTheDocument();
     expect(view.toasts()).toEqual([
       expect.objectContaining({
         type: 'error',
