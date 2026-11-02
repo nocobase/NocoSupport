@@ -325,8 +325,7 @@ const enUS = {
       linkedinInvalid:
         'Enter a LinkedIn company page address, such as linkedin.com/company/acme',
       currencyRequired: 'Choose the currency of the amount',
-      revenueInvalid:
-        'Enter an amount of at most 16 digits, with at most two decimal places',
+      revenueInvalid: 'Enter a whole amount of up to 16 digits',
       nameRequired: 'Enter a company name',
       websiteInvalid: 'Enter a URL starting with http:// or https://',
       ownerRequired: 'Choose an owner',

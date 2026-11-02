@@ -322,7 +322,8 @@ describe('company page', () => {
     const revenue = within(card).getByRole('button', {
       name: enUS.companies.fields.annualRevenue,
     });
-    expect(revenue).toHaveTextContent('CN¥35,000,000.00');
+    // A whole amount, without decimals.
+    expect(revenue).toHaveTextContent(/^CN¥35,000,000$/u);
 
     await userEvent.click(revenue);
     const amount = await screen.findByLabelText(enUS.companies.fields.amount);

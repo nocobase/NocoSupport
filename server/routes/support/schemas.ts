@@ -82,24 +82,21 @@ export const CURRENCIES = [
   'KRW',
 ] as const;
 const Currency = z.enum(CURRENCIES);
-/** An annual revenue: up to sixteen digits before the point and two after as decimal text, or a number. */
+/**
+ * An annual revenue: a whole amount of up to sixteen digits, as text or a number. It sizes a customer, so it has no
+ * fractions; the column keeps two decimal places, which stay zero.
+ */
 const Revenue = z.union([
   z
     .number()
-    .finite()
+    .int()
     .min(0)
-    // A number keeps cents exactly up to here; larger amounts are sent as text.
-    .max(9_999_999_999_999.99)
-    .refine((value) => Math.round(value * 100) === value * 100, {
-      message: 'Use at most two decimal places.',
-    }),
+    // A number is exact up to here; larger amounts are sent as text.
+    .max(Number.MAX_SAFE_INTEGER),
   z
     .string()
     .trim()
-    .regex(
-      /^\d{1,16}(?:\.\d{1,2})?$/u,
-      'Enter an amount with at most two decimal places.',
-    ),
+    .regex(/^\d{1,16}$/u, 'Enter a whole amount of up to 16 digits.'),
 ]);
 const LinkedIn = z.string().trim().max(2048);
 
@@ -238,7 +235,8 @@ export const Company = CompanySummary.extend({
   }),
   employees: EmployeeRange.nullable(),
   annualRevenue: z.string().nullable().meta({
-    description: 'Two decimals, such as `"35000000.00"`, in `currency`.',
+    description:
+      'A whole amount as decimal text with two zero decimals, such as `"35000000.00"`, in `currency`.',
   }),
   currency: Currency.nullable(),
   description: z.string().nullable(),

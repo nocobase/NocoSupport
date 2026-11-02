@@ -95,17 +95,23 @@ test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
   expect((await patch({ linkedin: '' })).status).toBe(200);
   expect(company.linkedin).toBeNull();
 
-  // The amount and its currency, together; answered with two decimals.
+  // The amount and its currency, together; a whole amount, answered with two zero decimals.
   expect(
-    (await patch({ annualRevenue: '35000000.5', currency: 'CNY' })).status,
+    (await patch({ annualRevenue: '35000000', currency: 'CNY' })).status,
   ).toBe(200);
   expect(company).toMatchObject({
-    annualRevenue: '35000000.50',
+    annualRevenue: '35000000.00',
     currency: 'CNY',
   });
   expect(
     (await send(lead, 'GET', `/companies/${company.id}`)).body!.data,
-  ).toMatchObject({ annualRevenue: '35000000.50', currency: 'CNY' });
+  ).toMatchObject({ annualRevenue: '35000000.00', currency: 'CNY' });
+  expect(
+    (await patch({ annualRevenue: '35000000.5', currency: 'CNY' })).status,
+  ).toBe(400);
+  expect((await patch({ annualRevenue: 1000.5, currency: 'CNY' })).status).toBe(
+    400,
+  );
   const noCurrency = await patch({ annualRevenue: 1000, currency: null });
   expect(noCurrency.status).toBe(400);
   expect(noCurrency.body!.error.reason).toBe('CURRENCY_REQUIRED');

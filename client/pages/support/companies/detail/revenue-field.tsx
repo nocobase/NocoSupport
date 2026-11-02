@@ -40,7 +40,7 @@ export interface RevenueValues {
 }
 
 /**
- * A company's annual revenue as one value in its currency ("CN¥35,000,000.00"), as NocoCRM shows an amount. A click
+ * A company's annual revenue as one value in its currency ("CN¥35,000,000"), as NocoCRM shows an amount. A click
  * opens a pop-up with the currency and the number, saved together when it closes; Escape leaves them as they were,
  * Enter in the number saves.
  */
@@ -93,9 +93,11 @@ export function RevenueField({
           ? new Intl.NumberFormat(locale, {
               style: 'currency',
               currency: company.currency,
+              // A whole amount: revenue sizes a customer, it is not counted in cents.
+              maximumFractionDigits: 0,
             }).format(Number(amount))
           : new Intl.NumberFormat(locale, {
-              minimumFractionDigits: 2,
+              maximumFractionDigits: 0,
             }).format(Number(amount))}
       </span>
     );
@@ -135,7 +137,7 @@ export function RevenueField({
       onOpenChange={(next, details) => {
         if (next) {
           setDraft({
-            amount: amount === null ? '' : String(Number(amount)),
+            amount: amount === null ? '' : String(Math.round(Number(amount))),
             // A new amount starts in the reader's own currency when it is one the list has.
             currency:
               company.currency ??
@@ -181,7 +183,7 @@ export function RevenueField({
             <Input
               ref={amountRef}
               id={`${id}-amount`}
-              inputMode='decimal'
+              inputMode='numeric'
               value={draft.amount}
               onChange={(event) =>
                 setDraft((before) => ({

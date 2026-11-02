@@ -279,7 +279,7 @@ const zhCN: AppResource = {
       linkedinInvalid:
         '请填写 LinkedIn 公司主页地址，例如 linkedin.com/company/acme',
       currencyRequired: '请选择金额的币种',
-      revenueInvalid: '请输入不超过 16 位整数、最多两位小数的金额',
+      revenueInvalid: '请输入不超过 16 位的整数金额',
       nameRequired: '请输入公司全称',
       websiteInvalid: '请输入以 http:// 或 https:// 开头的网址',
       ownerRequired: '请选择负责人',
