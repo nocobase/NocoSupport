@@ -58,6 +58,11 @@ export function PermissionManagementPage({
     <PageContainer>
       <PageHeader
         title={t('settings.permissionManagement')}
+        description={t(
+          tab === 'roles'
+            ? 'settings.rolesDescription'
+            : 'settings.defaultAccess.description',
+        )}
         actions={actions}
       />
       <Tabs

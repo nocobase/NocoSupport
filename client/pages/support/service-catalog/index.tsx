@@ -160,9 +160,13 @@ export default function ServiceCatalogPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('services.title')}
-        // Only who may just look gets a line under the title, saying so.
         description={
-          !update.isPending && !canUpdate ? t('services.readOnly') : undefined
+          <>
+            {t('services.description')}
+            {!update.isPending && !canUpdate ? (
+              <span className='block'>{t('services.readOnly')}</span>
+            ) : null}
+          </>
         }
         actions={
           canUpdate && rows !== undefined && !error && rows.length > 0

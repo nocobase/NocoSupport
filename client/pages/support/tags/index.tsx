@@ -413,9 +413,13 @@ export default function TagsPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('tags.title')}
-        // Only who may just look gets a line under the title, saying so.
         description={
-          !update.isPending && !canUpdate ? t('tags.readOnly') : undefined
+          <>
+            {t('tags.description')}
+            {!update.isPending && !canUpdate ? (
+              <span className='block'>{t('tags.readOnly')}</span>
+            ) : null}
+          </>
         }
         actions={
           canUpdate &&

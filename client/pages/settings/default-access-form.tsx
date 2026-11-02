@@ -358,6 +358,7 @@ function DefaultAccessFormBody(): ReactElement {
             ? 'settings.defaultAccess.new'
             : 'settings.defaultAccess.edit',
         )}
+        description={t('settings.defaultAccess.description')}
       />
       <SettingsError
         error={rules.error || catalog.error}

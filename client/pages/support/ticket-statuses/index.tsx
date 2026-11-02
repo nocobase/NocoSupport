@@ -126,11 +126,13 @@ export default function TicketStatusesPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('ticketStatuses.title')}
-        // Only who may just look gets a line under the title, saying so.
         description={
-          !update.isPending && !canUpdate
-            ? t('ticketStatuses.readOnly')
-            : undefined
+          <>
+            {t('ticketStatuses.description')}
+            {!update.isPending && !canUpdate ? (
+              <span className='block'>{t('ticketStatuses.readOnly')}</span>
+            ) : null}
+          </>
         }
       />
       {content}

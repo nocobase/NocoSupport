@@ -580,6 +580,7 @@ export default function AssignmentRulesPage(): ReactElement {
             ) : null}
           </span>
         }
+        description={t('assignmentRules.description')}
         actions={
           canUpdate && rows !== undefined && !error && rows.length > 0
             ? createButton

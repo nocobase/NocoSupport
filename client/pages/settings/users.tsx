@@ -405,6 +405,7 @@ export default function UsersPage(): ReactElement {
             ) : undefined
           }
           title={t('settings.users')}
+          description={t('settings.usersDescription')}
           actions={
             <>
               <div ref={filtersRef} className='contents'>

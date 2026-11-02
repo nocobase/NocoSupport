@@ -432,6 +432,14 @@ export default function ApprovalRulesPage(): ReactElement {
             {t('approvalRules.title')}
           </span>
         }
+        description={
+          <>
+            {t('approvalRules.description')}
+            {canUpdate || update.isPending ? (
+              <span className='block'>{t('approvalRules.note')}</span>
+            ) : null}
+          </>
+        }
         actions={
           canUpdate && rows !== undefined && !error && rows.length > 0
             ? createButton
