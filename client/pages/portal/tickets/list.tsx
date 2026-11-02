@@ -23,6 +23,7 @@ import {
 
 import { DataTablePagination } from '#components/data-table/pagination';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -172,6 +173,13 @@ function TicketList({
   const hasFilters = text.trim() !== '' || Boolean(status);
   // The filters start closed; the empty state's "Show done" opens them to focus the status filter.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
+    open: filtersOpen,
+    onOpenChange: setFiltersOpen,
+  });
   function clearFilters(): void {
     clear((params) => params.delete('status'));
     searchRef.current?.focus();
@@ -412,6 +420,10 @@ function TicketList({
         title={t('portal.list.title')}
         actions={
           <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
             {!deciding && !noTicketsAtAll && !error ? newButton : null}
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
@@ -430,9 +442,7 @@ function TicketList({
         </nav>
       ) : null}
       <ListToolbar
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        activeCount={status ? 1 : 0}
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -445,11 +455,6 @@ function TicketList({
               aria-label={t('portal.list.search.label')}
             />
           </InputGroup>
-        }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
         }
         filters={
           <>

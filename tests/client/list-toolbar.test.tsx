@@ -8,6 +8,7 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
@@ -26,28 +27,47 @@ function I18n({ children }: { readonly children: ReactNode }): ReactElement {
 const applied = (count: number) =>
   enUS.listToolbar.filtersApplied.replace('{{count}}', String(count));
 
+/** A page: the toggle in its header before the create button, the panel under it. */
 function Toolbar({
   activeCount = 0,
   chips,
+  embedded = false,
 }: {
   readonly activeCount?: number;
   readonly chips?: ReactNode;
+  readonly embedded?: boolean;
 }): ReactElement {
+  const toolbar = useListToolbar({ activeCount });
   return (
-    <ListToolbar
-      activeCount={activeCount}
-      search={<input aria-label='Search' />}
-      actions={<span>Loading</span>}
-      trailing={<button type='button'>Refresh</button>}
-      chips={chips}
-      filters={
-        <>
-          <button type='button'>Status</button>
-          <button type='button'>Owner</button>
-          <button type='button'>Clear filters</button>
-        </>
-      }
-    />
+    <>
+      {embedded ? null : (
+        <header>
+          {toolbar.toggle}
+          <button type='button'>New</button>
+        </header>
+      )}
+      <ListToolbar
+        state={toolbar}
+        search={<input aria-label='Search' />}
+        persistent={<button type='button'>Reset sort</button>}
+        chips={chips}
+        embedded={
+          embedded
+            ? {
+                actions: <span>Loading</span>,
+                trailing: <button type='button'>Refresh</button>,
+              }
+            : undefined
+        }
+        filters={
+          <>
+            <button type='button'>Status</button>
+            <button type='button'>Owner</button>
+            <button type='button'>Clear filters</button>
+          </>
+        }
+      />
+    </>
   );
 }
 
@@ -62,8 +82,20 @@ describe('ListToolbar', () => {
     ).toHaveTextContent('2');
     expect(screen.queryByRole('button', { name: 'Status' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
-    // The search and the right-hand items stay; Refresh is the last action, right after the toggle.
-    expect(screen.getByRole('textbox', { name: 'Search' })).toBeInTheDocument();
+    // The search is in the panel; what is not a filter stays out, and the toggle sits before the create button.
+    expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Reset sort' }),
+    ).toBeInTheDocument();
+    expect(toggle.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'New' }),
+    );
+  });
+
+  it('draws the toggle in its own row for a list inside a tab, Refresh last', () => {
+    render(<Toolbar activeCount={1} embedded />, { wrapper: I18n });
+
+    const toggle = screen.getByRole('button', { name: applied(1) });
     expect(screen.getByText('Loading')).toBeInTheDocument();
     expect(toggle.nextElementSibling).toBe(
       screen.getByRole('button', { name: 'Refresh' }),
@@ -87,7 +119,9 @@ describe('ListToolbar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = screen.getByRole('group', { name: enUS.listToolbar.filters });
     expect(toggle).toHaveAttribute('aria-controls', panel.id);
-    expect(screen.getByRole('button', { name: 'Status' })).toHaveFocus();
+    // The search comes first in the panel, and takes the focus.
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Clear filters' }),
     ).toBeInTheDocument();
@@ -123,15 +157,19 @@ describe('ListToolbar', () => {
   it('lets the page open it without moving focus', async () => {
     function Controlled(): ReactElement {
       const [open, setOpen] = useState(false);
+      const toolbar = useListToolbar({
+        activeCount: 0,
+        open,
+        onOpenChange: setOpen,
+      });
       return (
         <>
           <button type='button' onClick={() => setOpen(true)}>
             Show all
           </button>
+          {toolbar.toggle}
           <ListToolbar
-            open={open}
-            onOpenChange={setOpen}
-            activeCount={0}
+            state={toolbar}
             search={<input aria-label='Search' />}
             filters={<button type='button'>Status</button>}
           />

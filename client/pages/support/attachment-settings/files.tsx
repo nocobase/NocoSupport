@@ -20,6 +20,7 @@ import { useSearchParams } from 'react-router';
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -107,6 +108,11 @@ export default function AttachmentFilesTab(): ReactElement {
   });
   const owner = OWNER_FILTERS.find((value) => value === params.get('owner'));
   const hasFilters = text.trim() !== '' || owner !== undefined;
+  // The filter toggle and its panel, the search first; the toggle in the row above the list.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: (search ? 1 : 0) + (owner ? 1 : 0),
+  });
   function clearFilters(): void {
     clear((next) => next.delete('owner'));
     searchRef.current?.focus();
@@ -384,7 +390,7 @@ export default function AttachmentFilesTab(): ReactElement {
   return (
     <div className='flex flex-col gap-4'>
       <ListToolbar
-        activeCount={owner ? 1 : 0}
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -397,11 +403,6 @@ export default function AttachmentFilesTab(): ReactElement {
               aria-label={t('attachmentSettings.files.search')}
             />
           </InputGroup>
-        }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
         }
         filters={
           <>
@@ -432,6 +433,12 @@ export default function AttachmentFilesTab(): ReactElement {
             ) : null}
           </>
         }
+        embedded={{
+          actions:
+            loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null,
+        }}
       />
       {content}
       <DeleteDialog

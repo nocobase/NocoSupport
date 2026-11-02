@@ -12,6 +12,7 @@ import { matchPath, Outlet, useLocation, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -122,6 +123,11 @@ function MyTicketsList({
     });
   }
   const hasFilters = text.trim() !== '' || Boolean(role || includeDone);
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: [search, role, includeDone].filter(Boolean).length,
+  });
   function clearFilters(): void {
     clear((params) => {
       params.delete('role');
@@ -243,44 +249,47 @@ function MyTicketsList({
     <PageContainer>
       <PageHeader
         title={t('myTickets.title')}
-        actions={<RefreshButton loading={loading} onRefresh={reload} />}
+        actions={
+          <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
+            <RefreshButton loading={loading} onRefresh={reload} />
+          </>
+        }
       />
       <MyWorkTabs basePath={basePath} />
       <ListToolbar
-        activeCount={[role, includeDone].filter(Boolean).length}
+        state={toolbar}
         search={
-          <>
-            <InputGroup className='w-full sm:max-w-xs'>
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchRef}
-                {...inputProps}
-                placeholder={t('tickets.search.placeholder')}
-                aria-label={t('tickets.search.label')}
-              />
-            </InputGroup>
-            {/* The sort is not a filter: its reset stays beside the search while the filters are closed. */}
-            {sort ? (
-              <Button
-                variant='ghost'
-                onClick={() =>
-                  updateParams((params) => {
-                    params.delete('sort');
-                    params.delete('order');
-                    params.delete('page');
-                  })
-                }
-              >
-                {t('myTickets.resetSort')}
-              </Button>
-            ) : null}
-          </>
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('tickets.search.placeholder')}
+              aria-label={t('tickets.search.label')}
+            />
+          </InputGroup>
         }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
+        persistent={
+          // The sort is not a filter: its reset stays visible while the filters are closed.
+          sort ? (
+            <Button
+              variant='ghost'
+              onClick={() =>
+                updateParams((params) => {
+                  params.delete('sort');
+                  params.delete('order');
+                  params.delete('page');
+                })
+              }
+            >
+              {t('myTickets.resetSort')}
+            </Button>
           ) : null
         }
         filters={

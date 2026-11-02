@@ -14,7 +14,8 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
-import { ListToolbar, useListToolbar } from '#components/list-toolbar';
+import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -139,6 +140,7 @@ export default function CompaniesPage(): ReactElement {
   const hasFilters = text.trim() !== '' || Boolean(type || status || ownerId);
   // The filter toggle: in the header before the create button; the panel, with the search first, under it.
   const toolbar = useListToolbar({
+    searchRef,
     activeCount: [search, type, status, ownerId].filter(Boolean).length,
   });
   function clearFilters(): void {

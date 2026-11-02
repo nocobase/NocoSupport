@@ -22,6 +22,7 @@ import {
 
 import { DataTable } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -170,6 +171,13 @@ function ApprovalList({
   const hasFilters = text.trim() !== '' || Boolean(itemId) || statusFiltered;
   // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: [search, itemId, statusFiltered].filter(Boolean).length,
+    open: filtersOpen,
+    onOpenChange: setFiltersOpen,
+  });
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
@@ -403,6 +411,10 @@ function ApprovalList({
         title={t('approvals.title')}
         actions={
           <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
             {canCreate && !deciding && !error && !actionInEmptyState
               ? createButton
@@ -431,9 +443,7 @@ function ApprovalList({
         </nav>
       ) : null}
       <ListToolbar
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        activeCount={[itemId, statusFiltered].filter(Boolean).length}
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -446,11 +456,6 @@ function ApprovalList({
               aria-label={t('approvals.search.label')}
             />
           </InputGroup>
-        }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
         }
         filters={
           <>

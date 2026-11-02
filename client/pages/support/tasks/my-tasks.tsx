@@ -12,6 +12,7 @@ import { Outlet, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -75,6 +76,13 @@ export default function MyTasksTab(): ReactElement {
   // The filters start closed; the empty state's "Show all" opens them to focus the scope filter.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const hasFilters = text.trim() !== '' || all;
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: (search ? 1 : 0) + (all ? 1 : 0),
+    open: filtersOpen,
+    onOpenChange: setFiltersOpen,
+  });
   function clearFilters(): void {
     clear((params) => params.delete('status'));
     searchRef.current?.focus();
@@ -225,46 +233,47 @@ export default function MyTasksTab(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('myTickets.title')}
-        actions={<RefreshButton loading={loading} onRefresh={reload} />}
+        actions={
+          <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
+            <RefreshButton loading={loading} onRefresh={reload} />
+          </>
+        }
       />
       <MyWorkTabs basePath={basePath} />
       <ListToolbar
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        activeCount={all ? 1 : 0}
+        state={toolbar}
         search={
-          <>
-            <InputGroup className='w-full sm:max-w-xs'>
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchRef}
-                {...inputProps}
-                placeholder={t('tasks.search.placeholder')}
-                aria-label={t('tasks.search.label')}
-              />
-            </InputGroup>
-            {/* The sort is not a filter: its reset stays beside the search while the filters are closed. */}
-            {sortChosen ? (
-              <Button
-                variant='outline'
-                onClick={() =>
-                  updateParams((params) => {
-                    params.delete('sort');
-                    params.delete('order');
-                    params.delete('page');
-                  })
-                }
-              >
-                {t('tasks.resetSort')}
-              </Button>
-            ) : null}
-          </>
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('tasks.search.placeholder')}
+              aria-label={t('tasks.search.label')}
+            />
+          </InputGroup>
         }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
+        persistent={
+          // The sort is not a filter: its reset stays visible while the filters are closed.
+          sortChosen ? (
+            <Button
+              variant='outline'
+              onClick={() =>
+                updateParams((params) => {
+                  params.delete('sort');
+                  params.delete('order');
+                  params.delete('page');
+                })
+              }
+            >
+              {t('tasks.resetSort')}
+            </Button>
           ) : null
         }
         filters={

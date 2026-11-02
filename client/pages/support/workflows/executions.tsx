@@ -4,6 +4,7 @@ import { type ReactElement, useMemo, useRef } from 'react';
 import { Outlet, useLocation, useOutlet } from 'react-router';
 
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import {
@@ -78,6 +79,11 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const statusParam = searchParams.get('status');
   const status =
     statusParam && states.includes(statusParam) ? statusParam : undefined;
+  // The filter toggle and its panel, the search first; the toggle in the row above the list.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
+  });
   // The date orders the rows unless the URL says `sort=status`; the state then sorts ascending by default.
   const sortByStatus = searchParams.get('sort') === 'status';
   const orderParam = searchParams.get('order');
@@ -185,8 +191,27 @@ export default function WorkflowExecutionsPage(): ReactElement {
       filters={null}
       toolbar={
         <ListToolbar
-          activeCount={status ? 1 : 0}
+          state={toolbar}
           search={
+            <InputGroup className='w-full sm:w-72'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchRef}
+                {...inputProps}
+                placeholder={
+                  workflow === 'tasks'
+                    ? t('workflows.executions.taskSearchPlaceholder')
+                    : workflow === 'approvals'
+                      ? t('workflows.executions.approvalSearchPlaceholder')
+                      : t('workflows.executions.search.placeholder')
+                }
+                aria-label={t('workflows.executions.search.label')}
+              />
+            </InputGroup>
+          }
+          persistent={
             <>
               {/* A view control rather than a filter: it picks the list, resets the filters, and Clear filters leaves it. */}
               <FilterSelect
@@ -216,23 +241,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
                 }
                 aria-label={t('workflows.executions.workflowFilter')}
               />
-              <InputGroup className='w-full sm:w-72'>
-                <InputGroupAddon>
-                  <SearchIcon />
-                </InputGroupAddon>
-                <InputGroupInput
-                  ref={searchRef}
-                  {...inputProps}
-                  placeholder={
-                    workflow === 'tasks'
-                      ? t('workflows.executions.taskSearchPlaceholder')
-                      : workflow === 'approvals'
-                        ? t('workflows.executions.approvalSearchPlaceholder')
-                        : t('workflows.executions.search.placeholder')
-                  }
-                  aria-label={t('workflows.executions.search.label')}
-                />
-              </InputGroup>
             </>
           }
           filters={
@@ -275,15 +283,17 @@ export default function WorkflowExecutionsPage(): ReactElement {
               ) : null}
             </>
           }
-          trailing={
-            <Button
-              variant='outline'
-              disabled={request.loading}
-              onClick={request.reload}
-            >
-              {t('actions.refresh')}
-            </Button>
-          }
+          embedded={{
+            trailing: (
+              <Button
+                variant='outline'
+                disabled={request.loading}
+                onClick={request.reload}
+              >
+                {t('actions.refresh')}
+              </Button>
+            ),
+          }}
         />
       }
       status={

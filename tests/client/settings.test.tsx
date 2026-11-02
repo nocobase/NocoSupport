@@ -57,6 +57,8 @@ describe('template system settings', () => {
     expect(
       screen.queryByRole('link', { name: 'New user' }),
     ).not.toBeInTheDocument();
+    // The search is in the filter panel, behind the toggle in the header.
+    await user.click(screen.getByRole('button', { name: /^Filters/u }));
     const search = screen.getByRole('textbox', {
       name: enUS.settings.userSearch,
     });
@@ -94,6 +96,10 @@ describe('template system settings', () => {
         services,
         fetch: answerApi(calls),
       },
+    );
+    // A query in the URL counts on the toggle; the search is in its panel.
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Filters/u }),
     );
     const search = screen.getByRole('textbox', {
       name: enUS.settings.userSearch,

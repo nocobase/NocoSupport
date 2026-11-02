@@ -27,6 +27,7 @@ import {
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import { PlusIcon, UsersIcon } from 'lucide-react';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -392,6 +393,13 @@ export default function UsersPage(): ReactElement {
     ) : null;
   const filtered =
     Boolean(params.get('q') || roleScope || role) || status !== 'all';
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount:
+      (params.get('q') ? 1 : 0) +
+      ((status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0)),
+  });
   return (
     <>
       <PageContainer>
@@ -404,10 +412,15 @@ export default function UsersPage(): ReactElement {
             ) : undefined
           }
           title={t('settings.users')}
-          actions={rows.length || filtered ? create : undefined}
+          actions={
+            <>
+              {toolbar.toggle}
+              {rows.length || filtered ? create : null}
+            </>
+          }
         />
         <ListToolbar
-          activeCount={(status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0)}
+          state={toolbar}
           search={
             <Input
               ref={searchRef}

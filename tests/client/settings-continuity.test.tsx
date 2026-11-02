@@ -426,9 +426,8 @@ it('refreshes a filtered list after disabling a user, corrects an empty last pag
     expect(screen.getByTestId('location')).toHaveTextContent('page=1'),
   );
   expect(screen.getByTestId('location')).toHaveTextContent('status=enabled');
+  // The search is in the closed filter panel, so focus returns to the panel's toggle in its place.
   await waitFor(() =>
-    expect(
-      screen.getByRole('textbox', { name: enUS.settings.userSearch }),
-    ).toHaveFocus(),
+    expect(screen.getByRole('button', { name: /^Filters/u })).toHaveFocus(),
   );
 });

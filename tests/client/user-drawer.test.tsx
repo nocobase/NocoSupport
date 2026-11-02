@@ -213,10 +213,9 @@ it.each(['/users', '/settings/users'])(
     expect(screen.getByTestId('location')).toHaveTextContent(
       `${base}${search}`,
     );
+    // The search is in the closed filter panel, so focus returns to the panel's toggle in its place.
     await waitFor(() =>
-      expect(
-        screen.getByRole('textbox', { name: enUS.settings.userSearch }),
-      ).toHaveFocus(),
+      expect(screen.getByRole('button', { name: /^Filters/u })).toHaveFocus(),
     );
     expect(screen.queryByText('Fallback home')).not.toBeInTheDocument();
   },

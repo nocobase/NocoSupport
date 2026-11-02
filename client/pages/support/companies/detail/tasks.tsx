@@ -18,6 +18,7 @@ import { Outlet, useOutlet, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -60,6 +61,13 @@ export default function CompanyTasksTab(): ReactElement {
   const [status, setStatus] = useState<string>();
   // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The filter toggle and its panel, the search first; the toggle in the row above the list.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
+    open: filtersOpen,
+    onOpenChange: setFiltersOpen,
+  });
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
@@ -212,9 +220,7 @@ export default function CompanyTasksTab(): ReactElement {
     <>
       {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
       <ListToolbar
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        activeCount={status ? 1 : 0}
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -229,12 +235,6 @@ export default function CompanyTasksTab(): ReactElement {
             />
           </InputGroup>
         }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
-        }
-        trailing={<RefreshButton loading={loading} onRefresh={reloadAll} />}
         filters={
           <>
             <StatusFilter
@@ -252,6 +252,13 @@ export default function CompanyTasksTab(): ReactElement {
             ) : null}
           </>
         }
+        embedded={{
+          actions:
+            loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null,
+          trailing: <RefreshButton loading={loading} onRefresh={reloadAll} />,
+        }}
       />
       {content}
       {/* A task's page opens over this tab (I9). */}

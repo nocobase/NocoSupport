@@ -39,6 +39,7 @@ import {
   type DateRangeValue,
 } from '#components/date-range-picker';
 import { ListToolbar } from '#components/list-toolbar';
+import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -256,6 +257,23 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       createdFrom ||
       createdTo,
     );
+  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
+  const toolbar = useListToolbar({
+    searchRef,
+    activeCount: [
+      search,
+      status,
+      substatusId,
+      priority,
+      ownerId,
+      companyId,
+      serviceId,
+      tagId,
+      source,
+      createdFrom || createdTo,
+    ].filter(Boolean).length,
+    toggleRef: toggleRef,
+  });
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
@@ -572,6 +590,10 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         title={t('tickets.title')}
         actions={
           <>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {toolbar.toggle}
             {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
             {canCreate && rows !== undefined && !error && !emptyList
               ? createButton
@@ -598,20 +620,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         ))}
       </nav>
       <ListToolbar
-        toggleRef={toggleRef}
-        activeCount={
-          [
-            status,
-            substatusId,
-            priority,
-            ownerId,
-            companyId,
-            serviceId,
-            tagId,
-            source,
-            createdFrom || createdTo,
-          ].filter(Boolean).length
-        }
+        state={toolbar}
         search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
@@ -624,11 +633,6 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
               aria-label={t('tickets.search.label')}
             />
           </InputGroup>
-        }
-        actions={
-          loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null
         }
         filters={
           <>

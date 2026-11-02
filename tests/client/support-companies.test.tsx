@@ -91,10 +91,25 @@ describe('companies list', () => {
         },
       }),
     );
-    // Rows loaded: the header carries the primary action.
+    // Rows loaded: the header carries the primary action, with the filter toggle right before it.
+    const create = screen.getByRole('button', {
+      name: enUS.companies.create.action,
+    });
+    // The search and the status filter both count; the search box is in the closed panel.
+    const toggle = screen.getByRole('button', {
+      name: enUS.listToolbar.filtersApplied.replace('{{count}}', '2'),
+    });
+    expect(toggle.compareDocumentPosition(create)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(toggle.closest('header')).toContainElement(create);
     expect(
-      screen.getByRole('button', { name: enUS.companies.create.action }),
-    ).toBeInTheDocument();
+      screen.queryByRole('textbox', { name: enUS.companies.search.label }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(
+      screen.getByRole('textbox', { name: enUS.companies.search.label }),
+    ).toHaveValue('acme');
     expect(screen.getByText('Direct')).toBeInTheDocument();
   });
 
