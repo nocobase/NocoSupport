@@ -26,6 +26,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import { PlusIcon, UsersIcon } from 'lucide-react';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -406,82 +407,92 @@ export default function UsersPage(): ReactElement {
           description={t('settings.usersDescription')}
           actions={rows.length || filtered ? create : undefined}
         />
-        <div className='flex flex-wrap items-center gap-3'>
-          <Input
-            ref={searchRef}
-            className='w-full sm:max-w-xs'
-            value={query}
-            aria-label={t('settings.userSearch')}
-            placeholder={t('settings.userSearch')}
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={() => setComposing(false)}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <Select
-            items={['all', 'enabled', 'disabled'].map((value) => ({
-              value,
-              label: t(`settings.${value}`),
-            }))}
-            value={status}
-            onValueChange={(value) => update('status', String(value))}
-          >
-            <SelectTrigger aria-label={t('settings.status')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-              {['all', 'enabled', 'disabled'].map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(`settings.${item}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            items={[
-              { value: 'all', label: t('settings.allRoles') },
-              ...roleChoices,
-            ]}
-            value={selectedRole}
-            onValueChange={(value) => {
-              if (!value) return;
-              setParams(
-                (old) => {
-                  const next = new URLSearchParams(old);
-                  next.delete('page');
-                  if (value === 'all') {
-                    next.delete('roleScope');
-                    next.delete('role');
-                  } else {
-                    const [scope, key] = JSON.parse(value) as [string, string];
-                    next.set('roleScope', scope);
-                    next.set('role', key);
-                  }
-                  return next;
-                },
-                { replace: true },
-              );
-            }}
-          >
-            <SelectTrigger aria-label={t('settings.roleFilter')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-              {[
-                { value: 'all', label: t('settings.allRoles') },
-                ...roleChoices,
-              ].map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {filtered && (
-            <Button variant='ghost' onClick={clearFilters}>
-              {t('settings.clear')}
-            </Button>
-          )}
-        </div>
+        <ListToolbar
+          activeCount={(status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0)}
+          search={
+            <Input
+              ref={searchRef}
+              className='w-full sm:max-w-xs'
+              value={query}
+              aria-label={t('settings.userSearch')}
+              placeholder={t('settings.userSearch')}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          }
+          filters={
+            <>
+              <Select
+                items={['all', 'enabled', 'disabled'].map((value) => ({
+                  value,
+                  label: t(`settings.${value}`),
+                }))}
+                value={status}
+                onValueChange={(value) => update('status', String(value))}
+              >
+                <SelectTrigger aria-label={t('settings.status')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                  {['all', 'enabled', 'disabled'].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`settings.${item}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                items={[
+                  { value: 'all', label: t('settings.allRoles') },
+                  ...roleChoices,
+                ]}
+                value={selectedRole}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setParams(
+                    (old) => {
+                      const next = new URLSearchParams(old);
+                      next.delete('page');
+                      if (value === 'all') {
+                        next.delete('roleScope');
+                        next.delete('role');
+                      } else {
+                        const [scope, key] = JSON.parse(value) as [
+                          string,
+                          string,
+                        ];
+                        next.set('roleScope', scope);
+                        next.set('role', key);
+                      }
+                      return next;
+                    },
+                    { replace: true },
+                  );
+                }}
+              >
+                <SelectTrigger aria-label={t('settings.roleFilter')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                  {[
+                    { value: 'all', label: t('settings.allRoles') },
+                    ...roleChoices,
+                  ].map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {filtered && (
+                <Button variant='ghost' onClick={clearFilters}>
+                  {t('settings.clear')}
+                </Button>
+              )}
+            </>
+          }
+        />
         {request.data && request.loading && (
           <span role='status' className='text-sm text-muted-foreground'>
             {t('settings.loading')}

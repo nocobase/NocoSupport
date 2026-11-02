@@ -20,6 +20,8 @@ import { presetRoutes } from './presets.js';
 import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
 import { contactRoutes } from './contacts.js';
+import { demoDataRoutes } from './demo-data.js';
+import { supportDemoToken } from '../../providers/demo.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
 import { ticketOptionRoutes } from './ticket-options.js';
@@ -118,6 +120,14 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
+    router.route(
+      '/',
+      demoDataRoutes(
+        () => app.container.resolve(supportDemoToken),
+        authenticate,
+        authorization,
+      ),
+    );
     router.route(
       '/',
       ticketLifecycleRoutes(database, runtime, authenticate, authorization),

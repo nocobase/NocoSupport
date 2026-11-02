@@ -14,6 +14,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -484,83 +485,96 @@ export default function CompaniesPage(): ReactElement {
             : null
         }
       />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('companies.search.placeholder')}
-            aria-label={t('companies.search.label')}
-          />
-        </InputGroup>
-        <Select
-          items={typeItems}
-          value={type ?? 'all'}
-          onValueChange={(value: string | null) => changeParam('type', value)}
-        >
-          <SelectTrigger
-            className='w-full sm:w-40'
-            aria-label={t('companies.filters.type')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className={SELECT_CONTENT}>
-            <SelectGroup>
-              {typeItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select
-          items={statusItems}
-          value={status ?? 'all'}
-          onValueChange={(value: string | null) => changeParam('status', value)}
-        >
-          <SelectTrigger
-            className='w-full sm:w-40'
-            aria-label={t('companies.filters.status')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className={SELECT_CONTENT}>
-            <SelectGroup>
-              {statusItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        {canPickOwner ? (
-          <div className='w-full sm:w-48'>
-            <RemotePicker
-              path='supportAssignees'
-              value={selectedOwner}
-              onChange={(owner) => {
-                setPickedOwner(owner);
-                changeParam('ownerId', owner?.id ?? null);
-              }}
-              placeholder={t('companies.filters.allOwners')}
-              aria-label={t('companies.filters.owner')}
+      <ListToolbar
+        activeCount={[type, status, ownerId].filter(Boolean).length}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('companies.search.placeholder')}
+              aria-label={t('companies.search.label')}
             />
-          </div>
-        ) : null}
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <Select
+              items={typeItems}
+              value={type ?? 'all'}
+              onValueChange={(value: string | null) =>
+                changeParam('type', value)
+              }
+            >
+              <SelectTrigger
+                className='w-full sm:w-40'
+                aria-label={t('companies.filters.type')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className={SELECT_CONTENT}>
+                <SelectGroup>
+                  {typeItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Select
+              items={statusItems}
+              value={status ?? 'all'}
+              onValueChange={(value: string | null) =>
+                changeParam('status', value)
+              }
+            >
+              <SelectTrigger
+                className='w-full sm:w-40'
+                aria-label={t('companies.filters.status')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className={SELECT_CONTENT}>
+                <SelectGroup>
+                  {statusItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            {canPickOwner ? (
+              <div className='w-full sm:w-48'>
+                <RemotePicker
+                  path='supportAssignees'
+                  value={selectedOwner}
+                  onChange={(owner) => {
+                    setPickedOwner(owner);
+                    changeParam('ownerId', owner?.id ?? null);
+                  }}
+                  placeholder={t('companies.filters.allOwners')}
+                  aria-label={t('companies.filters.owner')}
+                />
+              </div>
+            ) : null}
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
 
       <DeleteDialog

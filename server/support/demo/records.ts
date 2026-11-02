@@ -1,0 +1,81 @@
+// The demo dataset's record of what it created (`supportDemoRecords`): each record by collection and id, written in
+// the transaction that creates it.
+
+import { randomUUID } from 'node:crypto';
+
+import type { DatabaseConnection } from '@nocobase/db';
+
+/** The demo accounts' addresses: `<username>@demo.example` for colleagues, `…@<company>.demo.example` for customers. */
+export const DEMO_EMAIL_DOMAIN = 'demo.example';
+
+export function isDemoEmail(email: string): boolean {
+  const domain = email.toLowerCase().split('@')[1] ?? '';
+  return (
+    domain === DEMO_EMAIL_DOMAIN || domain.endsWith(`.${DEMO_EMAIL_DOMAIN}`)
+  );
+}
+
+/**
+ * What an import tracks. `user` is a demo account, disabled rather than deleted on removal; the rest are business
+ * records, deleted with what hangs off them. A new business table the dataset writes to needs its place here and in
+ * the removal (`clear.ts`); see `.agents/rules/demo-data.md`.
+ */
+export const DEMO_COLLECTIONS = [
+  'user',
+  'services',
+  'tags',
+  'companies',
+  'contacts',
+  'companyServices',
+  'tickets',
+  'tasks',
+  'approvals',
+] as const;
+export type DemoCollection = (typeof DEMO_COLLECTIONS)[number];
+
+export async function track(
+  connection: DatabaseConnection,
+  collection: DemoCollection,
+  ids: readonly string[],
+): Promise<void> {
+  const now = new Date();
+  for (const recordId of ids) {
+    const existing = await connection.query
+      .selectFrom('supportDemoRecords')
+      .select('id')
+      .where('collection', '=', collection)
+      .where('recordId', '=', recordId)
+      .executeTakeFirst();
+    if (existing) continue;
+    await connection.query
+      .insertInto('supportDemoRecords')
+      .values({ id: randomUUID(), collection, recordId, createdAt: now })
+      .execute();
+  }
+}
+
+/** The tracked ids of each collection. */
+export async function trackedIds(
+  connection: DatabaseConnection,
+): Promise<Record<DemoCollection, string[]>> {
+  const rows = await connection.query
+    .selectFrom('supportDemoRecords')
+    .select(['collection', 'recordId'])
+    .execute();
+  const ids = Object.fromEntries(
+    DEMO_COLLECTIONS.map((collection) => [collection, [] as string[]]),
+  ) as Record<DemoCollection, string[]>;
+  for (const row of rows) {
+    const list = ids[row.collection as DemoCollection];
+    if (list) list.push(String(row.recordId));
+  }
+  return ids;
+}
+
+/** Splits ids into chunks small enough for one `in` list. */
+export function chunks<T>(values: readonly T[], size = 400): T[][] {
+  const result: T[][] = [];
+  for (let at = 0; at < values.length; at += size)
+    result.push(values.slice(at, at + size));
+  return result;
+}

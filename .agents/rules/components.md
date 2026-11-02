@@ -59,7 +59,12 @@ Reapply these when the item is updated from the registry.
 - **Workflow-management block** (`client/extensions/nocobase-workflow-management/layout.tsx`), for NocoSupport's preset workflows (commented `Application change`):
   1. `WorkflowManagementLayout` takes an optional `labels.presets`; when given, a Presets tab is rendered first (`WorkflowTab` includes `'presets'`).
   2. `WorkflowDefinitionDetail` takes `parametersLayout: 'stack'`, which renders the parameters as given (one Card per parameter group from `client/pages/support/workflows/parameter-cards.tsx`) instead of wrapping them in the single Parameters Card.
+  3. `execution-list.tsx` `WorkflowExecutionList` takes an optional `toolbar`, which replaces its filters row and its Refresh, so the support executions list renders a `ListToolbar` (with the block's text Refresh as its last action); without it the block is as shipped.
 - **Toggle / ToggleGroup** (`client/components/ui/toggle.tsx`, `toggle-group.tsx`): added with `yes n | pnpm exec shadcn add toggle-group` for the assignment rule editor's weekdays; kept as the CLI wrote them (no English inside).
+
+### List toolbars and filters
+
+Every list page with filters beside its search box uses `ListToolbar` (`client/components/list-toolbar.tsx`) instead of a hand-built filter row. The first row holds the search box on the left (with anything that is not a filter and stays visible, such as a view selector or Reset sort) and, on the right, the page's items (the loading spinner), the filter toggle and then Refresh, which stays the last action (guideline R4). The filter controls and the list's Clear filters button sit in a second row that the toggle opens; it is closed on every page load, even when the URL carries filters, and opening it is local state that never changes the URL. Pass `activeCount` (the applied filters, the search excluded), which the toggle shows as a count and in its name. Removable filter chips go in `chips`, which stays visible while the panel is closed. A page that opens the panel itself, such as an empty state's "Show all" that focuses a filter, controls it with `open` / `onOpenChange`. A list with only a search box (the service catalog, tags) keeps its plain row, and view tabs are not filters. The inbox block keeps its own toolbar.
 
 ### Switches that turn something off
 

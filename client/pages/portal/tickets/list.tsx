@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   Link,
@@ -21,6 +22,7 @@ import {
 } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table/pagination';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -176,6 +178,8 @@ function TicketList({
     });
   }
   const hasFilters = text.trim() !== '' || Boolean(status);
+  // The filters start closed; the empty state's "Show done" opens them to focus the status filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   function clearFilters(): void {
     clear((params) => params.delete('status'));
     searchRef.current?.focus();
@@ -323,6 +327,8 @@ function TicketList({
             variant='outline'
             onClick={() => {
               changeParams({ status: 'done' });
+              // Opens the filters so focus can land on the status filter that now reads Done.
+              setFiltersOpen(true);
               requestAnimationFrame(() =>
                 document.getElementById('portal-filter-status')?.focus(),
               );
@@ -432,67 +438,81 @@ function TicketList({
           ))}
         </nav>
       ) : null}
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('portal.list.search.placeholder')}
-            aria-label={t('portal.list.search.label')}
-          />
-        </InputGroup>
-        <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto'>
-          <FilterSelect
-            id='portal-filter-status'
-            className='w-full sm:w-40'
-            value={status === 'all' ? 'any' : status}
-            allLabel={t('portal.list.status.open')}
-            groups={[
-              {
-                options: [
-                  { value: 'done', label: t('portal.list.status.done') },
-                  { value: 'any', label: t('portal.list.status.all') },
-                ],
-              },
-            ]}
-            onChange={(value) =>
-              changeParams({ status: value === 'any' ? 'all' : value })
-            }
-            aria-label={t('portal.list.status.label')}
-          />
-          <FilterSelect
-            className='w-full sm:w-40'
-            value={sort}
-            allLabel={t('portal.list.sort.activity')}
-            groups={[
-              {
-                options: [
-                  { value: 'createdAt', label: t('portal.list.sort.created') },
-                ],
-              },
-            ]}
-            onChange={(value) =>
-              changeParams(
-                value
-                  ? { sort: 'createdAt', order: 'desc' }
-                  : { sort: null, order: null },
-              )
-            }
-            aria-label={t('portal.list.sort.label')}
-          />
-        </div>
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('portal.list.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+      <ListToolbar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={status ? 1 : 0}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('portal.list.search.placeholder')}
+              aria-label={t('portal.list.search.label')}
+            />
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto'>
+              <FilterSelect
+                id='portal-filter-status'
+                className='w-full sm:w-40'
+                value={status === 'all' ? 'any' : status}
+                allLabel={t('portal.list.status.open')}
+                groups={[
+                  {
+                    options: [
+                      { value: 'done', label: t('portal.list.status.done') },
+                      { value: 'any', label: t('portal.list.status.all') },
+                    ],
+                  },
+                ]}
+                onChange={(value) =>
+                  changeParams({ status: value === 'any' ? 'all' : value })
+                }
+                aria-label={t('portal.list.status.label')}
+              />
+              <FilterSelect
+                className='w-full sm:w-40'
+                value={sort}
+                allLabel={t('portal.list.sort.activity')}
+                groups={[
+                  {
+                    options: [
+                      {
+                        value: 'createdAt',
+                        label: t('portal.list.sort.created'),
+                      },
+                    ],
+                  },
+                ]}
+                onChange={(value) =>
+                  changeParams(
+                    value
+                      ? { sort: 'createdAt', order: 'desc' }
+                      : { sort: null, order: null },
+                  )
+                }
+                aria-label={t('portal.list.sort.label')}
+              />
+            </div>
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('portal.list.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       {/* The create dialog and a ticket's page open over the list and refresh it through its context. */}
       <Outlet context={outletContext} />

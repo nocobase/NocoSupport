@@ -25,6 +25,7 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 // Application change (`.agents/rules/shell.md`): the sidebar's counts come from the application, above the layout.
+import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 
 export interface AppLayoutProps {
@@ -43,6 +44,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     denied,
   );
   const badges = useContext(AppNavigationBadgesContext);
+  const banner = useContext(AppLayoutBannerContext);
   const navigationLabel = t('navigation.label', {
     defaultValue: 'Application navigation',
   });
@@ -78,6 +80,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
               <div className='h-full overflow-y-auto'>
+                {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
+                {banner}
                 <Outlet />
               </div>
             </main>

@@ -294,6 +294,17 @@ describe('approvals list', () => {
     expect(
       await screen.findByRole('link', { name: 'AP-12' }),
     ).toBeInTheDocument();
+    // Show all opens the filters, closed until then, and focuses the status filter.
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
+      }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: enUS.approvals.status.label }),
+      ).toHaveFocus(),
+    );
   });
 
   it('puts 新建审批 only in the empty state of an empty 我申请的', async () => {

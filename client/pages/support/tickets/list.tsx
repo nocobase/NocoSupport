@@ -38,6 +38,7 @@ import {
   DateRangePicker,
   type DateRangeValue,
 } from '#components/date-range-picker';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -76,7 +77,7 @@ import { RemotePicker } from '../remote-picker.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { ListBody, Named } from '../types.js';
 import { fromDateOnly, PRIORITIES, toDateOnly } from '../values.js';
-import { useTicketColumns } from './columns.js';
+import { type TicketColumn, useTicketColumns } from './columns.js';
 import { FilterSelect } from './filter-select.js';
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
@@ -118,6 +119,25 @@ const FILTERS = [
 /** The views that choose their own owner, where an owner filter would contradict them (design I-1). */
 const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
 const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Module constants, so the columns stay memoized and a re-render of the list does not remount its cells.
+const COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'title',
+  'status',
+  'priority',
+  'sla',
+  'company',
+  'owner',
+  'tags',
+  'updatedAt',
+  'createdAt',
+];
+const SORTABLE_COLUMNS: readonly TicketColumn[] = [
+  'priority',
+  'sla',
+  'updatedAt',
+  'createdAt',
+];
 
 const EMPTY_ICONS: Record<Exclude<TicketView, 'all'>, ReactNode> = {
   mine: <UserIcon />,
@@ -160,6 +180,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const { session } = useAuthentication();
   const searchRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
   const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
@@ -449,19 +470,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     });
 
   const columns = useTicketColumns({
-    columns: [
-      'number',
-      'title',
-      'status',
-      'priority',
-      'sla',
-      'company',
-      'owner',
-      'tags',
-      'updatedAt',
-      'createdAt',
-    ],
-    sortable: ['priority', 'sla', 'updatedAt', 'createdAt'],
+    columns: COLUMNS,
+    sortable: SORTABLE_COLUMNS,
     userId: session?.user.id,
   });
 
@@ -578,8 +588,22 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           </NavLink>
         ))}
       </nav>
-      <div className='flex flex-col gap-2'>
-        <div className='flex flex-wrap items-center gap-2'>
+      <ListToolbar
+        toggleRef={toggleRef}
+        activeCount={
+          [
+            status,
+            substatusId,
+            priority,
+            ownerId,
+            companyId,
+            serviceId,
+            tagId,
+            source,
+            createdFrom || createdTo,
+          ].filter(Boolean).length
+        }
+        search={
           <InputGroup className='w-full sm:max-w-xs'>
             <InputGroupAddon>
               <SearchIcon />
@@ -591,192 +615,201 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
               aria-label={t('tickets.search.label')}
             />
           </InputGroup>
-          <FilterSelect
-            value={status}
-            allLabel={t('tickets.filters.allStatuses')}
-            groups={[{ options: statusItems }]}
-            onChange={(value) =>
-              changeParams({ status: value, substatusId: null })
-            }
-            aria-label={t('tickets.filters.status')}
-          />
-          {status ? (
-            <FilterSelect
-              value={substatusId}
-              allLabel={t('tickets.filters.allSubstatuses')}
-              groups={substatusGroups}
-              onChange={(value) => changeParams({ substatusId: value })}
-              aria-label={t('tickets.filters.substatus')}
-            />
-          ) : null}
-          <FilterSelect
-            value={priority}
-            allLabel={t('tickets.filters.allPriorities')}
-            groups={[{ options: priorityItems }]}
-            onChange={(value) => changeParams({ priority: value })}
-            aria-label={t('tickets.filters.priority')}
-          />
-          {OWN_OWNER_VIEWS.includes(view) ? null : (
-            <div className='w-full sm:w-40'>
-              <RemotePicker
-                path='supportAssignees'
-                value={selectedOwner}
-                onChange={(owner) => {
-                  setPickedOwner(owner);
-                  changeParams({ ownerId: owner?.id ?? null });
-                }}
-                placeholder={t('tickets.filters.allOwners')}
-                aria-label={t('tickets.filters.owner')}
-              />
-            </div>
-          )}
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  ref={moreRef}
-                  variant='outline'
-                  className='w-full sm:w-auto'
-                />
-              }
-            >
-              <ListFilterIcon data-icon='inline-start' />
-              {moreCount > 0
-                ? t('tickets.filters.moreCount', { count: moreCount })
-                : t('tickets.filters.more')}
-            </PopoverTrigger>
-            <PopoverContent align='start' className='w-auto min-w-72'>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor='tickets-filter-company'>
-                    {t('tickets.filters.company')}
-                  </FieldLabel>
-                  <RemotePicker
-                    id='tickets-filter-company'
-                    path='ticketOptions/companies'
-                    query={{ includeInactive: 'true' }}
-                    value={selectedCompany}
-                    onChange={(company) => {
-                      setPickedCompany(company);
-                      changeParams({ companyId: company?.id ?? null });
-                    }}
-                    placeholder={t('tickets.filters.allCompanies')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor='tickets-filter-service'>
-                    {t('tickets.filters.service')}
-                  </FieldLabel>
-                  <FilterSelect
-                    id='tickets-filter-service'
-                    className='w-full'
-                    value={serviceId}
-                    allLabel={t('tickets.filters.allServices')}
-                    groups={[{ options: serviceItems }]}
-                    onChange={(value) => changeParams({ serviceId: value })}
-                    aria-label={t('tickets.filters.service')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor='tickets-filter-tag'>
-                    {t('tickets.filters.tag')}
-                  </FieldLabel>
-                  <FilterSelect
-                    id='tickets-filter-tag'
-                    className='w-full'
-                    value={tagId}
-                    allLabel={t('tickets.filters.allTags')}
-                    groups={[{ options: tagItems }]}
-                    onChange={(value) => changeParams({ tagId: value })}
-                    aria-label={t('tickets.filters.tag')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor='tickets-filter-source'>
-                    {t('tickets.filters.source')}
-                  </FieldLabel>
-                  <FilterSelect
-                    id='tickets-filter-source'
-                    className='w-full'
-                    value={source}
-                    allLabel={t('tickets.filters.allSources')}
-                    groups={[{ options: sourceItems }]}
-                    onChange={(value) => changeParams({ source: value })}
-                    aria-label={t('tickets.filters.source')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor='tickets-filter-created'>
-                    {t('tickets.filters.created')}
-                  </FieldLabel>
-                  <DateRangePicker
-                    id='tickets-filter-created'
-                    className='w-full'
-                    value={createdRange}
-                    locale={dateLocale}
-                    onChange={(range) =>
-                      changeParams({
-                        createdFrom: range ? toDateOnly(range.from) : null,
-                        createdTo: range ? toDateOnly(range.to) : null,
-                      })
-                    }
-                    labels={{
-                      placeholder: t('dateRange.placeholder'),
-                      label: t('tickets.filters.created'),
-                      range: (from, to) => t('dateRange.range', { from, to }),
-                      presets: {
-                        last7: t('dateRange.presets.last7'),
-                        last30: t('dateRange.presets.last30'),
-                        thisMonth: t('dateRange.presets.thisMonth'),
-                        lastMonth: t('dateRange.presets.lastMonth'),
-                        last90: t('dateRange.presets.last90'),
-                      },
-                    }}
-                  />
-                </Field>
-              </FieldGroup>
-            </PopoverContent>
-          </Popover>
-          {hasFilters ? (
-            <Button variant='ghost' onClick={clearFilters}>
-              {t('support.filters.clear')}
-            </Button>
-          ) : null}
-          {loading && rows !== undefined ? (
+        }
+        actions={
+          loading && rows !== undefined ? (
             <Spinner className='text-muted-foreground' />
-          ) : null}
-        </div>
-        {chips.length > 0 ? (
-          <div className='flex flex-wrap items-center gap-2'>
-            {chips.map((chip) => {
-              const label = t('tickets.filters.chip', {
-                label: chip.label,
-                value: chip.value,
-              });
-              return (
-                <Button
-                  key={chip.label}
-                  variant='secondary'
-                  size='sm'
-                  aria-label={t('tickets.filters.remove', {
-                    label: chip.label,
-                    value: chip.value,
-                  })}
-                  onClick={() => {
-                    chip.clear();
-                    moreRef.current?.focus();
+          ) : null
+        }
+        filters={
+          <>
+            <FilterSelect
+              value={status}
+              allLabel={t('tickets.filters.allStatuses')}
+              groups={[{ options: statusItems }]}
+              onChange={(value) =>
+                changeParams({ status: value, substatusId: null })
+              }
+              aria-label={t('tickets.filters.status')}
+            />
+            {status ? (
+              <FilterSelect
+                value={substatusId}
+                allLabel={t('tickets.filters.allSubstatuses')}
+                groups={substatusGroups}
+                onChange={(value) => changeParams({ substatusId: value })}
+                aria-label={t('tickets.filters.substatus')}
+              />
+            ) : null}
+            <FilterSelect
+              value={priority}
+              allLabel={t('tickets.filters.allPriorities')}
+              groups={[{ options: priorityItems }]}
+              onChange={(value) => changeParams({ priority: value })}
+              aria-label={t('tickets.filters.priority')}
+            />
+            {OWN_OWNER_VIEWS.includes(view) ? null : (
+              <div className='w-full sm:w-40'>
+                <RemotePicker
+                  path='supportAssignees'
+                  value={selectedOwner}
+                  onChange={(owner) => {
+                    setPickedOwner(owner);
+                    changeParams({ ownerId: owner?.id ?? null });
                   }}
-                >
-                  <span className='max-w-96 truncate' title={label}>
-                    {label}
-                  </span>
-                  <XIcon data-icon='inline-end' />
-                </Button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
+                  placeholder={t('tickets.filters.allOwners')}
+                  aria-label={t('tickets.filters.owner')}
+                />
+              </div>
+            )}
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    ref={moreRef}
+                    variant='outline'
+                    className='w-full sm:w-auto'
+                  />
+                }
+              >
+                <ListFilterIcon data-icon='inline-start' />
+                {moreCount > 0
+                  ? t('tickets.filters.moreCount', { count: moreCount })
+                  : t('tickets.filters.more')}
+              </PopoverTrigger>
+              <PopoverContent align='start' className='w-auto min-w-72'>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor='tickets-filter-company'>
+                      {t('tickets.filters.company')}
+                    </FieldLabel>
+                    <RemotePicker
+                      id='tickets-filter-company'
+                      path='ticketOptions/companies'
+                      query={{ includeInactive: 'true' }}
+                      value={selectedCompany}
+                      onChange={(company) => {
+                        setPickedCompany(company);
+                        changeParams({ companyId: company?.id ?? null });
+                      }}
+                      placeholder={t('tickets.filters.allCompanies')}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor='tickets-filter-service'>
+                      {t('tickets.filters.service')}
+                    </FieldLabel>
+                    <FilterSelect
+                      id='tickets-filter-service'
+                      className='w-full'
+                      value={serviceId}
+                      allLabel={t('tickets.filters.allServices')}
+                      groups={[{ options: serviceItems }]}
+                      onChange={(value) => changeParams({ serviceId: value })}
+                      aria-label={t('tickets.filters.service')}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor='tickets-filter-tag'>
+                      {t('tickets.filters.tag')}
+                    </FieldLabel>
+                    <FilterSelect
+                      id='tickets-filter-tag'
+                      className='w-full'
+                      value={tagId}
+                      allLabel={t('tickets.filters.allTags')}
+                      groups={[{ options: tagItems }]}
+                      onChange={(value) => changeParams({ tagId: value })}
+                      aria-label={t('tickets.filters.tag')}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor='tickets-filter-source'>
+                      {t('tickets.filters.source')}
+                    </FieldLabel>
+                    <FilterSelect
+                      id='tickets-filter-source'
+                      className='w-full'
+                      value={source}
+                      allLabel={t('tickets.filters.allSources')}
+                      groups={[{ options: sourceItems }]}
+                      onChange={(value) => changeParams({ source: value })}
+                      aria-label={t('tickets.filters.source')}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor='tickets-filter-created'>
+                      {t('tickets.filters.created')}
+                    </FieldLabel>
+                    <DateRangePicker
+                      id='tickets-filter-created'
+                      className='w-full'
+                      value={createdRange}
+                      locale={dateLocale}
+                      onChange={(range) =>
+                        changeParams({
+                          createdFrom: range ? toDateOnly(range.from) : null,
+                          createdTo: range ? toDateOnly(range.to) : null,
+                        })
+                      }
+                      labels={{
+                        placeholder: t('dateRange.placeholder'),
+                        label: t('tickets.filters.created'),
+                        range: (from, to) => t('dateRange.range', { from, to }),
+                        presets: {
+                          last7: t('dateRange.presets.last7'),
+                          last30: t('dateRange.presets.last30'),
+                          thisMonth: t('dateRange.presets.thisMonth'),
+                          lastMonth: t('dateRange.presets.lastMonth'),
+                          last90: t('dateRange.presets.last90'),
+                        },
+                      }}
+                    />
+                  </Field>
+                </FieldGroup>
+              </PopoverContent>
+            </Popover>
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+        chips={
+          chips.length > 0 ? (
+            <div className='flex flex-wrap items-center gap-2'>
+              {chips.map((chip) => {
+                const label = t('tickets.filters.chip', {
+                  label: chip.label,
+                  value: chip.value,
+                });
+                return (
+                  <Button
+                    key={chip.label}
+                    variant='secondary'
+                    size='sm'
+                    aria-label={t('tickets.filters.remove', {
+                      label: chip.label,
+                      value: chip.value,
+                    })}
+                    onClick={() => {
+                      chip.clear();
+                      // More filters when the panel is open, else the toggle that opens it.
+                      (moreRef.current ?? toggleRef.current)?.focus();
+                    }}
+                  >
+                    <span className='max-w-96 truncate' title={label}>
+                      {label}
+                    </span>
+                    <XIcon data-icon='inline-end' />
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null
+        }
+      />
       {content}
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

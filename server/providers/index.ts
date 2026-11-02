@@ -1,3 +1,4 @@
+import DemoProvider from './demo.js';
 import FilesProvider from './files.js';
 import InboxProvider from './inbox.js';
 import LifecycleProvider from './lifecycles.js';
@@ -11,6 +12,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportProvider,
   InboxProvider,
   FilesProvider,
+  DemoProvider,
 ];
 
 export default serviceProviders;

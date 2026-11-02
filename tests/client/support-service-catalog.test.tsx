@@ -5,7 +5,6 @@ import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import ServiceFormPage from '../../client/pages/support/service-catalog/form-page.js';
 import ServiceCatalogPage from '../../client/pages/support/service-catalog/index.js';
 import {
   apiError,
@@ -70,10 +69,7 @@ const api = vi.fn((call: ApiCall) => {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/services' element={<ServiceCatalogPage />}>
-        <Route path='new' element={<ServiceFormPage />} />
-        <Route path=':serviceId' element={<ServiceFormPage />} />
-      </Route>
+      <Route path='/settings/services' element={<ServiceCatalogPage />} />
     </Routes>
   );
 }
@@ -87,29 +83,61 @@ beforeEach(() => {
   saveAnswer = () => apiError(500);
 });
 
+const card = (trigger: HTMLElement) =>
+  trigger.closest<HTMLElement>('[data-slot="collapsible"]')!;
+const triggerOf = (name: string) =>
+  screen.findByRole('button', { name: new RegExp(`^${name}`, 'u') });
+
+/** Opens a listed service's card and answers its contents. */
+async function open(name: string) {
+  const trigger = await triggerOf(name);
+  await userEvent.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  return within(card(trigger));
+}
+
+/** Starts a new service: its card opens at the top. */
+async function create() {
+  await userEvent.click(
+    await screen.findByRole('button', { name: enUS.services.new }),
+  );
+  const trigger = await triggerOf(enUS.services.newTitle);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  return within(card(trigger));
+}
+
 describe('service catalog', () => {
-  it('lists the working hours and the normal targets in words', async () => {
+  it('lists each service collapsed, with its hours, companies and status', async () => {
     await render('/settings/services');
 
-    const row = (
-      await screen.findByRole('link', { name: standard.name })
-    ).closest('tr')!;
+    const trigger = await triggerOf(standard.name);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const row = card(trigger);
     expect(within(row).getByText(enUS.services.default)).toBeInTheDocument();
-    expect(within(row).getByText('24×7')).toBeInTheDocument();
-    expect(within(row).getByText('4 hours')).toBeInTheDocument();
-    expect(within(row).getByText('3 days')).toBeInTheDocument();
-    const custom = screen
-      .getByRole('link', { name: premium.name })
-      .closest('tr')!;
+    expect(within(row).getByText(/24×7 · 3 companies/u)).toBeInTheDocument();
+    expect(within(row).queryByRole('textbox')).not.toBeInTheDocument();
+    const custom = card(await triggerOf(premium.name));
     expect(
-      within(custom).getByText('Mon–Fri 09:00–18:00 Asia/Shanghai'),
+      within(custom).getByText(/Mon–Fri 09:00–18:00 Asia\/Shanghai/u),
     ).toBeInTheDocument();
     expect(
       within(custom).getByText(enUS.services.status.disabled),
     ).toBeInTheDocument();
   });
 
-  it('reads only, with no new, edit or delete, for who may not change it', async () => {
+  it('opens a service in place to its whole form, with Save once something changed', async () => {
+    await render('/settings/services');
+
+    const view = await open(standard.name);
+    expect(view.getByLabelText(/^Name/u)).toHaveValue(standard.name);
+    expect(view.getByLabelText('Normal · First response')).toHaveValue('4');
+    const save = view.getByRole('button', { name: enUS.actions.save });
+    expect(save).toBeDisabled();
+    await userEvent.type(view.getByLabelText(/^Name/u), ' Plus');
+    expect(save).toBeEnabled();
+  });
+
+  it('reads only, with no new, delete or Save, for who may not change it', async () => {
     await render('/settings/services', readOnly);
 
     expect(await screen.findByText(enUS.services.readOnly)).toBeInTheDocument();
@@ -121,15 +149,11 @@ describe('service catalog', () => {
         name: enUS.support.actions.more.replace('{{name}}', standard.name),
       }),
     ).not.toBeInTheDocument();
-  });
-
-  it('opens a service read-only, without Save', async () => {
-    await render('/settings/services/s-2', readOnly);
-
-    expect(await screen.findByLabelText(/^Name/u)).toHaveValue(premium.name);
-    expect(screen.getByLabelText(/^Name/u)).toBeDisabled();
+    const view = await open(premium.name);
+    expect(view.getByLabelText(/^Name/u)).toHaveValue(premium.name);
+    expect(view.getByLabelText(/^Name/u)).toBeDisabled();
     expect(
-      screen.queryByRole('button', { name: enUS.actions.save }),
+      view.queryByRole('button', { name: enUS.actions.save }),
     ).not.toBeInTheDocument();
   });
 });
@@ -137,91 +161,143 @@ describe('service catalog', () => {
 describe('service form', () => {
   it('checks every rule on submit, sending nothing', async () => {
     saveAnswer = vi.fn(() => apiError(500));
-    await render('/settings/services/new');
+    await render('/settings/services');
 
-    const name = await screen.findByLabelText(/^Name/u);
-    expect(name).toHaveValue('');
-    const warn = screen.getByLabelText(/^Warn before breach/u);
+    const view = await create();
+    expect(view.getByLabelText(/^Name/u)).toHaveValue('');
+    const warn = view.getByLabelText(/^Warn before breach/u);
     await userEvent.clear(warn);
     await userEvent.type(warn, '100');
     await userEvent.click(
-      screen.getByRole('radio', { name: enUS.services.hours.custom }),
+      view.getByRole('radio', { name: enUS.services.hours.custom }),
     );
     // Monday to Friday are chosen by default: clear them all.
     for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
-      await userEvent.click(screen.getByRole('checkbox', { name: day }));
-    const end = screen.getByLabelText(/^Ends/u);
+      await userEvent.click(view.getByRole('checkbox', { name: day }));
+    const end = view.getByLabelText(/^Ends/u);
     await userEvent.clear(end);
     await userEvent.type(end, '08:00');
-    const urgentFirst = screen.getByLabelText('Urgent · First response');
-    await userEvent.type(urgentFirst, '0');
+    await userEvent.type(view.getByLabelText('Urgent · First response'), '0');
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.save }),
+      view.getByRole('button', { name: enUS.actions.save }),
     );
 
     expect(
-      await screen.findByText(enUS.services.form.nameRequired),
+      await view.findByText(enUS.services.form.nameRequired),
+    ).toBeInTheDocument();
+    expect(view.getByText(enUS.services.form.warnInvalid)).toBeInTheDocument();
+    expect(
+      view.getByText(enUS.services.form.workDaysRequired),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(enUS.services.form.warnInvalid),
+      view.getByText(enUS.services.form.dayEndBeforeStart),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(enUS.services.form.workDaysRequired),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(enUS.services.form.dayEndBeforeStart),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(enUS.services.form.targetInvalid),
+      view.getByText(enUS.services.form.targetInvalid),
     ).toBeInTheDocument();
     expect(saveAnswer).not.toHaveBeenCalled();
   });
 
-  it('sends the whole service in minutes and goes back with the search', async () => {
+  it('cancels a new service by dropping its card', async () => {
+    await render('/settings/services');
+
+    const view = await create();
+    await userEvent.click(
+      view.getByRole('button', { name: enUS.actions.cancel }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: new RegExp(`^${enUS.services.newTitle}`, 'u'),
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('button', { name: enUS.services.new }),
+    ).toBeEnabled();
+  });
+
+  it('saves the whole service in minutes and reads the catalog again', async () => {
     saveAnswer = vi.fn((call: ApiCall) => ({
       data: { ...premium, ...(call.json as object), version: 6 },
     }));
-    const view = await render('/settings/services/s-2?q=support');
+    const page = await render('/settings/services?q=support');
 
-    const name = await screen.findByLabelText(/^Name/u);
+    const view = await open(premium.name);
+    const name = view.getByLabelText(/^Name/u);
     await userEvent.clear(name);
     await userEvent.type(name, 'Premium');
-    const normalFirst = screen.getByLabelText('Normal · First response');
+    const normalFirst = view.getByLabelText('Normal · First response');
     await userEvent.clear(normalFirst);
     await userEvent.type(normalFirst, '3');
+    const listed = api.mock.calls.filter(
+      ([call]) => call.method === 'GET' && call.path === 'services',
+    ).length;
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.save }),
+      view.getByRole('button', { name: enUS.actions.save }),
     );
 
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        /^\/settings\/services\?q=support$/u,
-      ),
-    );
-    expect(saveAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        method: 'PATCH',
-        path: 'services/s-2',
-        json: expect.objectContaining({
-          version: 5,
-          name: 'Premium',
-          hoursMode: 'custom',
-          workDays: [1, 2, 3, 4, 5],
-          timezone: 'Asia/Shanghai',
-          targets: expect.objectContaining({
-            // 4 hours became 3 hours; a target left empty stays untracked.
-            normal: { firstResponse: 180, nextResponse: 480, resolution: 4320 },
-            low: { firstResponse: 1440, nextResponse: null, resolution: 7200 },
+      expect(saveAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'services/s-2',
+          json: expect.objectContaining({
+            version: 5,
+            name: 'Premium',
+            hoursMode: 'custom',
+            workDays: [1, 2, 3, 4, 5],
+            timezone: 'Asia/Shanghai',
+            targets: expect.objectContaining({
+              // 4 hours became 3 hours; a target left empty stays untracked.
+              normal: {
+                firstResponse: 180,
+                nextResponse: 480,
+                resolution: 4320,
+              },
+              low: {
+                firstResponse: 1440,
+                nextResponse: null,
+                resolution: 7200,
+              },
+            }),
           }),
         }),
-      }),
+      ),
     );
-    expect(view.toasts()).toEqual([
+    expect(page.toasts()).toEqual([
       expect.objectContaining({
         type: 'success',
         title: enUS.services.saved.replace('{{name}}', 'Premium'),
       }),
     ]);
+    // The page stays where it was, and the catalog is read again.
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/settings\/services\?q=support$/u,
+    );
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(
+          ([call]) => call.method === 'GET' && call.path === 'services',
+        ).length,
+      ).toBeGreaterThan(listed),
+    );
+  });
+
+  it('cancels unsaved edits back to the listed service', async () => {
+    await render('/settings/services');
+
+    const view = await open(premium.name);
+    await userEvent.type(view.getByLabelText(/^Name/u), ' Plus');
+    await userEvent.click(
+      view.getByRole('button', { name: enUS.actions.cancel }),
+    );
+    await waitFor(() =>
+      expect(view.getByLabelText(/^Name/u)).toHaveValue(premium.name),
+    );
+    expect(
+      view.getByRole('button', { name: enUS.actions.save }),
+    ).toBeDisabled();
   });
 
   it('shows a taken name under the name', async () => {
@@ -229,52 +305,30 @@ describe('service form', () => {
       apiError(409, 'SERVICE_NAME_TAKEN', {
         fieldViolations: [{ field: 'name', reason: 'SERVICE_NAME_TAKEN' }],
       });
-    await render('/settings/services/new');
+    await render('/settings/services');
 
-    await userEvent.type(
-      await screen.findByLabelText(/^Name/u),
-      'Standard support',
-    );
+    const view = await create();
+    await userEvent.type(view.getByLabelText(/^Name/u), 'Standard support');
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.save }),
+      view.getByRole('button', { name: enUS.actions.save }),
     );
 
     expect(
-      await screen.findByText(enUS.services.form.nameTaken),
+      await view.findByText(enUS.services.form.nameTaken),
     ).toBeInTheDocument();
   });
 
   it('keeps the default service enabled, and says why', async () => {
-    await render('/settings/services/s-1');
+    await render('/settings/services');
 
-    const enabled = await screen.findByRole('switch', {
+    const view = await open(standard.name);
+    const enabled = view.getByRole('switch', {
       name: enUS.services.fields.enabled,
     });
     expect(enabled).toBeChecked();
     expect(enabled).toHaveAttribute('aria-disabled', 'true');
     expect(
-      screen.getByText(enUS.services.defaultMustBeEnabled),
+      view.getByText(enUS.services.defaultMustBeEnabled),
     ).toBeInTheDocument();
-  });
-
-  it('asks before leaving with unsaved changes', async () => {
-    await render('/settings/services/s-2');
-
-    await userEvent.type(await screen.findByLabelText(/^Name/u), ' Plus');
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.cancel }),
-    );
-
-    const confirm = await screen.findByRole('alertdialog', {
-      name: enUS.services.discard.title,
-    });
-    await userEvent.click(
-      within(confirm).getByRole('button', {
-        name: enUS.services.discard.cancel,
-      }),
-    );
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/settings/services/s-2',
-    );
   });
 });

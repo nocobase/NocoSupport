@@ -65,6 +65,7 @@ const enUS = {
     approvalRules: 'Approval rules',
     assignmentRules: 'Assignment rules',
     attachments: 'Attachments',
+    demoData: 'Demo data',
     inbox: 'Inbox',
     notificationPreferences: 'Notification settings',
     scheduledTasks: 'Scheduled tasks',
@@ -130,6 +131,7 @@ const enUS = {
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
       attachments: 'Attachments',
+      demoData: 'Demo data',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
   },
@@ -478,6 +480,9 @@ const enUS = {
     newTitle: 'New service',
     editTitle: 'Edit service',
     default: 'Default',
+    companies_one: '{{formatted}} company',
+    companies_other: '{{formatted}} companies',
+    warnValue: 'When less than {{percent}}% of the time is left',
     setDefault: 'Make this the default service',
     defaultMustBeEnabled: 'The default service must be enabled',
     defaultHint:
@@ -508,7 +513,7 @@ const enUS = {
     },
     sections: {
       basics: 'Basics',
-      hours: 'Working hours',
+      sla: 'SLA',
       targets: 'Targets',
     },
     fields: {
@@ -603,6 +608,12 @@ const enUS = {
       lastMonth: 'Last month',
       last90: 'Last 90 days',
     },
+  },
+
+  // The list toolbar's filter toggle (`client/components/list-toolbar.tsx`).
+  listToolbar: {
+    filters: 'Filters',
+    filtersApplied: 'Filters ({{count}} applied)',
   },
 
   tickets: {
@@ -732,6 +743,11 @@ const enUS = {
         "This service can't be used for this ticket; choose again",
       tooLong: 'At most {{max}} characters',
       failed: 'The ticket could not be created. Try again later.',
+      noService:
+        'The service catalog has no service yet; add one before creating a ticket.',
+      noServiceOpenCatalog: 'Open the service catalog',
+      noServiceAskAdmin:
+        'The service catalog has no service yet. Ask an administrator to add one, then create the ticket.',
       contentRequired: 'Enter some text',
     },
     detail: {
@@ -1165,6 +1181,8 @@ const enUS = {
       descriptionRequired: 'Describe the problem',
       tooLong: 'Use at most {{max}} characters',
       failed: 'The ticket could not be created. Try again later.',
+      noService:
+        "Tickets can't be submitted right now. Please contact the team that supports you.",
       created: 'Created ticket {{number}}',
       discardTitle: 'Discard this ticket?',
       discardDescription: 'What you entered will be lost.',
@@ -2510,6 +2528,90 @@ const enUS = {
       readOnly: 'Ask an administrator to add assignment rules.',
     },
     readOnly: 'You can view the rules; changing them needs an administrator.',
+  },
+  // Settings → Demo data (.agents/rules/demo-data.md).
+  demoData: {
+    banner: {
+      offer:
+        'No demo data yet. Import a sample dataset to try tickets, tasks and approvals with realistic records.',
+      importing: 'Importing the demo data…',
+      open: 'Import demo data',
+      dismiss: 'Dismiss',
+    },
+    title: 'Demo data',
+    description:
+      'Import a demo dataset to try the support desk, and remove it again. It never touches your own records.',
+    statusTitle: 'Demo dataset',
+    status: {
+      none: 'Not imported',
+      importing: 'Importing',
+      present: 'Imported',
+      removing: 'Removing',
+      failed: 'Failed',
+    },
+    statusHint: {
+      none: 'Nothing of the demo dataset is in this installation.',
+      importing: 'The demo dataset is being imported.',
+      removing: 'The demo dataset is being removed.',
+      failed: 'The last run did not finish.',
+    },
+    presentSince: 'Imported {{date}}.',
+    contents:
+      'Seven customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and two customer portal accounts.',
+    importing: 'Importing…',
+    removing: 'Removing…',
+    failedHint:
+      'Remove the demo data to clean up what the run left, then import it again.',
+    counts: {
+      companies: 'Companies',
+      contacts: 'Contacts',
+      companyServices: 'Service terms',
+      tickets: 'Tickets',
+      tasks: 'Tasks',
+      approvals: 'Approvals',
+      services: 'Catalog services',
+      tags: 'Tags',
+      accounts: 'Demo accounts',
+    },
+    accountsTitle: 'Demo accounts',
+    roles: {
+      supervisor: 'Supervisor',
+      agent: 'Agent',
+      customer: 'Customer portal',
+    },
+    password: 'Password for every demo account:',
+    accountsHint:
+      'Colleagues sign in with their username, customers with their email. Removing the demo data disables these accounts.',
+    language: 'Language',
+    languages: { 'zh-CN': 'Chinese', 'en-US': 'English' },
+    readOnly:
+      'You can view the demo data; importing or removing it needs an administrator.',
+    import: 'Import demo data',
+    remove: 'Remove demo data',
+    cancel: 'Cancel',
+    confirmImport: {
+      title: 'Import the demo data?',
+      description:
+        'Demo companies, contacts, tickets, tasks, approvals and accounts are added beside your own records. You can remove them again at any time.',
+      action: 'Import',
+    },
+    confirmRemove: {
+      title: 'Remove the demo data?',
+      description:
+        'Every record the import created is deleted, with anything added to the demo companies and tickets since, and the demo accounts are disabled. This cannot be undone.',
+      action: 'Remove',
+    },
+    imported: 'Demo data imported',
+    removed: 'Demo data removed',
+    importFailed: 'The demo data could not be imported',
+    removeFailed: 'The demo data could not be removed',
+    problems: {
+      forbidden: "You don't have permission to import or remove the demo data.",
+      refused:
+        'The demo data changed state meanwhile; the page shows how it stands now.',
+      failed:
+        "Couldn't reach the server. The page shows how the demo data stands now.",
+    },
   },
 };
 

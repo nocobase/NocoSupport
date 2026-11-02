@@ -11,6 +11,7 @@ import {
 import { matchPath, Outlet, useLocation, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -39,7 +40,7 @@ import { LoadError } from './load-error.js';
 import { MyWorkTabs } from './tasks/my-work-tabs.js';
 import { useFocusOnReturn } from './use-focus-on-return.js';
 import { TableSkeleton } from './skeletons.js';
-import { useTicketColumns } from './tickets/columns.js';
+import { type TicketColumn, useTicketColumns } from './tickets/columns.js';
 import { FilterSelect } from './tickets/filter-select.js';
 import { RefreshButton } from './tickets/refresh-button.js';
 import type { TicketsOutletContext, TicketSummary } from './tickets/types.js';
@@ -54,6 +55,18 @@ const TABLE_OPTIONS = {
   defaultSorting: [],
 };
 const ROLES = ['owner', 'participant'] as const;
+// Module constants, so the columns stay memoized and a re-render of the list does not remount its cells.
+const COLUMNS: readonly TicketColumn[] = [
+  'number',
+  'title',
+  'status',
+  'sla',
+  'priority',
+  'company',
+  'me',
+  'updatedAt',
+];
+const SORTABLE_COLUMNS: readonly TicketColumn[] = ['sla', 'updatedAt'];
 
 /**
  * Route `/my-tickets`: the tickets the signed-in person owns or takes part in, the most urgent first — breached, at
@@ -151,17 +164,8 @@ function MyTicketsList({
   useFocusOnReturn(!active, focusSearch);
 
   const columns = useTicketColumns({
-    columns: [
-      'number',
-      'title',
-      'status',
-      'sla',
-      'priority',
-      'company',
-      'me',
-      'updatedAt',
-    ],
-    sortable: ['sla', 'updatedAt'],
+    columns: COLUMNS,
+    sortable: SORTABLE_COLUMNS,
     userId: session?.user.id,
   });
 
@@ -230,66 +234,80 @@ function MyTicketsList({
         actions={<RefreshButton loading={loading} onRefresh={reload} />}
       />
       <MyWorkTabs basePath={basePath} />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('tickets.search.placeholder')}
-            aria-label={t('tickets.search.label')}
-          />
-        </InputGroup>
-        <FilterSelect
-          className='w-full sm:w-40'
-          value={role}
-          allLabel={t('myTickets.role.all')}
-          groups={[
-            {
-              options: ROLES.map((value) => ({
-                value,
-                label: t(`myTickets.role.${value}`),
-              })),
-            },
-          ]}
-          onChange={(value) => changeParam('role', value)}
-          aria-label={t('myTickets.role.label')}
-        />
-        <FilterSelect
-          className='w-full sm:w-40'
-          value={includeDone ? 'true' : undefined}
-          allLabel={t('myTickets.scope.open')}
-          groups={[
-            { options: [{ value: 'true', label: t('myTickets.scope.all') }] },
-          ]}
-          onChange={(value) => changeParam('includeDone', value)}
-          aria-label={t('myTickets.scope.label')}
-        />
-        {sort ? (
-          <Button
-            variant='ghost'
-            onClick={() =>
-              updateParams((params) => {
-                params.delete('sort');
-                params.delete('order');
-                params.delete('page');
-              })
-            }
-          >
-            {t('myTickets.resetSort')}
-          </Button>
-        ) : null}
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+      <ListToolbar
+        activeCount={[role, includeDone].filter(Boolean).length}
+        search={
+          <>
+            <InputGroup className='w-full sm:max-w-xs'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchRef}
+                {...inputProps}
+                placeholder={t('tickets.search.placeholder')}
+                aria-label={t('tickets.search.label')}
+              />
+            </InputGroup>
+            {/* The sort is not a filter: its reset stays beside the search while the filters are closed. */}
+            {sort ? (
+              <Button
+                variant='ghost'
+                onClick={() =>
+                  updateParams((params) => {
+                    params.delete('sort');
+                    params.delete('order');
+                    params.delete('page');
+                  })
+                }
+              >
+                {t('myTickets.resetSort')}
+              </Button>
+            ) : null}
+          </>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <FilterSelect
+              className='w-full sm:w-40'
+              value={role}
+              allLabel={t('myTickets.role.all')}
+              groups={[
+                {
+                  options: ROLES.map((value) => ({
+                    value,
+                    label: t(`myTickets.role.${value}`),
+                  })),
+                },
+              ]}
+              onChange={(value) => changeParam('role', value)}
+              aria-label={t('myTickets.role.label')}
+            />
+            <FilterSelect
+              className='w-full sm:w-40'
+              value={includeDone ? 'true' : undefined}
+              allLabel={t('myTickets.scope.open')}
+              groups={[
+                {
+                  options: [{ value: 'true', label: t('myTickets.scope.all') }],
+                },
+              ]}
+              onChange={(value) => changeParam('includeDone', value)}
+              aria-label={t('myTickets.scope.label')}
+            />
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       <Outlet context={outletContext} />
     </PageContainer>

@@ -302,6 +302,17 @@ describe('tasks list', () => {
         '/tasks/all?status=all',
       ),
     );
+    // Show all opens the filters, closed until then, and focuses the status filter that now reads All statuses.
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
+      }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: enUS.tasks.status.label }),
+      ).toHaveFocus(),
+    );
   });
 
   it('offers 清除筛选 when a search matches nothing', async () => {

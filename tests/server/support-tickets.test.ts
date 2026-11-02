@@ -19,7 +19,8 @@ import { ticketsResource } from '../../server/support/resources.js';
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
-    app: { publicOrigin: 'http://localhost' },
+    // The example service catalog: tickets need a default service.
+    app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
   },

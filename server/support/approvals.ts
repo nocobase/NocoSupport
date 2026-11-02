@@ -194,8 +194,9 @@ export async function createApproval(
   runtime: LifecycleRuntime,
   input: NewApproval,
   applicantId: string,
+  /** When it is created; now by default (the demo dataset dates its approvals). */
+  now: Date = new Date(),
 ): Promise<{ id: string; number: number }> {
-  const now = new Date();
   const id = randomUUID();
   const number = await allocateNumber(connection, APPROVAL_NUMBER_COUNTER);
   const suggested = input.approverId

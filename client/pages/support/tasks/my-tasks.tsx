@@ -6,10 +6,12 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { Outlet, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -70,6 +72,8 @@ export default function MyTasksTab(): ReactElement {
   const sort = sortingState[0] ?? TABLE_OPTIONS.defaultSorting[0];
   const sortChosen = searchParams.has('sort');
 
+  // The filters start closed; the empty state's "Show all" opens them to focus the scope filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hasFilters = text.trim() !== '' || all;
   function clearFilters(): void {
     clear((params) => params.delete('status'));
@@ -182,6 +186,8 @@ export default function MyTasksTab(): ReactElement {
                 params.set('status', 'all');
                 params.delete('page');
               });
+              // Opens the filters so focus can land on the scope filter that now reads All.
+              setFiltersOpen(true);
               requestAnimationFrame(() =>
                 document.getElementById('my-tasks-scope')?.focus(),
               );
@@ -223,61 +229,78 @@ export default function MyTasksTab(): ReactElement {
         actions={<RefreshButton loading={loading} onRefresh={reload} />}
       />
       <MyWorkTabs basePath={basePath} />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('tasks.search.placeholder')}
-            aria-label={t('tasks.search.label')}
-          />
-        </InputGroup>
-        <FilterSelect
-          id='my-tasks-scope'
-          value={all ? 'everything' : undefined}
-          allLabel={t('myTickets.tasks.scope.open')}
-          groups={[
-            {
-              options: [
-                { value: 'everything', label: t('myTickets.tasks.scope.all') },
-              ],
-            },
-          ]}
-          onChange={(value) =>
-            updateParams((params) => {
-              if (value) params.set('status', 'all');
-              else params.delete('status');
-              params.delete('page');
-            })
-          }
-          aria-label={t('myTickets.tasks.scope.label')}
-        />
-        {sortChosen ? (
-          <Button
-            variant='outline'
-            onClick={() =>
-              updateParams((params) => {
-                params.delete('sort');
-                params.delete('order');
-                params.delete('page');
-              })
-            }
-          >
-            {t('tasks.resetSort')}
-          </Button>
-        ) : null}
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+      <ListToolbar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={all ? 1 : 0}
+        search={
+          <>
+            <InputGroup className='w-full sm:max-w-xs'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchRef}
+                {...inputProps}
+                placeholder={t('tasks.search.placeholder')}
+                aria-label={t('tasks.search.label')}
+              />
+            </InputGroup>
+            {/* The sort is not a filter: its reset stays beside the search while the filters are closed. */}
+            {sortChosen ? (
+              <Button
+                variant='outline'
+                onClick={() =>
+                  updateParams((params) => {
+                    params.delete('sort');
+                    params.delete('order');
+                    params.delete('page');
+                  })
+                }
+              >
+                {t('tasks.resetSort')}
+              </Button>
+            ) : null}
+          </>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <FilterSelect
+              id='my-tasks-scope'
+              value={all ? 'everything' : undefined}
+              allLabel={t('myTickets.tasks.scope.open')}
+              groups={[
+                {
+                  options: [
+                    {
+                      value: 'everything',
+                      label: t('myTickets.tasks.scope.all'),
+                    },
+                  ],
+                },
+              ]}
+              onChange={(value) =>
+                updateParams((params) => {
+                  if (value) params.set('status', 'all');
+                  else params.delete('status');
+                  params.delete('page');
+                })
+              }
+              aria-label={t('myTickets.tasks.scope.label')}
+            />
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       <Outlet context={outletContext} />
     </PageContainer>

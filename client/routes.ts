@@ -2,6 +2,7 @@ import {
   Building2,
   ClipboardList,
   Contact,
+  DatabaseZap,
   FileClock,
   Home,
   Inbox,
@@ -568,7 +569,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // The service catalog, appended to the template's System settings group: /settings/services. It checks the
-    // `support.services` settings item, `read` to open and `update` to change, as its endpoints do.
+    // `support.services` settings item, `read` to open and `update` to change, as its endpoints do. Services are
+    // created and edited in place on the page, so it has no child routes.
     parent: 'settings',
     name: 'serviceCatalog',
     path: '/services',
@@ -579,26 +581,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     },
     navigation: { title: 'navigation.services', icon: ClipboardList },
     componentLoader: () => import('./pages/support/service-catalog/index.js'),
-    children: [
-      {
-        // A covering form page; only who may change the catalog creates in it.
-        name: 'serviceCatalogNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.services' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/service-catalog/form-page.js'),
-      },
-      {
-        // Read-only without `update`, so it inherits the page's `read`.
-        name: 'serviceCatalogEdit',
-        path: ':serviceId',
-        componentLoader: () =>
-          import('./pages/support/service-catalog/form-page.js'),
-      },
-    ],
   },
   {
     // The tag dictionary: /settings/tags. `read` opens it; the dialogs change it, so they need `update`.
@@ -878,6 +860,20 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           import('./pages/support/attachment-settings/files.js'),
       },
     ],
+  },
+  {
+    // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
+    // item `support.demoData` its endpoints check, `read` to open and `update` to import or remove.
+    parent: 'settings',
+    name: 'demoData',
+    path: '/demo-data',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.demoData' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.demoData', icon: DatabaseZap },
+    componentLoader: () => import('./pages/support/demo-data/index.js'),
   },
   {
     // The scheduled tasks (inbox design §9), such as the support reminders, on the scheduler plugin's API. The page

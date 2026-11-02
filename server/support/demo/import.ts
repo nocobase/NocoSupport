@@ -1,0 +1,819 @@
+// Writes the demo dataset's story through the support feature's own services: accounts through user management,
+// tickets, tasks and approvals created and moved through their lifecycles on a runtime whose clock the story sets,
+// timeline entries through `appendEntry`, SLA timers through the same functions the entries route uses. Every record
+// it creates is tracked (`supportDemoRecords`) in the transaction that creates it, so removal finds exactly them.
+
+import { randomUUID } from 'node:crypto';
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+
+import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
+import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { createApproval, submitApproval } from '../approvals.js';
+import { syncPortalAccount } from '../portal.js';
+import { slaOnCustomerMessage, slaOnReply } from '../sla.js';
+import { appendTaskEntry, createTask } from '../tasks.js';
+import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
+import { appendEntry, createTicket, updateTicketIf } from '../tickets.js';
+import { addDays, localDate, normalizePhone } from '../values.js';
+import type {
+  DemoContent,
+  DemoStep,
+  DemoTicket,
+  ServiceKey,
+  StaffKey,
+} from './content/index.js';
+import { DEMO_EMAIL_DOMAIN, isDemoEmail, track } from './records.js';
+
+type Row = Record<string, unknown>;
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const MINUTES_HOUR = 60;
+const MINUTES_DAY = 24 * MINUTES_HOUR;
+
+const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : '';
+
+/** A working day of the standard service's hours (09:00–18:00), in minutes. */
+const MINUTES_WORKDAY = 9 * MINUTES_HOUR;
+
+/**
+ * The service hours and SLA targets (in minutes) a service the dataset creates gets: those of the example catalog
+ * (`database/main/seeds/202610290002_support_services.ts`), so either source gives the same services.
+ */
+const SERVICE_SETTINGS: Record<ServiceKey, Record<string, unknown>> = {
+  standard: {
+    hoursMode: 'custom',
+    workDays: [1, 2, 3, 4, 5],
+    dayStart: '09:00',
+    dayEnd: '18:00',
+    timezone: 'Asia/Shanghai',
+    warnPercent: 20,
+    targets: {
+      urgent: {
+        firstResponse: MINUTES_HOUR,
+        nextResponse: 2 * MINUTES_HOUR,
+        resolution: MINUTES_WORKDAY,
+      },
+      high: {
+        firstResponse: 2 * MINUTES_HOUR,
+        nextResponse: 4 * MINUTES_HOUR,
+        resolution: 2 * MINUTES_WORKDAY,
+      },
+      normal: {
+        firstResponse: 4 * MINUTES_HOUR,
+        nextResponse: MINUTES_WORKDAY,
+        resolution: 3 * MINUTES_WORKDAY,
+      },
+      low: {
+        firstResponse: MINUTES_WORKDAY,
+        nextResponse: 2 * MINUTES_WORKDAY,
+        resolution: 5 * MINUTES_WORKDAY,
+      },
+    },
+  },
+  premium: {
+    hoursMode: 'always',
+    workDays: null,
+    dayStart: null,
+    dayEnd: null,
+    timezone: null,
+    warnPercent: 20,
+    targets: {
+      urgent: {
+        firstResponse: 30,
+        nextResponse: MINUTES_HOUR,
+        resolution: 4 * MINUTES_HOUR,
+      },
+      high: {
+        firstResponse: MINUTES_HOUR,
+        nextResponse: 2 * MINUTES_HOUR,
+        resolution: MINUTES_DAY,
+      },
+      normal: {
+        firstResponse: 2 * MINUTES_HOUR,
+        nextResponse: 4 * MINUTES_HOUR,
+        resolution: 2 * MINUTES_DAY,
+      },
+      low: {
+        firstResponse: 4 * MINUTES_HOUR,
+        nextResponse: 8 * MINUTES_HOUR,
+        resolution: 3 * MINUTES_DAY,
+      },
+    },
+  },
+};
+
+/** A demo account as the status reports it. */
+export interface DemoAccount {
+  readonly userId: string;
+  readonly username: string | null;
+  readonly email: string;
+  readonly name: string;
+  /** `supervisor` or `agent` for a colleague, `customer` for a portal contact. */
+  readonly role: 'supervisor' | 'agent' | 'customer';
+}
+
+export interface DemoImportContext {
+  readonly database: DatabaseManager;
+  /** The lifecycles on the story's clock (`createClockedLifecycleRuntime`); `setClock` moves it. */
+  readonly runtime: LifecycleRuntime;
+  readonly setClock: (at: Date) => void;
+  readonly users: UserManagementService;
+  readonly accounts: UserAdministrationService;
+  /** Takes the platform's default roles off a portal account just created, as the contacts route does. */
+  readonly withoutRoles: (
+    connection: DatabaseConnection,
+    userId: string,
+  ) => Promise<void>;
+  readonly content: DemoContent;
+  /** The demo accounts' password for this import. */
+  readonly password: string;
+  /** The import's moment: every time in the story is relative to it. */
+  readonly now: Date;
+  /** Reports how far the import has got, 0 to 100, and keeps its heartbeat. */
+  readonly progress: (percent: number) => Promise<void>;
+  readonly warn: (message: string, details: Record<string, unknown>) => void;
+}
+
+export class DemoImportError extends Error {
+  constructor(
+    readonly reason: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Imports the whole dataset; throws on the first failure, leaving what it created tracked for removal. */
+export async function importDemo(
+  context: DemoImportContext,
+): Promise<DemoAccount[]> {
+  const { database, content } = context;
+  const staff = await createStaff(context);
+  await context.progress(10);
+
+  const { tags, companies, contacts, portalUsers, customers } =
+    await database.transaction((connection) =>
+      createCustomers(connection, context, staff),
+    );
+  await context.progress(25);
+
+  const tickets = new Map<string, string>();
+  for (const [index, ticket] of content.tickets.entries()) {
+    const id = await database.transaction((connection) =>
+      createDemoTicket(connection, context, ticket, {
+        staff,
+        tags,
+        companies,
+        contacts,
+        portalUsers,
+      }),
+    );
+    tickets.set(ticket.key, id);
+    await context.progress(
+      25 + Math.round(((index + 1) / content.tickets.length) * 50),
+    );
+  }
+
+  for (const task of content.tasks)
+    await database.transaction(async (connection) => {
+      const created = hoursAgo(context, task.createdHoursAgo);
+      context.setClock(created);
+      const ownerId = staff.get(task.owner)!.userId;
+      const { id } = await createTask(
+        connection,
+        context.runtime,
+        {
+          title: task.title,
+          description: task.description,
+          ownerId,
+          dueAt:
+            task.dueHours === null
+              ? null
+              : new Date(context.now.getTime() + task.dueHours * HOUR),
+          ticketIds: task.tickets
+            .map((key) => tickets.get(key)!)
+            .filter(Boolean),
+        },
+        staff.get(task.createdBy)!.userId,
+        created,
+      );
+      await track(connection, 'tasks', [id]);
+      for (const note of task.notes)
+        await appendTaskEntry(connection, {
+          taskId: id,
+          at: after(context, created, note.at),
+          type: 'note',
+          actorType: 'person',
+          actorId: ownerId,
+          content: note.text,
+        });
+      if (task.doneAt !== undefined) {
+        context.setClock(after(context, created, task.doneAt));
+        await context.runtime.fire(TASK_LIFECYCLE, id, 'complete', {
+          actor: { id: ownerId },
+          manual: true,
+          transaction: connection,
+        });
+      }
+    });
+  await context.progress(88);
+
+  for (const approval of content.approvals)
+    await database.transaction(async (connection) => {
+      const item = await connection.query
+        .selectFrom('approvalItems')
+        .select('id')
+        .where('key', '=', approval.item)
+        .where('enabled', '=', true)
+        .executeTakeFirst();
+      const ticketId = tickets.get(approval.ticket);
+      if (!item || !ticketId) {
+        context.warn('A demo approval was left out: its item is not in use.', {
+          item: approval.item,
+        });
+        return;
+      }
+      const created = hoursAgo(context, approval.createdHoursAgo);
+      context.setClock(created);
+      const applicantId = staff.get(approval.applicant)!.userId;
+      const approverId = staff.get(approval.approver)!.userId;
+      const { id } = await createApproval(
+        connection,
+        context.runtime,
+        {
+          ticketId,
+          itemId: str(item.id),
+          amount: approval.amount,
+          description: approval.description,
+          approverId,
+        },
+        applicantId,
+        created,
+      );
+      await track(connection, 'approvals', [id]);
+      if (approval.outcome === 'draft') return;
+      context.setClock(after(context, created, approval.submitAt ?? 0));
+      await submitApproval(connection, context.runtime, id, applicantId, 1);
+      if (approval.outcome === 'pending') return;
+      context.setClock(after(context, created, approval.decideAt ?? 0));
+      const decision =
+        approval.outcome === 'approved'
+          ? 'approve'
+          : approval.outcome === 'rejected'
+            ? 'reject'
+            : 'withdraw';
+      await context.runtime.fire(APPROVAL_LIFECYCLE, id, decision, {
+        actor: { id: decision === 'withdraw' ? applicantId : approverId },
+        manual: true,
+        input: approval.comment ? { comment: approval.comment } : {},
+        transaction: connection,
+      });
+    });
+  await context.progress(98);
+
+  return [...staff.values(), ...customers];
+}
+
+function hoursAgo(context: DemoImportContext, hours: number): Date {
+  return new Date(context.now.getTime() - hours * HOUR);
+}
+
+/** `hours` after `from`, never after the import itself: the story never runs into the future. */
+function after(context: DemoImportContext, from: Date, hours: number): Date {
+  const at = from.getTime() + hours * HOUR;
+  return new Date(Math.min(at, context.now.getTime() - 60_000));
+}
+
+// Accounts.
+
+async function userByEmail(
+  connection: DatabaseConnection,
+  email: string,
+): Promise<Row | undefined> {
+  return connection.query
+    .selectFrom('user')
+    .select(['id', 'email', 'username', 'disabledAt'])
+    .where('email', '=', email)
+    .where('deletedAt', 'is', null)
+    .executeTakeFirst();
+}
+
+/**
+ * The supervisor and the agents, each with their permission set. An account an earlier import made (its username and
+ * its address at the demo domain) is enabled again with the new password; one of that username that is not a demo
+ * account stops the import, so a real colleague is never taken over.
+ */
+async function createStaff(
+  context: DemoImportContext,
+): Promise<Map<StaffKey, DemoAccount>> {
+  const accounts = new Map<StaffKey, DemoAccount>();
+  await context.database.transaction(async (connection) => {
+    const users = context.users.withConnection(connection);
+    for (const member of context.content.staff) {
+      const email = `${member.username}@${DEMO_EMAIL_DOMAIN}`;
+      const existing = await connection.query
+        .selectFrom('user')
+        .select(['id', 'email', 'disabledAt'])
+        .where('username', '=', member.username)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      let userId: string;
+      if (existing) {
+        if (str(existing.email) !== email)
+          throw new DemoImportError(
+            'DEMO_USERNAME_TAKEN',
+            `The username ${member.username} belongs to an account that is not a demo account.`,
+          );
+        userId = str(existing.id);
+        if (existing.disabledAt) await users.enable(userId);
+        await users.update(userId, {
+          name: member.name,
+          roleScopes: { app: [member.permissionSet] },
+        });
+        await users.resetPassword(userId, context.password);
+      } else {
+        if (await userByEmail(connection, email))
+          throw new DemoImportError(
+            'DEMO_EMAIL_TAKEN',
+            `The address ${email} belongs to another account.`,
+          );
+        userId = (
+          await users.create({
+            name: member.name,
+            username: member.username,
+            email,
+            password: context.password,
+            roleScopes: { app: [member.permissionSet] },
+          })
+        ).id;
+      }
+      await track(connection, 'user', [userId]);
+      accounts.set(member.key, {
+        userId,
+        username: member.username,
+        email,
+        name: member.name,
+        role:
+          member.permissionSet === 'support-supervisor'
+            ? 'supervisor'
+            : 'agent',
+      });
+    }
+  });
+  return accounts;
+}
+
+// Catalog and customers.
+
+interface Customers {
+  /** Each tag the tickets use, by key: found by name or made. */
+  tags: Map<string, string>;
+  companies: Map<string, Row>;
+  contacts: Map<string, Row>;
+  /** Each portal contact's account. */
+  portalUsers: Map<string, string>;
+  customers: DemoAccount[];
+}
+
+async function createCustomers(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  staff: Map<StaffKey, DemoAccount>,
+): Promise<Customers> {
+  const { content, now } = context;
+  const today = localDate(now);
+  const owner = (key: StaffKey) => staff.get(key)!.userId;
+  // Customers of a year and more: their records predate every ticket.
+  const since = new Date(now.getTime() - 400 * DAY);
+
+  const services = new Map<ServiceKey, string>();
+  const hasDefault = Boolean(
+    await connection.query
+      .selectFrom('services')
+      .select('id')
+      .where('isDefault', '=', true)
+      .executeTakeFirst(),
+  );
+  for (const [index, service] of content.services.entries()) {
+    const existing = await connection.query
+      .selectFrom('services')
+      .select('id')
+      .where('name', '=', service.name)
+      .executeTakeFirst();
+    if (existing) {
+      services.set(service.key, str(existing.id));
+      continue;
+    }
+    const id = randomUUID();
+    await connection.repository('services').createOne({
+      values: {
+        id,
+        name: service.name,
+        description: service.description,
+        sort: (index + 1) * 10,
+        enabled: true,
+        // The installation's first service is its default, as an administrator's first one would be.
+        isDefault: !hasDefault && index === 0,
+        ...SERVICE_SETTINGS[service.key],
+        createdAt: since,
+        updatedAt: since,
+      },
+    });
+    await track(connection, 'services', [id]);
+    services.set(service.key, id);
+  }
+
+  const tags = new Map<string, string>();
+  for (const [index, tag] of content.tags.entries()) {
+    const existing = await connection.query
+      .selectFrom('tags')
+      .select('id')
+      .where('name', '=', tag.name)
+      .executeTakeFirst();
+    if (existing) {
+      tags.set(tag.key, str(existing.id));
+      continue;
+    }
+    const id = randomUUID();
+    await connection.repository('tags').createOne({
+      values: {
+        id,
+        name: tag.name,
+        color: tag.color,
+        description: tag.description,
+        sort: (index + 1) * 10,
+        enabled: true,
+        createdAt: since,
+        updatedAt: since,
+      },
+    });
+    await track(connection, 'tags', [id]);
+    tags.set(tag.key, id);
+  }
+
+  const companies = new Map<string, Row>();
+  for (const company of content.companies) {
+    const { record } = await connection.repository('companies').createOne({
+      values: {
+        id: randomUUID(),
+        name: company.name,
+        type: company.type,
+        industry: company.industry,
+        country: 'CN',
+        state: company.state,
+        city: company.city,
+        address: company.address,
+        website: company.website,
+        employees: company.employees,
+        description: company.description,
+        ownerId: owner(company.owner),
+        status: 'active',
+        shareTickets: company.shareTickets,
+        createdById: owner(company.owner),
+        createdAt: since,
+        updatedAt: since,
+      },
+    });
+    await track(connection, 'companies', [str(record.id)]);
+    companies.set(company.key, record);
+  }
+
+  const contacts = new Map<string, Row>();
+  const portalUsers = new Map<string, string>();
+  const customers: DemoAccount[] = [];
+  const accounts = context.accounts.withConnection(connection);
+  for (const contact of content.contacts) {
+    const company = companies.get(contact.company)!;
+    const email = contact.email?.trim().toLowerCase() ?? null;
+    const { record } = await connection.repository('contacts').createOne({
+      values: {
+        id: randomUUID(),
+        name: contact.name,
+        companyId: str(company.id),
+        phone: contact.phone ? normalizePhone(contact.phone) : null,
+        email,
+        jobTitle: contact.jobTitle,
+        gender: contact.gender,
+        employed: contact.employed,
+        primary: contact.primary,
+        ownerId: str(company.ownerId),
+        portalAccess: false,
+        createdById: str(company.ownerId),
+        createdAt: since,
+        updatedAt: since,
+      },
+    });
+    await track(connection, 'contacts', [str(record.id)]);
+    contacts.set(contact.key, record);
+    if (!contact.portal || !email || !isDemoEmail(email)) continue;
+    // The portal account an earlier import made is linked again; any other account at that address stops the import.
+    const existing = await userByEmail(connection, email);
+    const linked = existing
+      ? await connection.query
+          .selectFrom('contacts')
+          .select('id')
+          .where('userId', '=', str(existing.id))
+          .executeTakeFirst()
+      : undefined;
+    if (existing && (linked || existing.username))
+      throw new DemoImportError(
+        'DEMO_EMAIL_TAKEN',
+        `The address ${email} belongs to another account.`,
+      );
+    const portal = await syncPortalAccount(
+      accounts,
+      {
+        contact: {
+          ...record,
+          portalAccess: true,
+          userId: existing ? str(existing.id) : null,
+        },
+        previous: existing ? { ...record, portalAccess: false } : null,
+        company,
+        requested: true,
+      },
+      (userId) => context.withoutRoles(connection, userId),
+    );
+    if (!portal.userId) continue;
+    await accounts.resetPassword(portal.userId, context.password);
+    await connection.query
+      .updateTable('contacts')
+      .set({ portalAccess: portal.portalAccess, userId: portal.userId })
+      .where('id', '=', str(record.id))
+      .execute();
+    await track(connection, 'user', [portal.userId]);
+    portalUsers.set(contact.key, portal.userId);
+    customers.push({
+      userId: portal.userId,
+      username: null,
+      email,
+      name: contact.name,
+      role: 'customer',
+    });
+  }
+
+  for (const term of content.terms) {
+    const company = companies.get(term.company)!;
+    const id = randomUUID();
+    await connection.repository('companyServices').createOne({
+      values: {
+        id,
+        companyId: str(company.id),
+        serviceId: services.get(term.service)!,
+        startDate: addDays(today, term.startDays),
+        endDate: addDays(today, term.endDays),
+        createdById: str(company.ownerId),
+        createdAt: since,
+        updatedAt: since,
+      },
+    });
+    await track(connection, 'companyServices', [id]);
+  }
+  return { tags, companies, contacts, portalUsers, customers };
+}
+
+// Tickets.
+
+interface TicketRefs {
+  staff: Map<StaffKey, DemoAccount>;
+  tags: Map<string, string>;
+  companies: Map<string, Row>;
+  contacts: Map<string, Row>;
+  portalUsers: Map<string, string>;
+}
+
+async function substatusId(
+  connection: DatabaseConnection,
+  status: string,
+  key: string,
+): Promise<string | null> {
+  const row = await connection.query
+    .selectFrom('ticketSubstatuses')
+    .select('id')
+    .where('status', '=', status)
+    .where('key', '=', key)
+    .where('enabled', '=', true)
+    .executeTakeFirst();
+  return row ? str(row.id) : null;
+}
+
+async function ticketRow(
+  connection: DatabaseConnection,
+  id: string,
+): Promise<Row> {
+  const row = await connection
+    .repository('tickets')
+    .findOne({ filter: { id } });
+  if (!row) throw new Error(`Demo ticket ${id} is missing.`);
+  return row;
+}
+
+async function createDemoTicket(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  ticket: DemoTicket,
+  refs: TicketRefs,
+): Promise<string> {
+  const created = hoursAgo(context, ticket.createdHoursAgo);
+  context.setClock(created);
+  const company = refs.companies.get(ticket.company)!;
+  const contact = refs.contacts.get(ticket.contact)!;
+  const portalUser =
+    ticket.source === 'portal'
+      ? refs.portalUsers.get(ticket.contact)
+      : undefined;
+  const userOf = (key: StaffKey) => refs.staff.get(key)!.userId;
+  const tags = refs.tags;
+  const { id } = await createTicket(
+    connection,
+    context.runtime,
+    {
+      title: ticket.title,
+      description: ticket.description,
+      companyId: str(company.id),
+      contactId: str(contact.id),
+      priority: ticket.priority,
+      tagIds: ticket.tags.map((key) => tags.get(key)!).filter(Boolean),
+      ownerId: ticket.owner ? userOf(ticket.owner) : null,
+      source: portalUser ? 'portal' : 'manual',
+    },
+    portalUser ?? userOf(ticket.createdBy),
+    // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
+    { now: created, autoAssign: false },
+  );
+  await track(connection, 'tickets', [id]);
+  let owner = ticket.owner;
+  for (const step of ticket.steps) {
+    const at = after(context, created, step.at);
+    context.setClock(at);
+    const by = step.by ?? owner ?? ticket.createdBy;
+    await runStep(connection, context, id, step, {
+      at,
+      actorId: userOf(by),
+      portalUser,
+      contactUser: refs.portalUsers.get(ticket.contact),
+    });
+    if (step.kind === 'assign') {
+      owner = step.to;
+      const row = await ticketRow(connection, id);
+      const to = userOf(step.to);
+      if (
+        !(await updateTicketIf(connection, id, Number(row.lifecycleVersion), {
+          ownerId: to,
+          updatedAt: at,
+        }))
+      )
+        throw new Error('A demo ticket changed while it was assigned.');
+      await appendEntry(connection, {
+        ticketId: id,
+        at,
+        type: 'activity',
+        actorType: 'person',
+        actorId: userOf(by),
+        action: 'assigned',
+        changes: [{ field: 'ownerId', from: row.ownerId ?? null, to }],
+      });
+    }
+  }
+  return id;
+}
+
+/** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */
+async function runStep(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  ticketId: string,
+  step: DemoStep,
+  who: {
+    at: Date;
+    actorId: string;
+    /** The contact's account on a portal ticket: the customer writes their own messages. */
+    portalUser: string | undefined;
+    /** The contact's portal account, if they have one. */
+    contactUser: string | undefined;
+  },
+): Promise<void> {
+  const { at, actorId } = who;
+  const runtime = context.runtime;
+  const fire = (
+    transition: string,
+    input: Record<string, string> = {},
+    actor = actorId,
+  ) =>
+    runtime.fire(TICKET_LIFECYCLE, ticketId, transition, {
+      actor: { id: actor },
+      manual: true,
+      input,
+      transaction: connection,
+    });
+  switch (step.kind) {
+    case 'assign':
+      return;
+    case 'note':
+      await appendEntry(connection, {
+        ticketId,
+        at,
+        type: 'note',
+        actorType: 'person',
+        actorId,
+        content: step.text,
+        customerVisible: false,
+      });
+      return;
+    case 'reply':
+    case 'customer': {
+      const customer = step.kind === 'customer';
+      await appendEntry(connection, {
+        ticketId,
+        at,
+        type: customer ? 'customerMessage' : 'reply',
+        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does.
+        actorType: customer && who.portalUser ? 'customer' : 'person',
+        actorId: customer && who.portalUser ? who.portalUser : actorId,
+        content: step.text,
+        customerVisible: true,
+      });
+      let row = await ticketRow(connection, ticketId);
+      if (customer && row.status === 'paused') {
+        await runtime.fire(TICKET_LIFECYCLE, ticketId, 'customerReplied', {
+          actor: { id: who.portalUser ?? actorId },
+          transaction: connection,
+        });
+        row = await ticketRow(connection, ticketId);
+      }
+      const policy = slaPolicyOfRow(row);
+      const changes = customer
+        ? slaOnCustomerMessage(policy, slaRecordOf(row), at)
+        : slaOnReply(policy, slaRecordOf(row), at);
+      if (
+        !(await updateTicketIf(
+          connection,
+          ticketId,
+          Number(row.lifecycleVersion),
+          { ...(changes ? slaValues(changes) : {}), updatedAt: at },
+        ))
+      )
+        throw new Error('A demo ticket changed while a message was written.');
+      return;
+    }
+    case 'pause': {
+      const substatus = await substatusId(connection, 'paused', step.substatus);
+      await fire(
+        'pause',
+        substatus
+          ? {
+              substatusId: substatus,
+              ...(step.substatus === 'scheduled'
+                ? {
+                    pausedUntil: new Date(
+                      context.now.getTime() + (step.untilHours ?? 24) * HOUR,
+                    ).toISOString(),
+                  }
+                : {}),
+            }
+          : {},
+      );
+      return;
+    }
+    case 'substatus': {
+      const substatus = await substatusId(
+        connection,
+        'pending',
+        step.substatus,
+      );
+      const row = await ticketRow(connection, ticketId);
+      if (substatus && substatus !== str(row.substatusId))
+        await fire('changePendingSubstatus', { substatusId: substatus });
+      return;
+    }
+    case 'complete': {
+      const substatus = step.substatus
+        ? await substatusId(connection, 'done', step.substatus)
+        : null;
+      await fire('complete', substatus ? { substatusId: substatus } : {});
+      return;
+    }
+    case 'customerResolved':
+      if (who.contactUser)
+        await runtime.fire(TICKET_LIFECYCLE, ticketId, 'customerResolved', {
+          actor: { id: who.contactUser },
+          transaction: connection,
+        });
+      else await fire('complete');
+      return;
+    case 'reopen':
+      await fire('reopen');
+      return;
+  }
+}

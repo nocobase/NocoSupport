@@ -276,6 +276,57 @@ export function approvalLifecycleServices(
   };
 }
 
+/** Registers the application's lifecycles, with their services and parameters, on a runtime. */
+export function registerLifecycles(
+  runtime: LifecycleRuntime,
+  database: DatabaseManager,
+  parameters: LifecycleParameterStore,
+): void {
+  runtime.register(ticketLifecycle, {
+    // A transition hands its transaction's connection; outside one, reads go through the default connection.
+    services: (handle) =>
+      ticketLifecycleServices(
+        (handle as DatabaseConnection | undefined) ?? database.connection(),
+      ),
+    parameterConfiguration: {
+      store: parameters,
+      scope: () => LIFECYCLE_PARAMETER_SCOPE,
+    },
+  });
+  runtime.register(approvalLifecycle, {
+    services: (handle) =>
+      approvalLifecycleServices(
+        (handle as DatabaseConnection | undefined) ?? database.connection(),
+      ),
+  });
+  runtime.register(taskLifecycle, {
+    services: (handle) =>
+      taskLifecycleServices(
+        (handle as DatabaseConnection | undefined) ?? database.connection(),
+      ),
+  });
+}
+
+/**
+ * A runtime of the same lifecycles on the same store, keeping time by `clock`: the demo dataset (server/support/demo)
+ * writes its story through it, each transition dated when the story says it happened. It has no effect jobs (no
+ * lifecycle here declares an effect); triggers and sweeps stay with the application's runtime.
+ */
+export function createClockedLifecycleRuntime(
+  database: DatabaseManager,
+  parameters: LifecycleParameterStore,
+  clock: () => Date,
+): LifecycleRuntime {
+  const runtime = new LifecycleRuntime({
+    store: createRepositoryLifecycleStore(database, {
+      collections: LIFECYCLE_COLLECTIONS,
+    }),
+    clock,
+  });
+  registerLifecycles(runtime, database, parameters);
+  return runtime;
+}
+
 /** The one lifecycle runtime of the application, its store, its parameter store and the jobs that run its sweep. */
 export default class LifecycleProvider extends ServiceProvider<Application> {
   public readonly name: string = 'app/lifecycle-provider';
@@ -366,7 +417,6 @@ export default class LifecycleProvider extends ServiceProvider<Application> {
     const logger = this.app.container
       .resolve(loggingToken)
       .getLogger('lifecycle');
-    const database = this.database();
     const runtime = new LifecycleRuntime({
       store: this.lifecycleStore(),
       dispatcher: this.effectJobs(),
@@ -375,29 +425,11 @@ export default class LifecycleProvider extends ServiceProvider<Application> {
         error: (message, details) => logger.error({ details }, message),
       },
     });
-    runtime.register(ticketLifecycle, {
-      // A transition hands its transaction's connection; outside one, reads go through the default connection.
-      services: (handle) =>
-        ticketLifecycleServices(
-          (handle as DatabaseConnection | undefined) ?? database.connection(),
-        ),
-      parameterConfiguration: {
-        store: this.app.container.resolve(lifecycleParametersToken),
-        scope: () => LIFECYCLE_PARAMETER_SCOPE,
-      },
-    });
-    runtime.register(approvalLifecycle, {
-      services: (handle) =>
-        approvalLifecycleServices(
-          (handle as DatabaseConnection | undefined) ?? database.connection(),
-        ),
-    });
-    runtime.register(taskLifecycle, {
-      services: (handle) =>
-        taskLifecycleServices(
-          (handle as DatabaseConnection | undefined) ?? database.connection(),
-        ),
-    });
+    registerLifecycles(
+      runtime,
+      this.database(),
+      this.app.container.resolve(lifecycleParametersToken),
+    );
     this.runtime = runtime;
     return runtime;
   }

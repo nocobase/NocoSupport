@@ -199,7 +199,9 @@ function NewTicketForm({
   const [errors, setErrors] = useState<Errors>({});
   // Set by a failed submit: from then on each field is checked again as it changes (guideline T3.3).
   const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<'failed' | 'sessionExpired'>();
+  const [failure, setFailure] = useState<
+    'failed' | 'sessionExpired' | 'noService'
+  >();
   const entryRef = useRef(false);
   // The ticket a check found: opened as a created one once the operation is released.
   const foundRef = useRef<PortalTicketSummary | undefined>(undefined);
@@ -314,6 +316,9 @@ function NewTicketForm({
           )
           ?.focus();
       } else if (statusOf(error) === 401) setFailure('sessionExpired');
+      // The provider has no service set up yet: nothing the customer can fix or retry, so say whom to ask.
+      else if (reasonOf(error) === 'DEFAULT_SERVICE_REQUIRED')
+        setFailure('noService');
       else setFailure('failed');
       return;
     } finally {
@@ -388,7 +393,11 @@ function NewTicketForm({
           <SessionExpiredAlert inline />
         ) : failure && !(failure === 'failed' && outcome.unknown) ? (
           <Alert variant='destructive'>
-            <AlertDescription>{t('portal.new.failed')}</AlertDescription>
+            <AlertDescription>
+              {failure === 'noService'
+                ? t('portal.new.noService')
+                : t('portal.new.failed')}
+            </AlertDescription>
           </Alert>
         ) : null}
         <Field data-invalid={errors.title ? true : undefined}>

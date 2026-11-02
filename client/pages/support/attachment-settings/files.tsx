@@ -19,6 +19,7 @@ import { useSearchParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
+import { ListToolbar } from '#components/list-toolbar';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -381,47 +382,56 @@ export default function AttachmentFilesTab(): ReactElement {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('attachmentSettings.files.search')}
-            aria-label={t('attachmentSettings.files.search')}
-          />
-        </InputGroup>
-        <FilterSelect
-          value={owner}
-          allLabel={t('attachmentSettings.files.ownerAll')}
-          groups={[
-            {
-              options: OWNER_FILTERS.map((value) => ({
-                value,
-                label: ownerLabel(value),
-              })),
-            },
-          ]}
-          onChange={(value) =>
-            updateParams((next) => {
-              if (value) next.set('owner', value);
-              else next.delete('owner');
-              next.delete('page');
-            })
-          }
-          aria-label={t('attachmentSettings.files.owner')}
-        />
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+      <ListToolbar
+        activeCount={owner ? 1 : 0}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('attachmentSettings.files.search')}
+              aria-label={t('attachmentSettings.files.search')}
+            />
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <FilterSelect
+              value={owner}
+              allLabel={t('attachmentSettings.files.ownerAll')}
+              groups={[
+                {
+                  options: OWNER_FILTERS.map((value) => ({
+                    value,
+                    label: ownerLabel(value),
+                  })),
+                },
+              ]}
+              onChange={(value) =>
+                updateParams((next) => {
+                  if (value) next.set('owner', value);
+                  else next.delete('owner');
+                  next.delete('page');
+                })
+              }
+              aria-label={t('attachmentSettings.files.owner')}
+            />
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       <DeleteDialog
         open={deletion.open}

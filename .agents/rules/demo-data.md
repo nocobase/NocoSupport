@@ -1,0 +1,34 @@
+# Demo data
+
+Settings → Demo data (`/settings/demo-data`, `client/pages/support/demo-data/index.tsx`) lets an administrator import a demo dataset into an ordinary installation and remove it again. It is a product feature, not a seed and not the demo-mode plugin (which is not registered here).
+
+## What the dataset contains
+
+The story is written per language in `server/support/demo/content/` (`types.ts` is its shape, `zh-CN.ts` the Chinese text; en-US content to be added: a new `en-US.ts` must tell the same story — the same keys, relations and timing — and be added to `DEMO_LANGUAGES` and `demoContent`). While only one language exists the page imports it without offering a choice; `language` on `POST /demoData/import` and in the status stay so a second language needs no API change.
+
+- Three colleague accounts (a supervisor with `support-supervisor`, two agents with `support-agent`), usernames `demo_*` at `@demo.example`, and two customer portal accounts at `@<company>.demo.example`. All share one password generated per import, shown on the page to holders of the settings item's `update`.
+- The services `标准支持` and `高级支持` and six tags, found by name and created only when absent (the service catalog seed is sample-only, so the dataset never assumes it ran).
+- Seven companies with seventeen contacts (one primary each, two no longer employed) and eight service terms: active, expiring, expired, and one company holding two active services.
+- 26 tickets over every status and sub-status, priority and source, with customer messages, replies, internal notes, assignment, pauses (waiting for the customer, scheduled), completion, customer resolution and a reopen; 9 tasks linked to tickets (open, overdue, done); 5 approvals (draft, pending, approved, rejected, withdrawn).
+
+Times are hours relative to the import, so SLA timers (on time, warning, breached), due dates and service terms look alive whenever it is imported.
+
+## How it is written
+
+`server/support/demo/import.ts` writes through the domain: `createTicket`, `createTask`, `createApproval`/`submitApproval` and the lifecycle transitions, `appendEntry`/`appendTaskEntry`, the SLA functions the entries route uses, `syncPortalAccount`, and user management for the accounts. The lifecycles run on a second runtime with a clock the story sets (`createClockedLifecycleRuntime` in `server/providers/lifecycles.ts`), so every transition and entry is dated when the story says it happened; `createTicket`, `createTask` and `createApproval` take that time as an optional argument. Demo tickets skip the assignment rules (`autoAssign: false`), and every owner, actor and approver is a demo account, so inbox notices reach demo accounts only.
+
+The run state is one row of `supportDemoState` (none, importing, present, removing, failed, with progress, heartbeat and reason); a run is claimed in an idempotent transaction and then runs in the background, one transaction per phase or record; a run whose heartbeat stopped reads as failed. Import is refused unless the state is none: remove first (also after a failed import).
+
+## How removal stays exact
+
+Every record the import creates is written to `supportDemoRecords` (collection and id) in the transaction that creates it. `server/support/demo/clear.ts` deletes from those ids only: tracked companies with their contacts, terms and tickets (including any added to them by hand), the tickets' entries, tags, participants, links and approvals, the attached files, tracked tasks through `deleteTask`, the lifecycle log and parameter usages of the deleted records, the inbox notices about them or for the demo accounts with their in-app items, and tracked services and tags unless a real record now uses them. Demo accounts are disabled, not deleted (account deletion is not configured, and a deleted account keeps its username); the next import enables them again and resets the password.
+
+**A new business table the dataset writes to, or one that hangs off a demo record (a foreign key to companies, contacts, tickets, tasks or approvals, or a new file owner type), must be added to `DEMO_COLLECTIONS` in `server/support/demo/records.ts` and to the removal in `clear.ts`**, and `tests/server/support-demo-data.test.ts` extended, or removal will fail on the foreign key or leave rows behind.
+
+## Permission
+
+The settings item `support.demoData` (`read` to see the page and status, `update` to import and remove), seeded to the `support-supervisor` set by `202611020006_support_demo_permissions`.
+
+## Banner
+
+`client/pages/support/demo-data/banner.tsx` shows a notice above every staff page, like NocoCRM's, to whoever holds `support.demoData` / `update` while no dataset is imported (status `none`); it links to Settings → Demo data and shows on that page too. Dismissing it stores `nocosupport:demo-banner-dismissed` in localStorage (this browser only). While an import runs it shows the progress instead, dismissed or not. `DemoDataBannerProvider` (in `client/routing/app-router.tsx`, above `AppLayout`) gives it to the layout through `AppLayoutBannerContext` (`client/layouts/app-layout-banner.ts`), so the layout needs no business services. The customer portal never shows it.

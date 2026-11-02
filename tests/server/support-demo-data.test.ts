@@ -1,0 +1,355 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import {
+  apiDocsToken,
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+} from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
+import { expect } from 'vitest';
+
+import { supportDemoToken } from '../../server/providers/demo.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import zhCN from '../../server/support/demo/content/zh-CN.js';
+
+// Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = `${Date.now()}.${randomUUID()}`,
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const password = 'Support-test-123!';
+  const created = await send(admin, 'POST', '/users', {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password });
+}
+
+test('imports the demo dataset and removes exactly it, leaving real records alone', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  expect(
+    findApiDocumentSchemaProblems(
+      await testApp.application.container.resolve(apiDocsToken).getDocument(),
+    ),
+  ).toEqual([]);
+
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, 'lead', ['support-supervisor']);
+  const agent = await person(testApp, admin, 'agent', ['support-agent']);
+  const demo = app.container.resolve(supportDemoToken);
+  const query = () =>
+    app.container.resolve(databaseManagerToken).connection().query;
+
+  // Signed out: 401. An agent holds no `support.demoData`: 403 before any validation.
+  expect((await request('/demoData')).status).toBe(401);
+  expect((await send(agent, 'GET', '/demoData')).status).toBe(403);
+  const bare = await agent.fetch('/demoData/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: '{"language":"xx"}',
+  });
+  expect(bare.status).toBe(403);
+  expect((await send(agent, 'POST', '/demoData/clear', {})).status).toBe(403);
+
+  // Real records from before the import.
+  const service = await send(lead, 'POST', '/services', {
+    name: 'Real support',
+    sort: 1,
+    enabled: true,
+    isDefault: true,
+    hoursMode: 'always',
+    workDays: null,
+    dayStart: null,
+    dayEnd: null,
+    timezone: null,
+    warnPercent: 20,
+    targets: {
+      urgent: { firstResponse: 60, nextResponse: 120, resolution: 1440 },
+      high: { firstResponse: 120, nextResponse: 240, resolution: 2880 },
+      normal: { firstResponse: 240, nextResponse: 480, resolution: 4320 },
+      low: { firstResponse: 1440, nextResponse: 2880, resolution: 7200 },
+    },
+  });
+  expect(service.status).toBe(201);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: 'Real company',
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Real contact',
+      companyId: company.id,
+    })
+  ).body.data;
+  const realTicket = await send(lead, 'POST', '/tickets', {
+    title: 'A real problem',
+    companyId: company.id,
+    contactId: contact.id,
+  });
+  expect(realTicket.status).toBe(201);
+
+  const empty = await send(lead, 'GET', '/demoData');
+  expect(empty.status).toBe(200);
+  expect(empty.body.data).toMatchObject({
+    status: 'none',
+    languages: ['zh-CN'],
+    counts: { companies: 0, tickets: 0 },
+    accounts: [],
+  });
+
+  const key = `${Date.now()}.${randomUUID()}`;
+  const started = await send(
+    lead,
+    'POST',
+    '/demoData/import',
+    { language: 'zh-CN' },
+    key,
+  );
+  expect(started.status).toBe(202);
+  expect(['importing', 'present']).toContain(started.body.data.status);
+  // The same request again starts nothing; another one is refused while it runs or once it is there.
+  expect(
+    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }, key))
+      .status,
+  ).toBe(202);
+  const second = await send(lead, 'POST', '/demoData/import', {
+    language: 'zh-CN',
+  });
+  expect([400, 409]).toContain(second.status);
+  await demo.idle();
+
+  const present = (await send(lead, 'GET', '/demoData')).body.data;
+  expect(present.error).toBeNull();
+  expect(present.status).toBe('present');
+  expect(present.language).toBe('zh-CN');
+  expect(present.counts).toEqual({
+    services: zhCN.services.length,
+    tags: zhCN.tags.length,
+    companies: zhCN.companies.length,
+    contacts: zhCN.contacts.length,
+    companyServices: zhCN.terms.length,
+    tickets: zhCN.tickets.length,
+    tasks: zhCN.tasks.length,
+    approvals: zhCN.approvals.length,
+    accounts: 5,
+  });
+  expect(present.password).toEqual(expect.any(String));
+  expect(present.accounts.map((a: Body) => a.role).sort()).toEqual([
+    'agent',
+    'agent',
+    'customer',
+    'customer',
+    'supervisor',
+  ]);
+  const again = await send(lead, 'POST', '/demoData/import', {
+    language: 'zh-CN',
+  });
+  expect(again.status).toBe(400);
+  expect(again.body.error.reason).toBe('DEMO_PRESENT');
+
+  // The story went through the lifecycles: every status is there, and the approvals were decided.
+  const tickets = await query()
+    .selectFrom('tickets')
+    .select(['id', 'status', 'createdAt'])
+    .where('id', '!=', realTicket.body.data.id)
+    .execute();
+  expect(new Set(tickets.map((t) => t.status))).toEqual(
+    new Set(['pending', 'paused', 'done']),
+  );
+  const approvals = await query()
+    .selectFrom('approvals')
+    .select('status')
+    .execute();
+  expect(new Set(approvals.map((a) => a.status))).toEqual(
+    new Set(['draft', 'pending', 'approved', 'rejected', 'withdrawn']),
+  );
+  const tasks = await query().selectFrom('tasks').select('status').execute();
+  expect(new Set(tasks.map((t) => t.status))).toEqual(
+    new Set(['todo', 'done']),
+  );
+  const transitions = await query()
+    .selectFrom('lifecycleTransitions')
+    .select('id')
+    .where('lifecycle', '=', 'tickets')
+    .where(
+      'recordId',
+      'in',
+      tickets.map((t) => String(t.id)),
+    )
+    .execute();
+  expect(transitions.length).toBeGreaterThan(tickets.length);
+  // Dated by the story: the oldest ticket is days old.
+  expect(
+    Math.min(...tickets.map((t) => new Date(String(t.createdAt)).getTime())),
+  ).toBeLessThan(Date.now() - 5 * 86_400_000);
+
+  // A demo colleague signs in with the shown password and sees the dataset's tickets.
+  const demoLead = await signIn(testApp, {
+    username: 'demo_supervisor',
+    password: present.password,
+  });
+  const listed = await send(demoLead, 'GET', '/tickets?pageSize=100');
+  expect(listed.status).toBe(200);
+  expect(listed.body.meta.total).toBeGreaterThanOrEqual(zhCN.tickets.length);
+  // Dated relative to the import, the SLA timers are alive: some on time, some close, some late.
+  const slaStates = new Set(listed.body.data.map((t: Body) => t.sla.status));
+  for (const state of ['ok', 'warning', 'breached'])
+    expect(slaStates).toContain(state);
+
+  // A real ticket now uses a demo tag: the tag stays when the dataset goes.
+  const demoTag = await query()
+    .selectFrom('tags')
+    .select(['id'])
+    .where('name', '=', zhCN.tags[0].name)
+    .executeTakeFirstOrThrow();
+  await query()
+    .insertInto('ticketTags')
+    .values({
+      id: randomUUID(),
+      ticketId: realTicket.body.data.id,
+      tagId: String(demoTag.id),
+      createdAt: new Date(),
+    })
+    .execute();
+
+  const clearing = await send(lead, 'POST', '/demoData/clear', {});
+  expect(clearing.status).toBe(202);
+  await demo.idle();
+  const cleared = (await send(lead, 'GET', '/demoData')).body.data;
+  expect(cleared.error).toBeNull();
+  expect(cleared.status).toBe('none');
+  expect(cleared.counts.companies).toBe(0);
+
+  expect(
+    (await query().selectFrom('companies').select('id').execute()).map(
+      (r) => r.id,
+    ),
+  ).toEqual([company.id]);
+  expect(
+    (await query().selectFrom('contacts').select('id').execute()).map(
+      (r) => r.id,
+    ),
+  ).toEqual([contact.id]);
+  expect(
+    (await query().selectFrom('tickets').select('id').execute()).map(
+      (r) => r.id,
+    ),
+  ).toEqual([realTicket.body.data.id]);
+  expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
+    [],
+  );
+  expect(
+    (await query().selectFrom('services').select('name').execute()).map(
+      (r) => r.name,
+    ),
+  ).toEqual(['Real support']);
+  expect(
+    (await query().selectFrom('tags').select('id').execute()).map((r) => r.id),
+  ).toEqual([demoTag.id]);
+  expect(
+    await query()
+      .selectFrom('lifecycleTransitions')
+      .select('id')
+      .where(
+        'recordId',
+        'in',
+        tickets.map((t) => String(t.id)),
+      )
+      .execute(),
+  ).toEqual([]);
+  const demoUsers = await query()
+    .selectFrom('user')
+    .select(['id', 'disabledAt'])
+    .where('email', 'like', '%demo.example')
+    .execute();
+  expect(demoUsers).toHaveLength(5);
+  expect(demoUsers.every((u) => u.disabledAt)).toBe(true);
+  expect(
+    await query()
+      .selectFrom('supportNotices')
+      .select('id')
+      .where(
+        'userId',
+        'in',
+        demoUsers.map((u) => String(u.id)),
+      )
+      .execute(),
+  ).toEqual([]);
+  // The people who ran it are untouched.
+  const active = await query()
+    .selectFrom('user')
+    .select('id')
+    .where('id', 'in', [lead.user.id, agent.user.id, admin.user.id])
+    .where('disabledAt', 'is', null)
+    .execute();
+  expect(active).toHaveLength(3);
+
+  // Importing again enables the same accounts.
+  expect(
+    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
+      .status,
+  ).toBe(202);
+  await demo.idle();
+  const reimported = (await send(lead, 'GET', '/demoData')).body.data;
+  expect(reimported.error).toBeNull();
+  expect(reimported.status).toBe('present');
+  expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
+    demoUsers.map((u) => String(u.id)).sort(),
+  );
+  expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.idle();
+  expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');
+});

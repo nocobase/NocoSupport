@@ -23,6 +23,11 @@ export interface WorkflowExecutionListProps {
   loaded: boolean;
   loading: boolean;
   filters: ReactNode;
+  /**
+   * Application change: when given, it replaces the filters row and its Refresh, so the page can render the
+   * application's `ListToolbar` (filters behind a toggle placed just before Refresh). `filters` is then ignored.
+   */
+  toolbar?: ReactNode;
   status?: ReactNode;
   empty: ReactNode;
   labels: {
@@ -54,6 +59,7 @@ export function WorkflowExecutionList({
   loaded,
   loading,
   filters,
+  toolbar,
   status,
   empty,
   labels,
@@ -69,12 +75,15 @@ export function WorkflowExecutionList({
   const activityMeta: ExecutionDateMeta = { labels, order, onSort };
   return (
     <section className='flex flex-col gap-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-wrap items-center gap-2'>{filters}</div>
-        <Button variant='outline' disabled={loading} onClick={onRefresh}>
-          {labels.refresh}
-        </Button>
-      </div>
+      {/* Application change: a page-supplied toolbar replaces the filters row. */}
+      {toolbar ?? (
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex flex-wrap items-center gap-2'>{filters}</div>
+          <Button variant='outline' disabled={loading} onClick={onRefresh}>
+            {labels.refresh}
+          </Button>
+        </div>
+      )}
       {status}
       <div className='bg-card'>
         <DataTable

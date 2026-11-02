@@ -1,0 +1,409 @@
+// The demo dataset's state and its runs. An import or a removal is claimed in a short idempotent transaction (one
+// row, `supportDemoState`, moved on only from the state it was read in), then runs in the background, phase by
+// phase, each phase in its own transactions, moving the row's progress and heartbeat on as it goes. The page asks
+// for the status until the run is over. A run whose heartbeat stopped (the process ended) reads as failed, and a
+// failed dataset is removed like a present one.
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
+import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server';
+import { executeIdempotentMutation } from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleParameterStore } from '@nocobase/lifecycle';
+
+import { createClockedLifecycleRuntime } from '../../providers/lifecycles.js';
+import { generatePassword } from '../portal.js';
+import { clearDemo } from './clear.js';
+import {
+  DEMO_LANGUAGES,
+  demoContent,
+  type DemoLanguage,
+} from './content/index.js';
+import { importDemo, type DemoAccount } from './import.js';
+import {
+  chunks,
+  DEMO_COLLECTIONS,
+  trackedIds,
+  type DemoCollection,
+} from './records.js';
+
+const STATE_ID = 'demo';
+/** A run that has not moved its heartbeat for this long is taken as interrupted. */
+const STALE_MS = 10 * 60_000;
+
+export type DemoState =
+  'none' | 'importing' | 'present' | 'removing' | 'failed';
+
+/** What the status counts: the business records still there, and the demo accounts. */
+export type DemoCountKey = Exclude<DemoCollection, 'user'> | 'accounts';
+
+export interface DemoStatus {
+  readonly status: DemoState;
+  /** The languages the dataset can be imported in. */
+  readonly languages: readonly DemoLanguage[];
+  readonly language: DemoLanguage | null;
+  /** For `failed`: what failed, `import` or `clear`. */
+  readonly action: 'import' | 'clear' | null;
+  readonly progress: number;
+  readonly error: string | null;
+  readonly startedAt: string | null;
+  readonly importedAt: string | null;
+  readonly counts: Readonly<Record<DemoCountKey, number>>;
+  readonly accounts: readonly DemoAccount[];
+  /** The demo accounts' password; only for whoever may import and remove the dataset. */
+  readonly password: string | null;
+}
+
+export class DemoRefused extends Error {
+  constructor(
+    readonly reason: 'DEMO_PRESENT' | 'DEMO_BUSY' | 'DEMO_ABSENT',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface SupportDemoDependencies {
+  readonly database: DatabaseManager;
+  readonly appName: string;
+  readonly parameters: () => LifecycleParameterStore;
+  readonly users: () => UserManagementService;
+  readonly accounts: () => UserAdministrationService;
+  readonly withoutRoles: (
+    connection: DatabaseConnection,
+    userId: string,
+  ) => Promise<void>;
+  readonly inApp: () => InAppStore | undefined;
+  readonly warn: (message: string, details: Record<string, unknown>) => void;
+}
+
+type Row = Record<string, unknown>;
+
+const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : '';
+const iso = (value: unknown): string | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(str(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+function parseAccounts(value: unknown): DemoAccount[] {
+  let current = value;
+  while (typeof current === 'string') {
+    try {
+      current = JSON.parse(current) as unknown;
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(current) ? (current as DemoAccount[]) : [];
+}
+
+const isLanguage = (value: unknown): value is DemoLanguage =>
+  (DEMO_LANGUAGES as readonly unknown[]).includes(value);
+
+const TABLES: Record<Exclude<DemoCollection, 'user'>, string> = {
+  services: 'services',
+  tags: 'tags',
+  companies: 'companies',
+  contacts: 'contacts',
+  companyServices: 'companyServices',
+  tickets: 'tickets',
+  tasks: 'tasks',
+  approvals: 'approvals',
+};
+
+export class SupportDemo {
+  /** The run this process is doing, if any: its heartbeat is live even between writes. */
+  private running: Promise<void> | undefined;
+
+  constructor(private readonly deps: SupportDemoDependencies) {}
+
+  /** Resolves once this process's run, if any, is over. For tests and shutdown. */
+  async idle(): Promise<void> {
+    await this.running?.catch(() => undefined);
+  }
+
+  private connection(): DatabaseConnection {
+    return this.deps.database.connection();
+  }
+
+  private async row(connection = this.connection()): Promise<Row | undefined> {
+    return connection.query
+      .selectFrom('supportDemoState')
+      .selectAll()
+      .where('id', '=', STATE_ID)
+      .executeTakeFirst();
+  }
+
+  /** The state as stored, with an abandoned run read as failed. */
+  private stateOf(row: Row | undefined): {
+    status: DemoState;
+    action: 'import' | 'clear' | null;
+    error: string | null;
+  } {
+    const status = (row ? str(row.status) : 'none') as DemoState;
+    const action = row?.action ? (str(row.action) as 'import' | 'clear') : null;
+    const error = row?.error ? str(row.error) : null;
+    if ((status === 'importing' || status === 'removing') && !this.running) {
+      const beat = iso(row?.heartbeatAt);
+      if (!beat || Date.now() - new Date(beat).getTime() > STALE_MS)
+        return {
+          status: 'failed',
+          action: status === 'importing' ? 'import' : 'clear',
+          error: 'The run was interrupted.',
+        };
+    }
+    return { status, action, error };
+  }
+
+  async status(withPassword: boolean): Promise<DemoStatus> {
+    const connection = this.connection();
+    const row = await this.row(connection);
+    const state = this.stateOf(row);
+    const tracked = await trackedIds(connection);
+    const counts = {} as Record<DemoCountKey, number>;
+    for (const collection of DEMO_COLLECTIONS) {
+      if (collection === 'user') continue;
+      let count = 0;
+      for (const part of chunks(tracked[collection]))
+        count += (
+          await connection.query
+            .selectFrom(TABLES[collection])
+            .select('id')
+            .where('id', 'in', part)
+            .execute()
+        ).length;
+      counts[collection] = count;
+    }
+    const accounts =
+      state.status === 'none' ? [] : parseAccounts(row?.accounts);
+    counts.accounts = accounts.length;
+    return {
+      status: state.status,
+      languages: DEMO_LANGUAGES,
+      language: isLanguage(row?.language) ? row.language : null,
+      action: state.status === 'failed' ? state.action : null,
+      progress: Number(row?.progress ?? 0),
+      error: state.status === 'failed' ? state.error : null,
+      startedAt: iso(row?.startedAt),
+      importedAt: state.status === 'present' ? iso(row?.importedAt) : null,
+      counts,
+      accounts,
+      password:
+        withPassword && state.status === 'present' && row?.password
+          ? str(row.password)
+          : null,
+    };
+  }
+
+  /** Claims the state for a run, moving it from what it is now to `to`; refuses when it may not start. */
+  private async claim(
+    key: string,
+    actorId: string,
+    operation: 'import' | 'clear',
+    input: { language?: DemoLanguage },
+  ): Promise<{ started: boolean }> {
+    const result = await executeIdempotentMutation({
+      connection: this.connection(),
+      key,
+      principal: `${this.deps.appName}:${actorId}`,
+      operation: `demoData/${operation}`,
+      input,
+      authorize: () => undefined,
+      authorizeReplay: async () => undefined,
+      execute: async (transaction) => {
+        const row = await this.row(transaction);
+        const { status } = this.stateOf(row);
+        if (status === 'importing' || status === 'removing')
+          throw new DemoRefused(
+            'DEMO_BUSY',
+            'The demo data is being imported or removed.',
+          );
+        if (operation === 'import' && status !== 'none')
+          throw new DemoRefused(
+            'DEMO_PRESENT',
+            'The demo data is already there: remove it before importing it again.',
+          );
+        if (operation === 'clear' && status === 'none')
+          throw new DemoRefused(
+            'DEMO_ABSENT',
+            'There is no demo data to remove.',
+          );
+        const now = new Date();
+        const values = {
+          status: operation === 'import' ? 'importing' : 'removing',
+          action: operation,
+          progress: 0,
+          error: null,
+          actorId,
+          heartbeatAt: now,
+          updatedAt: now,
+          ...(operation === 'import'
+            ? {
+                language: input.language ?? null,
+                accounts: null,
+                password: null,
+                startedAt: now,
+                importedAt: null,
+              }
+            : {}),
+        };
+        if (!row)
+          await transaction.query
+            .insertInto('supportDemoState')
+            .values({ id: STATE_ID, ...values })
+            .execute();
+        else {
+          const updated = await transaction.query
+            .updateTable('supportDemoState')
+            .set(values)
+            .where('id', '=', STATE_ID)
+            .where('status', '=', str(row.status))
+            .execute();
+          if (!Number(updated.updatedCount ?? 0))
+            throw new DemoRefused(
+              'DEMO_BUSY',
+              'The demo data changed state just now.',
+            );
+        }
+        return { started: true };
+      },
+    });
+    return { started: !result.replayed };
+  }
+
+  private async save(values: Record<string, unknown>): Promise<void> {
+    await this.connection()
+      .query.updateTable('supportDemoState')
+      .set({ ...values, updatedAt: new Date() })
+      .where('id', '=', STATE_ID)
+      .execute();
+  }
+
+  private progress = async (percent: number): Promise<void> => {
+    const now = new Date();
+    await this.save({
+      progress: Math.max(0, Math.min(100, Math.round(percent))),
+      heartbeatAt: now,
+    });
+  };
+
+  /** Starts an import in the background; a replayed request starts nothing. */
+  async startImport(input: {
+    key: string;
+    actorId: string;
+    language: DemoLanguage;
+  }): Promise<void> {
+    const { started } = await this.claim(input.key, input.actorId, 'import', {
+      language: input.language,
+    });
+    if (!started || this.running) return;
+    this.running = this.runImport(input.language).finally(() => {
+      this.running = undefined;
+    });
+  }
+
+  /** Starts a removal in the background; a replayed request starts nothing. */
+  async startClear(input: { key: string; actorId: string }): Promise<void> {
+    const { started } = await this.claim(input.key, input.actorId, 'clear', {});
+    if (!started || this.running) return;
+    this.running = this.runClear(input.actorId).finally(() => {
+      this.running = undefined;
+    });
+  }
+
+  private failure(error: unknown): string {
+    return (error instanceof Error ? error.message : String(error)).slice(
+      0,
+      2000,
+    );
+  }
+
+  private async runImport(language: DemoLanguage): Promise<void> {
+    const password = generatePassword();
+    let clock = new Date();
+    try {
+      const now = new Date();
+      const runtime = createClockedLifecycleRuntime(
+        this.deps.database,
+        this.deps.parameters(),
+        () => clock,
+      );
+      // Saved before the accounts are made, so a removal after a failure still knows them.
+      await this.save({ password });
+      const accounts = await importDemo({
+        database: this.deps.database,
+        runtime,
+        setClock: (at) => {
+          clock = at;
+        },
+        users: this.deps.users(),
+        accounts: this.deps.accounts(),
+        withoutRoles: this.deps.withoutRoles,
+        content: demoContent[language],
+        password,
+        now,
+        progress: this.progress,
+        warn: this.deps.warn,
+      });
+      await this.save({
+        status: 'present',
+        progress: 100,
+        accounts: JSON.stringify(accounts),
+        importedAt: new Date(),
+        heartbeatAt: new Date(),
+      });
+    } catch (error) {
+      this.deps.warn('Importing the demo data failed.', {
+        error: this.failure(error),
+      });
+      await this.save({
+        status: 'failed',
+        action: 'import',
+        error: this.failure(error),
+        heartbeatAt: new Date(),
+      }).catch(() => undefined);
+    }
+  }
+
+  private async runClear(actorId: string): Promise<void> {
+    try {
+      await clearDemo({
+        database: this.deps.database,
+        users: this.deps.users(),
+        accounts: this.deps.accounts(),
+        inApp: this.deps.inApp(),
+        actorId,
+        progress: this.progress,
+        warn: this.deps.warn,
+      });
+      await this.save({
+        status: 'none',
+        action: null,
+        progress: 0,
+        error: null,
+        language: null,
+        accounts: null,
+        password: null,
+        startedAt: null,
+        importedAt: null,
+        heartbeatAt: null,
+      });
+    } catch (error) {
+      this.deps.warn('Removing the demo data failed.', {
+        error: this.failure(error),
+      });
+      await this.save({
+        status: 'failed',
+        action: 'clear',
+        error: this.failure(error),
+        heartbeatAt: new Date(),
+      }).catch(() => undefined);
+    }
+  }
+}

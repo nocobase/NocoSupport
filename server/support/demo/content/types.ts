@@ -1,0 +1,159 @@
+// The shape of the demo dataset's content, one file per language (`zh-CN.ts`; `en-US.ts` is to be added and must
+// tell the same story: the same keys, relations and timing, translated). Times are hours relative to the import, so
+// SLA timers, due dates and service terms look alive whenever it is imported.
+
+import type { Priority, TagColor } from '../../values.js';
+
+export const DEMO_LANGUAGES = ['zh-CN'] as const;
+export type DemoLanguage = (typeof DEMO_LANGUAGES)[number];
+
+/** The demo's colleagues: one supervisor and two agents, each a demo account. */
+export type StaffKey = 'supervisor' | 'agentA' | 'agentB';
+
+export interface DemoStaff {
+  readonly key: StaffKey;
+  /** The same in every language: the accounts are found again by it on a later import. */
+  readonly username: string;
+  readonly name: string;
+  readonly permissionSet: 'support-supervisor' | 'support-agent';
+}
+
+export type ServiceKey = 'standard' | 'premium';
+
+export interface DemoService {
+  readonly key: ServiceKey;
+  /** Found by name: a catalog entry of that name, real or not, is used as it is. */
+  readonly name: string;
+  readonly description: string;
+}
+
+export interface DemoTag {
+  readonly key: string;
+  /** Found by name, as the services are. */
+  readonly name: string;
+  readonly color: TagColor;
+  readonly description: string;
+}
+
+export interface DemoCompany {
+  readonly key: string;
+  readonly name: string;
+  readonly type: 'direct' | 'partner' | 'distributor' | 'other';
+  readonly industry: string;
+  readonly state: string;
+  readonly city: string;
+  readonly address: string;
+  readonly website: string | null;
+  readonly employees: string;
+  readonly description: string;
+  readonly owner: StaffKey;
+  readonly shareTickets: boolean;
+}
+
+export interface DemoContact {
+  readonly key: string;
+  readonly company: string;
+  readonly name: string;
+  readonly jobTitle: string;
+  readonly phone: string | null;
+  /** At a `.example` domain; a portal contact's is the demo account's sign-in. */
+  readonly email: string | null;
+  readonly gender: 'unknown' | 'male' | 'female';
+  readonly employed: boolean;
+  readonly primary: boolean;
+  /** Signs in to the customer portal with a demo account. */
+  readonly portal: boolean;
+}
+
+export interface DemoTerm {
+  readonly company: string;
+  readonly service: ServiceKey;
+  /** Days from the import's day; negative is in the past. */
+  readonly startDays: number;
+  readonly endDays: number;
+}
+
+/** What happens on a ticket, `at` hours after it was created, `by` a colleague (the owner when left out). */
+export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
+  | { readonly kind: 'customer'; readonly text: string }
+  | { readonly kind: 'reply'; readonly text: string }
+  | { readonly kind: 'note'; readonly text: string }
+  | { readonly kind: 'assign'; readonly to: StaffKey }
+  | {
+      readonly kind: 'pause';
+      readonly substatus: 'waitingCustomer' | 'scheduled';
+      /** For `scheduled`: hours from the import when it wakes. */
+      readonly untilHours?: number;
+    }
+  | {
+      readonly kind: 'substatus';
+      readonly substatus: 'inProgress' | 'waitingInternal';
+    }
+  | { readonly kind: 'complete'; readonly substatus?: 'resolved' | 'closed' }
+  | { readonly kind: 'customerResolved' }
+  | { readonly kind: 'reopen' }
+);
+
+export interface DemoTicket {
+  readonly key: string;
+  readonly company: string;
+  readonly contact: string;
+  readonly title: string;
+  readonly description: string;
+  readonly priority: Priority;
+  /** `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. */
+  readonly source: 'manual' | 'portal';
+  readonly tags: readonly string[];
+  /** The owner it is created with; a portal ticket starts without one. */
+  readonly owner: StaffKey | null;
+  /** Who entered a manual ticket. */
+  readonly createdBy: StaffKey;
+  readonly createdHoursAgo: number;
+  readonly steps: readonly DemoStep[];
+}
+
+export interface DemoTask {
+  readonly key: string;
+  readonly title: string;
+  readonly description: string;
+  readonly owner: StaffKey;
+  readonly createdBy: StaffKey;
+  readonly tickets: readonly string[];
+  readonly createdHoursAgo: number;
+  /** Hours from the import; negative is overdue. */
+  readonly dueHours: number | null;
+  readonly notes: readonly { readonly at: number; readonly text: string }[];
+  /** Completed this many hours after it was created. */
+  readonly doneAt?: number;
+}
+
+export interface DemoApproval {
+  readonly key: string;
+  readonly ticket: string;
+  /** A built-in approval item's key; an approval whose item is missing or disabled is left out. */
+  readonly item:
+    'refund' | 'discount' | 'extendService' | 'outOfScope' | 'other';
+  readonly amount: number | null;
+  readonly description: string;
+  readonly applicant: StaffKey;
+  readonly approver: StaffKey;
+  readonly createdHoursAgo: number;
+  readonly outcome: 'draft' | 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  /** Hours after creation it was submitted, and decided or withdrawn. */
+  readonly submitAt?: number;
+  readonly decideAt?: number;
+  readonly comment?: string;
+}
+
+export interface DemoContent {
+  readonly language: DemoLanguage;
+  readonly staff: readonly DemoStaff[];
+  readonly services: readonly DemoService[];
+  readonly tags: readonly DemoTag[];
+  readonly companies: readonly DemoCompany[];
+  readonly contacts: readonly DemoContact[];
+  readonly terms: readonly DemoTerm[];
+  readonly tickets: readonly DemoTicket[];
+  readonly tasks: readonly DemoTask[];
+  readonly approvals: readonly DemoApproval[];
+}

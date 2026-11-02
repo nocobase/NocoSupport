@@ -360,7 +360,13 @@ describe('tickets list', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.tickets.create.action }),
     ).toHaveLength(1);
-    // The owner filter would contradict the view, so it is not offered.
+    // The owner filter would contradict the view, so the opened filters do not offer it.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    expect(
+      screen.getByRole('combobox', { name: enUS.tickets.filters.status }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('combobox', { name: enUS.tickets.filters.owner }),
     ).not.toBeInTheDocument();
@@ -405,6 +411,60 @@ describe('new ticket', () => {
     expect(api).not.toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST', path: 'tickets' }),
     );
+  });
+
+  async function submitToEmptyCatalog(grants?: Grants) {
+    createTicket = () => apiError(400, 'DEFAULT_SERVICE_REQUIRED');
+    await render('/tickets/all/new', grants);
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.create.title,
+    });
+    await userEvent.click(
+      within(dialog).getByRole('combobox', {
+        name: enUS.tickets.fields.company,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Acme Robotics/u }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('combobox', {
+        name: enUS.tickets.fields.contact,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Li Lei/u }),
+    );
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: /Title/u }),
+      'Export fails',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    return dialog;
+  }
+
+  it('says the catalog has no service, and whom to ask, instead of "try again later"', async () => {
+    const dialog = await submitToEmptyCatalog();
+    expect(
+      await within(dialog).findByText(enUS.tickets.form.noServiceAskAdmin),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(enUS.tickets.form.failed),
+    ).not.toBeInTheDocument();
+  });
+
+  it('points who may change the catalog at it', async () => {
+    const dialog = await submitToEmptyCatalog({
+      ...handler,
+      'settings:support.services': ['read', 'update'],
+    });
+    expect(
+      await within(dialog).findByRole('link', {
+        name: enUS.tickets.form.noServiceOpenCatalog,
+      }),
+    ).toHaveAttribute('href', '/settings/services');
   });
 });
 
@@ -708,6 +768,12 @@ describe('ticket dialogs and filters', () => {
     listAnswer = () => page([]);
     await render('/tickets/all?ownerId=agent-1');
 
+    // The filters start closed; the toggle counts the owner filter.
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
+      }),
+    );
     await waitFor(() =>
       expect(
         screen.getByRole('combobox', { name: enUS.tickets.filters.owner }),

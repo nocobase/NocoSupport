@@ -372,6 +372,27 @@ describe('new portal ticket, refused fields', () => {
     ).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText(/Title/u)).toHaveValue('Export');
   });
+
+  it('tells the customer whom to contact when the provider has no service set up', async () => {
+    createAnswer = () => apiError(400, 'DEFAULT_SERVICE_REQUIRED');
+    await render('/portal/tickets/mine/new');
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It fails.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.portal.new.noService),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(enUS.portal.new.failed),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe('portal ticket page', () => {

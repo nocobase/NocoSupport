@@ -13,6 +13,7 @@ import {
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -287,65 +288,74 @@ export default function ContactsPage(): ReactElement {
             : null
         }
       />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('contacts.search.placeholder')}
-            aria-label={t('contacts.search.label')}
-          />
-        </InputGroup>
-        {/* /companyOptions needs create permission; without it there is no company filter (design §3). */}
-        {canCreate ? (
-          <div className='w-full sm:w-48'>
-            <RemotePicker
-              path='companyOptions'
-              value={selectedCompany}
-              onChange={(company) => {
-                setPickedCompany(company);
-                changeParam('companyId', company?.id ?? null);
-              }}
-              placeholder={t('contacts.filters.allCompanies')}
-              aria-label={t('contacts.filters.company')}
+      <ListToolbar
+        activeCount={[companyId, employed].filter(Boolean).length}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('contacts.search.placeholder')}
+              aria-label={t('contacts.search.label')}
             />
-          </div>
-        ) : null}
-        <Select
-          items={employedItems}
-          value={employed ?? 'all'}
-          onValueChange={(value: string | null) =>
-            changeParam('employed', value)
-          }
-        >
-          <SelectTrigger
-            className='w-full sm:w-32'
-            aria-label={t('contacts.filters.employed')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className={SELECT_CONTENT}>
-            <SelectGroup>
-              {employedItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            {/* /companyOptions needs create permission; without it there is no company filter (design §3). */}
+            {canCreate ? (
+              <div className='w-full sm:w-48'>
+                <RemotePicker
+                  path='companyOptions'
+                  value={selectedCompany}
+                  onChange={(company) => {
+                    setPickedCompany(company);
+                    changeParam('companyId', company?.id ?? null);
+                  }}
+                  placeholder={t('contacts.filters.allCompanies')}
+                  aria-label={t('contacts.filters.company')}
+                />
+              </div>
+            ) : null}
+            <Select
+              items={employedItems}
+              value={employed ?? 'all'}
+              onValueChange={(value: string | null) =>
+                changeParam('employed', value)
+              }
+            >
+              <SelectTrigger
+                className='w-full sm:w-32'
+                aria-label={t('contacts.filters.employed')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className={SELECT_CONTENT}>
+                <SelectGroup>
+                  {employedItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
 
       <DeleteDialog

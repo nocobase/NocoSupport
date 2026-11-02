@@ -1,31 +1,17 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
+import { useTranslation } from '@nocobase/i18n/client';
+import { LayersIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import {
-  LayersIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-} from 'lucide-react';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import { DataTable } from '#components/data-table';
-import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import {
   Empty,
   EmptyContent,
@@ -42,28 +28,22 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
-import { useTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 
-import { ServiceEnabledBadge } from '../badges.js';
+import { useSettingsLeave } from '../../settings/hooks.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
-import { TruncatedLink, TruncatedText } from '../truncated.js';
-import type { ListOutletContext, Service } from '../types.js';
-import { useServiceFormat } from './use-service-format.js';
+import type { Service } from '../types.js';
+import { ServiceCard } from './service-card.js';
 
-const PAGE_SIZES = [10, 20, 50] as const;
-// The catalog answers whole, in its own order (sort, then name), so the browser sorts and pages it; only the company
-// count sorts (design §3).
-const SORTABLE = ['companyCount'] as const;
-
-/** Route `/settings/services`: the service catalog, opened with the settings item's `read`; changes need `update`. */
+/**
+ * Route `/settings/services`: the service catalog, opened with the settings item's `read`; changes need `update`.
+ * The catalog answers whole, in its own order (sort, then name), and holds a handful of services, so each one is a
+ * card that opens in place to its whole form: read and edited here, and a new one is a card at the top.
+ */
 export default function ServiceCatalogPage(): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
-  const location = useLocation();
-  const format = useServiceFormat();
   const searchRef = useRef<HTMLInputElement>(null);
   // Keep in sync with the item the server registers and its write endpoints check.
   const update = useCan({
@@ -88,17 +68,9 @@ export default function ServiceCatalogPage(): ReactElement {
     { active, keepPreviousData: true },
   );
   const rows = request.data?.data;
-  const tableState = useTableUrlState({
-    active,
-    revision: request.revision,
-    defaultPageSize: 20,
-    pageSizeOptions: PAGE_SIZES,
-    sortColumns: SORTABLE,
-    rowCount: !request.loading && !request.error ? rows?.length : undefined,
-  });
   const { reload } = request;
   const loading = request.loading && active;
-  const error = tableState.error ?? request.error;
+  const error = request.error;
   const rowsFiltered = request.path.includes('?');
 
   const focusSearchAfterReloadRef = useRef(false);
@@ -107,175 +79,35 @@ export default function ServiceCatalogPage(): ReactElement {
     focusSearchAfterReloadRef.current = false;
     searchRef.current?.focus();
   }, [loading]);
-  const outletContext = useMemo<ListOutletContext>(
-    () => ({
-      reload,
-      afterDelete: () => {
-        focusSearchAfterReloadRef.current = true;
-        reload();
-      },
-    }),
-    [reload],
+  // Unsaved edits in any card ask before leaving the page (T3.9): the sidebar, the trail, browser history, reload.
+  const [dirtyCards, setDirtyCards] = useState<ReadonlySet<string>>(
+    () => new Set(),
   );
+  const markDirty = useCallback((id: string, dirty: boolean) => {
+    setDirtyCards((current) => {
+      if (current.has(id) === dirty) return current;
+      const next = new Set(current);
+      if (dirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const leaveGuard = useSettingsLeave(dirtyCards.size > 0, false, undefined, {
+    title: t('services.discard.title'),
+    description: t('services.discard.description'),
+    confirmLabel: t('services.discard.confirm'),
+    cancelLabel: t('services.discard.cancel'),
+  });
+  // The new service's card, open at the top until it is saved or cancelled.
+  const [creating, setCreating] = useState(false);
 
   const [deletion, setDeletion] = useState<{
     readonly open: boolean;
     readonly target: DeleteTarget | null;
   }>({ open: false, target: null });
 
-  const countFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
-  const columns = useMemo<ColumnDef<Service>[]>(() => {
-    const list: ColumnDef<Service>[] = [
-      {
-        accessorKey: 'name',
-        enableHiding: false,
-        enableSorting: false,
-        header: t('services.columns.name'),
-        cell: ({ row }) => (
-          <span className='flex min-w-0 items-center gap-2'>
-            <TruncatedLink
-              className='max-w-56'
-              value={row.original.name}
-              to={{
-                pathname: encodeURIComponent(row.original.id),
-                search: location.search,
-              }}
-            />
-            {row.original.isDefault ? (
-              <StatusBadge tone='info' size='sm'>
-                {t('services.default')}
-              </StatusBadge>
-            ) : null}
-          </span>
-        ),
-      },
-      {
-        id: 'hours',
-        enableSorting: false,
-        header: t('services.columns.hours'),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-64'
-            value={format.hours(row.original)}
-          />
-        ),
-      },
-      {
-        id: 'normalFirstResponse',
-        enableSorting: false,
-        header: t('services.columns.normalFirstResponse'),
-        cell: ({ row }) => (
-          <span className='whitespace-nowrap'>
-            {format.duration(row.original.targets.normal.firstResponse)}
-          </span>
-        ),
-      },
-      {
-        id: 'normalResolution',
-        enableSorting: false,
-        header: t('services.columns.normalResolution'),
-        cell: ({ row }) => (
-          <span className='whitespace-nowrap'>
-            {format.duration(row.original.targets.normal.resolution)}
-          </span>
-        ),
-      },
-      {
-        accessorKey: 'companyCount',
-        enableHiding: false,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('services.columns.companyCount')}
-            className='justify-end text-right'
-          />
-        ),
-        cell: ({ row }) => (
-          <div className='text-right tabular-nums'>
-            {countFormat.format(row.original.companyCount)}
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'enabled',
-        enableSorting: false,
-        header: t('services.columns.status'),
-        cell: ({ row }) => (
-          <ServiceEnabledBadge enabled={row.original.enabled} />
-        ),
-      },
-    ];
-    if (canUpdate)
-      list.push({
-        id: 'actions',
-        enableHiding: false,
-        enableSorting: false,
-        header: () => (
-          <span className='sr-only'>{t('support.actions.label')}</span>
-        ),
-        cell: ({ row }) => (
-          <div className='flex justify-end'>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('support.actions.more', {
-                      name: row.original.name,
-                    })}
-                  />
-                }
-              >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    render={
-                      <Link
-                        to={{
-                          pathname: encodeURIComponent(row.original.id),
-                          search: location.search,
-                        }}
-                      />
-                    }
-                  >
-                    <PencilIcon />
-                    {t('support.actions.edit')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    variant='destructive'
-                    onClick={() =>
-                      setDeletion({
-                        open: true,
-                        target: {
-                          name: row.original.name,
-                          path: `services/${encodeURIComponent(row.original.id)}`,
-                        },
-                      })
-                    }
-                  >
-                    <Trash2Icon />
-                    {t('support.actions.delete')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
-      });
-    return list;
-  }, [canUpdate, countFormat, format, location.search, t]);
-
   const createButton = (
-    <Button
-      render={<Link to={{ pathname: 'new', search: location.search }} />}
-      nativeButton={false}
-    >
+    <Button disabled={creating} onClick={() => setCreating(true)}>
       <PlusIcon data-icon='inline-start' />
       {t('services.new')}
     </Button>
@@ -294,7 +126,7 @@ export default function ServiceCatalogPage(): ReactElement {
     );
   } else if (rows === undefined) {
     content = <TableSkeleton />;
-  } else if (rows.length === 0 && !rowsFiltered) {
+  } else if (rows.length === 0 && !rowsFiltered && !creating) {
     content = (
       <Empty className='min-h-48 border border-dashed'>
         <EmptyHeader>
@@ -313,22 +145,43 @@ export default function ServiceCatalogPage(): ReactElement {
     );
   } else {
     content = (
-      <DataTable
-        {...tableState}
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        showSelectedCount={false}
-        loading={loading}
-        emptyMessage={
-          <div className='flex flex-col items-center gap-2'>
+      <div className='flex flex-col gap-2'>
+        {creating ? (
+          <ServiceCard
+            canUpdate={canUpdate}
+            defaultOpen
+            onDirtyChange={markDirty}
+            onChanged={reload}
+            onCancelNew={() => setCreating(false)}
+          />
+        ) : null}
+        {rows.length === 0 && !creating ? (
+          <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
             <span>{t('services.empty.noResults')}</span>
             <Button variant='link' size='sm' onClick={clearFilters}>
               {t('support.filters.clear')}
             </Button>
           </div>
-        }
-      />
+        ) : null}
+        {rows.map((service) => (
+          <ServiceCard
+            key={service.id}
+            service={service}
+            canUpdate={canUpdate}
+            onDirtyChange={markDirty}
+            onChanged={reload}
+            onDelete={() =>
+              setDeletion({
+                open: true,
+                target: {
+                  name: service.name,
+                  path: `services/${encodeURIComponent(service.id)}`,
+                },
+              })
+            }
+          />
+        ))}
+      </div>
     );
   }
 
@@ -392,14 +245,14 @@ export default function ServiceCatalogPage(): ReactElement {
         }}
         onDeleted={() => {
           setDeletion((current) => ({ ...current, open: false }));
+          focusSearchAfterReloadRef.current = true;
           reload();
         }}
         onUncertain={reload}
         deletedFocusRef={searchRef}
       />
 
-      {/* The service's form page covers the list here. */}
-      <Outlet context={outletContext} />
+      {leaveGuard.dialog}
     </PageContainer>
   );
 }

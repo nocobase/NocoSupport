@@ -152,6 +152,8 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
+      // Settings → Demo data: import and remove the demo dataset.
+      { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },

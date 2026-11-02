@@ -1,0 +1,352 @@
+// Removes the demo dataset: exactly the records an import tracked and what hangs off them, never anything else.
+//
+// - Companies and contacts go with what belongs to them: their contacts, service terms and tickets (a ticket someone
+//   added to a demo company by hand belongs to it too), the tickets' timeline, tags, participants, task links and
+//   approvals, and the files attached to any of these.
+// - A tracked task is deleted through `deleteTask`, so a real ticket it was linked to keeps a note that it went.
+// - A tracked service or tag stays when something outside the dataset uses it (a real company's term, a real ticket).
+// - The lifecycle log and parameter usages of the deleted tickets, tasks and approvals, and the inbox notices about
+//   them or for the demo accounts (with their in-app items), are deleted.
+// - Demo accounts are disabled, not deleted: user management keeps a deleted account's username and address, and this
+//   application does not configure account deletion. The next import enables them again.
+// It works from ids, so records edited or deleted by hand since the import are no obstacle, and it can run again
+// after a failure.
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
+import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { parameterIdentity } from '@nocobase/lifecycle';
+
+import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
+import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
+import { deleteFiles, FILES_COLLECTION } from '../files.js';
+import { deleteTask, unlinkTask } from '../tasks.js';
+import { chunks, isDemoEmail, trackedIds } from './records.js';
+
+type Row = Record<string, unknown>;
+
+const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : '';
+
+export interface DemoClearContext {
+  readonly database: DatabaseManager;
+  readonly users: UserManagementService;
+  readonly accounts: UserAdministrationService;
+  readonly inApp: InAppStore | undefined;
+  /** Who removes it: the person taking the dataset away, named on the timelines of real records it touches. */
+  readonly actorId: string;
+  readonly progress: (percent: number) => Promise<void>;
+  readonly warn: (message: string, details: Record<string, unknown>) => void;
+}
+
+/** The ids of `column` of the rows of `table` whose `where` column is in `values`. */
+async function idsWhere(
+  connection: DatabaseConnection,
+  table: string,
+  where: string,
+  values: readonly string[],
+  column = 'id',
+): Promise<string[]> {
+  const found: string[] = [];
+  for (const part of chunks(values))
+    for (const row of await connection.query
+      .selectFrom(table)
+      .select(column)
+      .where(where, 'in', part)
+      .execute())
+      found.push(str(row[column]));
+  return [...new Set(found)];
+}
+
+async function deleteWhere(
+  connection: DatabaseConnection,
+  table: string,
+  column: string,
+  values: readonly string[],
+): Promise<void> {
+  for (const part of chunks(values))
+    await connection.query
+      .deleteFrom(table)
+      .where(column, 'in', part)
+      .execute();
+}
+
+const union = (...lists: readonly (readonly string[])[]): string[] => [
+  ...new Set(lists.flat()),
+];
+
+export async function clearDemo(context: DemoClearContext): Promise<void> {
+  const { database } = context;
+  const tracked = await trackedIds(database.connection());
+  const root = database.connection();
+
+  const companies = tracked.companies;
+  const contacts = union(
+    tracked.contacts,
+    await idsWhere(root, 'contacts', 'companyId', companies),
+  );
+  const tickets = union(
+    tracked.tickets,
+    await idsWhere(root, 'tickets', 'companyId', companies),
+    await idsWhere(root, 'tickets', 'contactId', contacts),
+  );
+  const approvals = union(
+    tracked.approvals,
+    await idsWhere(root, 'approvals', 'ticketId', tickets),
+  );
+  const tasks = tracked.tasks;
+  // Read before the tasks go: deleting a task deletes its entries, whose files are found by them.
+  const taskEntries = await idsWhere(root, 'taskEntries', 'taskId', tasks);
+
+  // Tasks first, through the domain: a real ticket linked to one keeps a note on its timeline.
+  await database.transaction(async (connection) => {
+    for (const part of chunks(tasks)) {
+      const rows = await connection.query
+        .selectFrom('tasks')
+        .selectAll()
+        .where('id', 'in', part)
+        .execute();
+      for (const task of rows)
+        await deleteTask(connection, task, context.actorId);
+    }
+    // A real task linked to a demo ticket loses only the link, said on its own timeline.
+    for (const part of chunks(tickets)) {
+      const links = await connection.query
+        .selectFrom('ticketTaskLinks')
+        .select(['ticketId', 'taskId'])
+        .where('ticketId', 'in', part)
+        .execute();
+      for (const link of links) {
+        const [ticket, task] = await Promise.all([
+          connection.query
+            .selectFrom('tickets')
+            .select(['id', 'number', 'title'])
+            .where('id', '=', str(link.ticketId))
+            .executeTakeFirst(),
+          connection.query
+            .selectFrom('tasks')
+            .selectAll()
+            .where('id', '=', str(link.taskId))
+            .executeTakeFirst(),
+        ]);
+        if (ticket && task)
+          await unlinkTask(connection, ticket, task, context.actorId);
+      }
+    }
+  });
+  await context.progress(20);
+
+  // Their files: on the tickets and their entries, the approvals, the companies, the tasks and their entries.
+  await database.transaction(async (connection) => {
+    const owners: [string, string[]][] = [
+      ['ticket', tickets],
+      [
+        'ticketEntry',
+        await idsWhere(connection, 'ticketEntries', 'ticketId', tickets),
+      ],
+      ['approval', approvals],
+      ['company', companies],
+      ['task', tasks],
+      ['taskEntry', taskEntries],
+    ];
+    for (const [ownerType, ids] of owners)
+      for (const part of chunks(ids)) {
+        const rows = await connection.query
+          .selectFrom(FILES_COLLECTION)
+          .selectAll()
+          .where('ownerType', '=', ownerType)
+          .where('ownerId', 'in', part)
+          .execute();
+        await deleteFiles(connection, rows, context.warn);
+      }
+  });
+  await context.progress(35);
+
+  // Inbox notices about the records or for the demo accounts, and the in-app items they became.
+  const subjects = union(tickets, tasks, approvals, companies);
+  const notices: Row[] = [];
+  for (const part of chunks(subjects))
+    notices.push(
+      ...(await root.query
+        .selectFrom('supportNotices')
+        .select(['id', 'notificationId'])
+        .where('subjectId', 'in', part)
+        .execute()),
+    );
+  for (const part of chunks(tracked.user))
+    notices.push(
+      ...(await root.query
+        .selectFrom('supportNotices')
+        .select(['id', 'notificationId'])
+        .where('userId', 'in', part)
+        .execute()),
+    );
+  const notifications = union(
+    notices.map((notice) => str(notice.notificationId)).filter(Boolean),
+  );
+  const items: Row[] = [];
+  for (const part of chunks(notifications))
+    items.push(
+      ...(await root.query
+        .selectFrom('notificationInAppItems')
+        .select(['id', 'userId'])
+        .where('notificationId', 'in', part)
+        .execute()),
+    );
+  for (const part of chunks(tracked.user))
+    items.push(
+      ...(await root.query
+        .selectFrom('notificationInAppItems')
+        .select(['id', 'userId'])
+        .where('userId', 'in', part)
+        .execute()),
+    );
+  const seen = new Set<string>();
+  for (const item of items) {
+    const id = str(item.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    // Through the plugin's store, as a person deleting it from their inbox would; directly without the plugin.
+    if (context.inApp)
+      await context.inApp.update({
+        id,
+        userId: str(item.userId),
+        action: 'delete',
+      });
+    else
+      await root.query
+        .deleteFrom('notificationInAppItems')
+        .where('id', '=', id)
+        .execute();
+  }
+  await deleteWhere(
+    root,
+    'supportNotices',
+    'id',
+    union(notices.map((notice) => str(notice.id))),
+  );
+  await context.progress(50);
+
+  // The business records, children first.
+  const portalAccounts = await idsWhere(
+    root,
+    'contacts',
+    'id',
+    contacts,
+    'userId',
+  );
+  await database.transaction(async (connection) => {
+    await deleteWhere(connection, 'approvals', 'id', approvals);
+    for (const table of [
+      'ticketEntries',
+      'ticketTags',
+      'ticketParticipants',
+      'ticketTaskLinks',
+    ])
+      await deleteWhere(connection, table, 'ticketId', tickets);
+    await deleteWhere(connection, 'tickets', 'id', tickets);
+    await deleteWhere(connection, 'companyServices', 'companyId', companies);
+    await deleteWhere(
+      connection,
+      'companyServices',
+      'id',
+      tracked.companyServices,
+    );
+    await deleteWhere(connection, 'contacts', 'id', contacts);
+    await deleteWhere(connection, 'companies', 'id', companies);
+
+    // Catalog entries the dataset added, unless something real uses them now.
+    for (const id of tracked.services) {
+      const used =
+        (await connection.query
+          .selectFrom('companyServices')
+          .select('id')
+          .where('serviceId', '=', id)
+          .executeTakeFirst()) ??
+        (await connection.query
+          .selectFrom('tickets')
+          .select('id')
+          .where('serviceId', '=', id)
+          .executeTakeFirst());
+      if (!used)
+        await connection.query
+          .deleteFrom('services')
+          .where('id', '=', id)
+          .execute();
+    }
+    for (const id of tracked.tags) {
+      const used = await connection.query
+        .selectFrom('ticketTags')
+        .select('id')
+        .where('tagId', '=', id)
+        .executeTakeFirst();
+      if (!used)
+        await connection.query
+          .deleteFrom('tags')
+          .where('id', '=', id)
+          .execute();
+    }
+
+    // The lifecycle's log of what is gone.
+    for (const [lifecycle, ids] of [
+      [TICKET_LIFECYCLE, tickets],
+      [TASK_LIFECYCLE, tasks],
+      [APPROVAL_LIFECYCLE, approvals],
+    ] as const) {
+      for (const part of chunks(ids)) {
+        for (const table of ['lifecycleEffectRuns', 'lifecycleTransitions'])
+          await connection.query
+            .deleteFrom(table)
+            .where('lifecycle', '=', lifecycle)
+            .where('recordId', 'in', part)
+            .execute();
+        const keys = part.map((id) =>
+          parameterIdentity(LIFECYCLE_PARAMETER_SCOPE, lifecycle, id),
+        );
+        await connection.query
+          .deleteFrom('lifecycleParameterUsages')
+          .where('recordKey', 'in', keys)
+          .execute();
+        await connection.query
+          .deleteFrom('lifecycleParameterSnapshots')
+          .where('id', 'in', keys)
+          .execute();
+      }
+    }
+  });
+  await context.progress(80);
+
+  // The demo accounts, and the portal accounts of contacts deleted with a demo company, are disabled: a customer
+  // account without its contact would be a colleague account without roles.
+  const disable = union(tracked.user, portalAccounts.filter(Boolean));
+  for (const part of chunks(disable)) {
+    const rows = await root.query
+      .selectFrom('user')
+      .select(['id', 'email', 'disabledAt'])
+      .where('id', 'in', part)
+      .execute();
+    for (const row of rows) {
+      const id = str(row.id);
+      if (row.disabledAt || id === context.actorId) continue;
+      const demo = isDemoEmail(str(row.email)) && tracked.user.includes(id);
+      try {
+        if (demo) await context.users.disable(id);
+        else await context.accounts.disable(id);
+      } catch (error) {
+        context.warn('A demo account could not be disabled.', {
+          userId: id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+  await root.query.deleteFrom('supportDemoRecords').allowAllRows().execute();
+  await context.progress(100);
+}

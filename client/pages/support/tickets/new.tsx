@@ -5,7 +5,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useLocation, useNavigate, useOutletContext } from 'react-router';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { z } from 'zod';
 
 import { FeedbackForm } from '#components/feedback-form';
@@ -166,6 +166,11 @@ function NewTicketForm({
     resource: { type: 'composite', id: 'support.tickets' },
     action: 'assign',
   });
+  // Who may change the service catalog is pointed at it when a ticket is refused for an empty catalog.
+  const manageServices = useCan({
+    resource: { type: 'settings', id: 'support.services' },
+    action: 'update',
+  });
   const ticketOptions = useTicketOptions();
   const outcome = usePendingOutcome<NewTicketInput>(
     `${session?.user.id}:support:${FORM_ID}`,
@@ -295,6 +300,9 @@ function NewTicketForm({
             max: pending.policy?.maxFiles ?? pending.items.length,
           }),
         });
+      } else if (reason === 'DEFAULT_SERVICE_REQUIRED') {
+        // The catalog is empty: retrying cannot help, so the message says what to set up (and where, below).
+        form.setError('root', { type: 'noService' });
       } else if (reason === 'COMPANY_INACTIVE') {
         form.setError('company', {
           message: t('tickets.form.companyInactive'),
@@ -432,6 +440,20 @@ function NewTicketForm({
       errorContent={
         rootError?.type === 'sessionExpired' ? (
           <SessionExpiredAlert inline />
+        ) : rootError?.type === 'noService' ? (
+          manageServices.can ? (
+            <>
+              {t('tickets.form.noService')}{' '}
+              <Link
+                to='/settings/services'
+                className='font-medium underline underline-offset-4'
+              >
+                {t('tickets.form.noServiceOpenCatalog')}
+              </Link>
+            </>
+          ) : (
+            t('tickets.form.noServiceAskAdmin')
+          )
         ) : (
           rootError?.message
         )

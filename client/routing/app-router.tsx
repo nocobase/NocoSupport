@@ -10,6 +10,7 @@ import { EMPTY_ARRAY } from '#lib/constants';
 
 import { AppLayout } from '../layouts/app-layout.js';
 import { InboxNavigationBadges } from '../pages/inbox/badge.js';
+import { DemoDataBannerProvider } from '../pages/support/demo-data/banner.js';
 import { PortalLayout } from '../layouts/portal-layout.js';
 import {
   PortalIdentityProvider,
@@ -67,8 +68,11 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
           <Route element={<StaffOnly />}>
             {/* Application change (`.agents/rules/shell.md`): the Inbox entry's count, given to the layout's sidebar. */}
             <Route element={<InboxNavigationBadges />}>
-              <Route element={<AppLayout routes={routeGroups.required} />}>
-                {renderRouteTree(routeGroups.required)}
+              {/* Application change (`.agents/rules/demo-data.md`): the demo-data banner above every staff page. */}
+              <Route element={<DemoDataBannerProvider />}>
+                <Route element={<AppLayout routes={routeGroups.required} />}>
+                  {renderRouteTree(routeGroups.required)}
+                </Route>
               </Route>
             </Route>
           </Route>

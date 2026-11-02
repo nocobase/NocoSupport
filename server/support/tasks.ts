@@ -341,8 +341,9 @@ export async function createTask(
   runtime: LifecycleRuntime,
   input: NewTask,
   actorId: string,
+  /** When it is created; now by default (the demo dataset dates its tasks). */
+  now: Date = new Date(),
 ): Promise<{ id: string }> {
-  const now = new Date();
   const id = randomUUID();
   const { record } = await runtime.create(
     TASK_LIFECYCLE,

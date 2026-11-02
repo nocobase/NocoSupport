@@ -1,0 +1,63 @@
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server';
+import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import type { Application } from '@nocobase/app-server/application';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import {
+  createServiceToken,
+  ServiceProvider,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import { SupportDemo } from '../support/demo/service.js';
+import { lifecycleParametersToken } from './lifecycles.js';
+
+/** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
+export const supportDemoToken: ServiceToken<SupportDemo> =
+  createServiceToken<SupportDemo>('app/support-demo');
+
+/** Gives the demo dataset what it imports and removes through: user management, permissions and the inbox's store. */
+export default class DemoProvider extends ServiceProvider<Application> {
+  readonly name = 'app/support-demo';
+  private demo: SupportDemo | undefined;
+
+  override register(): void {
+    this.app.container.singleton(supportDemoToken, () => {
+      const container = this.app.container;
+      this.demo ??= new SupportDemo({
+        database: container.resolve(databaseManagerToken),
+        appName: this.app.appName,
+        parameters: () => container.resolve(lifecycleParametersToken),
+        users: () => container.resolve(userManagementServiceToken),
+        accounts: () => container.resolve(userAdministrationServiceToken),
+        // A portal account holds no role, as the contacts route makes it.
+        withoutRoles: async (connection, userId) => {
+          await container
+            .resolve(authorizationToken)
+            .permissionSets.withTransaction(connection)
+            .replaceSubjectAssignments({
+              subject: { type: 'user', id: userId },
+              managedPermissionSets: ['member'],
+              permissionSets: [],
+            });
+        },
+        inApp: () =>
+          container.has(inAppNotificationStoreToken)
+            ? container.resolve(inAppNotificationStoreToken)
+            : undefined,
+        warn: (message, details) =>
+          container
+            .resolve(loggingToken)
+            .getLogger('demo')
+            .warn(details, message),
+      });
+      return this.demo;
+    });
+  }
+
+  override async shutdown(): Promise<void> {
+    await this.demo?.idle();
+  }
+}

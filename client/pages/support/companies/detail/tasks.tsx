@@ -12,6 +12,7 @@ import {
 import { Outlet, useOutlet, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -50,6 +51,8 @@ export default function CompanyTasksTab(): ReactElement {
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>();
+  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
@@ -150,6 +153,8 @@ export default function CompanyTasksTab(): ReactElement {
             variant='outline'
             onClick={() => {
               setStatus('all');
+              // Opens the filters so focus can land on the status filter that now reads All statuses.
+              setFiltersOpen(true);
               requestAnimationFrame(() =>
                 document.getElementById('company-tasks-status')?.focus(),
               );
@@ -186,40 +191,49 @@ export default function CompanyTasksTab(): ReactElement {
 
   return (
     <>
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={t('tasks.search.placeholder')}
-            aria-label={t('tasks.search.label')}
-          />
-        </InputGroup>
-        <StatusFilter
-          id='company-tasks-status'
-          value={status}
-          onChange={(value) => {
-            setStatus(value ?? undefined);
-            setPagination((current) => ({ ...current, pageIndex: 0 }));
-          }}
-        />
-        {text.trim() || status ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
-        <div className='ml-auto flex items-center gap-2'>
-          {loading && rows !== undefined ? (
+      {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
+      <ListToolbar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={status ? 1 : 0}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={t('tasks.search.placeholder')}
+              aria-label={t('tasks.search.label')}
+            />
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
             <Spinner className='text-muted-foreground' />
-          ) : null}
-          <RefreshButton loading={loading} onRefresh={reloadAll} />
-        </div>
-      </div>
+          ) : null
+        }
+        trailing={<RefreshButton loading={loading} onRefresh={reloadAll} />}
+        filters={
+          <>
+            <StatusFilter
+              id='company-tasks-status'
+              value={status}
+              onChange={(value) => {
+                setStatus(value ?? undefined);
+                setPagination((current) => ({ ...current, pageIndex: 0 }));
+              }}
+            />
+            {text.trim() || status ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       {/* A task's page opens over this tab (I9). */}
       <Outlet context={outletContext} />

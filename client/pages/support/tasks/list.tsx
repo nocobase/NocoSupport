@@ -21,6 +21,7 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -140,6 +141,8 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   }
 
   const [pickedOwner, setPickedOwner] = useState<Named | null>(null);
+  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hasFilters =
     text.trim() !== '' || Boolean(status || overdue || ownerId);
   function clearFilters(): void {
@@ -316,6 +319,8 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
             variant='outline'
             onClick={() => {
               changeParams({ status: 'all' });
+              // Opens the filters so focus can land on the status filter that now reads All statuses.
+              setFiltersOpen(true);
               requestAnimationFrame(() =>
                 document.getElementById('tasks-filter-status')?.focus(),
               );
@@ -383,68 +388,86 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
           ))}
         </nav>
       ) : null}
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('tasks.search.placeholder')}
-            aria-label={t('tasks.search.label')}
-          />
-        </InputGroup>
-        <StatusFilter
-          value={status}
-          onChange={(value) => changeParams({ status: value })}
-        />
-        <FilterSelect
-          value={overdue ? 'overdue' : undefined}
-          allLabel={t('tasks.due.any')}
-          groups={[
-            { options: [{ value: 'overdue', label: t('tasks.due.overdue') }] },
-          ]}
-          onChange={(value) => changeParams({ due: value })}
-          aria-label={t('tasks.due.label')}
-        />
-        {view === 'all' ? (
-          <div className='w-full sm:w-40'>
-            <RemotePicker
-              path='supportAssignees'
-              value={selectedOwner}
-              onChange={(owner) => {
-                setPickedOwner(owner);
-                changeParams({ ownerId: owner?.id ?? null });
-              }}
-              placeholder={t('tasks.owner.all')}
-              aria-label={t('tasks.owner.label')}
+      <ListToolbar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={[status, overdue, ownerId].filter(Boolean).length}
+        search={
+          <>
+            <InputGroup className='w-full sm:max-w-xs'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchRef}
+                {...inputProps}
+                placeholder={t('tasks.search.placeholder')}
+                aria-label={t('tasks.search.label')}
+              />
+            </InputGroup>
+            {/* The sort is not a filter: its reset stays beside the search while the filters are closed. */}
+            {view === 'mine' && sortChosen ? (
+              <Button
+                variant='outline'
+                onClick={() =>
+                  updateParams((params) => {
+                    params.delete('sort');
+                    params.delete('order');
+                    params.delete('page');
+                  })
+                }
+              >
+                {t('tasks.resetSort')}
+              </Button>
+            ) : null}
+          </>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <StatusFilter
+              value={status}
+              onChange={(value) => changeParams({ status: value })}
             />
-          </div>
-        ) : null}
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {view === 'mine' && sortChosen ? (
-          <Button
-            variant='outline'
-            onClick={() =>
-              updateParams((params) => {
-                params.delete('sort');
-                params.delete('order');
-                params.delete('page');
-              })
-            }
-          >
-            {t('tasks.resetSort')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+            <FilterSelect
+              value={overdue ? 'overdue' : undefined}
+              allLabel={t('tasks.due.any')}
+              groups={[
+                {
+                  options: [
+                    { value: 'overdue', label: t('tasks.due.overdue') },
+                  ],
+                },
+              ]}
+              onChange={(value) => changeParams({ due: value })}
+              aria-label={t('tasks.due.label')}
+            />
+            {view === 'all' ? (
+              <div className='w-full sm:w-40'>
+                <RemotePicker
+                  path='supportAssignees'
+                  value={selectedOwner}
+                  onChange={(owner) => {
+                    setPickedOwner(owner);
+                    changeParams({ ownerId: owner?.id ?? null });
+                  }}
+                  placeholder={t('tasks.owner.all')}
+                  aria-label={t('tasks.owner.label')}
+                />
+              </div>
+            ) : null}
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       {/* The create dialog and the task page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

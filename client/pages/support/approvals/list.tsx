@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   Link,
@@ -20,6 +21,7 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { ListToolbar } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -162,10 +164,12 @@ function ApprovalList({
     });
   }
 
-  const hasFilters =
-    text.trim() !== '' ||
-    Boolean(itemId) ||
-    (queue ? status !== undefined : Boolean(status && status !== 'all'));
+  const statusFiltered = queue
+    ? status !== undefined
+    : Boolean(status && status !== 'all');
+  const hasFilters = text.trim() !== '' || Boolean(itemId) || statusFiltered;
+  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
@@ -317,6 +321,8 @@ function ApprovalList({
             variant='outline'
             onClick={() => {
               changeParams({ status: 'all' });
+              // Opens the filters so focus can land on the status filter that now reads All statuses.
+              setFiltersOpen(true);
               requestAnimationFrame(() =>
                 document.getElementById('approvals-filter-status')?.focus(),
               );
@@ -425,84 +431,97 @@ function ApprovalList({
           ))}
         </nav>
       ) : null}
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('approvals.search.placeholder')}
-            aria-label={t('approvals.search.label')}
-          />
-        </InputGroup>
-        <FilterSelect
-          id='approvals-filter-status'
-          // Assigned to me: Pending is the default ("all" of the control), All statuses travels as `any`, and drafts never reach it.
-          value={queue ? (status === 'all' ? 'any' : status) : status}
-          allLabel={
-            queue ? t('approvals.status.pending') : t('approvals.status.all')
-          }
-          groups={[
-            {
-              options: queue
-                ? [
-                    {
-                      value: 'approved',
-                      label: t('approvals.status.approved'),
-                    },
-                    {
-                      value: 'rejected',
-                      label: t('approvals.status.rejected'),
-                    },
-                    {
-                      value: 'withdrawn',
-                      label: t('approvals.status.withdrawn'),
-                    },
-                    { value: 'any', label: t('approvals.status.all') },
-                  ]
-                : APPROVAL_STATES.map((state) => ({
-                    value: state,
-                    label: t(`approvals.status.${state}`),
-                  })),
-            },
-          ]}
-          onChange={(value) =>
-            changeParams({ status: value === 'any' ? 'all' : value })
-          }
-          aria-label={t('approvals.status.label')}
-        />
-        {itemsDenied ? null : items.error ? (
-          <span className='inline-flex items-center gap-2 text-sm text-destructive'>
-            {t('approvals.form.itemsFailed')}
-            <Button
-              variant='link'
-              size='sm'
-              className='h-auto p-0'
-              onClick={items.reload}
-            >
-              {t('status.retry')}
-            </Button>
-          </span>
-        ) : (
-          <FilterSelect
-            value={itemId}
-            allLabel={t('approvals.itemFilter.all')}
-            groups={[{ options: itemOptions }]}
-            onChange={(value) => changeParams({ itemId: value })}
-            aria-label={t('approvals.itemFilter.label')}
-          />
-        )}
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
+      <ListToolbar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={[itemId, statusFiltered].filter(Boolean).length}
+        search={
+          <InputGroup className='w-full sm:max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              {...inputProps}
+              placeholder={t('approvals.search.placeholder')}
+              aria-label={t('approvals.search.label')}
+            />
+          </InputGroup>
+        }
+        actions={
+          loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null
+        }
+        filters={
+          <>
+            <FilterSelect
+              id='approvals-filter-status'
+              // Assigned to me: Pending is the default ("all" of the control), All statuses travels as `any`, and drafts never reach it.
+              value={queue ? (status === 'all' ? 'any' : status) : status}
+              allLabel={
+                queue
+                  ? t('approvals.status.pending')
+                  : t('approvals.status.all')
+              }
+              groups={[
+                {
+                  options: queue
+                    ? [
+                        {
+                          value: 'approved',
+                          label: t('approvals.status.approved'),
+                        },
+                        {
+                          value: 'rejected',
+                          label: t('approvals.status.rejected'),
+                        },
+                        {
+                          value: 'withdrawn',
+                          label: t('approvals.status.withdrawn'),
+                        },
+                        { value: 'any', label: t('approvals.status.all') },
+                      ]
+                    : APPROVAL_STATES.map((state) => ({
+                        value: state,
+                        label: t(`approvals.status.${state}`),
+                      })),
+                },
+              ]}
+              onChange={(value) =>
+                changeParams({ status: value === 'any' ? 'all' : value })
+              }
+              aria-label={t('approvals.status.label')}
+            />
+            {itemsDenied ? null : items.error ? (
+              <span className='inline-flex items-center gap-2 text-sm text-destructive'>
+                {t('approvals.form.itemsFailed')}
+                <Button
+                  variant='link'
+                  size='sm'
+                  className='h-auto p-0'
+                  onClick={items.reload}
+                >
+                  {t('status.retry')}
+                </Button>
+              </span>
+            ) : (
+              <FilterSelect
+                value={itemId}
+                allLabel={t('approvals.itemFilter.all')}
+                groups={[{ options: itemOptions }]}
+                onChange={(value) => changeParams({ itemId: value })}
+                aria-label={t('approvals.itemFilter.label')}
+              />
+            )}
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {content}
       {/* The create dialog and the approval page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

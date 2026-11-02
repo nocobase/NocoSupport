@@ -3,6 +3,7 @@ import { SearchIcon } from 'lucide-react';
 import { type ReactElement, useMemo, useRef } from 'react';
 import { Outlet, useLocation, useOutlet } from 'react-router';
 
+import { ListToolbar } from '#components/list-toolbar';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import {
@@ -170,90 +171,109 @@ export default function WorkflowExecutionsPage(): ReactElement {
       }))}
       loaded={request.data !== undefined && !request.error}
       loading={request.loading}
-      filters={
-        <>
-          {/* A view control rather than a filter: it picks the list, resets the filters, and Clear filters leaves it. */}
-          <FilterSelect
-            value={workflow === 'tickets' ? undefined : workflow}
-            allLabel={workflowTitle({ name: 'tickets', title: '' })}
-            groups={[
-              {
-                options: [
+      filters={null}
+      toolbar={
+        <ListToolbar
+          activeCount={status ? 1 : 0}
+          search={
+            <>
+              {/* A view control rather than a filter: it picks the list, resets the filters, and Clear filters leaves it. */}
+              <FilterSelect
+                value={workflow === 'tickets' ? undefined : workflow}
+                allLabel={workflowTitle({ name: 'tickets', title: '' })}
+                groups={[
                   {
-                    value: 'tasks',
-                    label: workflowTitle({ name: 'tasks', title: '' }),
+                    options: [
+                      {
+                        value: 'tasks',
+                        label: workflowTitle({ name: 'tasks', title: '' }),
+                      },
+                      {
+                        value: 'approvals',
+                        label: workflowTitle({ name: 'approvals', title: '' }),
+                      },
+                    ],
                   },
-                  {
-                    value: 'approvals',
-                    label: workflowTitle({ name: 'approvals', title: '' }),
-                  },
-                ],
-              },
-            ]}
-            onChange={(value) =>
-              updateParams((params) => {
-                for (const name of ['q', 'status', 'page', 'order'])
-                  params.delete(name);
-                if (value) params.set('workflow', value);
-                else params.delete('workflow');
-              })
-            }
-            aria-label={t('workflows.executions.workflowFilter')}
-          />
-          <InputGroup className='w-full sm:w-72'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={
-                workflow === 'tasks'
-                  ? t('workflows.executions.taskSearchPlaceholder')
-                  : workflow === 'approvals'
-                    ? t('workflows.executions.approvalSearchPlaceholder')
-                    : t('workflows.executions.search.placeholder')
-              }
-              aria-label={t('workflows.executions.search.label')}
-            />
-          </InputGroup>
-          <FilterSelect
-            value={status}
-            allLabel={t('workflows.executions.filters.allStates')}
-            groups={[
-              {
-                options: states.map((value) => ({
-                  value,
-                  label:
+                ]}
+                onChange={(value) =>
+                  updateParams((params) => {
+                    for (const name of ['q', 'status', 'page', 'order'])
+                      params.delete(name);
+                    if (value) params.set('workflow', value);
+                    else params.delete('workflow');
+                  })
+                }
+                aria-label={t('workflows.executions.workflowFilter')}
+              />
+              <InputGroup className='w-full sm:w-72'>
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchRef}
+                  {...inputProps}
+                  placeholder={
                     workflow === 'tasks'
-                      ? t(`tasks.status.${value}`)
+                      ? t('workflows.executions.taskSearchPlaceholder')
                       : workflow === 'approvals'
-                        ? t(`approvals.status.${value}`)
-                        : t(`tickets.status.${value}`),
-                })),
-              },
-            ]}
-            onChange={(value) =>
-              updateParams((params) => {
-                if (value) params.set('status', value);
-                else params.delete('status');
-                params.delete('page');
-              })
-            }
-            aria-label={t('workflows.executions.filters.state')}
-          />
-          {text.trim() || status ? (
+                        ? t('workflows.executions.approvalSearchPlaceholder')
+                        : t('workflows.executions.search.placeholder')
+                  }
+                  aria-label={t('workflows.executions.search.label')}
+                />
+              </InputGroup>
+            </>
+          }
+          filters={
+            <>
+              <FilterSelect
+                value={status}
+                allLabel={t('workflows.executions.filters.allStates')}
+                groups={[
+                  {
+                    options: states.map((value) => ({
+                      value,
+                      label:
+                        workflow === 'tasks'
+                          ? t(`tasks.status.${value}`)
+                          : workflow === 'approvals'
+                            ? t(`approvals.status.${value}`)
+                            : t(`tickets.status.${value}`),
+                    })),
+                  },
+                ]}
+                onChange={(value) =>
+                  updateParams((params) => {
+                    if (value) params.set('status', value);
+                    else params.delete('status');
+                    params.delete('page');
+                  })
+                }
+                aria-label={t('workflows.executions.filters.state')}
+              />
+              {text.trim() || status ? (
+                <Button
+                  variant='ghost'
+                  onClick={() => {
+                    clear((params) => params.delete('status'));
+                    searchRef.current?.focus();
+                  }}
+                >
+                  {t('support.filters.clear')}
+                </Button>
+              ) : null}
+            </>
+          }
+          trailing={
             <Button
-              variant='ghost'
-              onClick={() => {
-                clear((params) => params.delete('status'));
-                searchRef.current?.focus();
-              }}
+              variant='outline'
+              disabled={request.loading}
+              onClick={request.reload}
             >
-              {t('support.filters.clear')}
+              {t('actions.refresh')}
             </Button>
-          ) : null}
-        </>
+          }
+        />
       }
       status={
         request.error ? (

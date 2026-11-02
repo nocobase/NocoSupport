@@ -98,6 +98,13 @@ it('uses role labels and paired server filters, retaining the source and orderin
       }),
     }),
   );
+  // The filters start closed; the toggle counts the role filter the URL carries.
+  const toggle = screen.getByRole('button', { name: 'Filters (1 applied)' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(
+    screen.queryByRole('button', { name: 'Clear filters' }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(toggle);
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await waitFor(() =>
     expect(screen.getByTestId('location').textContent).not.toContain(

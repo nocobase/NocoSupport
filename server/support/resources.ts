@@ -39,6 +39,8 @@ export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
 export const FILES_SETTINGS = 'support.attachments';
 /** Workflow management: the lifecycle definitions, their parameters and executions. */
 export const WORKFLOWS_SETTINGS = 'support.workflows';
+/** The demo dataset: its state (`read`), importing and removing it (`update`). */
+export const DEMO_DATA_SETTINGS = 'support.demoData';
 
 export const SUPPORT_COLLECTIONS = [
   'companies',

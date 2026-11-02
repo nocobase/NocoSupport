@@ -27,6 +27,7 @@ import {
   APPROVAL_ITEMS_SETTINGS,
   APPROVAL_RULES_SETTINGS,
   ASSIGNMENT_RULES_SETTINGS,
+  DEMO_DATA_SETTINGS,
   FILES_SETTINGS,
   approvalsApplied,
   approvalsAssigned,
@@ -238,6 +239,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [ASSIGNMENT_RULES_SETTINGS, 'assignmentRules'],
       [FILES_SETTINGS, 'attachments'],
       [WORKFLOWS_SETTINGS, 'workflows'],
+      [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({
         id,

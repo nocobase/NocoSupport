@@ -532,14 +532,23 @@ export async function appendEntry(
   return record;
 }
 
+/** How a ticket is created besides its fields: the demo dataset (server/support/demo) dates it and skips assignment. */
+export interface CreateTicketOptions {
+  /** When it is created; now by default. The runtime's clock should agree. */
+  readonly now?: Date;
+  /** Whether the assignment rules may give an ownerless ticket an owner; true by default. */
+  readonly autoAssign?: boolean;
+}
+
 /** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
 export async function createTicket(
   connection: DatabaseConnection,
   runtime: LifecycleRuntime,
   input: NewTicket,
   actorId: string,
+  options: CreateTicketOptions = {},
 ): Promise<{ id: string; number: number }> {
-  const now = new Date();
+  const now = options.now ?? new Date();
   const [{ service, needsChoice }, initial, number] = [
     await matchService(connection, input.companyId),
     await connection
@@ -610,7 +619,7 @@ export async function createTicket(
     ],
   });
   // Nobody chosen: the assignment rules may give it an owner (the `assignment` preset).
-  if (!input.ownerId)
+  if (!input.ownerId && options.autoAssign !== false)
     await autoAssign(connection, id, {
       serviceId: str(service.id),
       tagIds: unique(input.tagIds),
