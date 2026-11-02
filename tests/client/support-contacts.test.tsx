@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import ContactCompanyDrawerPage from '../../client/pages/support/contacts/company-drawer.js';
 import ContactDrawerPage from '../../client/pages/support/contacts/detail.js';
 import ContactsPage from '../../client/pages/support/contacts/index.js';
 import NewContactPage from '../../client/pages/support/contacts/new.js';
@@ -55,6 +56,37 @@ const api = vi.fn((call: ApiCall) => {
     return patchAnswer(call);
   if (call.method === 'POST' && call.path === 'contacts')
     return createAnswer(call);
+  if (call.method === 'GET' && call.path === 'companies/c-1')
+    return {
+      data: {
+        id: 'c-1',
+        name: acme.name,
+        shortName: null,
+        type: 'direct',
+        industry: null,
+        country: null,
+        state: null,
+        city: null,
+        address: null,
+        website: null,
+        linkedin: null,
+        employees: null,
+        annualRevenue: null,
+        currency: null,
+        description: null,
+        ownerId: agent.id,
+        owner: agent,
+        status: 'active',
+        shareTickets: false,
+        createdAt: '2026-09-01T08:00:00.000Z',
+        updatedAt: '2026-10-01T08:00:00.000Z',
+        version: 1,
+        contactCount: 1,
+        portalContactCount: 0,
+        serviceCount: 0,
+        can: { edit: false, delete: false },
+      },
+    };
   if (call.method === 'GET' && call.path === 'companyOptions')
     return { data: [acme] };
   if (call.method === 'GET' && call.path === 'supportAssignees')
@@ -67,6 +99,10 @@ function Pages() {
     <Routes>
       <Route path='/contacts' element={<ContactsPage />}>
         <Route path='new' element={<NewContactPage />} />
+        <Route
+          path='companies/:companyId'
+          element={<ContactCompanyDrawerPage />}
+        />
         <Route path=':contactId' element={<ContactDrawerPage />} />
       </Route>
     </Routes>
@@ -124,6 +160,67 @@ describe('contacts list', () => {
     expect(
       within(other).getByText(enUS.contacts.portalBadge.off),
     ).toBeInTheDocument();
+  });
+});
+
+describe('contacts list, as the address book', () => {
+  it('calls, writes and copies from the row', async () => {
+    await render('/contacts');
+
+    const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
+      'tr',
+    )!;
+    expect(
+      within(row).getByRole('link', { name: /13800005217/u }),
+    ).toHaveAttribute('href', 'tel:13800005217');
+    expect(
+      within(row).getByRole('link', { name: /lilei@acme\.test/u }),
+    ).toHaveAttribute('href', 'mailto:lilei@acme.test');
+    expect(
+      within(row).getByRole('button', {
+        name: enUS.contacts.directory.copy.replace(
+          '{{field}}',
+          enUS.contacts.fields.email,
+        ),
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a contact's company", () => {
+  it('opens in a drawer over the list, with the way to its page', async () => {
+    await render('/contacts', {
+      ...all,
+      'composite:support.companies': ['view'],
+    });
+
+    const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
+      'tr',
+    )!;
+    await userEvent.click(within(row).getByRole('link', { name: acme.name }));
+    const drawer = await screen.findByRole('dialog', { name: acme.name });
+    expect(
+      await within(drawer).findByRole('region', {
+        name: enUS.companies.detail.card,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole('button', {
+        name: enUS.contacts.companyDrawer.openPage,
+      }),
+    ).toHaveAttribute('href', '/companies/c-1');
+  });
+
+  it('reads as text for who may not view companies', async () => {
+    await render('/contacts');
+
+    const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
+      'tr',
+    )!;
+    expect(within(row).getByText(acme.name)).toBeInTheDocument();
+    expect(
+      within(row).queryByRole('link', { name: acme.name }),
+    ).not.toBeInTheDocument();
   });
 });
 

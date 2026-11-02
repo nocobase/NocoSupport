@@ -557,6 +557,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () => import('./pages/support/contacts/new.js'),
           },
           {
+            // A contact's company in a drawer over the list; its endpoint checks the companies' `view`.
+            name: 'contact-company',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+          },
+          {
             name: 'contact-detail',
             path: ':contactId',
             authz: 'skip',

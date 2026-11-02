@@ -1,3 +1,4 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ExternalLinkIcon, MoreHorizontalIcon, Trash2Icon } from 'lucide-react';
@@ -16,6 +17,8 @@ import {
 } from '#components/ui/dropdown-menu';
 
 import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
+import { ContactReach } from '../contact-reach.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import { TruncatedLink, TruncatedText } from '../truncated.js';
 import type { ContactSummary } from '../types.js';
 
@@ -37,6 +40,11 @@ export function useContactColumns({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const location = useLocation();
+  // Who may view companies opens a contact's company from the list.
+  const companiesView = useCan({
+    resource: { type: 'composite', id: 'support.companies' },
+    action: 'view',
+  }).can;
   const dateFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -58,12 +66,20 @@ export function useContactColumns({
         enableHiding: false,
         enableSorting: false,
         header: t('contacts.fields.name'),
+        // With the person's coloured initial, as the company's address book shows them.
         cell: ({ row }) => (
-          <TruncatedLink
-            className='max-w-48'
-            value={row.original.name}
-            to={open(row.original)}
-          />
+          <span className='flex min-w-0 items-center gap-2'>
+            <InitialAvatar
+              id={row.original.id}
+              name={row.original.name}
+              size='sm'
+            />
+            <TruncatedLink
+              className='max-w-48'
+              value={row.original.name}
+              to={open(row.original)}
+            />
+          </span>
         ),
       },
     ];
@@ -71,14 +87,24 @@ export function useContactColumns({
       columns.push({
         id: 'company',
         enableSorting: false,
-        // Plain text: the company's page belongs to the companies module (design §12, I9).
         header: t('contacts.columns.company'),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-48'
-            value={row.original.company?.name}
-          />
-        ),
+        // The company opens in a drawer over the list, for who may view companies; plain text otherwise.
+        cell: ({ row }) =>
+          row.original.company && companiesView ? (
+            <TruncatedLink
+              className='max-w-48'
+              value={row.original.company.name}
+              to={{
+                pathname: `companies/${encodeURIComponent(row.original.company.id)}`,
+                search: location.search,
+              }}
+            />
+          ) : (
+            <TruncatedText
+              className='max-w-48'
+              value={row.original.company?.name}
+            />
+          ),
       });
     columns.push(
       {
@@ -93,11 +119,15 @@ export function useContactColumns({
         accessorKey: 'phone',
         enableSorting: false,
         header: t('contacts.fields.phone'),
+        // Calls on a click, copies from the button beside it, as in the address book.
         cell: ({ row }) =>
           row.original.phone ? (
-            <span className='whitespace-nowrap tabular-nums'>
-              {row.original.phone}
-            </span>
+            <ContactReach
+              kind='phone'
+              value={row.original.phone}
+              icon={false}
+              className='whitespace-nowrap'
+            />
           ) : (
             <span className='text-muted-foreground'>—</span>
           ),
@@ -106,9 +136,17 @@ export function useContactColumns({
         accessorKey: 'email',
         enableSorting: false,
         header: t('contacts.fields.email'),
-        cell: ({ row }) => (
-          <TruncatedText className='max-w-56' value={row.original.email} />
-        ),
+        cell: ({ row }) =>
+          row.original.email ? (
+            <ContactReach
+              kind='email'
+              value={row.original.email}
+              icon={false}
+              className='max-w-64'
+            />
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          ),
       },
       {
         accessorKey: 'primary',
@@ -203,5 +241,13 @@ export function useContactColumns({
         ),
       });
     return columns;
-  }, [withCompany, withUpdatedAt, onDelete, location.search, dateFormat, t]);
+  }, [
+    withCompany,
+    withUpdatedAt,
+    onDelete,
+    location.search,
+    dateFormat,
+    t,
+    companiesView,
+  ]);
 }

@@ -81,8 +81,8 @@ export function ServiceTermBadge({
 
 /** A contact's flags in a list: "Primary contact" and "Left". */
 /**
- * "Can sign in" for a contact whose customer portal access is on, with the latest sign-in in its tooltip; a dash for
- * one whose access is off, so the lists show who can reach the portal (and a departed contact still able to).
+ * "Can sign in" for a contact whose customer portal access is on, with the latest sign-in in its tooltip; nothing to
+ * see for one whose access is off, so the lists show who can reach the portal (and a departed contact still able to).
  */
 export function ContactPortalBadge({
   portal,
@@ -94,12 +94,9 @@ export function ContactPortalBadge({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  // Without access the cell stays empty, so the few who can sign in stand out; a screen reader still hears why.
   if (!portal.enabled)
-    return (
-      <span className='text-muted-foreground'>
-        —<span className='sr-only'>{t('contacts.portalBadge.off')}</span>
-      </span>
-    );
+    return <span className='sr-only'>{t('contacts.portalBadge.off')}</span>;
   const signedIn = portal.lastSignInAt
     ? t('contacts.portalBadge.lastSignIn', {
         time: new Intl.DateTimeFormat(locale, {

@@ -112,9 +112,12 @@ describe('app client routes', () => {
         'company-detail-attachments',
       ].map((name) => ({ name, authorizedAs: null })),
       { name: 'contacts', authorizedAs: 'support.contacts' },
-      ...['contact-new', 'contact-detail', ...ticketPage('contact-detail')].map(
-        (name) => ({ name, authorizedAs: null }),
-      ),
+      ...[
+        'contact-new',
+        'contact-company',
+        'contact-detail',
+        ...ticketPage('contact-detail'),
+      ].map((name) => ({ name, authorizedAs: null })),
       ...systemSettingsAuthorizations,
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
