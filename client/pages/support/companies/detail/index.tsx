@@ -447,7 +447,7 @@ function CompanyPageContent({
                     key={tab.path}
                     className={cn(
                       buttonVariants({ variant: 'ghost', size: 'sm' }),
-                      'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+                      'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
                     )}
                     to={{ pathname: tab.path, search: location.search }}
                   >

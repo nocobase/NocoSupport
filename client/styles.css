@@ -51,6 +51,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-hover: var(--hover);
+  --color-tint: var(--tint);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -509,7 +510,7 @@ label:has(> .sr-only:focus-visible),
 
 /* Shared table hierarchy stays neutral so semantic status colors remain distinct. */
 [data-slot='table-header'] {
-  background: var(--hover);
+  background: var(--table-header);
 }
 [data-slot='table-header'] [data-slot='table-row']:hover {
   background: transparent;

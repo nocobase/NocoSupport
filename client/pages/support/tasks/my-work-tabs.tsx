@@ -22,7 +22,7 @@ export function MyWorkTabs({
   if (!allowed) return null;
   const tabClass = cn(
     buttonVariants({ variant: 'ghost', size: 'sm' }),
-    'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+    'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
   );
   return (
     <nav

@@ -611,7 +611,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
             key={tab}
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'sm' }),
-              'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+              'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
             )}
             to={tabTarget(tab)}
           >

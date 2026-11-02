@@ -60,7 +60,7 @@ export default function AttachmentSettingsPage(): ReactElement {
             end={tab.end}
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'sm' }),
-              'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+              'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
             )}
             // The list's search and filters belong to the Files tab; switching tabs starts each afresh.
             to={tab.to}
