@@ -41,14 +41,18 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
-import { TableSkeleton } from '../skeletons.js';
+import { ROW_STACK } from '../list-row-styles.js';
 import type {
   ContactSummary,
   ContactsOutletContext,
   ListBody,
   Named,
 } from '../types.js';
-import { ContactRow } from '../companies/detail/contact-directory.js';
+import {
+  ContactListRow,
+  ContactRowsSkeleton,
+  ContactRowTitles,
+} from './list-row.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 // Chinese free-text columns (name, company, job title, phone, email) do not sort: the database does not order them by
@@ -286,7 +290,7 @@ export default function ContactsPage(): ReactElement {
       />
     );
   } else if (rows === undefined) {
-    content = <TableSkeleton />;
+    content = <ContactRowsSkeleton />;
   } else if (total === 0 && !rowsFiltered) {
     content = (
       <Empty className='min-h-48 border border-dashed'>
@@ -315,24 +319,40 @@ export default function ContactsPage(): ReactElement {
         </div>
       ) : (
         <div className='flex flex-col gap-4'>
-          {/* An address book, as a company's Contacts tab: one row per contact, with their company; those who have
-              left are marked rather than folded, since the filter can show them alone. */}
-          <ul
-            className={cn(
-              'divide-y overflow-hidden rounded-lg border bg-card transition-opacity',
-              loading && 'opacity-60',
-            )}
-          >
-            {rows.map((contact) => (
-              <ContactRow
-                key={contact.id}
-                contact={contact}
-                company={companiesView ? 'link' : 'text'}
-                flagLeft
-                onDelete={deletePermission.can ? onDelete : undefined}
-              />
-            ))}
-          </ul>
+          {/* Ruled rows under a title row, as on the company list; the rows start right under the titles' rule. */}
+          <div className='flex flex-col'>
+            <ContactRowTitles
+              sort={sort.id}
+              desc={sort.desc}
+              // The same title again turns the order round.
+              onSort={() =>
+                tableState.onSortingChange([
+                  {
+                    id: 'updatedAt',
+                    desc: sort.id === 'updatedAt' ? !sort.desc : true,
+                  },
+                ])
+              }
+              withActions={deletePermission.can}
+            />
+            <ul
+              aria-label={t('contacts.title')}
+              className={cn(
+                ROW_STACK,
+                'transition-opacity',
+                loading && 'opacity-60',
+              )}
+            >
+              {rows.map((contact) => (
+                <ContactListRow
+                  key={contact.id}
+                  contact={contact}
+                  companyLink={companiesView}
+                  onDelete={deletePermission.can ? onDelete : undefined}
+                />
+              ))}
+            </ul>
+          </div>
           <DataTablePagination
             table={pager}
             pageSizeOptions={PAGE_SIZES}

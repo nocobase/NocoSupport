@@ -1,0 +1,67 @@
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+
+import { useStuck } from '#hooks/use-stuck';
+
+// The title row over a list of ruled rows and its sortable titles; the rows' frame is in `list-row-styles.ts`.
+
+/**
+ * The titles over the rows, on wide screens where the rows' parts sit side by side. Pinned to the top while the page
+ * scrolls, so the titles (and their sorting) stay in view down the list; its band spans the whole width (pulled over
+ * the page's side padding, 2rem from `md`) with the titles kept in line with the rows, and it sits a little closer
+ * under the page's heading than the page's section gap. It is clear over the page until it sticks, then takes the
+ * page's ground so the rows pass under it. Layered above the rows but under a record's page opened over the list
+ * (`RouteChildPage`, z-10).
+ */
+export function RowTitles({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  const [ref, stuck] = useStuck<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      data-stuck={stuck || undefined}
+      className='sticky top-0 z-[5] hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A column title that orders the list by it: the most first, and clicked again, the least first. The arrow marks the
+ * current order and its direction.
+ */
+export function SortTitle({
+  label,
+  active,
+  desc,
+  onClick,
+}: {
+  readonly label: string;
+  readonly active: boolean;
+  readonly desc: boolean;
+  readonly onClick: () => void;
+}): ReactElement {
+  return (
+    <button
+      type='button'
+      onClick={onClick}
+      aria-pressed={active}
+      className='-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
+    >
+      {label}
+      {active ? (
+        desc ? (
+          <ArrowDownIcon aria-hidden className='size-3.5' />
+        ) : (
+          <ArrowUpIcon aria-hidden className='size-3.5' />
+        )
+      ) : (
+        <ChevronsUpDownIcon aria-hidden className='size-3.5' />
+      )}
+    </button>
+  );
+}

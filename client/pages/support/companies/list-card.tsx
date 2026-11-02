@@ -1,21 +1,12 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronsUpDownIcon,
   ChevronsUpIcon,
   HistoryIcon,
   ShieldCheckIcon,
   TimerIcon,
   TimerOffIcon,
 } from 'lucide-react';
-import {
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Link, type To } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
@@ -24,30 +15,19 @@ import { cn } from 'cn';
 
 import { CompanyStatusBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
+import {
+  relativeTime,
+  ROW_STACK,
+  rowSkeletonClass,
+  RULED_ROW,
+} from '../list-row-styles.js';
+import { RowTitles, SortTitle } from '../list-rows.js';
 import type { CompanyListItem, CompanyTicketStats } from '../types.js';
 import { CompanyLogo } from './company-logo.js';
 
 // A company on the company list: one card-like row, its open tickets the largest thing on it. The whole row opens the
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
 // button.
-
-const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
-];
-
-/** "3 hours ago" in `locale`; "now" under a minute. */
-function relativeTime(at: string, locale: string, now = Date.now()): string {
-  const seconds = Math.round((new Date(at).getTime() - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  for (const [unit, size] of UNITS)
-    if (Math.abs(seconds) >= size)
-      return format.format(Math.round(seconds / size), unit);
-  return format.format(0, 'second');
-}
 
 /** Whole days from today (the browser's calendar day) to `day`, a `YYYY-MM-DD` date. */
 function daysUntil(day: string, now = new Date()): number {
@@ -192,7 +172,7 @@ export function CompanyListCard({
       className={cn(
         // No frame: a rule under each row, the light blue-grey under the pointer; its content in line with the page's
         // heading, the fill reaching a little past it.
-        'relative -mx-4 flex flex-col gap-3 border-b px-4 py-3 text-sm text-card-foreground transition-colors hover:bg-tint md:flex-row md:items-center md:gap-5',
+        RULED_ROW,
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=company-card-link]:focus-visible]:ring-[3px] has-[[data-slot=company-card-link]:focus-visible]:ring-ring/50',
         inactive && 'bg-muted/40',
@@ -294,8 +274,7 @@ export function CompanyListCard({
   );
 }
 
-/** The stack the rows sit in. */
-export const ROW_STACK = 'flex flex-col';
+export { ROW_STACK } from '../list-row-styles.js';
 
 /**
  * The titles over the rows' three parts, on wide screens where the parts sit side by side; `withActions` keeps room
@@ -318,66 +297,16 @@ export function CompanyRowsHeader({
   readonly withTickets: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(false);
-  // Stuck once the page has scrolled it to the top of its scrolling area.
-  useEffect(() => {
-    const element = ref.current;
-    // The page's scrolling area (`app-scroll`, the layout's), else the nearest element that scrolls vertically.
-    let scroller: HTMLElement | null =
-      element?.closest<HTMLElement>('.app-scroll') ?? null;
-    if (!scroller) {
-      scroller = element?.parentElement ?? null;
-      while (
-        scroller &&
-        !/auto|scroll/u.test(getComputedStyle(scroller).overflowY)
-      )
-        scroller = scroller.parentElement;
-    }
-    if (!element || !scroller) return;
-    const area = scroller;
-    const update = (): void =>
-      setStuck(
-        area.scrollTop > 0 &&
-          element.getBoundingClientRect().top <=
-            area.getBoundingClientRect().top + 0.5,
-      );
-    update();
-    area.addEventListener('scroll', update, { passive: true });
-    return () => area.removeEventListener('scroll', update);
-  }, []);
-  // A column title that orders the list by it, the most first; clicked again, the least first. The arrow marks the
-  // current order and its direction.
   const sortable = (id: CompanyColumnSort, label: string): ReactElement => (
-    <button
-      type='button'
+    <SortTitle
+      label={label}
+      active={sort === id}
+      desc={desc}
       onClick={() => onSort(id)}
-      aria-pressed={sort === id}
-      className='-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
-    >
-      {label}
-      {sort === id ? (
-        desc ? (
-          <ArrowDownIcon aria-hidden className='size-3.5' />
-        ) : (
-          <ArrowUpIcon aria-hidden className='size-3.5' />
-        )
-      ) : (
-        <ChevronsUpDownIcon aria-hidden className='size-3.5' />
-      )}
-    </button>
+    />
   );
   return (
-    // Pinned to the top while the page scrolls, so the titles (and their sorting) stay in view down the list; its band
-    // spans the whole width (pulled over the side padding, 2rem from `md`), its titles kept in line with the rows, and it
-    // sits a little closer under the page's heading than the page's section gap. It is clear over the page until it
-    // sticks, then takes the page's ground so the rows pass under it. Layered above the rows but under a record's page
-    // opened over the list (`RouteChildPage`, z-10).
-    <div
-      ref={ref}
-      data-stuck={stuck || undefined}
-      className='sticky top-0 z-[5] hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
-    >
+    <RowTitles>
       <span className='min-w-0 md:flex-1'>
         {t('companies.card.columns.company')}
       </span>
@@ -397,8 +326,8 @@ export function CompanyRowsHeader({
           ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
           : t('companies.card.columns.activity')}
       </span>
-      {withActions ? <span className='w-8 shrink-0' /> : null}
-    </div>
+      {withActions ? <span className='w-7 shrink-0' /> : null}
+    </RowTitles>
   );
 }
 
@@ -412,10 +341,7 @@ export function CompanyRowsSkeleton({
   return (
     <div role='status' aria-label={t('status.loading')} className={ROW_STACK}>
       {Array.from({ length: rows }, (_, index) => (
-        <div
-          key={index}
-          className='-mx-4 flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:gap-5'
-        >
+        <div key={index} className={rowSkeletonClass()}>
           <div className='flex items-center gap-3 md:flex-1'>
             <Skeleton className='size-10 rounded-md' />
             <div className='flex flex-1 flex-col gap-1.5'>
