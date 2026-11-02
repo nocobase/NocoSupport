@@ -36,6 +36,8 @@ export interface RecordAbilities {
 export interface CompanySummary {
   readonly id: string;
   readonly name: string;
+  /** What the team calls the company; null shows the name. */
+  readonly shortName: string | null;
   readonly type: CompanyType | null;
   readonly industry: Industry | null;
   readonly country: string | null;

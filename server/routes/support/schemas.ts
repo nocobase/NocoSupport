@@ -54,6 +54,7 @@ export const ListCompaniesQuery = z.object({
 
 export const CreateCompanyInput = z.strictObject({
   name: Name(255),
+  shortName: Optional(Name(64)),
   type: Optional(CompanyType),
   industry: Optional(Industry),
   website: Optional(Url),
@@ -63,6 +64,7 @@ export const CreateCompanyInput = z.strictObject({
 export const UpdateCompanyInput = z.strictObject({
   version: Version,
   name: Name(255).optional(),
+  shortName: Optional(Name(64)),
   type: Optional(CompanyType),
   industry: Optional(Industry),
   country: Optional(z.string().regex(/^[A-Z]{2}$/)),
@@ -81,6 +83,10 @@ export const CompanySummary = z
   .object({
     id: z.string(),
     name: z.string(),
+    shortName: z.string().nullable().meta({
+      description:
+        'What the team calls the company, shown where space is tight; null shows the name.',
+    }),
     type: CompanyType.nullable(),
     industry: Industry.nullable(),
     country: z.string().nullable(),

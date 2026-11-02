@@ -52,6 +52,7 @@ export const SUPPORT_COLLECTIONS = [
 const companyFields = [
   'id',
   'name',
+  'shortName',
   'type',
   'industry',
   'country',
@@ -71,6 +72,7 @@ const companyFields = [
 ] as const;
 const companyEditable = [
   'name',
+  'shortName',
   'type',
   'industry',
   'country',
@@ -138,7 +140,7 @@ const reading = (collection: string, fields: readonly string[]) =>
   );
 
 const companyRead = reading('companies', companyFields);
-const companyName = reading('companies', ['id', 'name']);
+const companyName = reading('companies', ['id', 'name', 'shortName']);
 // What adding a contact or a service checks about its company: that it exists, is active, and whom it belongs to.
 const companyForChild = reading('companies', [
   'id',

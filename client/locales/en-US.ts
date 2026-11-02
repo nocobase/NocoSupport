@@ -207,7 +207,7 @@ const enUS = {
     description: 'The companies you support, with their contacts and services.',
     search: {
       label: 'Search companies',
-      placeholder: 'Search by company name…',
+      placeholder: 'Search by company name or short name…',
     },
     filters: {
       type: 'Filter by type',
@@ -219,6 +219,9 @@ const enUS = {
     },
     fields: {
       name: 'Company name',
+      shortName: 'Short name',
+      shortNameHint:
+        'What the team calls the company; lists and tickets show it in place of the full name',
       type: 'Type',
       industry: 'Industry',
       region: 'Region',

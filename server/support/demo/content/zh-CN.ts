@@ -79,6 +79,7 @@ const content: DemoContent = {
     {
       key: 'hengtong',
       name: '恒通精密制造有限公司',
+      shortName: '恒通精密',
       type: 'direct',
       industry: 'manufacturing',
       state: '江苏省',
@@ -94,6 +95,7 @@ const content: DemoContent = {
     {
       key: 'yunfan',
       name: '云帆物流科技有限公司',
+      shortName: '云帆物流',
       type: 'direct',
       industry: 'logistics',
       state: '上海市',
@@ -109,6 +111,7 @@ const content: DemoContent = {
     {
       key: 'kangrui',
       name: '康瑞医疗器械股份有限公司',
+      shortName: '康瑞医疗',
       type: 'direct',
       industry: 'medical',
       state: '浙江省',
@@ -124,6 +127,7 @@ const content: DemoContent = {
     {
       key: 'xinghe',
       name: '星禾零售连锁有限公司',
+      shortName: '星禾零售',
       type: 'direct',
       industry: 'retail',
       state: '四川省',
@@ -139,6 +143,7 @@ const content: DemoContent = {
     {
       key: 'qingshi',
       name: '青石教育科技有限公司',
+      shortName: '青石教育',
       type: 'direct',
       industry: 'education',
       state: '北京市',
@@ -153,6 +158,7 @@ const content: DemoContent = {
     {
       key: 'dingxin',
       name: '鼎信软件有限公司',
+      shortName: '鼎信软件',
       type: 'partner',
       industry: 'software',
       state: '广东省',
@@ -168,6 +174,7 @@ const content: DemoContent = {
     {
       key: 'haichuan',
       name: '海川优选电子商务有限公司',
+      shortName: '海川优选',
       type: 'direct',
       industry: 'ecommerce',
       state: '广东省',
@@ -182,6 +189,7 @@ const content: DemoContent = {
     {
       key: 'huaxin',
       name: '华信通信技术有限公司',
+      shortName: '华信通信',
       type: 'direct',
       industry: 'telecom',
       state: '湖北省',
@@ -197,6 +205,7 @@ const content: DemoContent = {
     {
       key: 'jinhe',
       name: '金禾融资租赁有限公司',
+      shortName: '金禾租赁',
       type: 'direct',
       industry: 'finance',
       state: '天津市',
@@ -211,6 +220,7 @@ const content: DemoContent = {
     {
       key: 'lvyuan',
       name: '绿源新能源科技有限公司',
+      shortName: '绿源新能源',
       type: 'direct',
       industry: 'energy',
       state: '安徽省',
@@ -225,6 +235,7 @@ const content: DemoContent = {
     {
       key: 'zhongjian',
       name: '中建远航工程有限公司',
+      shortName: '中建远航',
       type: 'direct',
       industry: 'construction',
       state: '湖南省',
@@ -239,6 +250,7 @@ const content: DemoContent = {
     {
       key: 'renhe',
       name: '仁和健康管理有限公司',
+      shortName: '仁和健康',
       type: 'direct',
       industry: 'healthcare',
       state: '山东省',
@@ -253,6 +265,7 @@ const content: DemoContent = {
     {
       key: 'yuelai',
       name: '悦来酒店管理集团',
+      shortName: '悦来酒店',
       type: 'direct',
       industry: 'hospitality',
       state: '云南省',
@@ -267,6 +280,7 @@ const content: DemoContent = {
     {
       key: 'mingshi',
       name: '明视传媒有限公司',
+      shortName: '明视传媒',
       type: 'direct',
       industry: 'media',
       state: '浙江省',
@@ -281,6 +295,7 @@ const content: DemoContent = {
     {
       key: 'tongda',
       name: '通达数码分销有限公司',
+      shortName: '通达数码',
       type: 'distributor',
       industry: 'equipment',
       state: '福建省',

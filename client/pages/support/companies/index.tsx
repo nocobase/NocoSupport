@@ -254,6 +254,14 @@ export default function CompaniesPage(): ReactElement {
         ),
       },
       {
+        accessorKey: 'shortName',
+        enableSorting: false,
+        header: t('companies.fields.shortName'),
+        cell: ({ row }) => (
+          <TruncatedText className='max-w-40' value={row.original.shortName} />
+        ),
+      },
+      {
         accessorKey: 'type',
         enableSorting: false,
         header: t('companies.fields.type'),

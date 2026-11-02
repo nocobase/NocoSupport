@@ -142,15 +142,22 @@ export function ticketOptionRoutes(
       const { q, limit, includeInactive } = c.req.valid('query');
       let rows = query()
         .selectFrom('companies')
-        .select(['id', 'name', 'status']);
+        .select(['id', 'name', 'shortName', 'status']);
       if (includeInactive !== 'true')
         rows = rows.where('status', '=', 'active');
-      if (q) rows = rows.where('name', 'like', `%${q}%`);
+      if (q)
+        rows = rows.where((eb) =>
+          eb.or([
+            eb('name', 'like', `%${q}%`),
+            eb('shortName', 'like', `%${q}%`),
+          ]),
+        );
       const result = await rows.orderBy('name', 'asc').limit(limit).execute();
       return c.json({
         data: result.map((row) => ({
           id: str(row.id),
           name: str(row.name),
+          shortName: row.shortName ? str(row.shortName) : null,
           status:
             row.status === 'inactive'
               ? ('inactive' as const)

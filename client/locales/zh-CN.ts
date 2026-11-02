@@ -165,7 +165,7 @@ const zhCN: AppResource = {
   companies: {
     title: '公司',
     description: '你服务的客户公司，以及它们的联系人和服务。',
-    search: { label: '搜索公司', placeholder: '搜索公司名称…' },
+    search: { label: '搜索公司', placeholder: '搜索公司名称或简称…' },
     filters: {
       type: '按类型筛选',
       allTypes: '全部类型',
@@ -176,6 +176,8 @@ const zhCN: AppResource = {
     },
     fields: {
       name: '公司名称',
+      shortName: '简称',
+      shortNameHint: '团队平时怎么叫这家公司，列表和工单里优先显示简称',
       type: '类型',
       industry: '行业',
       region: '地区',

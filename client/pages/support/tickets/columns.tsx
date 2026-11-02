@@ -134,9 +134,13 @@ export function useTicketColumns({
         header: t('tickets.fields.company'),
         cell: ({ row }) => (
           <div className='flex max-w-48 flex-col'>
+            {/* The short name, when the company has one, with the full name on hover. */}
             <TruncatedText
               className='max-w-48'
-              value={row.original.company?.name}
+              value={
+                row.original.company?.shortName || row.original.company?.name
+              }
+              full={row.original.company?.name}
             />
             {columns.includes('contact') ? null : (
               <TruncatedText

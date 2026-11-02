@@ -64,7 +64,7 @@ const summary = {
   substatus: substatus('s-new', 'new', 'pending'),
   priority: 'urgent',
   source: 'manual',
-  company: { id: 'c-1', name: 'Acme Robotics' },
+  company: { id: 'c-1', name: 'Acme Robotics', shortName: 'Acme' },
   contact: { id: 'p-1', name: 'Li Lei' },
   serviceId: 'svc-1',
   ownerId: agent.id,
@@ -305,6 +305,9 @@ describe('tickets list', () => {
     expect(
       await screen.findByRole('link', { name: 'NS-1024' }),
     ).toHaveAttribute('href', '/tickets/all/t-1?priority=urgent');
+    // The company's short name stands in for its full name in the row.
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(screen.queryByText('Acme Robotics')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: enUS.tickets.create.action }),
     ).toBeInTheDocument();

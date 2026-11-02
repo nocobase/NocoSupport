@@ -13,6 +13,7 @@ import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -50,6 +51,7 @@ const FORM_ID = 'company-new-form';
 
 interface NewInput {
   readonly name: string;
+  readonly shortName: string | null;
   readonly type: string | null;
   readonly industry: string | null;
   readonly website: string | null;
@@ -134,6 +136,10 @@ function NewCompanyForm({
           .trim()
           .min(1, t('companies.form.nameRequired'))
           .max(255, t('support.tooLong', { max: 255 })),
+        shortName: z
+          .string()
+          .trim()
+          .max(64, t('support.tooLong', { max: 64 })),
         type: z.string(),
         industry: z.string(),
         website: z
@@ -161,6 +167,7 @@ function NewCompanyForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: '',
+      shortName: '',
       type: NONE,
       industry: NONE,
       website: '',
@@ -195,6 +202,7 @@ function NewCompanyForm({
   const validatedSubmit = form.handleSubmit(async (values) => {
     await send({
       name: values.name,
+      shortName: values.shortName || null,
       type: values.type === NONE ? null : values.type,
       industry: values.industry === NONE ? null : values.industry,
       website: values.website || null,
@@ -225,6 +233,10 @@ function NewCompanyForm({
         });
       } else if (fields.includes('name')) {
         form.setError('name', { message: t('companies.form.nameRequired') });
+      } else if (fields.includes('shortName')) {
+        form.setError('shortName', {
+          message: t('support.tooLong', { max: 64 }),
+        });
       } else if (statusOf(error) === 401) {
         form.setError('root', { type: 'sessionExpired' });
       } else {
@@ -359,6 +371,27 @@ function NewCompanyForm({
                 aria-required='true'
                 aria-invalid={fieldState.invalid}
               />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='shortName'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-short-name`}>
+                {t('companies.fields.shortName')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${FORM_ID}-short-name`}
+                autoComplete='off'
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldDescription>
+                {t('companies.fields.shortNameHint')}
+              </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

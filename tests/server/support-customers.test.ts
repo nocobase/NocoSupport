@@ -155,6 +155,81 @@ test('an agent works with companies and contacts but cannot delete or sell servi
   expect((await send(agent, 'GET', '/services')).status).toBe(403);
 });
 
+test('a short name is optional, searchable, and shown on ticket rows', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'namer', ['support-agent']);
+
+  const created = await send(agent, 'POST', '/companies', {
+    name: '深圳远山医疗器械科技有限公司',
+    shortName: ' 远山医疗 ',
+    ownerId: agent.user.id,
+  });
+  expect(created.status).toBe(201);
+  const company = created.body!.data;
+  expect(company).toMatchObject({ shortName: '远山医疗' });
+  const plain = await send(agent, 'POST', '/companies', {
+    name: '近水物流',
+    ownerId: agent.user.id,
+  });
+  expect(plain.body!.data).toMatchObject({ shortName: null });
+
+  // A search finds a company by either name.
+  const found = await send(agent, 'GET', '/companies?q=远山医疗');
+  expect(found.body!.data.map((row: { id: string }) => row.id)).toEqual([
+    company.id,
+  ]);
+  const options = await send(
+    agent,
+    'GET',
+    '/ticketOptions/companies?q=远山医疗',
+  );
+  expect(options.body!.data).toEqual([
+    {
+      id: company.id,
+      name: '深圳远山医疗器械科技有限公司',
+      shortName: '远山医疗',
+      status: 'active',
+    },
+  ]);
+
+  const contact = await send(agent, 'POST', '/contacts', {
+    name: '韩梅梅',
+    companyId: company.id,
+  });
+  const ticket = await send(agent, 'POST', '/tickets', {
+    title: '设备无法开机',
+    description: '客户说按电源键没有反应。',
+    companyId: company.id,
+    contactId: contact.body!.data.id,
+    ownerId: agent.user.id,
+  });
+  expect(ticket.status).toBe(201);
+  const rows = await send(agent, 'GET', `/tickets?companyId=${company.id}`);
+  expect(rows.body!.data[0].company).toEqual({
+    id: company.id,
+    name: '深圳远山医疗器械科技有限公司',
+    shortName: '远山医疗',
+  });
+
+  // Too long is refused; null clears it.
+  expect(
+    (
+      await send(agent, 'PATCH', `/companies/${company.id}`, {
+        version: company.version,
+        shortName: 'x'.repeat(65),
+      })
+    ).status,
+  ).toBe(400);
+  const cleared = await send(agent, 'PATCH', `/companies/${company.id}`, {
+    version: company.version,
+    shortName: null,
+  });
+  expect(cleared.status).toBe(200);
+  expect(cleared.body!.data).toMatchObject({ shortName: null });
+});
+
 test('a supervisor manages services, primary contacts and conflicts', async ({
   testApp,
 }) => {

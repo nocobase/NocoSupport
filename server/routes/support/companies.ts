@@ -31,6 +31,7 @@ import {
 } from './schemas.js';
 import {
   allOf,
+  type Condition,
   authorizeAction,
   fieldError,
   isActiveUser,
@@ -83,6 +84,7 @@ function companySummaryView(
   return {
     id: str(row.id),
     name: str(row.name),
+    shortName: text(row.shortName),
     type: text(row.type) as CompanyView['type'],
     industry: text(row.industry) as CompanyView['industry'],
     country: text(row.country),
@@ -94,6 +96,13 @@ function companySummaryView(
     updatedAt: iso(row.updatedAt),
   };
 }
+
+/** A search finds a company by its name or its short name. */
+const nameMatches = (f: Parameters<Condition>[0], q: string) =>
+  f.or([
+    f.string('name').includes(q, { mode: 'insensitive' }),
+    f.string('shortName').includes(q, { mode: 'insensitive' }),
+  ]);
 
 const companyNotFound = (id: string) =>
   notFound('COMPANY_NOT_FOUND', `Company ${id} was not found.`);
@@ -180,7 +189,7 @@ export function companyRoutes(
       const { page, pageSize, q, type, status, ownerId, sort, order } =
         c.req.valid('query');
       const where = allOf([
-        q && ((f) => f.string('name').includes(q, { mode: 'insensitive' })),
+        q && ((f) => nameMatches(f, q)),
         type && ((f) => f.string('type').eq(type)),
         status && ((f) => f.string('status').eq(status)),
         ownerId && ((f) => f.string('ownerId').eq(ownerId)),
@@ -304,6 +313,7 @@ export function companyRoutes(
           values: {
             id: randomUUID(),
             name: input.name,
+            shortName: input.shortName ?? null,
             type: input.type ?? null,
             industry: input.industry ?? null,
             website: input.website ?? null,
@@ -370,6 +380,7 @@ export function companyRoutes(
         throw companyNotFound(companyId);
       const values = presentValues(input, [
         'name',
+        'shortName',
         'type',
         'industry',
         'country',
@@ -511,9 +522,7 @@ export function companyRoutes(
           filter: (f) =>
             f.and([
               f.string('status').eq('active'),
-              ...(q
-                ? [f.string('name').includes(q, { mode: 'insensitive' })]
-                : []),
+              ...(q ? [nameMatches(f, q)] : []),
             ]),
           sort: (s) => [s.field('name').asc(), s.field('id').asc()],
           limit,

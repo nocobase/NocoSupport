@@ -17,6 +17,11 @@ const Id = z.string().min(1).max(64);
 const Name = (max: number) => z.string().trim().min(1).max(max);
 const LongText = z.string().max(30000);
 const Named = z.object({ id: z.string(), name: z.string() });
+const CompanyRef = Named.extend({
+  shortName: z.string().nullable().meta({
+    description: 'What the team calls the company; null shows the name.',
+  }),
+});
 const Instant = z.iso.datetime();
 
 /** A file attached to something, as every response lists it; download it from `contentUrl` (an attachment). */
@@ -165,7 +170,7 @@ export const CompanyOptionsQuery = OptionsQuery.extend({
 
 export const ContactOptionsQuery = OptionsQuery.extend({ companyId: Id });
 
-export const CompanyOption = Named.extend({
+export const CompanyOption = CompanyRef.extend({
   status: z.enum(['active', 'inactive']),
 });
 export const ContactOption = Named.extend({
@@ -283,7 +288,7 @@ export const TicketSummary = z
     substatus: SubstatusRef.nullable(),
     priority: Priority,
     source: TicketSource,
-    company: Named.nullable(),
+    company: CompanyRef.nullable(),
     contact: Named.nullable(),
     serviceId: z.string(),
     ownerId: z.string().nullable(),

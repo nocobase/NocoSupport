@@ -71,6 +71,16 @@ export interface Named {
   name: string;
 }
 
+/** A company as a ticket row shows it: its short name, when it has one, where space is tight. */
+export interface CompanyRef extends Named {
+  shortName: string | null;
+}
+
+const companyRef = (row: Row | undefined): CompanyRef | null =>
+  row
+    ? { id: str(row.id), name: str(row.name), shortName: text(row.shortName) }
+    : null;
+
 // Lookups read once for a whole list.
 
 export async function byIds(
@@ -702,7 +712,7 @@ export interface TicketSummaryView {
   substatus: SubstatusView | null;
   priority: Priority;
   source: 'manual' | 'portal';
-  company: Named | null;
+  company: CompanyRef | null;
   contact: Named | null;
   serviceId: string;
   ownerId: string | null;
@@ -726,7 +736,7 @@ export async function ticketSummaries(
       byIds(
         connection,
         'companies',
-        ['id', 'name'],
+        ['id', 'name', 'shortName'],
         rows.map((r) => r.companyId),
       ),
       byIds(
@@ -761,7 +771,7 @@ export async function ticketSummaries(
       substatus: substatuses.get(str(row.substatusId)) ?? null,
       priority: str(row.priority) as Priority,
       source: row.source === 'portal' ? 'portal' : 'manual',
-      company: named(companies, row.companyId),
+      company: companyRef(companies.get(str(row.companyId))),
       contact: named(contacts, row.contactId),
       serviceId: str(row.serviceId),
       ownerId,

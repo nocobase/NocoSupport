@@ -282,6 +282,10 @@ describe('new company dialog', () => {
       within(dialog).getByLabelText(/Company name/u),
       'Bright Labs',
     );
+    await userEvent.type(
+      within(dialog).getByLabelText(enUS.companies.fields.shortName),
+      'Bright',
+    );
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),
     );
@@ -295,6 +299,7 @@ describe('new company dialog', () => {
       expect.objectContaining({
         json: {
           name: 'Bright Labs',
+          shortName: 'Bright',
           type: null,
           industry: null,
           website: null,

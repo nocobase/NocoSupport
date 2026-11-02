@@ -19,23 +19,29 @@ function onlyWhenCut(
     details.cancel();
 }
 
-/** A cell's text, cut off with an ellipsis past `className`'s width, whole in a tooltip. Empty shows "—". */
+/**
+ * A cell's text, cut off with an ellipsis past `className`'s width, whole in a tooltip. Empty shows "—". With `full`,
+ * a shorter form of a longer text (a company's short name), the tooltip always shows `full`.
+ */
 export function TruncatedText({
   value,
+  full,
   className = 'max-w-60',
 }: {
   readonly value: string | null | undefined;
+  readonly full?: string | null;
   readonly className?: string;
 }): ReactElement {
   if (!value) return <span className='text-muted-foreground'>—</span>;
+  const shortened = Boolean(full) && full !== value;
   return (
-    <Tooltip onOpenChange={onlyWhenCut}>
+    <Tooltip onOpenChange={shortened ? undefined : onlyWhenCut}>
       <TooltipTrigger
         render={<span className={cn('block truncate', className)} />}
       >
         {value}
       </TooltipTrigger>
-      <TooltipContent>{value}</TooltipContent>
+      <TooltipContent>{shortened ? full : value}</TooltipContent>
     </Tooltip>
   );
 }

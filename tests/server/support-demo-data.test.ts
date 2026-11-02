@@ -185,6 +185,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     approvals: zhCN.approvals.length,
     accounts: 5,
   });
+  // Every demo company comes with its short name.
+  const companies = await send(lead, 'GET', '/companies?pageSize=100');
+  expect(
+    companies.body.data
+      .filter((c: Body) => c.name !== 'Real company')
+      .map((c: Body) => [c.name, c.shortName])
+      .sort(),
+  ).toEqual(zhCN.companies.map((c) => [c.name, c.shortName]).sort());
   expect(present.password).toEqual(expect.any(String));
   expect(present.accounts.map((a: Body) => a.role).sort()).toEqual([
     'agent',

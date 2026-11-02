@@ -57,6 +57,7 @@ export function CompanyCard({
         return t('companies.form.countryInvalid');
       if (field === 'website') return t('companies.form.websiteInvalid');
       if (field === 'name') return t('companies.form.nameRequired');
+      if (field === 'shortName') return t('support.tooLong', { max: 64 });
       if (field === 'address') return t('support.tooLong', { max: 255 });
       if (field === 'description') return t('support.tooLong', { max: 30000 });
       return t('support.tooLong', { max: 100 });
@@ -99,6 +100,23 @@ export function CompanyCard({
           disabled={!editable}
           error={errors.name}
           onChange={(value) => save('name', value ?? '')}
+        />
+      </PropertyRow>
+      <PropertyRow
+        htmlFor={`${ID}-short-name`}
+        label={
+          <RowLabel saving={saving === 'shortName'}>
+            {t('companies.fields.shortName')}
+          </RowLabel>
+        }
+      >
+        <PropertyText
+          id={`${ID}-short-name`}
+          aria-label={t('companies.fields.shortName')}
+          value={company.shortName}
+          disabled={!editable}
+          error={errors.shortName}
+          onChange={(value) => save('shortName', value)}
         />
       </PropertyRow>
       <PropertyRow

@@ -38,6 +38,8 @@ export interface DemoTag {
 export interface DemoCompany {
   readonly key: string;
   readonly name: string;
+  /** What the team calls it; lists and ticket rows show it. */
+  readonly shortName: string;
   readonly type: 'direct' | 'partner' | 'distributor' | 'other';
   readonly industry: string;
   readonly state: string;

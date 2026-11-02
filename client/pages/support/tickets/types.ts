@@ -65,7 +65,7 @@ export interface TicketSummary {
   readonly substatus: SubstatusRef | null;
   readonly priority: Priority;
   readonly source: TicketSource;
-  readonly company: Named | null;
+  readonly company: (Named & { readonly shortName?: string | null }) | null;
   readonly contact: Named | null;
   readonly serviceId: string;
   readonly ownerId: string | null;

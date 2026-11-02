@@ -468,6 +468,7 @@ async function createCustomers(
       values: {
         id: randomUUID(),
         name: company.name,
+        shortName: company.shortName,
         type: company.type,
         industry: company.industry,
         country: 'CN',
