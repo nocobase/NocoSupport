@@ -237,7 +237,7 @@ const enUS = {
       description: 'About the company',
       owner: 'Owner',
       status: 'Status',
-      shareTickets: 'Colleagues see each other’s tickets',
+      shareTickets: 'Share tickets',
     },
     type: {
       direct: 'Direct',
