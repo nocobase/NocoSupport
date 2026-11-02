@@ -140,11 +140,12 @@ describe('app client routes', () => {
         'contact-detail',
         ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
-      ...systemSettingsAuthorizations,
+      // The catalog and the tags head System settings (their navigation order), before the template's pages.
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // Tags are created and edited in place, so the dictionary has no child routes.
       { name: 'ticketTags', authorizedAs: 'settings:support.tags' },
+      ...systemSettingsAuthorizations,
       ...['ticketStatuses', 'ticketStatusesNew', 'ticketStatusesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.ticketStatuses' }),
       ),

@@ -644,7 +644,12 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.services' },
       action: 'read',
     },
-    navigation: { title: 'navigation.services', icon: ClipboardList },
+    // First in System settings, then the tags: the two people set up most.
+    navigation: {
+      title: 'navigation.services',
+      icon: ClipboardList,
+      order: -2,
+    },
     componentLoader: () => import('./pages/support/service-catalog/index.js'),
   },
   {
@@ -657,7 +662,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.tags' },
       action: 'read',
     },
-    navigation: { title: 'navigation.tags', icon: Tags },
+    navigation: { title: 'navigation.tags', icon: Tags, order: -1 },
     componentLoader: () => import('./pages/support/tags/index.js'),
   },
   {
