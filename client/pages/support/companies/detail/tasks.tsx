@@ -5,37 +5,19 @@ import type {
   PaginationState,
   SortingState,
 } from '@tanstack/react-table';
-import { SearchIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Outlet, useOutlet, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { Button } from '#components/ui/button';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
 import { useTaskColumns } from '../../tasks/columns.js';
-import {
-  StatusFilter,
-  TasksEmpty,
-  TasksNoResults,
-} from '../../tasks/list-states.js';
+import { TasksEmpty, TasksNoResults } from '../../tasks/list-states.js';
 import { useAnyTask } from '../../tasks/list-data.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type { TaskSummary, TasksOutletContext } from '../../tasks/types.js';
@@ -48,27 +30,16 @@ const SORTABLE = ['status', 'dueAt', 'updatedAt'] as const;
 
 /**
  * Tab `tasks` of a company's page (tasks design §3.9): the tasks linked to any of its tickets, latest update first
- * until a header sorts. Like the Tickets tab, the search, status, sort and page stay in this tab's state rather than
- * the URL, which belongs to the companies list behind (its `q`, sort and page).
+ * until a header sorts. Like the Tickets tab, the status filter, sort and page stay in this tab's state rather than
+ * the URL, which belongs to the companies list behind (its filters, sort and page).
  */
 export default function CompanyTasksTab(): ReactElement {
   const { t } = useTranslation();
   // A company's page, or a contact's: then the tasks linked to the contact's tickets.
   const { company, contact, reloadCompany, focusTitle } =
     useOutletContext<RecordTabsContext>();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState('');
+  // No value is To do, the default; All statuses is `all`.
   const [status, setStatus] = useState<string>();
-  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  // The filter toggle and its panel, the search first; the toggle in the row above the list.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
-    open: filtersOpen,
-    onOpenChange: setFiltersOpen,
-  });
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
@@ -81,14 +52,10 @@ export default function CompanyTasksTab(): ReactElement {
     setPagination((current) => ({ ...current, pageIndex: 0 }));
   };
   const sort = sorting[0] ?? DEFAULT_SORT;
-  // Typing searches about 300 ms after the last key; the box keeps its own text meanwhile (A7).
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setSearch(text.trim());
-      setPagination((current) => ({ ...current, pageIndex: 0 }));
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  function changeStatus(value: string | null): void {
+    setStatus(value ?? undefined);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+  }
 
   const base = new URLSearchParams(
     contact
@@ -96,7 +63,6 @@ export default function CompanyTasksTab(): ReactElement {
       : { view: 'all', companyId: company.id },
   );
   const query = new URLSearchParams(base);
-  if (search) query.set('q', search);
   if (status) query.set('status', status);
   query.set('page', String(pagination.pageIndex + 1));
   query.set('pageSize', String(PAGE_SIZE));
@@ -109,7 +75,7 @@ export default function CompanyTasksTab(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const filtered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
+  const filtered = Boolean(shownQuery.get('status'));
   const probe = useAnyTask({
     base: base.toString(),
     needed: rows !== undefined && !request.error && total === 0 && !filtered,
@@ -124,29 +90,35 @@ export default function CompanyTasksTab(): ReactElement {
     reloadCompany();
   }, [reloadRows, reloadProbe, reloadCompany]);
   const focusAfterDelete = useCallback(() => {
-    const focus = (): void => {
-      if (searchRef.current) searchRef.current.focus();
-      else focusTitle();
-    };
-    requestAnimationFrame(focus);
+    requestAnimationFrame(focusTitle);
     window.setTimeout(() => {
-      if (document.activeElement === document.body) focus();
+      if (document.activeElement === document.body) focusTitle();
     }, 400);
   }, [focusTitle]);
-  const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-  useFocusOnReturn(useOutlet() !== null, focusSearch);
+  useFocusOnReturn(useOutlet() !== null, focusTitle);
   const outletContext = useMemo<TasksOutletContext>(
     () => ({ reload: reloadAll, focusAfterDelete }),
     [reloadAll, focusAfterDelete],
   );
 
   function clearFilters(): void {
-    setText('');
-    setSearch('');
-    setStatus(undefined);
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
-    searchRef.current?.focus();
+    changeStatus(null);
   }
+
+  // The tab's filters as the lists' Filters menu (no text search): the status, To do when none is picked.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('tasks.fields.status'),
+      options: [
+        { value: 'done', label: t('tasks.status.done') },
+        { value: 'cancelled', label: t('tasks.status.cancelled') },
+        { value: 'all', label: t('tasks.status.all') },
+      ],
+      value: status ?? null,
+      onChange: changeStatus,
+    },
+  ];
 
   const columns = useTaskColumns({
     columns: ['title', 'status', 'dueAt', 'owner', 'tickets', 'updatedAt'],
@@ -176,14 +148,8 @@ export default function CompanyTasksTab(): ReactElement {
         action={
           <Button
             variant='outline'
-            onClick={() => {
-              setStatus('all');
-              // Opens the filters so focus can land on the status filter that now reads All statuses.
-              setFiltersOpen(true);
-              requestAnimationFrame(() =>
-                document.getElementById('company-tasks-status')?.focus(),
-              );
-            }}
+            // The Filters menu then shows Status as All statuses.
+            onClick={() => changeStatus('all')}
           >
             {t('tasks.empty.showAll')}
           </Button>
@@ -219,48 +185,18 @@ export default function CompanyTasksTab(): ReactElement {
 
   return (
     <>
-      {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder={t('tasks.search.placeholder')}
-              aria-label={t('tasks.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            <StatusFilter
-              id='company-tasks-status'
-              value={status}
-              onChange={(value) => {
-                setStatus(value ?? undefined);
-                setPagination((current) => ({ ...current, pageIndex: 0 }));
-              }}
-            />
-            {text.trim() || status ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-        embedded={{
-          actions:
-            loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null,
-          trailing: <RefreshButton loading={loading} onRefresh={reloadAll} />,
-        }}
-      />
+      {/* The tab has no header of its own: its row has the Filters menu on the left and Refresh last (guideline R4). */}
+      <div className='flex items-center gap-2'>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+          <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+        </div>
+        <div className='flex shrink-0 items-center gap-2'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          <RefreshButton loading={loading} onRefresh={reloadAll} />
+        </div>
+      </div>
       {content}
       {/* A task's page opens over this tab (I9). */}
       <Outlet context={outletContext} />

@@ -294,16 +294,75 @@ describe('approvals list', () => {
     expect(
       await screen.findByRole('link', { name: 'AP-12' }),
     ).toBeInTheDocument();
-    // Show all opens the filters, closed until then, and focuses the status filter.
+    // The Filters menu then counts the status, shown as a chip that reads All statuses.
     expect(
       screen.getByRole('button', {
         name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
       }),
-    ).toHaveAttribute('aria-expanded', 'true');
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.approvals.status.all)).toBeInTheDocument();
+  });
+
+  it('filters through the header menu by status and item, with no text search', async () => {
+    await render('/approvals/all');
+    await screen.findByRole('link', { name: 'AP-12' });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const filters = screen.getByRole('button', {
+      name: enUS.listToolbar.filters,
+    });
+    // The filters sit before the create button.
+    expect(
+      filters.compareDocumentPosition(
+        screen.getByRole('button', { name: enUS.approvals.new }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(filters);
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.approvals.fields.status,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.approvals.status.rejected,
+      }),
+    );
     await waitFor(() =>
-      expect(
-        screen.getByRole('combobox', { name: enUS.approvals.status.label }),
-      ).toHaveFocus(),
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'approvals',
+          query: expect.objectContaining({ view: 'all', status: 'rejected' }),
+        }),
+      ),
+    );
+
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.approvals.fields.item }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Training credit' }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'approvals',
+          query: expect.objectContaining({
+            status: 'rejected',
+            itemId: 'i-credit',
+          }),
+        }),
+      ),
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'approvals',
+        query: expect.objectContaining({ q: expect.anything() }),
+      }),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/approvals/all?status=rejected&itemId=i-credit',
     );
   });
 

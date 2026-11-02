@@ -1,27 +1,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon, SearchIcon } from 'lucide-react';
+import { AlertCircleIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
 import { Outlet, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -33,7 +26,6 @@ import { useUrlSearch } from '#hooks/use-url-search';
 
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
-import { FilterSelect } from '../tickets/filter-select.js';
 import { RefreshButton } from '../tickets/refresh-button.js';
 import type { ListBody } from '../types.js';
 import { TASK_SORTABLE, useTaskColumns } from './columns.js';
@@ -63,8 +55,9 @@ export default function MyTasksTab(): ReactElement {
   const { allowed, pending } = useMyTasksAllowed();
   const searchRef = useRef<HTMLInputElement>(null);
   const { active } = useListLocation();
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const all = searchParams.get('status') === 'all';
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
@@ -73,16 +66,13 @@ export default function MyTasksTab(): ReactElement {
   const sort = sortingState[0] ?? TABLE_OPTIONS.defaultSorting[0];
   const sortChosen = searchParams.has('sort');
 
-  // The filters start closed; the empty state's "Show all" opens them to focus the scope filter.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const hasFilters = text.trim() !== '' || all;
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: (search ? 1 : 0) + (all ? 1 : 0),
-    open: filtersOpen,
-    onOpenChange: setFiltersOpen,
-  });
+  function changeScope(value: string | null): void {
+    updateParams((params) => {
+      if (value) params.set('status', 'all');
+      else params.delete('status');
+      params.delete('page');
+    });
+  }
   function clearFilters(): void {
     clear((params) => params.delete('status'));
     searchRef.current?.focus();
@@ -90,7 +80,6 @@ export default function MyTasksTab(): ReactElement {
 
   const remote = new URLSearchParams({
     view: 'mine',
-    ...(search ? { q: search } : {}),
     ...(all ? { status: 'all' } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
@@ -112,7 +101,7 @@ export default function MyTasksTab(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'status'].some((name) => shownQuery.get(name));
+  const rowsFiltered = Boolean(shownQuery.get('status'));
   const probe = useAnyTask({
     base: 'view=mine',
     needed:
@@ -187,20 +176,7 @@ export default function MyTasksTab(): ReactElement {
         title={t('tasks.empty.todoTitle')}
         description={t('myTickets.tasks.todoEmpty.description')}
         action={
-          <Button
-            variant='outline'
-            onClick={() => {
-              updateParams((params) => {
-                params.set('status', 'all');
-                params.delete('page');
-              });
-              // Opens the filters so focus can land on the scope filter that now reads All.
-              setFiltersOpen(true);
-              requestAnimationFrame(() =>
-                document.getElementById('my-tasks-scope')?.focus(),
-              );
-            }}
-          >
+          <Button variant='outline' onClick={() => changeScope('all')}>
             {t('myTickets.tasks.todoEmpty.showAll')}
           </Button>
         }
@@ -229,6 +205,18 @@ export default function MyTasksTab(): ReactElement {
     );
   }
 
+  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a value the
+  // list shows the open tasks; All adds the done and cancelled ones.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('tasks.fields.status'),
+      options: [{ value: 'all', label: t('myTickets.tasks.scope.all') }],
+      value: all ? 'all' : null,
+      onChange: changeScope,
+    },
+  ];
+
   return (
     <PageContainer>
       <PageHeader
@@ -238,77 +226,27 @@ export default function MyTasksTab(): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The sort is not a filter: its reset sits before the filters while a column sort is chosen. */}
+            {sortChosen ? (
+              <Button
+                variant='outline'
+                onClick={() =>
+                  updateParams((params) => {
+                    params.delete('sort');
+                    params.delete('order');
+                    params.delete('page');
+                  })
+                }
+              >
+                {t('tasks.resetSort')}
+              </Button>
+            ) : null}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
         }
       />
       <MyWorkTabs basePath={basePath} />
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('tasks.search.placeholder')}
-              aria-label={t('tasks.search.label')}
-            />
-          </InputGroup>
-        }
-        persistent={
-          // The sort is not a filter: its reset stays visible while the filters are closed.
-          sortChosen ? (
-            <Button
-              variant='outline'
-              onClick={() =>
-                updateParams((params) => {
-                  params.delete('sort');
-                  params.delete('order');
-                  params.delete('page');
-                })
-              }
-            >
-              {t('tasks.resetSort')}
-            </Button>
-          ) : null
-        }
-        filters={
-          <>
-            <FilterSelect
-              id='my-tasks-scope'
-              value={all ? 'everything' : undefined}
-              allLabel={t('myTickets.tasks.scope.open')}
-              groups={[
-                {
-                  options: [
-                    {
-                      value: 'everything',
-                      label: t('myTickets.tasks.scope.all'),
-                    },
-                  ],
-                },
-              ]}
-              onChange={(value) =>
-                updateParams((params) => {
-                  if (value) params.set('status', 'all');
-                  else params.delete('status');
-                  params.delete('page');
-                })
-              }
-              aria-label={t('myTickets.tasks.scope.label')}
-            />
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
       {content}
       <Outlet context={outletContext} />
     </PageContainer>

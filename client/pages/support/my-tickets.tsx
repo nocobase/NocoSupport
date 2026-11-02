@@ -1,6 +1,6 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ListTodoIcon, SearchIcon } from 'lucide-react';
+import { ListTodoIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -11,8 +11,7 @@ import {
 import { matchPath, Outlet, useLocation, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -23,11 +22,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -42,7 +36,6 @@ import { MyWorkTabs } from './tasks/my-work-tabs.js';
 import { useFocusOnReturn } from './use-focus-on-return.js';
 import { TableSkeleton } from './skeletons.js';
 import { type TicketColumn, useTicketColumns } from './tickets/columns.js';
-import { FilterSelect } from './tickets/filter-select.js';
 import { RefreshButton } from './tickets/refresh-button.js';
 import type { TicketsOutletContext, TicketSummary } from './tickets/types.js';
 import type { ListBody } from './types.js';
@@ -104,8 +97,9 @@ function MyTicketsList({
   const { session } = useAuthentication();
   const searchRef = useRef<HTMLInputElement>(null);
   const { active } = useListLocation();
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const roleParam = searchParams.get('role');
   const role = ROLES.find((item) => item === roleParam);
   const includeDone = searchParams.get('includeDone') === 'true';
@@ -122,12 +116,6 @@ function MyTicketsList({
       params.delete('page');
     });
   }
-  const hasFilters = text.trim() !== '' || Boolean(role || includeDone);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [search, role, includeDone].filter(Boolean).length,
-  });
   function clearFilters(): void {
     clear((params) => {
       params.delete('role');
@@ -138,7 +126,6 @@ function MyTicketsList({
 
   const remote = new URLSearchParams({
     view: 'mine',
-    ...(search ? { q: search } : {}),
     ...(role ? { role } : {}),
     ...(includeDone ? { includeDone: 'true' } : {}),
     page: String(paginationState.pageIndex + 1),
@@ -164,7 +151,7 @@ function MyTicketsList({
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'role', 'includeDone'].some((name) =>
+  const rowsFiltered = ['role', 'includeDone'].some((name) =>
     shownQuery.get(name),
   );
 
@@ -245,6 +232,28 @@ function MyTicketsList({
     );
   }
 
+  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a status
+  // value the list leaves the done tickets out.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'role',
+      label: t('myTickets.column.me'),
+      options: ROLES.map((value) => ({
+        value,
+        label: t(`myTickets.role.${value}`),
+      })),
+      value: role ?? null,
+      onChange: (value) => changeParam('role', value),
+    },
+    {
+      key: 'includeDone',
+      label: t('tickets.fields.status'),
+      options: [{ value: 'true', label: t('myTickets.scope.all') }],
+      value: includeDone ? 'true' : null,
+      onChange: (value) => changeParam('includeDone', value),
+    },
+  ];
+
   return (
     <PageContainer>
       <PageHeader
@@ -254,81 +263,27 @@ function MyTicketsList({
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The sort is not a filter: its reset sits before the filters while a column sort is chosen. */}
+            {sort ? (
+              <Button
+                variant='ghost'
+                onClick={() =>
+                  updateParams((params) => {
+                    params.delete('sort');
+                    params.delete('order');
+                    params.delete('page');
+                  })
+                }
+              >
+                {t('myTickets.resetSort')}
+              </Button>
+            ) : null}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
         }
       />
       <MyWorkTabs basePath={basePath} />
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('tickets.search.placeholder')}
-              aria-label={t('tickets.search.label')}
-            />
-          </InputGroup>
-        }
-        persistent={
-          // The sort is not a filter: its reset stays visible while the filters are closed.
-          sort ? (
-            <Button
-              variant='ghost'
-              onClick={() =>
-                updateParams((params) => {
-                  params.delete('sort');
-                  params.delete('order');
-                  params.delete('page');
-                })
-              }
-            >
-              {t('myTickets.resetSort')}
-            </Button>
-          ) : null
-        }
-        filters={
-          <>
-            <FilterSelect
-              className='w-full sm:w-40'
-              value={role}
-              allLabel={t('myTickets.role.all')}
-              groups={[
-                {
-                  options: ROLES.map((value) => ({
-                    value,
-                    label: t(`myTickets.role.${value}`),
-                  })),
-                },
-              ]}
-              onChange={(value) => changeParam('role', value)}
-              aria-label={t('myTickets.role.label')}
-            />
-            <FilterSelect
-              className='w-full sm:w-40'
-              value={includeDone ? 'true' : undefined}
-              allLabel={t('myTickets.scope.open')}
-              groups={[
-                {
-                  options: [{ value: 'true', label: t('myTickets.scope.all') }],
-                },
-              ]}
-              onChange={(value) => changeParam('includeDone', value)}
-              aria-label={t('myTickets.scope.label')}
-            />
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
       {content}
       <Outlet context={outletContext} />
     </PageContainer>

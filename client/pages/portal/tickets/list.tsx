@@ -1,14 +1,13 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import { PlusIcon, SearchIcon, TicketIcon } from 'lucide-react';
+import { PlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
 import {
   Link,
@@ -22,8 +21,7 @@ import {
 } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table/pagination';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -35,11 +33,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
@@ -83,8 +76,8 @@ const TABLE_OPTIONS = {
 
 /**
  * Route `/portal/tickets/:scope`: the customer's tickets (Mine) or their company's (My company's, only while the company
- * shares tickets), as a list of rows rather than a table — phones first (portal design §3.2, §12). Search, status,
- * sort and page are in the URL; a ticket and the create dialog open over it.
+ * shares tickets), as a list of rows rather than a table — phones first (portal design §3.2, §12). Status, sort and
+ * page are in the URL; a ticket and the create dialog open over it.
  */
 export default function PortalTicketListPage(): ReactElement {
   const { scope = '' } = useParams();
@@ -150,8 +143,9 @@ function TicketList({
   const searchRef = useRef<HTMLInputElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const statusParam = searchParams.get('status');
   const status =
     statusParam === 'done' || statusParam === 'all' ? statusParam : undefined;
@@ -170,16 +164,6 @@ function TicketList({
       params.delete('page');
     });
   }
-  const hasFilters = text.trim() !== '' || Boolean(status);
-  // The filters start closed; the empty state's "Show done" opens them to focus the status filter.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
-    open: filtersOpen,
-    onOpenChange: setFiltersOpen,
-  });
   function clearFilters(): void {
     clear((params) => params.delete('status'));
     searchRef.current?.focus();
@@ -187,7 +171,6 @@ function TicketList({
 
   const remote = new URLSearchParams({
     scope,
-    ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
@@ -209,7 +192,7 @@ function TicketList({
   const total = request.data?.meta.total;
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
+  const rowsFiltered = Boolean(shownQuery.get('status'));
   // Design §3.2: an empty Open page is "nothing open" unless the customer has no ticket at all.
   const probe = useListData<ListBody<PortalTicketSummary>>(
     `portal/tickets?scope=${scope}&status=all&pageSize=1`,
@@ -325,14 +308,7 @@ function TicketList({
         <EmptyContent>
           <Button
             variant='outline'
-            onClick={() => {
-              changeParams({ status: 'done' });
-              // Opens the filters so focus can land on the status filter that now reads Done.
-              setFiltersOpen(true);
-              requestAnimationFrame(() =>
-                document.getElementById('portal-filter-status')?.focus(),
-              );
-            }}
+            onClick={() => changeParams({ status: 'done' })}
           >
             {t('portal.list.openEmpty.showDone')}
           </Button>
@@ -414,6 +390,21 @@ function TicketList({
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
 
+  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a status the
+  // list shows the open tickets.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('portal.list.status.field'),
+      options: [
+        { value: 'done', label: t('portal.list.status.done') },
+        { value: 'all', label: t('portal.list.status.all') },
+      ],
+      value: status ?? null,
+      onChange: (value) => changeParams({ status: value }),
+    },
+  ];
+
   return (
     <PageContainer className={cn(PORTAL_PAGE, 'max-w-4xl')}>
       <PageHeader
@@ -423,7 +414,31 @@ function TicketList({
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The order is not a filter: it sits before the filters, then the primary action. */}
+            <FilterSelect
+              className='w-auto'
+              value={sort}
+              allLabel={t('portal.list.sort.activity')}
+              groups={[
+                {
+                  options: [
+                    {
+                      value: 'createdAt',
+                      label: t('portal.list.sort.created'),
+                    },
+                  ],
+                },
+              ]}
+              onChange={(value) =>
+                changeParams(
+                  value
+                    ? { sort: 'createdAt', order: 'desc' }
+                    : { sort: null, order: null },
+                )
+              }
+              aria-label={t('portal.list.sort.label')}
+            />
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             {!deciding && !noTicketsAtAll && !error ? newButton : null}
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
@@ -441,74 +456,6 @@ function TicketList({
           ))}
         </nav>
       ) : null}
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('portal.list.search.placeholder')}
-              aria-label={t('portal.list.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto'>
-              <FilterSelect
-                id='portal-filter-status'
-                className='w-full sm:w-40'
-                value={status === 'all' ? 'any' : status}
-                allLabel={t('portal.list.status.open')}
-                groups={[
-                  {
-                    options: [
-                      { value: 'done', label: t('portal.list.status.done') },
-                      { value: 'any', label: t('portal.list.status.all') },
-                    ],
-                  },
-                ]}
-                onChange={(value) =>
-                  changeParams({ status: value === 'any' ? 'all' : value })
-                }
-                aria-label={t('portal.list.status.label')}
-              />
-              <FilterSelect
-                className='w-full sm:w-40'
-                value={sort}
-                allLabel={t('portal.list.sort.activity')}
-                groups={[
-                  {
-                    options: [
-                      {
-                        value: 'createdAt',
-                        label: t('portal.list.sort.created'),
-                      },
-                    ],
-                  },
-                ]}
-                onChange={(value) =>
-                  changeParams(
-                    value
-                      ? { sort: 'createdAt', order: 'desc' }
-                      : { sort: null, order: null },
-                  )
-                }
-                aria-label={t('portal.list.sort.label')}
-              />
-            </div>
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('portal.list.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
       {content}
       {/* The create dialog and a ticket's page open over the list and refresh it through its context. */}
       <Outlet context={outletContext} />

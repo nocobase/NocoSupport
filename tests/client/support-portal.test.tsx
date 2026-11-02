@@ -300,6 +300,34 @@ describe('portal list', () => {
     );
   });
 
+  it('filters by status through the header menu, with no text search', async () => {
+    await render('/portal/tickets/mine');
+    await screen.findByRole('link', { name: /Export fails/u });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.portal.list.status.field,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.portal.list.status.done,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({ scope: 'mine', status: 'done' }),
+        }),
+      ),
+    );
+  });
+
   it('sends 公司的 back to 我的 when the company does not share tickets', async () => {
     await render('/portal/tickets/company', {
       ...me,
@@ -339,6 +367,15 @@ describe('portal list', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.portal.list.new }),
     ).toHaveLength(1);
+    // Show done applies the filter straight away.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.portal.list.openEmpty.showDone }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine?status=done',
+      ),
+    );
   });
 
   it('shows the access-ended page when the portal refuses the person', async () => {

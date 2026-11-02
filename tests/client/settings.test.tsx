@@ -9,7 +9,7 @@ import {
   defineAppRoutes,
   defineClientPlugin,
 } from '@nocobase/app-client/plugins';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes, Route, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,8 +40,7 @@ const namespaces = {
 };
 
 describe('template system settings', () => {
-  it('loads real client data, searches without losing typed input and hides actions without permission', async () => {
-    const user = userEvent.setup();
+  it('loads real client data, filters through the Filters menu and hides actions without permission', async () => {
     const calls = vi.fn(({ path }: { path: string }) =>
       path === 'authorization/permissions'
         ? { data: { unrestricted: false, permissions: [] } }
@@ -57,23 +56,32 @@ describe('template system settings', () => {
     expect(
       screen.queryByRole('link', { name: 'New user' }),
     ).not.toBeInTheDocument();
-    // The search is in the filter panel, behind the toggle in the header.
-    await user.click(screen.getByRole('button', { name: /^Filters/u }));
-    const search = screen.getByRole('textbox', {
-      name: enUS.settings.userSearch,
-    });
-    await user.type(search, 'Ali');
+    // No text search: the Filters menu alone, in the header.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.settings.status }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.settings.disabled,
+      }),
+    );
     await waitFor(() =>
-      expect(calls).toHaveBeenCalledWith(
+      expect(calls).toHaveBeenLastCalledWith(
         expect.objectContaining({
           path: 'users',
-          query: expect.objectContaining({ q: 'Ali' }),
+          query: expect.objectContaining({ status: 'disabled' }),
         }),
       ),
     );
-    expect(search).toHaveValue('Ali');
+    expect(
+      calls.mock.calls.some(([call]) => Reflect.has(call.query ?? {}, 'q')),
+    ).toBe(false);
   });
-  it('waits for Chinese composition and restores the textbox from history query changes', async () => {
+  it('follows history changes to the filters in the URL', async () => {
     const calls = vi.fn(({ path }: { path: string }) =>
       path === 'authorization/permissions'
         ? { data: { unrestricted: false, permissions: [] } }
@@ -82,7 +90,9 @@ describe('template system settings', () => {
     function HistoryControls() {
       const navigate = useNavigate();
       return (
-        <button onClick={() => void navigate('?q=Bob')}>External query</button>
+        <button onClick={() => void navigate('?status=disabled')}>
+          External filter
+        </button>
       );
     }
     await renderWithApp(
@@ -97,36 +107,30 @@ describe('template system settings', () => {
         fetch: answerApi(calls),
       },
     );
-    // A query in the URL counts on the toggle; the search is in its panel.
+    expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
     await userEvent.click(
-      await screen.findByRole('button', { name: /^Filters/u }),
+      screen.getByRole('button', { name: 'External filter' }),
     );
-    const search = screen.getByRole('textbox', {
-      name: enUS.settings.userSearch,
-    });
-    fireEvent.compositionStart(search);
-    fireEvent.change(search, { target: { value: '张三' } });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-    });
-    expect(
-      calls.mock.calls.some(
-        ([call]) => Reflect.get(call, 'query')?.q === '张三',
-      ),
-    ).toBe(false);
-    fireEvent.compositionEnd(search);
     await waitFor(() =>
       expect(calls).toHaveBeenCalledWith(
         expect.objectContaining({
           path: 'users',
-          query: expect.objectContaining({ q: '张三' }),
+          query: expect.objectContaining({ status: 'disabled' }),
         }),
       ),
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'External query' }),
-    );
-    await waitFor(() => expect(search).toHaveValue('Bob'));
+    // The applied filter shows on the Filters button and as a chip.
+    expect(
+      await screen.findByRole('button', { name: 'Filters (1 applied)' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.settings.status,
+        ),
+      }),
+    ).toBeVisible();
   });
   it('shows failed role options with retry and prevents incomplete saves', async () => {
     const calls = vi.fn(({ path }: { path: string }) => {

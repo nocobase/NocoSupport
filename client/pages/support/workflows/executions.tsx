@@ -1,17 +1,9 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { SearchIcon } from 'lucide-react';
-import { type ReactElement, useMemo, useRef } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { Outlet, useLocation, useOutlet } from 'react-router';
 
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { RecordLink } from '#components/record-link';
-import { Button } from '#components/ui/button';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { WorkflowExecutionList } from '#extensions/nocobase-workflow-management/execution-list';
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
@@ -51,9 +43,10 @@ export interface Execution {
 
 /**
  * Tab `executions` of Workflow management: the records one workflow runs on — tickets or tasks, picked by the
- * Workflow control, since the server lists one workflow at a time — with their current status, searched and paged by
- * the server, by the latest transition or by the state's stored code; workflow, search, status, sort, order and page in
- * the URL (Lifecycle UI, tasks design §3.10). The record's title and owner do not sort (T1.8).
+ * Workflow control, since the server lists one workflow at a time — with their current status, filtered and paged by
+ * the server, by the latest transition or by the state's stored code; workflow, status, sort, order and page in the
+ * URL (Lifecycle UI, tasks design §3.10). No text search: the Filters menu alone. The record's title and owner do
+ * not sort (T1.8).
  */
 export default function WorkflowExecutionsPage(): ReactElement {
   const { t } = useTranslation();
@@ -63,9 +56,9 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const format = useTicketFormat();
   const workflowTitle = useWorkflowTitle();
   const approvalFormat = useApprovalFormat();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const workflowParam = searchParams.get('workflow');
   const workflow: WorkflowName = isOneOfValues(WORKFLOWS, workflowParam)
     ? workflowParam
@@ -79,11 +72,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const statusParam = searchParams.get('status');
   const status =
     statusParam && states.includes(statusParam) ? statusParam : undefined;
-  // The filter toggle and its panel, the search first; the toggle in the row above the list.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: (search ? 1 : 0) + (status ? 1 : 0),
-  });
   // The date orders the rows unless the URL says `sort=status`; the state then sorts ascending by default.
   const sortByStatus = searchParams.get('sort') === 'status';
   const orderParam = searchParams.get('order');
@@ -107,7 +95,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
     return map;
   }, [ticketOptions.options]);
   const remote = new URLSearchParams({
-    ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(sortByStatus ? { sort: 'status' } : {}),
     order,
@@ -128,10 +115,33 @@ export default function WorkflowExecutionsPage(): ReactElement {
   );
   if (child) return <Outlet />;
 
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('workflows.executions.filters.state'),
+      options: states.map((value) => ({
+        value,
+        label:
+          workflow === 'tasks'
+            ? t(`tasks.status.${value}`)
+            : workflow === 'approvals'
+              ? t(`approvals.status.${value}`)
+              : t(`tickets.status.${value}`),
+      })),
+      value: status ?? null,
+      onChange: (value) =>
+        updateParams((params) => {
+          if (value) params.set('status', value);
+          else params.delete('status');
+          params.delete('page');
+        }),
+    },
+  ];
+
   const rows = request.data?.data ?? [];
   const total = request.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const filtered = Boolean(search || status);
+  const filtered = Boolean(status);
   const setPage = (next: number) =>
     updateParams((params) => {
       if (next > 1) params.set('page', String(next));
@@ -188,113 +198,42 @@ export default function WorkflowExecutionsPage(): ReactElement {
       }))}
       loaded={request.data !== undefined && !request.error}
       loading={request.loading}
-      filters={null}
-      toolbar={
-        <ListToolbar
-          state={toolbar}
-          search={
-            <InputGroup className='w-full sm:w-72'>
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchRef}
-                {...inputProps}
-                placeholder={
-                  workflow === 'tasks'
-                    ? t('workflows.executions.taskSearchPlaceholder')
-                    : workflow === 'approvals'
-                      ? t('workflows.executions.approvalSearchPlaceholder')
-                      : t('workflows.executions.search.placeholder')
-                }
-                aria-label={t('workflows.executions.search.label')}
-              />
-            </InputGroup>
-          }
-          persistent={
-            <>
-              {/* A view control rather than a filter: it picks the list, resets the filters, and Clear filters leaves it. */}
-              <FilterSelect
-                value={workflow === 'tickets' ? undefined : workflow}
-                allLabel={workflowTitle({ name: 'tickets', title: '' })}
-                groups={[
+      // The list's own row: the Workflow control (a view control rather than a filter: it picks the list, resets the
+      // filters, and Clear filters leaves it), then the Filters menu; the list puts Refresh on the right.
+      filters={
+        <>
+          <FilterSelect
+            value={workflow === 'tickets' ? undefined : workflow}
+            allLabel={workflowTitle({ name: 'tickets', title: '' })}
+            groups={[
+              {
+                options: [
                   {
-                    options: [
-                      {
-                        value: 'tasks',
-                        label: workflowTitle({ name: 'tasks', title: '' }),
-                      },
-                      {
-                        value: 'approvals',
-                        label: workflowTitle({ name: 'approvals', title: '' }),
-                      },
-                    ],
+                    value: 'tasks',
+                    label: workflowTitle({ name: 'tasks', title: '' }),
                   },
-                ]}
-                onChange={(value) =>
-                  updateParams((params) => {
-                    for (const name of ['q', 'status', 'page', 'sort', 'order'])
-                      params.delete(name);
-                    if (value) params.set('workflow', value);
-                    else params.delete('workflow');
-                  })
-                }
-                aria-label={t('workflows.executions.workflowFilter')}
-              />
-            </>
-          }
-          filters={
-            <>
-              <FilterSelect
-                value={status}
-                allLabel={t('workflows.executions.filters.allStates')}
-                groups={[
                   {
-                    options: states.map((value) => ({
-                      value,
-                      label:
-                        workflow === 'tasks'
-                          ? t(`tasks.status.${value}`)
-                          : workflow === 'approvals'
-                            ? t(`approvals.status.${value}`)
-                            : t(`tickets.status.${value}`),
-                    })),
+                    value: 'approvals',
+                    label: workflowTitle({ name: 'approvals', title: '' }),
                   },
-                ]}
-                onChange={(value) =>
-                  updateParams((params) => {
-                    if (value) params.set('status', value);
-                    else params.delete('status');
-                    params.delete('page');
-                  })
-                }
-                aria-label={t('workflows.executions.filters.state')}
-              />
-              {text.trim() || status ? (
-                <Button
-                  variant='ghost'
-                  onClick={() => {
-                    clear((params) => params.delete('status'));
-                    searchRef.current?.focus();
-                  }}
-                >
-                  {t('support.filters.clear')}
-                </Button>
-              ) : null}
-            </>
-          }
-          embedded={{
-            trailing: (
-              <Button
-                variant='outline'
-                disabled={request.loading}
-                onClick={request.reload}
-              >
-                {t('actions.refresh')}
-              </Button>
-            ),
-          }}
-        />
+                ],
+              },
+            ]}
+            onChange={(value) =>
+              updateParams((params) => {
+                for (const name of ['status', 'page', 'sort', 'order'])
+                  params.delete(name);
+                if (value) params.set('workflow', value);
+                else params.delete('workflow');
+              })
+            }
+            aria-label={t('workflows.executions.workflowFilter')}
+          />
+          <FilterMenu
+            dimensions={filterDimensions}
+            onClear={() => clear((params) => params.delete('status'))}
+          />
+        </>
       }
       status={
         request.error ? (

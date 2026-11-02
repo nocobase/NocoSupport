@@ -98,14 +98,24 @@ it('uses role labels and paired server filters, retaining the source and orderin
       }),
     }),
   );
-  // The filters start closed; the toggle counts the role filter the URL carries.
+  // The Filters menu starts closed; its button counts the role filter the URL carries, shown as a chip.
   const toggle = screen.getByRole('button', { name: 'Filters (1 applied)' });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(
+    screen.getByRole('button', {
+      name: enUS.listToolbar.removeFilter.replace(
+        '{{name}}',
+        enUS.settings.assignedRoles,
+      ),
+    }),
+  ).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Clear filters' }),
   ).not.toBeInTheDocument();
   await userEvent.click(toggle);
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'Clear filters' }),
+  );
   await waitFor(() =>
     expect(screen.getByTestId('location').textContent).not.toContain(
       'roleScope=',
@@ -378,7 +388,7 @@ it('keeps loaded users visible when role labels fail and provides retry without 
   ).not.toBeInTheDocument();
 });
 
-it('refreshes a filtered list after disabling a user, corrects an empty last page and restores search focus', async () => {
+it('refreshes a filtered list after disabling a user, corrects an empty last page and restores focus to the filters', async () => {
   let disabled = false;
   const user = userEvent.setup();
   await renderWithApp(
@@ -426,7 +436,7 @@ it('refreshes a filtered list after disabling a user, corrects an empty last pag
     expect(screen.getByTestId('location')).toHaveTextContent('page=1'),
   );
   expect(screen.getByTestId('location')).toHaveTextContent('status=enabled');
-  // The search is in the closed filter panel, so focus returns to the panel's toggle in its place.
+  // With no search box, focus returns to the Filters button.
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /^Filters/u })).toHaveFocus(),
   );

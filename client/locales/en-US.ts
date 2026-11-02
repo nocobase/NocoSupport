@@ -699,7 +699,7 @@ const enUS = {
     },
   },
 
-  // The list toolbar's filter toggle (`client/components/list-toolbar.tsx`).
+  // The list filter menu's button and chips (`client/components/filter-menu.tsx`).
   listToolbar: {
     filters: 'Filters',
     filtersApplied: 'Filters ({{count}} applied)',
@@ -722,28 +722,15 @@ const enUS = {
       placeholder: 'Search by number or title…',
     },
     filters: {
-      status: 'Filter by status',
-      allStatuses: 'All statuses',
       open: 'Not done',
-      substatus: 'Filter by sub-status',
-      allSubstatuses: 'All sub-statuses',
-      priority: 'Filter by priority',
-      allPriorities: 'All priorities',
-      owner: 'Filter by owner',
-      allOwners: 'All owners',
-      more: 'More filters',
-      moreCount: 'More filters · {{count}}',
-      company: 'Company',
-      allCompanies: 'All companies',
-      service: 'Service',
-      allServices: 'All services',
-      tag: 'Tag',
-      allTags: 'All tags',
-      source: 'Source',
-      allSources: 'All sources',
-      created: 'Created',
-      chip: '{{label}}: {{value}}',
-      remove: 'Remove filter "{{label}}: {{value}}"',
+      searchOwner: 'Search people',
+      searchCompany: 'Search companies',
+      createdPresets: {
+        today: 'Today',
+        last7: 'Last 7 days',
+        last30: 'Last 30 days',
+        thisMonth: 'This month',
+      },
       unknown: 'Unknown',
     },
     fields: {
@@ -1050,24 +1037,14 @@ const enUS = {
     description: "Tasks you own and everyone's, handled by due time.",
     views: { label: 'Task views', mine: 'Mine', all: 'All' },
     new: 'New task',
-    search: { label: 'Search tasks', placeholder: 'Search task titles…' },
     status: {
-      label: 'Filter by status',
       todo: 'To do',
       done: 'Done',
       cancelled: 'Cancelled',
       all: 'All statuses',
     },
-    due: {
-      label: 'Filter by due time',
-      any: 'Any due time',
-      overdue: 'Overdue',
-    },
-    owner: {
-      label: 'Filter by owner',
-      all: 'All owners',
-      placeholder: 'Search people…',
-    },
+    due: { overdue: 'Overdue' },
+    owner: { placeholder: 'Search people…' },
     fields: {
       title: 'Title',
       description: 'Description',
@@ -1221,16 +1198,7 @@ const enUS = {
       descriptionNoCompany: 'Submit problems here and follow their progress.',
       tabs: { label: 'Ticket views', mine: 'Mine', company: "My company's" },
       new: 'New ticket',
-      search: {
-        label: 'Search tickets',
-        placeholder: 'Search by number or title…',
-      },
-      status: {
-        label: 'Filter by status',
-        open: 'Open',
-        done: 'Done',
-        all: 'All',
-      },
+      status: { field: 'Status', done: 'Done', all: 'All' },
       sort: {
         label: 'Sort',
         activity: 'Latest activity',
@@ -1361,16 +1329,10 @@ const enUS = {
     title: 'My tickets',
     description: 'Tickets you own or take part in, and tasks assigned to you.',
     role: {
-      label: 'Filter by role',
-      all: 'Owned or joined',
       owner: 'Owned by me',
       participant: 'Joined',
     },
-    scope: {
-      label: 'Filter by completion',
-      open: 'Not done',
-      all: 'All, including done',
-    },
+    scope: { all: 'All, including done' },
     me: { owner: 'Owner', participant: 'Participant' },
     column: { me: 'My role' },
     resetSort: 'Back to urgency order',
@@ -1380,7 +1342,7 @@ const enUS = {
     },
     tabs: { label: 'My tickets views', tickets: 'Tickets', tasks: 'Tasks' },
     tasks: {
-      scope: { label: 'Filter by status', open: 'To do', all: 'All' },
+      scope: { all: 'All' },
       empty: {
         title: 'No tasks assigned to you',
         description: 'Tasks someone assigns to you show up here.',
@@ -1412,23 +1374,13 @@ const enUS = {
       all: 'All',
     },
     new: 'New approval',
-    search: {
-      label: 'Search approvals',
-      placeholder: 'Search by approval number, ticket number or title…',
-    },
     status: {
-      label: 'Filter by status',
       all: 'All statuses',
       draft: 'Draft',
       pending: 'Pending',
       approved: 'Approved',
       rejected: 'Rejected',
       withdrawn: 'Withdrawn',
-    },
-    itemFilter: {
-      label: 'Filter by item',
-      all: 'All items',
-      disabled: 'Disabled',
     },
     items: {
       refund: 'Refund',
@@ -1875,20 +1827,14 @@ const enUS = {
     executions: {
       workflowFilter: 'Workflow',
       task: 'Task',
-      taskSearchPlaceholder: 'Search by task title…',
       approval: 'Approval',
-      approvalSearchPlaceholder: 'Search by approval number…',
       detailTitle: 'Execution details',
-      search: {
-        label: 'Search executions',
-        placeholder: 'Search by ticket number or title…',
-      },
       empty: {
         title: 'No executions yet',
         description: 'They appear once tickets start moving.',
       },
       noResults: 'No executions match',
-      filters: { state: 'Filter by status', allStates: 'All statuses' },
+      filters: { state: 'Status' },
       record: 'Ticket',
       owner: 'Owner',
       workflow: 'Workflow',
@@ -2369,9 +2315,7 @@ const enUS = {
         'Files not used within {{count}} hours of upload are cleaned up automatically',
     },
     files: {
-      search: 'Search by file name…',
       owner: 'Belongs to',
-      ownerAll: 'All',
       ownerType: {
         ticket: 'Ticket',
         task: 'Task',

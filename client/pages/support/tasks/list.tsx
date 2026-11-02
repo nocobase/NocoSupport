@@ -1,13 +1,12 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { PlusIcon, SearchIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -21,16 +20,10 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -42,14 +35,12 @@ import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
 import { LoadError } from '../load-error.js';
-import { RemotePicker } from '../remote-picker.js';
 import { TableSkeleton } from '../skeletons.js';
-import { FilterSelect } from '../tickets/filter-select.js';
 import { RefreshButton } from '../tickets/refresh-button.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody, Named } from '../types.js';
 import { TASK_SORTABLE, useTaskColumns } from './columns.js';
-import { StatusFilter, TasksEmpty, TasksNoResults } from './list-states.js';
+import { TasksEmpty, TasksNoResults } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useAnyTask } from './list-data.js';
 import {
@@ -73,10 +64,10 @@ const tableOptions = (view: TaskView) => ({
   defaultSorting: [DEFAULT_SORT[view]],
 });
 /** The list's own filters: what Clear filters removes and what makes a result "filtered". */
-const FILTERS = ['q', 'status', 'due', 'ownerId'] as const;
+const FILTERS = ['status', 'due', 'ownerId'] as const;
 
 /**
- * Route `/tasks/:view`: Mine or All as a tab, with search, filters and server paging (design §3.2). The task
+ * Route `/tasks/:view`: Mine or All as a tab, with a Filters menu and server paging (design §3.2). The task
  * page and the create dialog open over it through its Outlet.
  */
 export default function TaskListPage(): ReactElement {
@@ -100,7 +91,6 @@ export default function TaskListPage(): ReactElement {
 function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
-  const searchRef = useRef<HTMLInputElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
   const viewAll = useCan({
@@ -114,8 +104,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const canCreate = createPermission.can;
   const options = tableOptions(view);
 
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   const status =
@@ -141,29 +132,31 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     });
   }
 
-  const [pickedOwner, setPickedOwner] = useState<Named | null>(null);
-  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const hasFilters =
-    text.trim() !== '' || Boolean(status || overdue || ownerId);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [search, status, overdue, ownerId].filter(Boolean).length,
-    open: filtersOpen,
-    onOpenChange: setFiltersOpen,
-  });
+  // The people the owner filter offers (All only): the first ones by name, narrowed on the server by the menu's
+  // search box a moment after typing stops.
+  const [ownerQuery, setOwnerQuery] = useState('');
+  const [ownerSearch, setOwnerSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setOwnerSearch(ownerQuery.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [ownerQuery]);
+  const owners = useListData<{ data: Named[] }>(
+    ownerSearch
+      ? `supportAssignees?${new URLSearchParams({ q: ownerSearch })}`
+      : 'supportAssignees',
+    { active: view === 'all', keepPreviousData: true },
+  );
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
     });
-    setPickedOwner(null);
-    searchRef.current?.focus();
   }
 
   const remote = new URLSearchParams({
     view,
-    ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(overdue ? { overdue: 'true' } : {}),
     ...(ownerId ? { ownerId } : {}),
@@ -188,7 +181,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'status', 'overdue', 'ownerId'].some((name) =>
+  const rowsFiltered = ['status', 'overdue', 'ownerId'].some((name) =>
     shownQuery.get(name),
   );
   const probe = useAnyTask({
@@ -208,44 +201,32 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     reloadProbe();
   }, [reloadRows, reloadProbe]);
 
-  // A filter restored from the URL is named from the people list, never left blank (guideline T1.2).
+  // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
+  // blank (guideline T1.2).
+  const ownerOffered = owners.data?.data.some(
+    (person) => person.id === ownerId,
+  );
+  const ownerInRows = rows?.find((row) => row.ownerId === ownerId)?.owner;
   const people = useListData<{ data: Named[] }>('supportAssignees?limit=500', {
-    active: Boolean(ownerId && pickedOwner?.id !== ownerId),
+    active: Boolean(ownerId && !ownerOffered && !ownerInRows),
   });
-  const selectedOwner: Named | null = ownerId
-    ? {
-        id: ownerId,
-        name:
-          [
-            pickedOwner,
-            people.data?.data.find((person) => person.id === ownerId),
-            rows?.find((row) => row.ownerId === ownerId)?.owner,
-          ].find((item) => item?.id === ownerId && item.name)?.name ??
-          t('tickets.filters.unknown'),
-      }
-    : null;
+  const ownerName = ownerId
+    ? ([
+        ownerInRows,
+        people.data?.data.find((person) => person.id === ownerId),
+      ].find((item) => item?.id === ownerId && item.name)?.name ??
+      t('tickets.filters.unknown'))
+    : undefined;
 
-  const focusSearchAfterReloadRef = useRef(false);
-  useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
-  }, [loading]);
-
-  const focusAfterDelete = useCallback(() => {
-    requestAnimationFrame(() => searchRef.current?.focus());
-    window.setTimeout(() => {
-      if (document.activeElement === document.body) searchRef.current?.focus();
-    }, 400);
-  }, []);
-  const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-  useFocusOnReturn(!active, focusSearch);
+  // Without a search box, a task page closing hands focus back to its row only (useFocusOnReturn).
+  const focusNothing = useCallback(() => undefined, []);
+  useFocusOnReturn(!active, focusNothing);
   const outletContext = useMemo<TasksOutletContext>(
-    () => ({ reload, focusAfterDelete }),
-    [reload, focusAfterDelete],
+    () => ({ reload }),
+    [reload],
   );
 
-  // A tab switch keeps the search, status and due filters; the owner, the sort and the page belong to the view.
+  // A tab switch keeps the status and due filters; the owner, the sort and the page belong to the view.
   const tabTarget = (tab: TaskView) => {
     const params = new URLSearchParams(location.search);
     for (const name of ['page', 'sort', 'order', 'ownerId'])
@@ -288,15 +269,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
 
   let content: ReactElement;
   if (error) {
-    content = (
-      <LoadError
-        error={error}
-        onRetry={() => {
-          focusSearchAfterReloadRef.current = true;
-          reload();
-        }}
-      />
-    );
+    content = <LoadError error={error} onRetry={reload} />;
   } else if (deciding) {
     content = <TableSkeleton />;
   } else if (total === 0 && !rowsFiltered && probe.any === false) {
@@ -325,14 +298,8 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
         action={
           <Button
             variant='outline'
-            onClick={() => {
-              changeParams({ status: 'all' });
-              // Opens the filters so focus can land on the status filter that now reads All statuses.
-              setFiltersOpen(true);
-              requestAnimationFrame(() =>
-                document.getElementById('tasks-filter-status')?.focus(),
-              );
-            }}
+            // The Filters menu then shows Status as All statuses.
+            onClick={() => changeParams({ status: 'all' })}
           >
             {t('tasks.empty.showAll')}
           </Button>
@@ -362,6 +329,50 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     );
   }
 
+  // The filters, a menu in the header (no text search). Status has To do as its default, which stays out of the URL
+  // and the menu: no value is To do, and All statuses is `status=all`.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('tasks.fields.status'),
+      options: [
+        { value: 'done', label: t('tasks.status.done') },
+        { value: 'cancelled', label: t('tasks.status.cancelled') },
+        { value: 'all', label: t('tasks.status.all') },
+      ],
+      value: status ?? null,
+      onChange: (value) => changeParams({ status: value }),
+    },
+    {
+      key: 'due',
+      label: t('tasks.fields.dueAt'),
+      options: [{ value: 'overdue', label: t('tasks.due.overdue') }],
+      value: overdue ? 'overdue' : null,
+      onChange: (value) => changeParams({ due: value }),
+    },
+    ...(view === 'all'
+      ? [
+          {
+            key: 'ownerId',
+            label: t('tasks.fields.owner'),
+            options: (owners.data?.data ?? []).map((person) => ({
+              value: person.id,
+              label: person.name,
+            })),
+            value: ownerId ?? null,
+            valueLabel: ownerName,
+            onChange: (value: string | null) =>
+              changeParams({ ownerId: value }),
+            search: {
+              value: ownerQuery,
+              onChange: setOwnerQuery,
+              placeholder: t('tasks.owner.placeholder'),
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <PageContainer>
       <PageHeader
@@ -371,7 +382,25 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {
+              // The sort is not a filter: its reset sits before the filters while a header has sorted Mine.
+              view === 'mine' && sortChosen ? (
+                <Button
+                  variant='outline'
+                  onClick={() =>
+                    updateParams((params) => {
+                      params.delete('sort');
+                      params.delete('order');
+                      params.delete('page');
+                    })
+                  }
+                >
+                  {t('tasks.resetSort')}
+                </Button>
+              ) : null
+            }
+            {/* The filters, then the primary action and Refresh on the right. */}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
             {canCreate && !deciding && !error && !emptyAll
               ? createButton
@@ -399,79 +428,6 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
           ))}
         </nav>
       ) : null}
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('tasks.search.placeholder')}
-              aria-label={t('tasks.search.label')}
-            />
-          </InputGroup>
-        }
-        persistent={
-          // The sort is not a filter: its reset stays visible while the filters are closed.
-          view === 'mine' && sortChosen ? (
-            <Button
-              variant='outline'
-              onClick={() =>
-                updateParams((params) => {
-                  params.delete('sort');
-                  params.delete('order');
-                  params.delete('page');
-                })
-              }
-            >
-              {t('tasks.resetSort')}
-            </Button>
-          ) : null
-        }
-        filters={
-          <>
-            <StatusFilter
-              value={status}
-              onChange={(value) => changeParams({ status: value })}
-            />
-            <FilterSelect
-              value={overdue ? 'overdue' : undefined}
-              allLabel={t('tasks.due.any')}
-              groups={[
-                {
-                  options: [
-                    { value: 'overdue', label: t('tasks.due.overdue') },
-                  ],
-                },
-              ]}
-              onChange={(value) => changeParams({ due: value })}
-              aria-label={t('tasks.due.label')}
-            />
-            {view === 'all' ? (
-              <div className='w-full sm:w-40'>
-                <RemotePicker
-                  path='supportAssignees'
-                  value={selectedOwner}
-                  onChange={(owner) => {
-                    setPickedOwner(owner);
-                    changeParams({ ownerId: owner?.id ?? null });
-                  }}
-                  placeholder={t('tasks.owner.all')}
-                  aria-label={t('tasks.owner.label')}
-                />
-              </div>
-            ) : null}
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
       {content}
       {/* The create dialog and the task page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

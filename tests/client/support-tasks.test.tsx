@@ -2,14 +2,16 @@ import type { ApiCall } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Route, Routes } from 'react-router';
+import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import CompanyTasksTab from '../../client/pages/support/companies/detail/tasks.js';
 import TaskPage from '../../client/pages/support/tasks/detail/index.js';
 import { readDue } from '../../client/pages/support/tasks/due.js';
 import TasksPage from '../../client/pages/support/tasks/index.js';
 import TaskListPage from '../../client/pages/support/tasks/list.js';
+import MyTasksTab from '../../client/pages/support/tasks/my-tasks.js';
 import NewTaskPage from '../../client/pages/support/tasks/new.js';
 import { TicketTasksCard } from '../../client/pages/support/tasks/ticket-card.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
@@ -162,6 +164,21 @@ function Pages() {
         }
       />
       <Route path='/card-focus' element={<FocusHarness />} />
+      <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
+      {/* A company's Tasks tab, under the record page that hands it the company. */}
+      <Route
+        element={
+          <Outlet
+            context={{
+              company: { id: 'c-1', name: 'Acme Robotics' },
+              reloadCompany: () => undefined,
+              focusTitle: () => undefined,
+            }}
+          />
+        }
+      >
+        <Route path='/company/tasks' element={<CompanyTasksTab />} />
+      </Route>
     </Routes>
   );
 }
@@ -302,24 +319,195 @@ describe('tasks list', () => {
         '/tasks/all?status=all',
       ),
     );
-    // Show all opens the filters, closed until then, and focuses the status filter that now reads All statuses.
+    // The Filters menu then counts the status, shown as a chip that reads All statuses.
     expect(
       screen.getByRole('button', {
         name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
       }),
-    ).toHaveAttribute('aria-expanded', 'true');
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.tasks.status.all)).toBeInTheDocument();
+  });
+
+  it('filters through the header menu, with no text search, and offers 清除筛选 when nothing matches', async () => {
+    listAnswer = (call) => (call.query?.ownerId ? page([]) : page([summary]));
+    await render('/tasks/all');
+    await screen.findByRole('link', { name: summary.title });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const filters = screen.getByRole('button', {
+      name: enUS.listToolbar.filters,
+    });
+    // The filters sit before the create button.
+    expect(
+      filters.compareDocumentPosition(
+        screen.getByRole('button', { name: enUS.tasks.new }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(filters);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tasks.due.overdue,
+      }),
+    );
     await waitFor(() =>
-      expect(
-        screen.getByRole('combobox', { name: enUS.tasks.status.label }),
-      ).toHaveFocus(),
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({ view: 'all', overdue: 'true' }),
+        }),
+      ),
+    );
+
+    // The owner's values come from the people list, narrowed on the server by the search box above them.
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.owner }),
+    );
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: enUS.tasks.owner.placeholder,
+      }),
+      'Agent',
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'supportAssignees',
+          query: expect.objectContaining({ q: 'Agent' }),
+        }),
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: agent.name }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({
+            overdue: 'true',
+            ownerId: agent.id,
+          }),
+        }),
+      ),
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tasks',
+        query: expect.objectContaining({ q: expect.anything() }),
+      }),
+    );
+
+    await userEvent.keyboard('{Escape}');
+    expect(await screen.findByText(enUS.tasks.noResults)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.filters.clear }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/tasks\/all$/u,
+      ),
+    );
+  });
+});
+
+describe('my tasks', () => {
+  it('filters to all tasks through the header menu, with no text search', async () => {
+    await render('/my-tickets/tasks');
+    await screen.findByRole('link', { name: summary.title });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.status }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.myTickets.tasks.scope.all,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({ view: 'mine', status: 'all' }),
+        }),
+      ),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/my-tickets/tasks?status=all',
     );
   });
 
-  it('offers 清除筛选 when a search matches nothing', async () => {
-    listAnswer = () => page([]);
-    await render('/tasks/all?q=nothing');
+  it('shows all tasks straight from the empty state while done tasks exist', async () => {
+    listAnswer = (call) =>
+      call.query?.status === 'all' ? page([summary]) : page([]);
+    await render('/my-tickets/tasks');
 
-    expect(await screen.findByText(enUS.tasks.noResults)).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.myTickets.tasks.todoEmpty.showAll,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/my-tickets/tasks?status=all',
+      ),
+    );
+    expect(
+      await screen.findByRole('link', { name: summary.title }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a company's 任务 tab", () => {
+  it('filters by status through the Filters menu in its own row, with no text search', async () => {
+    await render('/company/tasks');
+    await screen.findByRole('link', { name: summary.title });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const filters = screen.getByRole('button', {
+      name: enUS.listToolbar.filters,
+    });
+    // The menu leads the tab's row; Refresh ends it.
+    expect(
+      filters.compareDocumentPosition(
+        screen.getByRole('button', { name: enUS.actions.refresh }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(filters);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.status }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tasks.status.done,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({
+            view: 'all',
+            companyId: 'c-1',
+            status: 'done',
+          }),
+        }),
+      ),
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tasks',
+        query: expect.objectContaining({ q: expect.anything() }),
+      }),
+    );
   });
 });
 

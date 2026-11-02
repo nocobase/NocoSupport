@@ -26,20 +26,11 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import { PlusIcon, UsersIcon } from 'lucide-react';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
 import { StatusBadge } from '#components/status-badge';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '#components/ui/select';
 import {
   Empty,
   EmptyMedia,
@@ -48,6 +39,9 @@ import {
   EmptyContent,
 } from '#components/ui/empty';
 import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+
+// The account states the status filter offers, as the URL and the server take them.
+const STATUSES = ['enabled', 'disabled'] as const;
 
 function UserName({ user }: { readonly user: ManagedUser }): ReactElement {
   const canUpdate = useUserPermission('update', user.id);
@@ -166,7 +160,13 @@ export default function UsersPage(): ReactElement {
   const { params, setParams, active } = useListLocation();
   const location = useLocation();
   const listPath = useResolvedPath('.').pathname;
-  const searchRef = useRef<HTMLInputElement>(null);
+  // Application change: the list filters through the header's Filters menu, with no text search. Focus that would have
+  // returned to the search box (back from a drawer, after an update) lands on the Filters button.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const focusFilters = useCallback(
+    () => filtersRef.current?.querySelector<HTMLElement>('button')?.focus(),
+    [],
+  );
   const previousPathRef = useRef(location.pathname);
   useEffect(() => {
     const returned =
@@ -179,21 +179,10 @@ export default function UsersPage(): ReactElement {
         document.activeElement === document.body ||
         !document.activeElement?.isConnected
       )
-        searchRef.current?.focus();
+        focusFilters();
     });
     return () => cancelAnimationFrame(frame);
-  }, [listPath, location.pathname]);
-  const [queryDraft, setQueryDraft] = useState<{
-    key: string;
-    value: string;
-  }>();
-  const query =
-    queryDraft?.key === location.key
-      ? queryDraft.value
-      : (params.get('q') ?? '');
-  const setQuery = (value: string) =>
-    setQueryDraft({ key: location.key, value });
-  const [composing, setComposing] = useState(false);
+  }, [focusFilters, listPath, location.pathname]);
   const options = useSettingsData<{ data: UsersOptions }>('users/options');
   const roleScopes = useMemo(
     () => options.data?.data.roleScopes ?? [],
@@ -219,53 +208,30 @@ export default function UsersPage(): ReactElement {
     })),
   );
   const selectedRole =
-    roleScope && role ? JSON.stringify([roleScope, role]) : 'all';
-  if (
-    selectedRole !== 'all' &&
-    !roleChoices.some((option) => option.value === selectedRole)
-  )
-    roleChoices.push({ value: selectedRole, label: `${roleScope} · ${role}` });
+    roleScope && role ? JSON.stringify([roleScope, role]) : null;
   const { paginationState, sortingState } = readTableUrlState(params, {
     defaultPageSize: 20,
     pageSizeOptions: [20, 50, 100],
     sortColumns: ['name'],
   });
   const page = paginationState.pageIndex + 1;
-  const status = params.get('status') ?? 'all';
+  const status = STATUSES.find((value) => value === params.get('status'));
   const pageSize = paginationState.pageSize;
-  const update = (key: string, value: string) => {
+  const updateFilter = (change: (next: URLSearchParams) => void) => {
     setParams(
       (old) => {
         const next = new URLSearchParams(old);
-        if (value && value !== 'all') next.set(key, value);
-        else next.delete(key);
+        change(next);
         next.delete('page');
         return next;
       },
       { replace: true },
     );
   };
-  useEffect(() => {
-    if (composing || query === (params.get('q') ?? '')) return;
-    const timer = setTimeout(() => {
-      setParams(
-        (old) => {
-          const next = new URLSearchParams(old);
-          if (query) next.set('q', query);
-          else next.delete('q');
-          next.delete('page');
-          return next;
-        },
-        { replace: true },
-      );
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query, composing, params, setParams]);
   const remote = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
-    ...(params.get('q') ? { q: params.get('q')! } : {}),
-    ...(status !== 'all' ? { status } : {}),
+    ...(status ? { status } : {}),
     ...(roleScope ? { roleScope } : {}),
     ...(role ? { role } : {}),
     ...(sortingState[0]
@@ -288,18 +254,10 @@ export default function UsersPage(): ReactElement {
     rowCount:
       !request.loading && !request.error ? request.data?.meta.total : undefined,
   });
-  const clearFilters = () => {
-    setQuery('');
-    setParams(
-      (old) => {
-        const next = new URLSearchParams(old);
-        for (const key of ['q', 'status', 'roleScope', 'role', 'page'])
-          next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const clearFilters = () =>
+    updateFilter((next) => {
+      for (const key of ['status', 'roleScope', 'role']) next.delete(key);
+    });
   const { data: pageData, replaceData, reload: refreshUsers } = request;
   const reload = useCallback(
     (updated?: ManagedUser) => {
@@ -312,9 +270,16 @@ export default function UsersPage(): ReactElement {
         });
       refreshUsers();
       if (updated && location.pathname === listPath)
-        requestAnimationFrame(() => searchRef.current?.focus());
+        requestAnimationFrame(focusFilters);
     },
-    [pageData, replaceData, refreshUsers, location.pathname, listPath],
+    [
+      pageData,
+      replaceData,
+      refreshUsers,
+      location.pathname,
+      listPath,
+      focusFilters,
+    ],
   );
   const canCreate = useUserPermission('create');
   const canAssign = useUserPermission('assign-role');
@@ -391,15 +356,43 @@ export default function UsersPage(): ReactElement {
         {t('settings.newUser')}
       </Button>
     ) : null;
-  const filtered =
-    Boolean(params.get('q') || roleScope || role) || status !== 'all';
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount:
-      (params.get('q') ? 1 : 0) +
-      ((status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0)),
-  });
+  const filtered = Boolean(status || roleScope || role);
+  // The filters, a menu in the header before the create button, as on the support lists.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('settings.status'),
+      options: STATUSES.map((value) => ({
+        value,
+        label: t(`settings.${value}`),
+      })),
+      value: status ?? null,
+      onChange: (value) =>
+        updateFilter((next) => {
+          if (value) next.set('status', value);
+          else next.delete('status');
+        }),
+    },
+    {
+      key: 'role',
+      label: t('settings.assignedRoles'),
+      options: roleChoices,
+      value: selectedRole,
+      // A role the options no longer list (retired, or not loaded yet) is still named, from the URL.
+      valueLabel: selectedRole ? `${roleScope} · ${role}` : undefined,
+      onChange: (value) =>
+        updateFilter((next) => {
+          if (value) {
+            const [scope, key] = JSON.parse(value) as [string, string];
+            next.set('roleScope', scope);
+            next.set('role', key);
+          } else {
+            next.delete('roleScope');
+            next.delete('role');
+          }
+        }),
+    },
+  ];
   return (
     <>
       <PageContainer>
@@ -414,94 +407,13 @@ export default function UsersPage(): ReactElement {
           title={t('settings.users')}
           actions={
             <>
-              {toolbar.toggle}
+              <div ref={filtersRef} className='contents'>
+                <FilterMenu
+                  dimensions={filterDimensions}
+                  onClear={clearFilters}
+                />
+              </div>
               {rows.length || filtered ? create : null}
-            </>
-          }
-        />
-        <ListToolbar
-          state={toolbar}
-          search={
-            <Input
-              ref={searchRef}
-              className='w-full sm:max-w-xs'
-              value={query}
-              aria-label={t('settings.userSearch')}
-              placeholder={t('settings.userSearch')}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={() => setComposing(false)}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          }
-          filters={
-            <>
-              <Select
-                items={['all', 'enabled', 'disabled'].map((value) => ({
-                  value,
-                  label: t(`settings.${value}`),
-                }))}
-                value={status}
-                onValueChange={(value) => update('status', String(value))}
-              >
-                <SelectTrigger aria-label={t('settings.status')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                  {['all', 'enabled', 'disabled'].map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {t(`settings.${item}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select
-                items={[
-                  { value: 'all', label: t('settings.allRoles') },
-                  ...roleChoices,
-                ]}
-                value={selectedRole}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setParams(
-                    (old) => {
-                      const next = new URLSearchParams(old);
-                      next.delete('page');
-                      if (value === 'all') {
-                        next.delete('roleScope');
-                        next.delete('role');
-                      } else {
-                        const [scope, key] = JSON.parse(value) as [
-                          string,
-                          string,
-                        ];
-                        next.set('roleScope', scope);
-                        next.set('role', key);
-                      }
-                      return next;
-                    },
-                    { replace: true },
-                  );
-                }}
-              >
-                <SelectTrigger aria-label={t('settings.roleFilter')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                  {[
-                    { value: 'all', label: t('settings.allRoles') },
-                    ...roleChoices,
-                  ].map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {filtered && (
-                <Button variant='ghost' onClick={clearFilters}>
-                  {t('settings.clear')}
-                </Button>
-              )}
             </>
           }
         />

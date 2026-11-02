@@ -166,9 +166,11 @@ export function ContactRow({
     search: location.search,
   };
   return (
+    // The whole row opens the contact: the name's link stretches over it (its ::after), and the controls inside the
+    // row (call, write, the company, the menu) sit above that so they keep their own clicks.
     <li
       className={cn(
-        'flex items-start gap-3 px-4 py-3',
+        'relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-hover',
         !contact.employed && 'text-muted-foreground',
       )}
     >
@@ -178,7 +180,7 @@ export function ContactRow({
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           <Link
             to={open}
-            className='truncate font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline'
+            className='truncate font-medium text-foreground underline-offset-4 after:absolute after:inset-0 focus-visible:underline'
           >
             {contact.name}
           </Link>
@@ -203,7 +205,7 @@ export function ContactRow({
                   pathname: `companies/${encodeURIComponent(contact.company.id)}`,
                   search: location.search,
                 }}
-                className='truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+                className='relative z-10 truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
               >
                 {contact.company.name}
               </Link>
@@ -217,10 +219,14 @@ export function ContactRow({
         {contact.phone || contact.email ? (
           <div className='flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm'>
             {contact.phone ? (
-              <ContactReach kind='phone' value={contact.phone} />
+              <span className='relative z-10 min-w-0'>
+                <ContactReach kind='phone' value={contact.phone} />
+              </span>
             ) : null}
             {contact.email ? (
-              <ContactReach kind='email' value={contact.email} />
+              <span className='relative z-10 min-w-0'>
+                <ContactReach kind='email' value={contact.email} />
+              </span>
             ) : null}
           </div>
         ) : null}
@@ -233,6 +239,7 @@ export function ContactRow({
               <Button
                 variant='ghost'
                 size='icon-sm'
+                className='relative z-10'
                 aria-label={t('support.actions.more', { name: contact.name })}
               />
             }

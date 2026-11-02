@@ -135,7 +135,9 @@ export function ServiceCard({
           render={
             <Button
               variant='ghost'
-              className='group min-w-0 flex-1 justify-start gap-2 px-2 text-left'
+              // Open is shown by the chevron: the row keeps the card's white rather than the ghost button's grey,
+              // with a light tint only under the pointer.
+              className='group min-w-0 flex-1 justify-start gap-2 px-2 text-left hover:bg-hover aria-expanded:bg-transparent aria-expanded:hover:bg-hover'
             />
           }
         >

@@ -1,12 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  MoreHorizontalIcon,
-  PaperclipIcon,
-  SearchIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { MoreHorizontalIcon, PaperclipIcon, Trash2Icon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -19,8 +14,7 @@ import { useSearchParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -37,11 +31,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -52,7 +41,6 @@ import { formatSize, useAttachmentLocale } from '../attachments/format.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
-import { FilterSelect } from '../tickets/filter-select.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { TruncatedText } from '../truncated.js';
 import type { Named } from '../types.js';
@@ -87,9 +75,9 @@ interface FilesBody {
 }
 
 /**
- * Tab Files (attachments design §3.9): every stored file's metadata, server-paged, searched by name and filtered by
- * what it belongs to. Nothing opens from here (a file opens on its record's page); the record is named only when the
- * viewer may see it. Unattached uploads can be deleted with `update`.
+ * Tab Files (attachments design §3.9): every stored file's metadata, server-paged and filtered by what it belongs to
+ * (no text search: the Filters menu alone). Nothing opens from here (a file opens on its record's page); the record
+ * is named only when the viewer may see it. Unattached uploads can be deleted with `update`.
  */
 export default function AttachmentFilesTab(): ReactElement {
   const { t } = useTranslation();
@@ -101,21 +89,17 @@ export default function AttachmentFilesTab(): ReactElement {
     action: 'update',
   });
   const canDelete = update.can;
-  const searchRef = useRef<HTMLInputElement>(null);
+  // The row above the list that holds the Filters menu; focus that has nowhere else to go lands on its button.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const filtersButton = (): HTMLElement | null =>
+    filtersRef.current?.querySelector<HTMLElement>('button') ?? null;
   const [params] = useSearchParams();
-  const { search, text, inputProps, clear, updateParams } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { clear, updateParams } = useUrlSearch({ resetParams: ['page'] });
   const owner = OWNER_FILTERS.find((value) => value === params.get('owner'));
-  const hasFilters = text.trim() !== '' || owner !== undefined;
-  // The filter toggle and its panel, the search first; the toggle in the row above the list.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: (search ? 1 : 0) + (owner ? 1 : 0),
-  });
+  const hasFilters = owner !== undefined;
   function clearFilters(): void {
     clear((next) => next.delete('owner'));
-    searchRef.current?.focus();
+    filtersButton()?.focus();
   }
 
   const { active } = useListLocation();
@@ -135,7 +119,6 @@ export default function AttachmentFilesTab(): ReactElement {
     page: String(page),
     pageSize: String(pageSize),
   });
-  if (search) query.set('q', search);
   if (owner) query.set('owner', owner);
   const request = useListData<FilesBody>(`attachments?${query}`, {
     active,
@@ -174,7 +157,7 @@ export default function AttachmentFilesTab(): ReactElement {
     readonly target: DeleteTarget | null;
     readonly next: string | null;
   }>({ open: false, target: null, next: null });
-  // After a delete: the next row's menu, else the search box (A6).
+  // After a delete: the next row's menu, else the Filters button (A6).
   const afterDeleteRef = useMemo<{ readonly current: HTMLElement | null }>(
     () => ({
       get current() {
@@ -184,7 +167,9 @@ export default function AttachmentFilesTab(): ReactElement {
             ? document.querySelector<HTMLElement>(
                 `[data-file-menu="${CSS.escape(id)}"]`,
               )
-            : null) ?? searchRef.current
+            : null) ??
+          filtersRef.current?.querySelector<HTMLElement>('button') ??
+          null
         );
       },
     }),
@@ -338,6 +323,24 @@ export default function AttachmentFilesTab(): ReactElement {
     return list;
   }, [canDelete, format, locale, ownerLabel, rows, t]);
 
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'owner',
+      label: t('attachmentSettings.files.owner'),
+      options: OWNER_FILTERS.map((value) => ({
+        value,
+        label: ownerLabel(value),
+      })),
+      value: owner ?? null,
+      onChange: (value) =>
+        updateParams((next) => {
+          if (value) next.set('owner', value);
+          else next.delete('owner');
+          next.delete('page');
+        }),
+    },
+  ];
+
   let content: ReactElement;
   if (error && !rows)
     content = (
@@ -345,7 +348,7 @@ export default function AttachmentFilesTab(): ReactElement {
         error={error}
         onRetry={() => {
           reload();
-          searchRef.current?.focus();
+          filtersButton()?.focus();
         }}
       />
     );
@@ -389,57 +392,13 @@ export default function AttachmentFilesTab(): ReactElement {
 
   return (
     <div className='flex flex-col gap-4'>
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('attachmentSettings.files.search')}
-              aria-label={t('attachmentSettings.files.search')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            <FilterSelect
-              value={owner}
-              allLabel={t('attachmentSettings.files.ownerAll')}
-              groups={[
-                {
-                  options: OWNER_FILTERS.map((value) => ({
-                    value,
-                    label: ownerLabel(value),
-                  })),
-                },
-              ]}
-              onChange={(value) =>
-                updateParams((next) => {
-                  if (value) next.set('owner', value);
-                  else next.delete('owner');
-                  next.delete('page');
-                })
-              }
-              aria-label={t('attachmentSettings.files.owner')}
-            />
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-        embedded={{
-          actions:
-            loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null,
-        }}
-      />
+      {/* The row above the list: the loading spinner, then the filters (the tab has no page header of its own). */}
+      <div ref={filtersRef} className='flex items-center justify-end gap-2'>
+        {loading && rows !== undefined ? (
+          <Spinner className='text-muted-foreground' />
+        ) : null}
+        <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+      </div>
       {content}
       <DeleteDialog
         open={deletion.open}

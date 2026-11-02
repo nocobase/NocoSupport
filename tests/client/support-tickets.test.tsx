@@ -363,16 +363,118 @@ describe('tickets list', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.tickets.create.action }),
     ).toHaveLength(1);
-    // The owner filter would contradict the view, so the opened filters do not offer it.
+    // The owner filter would contradict the view, so the filter menu does not offer it.
     await userEvent.click(
       screen.getByRole('button', { name: enUS.listToolbar.filters }),
     );
     expect(
-      screen.getByRole('combobox', { name: enUS.tickets.filters.status }),
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.status }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('combobox', { name: enUS.tickets.filters.owner }),
+      screen.queryByRole('menuitem', { name: enUS.tickets.fields.owner }),
     ).not.toBeInTheDocument();
+  });
+
+  it('filters through the header menu, without a search box, by company and owner', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: 'NS-1024' });
+
+    // No text search: the Filters menu sits in the header, before New ticket.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const filters = screen.getByRole('button', {
+      name: enUS.listToolbar.filters,
+    });
+    expect(
+      filters.compareDocumentPosition(
+        screen.getByRole('button', { name: enUS.tickets.create.action }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(filters);
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.fields.company,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Acme Robotics' }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({ companyId: 'c-1' }),
+        }),
+      ),
+    );
+    // The menu stays open: the owner is picked from the people the menu lists.
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.owner }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: agent.name }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/all?companyId=c-1&ownerId=agent-1',
+      ),
+    );
+    const last = api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'tickets')
+      .at(-1);
+    expect(last?.query).toEqual(
+      expect.objectContaining({ companyId: 'c-1', ownerId: 'agent-1' }),
+    );
+    expect(last?.query).not.toHaveProperty('q');
+  });
+
+  it('filters by a created-date preset, worked out as days in the browser time zone', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: 'NS-1024' });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.fields.createdAt,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.filters.createdPresets.last7,
+      }),
+    );
+    const now = new Date();
+    const day = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({
+            createdFrom: day(
+              new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6),
+            ),
+            createdTo: day(now),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }),
+        }),
+      ),
+    );
+    // The URL keeps the preset, not the dates, so the range stays relative.
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/tickets/all?created=7d',
+    );
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.tickets.fields.createdAt,
+        ),
+      }),
+    ).toBeInTheDocument();
   });
 
   it('offers no New ticket without create', async () => {
@@ -771,17 +873,21 @@ describe('ticket dialogs and filters', () => {
     listAnswer = () => page([]);
     await render('/tickets/all?ownerId=agent-1');
 
-    // The filters start closed; the toggle counts the owner filter.
-    await userEvent.click(
+    // The Filters button counts the owner filter, and its chip names the owner.
+    expect(
       await screen.findByRole('button', {
         name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
       }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole('combobox', { name: enUS.tickets.filters.owner }),
-      ).toHaveValue(agent.name),
-    );
+    ).toBeInTheDocument();
+    expect(await screen.findByText(agent.name)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.tickets.fields.owner,
+        ),
+      }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -809,6 +915,35 @@ describe('my tickets', () => {
     expect(
       await screen.findByText(enUS.myTickets.me.owner),
     ).toBeInTheDocument();
+  });
+
+  it('filters by role through the header menu, with no text search', async () => {
+    await render('/my-tickets');
+    await screen.findByText(enUS.myTickets.me.owner);
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.myTickets.column.me }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.myTickets.role.participant,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({
+            view: 'mine',
+            role: 'participant',
+          }),
+        }),
+      ),
+    );
   });
 });
 

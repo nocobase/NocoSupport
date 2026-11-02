@@ -213,7 +213,7 @@ it.each(['/users', '/settings/users'])(
     expect(screen.getByTestId('location')).toHaveTextContent(
       `${base}${search}`,
     );
-    // The search is in the closed filter panel, so focus returns to the panel's toggle in its place.
+    // With no search box, focus returns to the Filters button.
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /^Filters/u })).toHaveFocus(),
     );

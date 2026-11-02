@@ -1,18 +1,14 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { enUS, zhCN } from 'date-fns/locale';
 import {
   AlertTriangleIcon,
   ClockIcon,
   InboxIcon,
-  ListFilterIcon,
   PlusIcon,
-  SearchIcon,
   TicketIcon,
   UserIcon,
-  XIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
@@ -34,12 +30,7 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import {
-  DateRangePicker,
-  type DateRangeValue,
-} from '#components/date-range-picker';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -51,17 +42,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import { Field, FieldGroup, FieldLabel } from '#components/ui/field';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -74,12 +54,15 @@ import { cn } from 'cn';
 
 import { LoadError } from '../load-error.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
-import { RemotePicker } from '../remote-picker.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { ListBody, Named } from '../types.js';
-import { fromDateOnly, PRIORITIES, toDateOnly } from '../values.js';
+import { PRIORITIES } from '../values.js';
 import { type TicketColumn, useTicketColumns } from './columns.js';
-import { FilterSelect } from './filter-select.js';
+import {
+  CREATED_PRESET_KEYS,
+  CREATED_PRESETS,
+  createdRange,
+} from './created-presets.js';
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
 import { RefreshButton } from './refresh-button.js';
@@ -111,9 +94,20 @@ const TABLE_OPTIONS = {
   sortColumns: SORTABLE,
   defaultSorting: [DEFAULT_SORT],
 };
-/** The list's own filters: what "Clear filters" removes and what makes a result "filtered". */
+/** The list's filters as the URL holds them: what "Clear filters" removes. */
 const FILTERS = [
-  'q',
+  'status',
+  'substatusId',
+  'priority',
+  'ownerId',
+  'companyId',
+  'serviceId',
+  'tagId',
+  'source',
+  'created',
+] as const;
+/** The filters as the list request carries them: what makes a result "filtered". */
+const REQUEST_FILTERS = [
   'status',
   'substatusId',
   'priority',
@@ -123,7 +117,6 @@ const FILTERS = [
   'tagId',
   'source',
   'createdFrom',
-  'createdTo',
 ] as const;
 /** The views that choose their own owner, where an owner filter would contradict them (design I-1). */
 const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
@@ -158,7 +151,7 @@ const EMPTY_ICONS: Record<Exclude<TicketView, 'all'>, ReactNode> = {
 };
 
 /**
- * Route `/tickets/:view`: one of the ticket views as a tab, with search, filters and server paging (design §3.2).
+ * Route `/tickets/:view`: one of the ticket views as a tab, with a filter menu and server paging (design §3.2).
  * The ticket page and the create dialog open over it through its Outlet.
  */
 export default function TicketListPage(): ReactElement {
@@ -185,16 +178,13 @@ function UnknownView(): ReactElement {
 
 function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const location = useLocation();
   const format = useTicketFormat();
   const { session } = useAuthentication();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const moreRef = useRef<HTMLButtonElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  // Focus falls back to the current view's tab: the list has no search box (A6).
+  const viewsRef = useRef<HTMLElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
-  const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
 
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.tickets' },
@@ -202,8 +192,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   });
   const canCreate = createPermission.can;
 
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   const status =
@@ -215,7 +206,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const priority = isOneOfValues(PRIORITIES, priorityParam)
     ? priorityParam
     : undefined;
-  const ownerId = OWN_OWNER_VIEWS.includes(view) ? undefined : read('ownerId');
+  const ownFilter = !OWN_OWNER_VIEWS.includes(view);
+  const ownerId = ownFilter ? read('ownerId') : undefined;
   const companyId = read('companyId');
   const serviceId = read('serviceId');
   const tagId = read('tagId');
@@ -223,8 +215,11 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const source = isOneOfValues(TICKET_SOURCES, sourceParam)
     ? sourceParam
     : undefined;
-  const createdFrom = read('createdFrom');
-  const createdTo = read('createdTo');
+  // A preset, not dates: the range is worked out on every request, so "last 7 days" stays relative.
+  const createdParam = read('created');
+  const created = isOneOfValues(CREATED_PRESETS, createdParam)
+    ? createdParam
+    : undefined;
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     TABLE_OPTIONS,
@@ -241,51 +236,22 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     });
   }
 
-  const [pickedOwner, setPickedOwner] = useState<Named | null>(null);
-  const [pickedCompany, setPickedCompany] = useState<Named | null>(null);
-
-  const hasFilters =
-    text.trim() !== '' ||
-    Boolean(
-      status ||
-      priority ||
-      ownerId ||
-      companyId ||
-      serviceId ||
-      tagId ||
-      source ||
-      createdFrom ||
-      createdTo,
-    );
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [
-      search,
-      status,
-      substatusId,
-      priority,
-      ownerId,
-      companyId,
-      serviceId,
-      tagId,
-      source,
-      createdFrom || createdTo,
-    ].filter(Boolean).length,
-    toggleRef: toggleRef,
-  });
+  const focusView = useCallback(
+    () =>
+      viewsRef.current
+        ?.querySelector<HTMLElement>('[aria-current="page"]')
+        ?.focus(),
+    [],
+  );
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
     });
-    setPickedOwner(null);
-    setPickedCompany(null);
-    searchRef.current?.focus();
+    focusView();
   }
 
   const remote = new URLSearchParams({
     view,
-    ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(substatusId ? { substatusId } : {}),
     ...(priority ? { priority } : {}),
@@ -294,8 +260,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     ...(serviceId ? { serviceId } : {}),
     ...(tagId ? { tagId } : {}),
     ...(source ? { source } : {}),
-    ...(createdFrom ? { createdFrom, timezone: TIMEZONE } : {}),
-    ...(createdTo ? { createdTo, timezone: TIMEZONE } : {}),
+    ...(created ? { ...createdRange(created), timezone: TIMEZONE } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     sort: sort.id,
@@ -319,72 +284,92 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const shownView = shownQuery.get('view');
-  const rowsFiltered = FILTERS.some((name) => shownQuery.get(name));
+  const rowsFiltered = REQUEST_FILTERS.some((name) => shownQuery.get(name));
 
   const ticketOptions = useTicketOptions();
   const services = useListData<{ data: (Named & { enabled: boolean })[] }>(
     'ticketOptions/services',
   );
 
-  // A filter restored from the URL (a reload, Back, a shared link) is named from its own source, not from the rows,
-  // which may not include it (guideline T1.2): the people list, the company itself, the tags the rows carry.
+  // The owners and companies the menu offers: the first page of each, narrowed on the server by the search box at
+  // the top of their values, a moment after typing stops.
+  const [ownerQuery, setOwnerQuery] = useState('');
+  const [companyQuery, setCompanyQuery] = useState('');
+  const ownerSearch = useDebounced(ownerQuery.trim());
+  const companySearch = useDebounced(companyQuery.trim());
+  const ownerOptions = useListData<{ data: Named[] }>(
+    ownerSearch
+      ? `supportAssignees?${new URLSearchParams({ q: ownerSearch })}`
+      : 'supportAssignees',
+    { active: ownFilter, keepPreviousData: true },
+  );
+  const companyOptions = useListData<{ data: Named[] }>(
+    `ticketOptions/companies?${new URLSearchParams({
+      includeInactive: 'true',
+      ...(companySearch ? { q: companySearch } : {}),
+    })}`,
+    { keepPreviousData: true },
+  );
+
+  // A filter restored from the URL (a reload, Back, a shared link) is named from its own source when neither the
+  // options nor the rows include it (guideline T1.2): the people list, the company itself, the tags the rows carry.
+  const ownerNamed = (id: string) =>
+    ownerOptions.data?.data.find((person) => person.id === id)?.name ??
+    rows?.find((row) => row.ownerId === id)?.owner?.name;
+  const companyNamed = (id: string) =>
+    companyOptions.data?.data.find((company) => company.id === id)?.name ??
+    rows?.find((row) => row.company?.id === id)?.company?.name;
   const people = useListData<{ data: Named[] }>('supportAssignees?limit=500', {
     active: Boolean(
-      ownerId && ownerId !== 'none' && pickedOwner?.id !== ownerId,
+      ownerId &&
+      ownerId !== 'none' &&
+      !ownerOptions.loading &&
+      !ownerNamed(ownerId),
     ),
   });
   const companyRecord = useListData<{ data: Named }>(
     `companies/${encodeURIComponent(companyId ?? '')}`,
-    { active: Boolean(companyId && pickedCompany?.id !== companyId) },
+    {
+      active: Boolean(
+        companyId && !companyOptions.loading && !companyNamed(companyId),
+      ),
+    },
   );
   const unknown = t('tickets.filters.unknown');
-  const nameOf = (
-    id: string,
-    ...sources: (Named | null | undefined)[]
-  ): Named => ({
-    id,
-    name: sources.find((item) => item?.id === id && item.name)?.name ?? unknown,
-  });
-  const selectedOwner: Named | null =
-    ownerId && ownerId !== 'none'
-      ? nameOf(
-          ownerId,
-          pickedOwner,
-          people.data?.data.find((person) => person.id === ownerId),
-          rows?.find((row) => row.ownerId === ownerId)?.owner,
-        )
-      : null;
-  const selectedCompany: Named | null = companyId
-    ? nameOf(
-        companyId,
-        pickedCompany,
-        companyRecord.data?.data,
-        rows?.find((row) => row.company?.id === companyId)?.company,
-      )
-    : null;
-  const selectedTag: Named | null = tagId
-    ? nameOf(
-        tagId,
-        ...(ticketOptions.options?.tags ?? []),
-        ...(rows ?? []).flatMap((row) => row.tags),
-      )
-    : null;
+  const ownerLabel = !ownerId
+    ? undefined
+    : ownerId === 'none'
+      ? t('tickets.views.unassigned')
+      : (ownerNamed(ownerId) ??
+        people.data?.data.find((person) => person.id === ownerId)?.name ??
+        (people.data || people.error ? unknown : undefined));
+  const companyLabel = companyId
+    ? (companyNamed(companyId) ??
+      (companyRecord.data?.data.id === companyId
+        ? companyRecord.data.data.name
+        : undefined) ??
+      (companyRecord.data || companyRecord.error ? unknown : undefined))
+    : undefined;
+  const tagLabel =
+    tagId && rows
+      ? (rows.flatMap((row) => row.tags).find((tag) => tag.id === tagId)
+          ?.name ?? (ticketOptions.options ? unknown : undefined))
+      : undefined;
 
   const outletContext = useMemo<TicketsOutletContext>(
     () => ({ reload }),
     [reload],
   );
-  // Back from a ticket's page: focus its row again, or the search box when the row is gone (A6).
-  const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-  useFocusOnReturn(!active, focusSearch);
+  // Back from a ticket's page: focus its row again, or the current view's tab when the row is gone (A6).
+  useFocusOnReturn(!active, focusView);
 
-  // After "Retry", focus goes back to the search box once the list has answered (A6).
-  const focusSearchAfterReloadRef = useRef(false);
+  // After "Retry", focus goes back to the current view's tab once the list has answered (A6).
+  const focusAfterReloadRef = useRef(false);
   useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
-  }, [loading]);
+    if (loading || !focusAfterReloadRef.current) return;
+    focusAfterReloadRef.current = false;
+    focusView();
+  }, [loading, focusView]);
 
   // The tab links keep the filters and the sorting, never the page; the views that pick the owner drop its filter.
   const tabTarget = (tab: TicketView) => {
@@ -404,7 +389,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     </Button>
   );
 
-  // Only All without any search or filter is an empty list; another empty view is a view with nothing in it (L7).
+  // Only All without any filter is an empty list; another empty view is a view with nothing in it (L7).
   const emptyList =
     rows !== undefined &&
     !error &&
@@ -412,90 +397,142 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     !rowsFiltered &&
     shownView === 'all';
 
-  const statusItems = [
-    { value: 'open', label: t('tickets.filters.open') },
-    ...TICKET_STATES.map((value) => ({
-      value,
-      label: t(`tickets.status.${value}`),
-    })),
-  ];
-  const substatusGroups = (() => {
+  const substatusOptions = (() => {
     const options = ticketOptions.options?.substatuses;
     if (!options || !status) return [];
     const states =
       status === 'open' ? (['pending', 'paused'] as const) : [status];
-    return states.map((state) => ({
-      label: status === 'open' ? t(`tickets.status.${state}`) : undefined,
-      options: options[state].map((item) => ({
+    return states.flatMap((state) =>
+      options[state].map((item) => ({
         value: item.id,
         label: format.substatusName(item),
       })),
-    }));
-  })();
-  const priorityItems = PRIORITIES.map((value) => ({
-    value,
-    label: t(`services.priority.${value}`),
-  }));
-  const serviceItems = (services.data?.data ?? []).map((item) => ({
-    value: item.id,
-    label: item.name,
-  }));
-  const tagItems = (ticketOptions.options?.tags ?? []).map((item) => ({
-    value: item.id,
-    label: item.name,
-  }));
-  const sourceItems = TICKET_SOURCES.map((value) => ({
-    value,
-    label: t(`tickets.source.${value}`),
-  }));
-  const createdRange: DateRangeValue | undefined = (() => {
-    const from = fromDateOnly(createdFrom);
-    const to = fromDateOnly(createdTo);
-    return from && to ? { from, to } : undefined;
+    );
   })();
 
-  const chips: {
-    readonly label: string;
-    readonly value: string;
-    readonly clear: () => void;
-  }[] = [];
-  if (companyId)
-    chips.push({
-      label: t('tickets.filters.company'),
-      value: selectedCompany?.name ?? unknown,
-      clear: () => {
-        setPickedCompany(null);
-        changeParams({ companyId: null });
+  // The filters, a menu in the header, as on the company and contact lists (no text search: the menu alone).
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('tickets.fields.status'),
+      options: [
+        { value: 'open', label: t('tickets.filters.open') },
+        ...TICKET_STATES.map((value) => ({
+          value,
+          label: t(`tickets.status.${value}`),
+        })),
+      ],
+      value: status ?? null,
+      onChange: (value) => changeParams({ status: value, substatusId: null }),
+    },
+    // The sub-statuses belong to the chosen status, so they are offered once a status is.
+    ...(status
+      ? [
+          {
+            key: 'substatusId',
+            label: t('tickets.fields.substatus'),
+            options: substatusOptions,
+            value: substatusId ?? null,
+            valueLabel:
+              substatusId && ticketOptions.options ? unknown : undefined,
+            onChange: (value: string | null) =>
+              changeParams({ substatusId: value }),
+          },
+        ]
+      : []),
+    {
+      key: 'priority',
+      label: t('tickets.fields.priority'),
+      options: PRIORITIES.map((value) => ({
+        value,
+        label: t(`services.priority.${value}`),
+      })),
+      value: priority ?? null,
+      onChange: (value) => changeParams({ priority: value }),
+    },
+    // The views that choose their own owner offer no owner filter (design I-1).
+    ...(ownFilter
+      ? [
+          {
+            key: 'ownerId',
+            label: t('tickets.fields.owner'),
+            options: (ownerOptions.data?.data ?? []).map((person) => ({
+              value: person.id,
+              label: person.name,
+            })),
+            value: ownerId ?? null,
+            valueLabel: ownerLabel,
+            onChange: (value: string | null) =>
+              changeParams({ ownerId: value }),
+            search: {
+              value: ownerQuery,
+              onChange: setOwnerQuery,
+              placeholder: t('tickets.filters.searchOwner'),
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'companyId',
+      label: t('tickets.fields.company'),
+      options: (companyOptions.data?.data ?? []).map((company) => ({
+        value: company.id,
+        label: company.name,
+      })),
+      value: companyId ?? null,
+      valueLabel: companyLabel,
+      onChange: (value) => changeParams({ companyId: value }),
+      search: {
+        value: companyQuery,
+        onChange: setCompanyQuery,
+        placeholder: t('tickets.filters.searchCompany'),
       },
-    });
-  if (serviceId)
-    chips.push({
-      label: t('tickets.filters.service'),
-      value:
-        serviceItems.find((item) => item.value === serviceId)?.label ?? unknown,
-      clear: () => changeParams({ serviceId: null }),
-    });
-  if (tagId)
-    chips.push({
-      label: t('tickets.filters.tag'),
-      value: selectedTag?.name ?? unknown,
-      clear: () => changeParams({ tagId: null }),
-    });
-  if (source)
-    chips.push({
-      label: t('tickets.filters.source'),
-      value: t(`tickets.source.${source}`),
-      clear: () => changeParams({ source: null }),
-    });
-  if (createdFrom || createdTo)
-    chips.push({
-      label: t('tickets.filters.created'),
-      value: t('dateRange.range', {
-        from: createdFrom ? format.date(createdFrom) : '…',
-        to: createdTo ? format.date(createdTo) : '…',
-      }),
-      clear: () => changeParams({ createdFrom: null, createdTo: null }),
-    });
+    },
+    {
+      key: 'serviceId',
+      label: t('tickets.fields.service'),
+      options: (services.data?.data ?? []).map((item) => ({
+        value: item.id,
+        label: item.name,
+      })),
+      value: serviceId ?? null,
+      valueLabel: serviceId && services.data ? unknown : undefined,
+      onChange: (value) => changeParams({ serviceId: value }),
+    },
+    {
+      key: 'tagId',
+      label: t('tickets.fields.tags'),
+      options: (ticketOptions.options?.tags ?? []).map((item) => ({
+        value: item.id,
+        label: item.name,
+      })),
+      value: tagId ?? null,
+      valueLabel: tagLabel,
+      onChange: (value) => changeParams({ tagId: value }),
+    },
+    {
+      key: 'source',
+      label: t('tickets.fields.source'),
+      options: TICKET_SOURCES.map((value) => ({
+        value,
+        label: t(`tickets.source.${value}`),
+      })),
+      value: source ?? null,
+      onChange: (value) => changeParams({ source: value }),
+    },
+    {
+      key: 'created',
+      label: t('tickets.fields.createdAt'),
+      options: CREATED_PRESETS.map((value) => ({
+        value,
+        label: t(
+          `tickets.filters.createdPresets.${CREATED_PRESET_KEYS[value]}`,
+        ),
+      })),
+      value: created ?? null,
+      onChange: (value) => changeParams({ created: value }),
+    },
+  ];
 
   const columns = useTicketColumns({
     columns: COLUMNS,
@@ -509,7 +546,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       <LoadError
         error={error}
         onRetry={() => {
-          focusSearchAfterReloadRef.current = true;
+          focusAfterReloadRef.current = true;
           reload();
         }}
       />
@@ -583,7 +620,6 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     );
   }
 
-  const moreCount = chips.length;
   return (
     <PageContainer>
       <PageHeader
@@ -593,7 +629,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The filters, then the primary action and Refresh on the right. */}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
             {canCreate && rows !== undefined && !error && !emptyList
               ? createButton
@@ -603,6 +640,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         }
       />
       <nav
+        ref={viewsRef}
         aria-label={t('tickets.views.label')}
         className='flex flex-wrap gap-1 border-b pb-2'
       >
@@ -619,213 +657,19 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           </NavLink>
         ))}
       </nav>
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('tickets.search.placeholder')}
-              aria-label={t('tickets.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            <FilterSelect
-              value={status}
-              allLabel={t('tickets.filters.allStatuses')}
-              groups={[{ options: statusItems }]}
-              onChange={(value) =>
-                changeParams({ status: value, substatusId: null })
-              }
-              aria-label={t('tickets.filters.status')}
-            />
-            {status ? (
-              <FilterSelect
-                value={substatusId}
-                allLabel={t('tickets.filters.allSubstatuses')}
-                groups={substatusGroups}
-                onChange={(value) => changeParams({ substatusId: value })}
-                aria-label={t('tickets.filters.substatus')}
-              />
-            ) : null}
-            <FilterSelect
-              value={priority}
-              allLabel={t('tickets.filters.allPriorities')}
-              groups={[{ options: priorityItems }]}
-              onChange={(value) => changeParams({ priority: value })}
-              aria-label={t('tickets.filters.priority')}
-            />
-            {OWN_OWNER_VIEWS.includes(view) ? null : (
-              <div className='w-full sm:w-40'>
-                <RemotePicker
-                  path='supportAssignees'
-                  value={selectedOwner}
-                  onChange={(owner) => {
-                    setPickedOwner(owner);
-                    changeParams({ ownerId: owner?.id ?? null });
-                  }}
-                  placeholder={t('tickets.filters.allOwners')}
-                  aria-label={t('tickets.filters.owner')}
-                />
-              </div>
-            )}
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    ref={moreRef}
-                    variant='outline'
-                    className='w-full sm:w-auto'
-                  />
-                }
-              >
-                <ListFilterIcon data-icon='inline-start' />
-                {moreCount > 0
-                  ? t('tickets.filters.moreCount', { count: moreCount })
-                  : t('tickets.filters.more')}
-              </PopoverTrigger>
-              <PopoverContent align='start' className='w-auto min-w-72'>
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel htmlFor='tickets-filter-company'>
-                      {t('tickets.filters.company')}
-                    </FieldLabel>
-                    <RemotePicker
-                      id='tickets-filter-company'
-                      path='ticketOptions/companies'
-                      query={{ includeInactive: 'true' }}
-                      value={selectedCompany}
-                      onChange={(company) => {
-                        setPickedCompany(company);
-                        changeParams({ companyId: company?.id ?? null });
-                      }}
-                      placeholder={t('tickets.filters.allCompanies')}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor='tickets-filter-service'>
-                      {t('tickets.filters.service')}
-                    </FieldLabel>
-                    <FilterSelect
-                      id='tickets-filter-service'
-                      className='w-full'
-                      value={serviceId}
-                      allLabel={t('tickets.filters.allServices')}
-                      groups={[{ options: serviceItems }]}
-                      onChange={(value) => changeParams({ serviceId: value })}
-                      aria-label={t('tickets.filters.service')}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor='tickets-filter-tag'>
-                      {t('tickets.filters.tag')}
-                    </FieldLabel>
-                    <FilterSelect
-                      id='tickets-filter-tag'
-                      className='w-full'
-                      value={tagId}
-                      allLabel={t('tickets.filters.allTags')}
-                      groups={[{ options: tagItems }]}
-                      onChange={(value) => changeParams({ tagId: value })}
-                      aria-label={t('tickets.filters.tag')}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor='tickets-filter-source'>
-                      {t('tickets.filters.source')}
-                    </FieldLabel>
-                    <FilterSelect
-                      id='tickets-filter-source'
-                      className='w-full'
-                      value={source}
-                      allLabel={t('tickets.filters.allSources')}
-                      groups={[{ options: sourceItems }]}
-                      onChange={(value) => changeParams({ source: value })}
-                      aria-label={t('tickets.filters.source')}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor='tickets-filter-created'>
-                      {t('tickets.filters.created')}
-                    </FieldLabel>
-                    <DateRangePicker
-                      id='tickets-filter-created'
-                      className='w-full'
-                      value={createdRange}
-                      locale={dateLocale}
-                      onChange={(range) =>
-                        changeParams({
-                          createdFrom: range ? toDateOnly(range.from) : null,
-                          createdTo: range ? toDateOnly(range.to) : null,
-                        })
-                      }
-                      labels={{
-                        placeholder: t('dateRange.placeholder'),
-                        label: t('tickets.filters.created'),
-                        range: (from, to) => t('dateRange.range', { from, to }),
-                        presets: {
-                          last7: t('dateRange.presets.last7'),
-                          last30: t('dateRange.presets.last30'),
-                          thisMonth: t('dateRange.presets.thisMonth'),
-                          lastMonth: t('dateRange.presets.lastMonth'),
-                          last90: t('dateRange.presets.last90'),
-                        },
-                      }}
-                    />
-                  </Field>
-                </FieldGroup>
-              </PopoverContent>
-            </Popover>
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-        chips={
-          chips.length > 0 ? (
-            <div className='flex flex-wrap items-center gap-2'>
-              {chips.map((chip) => {
-                const label = t('tickets.filters.chip', {
-                  label: chip.label,
-                  value: chip.value,
-                });
-                return (
-                  <Button
-                    key={chip.label}
-                    variant='secondary'
-                    size='sm'
-                    aria-label={t('tickets.filters.remove', {
-                      label: chip.label,
-                      value: chip.value,
-                    })}
-                    onClick={() => {
-                      chip.clear();
-                      // More filters when the panel is open, else the toggle that opens it.
-                      (moreRef.current ?? toggleRef.current)?.focus();
-                    }}
-                  >
-                    <span className='max-w-96 truncate' title={label}>
-                      {label}
-                    </span>
-                    <XIcon data-icon='inline-end' />
-                  </Button>
-                );
-              })}
-            </div>
-          ) : null
-        }
-      />
       {content}
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />
     </PageContainer>
   );
+}
+
+/** `value` once it has stayed the same for a moment: a search box's text, sent when typing stops. */
+function useDebounced(value: string, delay = 250): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
 }

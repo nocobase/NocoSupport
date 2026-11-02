@@ -400,4 +400,50 @@ describe('设置 → 附件 → 文件', () => {
       await within(dialog).findByText(enUS.attachmentSettings.files.inUse),
     ).toBeVisible();
   });
+
+  it('filters by what a file belongs to through the Filters menu, with no text search', async () => {
+    await renderSupport(
+      <Routes>
+        <Route
+          path='/settings/attachments'
+          element={<AttachmentSettingsPage />}
+        >
+          <Route path='files' element={<AttachmentFilesTab />} />
+        </Route>
+      </Routes>,
+      {
+        route: '/settings/attachments/files',
+        grants: { 'settings:support.attachments': ['read'] },
+        api: settingsApi,
+      },
+    );
+    expect(await screen.findByText('contract.pdf')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.attachmentSettings.files.owner,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.attachmentSettings.files.ownerType.unattached,
+      }),
+    );
+    await waitFor(() =>
+      expect(settingsApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'attachments',
+          query: expect.objectContaining({ owner: 'unattached' }),
+        }),
+      ),
+    );
+    expect(
+      settingsApi.mock.calls.some(([call]) =>
+        Reflect.has(call.query ?? {}, 'q'),
+      ),
+    ).toBe(false);
+  });
 });

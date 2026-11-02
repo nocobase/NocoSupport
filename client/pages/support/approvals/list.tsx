@@ -1,15 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { PlusIcon, SearchIcon, StampIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { PlusIcon, StampIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react';
 import {
   Link,
   Navigate,
@@ -21,8 +13,7 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -34,11 +25,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -52,7 +38,6 @@ import { cn } from 'cn';
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
-import { FilterSelect } from '../tickets/filter-select.js';
 import { RefreshButton } from '../tickets/refresh-button.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody } from '../types.js';
@@ -83,10 +68,10 @@ const tableOptions = (view: ApprovalView) => ({
   defaultSorting: [DEFAULT_SORT[view]],
 });
 /** The list's own filters: what Clear filters removes. */
-const FILTERS = ['q', 'status', 'itemId'] as const;
+const FILTERS = ['status', 'itemId'] as const;
 
 /**
- * Route `/approvals/:view`: Assigned to me, Requested by me or All as a tab, with search, filters and server paging (design §3.2). The
+ * Route `/approvals/:view`: Assigned to me, Requested by me or All as a tab, with a Filters menu and server paging (design §3.2). The
  * approval page and the create dialog open over it through its Outlet.
  */
 export default function ApprovalListPage(): ReactElement {
@@ -125,14 +110,14 @@ function ApprovalList({
   const { t } = useTranslation();
   const location = useLocation();
   const format = useApprovalFormat();
-  const searchRef = useRef<HTMLInputElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
   const { canCreate } = useApprovalPermissions();
   const options = tableOptions(view);
 
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   // On Assigned to me no `status` means Pending and `status=all` every status; elsewhere no `status` is every status.
@@ -165,29 +150,14 @@ function ApprovalList({
     });
   }
 
-  const statusFiltered = queue
-    ? status !== undefined
-    : Boolean(status && status !== 'all');
-  const hasFilters = text.trim() !== '' || Boolean(itemId) || statusFiltered;
-  // The filters start closed; the empty state's "Show all" opens them to focus the status filter.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [search, itemId, statusFiltered].filter(Boolean).length,
-    open: filtersOpen,
-    onOpenChange: setFiltersOpen,
-  });
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
     });
-    searchRef.current?.focus();
   }
 
   const remote = new URLSearchParams({
     view,
-    ...(search ? { q: search } : {}),
     ...(remoteStatus ? { status: remoteStatus } : {}),
     ...(itemId ? { itemId } : {}),
     page: String(paginationState.pageIndex + 1),
@@ -210,9 +180,9 @@ function ApprovalList({
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  // What the rows on screen were asked with: a search, an item, or a status other than the view's default.
+  // What the rows on screen were asked with: an item, or a status other than the view's default.
   const rowsFiltered =
-    Boolean(shownQuery.get('q') || shownQuery.get('itemId')) ||
+    Boolean(shownQuery.get('itemId')) ||
     (queue
       ? shownQuery.get('status') !== 'pending'
       : Boolean(shownQuery.get('status')));
@@ -248,40 +218,15 @@ function ApprovalList({
   const items = useListData<{ data: ApprovalItem[] }>('approvalItems');
   const itemsDenied = statusOf(items.error) === 403;
 
-  const focusSearchAfterReloadRef = useRef(false);
-  useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
-  }, [loading]);
-  const focusAfterApprovalDelete = useCallback(() => {
-    requestAnimationFrame(() => searchRef.current?.focus());
-    window.setTimeout(() => {
-      if (document.activeElement === document.body) searchRef.current?.focus();
-    }, 400);
-  }, []);
-  const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-  useFocusOnReturn(!active, focusSearch);
-  // New approval opened by its URL has no trigger to hand focus back to: once the list is the deepest view again and
-  // nothing holds focus, the search box takes it (A6).
-  const ownPath = location.pathname;
-  const previousPathRef = useRef(ownPath);
-  useEffect(() => {
-    const previous = previousPathRef.current;
-    previousPathRef.current = ownPath;
-    // Only the create dialog: an approval's page hands focus back to its row (useFocusOnReturn).
-    if (previous !== `${ownPath}/new`) return;
-    const timer = window.setTimeout(() => {
-      if (document.activeElement === document.body) focusSearch();
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [ownPath, focusSearch]);
+  // Without a search box, an approval's page closing hands focus back to its row only (useFocusOnReturn).
+  const focusNothing = useCallback(() => undefined, []);
+  useFocusOnReturn(!active, focusNothing);
   const outletContext = useMemo<ApprovalsOutletContext>(
-    () => ({ reload, focusAfterApprovalDelete }),
-    [reload, focusAfterApprovalDelete],
+    () => ({ reload }),
+    [reload],
   );
 
-  // A tab switch keeps the search and the item; the status, sort and page belong to the view.
+  // A tab switch keeps the item; the status, sort and page belong to the view.
   const tabTarget = (tab: ApprovalView) => {
     const params = new URLSearchParams(location.search);
     for (const name of ['page', 'sort', 'order', 'status']) params.delete(name);
@@ -308,15 +253,7 @@ function ApprovalList({
 
   let content: ReactElement;
   if (error) {
-    content = (
-      <LoadError
-        error={error}
-        onRetry={() => {
-          focusSearchAfterReloadRef.current = true;
-          reload();
-        }}
-      />
-    );
+    content = <LoadError error={error} onRetry={reload} />;
   } else if (deciding) {
     content = <TableSkeleton />;
   } else if (unfilteredEmpty && queue && anyAssigned) {
@@ -327,14 +264,8 @@ function ApprovalList({
         action={
           <Button
             variant='outline'
-            onClick={() => {
-              changeParams({ status: 'all' });
-              // Opens the filters so focus can land on the status filter that now reads All statuses.
-              setFiltersOpen(true);
-              requestAnimationFrame(() =>
-                document.getElementById('approvals-filter-status')?.focus(),
-              );
-            }}
+            // The Filters menu then shows Status as All statuses.
+            onClick={() => changeParams({ status: 'all' })}
           >
             {t('approvals.empty.showAll')}
           </Button>
@@ -404,6 +335,44 @@ function ApprovalList({
           name: format.itemName(item),
         }),
   }));
+  // The filters, a menu in the header (no text search). On Assigned to me no value is Pending, its default, and All
+  // statuses is `status=all`; drafts never reach it. Elsewhere no value is every status.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'status',
+      label: t('approvals.fields.status'),
+      options: queue
+        ? [
+            { value: 'approved', label: t('approvals.status.approved') },
+            { value: 'rejected', label: t('approvals.status.rejected') },
+            { value: 'withdrawn', label: t('approvals.status.withdrawn') },
+            { value: 'all', label: t('approvals.status.all') },
+          ]
+        : APPROVAL_STATES.map((state) => ({
+            value: state,
+            label: t(`approvals.status.${state}`),
+          })),
+      value: queue
+        ? (status ?? null)
+        : status === 'all'
+          ? null
+          : (status ?? null),
+      onChange: (value) => changeParams({ status: value }),
+    },
+    // Without item view there is no item filter; items that failed to load leave it out unless one is applied.
+    ...(itemsDenied || (items.error && !itemId)
+      ? []
+      : [
+          {
+            key: 'itemId',
+            label: t('approvals.fields.item'),
+            options: itemOptions,
+            value: itemId ?? null,
+            valueLabel: itemId ? t('tickets.filters.unknown') : undefined,
+            onChange: (value: string | null) => changeParams({ itemId: value }),
+          },
+        ]),
+  ];
 
   return (
     <PageContainer>
@@ -414,7 +383,8 @@ function ApprovalList({
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {toolbar.toggle}
+            {/* The filters, then the primary action and Refresh on the right. */}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
             {canCreate && !deciding && !error && !actionInEmptyState
               ? createButton
@@ -442,90 +412,6 @@ function ApprovalList({
           ))}
         </nav>
       ) : null}
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('approvals.search.placeholder')}
-              aria-label={t('approvals.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
-          <>
-            <FilterSelect
-              id='approvals-filter-status'
-              // Assigned to me: Pending is the default ("all" of the control), All statuses travels as `any`, and drafts never reach it.
-              value={queue ? (status === 'all' ? 'any' : status) : status}
-              allLabel={
-                queue
-                  ? t('approvals.status.pending')
-                  : t('approvals.status.all')
-              }
-              groups={[
-                {
-                  options: queue
-                    ? [
-                        {
-                          value: 'approved',
-                          label: t('approvals.status.approved'),
-                        },
-                        {
-                          value: 'rejected',
-                          label: t('approvals.status.rejected'),
-                        },
-                        {
-                          value: 'withdrawn',
-                          label: t('approvals.status.withdrawn'),
-                        },
-                        { value: 'any', label: t('approvals.status.all') },
-                      ]
-                    : APPROVAL_STATES.map((state) => ({
-                        value: state,
-                        label: t(`approvals.status.${state}`),
-                      })),
-                },
-              ]}
-              onChange={(value) =>
-                changeParams({ status: value === 'any' ? 'all' : value })
-              }
-              aria-label={t('approvals.status.label')}
-            />
-            {itemsDenied ? null : items.error ? (
-              <span className='inline-flex items-center gap-2 text-sm text-destructive'>
-                {t('approvals.form.itemsFailed')}
-                <Button
-                  variant='link'
-                  size='sm'
-                  className='h-auto p-0'
-                  onClick={items.reload}
-                >
-                  {t('status.retry')}
-                </Button>
-              </span>
-            ) : (
-              <FilterSelect
-                value={itemId}
-                allLabel={t('approvals.itemFilter.all')}
-                groups={[{ options: itemOptions }]}
-                onChange={(value) => changeParams({ itemId: value })}
-                aria-label={t('approvals.itemFilter.label')}
-              />
-            )}
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
       {content}
       {/* The create dialog and the approval page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

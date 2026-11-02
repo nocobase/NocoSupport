@@ -268,4 +268,38 @@ describe('workflow management', () => {
 
     expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
   });
+
+  it('filters the executions by status through the Filters menu, with no text search', async () => {
+    await render('/settings/workflows/executions');
+    expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.workflows.executions.filters.state,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.status.done,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'workflows/tickets/executions',
+          query: expect.objectContaining({ status: 'done' }),
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText(enUS.workflows.executions.noResults),
+    ).toBeInTheDocument();
+    expect(
+      api.mock.calls.some(([call]) => Reflect.has(call.query ?? {}, 'q')),
+    ).toBe(false);
+  });
 });
