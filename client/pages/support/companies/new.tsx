@@ -29,6 +29,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RemotePicker } from '../remote-picker.js';
@@ -344,7 +345,7 @@ function NewCompanyForm({
       }
       onSubmit={(event) => onSubmit(event)}
     >
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void resend(input)}

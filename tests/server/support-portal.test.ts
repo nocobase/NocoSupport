@@ -795,3 +795,83 @@ test('a customer account manages no API keys and approves no device sign-in; sta
   expect(approve.body?.error?.reason).not.toBe('PORTAL_ACCOUNT_NOT_ALLOWED');
   expect(approve.status).not.toBe(403);
 });
+
+test('a contact created with portal access signs in with the password answered once, and may be made primary', async ({
+  testApp,
+}) => {
+  const { lead, company, alice } = await world(testApp);
+  // Alice is the company's primary contact before the new one takes over.
+  const made = await send(lead, 'PATCH', `/contacts/${alice.id}`, {
+    version: alice.version,
+    primary: true,
+  });
+  expect(made.status).toBe(200);
+
+  const refused = await send(lead, 'POST', '/contacts', {
+    name: 'Dana',
+    companyId: company.id,
+    portalAccess: true,
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('PORTAL_EMAIL_REQUIRED');
+
+  const created = await send(lead, 'POST', '/contacts', {
+    name: 'Erin',
+    companyId: company.id,
+    email: `erin${worlds}@customer.test`,
+    gender: 'female',
+    primary: true,
+    portalAccess: true,
+  });
+  expect(created.status).toBe(201);
+  expect(created.body.data).toMatchObject({
+    gender: 'female',
+    primary: true,
+    portalAccess: true,
+    portal: { enabled: true },
+  });
+  expect(created.body.previousPrimary).toEqual({
+    id: alice.id,
+    name: alice.name,
+  });
+  const password = created.body.data.portal.initialPassword as string;
+  expect(password).toEqual(expect.any(String));
+  const session = await signIn(testApp, {
+    email: created.body.data.email,
+    password,
+  });
+  expect(session.user.id).toEqual(expect.any(String));
+
+  // Staff may choose the initial password instead.
+  const chosen = await send(lead, 'POST', '/contacts', {
+    name: 'Finn',
+    companyId: company.id,
+    email: `finn${worlds}@customer.test`,
+    portalAccess: true,
+    portalPassword: 'Chosen-pass-42',
+  });
+  expect(chosen.status).toBe(201);
+  expect(chosen.body.data.portal.initialPassword).toBe('Chosen-pass-42');
+  await signIn(testApp, {
+    email: chosen.body.data.email,
+    password: 'Chosen-pass-42',
+  });
+  expect(
+    (
+      await send(lead, 'POST', '/contacts', {
+        name: 'Gus',
+        companyId: company.id,
+        email: `gus${worlds}@customer.test`,
+        portalAccess: true,
+        portalPassword: 'short',
+      })
+    ).status,
+  ).toBe(400);
+
+  // The password is not part of the record afterwards, and Alice is no longer primary.
+  const read = await send(lead, 'GET', `/contacts/${created.body.data.id}`);
+  expect(read.body.data.portal.initialPassword).toBeUndefined();
+  expect(
+    (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data.primary,
+  ).toBe(false);
+});

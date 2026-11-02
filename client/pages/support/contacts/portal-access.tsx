@@ -157,6 +157,11 @@ export function PortalAccessControl({
       </div>
       {reason ? (
         <p className='text-xs text-muted-foreground'>{reason}</p>
+      ) : contact.email ? (
+        // The account signs in with the contact's own email, so changing that changes how they sign in.
+        <p className='text-xs text-muted-foreground'>
+          {t('contacts.portal.signInWithEmail')}
+        </p>
       ) : null}
       {on ? (
         <>

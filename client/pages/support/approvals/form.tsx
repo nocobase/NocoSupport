@@ -32,6 +32,7 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
 
 import {
@@ -822,7 +823,7 @@ function ApprovalForm({
 
   return (
     <form id={FORM_ID} noValidate onSubmit={(event) => void submit(event)}>
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void send(input)}
@@ -1006,6 +1007,7 @@ function ApprovalForm({
         </Field>
         <Field
           {...drop.handlers}
+          data-wide
           data-invalid={filesError ? true : undefined}
           data-dragging={drop.dragging ? true : undefined}
           className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'

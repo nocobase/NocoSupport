@@ -3,8 +3,9 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useOutletContext } from 'react-router';
+import { RefreshCwIcon } from 'lucide-react';
 import { z } from 'zod';
 
 import { FeedbackForm } from '#components/feedback-form';
@@ -19,8 +20,24 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RemotePicker } from '../remote-picker.js';
@@ -31,11 +48,14 @@ import type {
   ContactsOutletContext,
 } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
+import { GENDERS } from '../values.js';
 import {
   type OriginalAttempt,
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
+import { type IssuedPassword, IssuedPasswordDialog } from './portal-access.js';
+import { generatePortalPassword } from './portal-password.js';
 
 const FORM_ID = 'contact-new-form';
 
@@ -45,8 +65,16 @@ interface NewInput {
   readonly phone: string | null;
   readonly email: string | null;
   readonly jobTitle: string | null;
+  readonly gender: (typeof GENDERS)[number];
+  readonly primary: boolean;
   readonly ownerId?: string;
+  readonly portalAccess: boolean;
+  readonly portalPassword?: string;
 }
+/** The created contact, with the portal password the server answers once when access was turned on. */
+type Created = Contact & {
+  readonly portal?: Contact['portal'] & { readonly initialPassword?: string };
+};
 const emailFormat = z.email();
 const named = z.object({ id: z.string(), name: z.string() });
 
@@ -117,39 +145,62 @@ function NewContactForm({
     undefined,
   );
   const entryRef = useRef(false);
+  const [issued, setIssued] = useState<
+    | (IssuedPassword & {
+        readonly created: { readonly id: string; readonly name: string };
+      })
+    | null
+  >(null);
 
   const schema = useMemo(
     () =>
-      z.object({
-        name: z
-          .string()
-          .trim()
-          .min(1, t('contacts.form.nameRequired'))
-          .max(255, t('support.tooLong', { max: 255 })),
-        company: named
-          .nullable()
-          .refine(
-            (value) => value !== null,
-            t('contacts.form.companyRequired'),
-          ),
-        phone: z
-          .string()
-          .trim()
-          .max(64, t('support.tooLong', { max: 64 })),
-        email: z
-          .string()
-          .trim()
-          .max(320, t('support.tooLong', { max: 320 }))
-          .refine(
-            (value) => value === '' || emailFormat.safeParse(value).success,
-            t('contacts.form.emailInvalid'),
-          ),
-        jobTitle: z
-          .string()
-          .trim()
-          .max(255, t('support.tooLong', { max: 255 })),
-        owner: named.nullable(),
-      }),
+      z
+        .object({
+          name: z
+            .string()
+            .trim()
+            .min(1, t('contacts.form.nameRequired'))
+            .max(255, t('support.tooLong', { max: 255 })),
+          company: named
+            .nullable()
+            .refine(
+              (value) => value !== null,
+              t('contacts.form.companyRequired'),
+            ),
+          phone: z
+            .string()
+            .trim()
+            .max(64, t('support.tooLong', { max: 64 })),
+          email: z
+            .string()
+            .trim()
+            .max(320, t('support.tooLong', { max: 320 }))
+            .refine(
+              (value) => value === '' || emailFormat.safeParse(value).success,
+              t('contacts.form.emailInvalid'),
+            ),
+          jobTitle: z
+            .string()
+            .trim()
+            .max(255, t('support.tooLong', { max: 255 })),
+          gender: z.enum(GENDERS),
+          primary: z.boolean(),
+          owner: named.nullable(),
+          portalAccess: z.boolean(),
+          portalPassword: z.string(),
+        })
+        // Checked only while it is sent: with portal access on.
+        .refine(
+          (value) =>
+            !value.portalAccess ||
+            value.email.trim() === '' ||
+            (value.portalPassword.length >= 8 &&
+              value.portalPassword.length <= 128),
+          {
+            path: ['portalPassword'],
+            message: t('contacts.form.portalPasswordLength'),
+          },
+        ),
     [t],
   );
 
@@ -162,7 +213,12 @@ function NewContactForm({
       phone: '',
       email: '',
       jobTitle: '',
+      gender: 'unknown' as (typeof GENDERS)[number],
+      primary: false,
       owner: null,
+      portalAccess: false,
+      // Generated up front so it can be read or changed before Create.
+      portalPassword: generatePortalPassword(),
     },
   });
 
@@ -173,16 +229,23 @@ function NewContactForm({
       phone: values.phone || null,
       email: values.email || null,
       jobTitle: values.jobTitle || null,
+      gender: values.gender,
+      primary: values.primary,
+      // Signing in needs an email: the switch is off without one.
+      portalAccess: values.portalAccess && values.email !== '',
+      ...(values.portalAccess && values.email !== ''
+        ? { portalPassword: values.portalPassword }
+        : {}),
       // Left empty, the server takes the company's owner (design §2).
       ...(values.owner ? { ownerId: values.owner.id } : {}),
     });
   });
 
   async function send(json: NewInput): Promise<void> {
-    let created: Contact;
+    let created: Created;
     try {
       const result = await outcome.run(json, (key) =>
-        api.request<{ data: Contact }>({
+        api.request<{ data: Created }>({
           path: 'contacts',
           method: 'POST',
           headers: { 'Idempotency-Key': key },
@@ -204,6 +267,16 @@ function NewContactForm({
         });
       } else if (reason === 'EMAIL_TAKEN') {
         form.setError('email', { message: t('contacts.form.emailTaken') });
+      } else if (reason === 'PORTAL_EMAIL_TAKEN') {
+        form.setError('email', { message: t('contacts.portal.emailTaken') });
+      } else if (fields.includes('portalPassword')) {
+        form.setError('portalPassword', {
+          message: t('contacts.form.portalPasswordLength'),
+        });
+      } else if (reason === 'PORTAL_EMAIL_REQUIRED') {
+        form.setError('portalAccess', {
+          message: t('contacts.portal.needsEmail'),
+        });
       } else if (reason === 'PHONE_INVALID' || fields.includes('phone')) {
         form.setError('phone', { message: t('contacts.form.phoneInvalid') });
       } else if (reason === 'OWNER_INVALID' || fields.includes('ownerId')) {
@@ -225,7 +298,17 @@ function NewContactForm({
       }
       return;
     }
-    opened(created);
+    const password = created.portal?.initialPassword;
+    // The password is shown once, before the dialog closes; Done then finishes as any create does.
+    if (password)
+      setIssued({
+        kind: 'created',
+        name: created.name,
+        email: created.email,
+        password,
+        created,
+      });
+    else opened(created);
   }
 
   function opened(created: {
@@ -298,6 +381,14 @@ function NewContactForm({
     outcome.unknown && form.formState.errors.root?.type === 'failed'
       ? undefined
       : form.formState.errors.root;
+  const hasEmail =
+    useWatch({ control: form.control, name: 'email' }).trim() !== '';
+  const portalOn =
+    useWatch({ control: form.control, name: 'portalAccess' }) && hasEmail;
+  const genderItems = GENDERS.map((value) => ({
+    value,
+    label: t(`contacts.gender.${value}`),
+  }));
   const text = (
     name: 'name' | 'phone' | 'email' | 'jobTitle',
     label: string,
@@ -342,7 +433,7 @@ function NewContactForm({
       }
       onSubmit={(event) => onSubmit(event)}
     >
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void resend(input)}
@@ -364,16 +455,16 @@ function NewContactForm({
                 <RequiredMark />
               </FieldLabel>
               {fixedCompany ? (
-                // Opened from a company's tab: the contact belongs to that company.
-                <p
+                // Opened from a company's tab: the contact belongs to that company, shown as a locked picker.
+                <RemotePicker
                   id={`${FORM_ID}-company`}
-                  // The company's field error (an inactive company) still belongs to this field.
-                  data-field-path='company'
-                  tabIndex={-1}
-                  className='text-sm break-words'
-                >
-                  {fixedCompany.name}
-                </p>
+                  name='company'
+                  path='companyOptions'
+                  value={fixedCompany}
+                  onChange={() => undefined}
+                  placeholder=''
+                  disabled
+                />
               ) : (
                 <RemotePicker
                   id={`${FORM_ID}-company`}
@@ -395,6 +486,42 @@ function NewContactForm({
         {text('jobTitle', t('contacts.fields.jobTitle'))}
         <Controller
           control={form.control}
+          name='gender'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${FORM_ID}-gender`}>
+                {t('contacts.fields.gender')}
+              </FieldLabel>
+              <Select
+                items={genderItems}
+                value={field.value}
+                onValueChange={(value: string | null) => {
+                  if (value) field.onChange(value);
+                }}
+              >
+                <SelectTrigger
+                  ref={field.ref}
+                  id={`${FORM_ID}-gender`}
+                  className='w-full'
+                  onBlur={field.onBlur}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {genderItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
           name='owner'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
@@ -411,14 +538,116 @@ function NewContactForm({
                 invalid={fieldState.invalid}
                 placeholder={t('contacts.form.ownerPlaceholder')}
               />
-              <FieldDescription>
-                {t('contacts.form.ownerHint')}
-              </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
         />
+        <Controller
+          control={form.control}
+          name='primary'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${FORM_ID}-primary`}>
+                {t('contacts.fields.primary')}
+              </FieldLabel>
+              <div className='flex h-9 items-center'>
+                <Switch
+                  ref={field.ref}
+                  id={`${FORM_ID}-primary`}
+                  checked={field.value}
+                  onCheckedChange={(checked: boolean) =>
+                    field.onChange(checked)
+                  }
+                />
+              </div>
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='portalAccess'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-portalAccess`}>
+                {t('contacts.fields.portalAccess')}
+              </FieldLabel>
+              {/* The hint sits after the switch, on its line. */}
+              <div className='flex h-9 items-center gap-3'>
+                <Switch
+                  ref={field.ref}
+                  id={`${FORM_ID}-portalAccess`}
+                  // Signing in needs an email: off and disabled until one is entered.
+                  checked={field.value && hasEmail}
+                  disabled={!hasEmail}
+                  aria-describedby={`${FORM_ID}-portalAccess-hint`}
+                  onCheckedChange={(checked: boolean) =>
+                    field.onChange(checked)
+                  }
+                />
+                <FieldDescription id={`${FORM_ID}-portalAccess-hint`}>
+                  {hasEmail
+                    ? t('contacts.portal.signInWithEmail')
+                    : t('contacts.portal.needsEmail')}
+                </FieldDescription>
+              </div>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        {portalOn ? (
+          <Controller
+            control={form.control}
+            name='portalPassword'
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor={`${FORM_ID}-portalPassword`}>
+                  {t('contacts.portal.password')}
+                </FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    {...field}
+                    id={`${FORM_ID}-portalPassword`}
+                    // Shown, not masked: staff pass it on to the customer.
+                    type='text'
+                    autoComplete='off'
+                    spellCheck={false}
+                    className='font-mono'
+                    aria-invalid={fieldState.invalid}
+                  />
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupButton
+                      size='icon-xs'
+                      aria-label={t('contacts.form.regeneratePassword')}
+                      title={t('contacts.form.regeneratePassword')}
+                      onClick={() =>
+                        form.setValue(
+                          'portalPassword',
+                          generatePortalPassword(),
+                          {
+                            shouldDirty: true,
+                            shouldValidate: fieldState.invalid,
+                          },
+                        )
+                      }
+                    >
+                      <RefreshCwIcon />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        ) : null}
       </FieldGroup>
+      <IssuedPasswordDialog
+        issued={issued}
+        onClose={() => {
+          const created = issued?.created;
+          setIssued(null);
+          if (created) opened(created);
+        }}
+      />
     </FeedbackForm>
   );
 }

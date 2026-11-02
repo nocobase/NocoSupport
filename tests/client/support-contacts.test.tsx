@@ -610,6 +610,9 @@ describe('new contact dialog', () => {
           phone: null,
           email: null,
           jobTitle: null,
+          gender: 'unknown',
+          primary: false,
+          portalAccess: false,
         },
       }),
     );
@@ -619,5 +622,92 @@ describe('new contact dialog', () => {
         title: enUS.contacts.create.success.replace('{{name}}', 'Wang Fang'),
       }),
     ]);
+  });
+  it('turns portal access on only with an email, and shows the password once before closing', async () => {
+    createAnswer = vi.fn((call: ApiCall) => ({
+      data: {
+        ...detail,
+        id: 'p-9',
+        name: (call.json as { name: string }).name,
+        email: 'wangfang@acme.test',
+        portalAccess: true,
+        portal: {
+          enabled: true,
+          userId: 'u-9',
+          lastSignInAt: null,
+          initialPassword: 'Tr7-kq9-Lm2',
+        },
+      },
+      previousPrimary: null,
+    }));
+    await render('/contacts/new?employed=true');
+
+    const dialog = await fill();
+    const portal = within(dialog).getByRole('switch', {
+      name: enUS.contacts.fields.portalAccess,
+    });
+    // Without an email the switch is off and says why.
+    expect(portal).toHaveAttribute('data-disabled');
+    expect(
+      within(dialog).getByText(enUS.contacts.portal.needsEmail),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByLabelText(enUS.contacts.fields.email),
+      'wangfang@acme.test',
+    );
+    expect(portal).not.toHaveAttribute('data-disabled');
+    expect(
+      within(dialog).getByText(enUS.contacts.portal.signInWithEmail),
+    ).toBeInTheDocument();
+    await userEvent.click(portal);
+    // A generated password is filled in, and staff may choose their own.
+    const password = within(dialog).getByLabelText(
+      enUS.contacts.portal.password,
+    );
+    expect((password as HTMLInputElement).value).toMatch(/^[A-Za-z2-9]{16}$/u);
+    await userEvent.clear(password);
+    await userEvent.type(password, 'short');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    expect(
+      await within(dialog).findByText(enUS.contacts.form.portalPasswordLength),
+    ).toBeInTheDocument();
+    expect(createAnswer).not.toHaveBeenCalled();
+    await userEvent.clear(password);
+    await userEvent.type(password, 'Chosen-pass-42');
+    await userEvent.click(
+      within(dialog).getByRole('switch', {
+        name: enUS.contacts.fields.primary,
+      }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+
+    expect(createAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: expect.objectContaining({
+          email: 'wangfang@acme.test',
+          primary: true,
+          portalAccess: true,
+          portalPassword: 'Chosen-pass-42',
+        }),
+      }),
+    );
+    const issued = await screen.findByRole('dialog', {
+      name: enUS.contacts.portal.created.title.replace('{{name}}', 'Wang Fang'),
+    });
+    expect(within(issued).getByText('Tr7-kq9-Lm2')).toBeInTheDocument();
+    // The new-contact dialog waits behind the password until Done.
+    expect(screen.getByTestId('location')).toHaveTextContent('/contacts/new');
+    await userEvent.click(
+      within(issued).getByRole('button', { name: enUS.contacts.portal.done }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/contacts\?employed=true$/u,
+      ),
+    );
   });
 });

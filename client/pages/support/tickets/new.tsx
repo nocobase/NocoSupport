@@ -32,6 +32,7 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 
 import {
   AttachFilesField,
@@ -461,7 +462,7 @@ function NewTicketForm({
       }
       onSubmit={(event) => onSubmit(event)}
     >
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void resend(input)}
@@ -482,14 +483,16 @@ function NewTicketForm({
                 <RequiredMark />
               </FieldLabel>
               {fixedCompany ? (
-                <p
+                // Opened from a record that fixes the company: shown as a locked picker.
+                <RemotePicker
                   id={`${FORM_ID}-company`}
-                  data-field-path='company'
-                  tabIndex={-1}
-                  className='text-sm break-words'
-                >
-                  {fixedCompany.name}
-                </p>
+                  name='company'
+                  path='ticketOptions/companies'
+                  value={fixedCompany}
+                  onChange={() => undefined}
+                  placeholder=''
+                  disabled
+                />
               ) : (
                 <RemotePicker
                   id={`${FORM_ID}-company`}
@@ -524,14 +527,16 @@ function NewTicketForm({
                 <RequiredMark />
               </FieldLabel>
               {fixedContact ? (
-                <p
+                // Opened from a record that fixes the contact: shown as a locked picker.
+                <RemotePicker
                   id={`${FORM_ID}-contact`}
-                  data-field-path='contact'
-                  tabIndex={-1}
-                  className='text-sm break-words'
-                >
-                  {fixedContact.name}
-                </p>
+                  name='contact'
+                  path='ticketOptions/contacts'
+                  value={fixedContact}
+                  onChange={() => undefined}
+                  placeholder=''
+                  disabled
+                />
               ) : (
                 <RemotePicker
                   key={company?.id ?? 'none'}
@@ -559,7 +564,7 @@ function NewTicketForm({
           control={form.control}
           name='title'
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid} data-wide>
               <FieldLabel htmlFor={`${FORM_ID}-title`}>
                 {t('tickets.fields.title')}
                 <RequiredMark />
@@ -599,6 +604,7 @@ function NewTicketForm({
         />
         <Field
           {...drop.handlers}
+          data-wide
           data-dragging={drop.dragging ? true : undefined}
           className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'
         >

@@ -306,7 +306,14 @@ export const CreateContactInput = z.strictObject({
   phone: Optional(Phone),
   email: Optional(Email),
   jobTitle: Optional(z.string().trim().max(255)),
+  gender: Gender.optional(),
+  primary: z.boolean().optional(),
   ownerId: Optional(Id),
+  portalAccess: z.boolean().optional(),
+  portalPassword: z.string().min(8).max(128).optional().meta({
+    description:
+      'With `portalAccess`: the initial password staff chose; without it one is generated.',
+  }),
 });
 
 export const UpdateContactInput = z.strictObject({

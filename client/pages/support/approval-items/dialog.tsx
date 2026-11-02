@@ -17,6 +17,7 @@ import {
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
 
 import { useApprovalFormat } from '../approvals/format.js';
@@ -320,7 +321,7 @@ function ItemForm({
         void submit();
       }}
     >
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void submit(input)}

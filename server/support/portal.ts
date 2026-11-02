@@ -72,6 +72,8 @@ export interface PortalChange {
   readonly company: Row;
   /** Whether the person asked for portal access in this change (rather than it following from another field). */
   readonly requested: boolean;
+  /** The password staff chose for an account this change turns on; generated without one. */
+  readonly password?: string;
 }
 
 export interface PortalOutcome {
@@ -131,7 +133,7 @@ export async function syncPortalAccount(
     }
     const name = str(contact.name);
     if (!userId) {
-      const password = generatePassword();
+      const password = change.password ?? generatePassword();
       const account = await accounts.create({ name, email: email!, password });
       await created(account.id);
       return { portalAccess: true, userId: account.id, password };
@@ -139,7 +141,7 @@ export async function syncPortalAccount(
     const account = await accounts.get(userId);
     if (!account) {
       // The linked account is gone: link a new one.
-      const password = generatePassword();
+      const password = change.password ?? generatePassword();
       const account2 = await accounts.create({ name, email: email!, password });
       await created(account2.id);
       return { portalAccess: true, userId: account2.id, password };
@@ -148,7 +150,7 @@ export async function syncPortalAccount(
       await accounts.update(userId, { email: email!, name });
     if (wasOn && !account.disabledAt) return { portalAccess: true, userId };
     // Turned on again: a new password, since the person may never have had the old one.
-    const password = generatePassword();
+    const password = change.password ?? generatePassword();
     if (account.disabledAt) await accounts.enable(userId);
     await accounts.resetPassword(userId, password);
     return { portalAccess: true, userId, password };

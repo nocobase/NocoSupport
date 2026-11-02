@@ -38,6 +38,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 
 import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
@@ -551,7 +552,7 @@ function CompanyServiceForm({
         }
         onSubmit={(event) => onSubmit(event)}
       >
-        <FieldGroup>
+        <FieldGroup className={FIELD_GRID}>
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void resend(input)}
@@ -569,7 +570,7 @@ function CompanyServiceForm({
             control={form.control}
             name='serviceId'
             render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
+              <Field data-invalid={fieldState.invalid} data-wide>
                 <FieldLabel htmlFor={`${FORM_ID}-service`}>
                   {t('companyServices.field.service')}
                   <RequiredMark />

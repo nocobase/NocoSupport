@@ -348,17 +348,20 @@ export function contactRoutes(
       summary: 'Create a contact',
       operationId: 'createContact',
       description:
-        'Requires `support.contacts` `create`. Without `ownerId` the contact belongs to the company’s owner.',
+        'Requires `support.contacts` `create`. Without `ownerId` the contact belongs to the company’s owner. A contact created `primary` makes the company’s previous primary contact an ordinary one. With `portalAccess` the contact, who then needs an email, gets a portal account with `portalPassword` or a generated password, answered once as `data.portal.initialPassword`.',
       responses: {
-        '201': dataResponse(ContactSchema, 'The created contact.'),
+        '201': {
+          description: 'The created contact.',
+          content: { 'application/json': { schema: resolver(UpdatedContact) } },
+        },
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`COMPANY_NOT_FOUND`, `COMPANY_INACTIVE`, `PHONE_INVALID`, `OWNER_INVALID`).',
+          'A field is invalid (`COMPANY_NOT_FOUND`, `COMPANY_INACTIVE`, `PHONE_INVALID`, `OWNER_INVALID`), or portal access needs an email (`PORTAL_EMAIL_REQUIRED`).',
         ),
         '409': apiErrorResponse(
           409,
-          'Another contact of the company uses this email (`EMAIL_TAKEN`).',
+          'Another contact of the company uses this email (`EMAIL_TAKEN`), or another account uses it for the portal (`PORTAL_EMAIL_TAKEN`).',
         ),
       },
     }),
@@ -388,30 +391,99 @@ export function contactRoutes(
         throw emailTaken();
       const ownerId = input.ownerId ?? str(company.ownerId);
       if (!(await isActiveUser(database, ownerId))) throw ownerInvalid();
+      if (input.portalAccess && !email)
+        throw fieldError(
+          'portalAccess',
+          'PORTAL_EMAIL_REQUIRED',
+          'A contact who can sign in to the customer portal needs an email.',
+          'FAILED_PRECONDITION',
+        );
+      const id = randomUUID();
       const now = new Date();
-      const { record } = await database
-        .repository('contacts')
-        .withPolicy(policyOf(c, 'contacts'))
-        .createOne({
-          values: {
-            id: randomUUID(),
-            name: input.name,
-            companyId: input.companyId,
-            phone,
-            email,
-            jobTitle: input.jobTitle || null,
-            gender: 'unknown',
-            employed: true,
-            primary: false,
-            ownerId,
-            portalAccess: false,
-            createdById: userIdOf(c),
-            createdAt: now,
-            updatedAt: now,
-          },
+      const { record, previous, password } = await database.transaction(
+        async (connection) => {
+          let previous: { id: string; name: string } | null = null;
+          if (input.primary) {
+            const other = await connection.query
+              .selectFrom('contacts')
+              .select(['id', 'name'])
+              .where('companyId', '=', input.companyId)
+              .where('primary', '=', true)
+              .executeTakeFirst();
+            if (other) {
+              previous = { id: str(other.id), name: str(other.name) };
+              // One primary contact per company, as when a contact is edited.
+              await connection.repository('contacts').updateOne({
+                filter: { id: previous.id },
+                values: { primary: false, updatedAt: now },
+              });
+            }
+          }
+          const { record: created } = await connection
+            .repository('contacts')
+            .withPolicy(policyOf(c, 'contacts'))
+            .createOne({
+              values: {
+                id,
+                name: input.name,
+                companyId: input.companyId,
+                phone,
+                email,
+                jobTitle: input.jobTitle || null,
+                gender: input.gender ?? 'unknown',
+                employed: true,
+                primary: input.primary ?? false,
+                ownerId,
+                portalAccess: input.portalAccess ?? false,
+                createdById: userIdOf(c),
+                createdAt: now,
+                updatedAt: now,
+              },
+            });
+          if (!input.portalAccess)
+            return { record: created, previous, password: undefined };
+          // The portal account is created with the contact, in the same transaction, as an edit turning access on.
+          const portal = await syncPortalAccount(
+            accounts.withConnection(connection),
+            {
+              contact: { ...created, userId: null },
+              previous: null,
+              company,
+              requested: true,
+              password: input.portalPassword,
+            },
+            (userId) => withoutRoles(connection, userId),
+          );
+          await connection.query
+            .updateTable('contacts')
+            .set({ portalAccess: portal.portalAccess, userId: portal.userId })
+            .where('id', '=', id)
+            .execute();
+          return {
+            record: {
+              ...created,
+              portalAccess: portal.portalAccess,
+              userId: portal.userId,
+            },
+            previous,
+            password: portal.password,
+          };
+        },
+      );
+      const view = await contactView(database, record, companiesPolicy);
+      if (password)
+        audit('Issued a customer portal password.', {
+          contactId: id,
+          userId: str(record.userId),
+          actorId: userIdOf(c),
         });
       return c.json(
-        { data: await contactView(database, record, companiesPolicy) },
+        {
+          data: password
+            ? { ...view, portal: { ...view.portal, initialPassword: password } }
+            : view,
+          previousPrimary: previous,
+        },
         201,
       );
     },

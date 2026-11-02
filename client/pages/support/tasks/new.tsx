@@ -19,6 +19,7 @@ import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
+import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RemotePicker } from '../remote-picker.js';
@@ -386,7 +387,7 @@ function NewTaskForm({
         void submit();
       }}
     >
-      <FieldGroup>
+      <FieldGroup className={FIELD_GRID}>
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void submit(input)}
@@ -418,7 +419,7 @@ function NewTaskForm({
             </p>
           </Field>
         ) : null}
-        <Field data-invalid={errors.title ? true : undefined}>
+        <Field data-invalid={errors.title ? true : undefined} data-wide>
           <FieldLabel htmlFor={`${FORM_ID}-title`}>
             {t('tasks.fields.title')}
             <RequiredMark />
