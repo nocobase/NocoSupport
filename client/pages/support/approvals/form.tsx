@@ -138,7 +138,7 @@ interface CreateInput {
   readonly submit: boolean;
   /** New uploads (attachments design §3.7). */
   readonly fileIds?: readonly string[];
-  /** 复制为新审批: the source's files are copied onto the new draft as its own. */
+  /** Copy as new approval: the source's files are copied onto the new draft as its own. */
   readonly copyFilesFrom?: string;
 }
 interface UpdateInput {
@@ -156,8 +156,8 @@ type FormInput = CreateInput | UpdateInput;
 type State = 'loading' | 'ready' | 'gone' | 'failed';
 
 /**
- * 新建审批 / 编辑审批 / 复制为新审批 (design §3.5, §3.6): a `RouteDialog` at the default width (a picker and five fields).
- * 保存草稿 needs the ticket and the item; 提交 also the description and an approver. Enter saves the draft; 提交 is its
+ * New approval / Edit approval / Copy as new approval (design §3.5, §3.6): a `RouteDialog` at the default width (a picker and five fields).
+ * Save draft needs the ticket and the item; Submit also the description and an approver. Enter saves the draft; Submit is its
  * own button and never fires from Enter (§12).
  */
 export function ApprovalFormDialog({
@@ -228,7 +228,7 @@ function Footer({
 }: {
   readonly state: State;
   readonly submitting: 'draft' | 'submit' | null;
-  /** The items did not load, or a conflict waits for 加载最新值: saving would fail (I7: the reason shows above). */
+  /** The items did not load, or a conflict waits for Load latest: saving would fail (I7: the reason shows above). */
   readonly blocked: boolean;
 }): ReactElement {
   const { t } = useTranslation();
@@ -255,7 +255,7 @@ function Footer({
       >
         {t('actions.cancel')}
       </Button>
-      {/* First in tree order: Enter in a field submits as 保存草稿 (the form's default button). */}
+      {/* First in tree order: Enter in a field submits as Save draft (the form's default button). */}
       <Button
         type='submit'
         form={FORM_ID}
@@ -332,7 +332,7 @@ function ApprovalForm({
   const foundRef = useRef<ApprovalDetail | undefined>(undefined);
   // The draft's files (attachments design §3.7): saved ones are kept chips, removed only when the draft is saved.
   // A copy lists the source's files read-only: the server copies all of them onto the new draft (`copyFilesFrom`),
-  // and any not wanted are removed afterwards in 编辑.
+  // and any not wanted are removed afterwards in Edit.
   const pending = usePendingFiles({
     kind: 'staff',
     keptInitial: true,
@@ -369,7 +369,7 @@ function ApprovalForm({
   }
   const notFound = goneOnSave || (editing && statusOf(request.error) === 404);
   // The dialogs open by URL, so the record's own abilities decide (design §2.4): an edit only of a draft the viewer
-  // may edit, a copy only of a rejected or withdrawn approval the viewer may copy. Otherwise it says so, with 关闭.
+  // may edit, a copy only of a rejected or withdrawn approval the viewer may copy. Otherwise it says so, with Close.
   const denied =
     mode.kind === 'copy'
       ? mode.source.can.copy
@@ -556,7 +556,7 @@ function ApprovalForm({
       .submitter as HTMLButtonElement | null;
     const asSubmit = submitter?.value === SUBMIT;
     intentRef.current = asSubmit;
-    // Files still uploading or failed hold the save; the line under 附件 says why (I7).
+    // Files still uploading or failed hold the save; the line under Attachments says why (I7).
     if (pending.blocking) return;
     const found = problems(values, asSubmit);
     if (Object.values(found).some(Boolean)) {

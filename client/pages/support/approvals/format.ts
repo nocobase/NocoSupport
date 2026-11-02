@@ -15,7 +15,7 @@ export interface ApprovalFormat {
   readonly itemName: (item: ApprovalItemRef | null | undefined) => string;
   /** An amount as `1,000.00` in the current language, without a currency (phase one). */
   readonly amount: (amount: string | number) => string;
-  /** "退款，金额 ≥ 1,000.00" / "任意事项" — what a rule matches. */
+  /** "Refund, amount ≥ 1,000.00" / "Any item" — what a rule matches. */
   readonly ruleSummary: (rule: ApprovalRuleRef) => string;
   readonly dateTime: (iso: string) => string;
   readonly fullDateTime: (iso: string) => string;

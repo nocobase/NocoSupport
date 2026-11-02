@@ -71,7 +71,7 @@ export default function ContactDrawerPage(): ReactElement {
   const { contactId = '' } = useParams();
   const child = useOutlet();
   const { reload } = useOutletContext<ContactsOutletContext>();
-  // Back from a ticket opened from the drawer: focus its line in 最近的工单 again, else the drawer itself (A6).
+  // Back from a ticket opened from the drawer: focus its line in Recent tickets again, else the drawer itself (A6).
   const focusDrawer = useCallback(
     () => document.querySelector<HTMLElement>('[role="dialog"]')?.focus(),
     [],

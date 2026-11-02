@@ -323,7 +323,7 @@ export default function CompaniesPage(): ReactElement {
           </span>
         ),
       },
-      // Opening is the name's link, so the menu has something to add only with Delete (design §2 "控件与权限").
+      // Opening is the name's link, so the menu has something to add only with Delete (design §2 "Controls and permissions").
       ...(canDelete
         ? [
             {

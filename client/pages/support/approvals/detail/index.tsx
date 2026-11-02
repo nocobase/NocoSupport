@@ -195,7 +195,7 @@ function ApprovalPageContent({
     () => ({
       onDone: (transition: ApprovalTransition) => {
         const number = format.number(request.data?.data.number ?? 0);
-        // The inbox's 待我决定 and the sidebar count read the approver's queue (inbox design §3).
+        // The inbox's Needs my decision and the sidebar count read the approver's queue (inbox design §3).
         void queryClient.invalidateQueries({ queryKey: inboxKeys.all });
         void api
           .request<{ data: ApprovalDetail }>({
@@ -282,7 +282,7 @@ function ApprovalPageContent({
     [approval, onSaved, onNotFound, focusTitle, refreshAll, parent],
   );
 
-  // 删除 (drafts): confirmed first; the page then closes to the view it covers (design §3.7).
+  // Delete (drafts): confirmed first; the page then closes to the view it covers (design §3.7).
   const [deleting, setDeleting] = useState<'confirm' | 'busy' | null>(null);
   const [deleteError, setDeleteError] = useState<string>();
   async function remove(): Promise<void> {

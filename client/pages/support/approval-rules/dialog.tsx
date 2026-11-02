@@ -46,7 +46,7 @@ import { UnknownOutcome } from '../unknown-outcome.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 
 const FORM_ID = 'approval-rule-form';
-/** The Select's value for 任意事项 (`itemId: null`). */
+/** The Select's value for Any item (`itemId: null`). */
 const ANY = '__any__';
 type State = 'loading' | 'ready' | 'gone' | 'failed';
 
@@ -58,7 +58,7 @@ interface RuleInput {
 }
 
 /**
- * Routes `new` and `:ruleId/edit` under 审批规则 (design §3.10): which item and from what amount, and who approves. A
+ * Routes `new` and `:ruleId/edit` under Approval rules (design §3.10): which item and from what amount, and who approves. A
  * `RouteDialog` at `sm:max-w-md` (three fields, §12). The approver picker lists the editor too: matching skips a rule
  * whose approver is the applicant. New rules go last; the list reorders them.
  */

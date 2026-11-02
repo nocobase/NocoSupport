@@ -11,7 +11,7 @@ import type { TaskSummary } from './types.js';
 
 /**
  * Route `link-task` under a ticket page (design §3.7): an existing task the caller handles, linked to this ticket.
- * Success closes back to the ticket with the task focused in its 任务 card.
+ * Success closes back to the ticket with the task focused in its Tasks card.
  */
 export default function LinkTaskPage(): ReactElement {
   const { t } = useTranslation();

@@ -9,7 +9,7 @@ import type { ApprovalSummary } from '../support/approvals/types.js';
 /** The URL parameter of the decision the inbox shows (inbox design §4.3). */
 export const APPROVAL_PARAM = 'approval';
 
-/** The most waiting decisions the feed lists; beyond it, a line points to 我审批的 (inbox design §4.5). */
+/** The most waiting decisions the feed lists; beyond it, a line points to Assigned to me (inbox design §4.5). */
 export const DECISIONS_CAP = 100;
 
 /** What the approvals list answers for the decisions feed. */
@@ -79,7 +79,7 @@ export function useDecisions(): {
 }
 
 /**
- * The sidebar 收件箱 entry's count (inbox design §3): the approvals waiting on the viewer as approver, never unread
+ * The sidebar Inbox entry's count (inbox design §3): the approvals waiting on the viewer as approver, never unread
  * notifications. Nothing for people who may not decide approvals, while the grants load, or when the count failed.
  */
 export function useInboxBadge(): Readonly<Record<string, number>> {

@@ -66,7 +66,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
     `workflows/${encodeURIComponent(lifecycle)}`,
   );
   const workflow = request.data?.data;
-  // The trail names the workflow under the tab it was opened from (预置流程 or 流程定义) instead of a generic title.
+  // The trail names the workflow under the tab it was opened from (Presets or Definitions) instead of a generic title.
   const tabPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const rootPath = useResolvedPath('../..', { relative: 'path' }).pathname;
   const fromPresets = /\/presets$/u.test(tabPath);
@@ -87,7 +87,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
       : null,
   );
   const canUpdateNow = Boolean(workflow?.can.update && update.can);
-  // Arriving from 编辑参数 (`#waiting-customer`): the group's first field for an editor, its heading for a reader.
+  // Arriving from Edit parameters (`#waiting-customer`): the group's first field for an editor, its heading for a reader.
   const arrivedRef = useRef(false);
   useEffect(() => {
     if (arrivedRef.current || !workflow || !location.hash) return;
@@ -172,7 +172,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
                   : t('workflows.diagramLabel')
             }
             // The approver comes from the approval rules, an app-owned editor rather than a lifecycle parameter:
-            // the 审批中 node links there for who may read them (approvals design §3.11, Lifecycle UI stateActions).
+            // the Pending node links there for who may read them (approvals design §3.11, Lifecycle UI stateActions).
             stateActions={
               workflow.name === 'approvals' && rulesRead.can
                 ? (state) =>
@@ -186,7 +186,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
                         {t('workflows.approvals.rulesLink')}
                       </Button>
                     ) : null
-                : // Who gets a new ticket comes from the assignment rules, an app-owned editor: the 待处理 node links
+                : // Who gets a new ticket comes from the assignment rules, an app-owned editor: the Open node links
                   // there for who may read them (preset workflows design §4.2).
                   workflow.name === 'tickets' && assignmentRulesRead.can
                   ? (state) =>

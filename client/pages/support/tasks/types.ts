@@ -56,7 +56,7 @@ export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {
   readonly can: { readonly handle: boolean; readonly delete: boolean };
 }
 
-/** A task on a ticket's 任务 card. */
+/** A task on a ticket's Tasks card. */
 export interface LinkedTask extends TaskSummary {
   readonly canUnlink: boolean;
 }
@@ -114,7 +114,7 @@ export interface TasksOutletContext {
   readonly nested?: boolean;
   /** Set by a ticket page: a task created here is linked to this ticket (design §3.3). */
   readonly fromTicket?: TicketRef;
-  /** Set by a ticket page: the task a dialog just linked or created, to focus in the 任务 card. */
+  /** Set by a ticket page: the task a dialog just linked or created, to focus in the Tasks card. */
   readonly focusTask?: (taskId: string) => void;
 }
 
@@ -126,7 +126,7 @@ export interface TaskPageOutletContext {
   readonly focusTitle: () => void;
   /** Reloads the task and its timeline (a ticket linked from the dialog). */
   readonly reload: () => void;
-  /** The ticket a dialog just linked, to focus in the 关联工单 card. */
+  /** The ticket a dialog just linked, to focus in the Linked tickets card. */
   readonly focusTicket: (ticketId: string) => void;
   /** A ticket page over this task page is nested: its tasks read as plain text. */
   readonly nested: true;

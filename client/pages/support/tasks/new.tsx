@@ -60,7 +60,7 @@ type Failure =
 
 /**
  * Route `new` under a tasks view, and `new-task` under a ticket page with the ticket linked (design §3.3). From a
- * list the new task opens over it; from a ticket the dialog closes back to the ticket and its 任务 card.
+ * list the new task opens over it; from a ticket the dialog closes back to the ticket and its Tasks card.
  */
 export default function NewTaskPage(): ReactElement {
   const { t } = useTranslation();
@@ -112,7 +112,7 @@ function Footer({
 }): ReactElement {
   const { t } = useTranslation();
   const { close } = useRouteOverlay();
-  // The ticket is gone: creating again is bound to fail, so only 关闭 remains (R3).
+  // The ticket is gone: creating again is bound to fail, so only Close remains (R3).
   if (ticketGone)
     return (
       <Button type='button' variant='outline' onClick={() => void close()}>
@@ -335,7 +335,7 @@ function NewTaskForm({
     });
     context.reload();
     if (fromTicket) {
-      // Back to the ticket: its 任务 card shows the task and takes the focus (design §3.3).
+      // Back to the ticket: its Tasks card shows the task and takes the focus (design §3.3).
       await close();
       context.focusTask?.(created.id);
       return;

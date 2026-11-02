@@ -243,7 +243,7 @@ describe('workflow management', () => {
   it('opens on 预置流程, and the definitions list the ticket workflow', async () => {
     await render('/settings/workflows');
 
-    // 预置流程 is the first tab and the default (preset workflows design §1 W1).
+    // Presets is the first tab and the default (preset workflows design §1 W1).
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
         '/settings/workflows/presets',

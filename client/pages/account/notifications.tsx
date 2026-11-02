@@ -41,7 +41,7 @@ interface Preferences {
 
 const QUERY_KEY = ['support', 'notificationPreferences'] as const;
 
-/** A type's name on this page: the inbox's label, the full one where the card's is short (新消息). */
+/** A type's name on this page: the inbox's label, the full one where the card's is short (New message). */
 function preferenceLabel(t: (key: string) => string, type: NoticeType): string {
   return type === 'ticketCustomerMessage'
     ? t('supportInbox.types.ticketCustomerMessage.detailLabel')
@@ -50,7 +50,7 @@ function preferenceLabel(t: (key: string) => string, type: NoticeType): string {
 
 /**
  * Route `/account/notifications` (inbox design §8): the signed-in colleague's own choice of which notifications reach
- * their inbox, opened from the account menu and the inbox. 审批待我处理 is always on; every other type is a switch that
+ * their inbox, opened from the account menu and the inbox. Approvals waiting for me is always on; every other type is a switch that
  * applies at once (T4.3). Saves are queued, so each carries the version the previous one returned.
  */
 export default function NotificationPreferencesPage(): ReactElement {
@@ -165,7 +165,7 @@ function PreferencesSkeleton(): ReactElement {
 /**
  * One preference (inbox design §8.4): its label and when it is sent, and a switch named and described by them. While
  * its save runs the switch keeps focus (`aria-disabled`, read-only) with a spinner beside it; a save whose outcome is
- * unknown leaves a line with 重试 until the next success.
+ * unknown leaves a line with Retry until the next success.
  */
 export function PreferenceRow({
   label,
@@ -244,7 +244,7 @@ interface Pending {
 /**
  * Saves one type at a time, in the order they were switched (inbox design §8.4–8.5): each PUT sends only the changed
  * type with the version the last answer carried. A 409 shows the latest record and re-sends a change that still
- * differs, once; an unknown outcome switches back and offers 重试; 401 / 403 switch back.
+ * differs, once; an unknown outcome switches back and offers Retry; 401 / 403 switch back.
  */
 function usePreferenceSaver(
   record: Preferences | undefined,
@@ -259,7 +259,7 @@ function usePreferenceSaver(
     if (record) latestRef.current = record;
   }, [record]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
-  // The toast's 重试 re-queues the change; `change` is defined below and reads `run`.
+  // The toast's Retry re-queues the change; `change` is defined below and reads `run`.
   const retryRef = useRef<
     (type: NoticeType, value: boolean, onSession: () => void) => void
   >(() => undefined);

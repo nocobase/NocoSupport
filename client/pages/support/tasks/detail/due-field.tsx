@@ -31,7 +31,7 @@ import { isOverdue, type TaskDetail } from '../types.js';
 const ID = 'task-card-due';
 
 /**
- * The 截止时间 row (design §3.11): the due time as text with 已逾期, edited in a popover anchored to it — a temporary
+ * The Due time row (design §3.11): the due time as text with Overdue, edited in a popover anchored to it — a temporary
  * panel, out of the URL — opened by a double-click, Enter or F2 like the card's other values (T2.5).
  */
 export function TaskDueField({
@@ -232,7 +232,7 @@ export function TaskDueField({
               {failure}
             </p>
           ) : null}
-          {/* Footer: ghost 清除 · outline 取消 · 保存 (design §3.11). */}
+          {/* Footer: ghost Clear · outline Cancel · Save (design §3.11). */}
           <div className='flex justify-end gap-2'>
             <Button
               type='button'

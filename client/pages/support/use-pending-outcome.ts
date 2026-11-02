@@ -50,7 +50,7 @@ export function usePendingOutcome<I>(scope: string): PendingOutcome<I> {
       execute: (key: string, signal: AbortSignal) => Promise<R>,
     ): Promise<R | undefined> => {
       setRecovering(pending);
-      // A fresh operation: this input is the one a later 重新发送 must repeat exactly.
+      // A fresh operation: this input is the one a later Send again must repeat exactly.
       if (!pending) {
         const attempt = { input: structuredClone(input), at: Date.now() };
         originalRef.current = attempt;

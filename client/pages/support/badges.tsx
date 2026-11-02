@@ -240,7 +240,7 @@ const TASK_STATE_TONE = {
   cancelled: 'neutral',
 } as const satisfies Record<TaskState, string>;
 
-/** A task's status: 待办, 已完成 or 已取消. */
+/** A task's status: To do, Done or Cancelled. */
 export function TaskStatusBadge({
   status,
   size,
@@ -279,7 +279,7 @@ const APPROVAL_STATE_TONE = {
   withdrawn: 'neutral',
 } as const satisfies Record<ApprovalState, string>;
 
-/** An approval's status as text (T1.4): 草稿, 审批中, 已通过, 已拒绝 or 已撤回. */
+/** An approval's status as text (T1.4): Draft, Pending, Approved, Rejected or Withdrawn. */
 export function ApprovalStatusBadge({
   status,
   size,
@@ -308,7 +308,7 @@ export function ApprovalStatusBadge({
   );
 }
 
-/** 已逾期: a task still to do past its due time (design §3.11). The caller decides when it shows. */
+/** Overdue: a task still to do past its due time (design §3.11). The caller decides when it shows. */
 export function OverdueBadge({ size }: { readonly size?: 'sm' }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -327,7 +327,7 @@ const PORTAL_STATUS_TONE = {
   closed: 'neutral',
 } as const satisfies Record<CustomerStatus, string>;
 
-/** A ticket's status as the customer is told it: 处理中, 等待你回复, 已解决 or 已关闭. */
+/** A ticket's status as the customer is told it: In progress, Waiting for you, Resolved or Closed. */
 export function PortalStatusBadge({
   status,
   size,

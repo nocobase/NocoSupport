@@ -113,7 +113,7 @@ function sameValues(a: UploadValues, b: UploadValues): boolean {
 }
 
 /**
- * Tab 上传规则 (attachments design §3.9): the upload policy in its own Card, saved whole with its version, and the
+ * Tab Upload rules (attachments design §3.9): the upload policy in its own Card, saved whole with its version, and the
  * storage status, read only. Each Card loads and fails on its own.
  */
 export default function UploadPolicyTab(): ReactElement {

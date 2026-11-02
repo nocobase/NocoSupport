@@ -104,7 +104,7 @@ function currentOf(failure: unknown, source: Preset['source']): Current | null {
 
 /**
  * Saves a preset's switch (design §3.3): success toasts; a 409 applies the current values and re-sends once when the
- * wish still differs; an unknown outcome toasts with 重试 (the same request id, or the same version) and marks the
+ * wish still differs; an unknown outcome toasts with Retry (the same request id, or the same version) and marks the
  * preset so its Card shows an inline retry; 400 / 403 / 401 toast; `afterSave` re-reads the overview.
  */
 export function usePresetSwitch(
@@ -115,7 +115,7 @@ export function usePresetSwitch(
   const api = useApiClient();
   const toaster = useToaster();
   const { refresh } = useAuthentication();
-  // The wish whose save's outcome is unknown, per preset: its Card offers 重试 until a save settles.
+  // The wish whose save's outcome is unknown, per preset: its Card offers Retry until a save settles.
   const [unknown, setUnknown] = useState<
     Partial<Record<PresetKey, boolean | undefined>>
   >({});

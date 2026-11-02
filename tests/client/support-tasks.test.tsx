@@ -21,7 +21,7 @@ import {
 } from '../helpers/support-client.js';
 
 // The tasks pages against the server contract (server/routes/support/task-schemas.ts), as client/routes.ts declares
-// them: 我负责的 / 全部 as tabs, the create dialog and the task page over a view; the ticket page's 任务 card.
+// them: Mine / All as tabs, the create dialog and the task page over a view; the ticket page's Tasks card.
 
 const summary = {
   id: 'k-1',

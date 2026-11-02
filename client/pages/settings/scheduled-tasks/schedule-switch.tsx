@@ -18,8 +18,8 @@ import { cn } from 'cn';
 import { type Schedule, useScheduleWords } from './model.js';
 
 /**
- * A schedule's 启用 switch (inbox design §9.4). Turning it off asks first (a pause is a disable, I2): while the question
- * is open and after 取消 the switch stays on. Turning it on resumes at once. While the call runs the switch shows where
+ * A schedule's Enabled switch (inbox design §9.4). Turning it off asks first (a pause is a disable, I2): while the question
+ * is open and after Cancel the switch stays on. Turning it on resumes at once. While the call runs the switch shows where
  * it is going, keeps focus (read-only, `aria-disabled`) and has a spinner beside it.
  */
 export function ScheduleSwitch({

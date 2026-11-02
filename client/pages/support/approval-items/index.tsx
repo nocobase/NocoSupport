@@ -65,7 +65,7 @@ const SORTABLE = ['sort', 'approvalCount'] as const;
 
 /**
  * Route `/settings/approval-items`: what an approval can be for (design §3.9). Opened with the settings item's `read`;
- * changes need `update`. Ordered by 排序 by default, the order the form's Select uses, as 标签 (§12). No search: a
+ * changes need `update`. Ordered by Sort order by default, the order the form's Select uses, as Tags (§12). No search: a
  * handful of rows.
  */
 export default function ApprovalItemsPage(): ReactElement {

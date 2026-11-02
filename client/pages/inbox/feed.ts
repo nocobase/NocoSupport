@@ -9,7 +9,7 @@ import {
 } from './decisions.js';
 
 /**
- * 待我决定 as the inbox block's feed (inbox design §2, §4–5): the approvals waiting on the viewer as approver, from the
+ * Needs my decision as the inbox block's feed (inbox design §2, §4–5): the approvals waiting on the viewer as approver, from the
  * approvals list, not in-app items. Registered only for people who may decide approvals.
  */
 export const approvalsFeed = defineInboxFeed<ApprovalSummary>({
@@ -19,7 +19,7 @@ export const approvalsFeed = defineInboxFeed<ApprovalSummary>({
     ...decisionsQuery(api),
     select: (data) =>
       (data as { readonly data: readonly ApprovalSummary[] }).data,
-    // The 待处理 count and the heading say how many wait, beyond the 100 listed (inbox design §4.5).
+    // The To do count and the heading say how many wait, beyond the 100 listed (inbox design §4.5).
     total: (data) =>
       (data as { readonly meta: { readonly total: number } }).meta.total,
     staleTime: DECISIONS_QUERY_OPTIONS.staleTime,

@@ -100,7 +100,7 @@ export function ConfirmAction({
   readonly title: string;
   readonly description: ReactNode;
   readonly confirmLabel?: string;
-  /** Application change: a leave guard says 继续编辑 here (see `useSettingsLeave`'s `copy`). */
+  /** Application change: a leave guard says Keep editing here (see `useSettingsLeave`'s `copy`). */
   readonly cancelLabel?: string;
   readonly error?: ReactNode;
   readonly busy: boolean;

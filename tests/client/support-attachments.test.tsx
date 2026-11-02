@@ -17,7 +17,7 @@ import {
   renderSupport,
 } from '../helpers/support-client.js';
 
-// Attachments (attachments design): the composer's files, the timeline's files, and 设置 → 附件.
+// Attachments (attachments design): the composer's files, the timeline's files, and Settings → Attachments.
 
 const policy = {
   maxFileSize: 20 * 1024 * 1024,

@@ -24,7 +24,7 @@ const WIDE = '(min-width: 64rem)';
 
 /**
  * Route `/inbox` (inbox design §4): the UI Library's inbox block with the support feature's source (each item's notice)
- * and registry (the eight notification types, and 待我决定 as the approvals feed). On a wide screen with decisions
+ * and registry (the eight notification types, and Needs my decision as the approvals feed). On a wide screen with decisions
  * waiting and nothing selected, the oldest decision is selected.
  */
 export default function InboxPage(): ReactElement {
@@ -61,7 +61,7 @@ function usePreselectDecision(): void {
   }, [first, params, query.data, setParams]);
 }
 
-/** Beside the kind filter: the way to 通知设置, and why 待我决定 is missing when it failed to load (§4.4). */
+/** Beside the kind filter: the way to Notification settings, and why Needs my decision is missing when it failed to load (§4.4). */
 function ListFooter(): ReactElement {
   const { t } = useTranslation();
   const { query } = useDecisions();

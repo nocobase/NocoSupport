@@ -20,7 +20,7 @@ export function useRolePermission(action: string) {
 /**
  * The same decision covers overlay close, sidebar links, browser history and refresh.
  *
- * Application change: `copy` lets the support module's covering editors (分配规则 editor, service catalog form) reuse
+ * Application change: `copy` lets the support module's covering editors (Assignment rules editor, service catalog form) reuse
  * this guard with their own discard wording; the settings forms leave it out and keep the settings wording.
  */
 export function useSettingsLeave(

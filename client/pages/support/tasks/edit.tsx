@@ -153,7 +153,7 @@ function EditForm({
   const [changed, setChanged] = useState<TaskDetail>();
   const [goneOnSave, setGoneOnSave] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  // The dialog takes focus while it still shows a skeleton; once the task has loaded, 标题 is where editing starts.
+  // The dialog takes focus while it still shows a skeleton; once the task has loaded, Title is where editing starts.
   const focusedRef = useRef(false);
   useEffect(() => {
     if (!base || focusedRef.current) return;
@@ -169,7 +169,7 @@ function EditForm({
     setDescription(loaded.description ?? '');
   }
   const notFound = goneOnSave || statusOf(request.error) === 404;
-  // A task found gone is the dialog's own state first (这条记录不存在… + 关闭, design §5); the page behind
+  // A task found gone is the dialog's own state first (This record does not exist… + Close, design §5); the page behind
   // learns it once the dialog closes, since the page cannot stay without its ticket.
   const goneRef = useRef(false);
   const onNotFoundRef = useRef(context.onNotFound);

@@ -484,7 +484,7 @@ export function CustomerCard({
           <InfoIcon />
           <AlertDescription className='flex flex-col gap-2'>
             <span>{t('tickets.customer.needsChoice')}</span>
-            {/* Opens the 服务 row's own editor, the one place a service is chosen (design §3.4). */}
+            {/* Opens the Service row's own editor, the one place a service is chosen (design §3.4). */}
             <Button
               variant='outline'
               size='sm'

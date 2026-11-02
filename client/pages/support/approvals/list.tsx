@@ -67,7 +67,7 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-/** Each view's default order (design §3.2, §12): 我审批的 is a queue, oldest submitted first; the others newest first. */
+/** Each view's default order (design §3.2, §12): Assigned to me is a queue, oldest submitted first; the others newest first. */
 const DEFAULT_SORT: Record<ApprovalView, ColumnSort> = {
   approver: { id: 'submittedAt', desc: false },
   mine: { id: 'updatedAt', desc: true },
@@ -79,11 +79,11 @@ const tableOptions = (view: ApprovalView) => ({
   sortColumns: APPROVAL_SORTABLE,
   defaultSorting: [DEFAULT_SORT[view]],
 });
-/** The list's own filters: what 清除筛选 removes. */
+/** The list's own filters: what Clear filters removes. */
 const FILTERS = ['q', 'status', 'itemId'] as const;
 
 /**
- * Route `/approvals/:view`: 我审批的, 我申请的 or 全部 as a tab, with search, filters and server paging (design §3.2). The
+ * Route `/approvals/:view`: Assigned to me, Requested by me or All as a tab, with search, filters and server paging (design §3.2). The
  * approval page and the create dialog open over it through its Outlet.
  */
 export default function ApprovalListPage(): ReactElement {
@@ -132,7 +132,7 @@ function ApprovalList({
     useUrlSearch({ resetParams: ['page'] });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
-  // On 我审批的 no `status` means 审批中 and `status=all` every status; elsewhere no `status` is every status.
+  // On Assigned to me no `status` means Pending and `status=all` every status; elsewhere no `status` is every status.
   const status =
     statusParam === 'all' || isOneOfValues(APPROVAL_STATES, statusParam)
       ? statusParam
@@ -204,7 +204,7 @@ function ApprovalList({
     (queue
       ? shownQuery.get('status') !== 'pending'
       : Boolean(shownQuery.get('status')));
-  // 我审批的 empty under its default 审批中: does the viewer have any approval to decide at all (design §3.2)?
+  // Assigned to me empty under its default Pending: does the viewer have any approval to decide at all (design §3.2)?
   const probeNeeded =
     queue &&
     rows !== undefined &&
@@ -250,7 +250,7 @@ function ApprovalList({
   }, []);
   const focusSearch = useCallback(() => searchRef.current?.focus(), []);
   useFocusOnReturn(!active, focusSearch);
-  // 新建审批 opened by its URL has no trigger to hand focus back to: once the list is the deepest view again and
+  // New approval opened by its URL has no trigger to hand focus back to: once the list is the deepest view again and
   // nothing holds focus, the search box takes it (A6).
   const ownPath = location.pathname;
   const previousPathRef = useRef(ownPath);
@@ -289,7 +289,7 @@ function ApprovalList({
   const deciding =
     rows === undefined || (probeNeeded && anyAssigned === undefined);
   const unfilteredEmpty = total === 0 && !rowsFiltered;
-  // L7: on 我申请的 and 全部 an empty list carries 新建审批 in its empty state; 我审批的 is a queue and keeps it in the
+  // L7: on Requested by me and All an empty list carries New approval in its empty state; Assigned to me is a queue and keeps it in the
   // header (design §12).
   const actionInEmptyState = !queue && unfilteredEmpty;
   const columns = useApprovalColumns();
@@ -439,7 +439,7 @@ function ApprovalList({
         </InputGroup>
         <FilterSelect
           id='approvals-filter-status'
-          // 我审批的: 审批中 is the default ("all" of the control), 全部状态 travels as `any`, and drafts never reach it.
+          // Assigned to me: Pending is the default ("all" of the control), All statuses travels as `any`, and drafts never reach it.
           value={queue ? (status === 'all' ? 'any' : status) : status}
           allLabel={
             queue ? t('approvals.status.pending') : t('approvals.status.all')

@@ -23,14 +23,14 @@ const FORM_ID = 'task-link-form';
 export type LinkOutcome =
   /** Linked: the dialog closes, then `after` runs (focus on the new row). */
   | { readonly kind: 'linked'; readonly after?: () => void }
-  /** The record the dialog is opened from is gone: only 关闭 remains (R3). */
+  /** The record the dialog is opened from is gone: only Close remains (R3). */
   | { readonly kind: 'gone'; readonly message: string }
   /** The picked record is gone: the picker is cleared and searched again. */
   | { readonly kind: 'pickedGone'; readonly message: string }
   | { readonly kind: 'failed'; readonly message: string };
 
 /**
- * A one-picker link dialog, shared by 关联工单 (on a task) and 关联已有任务 (on a ticket). Default width
+ * A one-picker link dialog, shared by Link ticket (on a task) and Link existing task (on a ticket). Default width
  * (`sm:max-w-2xl`): its options carry a number, a title and a company (design §12 review 9).
  */
 interface LinkDialogProps {
@@ -88,7 +88,7 @@ function LinkFooter({
 }): ReactElement {
   const { t } = useTranslation();
   const { close } = useRouteOverlay();
-  // The record the dialog was opened from is gone: linking again is bound to fail, so only 关闭 remains (R3).
+  // The record the dialog was opened from is gone: linking again is bound to fail, so only Close remains (R3).
   if (gone)
     return (
       <Button type='button' variant='outline' onClick={() => void close()}>

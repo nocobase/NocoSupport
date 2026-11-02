@@ -26,7 +26,7 @@ import { createToastManager, Toaster } from '#components/ui/toast';
 import zhCN from '../../client/locales/zh-CN.js';
 
 // Chinese, because the registry's built-in English and the application's English wording are both "Close": only a
-// label that goes through the application's locale reads 关闭.
+// label that goes through the application's locale reads Close.
 const runtime = await createTestI18nRuntime({
   locale: 'zh-CN',
   application: { namespace: '@nocobase/app-template-default', resources: zhCN },

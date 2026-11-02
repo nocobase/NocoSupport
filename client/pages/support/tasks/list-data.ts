@@ -4,7 +4,7 @@ import type { ListBody } from '../types.js';
 import type { TaskSummary } from './types.js';
 
 /**
- * Whether an empty page under the default 待办 filter means "no tasks at all" (design §3.2.1): asked only then, with
+ * Whether an empty page under the default To do filter means "no tasks at all" (design §3.2.1): asked only then, with
  * one row of the same view in every status. `undefined` while it is not needed or still loading.
  */
 export function useAnyTask({

@@ -121,7 +121,7 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
   readonly history: readonly ApprovalHistoryEntry[];
 }
 
-/** A row of a ticket's 审批 card. */
+/** A row of a ticket's Approvals card. */
 export interface TicketApprovalRow extends ApprovalSummary {
   readonly canOpen: boolean;
 }
@@ -179,7 +179,7 @@ export interface ApprovalsOutletContext {
     readonly number: number;
     readonly title: string;
   };
-  /** Set by a ticket page: the approval a dialog just created, to focus in the 审批 card. */
+  /** Set by a ticket page: the approval a dialog just created, to focus in the Approvals card. */
   readonly focusApproval?: (approvalId: string) => void;
 }
 

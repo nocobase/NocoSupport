@@ -19,7 +19,7 @@ import {
 } from '../helpers/support-client.js';
 
 // The preset workflows (preset workflows design) against the server contract (server/routes/support/presets.ts):
-// the 预置流程 overview and its switches, a parameter group's Card, 编辑提醒设置, the assignment rules list and editor,
+// the Presets overview and its switches, a parameter group's Card, Edit reminder settings, the assignment rules list and editor,
 // and the new timeline sentences.
 
 const reminders = {

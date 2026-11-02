@@ -15,7 +15,7 @@ import {
 import UploadPolicyTab from './policy.js';
 
 /**
- * Route `/settings/attachments` (attachments design §3.9): 上传规则 (the policy and the storage status) and 文件 (every
+ * Route `/settings/attachments` (attachments design §3.9): Upload rules (the policy and the storage status) and Files (every
  * file's metadata) as link tabs, with one Refresh for the tab on screen. Behind the settings item
  * `support.attachments` (`read`; saving the policy and deleting unattached files check `update`).
  */
@@ -63,14 +63,14 @@ export default function AttachmentSettingsPage(): ReactElement {
               buttonVariants({ variant: 'ghost', size: 'sm' }),
               'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
             )}
-            // The list's search and filters belong to the 文件 tab; switching tabs starts each afresh.
+            // The list's search and filters belong to the Files tab; switching tabs starts each afresh.
             to={tab.to}
           >
             {tab.label}
           </NavLink>
         ))}
       </nav>
-      {/* 上传规则 at the page's own URL; 文件 as the child route. */}
+      {/* Upload rules at the page's own URL; Files as the child route. */}
       <AttachmentSettingsContext.Provider value={context}>
         {outlet ?? <UploadPolicyTab />}
       </AttachmentSettingsContext.Provider>

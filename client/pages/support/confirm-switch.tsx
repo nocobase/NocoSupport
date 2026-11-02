@@ -18,13 +18,13 @@ import { cn } from 'cn';
 export interface ConfirmOff {
   readonly title: string;
   readonly description: string;
-  /** The destructive button's label, such as 关闭 or 停用. */
+  /** The destructive button's label, such as Turn off or Disable. */
   readonly action: string;
 }
 
 /**
  * A switch that applies at once (T4.3) and asks before turning something off (I2; preset workflows design §3.3, §5.1):
- * while the question is open, and after 取消, it stays on. While the save runs it shows where it is going, keeps
+ * while the question is open, and after Cancel, it stays on. While the save runs it shows where it is going, keeps
  * focus (read-only, `aria-disabled`, not `disabled`) and has a spinner beside it. The caller saves, says how it went
  * and re-reads; `onChange` resolves once the save settled, whatever its outcome.
  */
@@ -39,7 +39,7 @@ export function ConfirmSwitch({
   id,
 }: {
   readonly checked: boolean;
-  /** Without it the value reads as text (已开启 / 已关闭 by default). */
+  /** Without it the value reads as text (On / Off by default). */
   readonly editable?: boolean;
   /** Its accessible name when no visible label names it. */
   readonly label?: string;

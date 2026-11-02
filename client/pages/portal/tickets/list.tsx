@@ -79,7 +79,7 @@ const TABLE_OPTIONS = {
 };
 
 /**
- * Route `/portal/tickets/:scope`: the customer's tickets (我的) or their company's (公司的, only while the company
+ * Route `/portal/tickets/:scope`: the customer's tickets (Mine) or their company's (My company's, only while the company
  * shares tickets), as a list of rows rather than a table — phones first (portal design §3.2, §12). Search, status,
  * sort and page are in the URL; a ticket and the create dialog open over it.
  */
@@ -206,7 +206,7 @@ function TicketList({
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
-  // Design §3.2: an empty 进行中 page is "nothing open" unless the customer has no ticket at all.
+  // Design §3.2: an empty Open page is "nothing open" unless the customer has no ticket at all.
   const probe = useListData<ListBody<PortalTicketSummary>>(
     `portal/tickets?scope=${scope}&status=all&pageSize=1`,
     {

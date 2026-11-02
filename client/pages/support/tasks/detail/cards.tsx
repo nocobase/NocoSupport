@@ -220,7 +220,7 @@ export function TaskTicketsCard({
   const [unlinking, setUnlinking] = useState<string | null>(null);
   const handle = task.can.handle;
   const tickets = task.tickets;
-  // Back from a ticket opened over this task: focus its row again (A6), else 关联工单.
+  // Back from a ticket opened over this task: focus its row again (A6), else Link ticket.
   const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
   const focusLink = useCallback(
     () => document.getElementById(`${ID}-link`)?.focus(),
@@ -248,7 +248,7 @@ export function TaskTicketsCard({
     const ticket = tickets[index];
     if (!ticket || unlinking) return;
     const number = format.number(ticket.number);
-    // Focus goes to the next row's ✕, else the previous one's, else 关联工单 (design §3.4).
+    // Focus goes to the next row's ✕, else the previous one's, else Link ticket (design §3.4).
     const next = tickets[index + 1] ?? tickets[index - 1];
     const focusNext = (): void => {
       const target = next

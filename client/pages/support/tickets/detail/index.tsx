@@ -88,7 +88,7 @@ function TicketPageContent({
   const format = useTicketFormat();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   const reloadList = parent?.reload;
-  // Opened over a task page: its 任务 card's titles read as plain text (one level of nesting, tasks design §3.1).
+  // Opened over a task page: its Tasks card's titles read as plain text (one level of nesting, tasks design §3.1).
   const nested = parent?.nested === true;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);

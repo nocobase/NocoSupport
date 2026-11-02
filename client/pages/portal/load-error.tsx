@@ -11,7 +11,7 @@ import { statusOf } from '../support/errors.js';
 /**
  * A failed portal load in the customer's words (portal design §1): the staff `LoadError` asks for an administrator,
  * which a customer cannot act on. 401 offers to sign in again; 404 says "not there or not yours" with the next step;
- * anything else says to check the connection, with 重试.
+ * anything else says to check the connection, with Retry.
  */
 export function PortalLoadError({
   error,

@@ -9,7 +9,7 @@ export interface AttachmentSettingsContextValue {
 }
 
 /**
- * Given to both tabs by the page. A React context rather than the outlet's: 上传规则 renders at the page's own URL,
+ * Given to both tabs by the page. A React context rather than the outlet's: Upload rules renders at the page's own URL,
  * not through the outlet.
  */
 export const AttachmentSettingsContext =

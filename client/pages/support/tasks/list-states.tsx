@@ -38,7 +38,7 @@ export function TasksEmpty({
   );
 }
 
-/** The table's "nothing matches" line with 清除筛选 (guideline S3). */
+/** The table's "nothing matches" line with Clear filters (guideline S3). */
 export function TasksNoResults({
   onClear,
 }: {
@@ -56,8 +56,8 @@ export function TasksNoResults({
 }
 
 /**
- * The status filter: 待办 is the default and stays out of the URL; 全部状态 is `status=all`. FilterSelect's own `all`
- * means "no filter", so 全部状态 travels as `any` inside the control.
+ * The status filter: To do is the default and stays out of the URL; All statuses is `status=all`. FilterSelect's own `all`
+ * means "no filter", so All statuses travels as `any` inside the control.
  */
 export function StatusFilter({
   value,

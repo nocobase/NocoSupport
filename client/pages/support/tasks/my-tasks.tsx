@@ -51,7 +51,7 @@ const TABLE_OPTIONS = {
 };
 
 /**
- * Route `/my-tickets/tasks`: the tasks assigned to the signed-in person, overdue first, open ones unless 全部 is
+ * Route `/my-tickets/tasks`: the tasks assigned to the signed-in person, overdue first, open ones unless All is
  * chosen (design §3.8). Their pages open over it.
  */
 export default function MyTasksTab(): ReactElement {

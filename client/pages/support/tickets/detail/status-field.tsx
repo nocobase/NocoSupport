@@ -132,7 +132,7 @@ export function TicketStatusField({
   );
 
   /**
-   * Fires a transition. From the status row and its buttons, a refusal is a toast; from the 暂停到 dialog
+   * Fires a transition. From the status row and its buttons, a refusal is a toast; from the Pause until dialog
    * (`inDialog`), every failure comes back so the dialog shows it and keeps its inputs (guideline I3).
    */
   async function fire(

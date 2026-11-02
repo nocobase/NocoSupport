@@ -61,7 +61,7 @@ describe('app client routes', () => {
       names.map((name) => ({ name, authorizedAs: null }));
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
-      // 收件箱 and 通知设置: every signed-in colleague's own (inbox design §3, §8).
+      // Inbox and Notification settings: every signed-in colleague's own (inbox design §3, §8).
       { name: 'inbox', authorizedAs: null },
       { name: 'accountNotifications', authorizedAs: null },
       { name: 'myTickets', authorizedAs: 'support.myTickets' },
@@ -132,7 +132,7 @@ describe('app client routes', () => {
       ...['approvalRules', 'approvalRulesNew', 'approvalRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.approvalRules' }),
       ),
-      // 分配规则 (preset workflows design §5): read opens it, update the editor pages.
+      // Assignment rules (preset workflows design §5): read opens it, update the editor pages.
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
       ),
@@ -147,7 +147,7 @@ describe('app client routes', () => {
         'workflowExecution',
         'workflowExecutionLegacy',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // 设置 → 附件 (attachments design §3.9): the upload policy and every file's metadata.
+      // Settings → Attachments (attachments design §3.9): the upload policy and every file's metadata.
       ...['attachmentSettings', 'attachmentFiles'].map((name) => ({
         name,
         authorizedAs: 'settings:support.attachments',
@@ -200,7 +200,7 @@ describe('app client routes', () => {
   });
 
   it('puts 收件箱 right after Home in the navigation', () => {
-    // The sidebar entry carries the count of waiting decisions (inbox design §3); 通知设置 has no menu entry, it is
+    // The sidebar entry carries the count of waiting decisions (inbox design §3); Notification settings has no menu entry, it is
     // opened from the account menu.
     const names = applicationRoutes[0].routes.map((route) => route.name);
     expect(names.slice(0, 3)).toEqual([

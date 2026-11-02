@@ -150,7 +150,7 @@ function keyOf(value: string): string {
 export interface ScheduleWords {
   readonly title: (schedule: Schedule) => string;
   readonly description: (schedule: Schedule) => string | null;
-  /** The schedule in words ("每 5 分钟（UTC）"), when the application knows it. */
+  /** The schedule in words ("Every 5 minutes (UTC)"), when the application knows it. */
   readonly plan: (schedule: Schedule) => string | null;
   readonly target: (schedule: Schedule) => string;
   readonly state: (schedule: Schedule) => string;
@@ -227,7 +227,7 @@ export function useScheduleWords(): ScheduleWords {
 
 /**
  * Enables or pauses a schedule (inbox design §9.4): the answer replaces the record; failures by status. Both calls are
- * idempotent, so an unknown outcome offers 重试.
+ * idempotent, so an unknown outcome offers Retry.
  */
 export function useScheduleToggle(
   onAnswer: (schedule: Schedule) => void,
@@ -239,7 +239,7 @@ export function useScheduleToggle(
   const toaster = useToaster();
   const { refresh } = useAuthentication();
   const words = useScheduleWords();
-  // A toast's 重试 calls the toggle again; it is declared below, so the toast reaches it through a ref.
+  // A toast's Retry calls the toggle again; it is declared below, so the toast reaches it through a ref.
   const retryRef = useRef<(schedule: Schedule, enabled: boolean) => void>(
     () => undefined,
   );

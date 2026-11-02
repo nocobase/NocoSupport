@@ -109,7 +109,7 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
   );
 }
 
-/** The portal's account menu: who is signed in, 账号与密码, language and 退出 — nothing of the staff shell. */
+/** The portal's account menu: who is signed in, Account and password, language and Sign out — nothing of the staff shell. */
 function PortalAccountMenu({
   me,
   loading,

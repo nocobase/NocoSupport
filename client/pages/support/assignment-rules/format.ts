@@ -20,7 +20,7 @@ export function useRuleFormat() {
       }`;
     return {
       weekday,
-      /** One line per condition kind; "任何工单" when there is none. */
+      /** One line per condition kind; "Any ticket" when there is none. */
       conditions: (rule: AssignmentRule): string[] => {
         const lines: string[] = [];
         if (rule.services.length)
@@ -62,7 +62,7 @@ export function useRuleFormat() {
           );
         return lines.length ? lines : [t('assignmentRules.any')];
       },
-      /** Whom the rule assigns, as the 分配给 column says it. */
+      /** Whom the rule assigns, as the Assign to column says it. */
       assignTo: (rule: AssignmentRule): string => {
         const names = rule.assignees.map(person).join(separator);
         switch (rule.strategy) {

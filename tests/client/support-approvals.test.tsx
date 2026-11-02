@@ -24,7 +24,7 @@ import {
 } from '../helpers/support-client.js';
 
 // The approvals pages against the server contract (server/routes/support/approval-schemas.ts): the views as tabs, the
-// approval page with its lifecycle actions, the form, the ticket page's 审批 card and the two settings lists.
+// approval page with its lifecycle actions, the form, the ticket page's Approvals card and the two settings lists.
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
 const refund = { id: 'i-refund', key: 'refund', name: null };
@@ -281,7 +281,7 @@ describe('approvals list', () => {
         }),
       }),
     );
-    // The queue keeps 新建审批 in the header; its empty state offers only 查看全部状态 (design §3.2).
+    // The queue keeps New approval in the header; its empty state offers only Show all statuses (design §3.2).
     expect(
       screen.getAllByRole('button', { name: enUS.approvals.new }),
     ).toHaveLength(1);

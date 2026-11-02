@@ -139,7 +139,7 @@ export default function AssignmentRulesPage(): ReactElement {
     focusRuleRef.current = null;
     button.focus();
   }, [rows, loading]);
-  // A row's 启用 switch after its save: the reload re-renders the row, so focus returns to the new switch unless the
+  // A row's Enabled switch after its save: the reload re-renders the row, so focus returns to the new switch unless the
   // user has already moved it elsewhere.
   const focusSwitchRef = useRef<string | null>(null);
   useEffect(() => {
@@ -292,7 +292,7 @@ export default function AssignmentRulesPage(): ReactElement {
     [api, reload, replaceData, rows, sessionToast, t, toaster],
   );
 
-  // 自动分配 saves like the overview's switches (design §3.3, §5.1): 409 re-send once, unknown with 重试, 403 read-only
+  // Auto-assignment saves like the overview's switches (design §3.3, §5.1): 409 re-send once, unknown with Retry, 403 read-only
   // with focus on the Card heading.
   const [featureDenied, setFeatureDenied] = useState(false);
   const featureForbidden = useCallback(() => {
@@ -629,7 +629,7 @@ export default function AssignmentRulesPage(): ReactElement {
 
 const FEATURE_HEADING = 'assignment-rules-feature-heading';
 
-/** 自动分配: the feature's switch and how the rules apply (design §5.1). */
+/** Auto-assignment: the feature's switch and how the rules apply (design §5.1). */
 function FeatureCard({
   preset,
   error,
@@ -638,7 +638,7 @@ function FeatureCard({
   onSave,
 }: {
   readonly preset: Preset | undefined;
-  /** The setting's read failed: the Card says so with 重试 instead of showing no switch. */
+  /** The setting's read failed: the Card says so with Retry instead of showing no switch. */
   readonly error: unknown;
   readonly onRetry: () => void;
   readonly unknown: Partial<Record<PresetKey, boolean | undefined>>;

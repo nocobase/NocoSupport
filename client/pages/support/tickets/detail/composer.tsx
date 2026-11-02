@@ -228,7 +228,7 @@ export function Composer({
       else if (status === 403) onForbidden();
       else if (status === 404 && reasonOf(error) === 'TICKET_NOT_FOUND')
         onNotFound();
-      // File refusals first: on 回复并设为… they are 400s too, and they are about the files, not the ticket (B2).
+      // File refusals first: on Reply and set to… they are 400s too, and they are about the files, not the ticket (B2).
       else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE') {
         // Files that can no longer go with it (expired, not the caller's): marked, the rest kept (design §5).
         pending.markNotAttachable(unattachableFiles(error));

@@ -165,7 +165,7 @@ function PortalTicketContent({
   useEffect(() => {
     if (statusOf(request.error) === 404) reloadList?.();
   }, [request.error, reloadList]);
-  // Refused altogether, or the company stopped sharing while this ticket was opened from 公司的 (§3.4).
+  // Refused altogether, or the company stopped sharing while this ticket was opened from My company's (§3.4).
   useEffect(() => {
     const error = request.error ?? timeline.error;
     if (isAccessDenied(error)) accessEnded();
@@ -238,7 +238,7 @@ function PortalTicketContent({
     [replaceData, append, reloadNewest, reloadList],
   );
 
-  // 确认问题已解决 (§3.4): asked first; failures inside the confirmation.
+  // Mark as resolved (§3.4): asked first; failures inside the confirmation.
   const [confirming, setConfirming] = useState<'open' | 'busy' | null>(null);
   const [resolveError, setResolveError] = useState<string>();
   const submission = useSubmission({ scope: `portal:resolve:${ticketId}` });
@@ -333,7 +333,7 @@ function PortalTicketContent({
         {request.error &&
         !isAccessDenied(request.error) &&
         !isSharingOff(request.error) ? (
-          // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with 重试 (S4).
+          // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with Retry (S4).
           <PortalLoadError error={request.error} onRetry={reloadTicket} />
         ) : null}
         <Conversation ticket={ticket} timeline={timeline} />
@@ -481,7 +481,7 @@ function PortalTicketContent({
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
-      {/* 新建工单 opens over this ticket; closing returns here (§3.3). */}
+      {/* New ticket opens over this ticket; closing returns here (§3.3). */}
       <Outlet context={outletContext} />
     </>
   );
@@ -910,7 +910,7 @@ function PortalComposer({
       {blockedReason ? (
         <p className='text-sm text-muted-foreground'>{blockedReason}</p>
       ) : null}
-      {/* Phone first: 添加附件 and 发送 share one row (attachments design §3.5). */}
+      {/* Phone first: Attach files and Send share one row (attachments design §3.5). */}
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex items-center gap-2'>
           <AddFilesButton id={addId} pending={pending} />

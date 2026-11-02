@@ -1,4 +1,4 @@
-// The due time's input rules (design §3.11), shared by 新建任务 and the task page's popover.
+// The due time's input rules (design §3.11), shared by New task and the task page's popover.
 
 /** The time a due date gets when it is picked with the time empty (design §3.11 rule 1, confirmed by the user). */
 export const DEFAULT_DUE_TIME = '18:00';

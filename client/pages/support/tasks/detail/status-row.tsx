@@ -32,7 +32,7 @@ const ORDER = ['complete', 'cancel', 'reopen', 'restore'];
 
 /**
  * The status row (design §3.4): the status as a badge, focusable so a transition can hand focus to it, and the
- * transitions the lifecycle offers now as outline buttons. 取消任务 is confirmed first (I2); the others fire at once.
+ * transitions the lifecycle offers now as outline buttons. Cancel task is confirmed first (I2); the others fire at once.
  */
 export function TaskStatusRow({
   task,

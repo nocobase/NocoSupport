@@ -57,7 +57,7 @@ const ROLES = ['owner', 'participant'] as const;
 
 /**
  * Route `/my-tickets`: the tickets the signed-in person owns or takes part in, the most urgent first — breached, at
- * risk, new, other open, paused — and done ones only on request (design §3.5). Its 任务 tab is the child route
+ * risk, new, other open, paused — and done ones only on request (design §3.5). Its Tasks tab is the child route
  * `tasks`, which draws the page itself (tasks design §3.8).
  */
 export default function MyTicketsPage(): ReactElement {

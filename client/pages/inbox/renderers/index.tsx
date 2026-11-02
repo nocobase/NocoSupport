@@ -133,7 +133,7 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       const data = dataOf(entry);
       const title = ticketTitle(entry);
       if (!title) return null;
-      // With files: "（含 N 个附件）" after the words, or the files alone (attachments design §7).
+      // With files: " (with N files)" after the words, or the files alone (attachments design §7).
       const fileCount = numberAt(data, 'fileCount') ?? 0;
       const words = textAt(data, 'excerpt') ?? '';
       const excerpt =

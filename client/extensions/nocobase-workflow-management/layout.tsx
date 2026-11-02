@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 
 /**
  * Application change (recorded in `.agents/rules/components.md`): an optional `presets` tab, shown first when its
- * label is given (NocoSupport's 预置流程 overview).
+ * label is given (NocoSupport's Presets overview).
  */
 export type WorkflowTab = 'presets' | 'definitions' | 'executions';
 

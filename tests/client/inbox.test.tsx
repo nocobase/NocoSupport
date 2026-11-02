@@ -41,7 +41,7 @@ const messages = [
 ];
 
 const api = vi.fn(({ path }: ApiCall) => {
-  // A colleague without approvals grants: no 待我决定 feed, only the in-app items.
+  // A colleague without approvals grants: no Needs my decision feed, only the in-app items.
   if (path === 'authorization/permissions')
     return { data: { unrestricted: false, permissions: [] } };
   if (path === 'notificationInApp/unreadCount') return { data: { count: 2 } };

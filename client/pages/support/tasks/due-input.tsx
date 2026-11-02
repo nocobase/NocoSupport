@@ -23,7 +23,7 @@ import {
 
 /**
  * A due time's date and time, side by side from `sm` (design §3.11): a date picked with the time empty takes 18:00,
- * 清除 empties both, and a complete moment in the past shows a muted warning that does not block saving.
+ * Clear empties both, and a complete moment in the past shows a muted warning that does not block saving.
  */
 export function DueInput({
   idPrefix,
@@ -34,7 +34,7 @@ export function DueInput({
   inlineCalendar = false,
   showClear = true,
 }: {
-  /** Off in the popover, whose footer carries 清除 (design §3.11). */
+  /** Off in the popover, whose footer carries Clear (design §3.11). */
   readonly showClear?: boolean;
   /** In a popover the calendar shows in place, one month, instead of opening a popover of its own. */
   readonly inlineCalendar?: boolean;

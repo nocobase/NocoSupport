@@ -327,7 +327,7 @@ export function TaskBody({
   );
 }
 
-/** 服务快到期: the company's service term as it stands now (its end may have moved since the reminder). */
+/** Service ending soon: the company's service term as it stands now (its end may have moved since the reminder). */
 export function ServiceBody({
   entry,
   onOpen,
@@ -393,7 +393,7 @@ export function ServiceBody({
   );
 }
 
-/** 审批有结果: the outcome with the approver's comment, and the approval's particulars. */
+/** Approval decided: the outcome with the approver's comment, and the approval's particulars. */
 export function ApprovalDecidedBody({
   entry,
   onOpen,

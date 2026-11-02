@@ -8,7 +8,7 @@ import {
 } from 'react-router';
 
 /**
- * Route `/tasks`: the views are its child routes (`/tasks/:view`, design §3.2). Its own URL goes to 我负责的, keeping
+ * Route `/tasks`: the views are its child routes (`/tasks/:view`, design §3.2). Its own URL goes to Mine, keeping
  * the query; every other URL renders the view through the Outlet.
  */
 export default function TasksPage(): ReactElement {

@@ -49,7 +49,7 @@ export interface Execution {
 
 /**
  * Tab `executions` of Workflow management: the records one workflow runs on — tickets or tasks, picked by the
- * 工作流 control, since the server lists one workflow at a time — with their current status, searched and paged by
+ * Workflow control, since the server lists one workflow at a time — with their current status, searched and paged by
  * the server; workflow, search, status, order and page in the URL (Lifecycle UI, tasks design §3.10).
  */
 export default function WorkflowExecutionsPage(): ReactElement {
@@ -172,7 +172,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
       loading={request.loading}
       filters={
         <>
-          {/* A view control rather than a filter: it picks the list, resets the filters, and 清除筛选 leaves it. */}
+          {/* A view control rather than a filter: it picks the list, resets the filters, and Clear filters leaves it. */}
           <FilterSelect
             value={workflow === 'tickets' ? undefined : workflow}
             allLabel={workflowTitle({ name: 'tickets', title: '' })}

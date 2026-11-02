@@ -69,7 +69,7 @@ function ticketPageRoutes(owner: string, nested = false): PageRoute {
         children: [],
       },
       {
-        // 新建审批 over the ticket, the ticket fixed (approvals design §3.8).
+        // New approval over the ticket, the ticket fixed (approvals design §3.8).
         name: `${owner}-ticket-new-approval`,
         path: 'new-approval',
         authz: 'skip',
@@ -184,7 +184,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/',
   },
   {
-    // 收件箱 (inbox design §3): right after Home, the first business entry, with the count of decisions waiting on the
+    // Inbox (inbox design §3): right after Home, the first business entry, with the count of decisions waiting on the
     // viewer (`AppLayout` passes it as the entry's badge). The plugin's API answers each person's own messages only, so
     // the page needs no authorization of its own.
     authz: 'skip',
@@ -195,7 +195,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
-    // 通知设置 (inbox design §8): each colleague's own choices, opened from the account menu and the inbox, not from
+    // Notification settings (inbox design §8): each colleague's own choices, opened from the account menu and the inbox, not from
     // Settings (personal preferences stay with the account).
     authz: 'skip',
     auth: 'required',
@@ -218,7 +218,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     children: [
       ticketPageRoutes('my-tickets'),
       {
-        // My tickets → 任务: the tab of tasks assigned to me (tasks design §3.8).
+        // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
         name: 'my-tickets-tasks',
         path: 'tasks',
         authz: 'skip',
@@ -244,7 +244,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/portal/index.js'),
         children: [
           {
-            // /portal/tickets/:scope: 我的 or 公司的, as a tab.
+            // /portal/tickets/:scope: Mine or My company's, as a tab.
             name: 'portal-tickets-view',
             path: ':scope',
             authz: 'skip',
@@ -264,7 +264,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                   import('./pages/portal/tickets/detail.js'),
                 children: [
                   {
-                    // 新建工单 over the ticket page (design §3.3).
+                    // New ticket over the ticket page (design §3.3).
                     name: 'portal-ticket-new',
                     path: 'new',
                     authz: 'skip',
@@ -358,7 +358,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         ],
       },
       {
-        // The tasks: /tasks goes to 我负责的, /tasks/:view is a view as a tab (tasks design §3.2).
+        // The tasks: /tasks goes to Mine, /tasks/:view is a view as a tab (tasks design §3.2).
         name: 'tasks',
         path: '/tasks',
         auth: 'required',
@@ -518,7 +518,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                 ],
               },
               {
-                // Tasks linked to the company's tickets, after 工单 (tasks design §3.9).
+                // Tasks linked to the company's tickets, after Tickets (tasks design §3.9).
                 name: 'company-detail-tasks',
                 path: 'tasks',
                 authz: 'skip',
@@ -527,7 +527,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                 children: [taskPageRoutes('company-detail-tasks')],
               },
               {
-                // The company's own files, after 任务 (attachments design §3.8); staff who see the company.
+                // The company's own files, after Tasks (attachments design §3.8); staff who see the company.
                 name: 'company-detail-attachments',
                 path: 'attachments',
                 authz: 'skip',
@@ -741,7 +741,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5), right
-    // after 审批规则. `read` opens it; the editor pages and every change need `update`.
+    // after Approval rules. `read` opens it; the editor pages and every change need `update`.
     parent: 'settings',
     name: 'assignmentRules',
     path: '/assignment-rules',
@@ -791,8 +791,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/support/workflows/index.js'),
     children: [
       {
-        // 预置流程 (preset workflows design §3): the overview, the ticket workflow's page opened from it, and
-        // 编辑提醒设置 over it.
+        // Presets (preset workflows design §3): the overview, the ticket workflow's page opened from it, and
+        // Edit reminder settings over it.
         name: 'workflowPresets',
         path: 'presets',
         breadcrumb: { title: 'workflows.tabs.presets' },
@@ -868,7 +868,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.attachments', icon: Paperclip },
     componentLoader: () =>
       import('./pages/support/attachment-settings/index.js'),
-    // The page's own URL shows 上传规则; 文件 is its child tab.
+    // The page's own URL shows Upload rules; Files is its child tab.
     children: [
       {
         name: 'attachmentFiles',

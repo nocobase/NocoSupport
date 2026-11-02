@@ -12,8 +12,8 @@ import {
 import { WorkflowManagementLayout } from '#extensions/nocobase-workflow-management/layout';
 
 /**
- * Route `/settings/workflows`: Workflow management, one header over the 预置流程, Definitions and Executions tabs,
- * which are its child routes (Lifecycle UI; 预置流程 first and the default, preset workflows design §1 W1). A definition's or an execution's own page replaces the header and the tabs.
+ * Route `/settings/workflows`: Workflow management, one header over the Presets, Definitions and Executions tabs,
+ * which are its child routes (Lifecycle UI; Presets first and the default, preset workflows design §1 W1). A definition's or an execution's own page replaces the header and the tabs.
  */
 export default function WorkflowsPage(): ReactElement {
   const { t } = useTranslation();
@@ -31,7 +31,7 @@ export default function WorkflowsPage(): ReactElement {
       : rest[0] === 'presets'
         ? 'presets'
         : 'definitions';
-  // 编辑提醒设置 opens over the 预置流程 tab, not as a detail: the header and the tabs stay (design §2).
+  // Edit reminder settings opens over the Presets tab, not as a detail: the header and the tabs stay (design §2).
   const detail =
     rest.length > 1 &&
     rest[1] !== '' &&

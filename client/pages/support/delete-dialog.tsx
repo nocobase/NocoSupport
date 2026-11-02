@@ -49,7 +49,7 @@ type Failure =
   | { readonly kind: 'final'; readonly message: string }
   | { readonly kind: 'retry'; readonly message: string };
 
-/** Every delete's confirmation (design §6 "删除"): names the record, states the consequence, and explains a refusal. */
+/** Every delete's confirmation (design §6 "Delete"): names the record, states the consequence, and explains a refusal. */
 export function DeleteDialog({
   open,
   onOpenChange,

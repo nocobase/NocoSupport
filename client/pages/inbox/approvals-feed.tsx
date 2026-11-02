@@ -52,7 +52,7 @@ import { isToday, useClock, useWhen } from './when.js';
 const HEADING_ID = 'support-inbox-decisions';
 const TITLE_ID = 'support-inbox-approval-title';
 
-/** Where an approval waiting on me opens as a page: 审批 › 我审批的. */
+/** Where an approval waiting on me opens as a page: Approvals › Assigned to me. */
 function approvalPath(id: string): string {
   return `/approvals/approver/${encodeURIComponent(id)}`;
 }
@@ -237,7 +237,7 @@ function FeedCard({
 
 /**
  * The decision in the inbox's detail pane (inbox design §5): the block's header (kind, title linking to the approval's
- * page, who submitted it and when, its status and amount, 通过 / 拒绝), then 说明, 审批信息 and 处理记录 as on the
+ * page, who submitted it and when, its status and amount, Approve / Reject), then Description, Details and History as on the
  * approval's page. Deciding opens the approval page's own dialogs.
  */
 export function ApprovalsFeedDetail({

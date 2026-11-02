@@ -42,7 +42,7 @@ interface ItemInput {
 }
 
 /**
- * Routes `new` and `:itemId/edit` under 审批事项 (design §3.9): a name and an order. A built-in's name may be left
+ * Routes `new` and `:itemId/edit` under Approval items (design §3.9): a name and an order. A built-in's name may be left
  * empty to use the system name. The edit form starts from the item as the server has it now (T3.8), read from the
  * list (there is no single-item read).
  */

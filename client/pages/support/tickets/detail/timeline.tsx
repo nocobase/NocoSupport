@@ -203,7 +203,7 @@ function EntryItem({
   );
 }
 
-/** 加载更早的记录; a failed load puts the error and its 重试 in the button's place (design §3.4). */
+/** Load earlier entries; a failed load puts the error and its Retry in the button's place (design §3.4). */
 export function OlderEntriesButton({
   timeline,
   onLoad,
@@ -230,7 +230,7 @@ export function OlderEntriesButton({
       <Button
         variant='outline'
         size='sm'
-        // Keeps focus on the button while it loads, so a failure's 重试 is where the person already is.
+        // Keeps focus on the button while it loads, so a failure's Retry is where the person already is.
         focusableWhenDisabled
         disabled={timeline.olderLoading}
         onClick={onLoad}
@@ -257,7 +257,7 @@ export function MessageCard({
 }: {
   readonly icon: ReactNode;
   readonly label: string;
-  /** A short marker after the label, in words, such as 客户 on a message a customer wrote in the portal. */
+  /** A short marker after the label, in words, such as Customer on a message a customer wrote in the portal. */
   readonly badge?: string;
   readonly meta: readonly string[];
   readonly at: string;

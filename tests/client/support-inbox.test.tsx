@@ -20,8 +20,8 @@ import {
   type Grants,
 } from '../helpers/support-client.js';
 
-// The inbox (inbox design): 待我决定 as the approvals feed with the approval page's decision dialogs, the support
-// notifications worded from their notices, the sidebar count, the personal 通知设置 page and 设置 → 定时任务, against
+// The inbox (inbox design): Needs my decision as the approvals feed with the approval page's decision dialogs, the support
+// notifications worded from their notices, the sidebar count, the personal Notification settings page and Settings → Scheduled tasks, against
 // the server contract (server/routes/support/inbox.ts, the approvals list and the scheduler plugin's routes).
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };

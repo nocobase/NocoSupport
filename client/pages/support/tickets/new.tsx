@@ -396,7 +396,7 @@ function NewTicketForm({
   ): Promise<void> => {
     event.preventDefault();
     if (entryRef.current) return;
-    // Files still uploading or failed hold 创建; the line under 附件 says why (I7).
+    // Files still uploading or failed hold Create; the line under Attachments says why (I7).
     if (pending.blocking) return;
     entryRef.current = true;
     onSubmittingChange(true);

@@ -164,7 +164,7 @@ function EditForm({
     setDescription(loaded.description ?? '');
   }
   const notFound = goneOnSave || statusOf(request.error) === 404;
-  // A ticket found gone is the dialog's own state first (这条记录不存在… + 关闭, design §5); the page behind
+  // A ticket found gone is the dialog's own state first (This record does not exist… + Close, design §5); the page behind
   // learns it once the dialog closes, since the page cannot stay without its ticket.
   const goneRef = useRef(false);
   const onNotFoundRef = useRef(context.onNotFound);

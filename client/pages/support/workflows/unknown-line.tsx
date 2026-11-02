@@ -10,8 +10,8 @@ import {
 } from './presets-model.js';
 
 /**
- * The line a preset's Card keeps while its last switch save's outcome is unknown, with 重试 (design §3.3). Shared by
- * the 预置流程 overview and the 自动分配 Card on 分配规则.
+ * The line a preset's Card keeps while its last switch save's outcome is unknown, with Retry (design §3.3). Shared by
+ * the Presets overview and the Auto-assignment Card on Assignment rules.
  */
 export function UnknownLine({
   preset,

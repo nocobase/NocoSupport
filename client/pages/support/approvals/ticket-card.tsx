@@ -19,8 +19,8 @@ import type { TicketApprovalRow } from './types.js';
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
 
 /**
- * The ticket page's 审批 card (design §3.8): the approvals on this ticket with their status, amount and approver,
- * newest first, and 新建审批 for who may create one and handle the ticket. A number opens the approval over the
+ * The ticket page's Approvals card (design §3.8): the approvals on this ticket with their status, amount and approver,
+ * newest first, and New approval for who may create one and handle the ticket. A number opens the approval over the
  * ticket, unless this ticket page is itself opened over an approval, or the viewer could not open it (text then).
  * Shown with any approvals action, as the server answers the rows only then.
  */

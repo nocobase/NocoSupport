@@ -162,7 +162,7 @@ export interface CompanyPageOutletContext {
   ) => void;
   /** Moves focus to the company's name, where it goes after a tab's row is deleted (the tabs have no search box). */
   readonly focusTitle: () => void;
-  /** The 附件 tab says how many files it holds, for the tab's count (attachments design §3.8). */
+  /** The Attachments tab says how many files it holds, for the tab's count (attachments design §3.8). */
   readonly reportFiles: (count: number) => void;
 }
 

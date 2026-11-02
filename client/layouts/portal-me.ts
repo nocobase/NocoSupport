@@ -41,7 +41,7 @@ export function isAccessDenied(error: unknown): boolean {
   return statusOf(error) === 403 && reasonOf(error) === 'PORTAL_ACCESS_DENIED';
 }
 
-/** Whether an error is the company no longer sharing tickets (the 公司的 tab, §3.2). */
+/** Whether an error is the company no longer sharing tickets (the My company's tab, §3.2). */
 export function isSharingOff(error: unknown): boolean {
   return statusOf(error) === 403 && reasonOf(error) === 'PORTAL_SHARING_OFF';
 }

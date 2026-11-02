@@ -5,14 +5,14 @@ import { APPROVAL_VIEWS, type ApprovalView } from './types.js';
 const RESOURCE = { type: 'composite', id: 'support.approvals' } as const;
 
 /**
- * The approvals actions the viewer holds, and the list views they open (design §2.4): 我审批的 with `decide`, 我申请的
- * with `create`, 全部 with `view`. `pending` while the grants load.
+ * The approvals actions the viewer holds, and the list views they open (design §2.4): Assigned to me with `decide`, Requested by me
+ * with `create`, All with `view`. `pending` while the grants load.
  */
 export function useApprovalPermissions(): {
   readonly views: readonly ApprovalView[];
   readonly canCreate: boolean;
   readonly canView: boolean;
-  /** Any approvals action: what the ticket page's 审批 card needs (the server's rule). */
+  /** Any approvals action: what the ticket page's Approvals card needs (the server's rule). */
   readonly any: boolean;
   readonly pending: boolean;
 } {

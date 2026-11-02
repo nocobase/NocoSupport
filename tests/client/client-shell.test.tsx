@@ -291,7 +291,7 @@ function renderApplication(
     (request) => options.authorization?.can(request) ?? Promise.resolve(true),
   );
   const apiClient = {
-    // The 收件箱 entry's count reads the approver's queue (inbox design §3); everything else is the locale sync.
+    // The Inbox entry's count reads the approver's queue (inbox design §3); everything else is the locale sync.
     request: vi.fn().mockImplementation(({ path }: { path: string }) =>
       Promise.resolve(
         path === 'approvals'

@@ -13,7 +13,7 @@ import type {
 } from './use-pending-outcome.js';
 
 /**
- * The explanation and the ways out while a submission's result is unknown: 重新发送 (the exact original, same key),
+ * The explanation and the ways out while a submission's result is unknown: Send again (the exact original, same key),
  * a check against the authoritative record, and — once the check did not find it — discarding it. Renders nothing
  * while the result is known.
  */

@@ -11,7 +11,7 @@ import { AppNavigationBadgesContext } from '../../layouts/app-navigation-badges.
 import { SUPPORT_INBOX_TOPIC, useInboxBadge } from './decisions.js';
 
 /**
- * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar the 收件箱 entry's count of waiting
+ * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar the Inbox entry's count of waiting
  * decisions (inbox design §3). The approval queue's topic `support:inbox` is watched here once, on every staff page,
  * and refreshes only the decisions; away from the inbox page the in-app plugin's refresh (its events, reconnect,
  * focus) is mounted here too, while on the inbox page the block mounts its own.

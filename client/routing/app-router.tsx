@@ -65,7 +65,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
           }
         >
           <Route element={<StaffOnly />}>
-            {/* Application change (`.agents/rules/shell.md`): the 收件箱 entry's count, given to the layout's sidebar. */}
+            {/* Application change (`.agents/rules/shell.md`): the Inbox entry's count, given to the layout's sidebar. */}
             <Route element={<InboxNavigationBadges />}>
               <Route element={<AppLayout routes={routeGroups.required} />}>
                 {renderRouteTree(routeGroups.required)}

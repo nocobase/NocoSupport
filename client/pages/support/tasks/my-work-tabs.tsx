@@ -8,7 +8,7 @@ import { cn } from 'cn';
 import { useMyTasksAllowed } from './permissions.js';
 
 /**
- * My tickets' two tabs, 工单 and 任务 (design §3.8): routes, so each keeps its own search; nothing carries across, the
+ * My tickets' two tabs, Tickets and Tasks (design §3.8): routes, so each keeps its own search; nothing carries across, the
  * two lists sharing no parameters. Hidden while the viewer may not see tasks, leaving the tickets alone.
  */
 export function MyWorkTabs({

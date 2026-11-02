@@ -53,7 +53,7 @@ interface CompanyFiles {
 
 /**
  * Tab `attachments` of a company's page (attachments design §3.8): the company's own files, staff only. With files
- * (or uploads under way) the UI Library panel lists them and takes more by 上传, paste or drop; without, `Empty` like
+ * (or uploads under way) the UI Library panel lists them and takes more by Upload, paste or drop; without, `Empty` like
  * the sibling tabs. An upload is added to the company as soon as it finishes; removing one asks first.
  */
 export default function CompanyAttachmentsTab(): ReactElement {
@@ -73,7 +73,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
   const canUpdate = Boolean(loaded?.can.update) && !denied;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
-  // After a removal: the id of the file whose × takes the focus, or '' for 上传; applied once the list has re-read.
+  // After a removal: the id of the file whose × takes the focus, or '' for Upload; applied once the list has re-read.
   const focusAfterRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
   }, [loaded, reportFiles]);
 
   // The uploads of one pick, drop or paste go onto the company together once none is still uploading: one request
-  // and one toast "已添加 N 个附件" (design I-11). `attachRef` is set below, once `attach` exists.
+  // and one toast "Added N attachments" (design I-11). `attachRef` is set below, once `attach` exists.
   const attachRef = useRef<() => void>(() => undefined);
   const pending = usePendingFiles({
     kind: 'staff',
@@ -263,7 +263,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
         };
     }
     reload();
-    // Focus to the next file's ×, else the previous, else 上传 once the list shows the change (A6).
+    // Focus to the next file's ×, else the previous, else Upload once the list shows the change (A6).
     const next = files[index + 1] ?? files[index - 1];
     focusAfterRef.current = next ? next.id : '';
   };
@@ -406,7 +406,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
   );
 }
 
-/** 上传 in the empty state: the native picker, several files at once. */
+/** Upload in the empty state: the native picker, several files at once. */
 function UploadButton({
   buttonRef,
   onFiles,

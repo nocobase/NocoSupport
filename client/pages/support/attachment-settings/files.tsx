@@ -84,7 +84,7 @@ interface FilesBody {
 }
 
 /**
- * Tab 文件 (attachments design §3.9): every stored file's metadata, server-paged, searched by name and filtered by
+ * Tab Files (attachments design §3.9): every stored file's metadata, server-paged, searched by name and filtered by
  * what it belongs to. Nothing opens from here (a file opens on its record's page); the record is named only when the
  * viewer may see it. Unattached uploads can be deleted with `update`.
  */

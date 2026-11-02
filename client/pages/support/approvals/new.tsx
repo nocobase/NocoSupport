@@ -7,7 +7,7 @@ import type { ApprovalsOutletContext } from './types.js';
 /**
  * Route `new` under an approvals view, and `new-approval` under a ticket page with that ticket fixed (design §3.5).
  * From a list the new approval opens over it, its title focused once; from a ticket the dialog closes back to the
- * ticket, whose 审批 card focuses the new row.
+ * ticket, whose Approvals card focuses the new row.
  */
 export default function NewApprovalPage(): ReactElement {
   const context = useOutletContext<ApprovalsOutletContext | undefined>();

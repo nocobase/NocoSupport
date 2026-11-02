@@ -128,7 +128,7 @@ describe('application authentication pages', () => {
     );
   });
 
-  // Application change (portal design §3.9): with no mail yet, 忘记密码 stays on the sign-in page and its page says
+  // Application change (portal design §3.9): with no mail yet, Forgot password stays on the sign-in page and its page says
   // whom to ask — customers their support contact, staff an administrator — as a note, not an error.
   it('keeps the forgot-password link while self-service recovery is off', () => {
     resetCapability.data = { passwordResetAvailable: false };

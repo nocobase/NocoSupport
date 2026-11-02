@@ -29,7 +29,7 @@ import { isOverdue, type LinkedTask } from './types.js';
 export const TICKET_TASKS_TITLE_ID = 'ticket-tasks-title';
 
 /**
- * The ticket page's 任务 card (design §3.7): the linked tasks with status, due time and owner, 新建任务 and 关联已有任务
+ * The ticket page's Tasks card (design §3.7): the linked tasks with status, due time and owner, New task and Link existing task
  * for those who handle the ticket, ✕ where the row allows it. A task's title opens its page over the ticket, unless
  * this ticket page is itself opened over a task, or the viewer could not open the task (plain text then).
  */

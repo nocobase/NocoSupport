@@ -29,7 +29,7 @@ export function useClock(): (iso: string) => string {
 }
 
 /**
- * An absolute moment in the viewer's language and time zone, as one phrase of a sentence: "今天 14:30" / "today at
+ * An absolute moment in the viewer's language and time zone, as one phrase of a sentence: "today at
  * 14:30", tomorrow, another day this year, or with the year (inbox design §6.1). A relative time would go stale while
  * an item waits in the inbox.
  */

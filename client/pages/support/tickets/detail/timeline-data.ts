@@ -392,7 +392,7 @@ export function activitySentences(
         }),
       ];
     }
-    // A linked task was done: the ticket went back to 处理中 if it waited on the team.
+    // A linked task was done: the ticket went back to In progress if it waited on the team.
     case 'taskReturned': {
       const title = change('taskTitle');
       const task =

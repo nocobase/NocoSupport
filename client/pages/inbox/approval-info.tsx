@@ -10,8 +10,8 @@ import type { ApprovalDetail } from '../support/approvals/types.js';
 import { usePropertyLabels } from '../support/use-property-labels.js';
 
 /**
- * 审批信息 as the inbox shows it (inbox design §5.2), in the decision pane and under 审批有结果: 事项, 金额, 工单 (a link
- * when the ticket can be opened), 申请人, 审批人 with how they were chosen, 提交时间.
+ * Details as the inbox shows it (inbox design §5.2), in the decision pane and under Approval decided: Item, Amount, Ticket (a link
+ * when the ticket can be opened), Applicant, Approver with how they were chosen, Submitted.
  */
 export function ApprovalInfoCard({
   approval,

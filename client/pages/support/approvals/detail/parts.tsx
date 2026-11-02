@@ -27,7 +27,7 @@ export function Section({
   );
 }
 
-/** 审批人 with how it was chosen (design §3.3). */
+/** Approver with how it was chosen (design §3.3). */
 export function ApproverValue({
   approval,
 }: {
@@ -61,7 +61,7 @@ export function ApproverValue({
   );
 }
 
-/** 审批结果 (design §3.3): waiting, decided with the comment, or withdrawn; nothing for a draft. */
+/** Decision (design §3.3): waiting, decided with the comment, or withdrawn; nothing for a draft. */
 export function Result({
   approval,
 }: {
@@ -114,7 +114,7 @@ export function Result({
   return <Section title={t('approvals.detail.result')}>{content}</Section>;
 }
 
-/** 处理记录: the lifecycle's history, oldest first, from the draft's creation on (design §3.3). */
+/** History: the lifecycle's history, oldest first, from the draft's creation on (design §3.3). */
 export function History({
   approval,
 }: {

@@ -191,9 +191,9 @@ function sameRule(rule: AssignmentRule, input: RuleInput): boolean {
 }
 
 /**
- * Routes `new` and `:ruleId/edit` under 分配规则 (preset workflows design §5.2): a rule's editor as a page covering the
- * list (T3.1: about a dozen controls in three groups). One 创建 / 保存 at the bottom; the shared unknown-outcome panel
- * for a lost answer; a 409 keeps the draft until 加载最新值; leaving with changes asks first.
+ * Routes `new` and `:ruleId/edit` under Assignment rules (preset workflows design §5.2): a rule's editor as a page covering the
+ * list (T3.1: about a dozen controls in three groups). One Create / Save at the bottom; the shared unknown-outcome panel
+ * for a lost answer; a 409 keeps the draft until Load latest; leaving with changes asks first.
  */
 export default function AssignmentRuleEditorPage(): ReactElement {
   const { ruleId } = useParams();
@@ -251,7 +251,7 @@ function Editor({
   );
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(base));
-  // Every way out — 取消, the shell's trail and sidebar, browser back, reload — asks while the draft has changes and
+  // Every way out — Cancel, the shell's trail and sidebar, browser back, reload — asks while the draft has changes and
   // waits while a save is in flight (the settings forms' leave guard, `useSettingsLeave`).
   const leaveGuard = useSettingsLeave(dirty, submitting, undefined, {
     title: t('supportEdit.discardTitle'),
@@ -271,7 +271,7 @@ function Editor({
     leave();
   }, [leave, leaveGuard]);
 
-  // Opening the page: 名称 for a new rule, the heading once an existing rule has loaded (design §10).
+  // Opening the page: Name for a new rule, the heading once an existing rule has loaded (design §10).
   const focusedRef = useRef(false);
   useEffect(() => {
     if (focusedRef.current || (ruleId && !base)) return;
@@ -313,7 +313,7 @@ function Editor({
     if (checking) setErrors(problems(updated));
   }
 
-  /** The people picker, or (指定一个人 with the person chosen, where the picker is hidden) the first remove button. */
+  /** The people picker, or (with One person and the person chosen, where the picker is hidden) the first remove button. */
   function focusPeople(): void {
     (
       document.getElementById(`${FORM_ID}-assignees`) ??
@@ -333,7 +333,7 @@ function Editor({
     if (!first) return;
     if (first === 'assignees') return focusPeople();
     const target = document.getElementById(`${FORM_ID}-${first}`);
-    // The 日期 group is not focusable itself: its first day button is.
+    // The Date group is not focusable itself: its first day button is.
     (first === 'weekdays'
       ? target?.querySelector<HTMLElement>('button')
       : target
@@ -390,7 +390,7 @@ function Editor({
       } else if (reason === 'SERVICE_INVALID' || reason === 'TAG_INVALID')
         setErrors({ root: t('assignmentRules.form.optionsChanged') });
       else if (status === 404) {
-        // Deleted meanwhile: the same "gone" state as opening a deleted rule, with 返回分配规则 (no retrying a save).
+        // Deleted meanwhile: the same "gone" state as opening a deleted rule, with Back to assignment rules (no retrying a save).
         setGone(true);
         reload();
       } else if (status === 401) setProblem('session');
@@ -965,7 +965,7 @@ function ConditionsCard({
                     disabled={readOnly}
                     aria-invalid={errors.from ? true : undefined}
                     onChange={(event) => onChange({ from: event.target.value })}
-                    // Only 名称 submits on Enter (design §5.2); a time field ignores it.
+                    // Only Name submits on Enter (design §5.2); a time field ignores it.
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') event.preventDefault();
                     }}
@@ -983,7 +983,7 @@ function ConditionsCard({
                     disabled={readOnly}
                     aria-invalid={errors.to ? true : undefined}
                     onChange={(event) => onChange({ to: event.target.value })}
-                    // Only 名称 submits on Enter (design §5.2); a time field ignores it.
+                    // Only Name submits on Enter (design §5.2); a time field ignores it.
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') event.preventDefault();
                     }}

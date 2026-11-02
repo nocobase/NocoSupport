@@ -83,9 +83,9 @@ function sameDraft(a: Draft, b: Draft): boolean {
 }
 
 /**
- * Route `presets/reminders` (preset workflows design §6): 编辑提醒设置 over the overview — the service-ending window, the
+ * Route `presets/reminders` (preset workflows design §6): Edit reminder settings over the overview — the service-ending window, the
  * SLA reminders and the task due reminders, one app-owned record saved whole with its version. While it saves it
- * cannot be closed; readers see the values and a single 关闭.
+ * cannot be closed; readers see the values and a single Close.
  */
 export default function ReminderSettingsDialog(): ReactElement {
   const { t } = useTranslation();
@@ -94,7 +94,7 @@ export default function ReminderSettingsDialog(): ReactElement {
     action: 'update',
   });
   const [submitting, setSubmitting] = useState(false);
-  // A save refused with 403: the form turns read-only and the footer offers only 关闭 (design §6).
+  // A save refused with 403: the form turns read-only and the footer offers only Close (design §6).
   const [forbidden, setForbidden] = useState(false);
   const submittingRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -205,15 +205,15 @@ function ReminderForm({
     setDraft(draftOf(loaded.values));
   }
 
-  // The dialog opens on its first field once the values have loaded (design §10); a reader stays on 关闭.
+  // The dialog opens on its first field once the values have loaded (design §10); a reader stays on Close.
   const opened = Boolean(base);
   useEffect(() => {
     if (opened && editable) daysRef.current?.focus();
   }, [opened, editable]);
-  // A 403 turns the form read-only (the footer becomes 关闭): focus moves to the alert that says why.
+  // A 403 turns the form read-only (the footer becomes Close): focus moves to the alert that says why.
   useEffect(() => {
     if (problem !== 'forbidden') return;
-    // After the dialog has settled its own focus (the pressed 保存 left with the footer).
+    // After the dialog has settled its own focus (the pressed Save left with the footer).
     const frame = requestAnimationFrame(() => forbiddenRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [problem]);

@@ -17,7 +17,7 @@ import {
 import type { PendingFiles } from './use-pending-files.js';
 
 /**
- * The add control and the files waiting to go with a send (design §3.1): 添加附件, the chips, who will see them, what
+ * The add control and the files waiting to go with a send (design §3.1): Attach files, the chips, who will see them, what
  * was not added and the policy, with a polite live region for each upload's result.
  */
 export function AttachFilesField({
@@ -30,11 +30,11 @@ export function AttachFilesField({
   disabled = false,
 }: {
   readonly pending: PendingFiles;
-  /** The id of the surface's own 添加附件 when `hideButton`: focus goes there after the last chip is removed. */
+  /** The id of the surface's own Attach files when `hideButton`: focus goes there after the last chip is removed. */
   readonly addButtonId?: string;
   /** Who will see the files, with its icon (the composer's tabs); nothing for a form. */
   readonly visibility?: ReactNode;
-  /** The surface shows 添加附件 itself (beside its send button). */
+  /** The surface shows Attach files itself (beside its send button). */
   readonly hideButton?: boolean;
   /** The surface states the limits itself (the company panel's hint). */
   readonly showPolicy?: boolean;
@@ -59,7 +59,7 @@ export function AttachFilesField({
     retryable: item.retryable,
   }));
 
-  /** Removing moves focus to the next chip's ×, else the previous, else 添加附件 (A6). */
+  /** Removing moves focus to the next chip's ×, else the previous, else Attach files (A6). */
   const remove = (key: string): void => {
     const index = pending.items.findIndex((item) => item.key === key);
     const rest = pending.items.filter((item) => item.key !== key);
@@ -149,7 +149,7 @@ export function AttachFilesField({
   );
 }
 
-/** 添加附件: the native picker, several files at once (design I-1). */
+/** Attach files: the native picker, several files at once (design I-1). */
 export function AddFilesButton({
   id,
   pending,

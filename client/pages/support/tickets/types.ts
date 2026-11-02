@@ -253,7 +253,7 @@ export interface TicketsOutletContext {
 }
 
 /**
- * What the ticket page passes to what opens over it: its edit dialog, the task dialogs (新建任务, 关联已有任务) and a
+ * What the ticket page passes to what opens over it: its edit dialog, the task dialogs (New task, Link existing task) and a
  * linked task's page, which is nested (tasks design §3.1).
  */
 export interface TicketPageOutletContext

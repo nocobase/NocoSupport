@@ -269,13 +269,13 @@ export default function ApprovalRulesPage(): ReactElement {
         id: 'enabled',
         enableSorting: false,
         header: t('approvalRules.fields.enabled'),
-        // Turning a rule off asks first (I2; recorded with the preset workflows design §15), as 分配规则 does.
+        // Turning a rule off asks first (I2; recorded with the preset workflows design §15), as Assignment rules does.
         cell: ({ row }) =>
           canUpdate ? (
             <ConfirmSwitch
               id={`approval-rule-enabled-${row.original.id}`}
               checked={row.original.enabled}
-              // Named by the rule (A1), as 分配规则's switches are.
+              // Named by the rule (A1), as the Assignment rules switches are.
               label={t('approvalRules.enableRule', { order: row.index + 1 })}
               confirmOff={{
                 title: t('approvalRules.disable.title', {

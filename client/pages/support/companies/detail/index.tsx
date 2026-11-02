@@ -73,7 +73,7 @@ function CompanyPageContent({
   const { reload: reloadList, afterDelete } =
     useOutletContext<ListOutletContext>();
 
-  // Each tab shows only to who may view its records (design §2 "控件与权限").
+  // Each tab shows only to who may view its records (design §2 "Controls and permissions").
   const contactsView = useCan({
     resource: { type: 'composite', id: 'support.contacts' },
     action: 'view',
@@ -174,7 +174,7 @@ function CompanyPageContent({
     reloadList();
   }, [reloadList]);
 
-  // The company detail has no file count: the 附件 tab reports it once it has read them.
+  // The company detail has no file count: the Attachments tab reports it once it has read them.
   const [fileCount, setFileCount] = useState<number>();
   const reportFiles = useCallback((count: number) => setFileCount(count), []);
   const tabs: { readonly path: TabPath; readonly label: string }[] = [
@@ -188,7 +188,7 @@ function CompanyPageContent({
     ...(ticketsView.can
       ? [{ path: 'tickets' as const, label: t('companies.tabs.tickets') }]
       : []),
-    // After 工单: tasks linked to the company's tickets (tasks design §3.9).
+    // After Tickets: tasks linked to the company's tickets (tasks design §3.9).
     ...(tasksView.can
       ? [{ path: 'tasks' as const, label: t('companies.tabs.tasks') }]
       : []),

@@ -23,7 +23,7 @@ export type OlderTimeline = Pick<
 
 /**
  * Loading older entries keeps the first entry that was visible where it was (I-10); once there are no more, the
- * first entry takes the focus the button had. Returns what the 加载更早的记录 button calls.
+ * first entry takes the focus the button had. Returns what the Load earlier entries button calls.
  */
 export function useOlderEntries(
   timeline: OlderTimeline,

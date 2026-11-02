@@ -59,7 +59,7 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-/** Each view's default order (design §3.2): 我负责的 by due time (the confirmed §12 deviation), 全部 by update. */
+/** Each view's default order (design §3.2): Mine by due time (the confirmed §12 deviation), All by update. */
 const DEFAULT_SORT: Record<TaskView, ColumnSort> = {
   mine: { id: 'dueAt', desc: false },
   all: { id: 'updatedAt', desc: true },
@@ -70,11 +70,11 @@ const tableOptions = (view: TaskView) => ({
   sortColumns: TASK_SORTABLE,
   defaultSorting: [DEFAULT_SORT[view]],
 });
-/** The list's own filters: what 清除筛选 removes and what makes a result "filtered". */
+/** The list's own filters: what Clear filters removes and what makes a result "filtered". */
 const FILTERS = ['q', 'status', 'due', 'ownerId'] as const;
 
 /**
- * Route `/tasks/:view`: 我负责的 or 全部 as a tab, with search, filters and server paging (design §3.2). The task
+ * Route `/tasks/:view`: Mine or All as a tab, with search, filters and server paging (design §3.2). The task
  * page and the create dialog open over it through its Outlet.
  */
 export default function TaskListPage(): ReactElement {
@@ -158,7 +158,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     ...(ownerId ? { ownerId } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
-    // Always sent: the server's own default is due time, which 全部 does not use.
+    // Always sent: the server's own default is due time, which All does not use.
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
@@ -253,7 +253,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     </Button>
   );
 
-  // Design §3.2.1: only 全部 with no task in any status is the empty list whose action lives in the empty state.
+  // Design §3.2.1: only All with no task in any status is the empty list whose action lives in the empty state.
   const emptyAll = view === 'all' && probe.any === false;
   const deciding =
     rows === undefined ||

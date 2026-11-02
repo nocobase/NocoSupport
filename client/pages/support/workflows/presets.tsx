@@ -32,7 +32,7 @@ import {
   usePresetSwitch,
 } from './presets-model.js';
 
-/** Where each preset's 编辑参数 goes on the ticket workflow's page (design §3.2). */
+/** Where each preset's Edit parameters goes on the ticket workflow's page (design §3.2). */
 const ANCHOR: Readonly<Partial<Record<PresetKey, string>>> = {
   waitingCustomer: 'waiting-customer',
   taskReturn: 'task-return',
@@ -58,7 +58,7 @@ function focusHeading(key: PresetKey): void {
 }
 
 /**
- * Tab `presets` of 工作流管理 (preset workflows design §3): every preset in one place, each with its switch (where it
+ * Tab `presets` of Workflow management (preset workflows design §3): every preset in one place, each with its switch (where it
  * has one), its current values in words, and the way to edit it. The ticket workflow's page opens under this tab
  * (`presets/:lifecycle`) and the reminder settings in a dialog over it (`presets/reminders`).
  */
@@ -150,7 +150,7 @@ export default function WorkflowPresetsPage(): ReactElement {
   return (
     <div className='flex max-w-4xl flex-col gap-4'>
       {content}
-      {/* 编辑提醒设置 opens over the overview (design §6). */}
+      {/* Edit reminder settings opens over the overview (design §6). */}
       <Outlet context={{ reload }} />
     </div>
   );
@@ -361,7 +361,7 @@ function PresetCard({
   );
 }
 
-/** 提醒: three presets in rows, the two with switches carrying theirs (design §3.2). */
+/** Reminders: three presets in rows, the two with switches carrying theirs (design §3.2). */
 function RemindersCard({
   presets,
   unknown,

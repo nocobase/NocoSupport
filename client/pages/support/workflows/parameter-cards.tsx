@@ -94,9 +94,9 @@ const GROUP_DESCRIPTION: Readonly<Record<string, string>> = {
 };
 
 /**
- * One parameter group as a Card with its own form and 保存 (design §4.1): complete-group saves with the revision read
+ * One parameter group as a Card with its own form and Save (design §4.1): complete-group saves with the revision read
  * and a request id kept for retries of the same values (a resend replays, lifecycle.md §5); a 409 keeps the draft until
- * 加载最新值; an unknown outcome offers 重新保存 and 查看当前值; a 403 turns the Card read-only, focus on its heading.
+ * Load latest; an unknown outcome offers Save again and Check current values; a 403 turns the Card read-only, focus on its heading.
  */
 export function ParameterGroupCard({
   workflow,
@@ -169,7 +169,7 @@ export function ParameterGroupCard({
       if (!current) return;
       setBase(current);
       requestRef.current = null;
-      // The answer replaces the unknown-outcome Alert in place (design §4.1): 已保存。 or 参数还没有保存….
+      // The answer replaces the unknown-outcome Alert in place (design §4.1): "Saved." or "Not saved yet…".
       if (sameDraft(draftOf(current, groupSpec), draft, groupSpec)) {
         setProblem('savedAfterAll');
         onSaved();
@@ -271,7 +271,7 @@ export function ParameterGroupCard({
             {title}
           </h2>
         </CardTitle>
-        {/* What the preset does, as on 预置流程 (T4.1); readers also learn why the fields are disabled. */}
+        {/* What the preset does, as on Presets (T4.1); readers also learn why the fields are disabled. */}
         <CardDescription>
           {GROUP_DESCRIPTION[group.key]
             ? t(GROUP_DESCRIPTION[group.key])

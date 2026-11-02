@@ -86,7 +86,7 @@ export interface TransitionHandlers {
 /**
  * Fires one lifecycle transition through `POST /lifecycles/approvals/:id/fire`, through the API client rather than
  * the lifecycle client, so the submission controller sees the API's own error statuses: its operation key is the
- * transition's `requestId`, so 重新发送 after an unknown outcome is a replay, never a second decision (design §3.12).
+ * transition's `requestId`, so Send again after an unknown outcome is a replay, never a second decision (design §3.12).
  */
 function useFire(approval: ApprovalDetail, version = approval.version) {
   const api = useApiClient();
@@ -120,7 +120,7 @@ function useFire(approval: ApprovalDetail, version = approval.version) {
   return { outcome, fire, check };
 }
 
-/** 提交: confirmation naming the approver, read fresh when it opens (design §3.4). Mount it to open it. */
+/** Submit: confirmation naming the approver, read fresh when it opens (design §3.4). Mount it to open it. */
 export function SubmitConfirm({
   approval,
   onClose,
@@ -144,7 +144,7 @@ export function SubmitConfirm({
   const [refusal, setRefusal] = useState<string>();
   const [failure, setFailure] = useState<'failed' | 'forbidden' | 'session'>();
 
-  // Mounted when it opens, so it starts loading; 重试 sets loading again before asking anew. The handlers are read
+  // Mounted when it opens, so it starts loading; Retry sets loading again before asking anew. The handlers are read
   // when the answer arrives.
   const handlersRef = useRef(handlers);
   const onCloseRef = useRef(onClose);
@@ -352,7 +352,7 @@ export function SubmitConfirm({
   );
 }
 
-/** 撤回: a destructive confirmation (design §3.4). */
+/** Withdraw: a destructive confirmation (design §3.4). */
 export function WithdrawConfirm({
   approval,
   open,
@@ -447,7 +447,7 @@ export function WithdrawConfirm({
 }
 
 /**
- * 通过 (optional comment) and 拒绝 (required reason): a small dialog of one field (design §3.4). ⌘/Ctrl Enter in the
+ * Approve (optional comment) and Reject (required reason): a small dialog of one field (design §3.4). ⌘/Ctrl Enter in the
  * text confirms; validation on confirm, then on every change.
  */
 export function DecisionDialog({

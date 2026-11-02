@@ -41,8 +41,8 @@ export interface IssuedPassword {
 }
 
 /**
- * The 可登录客户工单中心 row (portal design §3.7): the switch turns the contact's portal account on (the server answers
- * the initial password once) or off after a confirmation; 重置密码 asks first and answers a new password. The switch
+ * The Can sign in to the customer portal row (portal design §3.7): the switch turns the contact's portal account on (the server answers
+ * the initial password once) or off after a confirmation; Reset password asks first and answers a new password. The switch
  * is disabled, with the reason, when the contact has no email or has left; other refusals come back under the row.
  */
 export function PortalAccessControl({
@@ -228,7 +228,7 @@ export function PortalAccessControl({
 }
 
 /**
- * The one-time password, shown once (portal design §3.7): out of the URL, closed only by 完成, × or Esc — a stray
+ * The one-time password, shown once (portal design §3.7): out of the URL, closed only by Done, × or Esc — a stray
  * click outside would lose it. Copy buttons are text buttons, always visible.
  */
 export function IssuedPasswordDialog({
