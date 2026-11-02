@@ -157,11 +157,6 @@ export interface CompanyPageOutletContext {
   readonly company: CompanyDetail;
   /** Refreshes the company, for its tab counts, and the list behind it. */
   readonly reloadCompany: () => void;
-  /** A tab says whether its list has loaded with rows; the page header shows the tab's primary action only then. */
-  readonly reportRows: (
-    tab: 'contacts' | 'services' | 'tickets' | 'tasks',
-    hasRows: boolean | undefined,
-  ) => void;
   /** Moves focus to the company's name, where it goes after a tab's row is deleted (the tabs have no search box). */
   readonly focusTitle: () => void;
   /** The Attachments tab says how many files it holds, for the tab's count (attachments design §3.8). */

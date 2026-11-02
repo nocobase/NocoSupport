@@ -136,7 +136,7 @@ describe('company page', () => {
     expect(
       within(tabs).getByRole('link', { name: /Contacts\s*1/u }),
     ).toHaveAttribute('aria-current', 'page');
-    // The tab has rows: its primary action sits at the end of the tab row and opens over the tab.
+    // The tab has rows: its primary action sits above its list and opens over the tab.
     const create = await screen.findByRole('button', {
       name: enUS.contacts.create.action,
     });
@@ -144,7 +144,11 @@ describe('company page', () => {
       'href',
       '/companies/c-1/contacts/new?status=active',
     );
-    expect(create.parentElement).toContainElement(tabs);
+    // In the tab's content, after the tab row rather than in it.
+    expect(tabs).not.toContainElement(create);
+    expect(tabs.compareDocumentPosition(create)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     // The company's menu follows its name, outside the heading.
     const heading = screen.getByRole('heading', { name: company.name });
     const more = screen.getByRole('button', {

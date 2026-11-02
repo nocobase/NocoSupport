@@ -7,13 +7,7 @@ import type {
   SortingState,
 } from '@tanstack/react-table';
 import { ContactIcon, PlusIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -53,7 +47,7 @@ export default function CompanyContactsTab(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const pageContext = useOutletContext<CompanyPageOutletContext>();
-  const { company, reloadCompany, reportRows, focusTitle } = pageContext;
+  const { company, reloadCompany, focusTitle } = pageContext;
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.contacts' },
     action: 'create',
@@ -88,11 +82,6 @@ export default function CompanyContactsTab(): ReactElement {
   const { reload, loading, error } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
-  const hasRows = error || rows === undefined ? undefined : (total ?? 0) > 0;
-  useEffect(() => {
-    reportRows('contacts', hasRows);
-  }, [reportRows, hasRows]);
-  useEffect(() => () => reportRows('contacts', undefined), [reportRows]);
 
   // A page past the end after a delete moves back to the last one.
   const lastPage = Math.max(0, Math.ceil((total ?? 0) / PAGE_SIZE) - 1);
@@ -146,6 +135,15 @@ export default function CompanyContactsTab(): ReactElement {
     onDelete: deletePermission.can ? onDelete : undefined,
   });
 
+  const createButton = (
+    <Button
+      nativeButton={false}
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+    >
+      <PlusIcon data-icon='inline-start' />
+      {t('contacts.create.action')}
+    </Button>
+  );
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
@@ -166,17 +164,7 @@ export default function CompanyContactsTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>
-            <Button
-              nativeButton={false}
-              render={
-                <Link to={{ pathname: 'new', search: location.search }} />
-              }
-            >
-              <PlusIcon data-icon='inline-start' />
-              {t('contacts.create.action')}
-            </Button>
-          </EmptyContent>
+          <EmptyContent>{createButton}</EmptyContent>
         ) : null}
       </Empty>
     );
@@ -206,8 +194,15 @@ export default function CompanyContactsTab(): ReactElement {
 
   return (
     <>
-      {loading && rows !== undefined ? (
-        <Spinner className='self-end text-muted-foreground' />
+      {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
+      {(loading && rows !== undefined) ||
+      ((total ?? 0) > 0 && createPermission.can) ? (
+        <div className='flex items-center justify-end gap-2'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          {(total ?? 0) > 0 && createPermission.can ? createButton : null}
+        </div>
       ) : null}
       {content}
       <DeleteDialog

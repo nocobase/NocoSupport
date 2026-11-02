@@ -8,13 +8,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -60,7 +54,7 @@ export default function CompanyServicesTab(): ReactElement {
   const { locale } = useLocale();
   const location = useLocation();
   const pageContext = useOutletContext<CompanyPageOutletContext>();
-  const { company, reloadCompany, reportRows, focusTitle } = pageContext;
+  const { company, reloadCompany, focusTitle } = pageContext;
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.companyServices' },
     action: 'create',
@@ -82,11 +76,6 @@ export default function CompanyServicesTab(): ReactElement {
   );
   const { reload, loading, error } = request;
   const rows = request.data?.data;
-  const hasRows = error || rows === undefined ? undefined : rows.length > 0;
-  useEffect(() => {
-    reportRows('services', hasRows);
-  }, [reportRows, hasRows]);
-  useEffect(() => () => reportRows('services', undefined), [reportRows]);
 
   const outletContext = useMemo<CompanyServicesOutletContext>(
     () => ({ ...pageContext, reloadServices: reload }),
@@ -237,6 +226,15 @@ export default function CompanyServicesTab(): ReactElement {
     return list;
   }, [canEdit, canDelete, formatDay, location.search, t]);
 
+  const createButton = (
+    <Button
+      nativeButton={false}
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+    >
+      <PlusIcon data-icon='inline-start' />
+      {t('companyServices.add')}
+    </Button>
+  );
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
@@ -257,17 +255,7 @@ export default function CompanyServicesTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>
-            <Button
-              nativeButton={false}
-              render={
-                <Link to={{ pathname: 'new', search: location.search }} />
-              }
-            >
-              <PlusIcon data-icon='inline-start' />
-              {t('companyServices.add')}
-            </Button>
-          </EmptyContent>
+          <EmptyContent>{createButton}</EmptyContent>
         ) : null}
       </Empty>
     );
@@ -286,8 +274,17 @@ export default function CompanyServicesTab(): ReactElement {
 
   return (
     <>
-      {loading && rows !== undefined ? (
-        <Spinner className='self-end text-muted-foreground' />
+      {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
+      {(loading && rows !== undefined) ||
+      ((rows?.length ?? 0) > 0 && createPermission.can) ? (
+        <div className='flex items-center justify-end gap-2'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          {(rows?.length ?? 0) > 0 && createPermission.can
+            ? createButton
+            : null}
+        </div>
       ) : null}
       {content}
       <DeleteDialog

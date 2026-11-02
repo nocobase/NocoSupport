@@ -53,7 +53,7 @@ const SORTABLE = ['status', 'dueAt', 'updatedAt'] as const;
  */
 export default function CompanyTasksTab(): ReactElement {
   const { t } = useTranslation();
-  const { company, reloadCompany, reportRows, focusTitle } =
+  const { company, reloadCompany, focusTitle } =
     useOutletContext<CompanyPageOutletContext>();
   const searchRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
@@ -110,10 +110,6 @@ export default function CompanyTasksTab(): ReactElement {
     needed: rows !== undefined && !request.error && total === 0 && !filtered,
   });
   const error = request.error ?? probe.error;
-  useEffect(() => {
-    reportRows('tasks', error || rows === undefined ? undefined : true);
-  }, [reportRows, error, rows]);
-  useEffect(() => () => reportRows('tasks', undefined), [reportRows]);
 
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;

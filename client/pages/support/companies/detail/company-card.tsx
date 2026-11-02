@@ -83,6 +83,8 @@ export function CompanyCard({
     <PropertyCard
       title={t('companies.detail.card')}
       variant='inline'
+      // The page's side column holds only this, so it needs no frame of its own.
+      framed={false}
       labels={labels}
     >
       <PropertyRow

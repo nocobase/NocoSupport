@@ -132,12 +132,15 @@ export function PropertyCard({
   title,
   busy = false,
   variant = 'form',
+  framed = true,
   children,
   labels = defaultPropertyFieldLabels,
 }: {
   readonly title: string;
   readonly busy?: boolean;
   readonly variant?: PropertyCardVariant;
+  /** Without a frame, the fields sit straight on the page, for a side column of one card (application addition). */
+  readonly framed?: boolean;
   readonly children: ReactNode;
   readonly labels?: PropertyFieldLabels;
 }): ReactElement {
@@ -145,7 +148,10 @@ export function PropertyCard({
   return (
     <PropertyCardContext.Provider value={{ variant, labels: merged }}>
       <section
-        className={cn(CARD, variant === 'inline' && 'space-y-1')}
+        className={cn(
+          framed ? CARD : 'space-y-3',
+          variant === 'inline' && 'space-y-1',
+        )}
         aria-label={title}
         data-variant={variant}
       >

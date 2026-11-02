@@ -6,13 +6,7 @@ import type {
   SortingState,
 } from '@tanstack/react-table';
 import { PlusIcon, TicketIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import {
   Link,
   Outlet,
@@ -77,7 +71,7 @@ export default function CompanyTicketsTab(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const pageContext = useOutletContext<CompanyPageOutletContext>();
-  const { company, reloadCompany, reportRows, focusTitle } = pageContext;
+  const { company, reloadCompany, focusTitle } = pageContext;
   // Back from a ticket's page: focus its row again, or the company's name when the row is gone (A6; no search here).
   useFocusOnReturn(useOutlet() !== null, focusTitle);
   const createPermission = useCan({
@@ -112,11 +106,6 @@ export default function CompanyTicketsTab(): ReactElement {
   const { reload, loading, error } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
-  const hasRows = error || rows === undefined ? undefined : (total ?? 0) > 0;
-  useEffect(() => {
-    reportRows('tickets', hasRows);
-  }, [reportRows, hasRows]);
-  useEffect(() => () => reportRows('tickets', undefined), [reportRows]);
 
   // A new ticket changes the tab's count, which the company's detail carries.
   const reloadAll = useCallback(() => {
@@ -136,6 +125,15 @@ export default function CompanyTicketsTab(): ReactElement {
     sortable: SORTABLE_COLUMNS,
   });
 
+  const createButton = (
+    <Button
+      nativeButton={false}
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+    >
+      <PlusIcon data-icon='inline-start' />
+      {t('tickets.create.action')}
+    </Button>
+  );
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
@@ -156,17 +154,7 @@ export default function CompanyTicketsTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>
-            <Button
-              nativeButton={false}
-              render={
-                <Link to={{ pathname: 'new', search: location.search }} />
-              }
-            >
-              <PlusIcon data-icon='inline-start' />
-              {t('tickets.create.action')}
-            </Button>
-          </EmptyContent>
+          <EmptyContent>{createButton}</EmptyContent>
         ) : null}
       </Empty>
     );
@@ -201,6 +189,8 @@ export default function CompanyTicketsTab(): ReactElement {
         {loading && rows !== undefined ? (
           <Spinner className='text-muted-foreground' />
         ) : null}
+        {/* The tab's own action, once it has rows (the empty state carries it before); Refresh stays last. */}
+        {(total ?? 0) > 0 && createPermission.can ? createButton : null}
         <RefreshButton loading={loading} onRefresh={reloadAll} />
       </div>
       {content}

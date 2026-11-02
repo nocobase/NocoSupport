@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { MoreHorizontalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { MoreHorizontalIcon, Trash2Icon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -89,18 +89,6 @@ function CompanyPageContent({
   const tasksView = useCan({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'view',
-  });
-  const ticketsCreate = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
-    action: 'create',
-  });
-  const contactsCreate = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
-    action: 'create',
-  });
-  const servicesCreate = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
-    action: 'create',
   });
   const companiesDelete = useCan({
     resource: { type: 'composite', id: 'support.companies' },
@@ -215,17 +203,6 @@ function CompanyPageContent({
       ) !== null,
   );
 
-  // Whether the tab on screen has loaded rows: the header shows its primary action only then (design §3, L7).
-  const [tabRows, setTabRows] = useState<{
-    readonly tab: TabPath;
-    readonly hasRows: boolean;
-  }>();
-  const reportRows = useCallback(
-    (tab: TabPath, hasRows: boolean | undefined) =>
-      setTabRows(hasRows === undefined ? undefined : { tab, hasRows }),
-    [],
-  );
-
   // Held in state rather than a ref: the tabs receive focusTitle through the outlet context during render.
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
@@ -238,8 +215,8 @@ function CompanyPageContent({
     () =>
       company === undefined
         ? undefined
-        : { company, reloadCompany, reportRows, focusTitle, reportFiles },
-    [company, reloadCompany, reportRows, focusTitle, reportFiles],
+        : { company, reloadCompany, focusTitle, reportFiles },
+    [company, reloadCompany, focusTitle, reportFiles],
   );
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -276,46 +253,6 @@ function CompanyPageContent({
   }
 
   const shown = notFound ? undefined : company;
-  const tabAction =
-    shown && currentTab && tabRows?.tab === currentTab && tabRows.hasRows ? (
-      currentTab === 'contacts' ? (
-        contactsCreate.can ? (
-          <Button
-            nativeButton={false}
-            render={
-              <Link
-                to={{ pathname: 'contacts/new', search: location.search }}
-              />
-            }
-          >
-            <PlusIcon data-icon='inline-start' />
-            {t('contacts.create.action')}
-          </Button>
-        ) : null
-      ) : currentTab === 'tickets' ? (
-        ticketsCreate.can ? (
-          <Button
-            nativeButton={false}
-            render={
-              <Link to={{ pathname: 'tickets/new', search: location.search }} />
-            }
-          >
-            <PlusIcon data-icon='inline-start' />
-            {t('tickets.create.action')}
-          </Button>
-        ) : null
-      ) : currentTab === 'tasks' ? null : servicesCreate.can ? (
-        <Button
-          nativeButton={false}
-          render={
-            <Link to={{ pathname: 'services/new', search: location.search }} />
-          }
-        >
-          <PlusIcon data-icon='inline-start' />
-          {t('companyServices.add')}
-        </Button>
-      ) : null
-    ) : null;
   const canDelete = Boolean(shown?.can.delete && companiesDelete.can);
 
   const typeLabel = shown?.type ? t(`companies.type.${shown.type}`) : null;
@@ -400,7 +337,7 @@ function CompanyPageContent({
     );
   } else if (!shown) {
     body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
         <div
           role='status'
           aria-label={t('status.loading')}
@@ -409,7 +346,8 @@ function CompanyPageContent({
           <Skeleton className='h-8 w-48' />
           <Skeleton className='h-40 w-full' />
         </div>
-        <div className='rounded-lg border p-4'>
+        {/* The same white side column as the company card it stands for. */}
+        <div className='lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6'>
           <DetailSkeleton />
         </div>
       </div>
@@ -417,7 +355,7 @@ function CompanyPageContent({
   } else {
     body = (
       // The header heads the left column, so the side card starts at the top of the page, beside the title.
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
         <div className='flex min-w-0 flex-col gap-4'>
           {header}
           {tabsPending ? (
@@ -428,9 +366,8 @@ function CompanyPageContent({
               {t('companies.tabsDenied')}
             </p>
           ) : (
-            // The tab's own action (New contact, New ticket, Add service) at the end of the tab row, with the tab it
-            // belongs to.
-            <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+            // A tab's own action (New contact, New ticket, Add service) is in the tab's content, above its list.
+            <div className='border-b pb-2'>
               <nav
                 aria-label={t('companies.tabs.label')}
                 className='flex flex-wrap gap-1'
@@ -453,18 +390,20 @@ function CompanyPageContent({
                   </NavLink>
                 ))}
               </nav>
-              {tabAction}
             </div>
           )}
           {/* The tab on screen and the overlays it opens. */}
           {outletContext ? <Outlet context={outletContext} /> : null}
         </div>
-        {/* Below the tabs on a narrow screen, beside them from lg up (design §3). */}
-        <CompanyCard
-          company={shown}
-          onSaved={onSaved}
-          onNotFound={onNotFound}
-        />
+        {/* Below the tabs on a narrow screen, beside them from lg up (design §3): there a white column from the top of
+            the page to its bottom, against its right edge (the negative margins undo the page's padding). */}
+        <aside className='lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6'>
+          <CompanyCard
+            company={shown}
+            onSaved={onSaved}
+            onNotFound={onNotFound}
+          />
+        </aside>
       </div>
     );
   }
