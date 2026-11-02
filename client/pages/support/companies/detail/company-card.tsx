@@ -34,13 +34,17 @@ import { RevenueField } from './revenue-field.js';
 
 const ID = 'company-card';
 
-/** A LinkedIn address as its page's path ("company/acme"), the part that tells pages apart. */
+/**
+ * A LinkedIn address as its page's name ("acme" for linkedin.com/company/acme): the row already says LinkedIn, and the
+ * name is what tells pages apart. Anything else shows as written.
+ */
 function linkedinLabel(value: string): string {
   try {
     const url = new URL(
       /^https?:\/\//iu.test(value) ? value : `https://${value}`,
     );
-    return url.pathname.replace(/^\/+|\/+$/gu, '') || url.host;
+    const [, name] = url.pathname.split('/').filter(Boolean);
+    return name ? decodeURIComponent(name) : value;
   } catch {
     return value;
   }
@@ -290,7 +294,7 @@ export function CompanyCard({
             value={company.linkedin}
             disabled={!editable}
             error={errors.linkedin}
-            // The page's path ("company/acme") rather than the host every LinkedIn address shares.
+            // The page's name ("acme") rather than the host every LinkedIn address shares.
             display={linkedinLabel}
             onChange={(value) => save('linkedin', value)}
           />

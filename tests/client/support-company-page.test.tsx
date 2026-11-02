@@ -301,7 +301,7 @@ describe('company page', () => {
     );
   });
 
-  it('shows the LinkedIn page by its path, and saves the revenue with its currency', async () => {
+  it('shows the LinkedIn page by its name, and saves the revenue with its currency', async () => {
     patchAnswer = vi.fn((call: ApiCall) => ({
       data: { ...company, ...(call.json as object), version: 3 },
     }));
@@ -314,7 +314,7 @@ describe('company page', () => {
     const linkedin = within(card).getByRole('link', {
       name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
     });
-    expect(linkedin).toHaveTextContent('company/acme-robotics');
+    expect(linkedin).toHaveTextContent(/^acme-robotics/u);
     expect(linkedin).toHaveAttribute(
       'href',
       'https://www.linkedin.com/company/acme-robotics/',

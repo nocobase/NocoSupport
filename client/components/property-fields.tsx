@@ -1314,9 +1314,10 @@ function PencilButton({
   );
 }
 
+// A website as its host without "www." (application change): the part that tells sites apart.
 function hostOf(url: string): string {
   try {
-    return new URL(url).host || url;
+    return new URL(hrefOf(url)).host.replace(/^www\./iu, '') || url;
   } catch {
     return url;
   }
