@@ -98,7 +98,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <BrandWatermark className='-z-10' />
               {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
-              <div className='h-full overflow-y-auto'>
+              {/* Application change (`.agents/rules/shell.md`): a thin scrollbar on the page's own ground (`app-scroll`). */}
+              <div className='app-scroll h-full overflow-y-auto'>
                 {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
                 {banner}
                 <AppLayoutHeaderSlotContext.Provider value={headerSlot}>

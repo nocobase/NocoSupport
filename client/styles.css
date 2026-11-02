@@ -498,6 +498,14 @@ label:has(> .sr-only:focus-visible),
 }
 
 /* Brand tint belongs to the application shell, independent of each page's content. */
+/* The page's scrolling area: a thin scrollbar whose track is the page's own ground, so the brand tint behind the
+   page does not show through it as a stripe beside a full-width band such as a pinned list header. */
+.app-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent)
+    var(--background);
+}
+
 .app-brand-surface {
   background-image: radial-gradient(
     ellipse at 100% 0%,

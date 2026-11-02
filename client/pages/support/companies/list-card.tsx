@@ -332,7 +332,10 @@ export function CompanyRowsHeader({
     </button>
   );
   return (
-    <div className='hidden items-center gap-5 px-4 text-xs font-medium text-muted-foreground md:flex'>
+    // At the top edge from the start and kept there while the page scrolls, so the titles (and their sorting) stay in
+    // view down the list: pulled over the page's top and side padding (2rem, `PageContainer` from `md`), so its band
+    // spans the whole width, its titles kept in line with the rows.
+    <div className='sticky top-0 z-20 hidden items-center gap-5 border-b bg-background px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground md:-mx-8 md:-mt-8 md:flex md:px-12'>
       <span className='md:w-64 md:shrink-0 lg:w-80'>
         {t('companies.card.columns.company')}
       </span>
