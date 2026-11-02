@@ -180,7 +180,8 @@ export type TicketState = (typeof TICKET_STATES)[number];
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export type EntryType = (typeof ENTRY_TYPES)[number];
 export type ActorType = (typeof ACTOR_TYPES)[number];
-export type TagColor = (typeof TAG_COLORS)[number];
+/** A preset tag colour, or a colour of one's own as `#rrggbb`. */
+export type TagColor = (typeof TAG_COLORS)[number] | `#${string}`;
 
 /** Priority order, most urgent first. */
 export const PRIORITY_RANK: Record<Priority, number> = {

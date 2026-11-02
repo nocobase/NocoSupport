@@ -1689,10 +1689,27 @@ const enUS = {
     editTitle: 'Edit tag',
     search: { label: 'Search tags', placeholder: 'Search tag names…' },
     readOnly: 'You can only view this; ask an administrator to change it.',
+    reorder: {
+      column: 'Order',
+      handle: 'Drag to reorder "{{name}}"',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      moved: 'Moved "{{name}}"',
+      changed:
+        'The tags were just changed by someone else. Showing the latest.',
+      unknown:
+        "Couldn't confirm the order was saved. Showing the current order.",
+    },
+    customColor: {
+      picker: 'Pick a colour of your own',
+      code: 'Colour code',
+      apply: 'Apply',
+    },
     fields: {
       name: 'Name',
       color: 'Color',
       description: 'Description',
+      descriptionPlaceholder: 'Add a description',
       sort: 'Order',
       sortHint: 'Lower comes first.',
       ticketCount: 'Tickets',

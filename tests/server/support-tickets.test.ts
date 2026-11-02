@@ -829,6 +829,52 @@ test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
   ).toBe('DEFAULT_REQUIRED');
 });
 
+test('tags take a colour of their own and are reordered all at once', async ({
+  testApp,
+}) => {
+  const { agent, lead } = await world(testApp);
+
+  // A colour of one's own is #rrggbb, kept lower-case; anything else that is not a preset is refused.
+  const own = await send(lead, 'POST', '/tags', {
+    name: '自定义色',
+    color: '#3B82F6',
+  });
+  expect(own.status).toBe(201);
+  expect(own.body.data.color).toBe('#3b82f6');
+  expect(
+    (await send(lead, 'POST', '/tags', { name: '坏颜色', color: 'navy' }))
+      .status,
+  ).toBe(400);
+  const other = await send(lead, 'POST', '/tags', {
+    name: '第二个',
+    color: 'green',
+  });
+
+  const list = (await send(lead, 'GET', '/tags')).body.data as Body[];
+  const reversed = [...list].reverse();
+  const order = reversed.map((tag) => ({ id: tag.id, version: tag.version }));
+  expect((await send(agent, 'POST', '/tags/reorder', { order })).status).toBe(
+    403,
+  );
+  const moved = await send(lead, 'POST', '/tags/reorder', { order });
+  expect(moved.status).toBe(200);
+  expect(moved.body.data.map((tag: Body) => tag.id)).toEqual(
+    reversed.map((tag) => tag.id),
+  );
+  expect(moved.body.data.map((tag: Body) => tag.sort)).toEqual(
+    reversed.map((_, index) => (index + 1) * 10),
+  );
+
+  // An order read before a change moves nothing and answers the latest list.
+  const stale = await send(lead, 'POST', '/tags/reorder', { order });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error.reason).toBe('RECORD_CHANGED');
+  expect(
+    (await send(lead, 'GET', '/tags')).body.data.map((tag: Body) => tag.id),
+  ).toEqual(reversed.map((tag) => tag.id));
+  expect(other.status).toBe(201);
+});
+
 test('the seed gives agents and supervisors their ticket grants', async ({
   connection,
 }) => {

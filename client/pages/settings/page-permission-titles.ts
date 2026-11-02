@@ -6,8 +6,6 @@ import type { PagePermissionTitles } from './page-permissions.js';
  */
 export const pagePermissionTitles: PagePermissionTitles = {
   // Tickets settings: the dialogs and the Workflow management tabs have no navigation title of their own.
-  ticketTagsNew: 'tags.newTitle',
-  ticketTagsEdit: 'tags.editTitle',
   ticketStatusesNew: 'ticketStatuses.newTitle',
   ticketStatusesEdit: 'ticketStatuses.editTitle',
   workflowDefinitions: 'workflows.tabs.definitions',

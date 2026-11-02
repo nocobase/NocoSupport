@@ -16,7 +16,13 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
+import {
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  useMemo,
+  useState,
+} from 'react';
 
 import { DataTablePagination } from './pagination.js';
 import {
@@ -59,6 +65,13 @@ export interface DataTableProps<TData, TValue = unknown> {
     parent?: Row<TData>,
   ) => string;
   readonly onRowClick?: (row: Row<TData>) => void;
+  /**
+   * Extra attributes for a body row, such as those that make it draggable (application addition, for a list ordered
+   * by dragging). A `className` here joins the row's own.
+   */
+  readonly getRowProps?: (
+    row: Row<TData>,
+  ) => HTMLAttributes<HTMLTableRowElement>;
 }
 
 /**
@@ -82,6 +95,7 @@ export function DataTable<TData, TValue = unknown>({
   pageSizeOptions,
   getRowId,
   onRowClick,
+  getRowProps,
   manualPagination = false,
   rowCount,
   paginationState,
@@ -179,7 +193,11 @@ export function DataTable<TData, TValue = unknown>({
                 <TableRow
                   key={row.id}
                   data-state={row.getIsSelected() ? 'selected' : undefined}
-                  className={onRowClick ? 'cursor-pointer' : undefined}
+                  {...getRowProps?.(row)}
+                  className={cn(
+                    onRowClick && 'cursor-pointer',
+                    getRowProps?.(row).className,
+                  )}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (

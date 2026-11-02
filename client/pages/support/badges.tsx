@@ -14,12 +14,14 @@ import type { ApprovalState } from './approvals/types.js';
 import type { TaskState } from './tasks/types.js';
 import type { ContactPortalSummary } from './types.js';
 import { useTicketFormat } from './tickets/format.js';
-import type {
-  SlaStatus,
-  SubstatusRef,
-  TagColor,
-  TagRef,
-  TicketState,
+import {
+  isPresetTagColor,
+  type PresetTagColor,
+  type SlaStatus,
+  type SubstatusRef,
+  type TagColor,
+  type TagRef,
+  type TicketState,
 } from './tickets/types.js';
 import type {
   CompanyStatus,
@@ -259,7 +261,7 @@ const TAG_DOT = {
   blue: 'bg-tag-blue',
   violet: 'bg-tag-violet',
   pink: 'bg-tag-pink',
-} as const satisfies Record<TagColor, string>;
+} as const satisfies Record<PresetTagColor, string>;
 
 /** A tag's colour as a dot; the name always shows beside it (guideline A2). */
 export function TagDot({
@@ -269,14 +271,17 @@ export function TagDot({
   readonly color: TagColor;
   readonly className?: string;
 }): ReactElement {
+  // A preset is a theme colour; a colour of one's own is drawn as given.
+  const preset = isPresetTagColor(color);
   return (
     <span
       aria-hidden='true'
       className={cn(
         'inline-block size-2 shrink-0 rounded-full',
-        TAG_DOT[color] ?? TAG_DOT.gray,
+        preset ? TAG_DOT[color] : null,
         className,
       )}
+      style={preset ? undefined : { backgroundColor: color }}
     />
   );
 }

@@ -648,7 +648,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/support/service-catalog/index.js'),
   },
   {
-    // The tag dictionary: /settings/tags. `read` opens it; the dialogs change it, so they need `update`.
+    // The tag dictionary: /settings/tags. `read` opens it; tags are created and edited in place, which needs `update`.
     parent: 'settings',
     name: 'ticketTags',
     path: '/tags',
@@ -659,26 +659,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     },
     navigation: { title: 'navigation.tags', icon: Tags },
     componentLoader: () => import('./pages/support/tags/index.js'),
-    children: [
-      {
-        name: 'ticketTagsNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.tags' },
-          action: 'update',
-        },
-        componentLoader: () => import('./pages/support/tags/dialog.js'),
-      },
-      {
-        name: 'ticketTagsEdit',
-        path: ':tagId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.tags' },
-          action: 'update',
-        },
-        componentLoader: () => import('./pages/support/tags/dialog.js'),
-      },
-    ],
   },
   {
     // The sub-statuses of each ticket status: /settings/ticket-statuses.

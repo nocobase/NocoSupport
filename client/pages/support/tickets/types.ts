@@ -36,7 +36,14 @@ export const SLA_KINDS = [
 export type TicketState = (typeof TICKET_STATES)[number];
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export type TicketView = (typeof TICKET_VIEWS)[number];
-export type TagColor = (typeof TAG_COLORS)[number];
+export type PresetTagColor = (typeof TAG_COLORS)[number];
+/** A preset tag colour, or a colour of one's own as `#rrggbb`. */
+export type TagColor = PresetTagColor | `#${string}`;
+
+/** Whether a tag colour is one of the presets rather than a colour of one's own. */
+export function isPresetTagColor(color: string): color is PresetTagColor {
+  return (TAG_COLORS as readonly string[]).includes(color);
+}
 export type SlaKind = (typeof SLA_KINDS)[number];
 export type SlaStatus = 'none' | 'ok' | 'warning' | 'breached';
 export type TimerState =

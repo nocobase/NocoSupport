@@ -21,6 +21,7 @@ import { SCHEDULED_SUBSTATUS, type TicketState } from '../../support/values.js';
 import {
   CreateSubstatusInput,
   CreateTagInput,
+  ReorderTagsInput,
   Substatus as SubstatusSchema,
   SubstatusParams,
   Tag as TagSchema,
@@ -165,6 +166,22 @@ export function ticketSettingsRoutes(
     );
   };
 
+  /** Every tag in display order, with how many tickets carry it. */
+  const listTags = async (): Promise<TagView[]> => {
+    const rows = await root()
+      .repository('tags')
+      .findMany({
+        sort: (s) => [
+          s.field('sort').asc(),
+          s.field('name').asc(),
+          s.field('id').asc(),
+        ],
+        limit: 1000,
+      });
+    const used = await counts(root(), 'ticketTags', 'tagId');
+    return rows.map((row) => tagView(row, used.get(str(row.id)) ?? 0));
+  };
+
   routes.get(
     '/tags',
     authenticate,
@@ -181,21 +198,64 @@ export function ticketSettingsRoutes(
       },
     }),
     async (c) => {
-      const rows = await root()
-        .repository('tags')
-        .findMany({
-          sort: (s) => [
-            s.field('sort').asc(),
-            s.field('name').asc(),
-            s.field('id').asc(),
-          ],
-          limit: 1000,
+      const data = await listTags();
+      return c.json({ data, meta: { total: data.length } });
+    },
+  );
+
+  routes.post(
+    '/tags/reorder',
+    authenticate,
+    authorization,
+    tagsUpdate,
+    describeRoute({
+      tags: tagTags,
+      summary: 'Reorder the ticket tags',
+      operationId: 'reorderTags',
+      description: `${tagDescription('update')} Send every tag in the new order with the version that was read; all move or none does.`,
+      responses: {
+        '200': listResponse(TagSchema),
+        ...apiErrorResponses,
+        '409': apiErrorResponse(
+          409,
+          'A tag changed, was added or was deleted since the list was read (`RECORD_CHANGED`); nothing moved, and `metadata.record` is the latest list.',
+        ),
+      },
+    }),
+    apiValidator('json', ReorderTagsInput),
+    async (c) => {
+      const { order } = c.req.valid('json');
+      const moved = await database
+        .transaction(async (connection) => {
+          const current = await connection.query
+            .selectFrom('tags')
+            .select(['id', 'version'])
+            .execute();
+          const versions = new Map(
+            current.map((row) => [str(row.id), Number(row.version)]),
+          );
+          const ids = new Set(order.map((entry) => entry.id));
+          if (
+            ids.size !== order.length ||
+            ids.size !== versions.size ||
+            order.some((entry) => versions.get(entry.id) !== entry.version)
+          )
+            return false;
+          for (const [index, entry] of order.entries())
+            await connection.repository('tags').updateOne({
+              filter: { id: entry.id },
+              ifVersion: entry.version,
+              values: { sort: (index + 1) * 10, updatedAt: new Date() },
+            });
+          return true;
+        })
+        .catch((error: unknown) => {
+          if (isVersionConflict(error)) return false;
+          throw error;
         });
-      const used = await counts(root(), 'ticketTags', 'tagId');
-      return c.json({
-        data: rows.map((row) => tagView(row, used.get(str(row.id)) ?? 0)),
-        meta: { total: rows.length },
-      });
+      const data = await listTags();
+      if (!moved) throw recordChanged(data);
+      return c.json({ data, meta: { total: data.length } });
     },
   );
 

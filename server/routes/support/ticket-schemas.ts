@@ -49,7 +49,14 @@ export const FileIds = z.array(Id).max(50).optional().meta({
 
 export const TicketState = z.enum(TICKET_STATES);
 export const Priority = z.enum(PRIORITIES);
-export const TagColor = z.enum(TAG_COLORS);
+// A preset (a theme colour that follows light and dark) or a colour of one's own as `#rrggbb`, kept lower-case.
+export const TagColor = z.union([
+  z.enum(TAG_COLORS),
+  z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/iu, 'Enter a preset colour or #rrggbb.')
+    .transform((value) => value.toLowerCase() as `#${string}`),
+]);
 export const TicketSource = z.enum(TICKET_SOURCES);
 export const EntryType = z.enum(ENTRY_TYPES);
 
@@ -86,6 +93,13 @@ export const UpdateTagInput = z.strictObject({
   description: z.string().trim().max(255).nullable().optional(),
   sort: z.number().int().min(-100000).max(100000).optional(),
   enabled: z.boolean().optional(),
+});
+
+export const ReorderTagsInput = z.strictObject({
+  order: z
+    .array(z.strictObject({ id: z.string().min(1).max(64), version: Version }))
+    .min(1)
+    .max(1000),
 });
 
 // Sub-statuses

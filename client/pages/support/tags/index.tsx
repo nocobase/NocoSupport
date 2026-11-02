@@ -3,8 +3,9 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   MoreHorizontalIcon,
-  PencilIcon,
   PlusIcon,
   SearchIcon,
   TagsIcon,
@@ -18,13 +19,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -54,17 +53,24 @@ import { useTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 
 import { InlineSwitch } from '../inline-fields.js';
-import { TagDot } from '../badges.js';
+import { InlineTextCell, TagColorPicker } from './inline-cells.js';
+import { NewTagRow } from './new-tag-row.js';
+import { useTagReorder } from './use-tag-reorder.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
-import { changedRecord, statusOf } from '../errors.js';
+import {
+  changedRecord,
+  reasonOf,
+  statusOf,
+  violatedFields,
+} from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { TruncatedText } from '../truncated.js';
-import type { ListOutletContext } from '../types.js';
 import type { Tag } from '../tickets/types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-const SORTABLE = ['sort', 'ticketCount', 'updatedAt'] as const;
+// Without a sort in the URL the list keeps the order set by dragging; these columns sort it for a look.
+const SORTABLE = ['ticketCount', 'updatedAt'] as const;
 /** The server answers every tag; past this many the page says only part is shown (guideline T1.10). */
 const CAP = 1000;
 
@@ -76,7 +82,6 @@ const CAP = 1000;
 export default function TagsPage(): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const location = useLocation();
   const api = useApiClient();
   const toaster = useToaster();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -117,10 +122,20 @@ export default function TagsPage(): ReactElement {
     defaultPageSize: 20,
     pageSizeOptions: PAGE_SIZES,
     sortColumns: SORTABLE,
-    defaultSorting: [{ id: 'sort', desc: false }],
     rowCount: !request.loading && !request.error ? rows?.length : undefined,
   });
   const { reload } = request;
+  // Dragging reorders the whole list in its own order: not while it is searched or sorted by another column.
+  const reorder = useTagReorder({
+    rows: rows ?? [],
+    enabled:
+      canUpdate &&
+      !needle &&
+      tableState.sortingState.length === 0 &&
+      (all?.length ?? 0) > 1,
+    reload,
+    replaceData: request.replaceData,
+  });
   const loading = request.loading && active;
   const error = tableState.error ?? request.error;
 
@@ -130,16 +145,6 @@ export default function TagsPage(): ReactElement {
     focusSearchAfterReloadRef.current = false;
     searchRef.current?.focus();
   }, [loading]);
-  const outletContext = useMemo<ListOutletContext>(
-    () => ({
-      reload,
-      afterDelete: () => {
-        focusSearchAfterReloadRef.current = true;
-        reload();
-      },
-    }),
-    [reload],
-  );
 
   const [deletion, setDeletion] = useState<{
     readonly open: boolean;
@@ -176,6 +181,42 @@ export default function TagsPage(): ReactElement {
     [api, reload, t, toaster],
   );
 
+  // A value changed in its cell: the tag's version guards it, and an error the cell can show keeps it in editing.
+  const saveField = useCallback(
+    async (
+      tag: Tag,
+      patch: Partial<Pick<Tag, 'name' | 'color' | 'description' | 'sort'>>,
+    ): Promise<string | undefined> => {
+      try {
+        await api.request({
+          path: `tags/${encodeURIComponent(tag.id)}`,
+          method: 'PATCH',
+          json: { version: tag.version, ...patch },
+        });
+        reload();
+        return undefined;
+      } catch (failure: unknown) {
+        if (reasonOf(failure) === 'TAG_NAME_TAKEN')
+          return t('tags.form.nameTaken');
+        if (violatedFields(failure).includes('name'))
+          return t('tags.form.nameRequired');
+        if (changedRecord(failure) || statusOf(failure) === 404) {
+          toaster.show({
+            type: 'error',
+            title: t('support.saveError.changed'),
+          });
+          reload();
+          return undefined;
+        }
+        return statusOf(failure) === 403
+          ? t('support.saveError.forbidden')
+          : t('support.saveError.failed');
+      }
+    },
+    [api, reload, t, toaster],
+  );
+  const [adding, setAdding] = useState(false);
+
   const countFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const dateFormat = useMemo(
     () =>
@@ -185,42 +226,85 @@ export default function TagsPage(): ReactElement {
       }),
     [locale],
   );
+  const { handle: reorderHandle } = reorder;
+  // Read through a ref, so the columns (whose cells would render anew) do not change with it.
+  const moveRef = useRef(reorder.move);
+  useEffect(() => {
+    moveRef.current = reorder.move;
+  }, [reorder.move]);
+  const lastIndex = (rows?.length ?? 0) - 1;
   const columns = useMemo<ColumnDef<Tag>[]>(() => {
     const list: ColumnDef<Tag>[] = [
+      {
+        id: 'handle',
+        enableHiding: false,
+        enableSorting: false,
+        header: () => (
+          <span className='sr-only'>{t('tags.reorder.column')}</span>
+        ),
+        cell: ({ row }) => reorderHandle(row.original),
+      },
       {
         accessorKey: 'name',
         enableHiding: false,
         enableSorting: false,
         header: t('tags.fields.name'),
+        // Edited in place (no dialog): a click on the name opens it.
         cell: ({ row }) => (
-          <span className='flex max-w-56 min-w-0 items-center gap-2'>
-            <TagDot color={row.original.color} />
-            {canUpdate ? (
-              <RecordLink
-                className='truncate'
-                to={{
-                  pathname: `${encodeURIComponent(row.original.id)}/edit`,
-                  search: location.search,
-                }}
-              >
-                {row.original.name}
-              </RecordLink>
-            ) : (
-              <span className='truncate'>{row.original.name}</span>
-            )}
+          <span className='flex min-w-0 items-center'>
+            <InlineTextCell
+              width='w-44'
+              value={row.original.name}
+              label={t('tags.fields.name')}
+              editable={canUpdate}
+              onSave={(name) =>
+                name
+                  ? saveField(row.original, { name })
+                  : Promise.resolve(t('tags.form.nameRequired'))
+              }
+            />
           </span>
+        ),
+      },
+      {
+        accessorKey: 'color',
+        enableSorting: false,
+        header: t('tags.fields.color'),
+        // The swatch and its colour code; who may edit clicks either to pick another.
+        cell: ({ row }) => (
+          <TagColorPicker
+            color={row.original.color}
+            label={t('tags.fields.color')}
+            editable={canUpdate}
+            withCode
+            onChange={(color) => void saveField(row.original, { color })}
+          />
         ),
       },
       {
         accessorKey: 'description',
         enableSorting: false,
         header: t('tags.fields.description'),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-64'
-            value={row.original.description}
-          />
-        ),
+        cell: ({ row }) =>
+          canUpdate ? (
+            <div>
+              <InlineTextCell
+                width='w-64'
+                value={row.original.description ?? ''}
+                label={t('tags.fields.description')}
+                placeholder={t('tags.fields.descriptionPlaceholder')}
+                editable
+                onSave={(description) =>
+                  saveField(row.original, { description: description || null })
+                }
+              />
+            </div>
+          ) : (
+            <TruncatedText
+              className='max-w-64'
+              value={row.original.description}
+            />
+          ),
       },
       {
         accessorKey: 'ticketCount',
@@ -234,21 +318,6 @@ export default function TagsPage(): ReactElement {
         cell: ({ row }) => (
           <div className='text-right tabular-nums'>
             {countFormat.format(row.original.ticketCount)}
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'sort',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('tags.fields.sort')}
-            className='justify-end text-right'
-          />
-        ),
-        cell: ({ row }) => (
-          <div className='text-right tabular-nums'>
-            {countFormat.format(row.original.sort)}
           </div>
         ),
       },
@@ -306,22 +375,28 @@ export default function TagsPage(): ReactElement {
                 <MoreHorizontalIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    render={
-                      <Link
-                        to={{
-                          pathname: `${encodeURIComponent(row.original.id)}/edit`,
-                          search: location.search,
-                        }}
-                      />
-                    }
-                  >
-                    <PencilIcon />
-                    {t('support.actions.edit')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
+                {/* The handle's moves for the keyboard, while the list can be reordered. */}
+                {reorderHandle(row.original) ? (
+                  <>
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        disabled={row.index === 0}
+                        onClick={() => moveRef.current(row.original, -1)}
+                      >
+                        <ArrowUpIcon />
+                        {t('tags.reorder.moveUp')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={row.index === lastIndex}
+                        onClick={() => moveRef.current(row.original, 1)}
+                      >
+                        <ArrowDownIcon />
+                        {t('tags.reorder.moveDown')}
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     variant='destructive'
@@ -345,16 +420,27 @@ export default function TagsPage(): ReactElement {
         ),
       });
     return list;
-  }, [canUpdate, countFormat, dateFormat, location.search, t, toggle]);
+  }, [
+    canUpdate,
+    countFormat,
+    dateFormat,
+    lastIndex,
+    reorderHandle,
+    saveField,
+    t,
+    toggle,
+  ]);
 
+  // A new tag is typed in a row above the list, not in a dialog.
   const createButton = (
-    <Button
-      render={<Link to={{ pathname: 'new', search: location.search }} />}
-      nativeButton={false}
-    >
+    <Button disabled={adding} onClick={() => setAdding(true)}>
       <PlusIcon data-icon='inline-start' />
       {t('tags.new')}
     </Button>
+  );
+  const nextSort = (all ?? []).reduce(
+    (largest, tag) => Math.max(largest, tag.sort + 10),
+    10,
   );
 
   const filtered = needle !== '';
@@ -393,8 +479,11 @@ export default function TagsPage(): ReactElement {
       <DataTable
         {...tableState}
         columns={columns}
-        data={rows}
+        data={reorder.ordered}
         getRowId={(row) => row.id}
+        getRowProps={(row) => reorder.rowProps(row.original)}
+        // A dictionary short enough to show whole, so a tag can be dragged anywhere in it.
+        pagination={false}
         showSelectedCount={false}
         loading={loading}
         emptyMessage={
@@ -421,40 +510,51 @@ export default function TagsPage(): ReactElement {
             ) : null}
           </>
         }
+        // The search sits in the title row, before New tag.
         actions={
-          canUpdate &&
-          all !== undefined &&
-          !error &&
-          (all.length > 0 || filtered)
-            ? createButton
-            : null
+          <div className='flex flex-wrap items-center justify-end gap-2'>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            {hasFilters ? (
+              <Button variant='ghost' onClick={clearFilters}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+            <InputGroup className='w-full sm:w-64'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchRef}
+                {...inputProps}
+                placeholder={t('tags.search.placeholder')}
+                aria-label={t('tags.search.label')}
+              />
+            </InputGroup>
+            {canUpdate &&
+            all !== undefined &&
+            !error &&
+            (all.length > 0 || filtered)
+              ? createButton
+              : null}
+          </div>
         }
       />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('tags.search.placeholder')}
-            aria-label={t('tags.search.label')}
-          />
-        </InputGroup>
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
       {all && all.length >= CAP ? (
         <p role='status' className='text-sm text-muted-foreground'>
           {t('tags.capNotice', { count: CAP })}
         </p>
+      ) : null}
+      {adding ? (
+        <NewTagRow
+          nextSort={nextSort}
+          onCreated={() => {
+            setAdding(false);
+            reload();
+          }}
+          onCancel={() => setAdding(false)}
+        />
       ) : null}
       {content}
 
@@ -475,9 +575,6 @@ export default function TagsPage(): ReactElement {
         onUncertain={reload}
         deletedFocusRef={searchRef}
       />
-
-      {/* The new and edit dialogs open over the list, its search and sorting kept in the URL. */}
-      <Outlet context={outletContext} />
     </PageContainer>
   );
 }
