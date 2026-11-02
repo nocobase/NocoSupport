@@ -218,13 +218,38 @@ describe('catalog order', () => {
     ).toBeInTheDocument();
   });
 
-  it('has no search: a catalog is a handful of services', async () => {
+  it('narrows the cards by name, with no handle while searched, and clears the search', async () => {
     await render('/settings/services');
     await triggerOf(standard.name);
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole('textbox', { name: enUS.services.search.label }),
+      'premium',
+    );
+    const byName = (name: string) =>
+      screen.queryByRole('button', { name: new RegExp(`^${name}`, 'u') });
+    await waitFor(() => expect(byName(standard.name)).not.toBeInTheDocument());
+    expect(byName(premium.name)).toBeInTheDocument();
     expect(
-      screen.queryByRole('textbox', { name: enUS.services.search.label }),
+      screen.queryByRole('img', {
+        name: enUS.services.reorder.handle.replace('{{name}}', premium.name),
+      }),
     ).not.toBeInTheDocument();
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: enUS.services.search.label }),
+      'x',
+    );
+    expect(
+      await screen.findByText(enUS.services.empty.noResults),
+    ).toBeInTheDocument();
+    // The header's and the empty result's: the latter.
+    await userEvent.click(
+      within(
+        screen.getByText(enUS.services.empty.noResults)
+          .parentElement as HTMLElement,
+      ).getByRole('button', { name: enUS.support.filters.clear }),
+    );
+    expect(await triggerOf(standard.name)).toBeInTheDocument();
   });
 
   it('offers no handle while a new service is being written', async () => {

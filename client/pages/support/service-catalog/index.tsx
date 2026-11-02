@@ -1,6 +1,6 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { LayersIcon, PlusIcon } from 'lucide-react';
+import { LayersIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useRef, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
@@ -14,8 +14,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
+import { useUrlSearch } from '#hooks/use-url-search';
 
 import { useSettingsLeave } from '../../settings/hooks.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
@@ -29,18 +35,28 @@ import { useCatalogReorder } from './use-catalog-reorder.js';
  * Route `/settings/services`: the service catalog, opened with the settings item's `read`; changes need `update`.
  * The catalog answers whole, in its own order (sort, then name), and holds a handful of services, so each one is a
  * card that opens in place to its whole form: read and edited here, and a new one is a card at the top. Who may
- * change the catalog orders it by dragging the cards. A catalog is a handful of services, so it has no search.
+ * change the catalog orders it by dragging the cards, except while a search shows part of it. The catalog is small, so
+ * the search narrows the loaded cards by name rather than asking the server again.
  */
 export default function ServiceCatalogPage(): ReactElement {
   const { t } = useTranslation();
-  // Where focus goes once a deleted service's card is gone.
+  // Where focus goes once a deleted service's card is gone, and after the search is cleared.
   const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   // Keep in sync with the item the server registers and its write endpoints check.
   const update = useCan({
     resource: { type: 'settings', id: 'support.services' },
     action: 'update',
   });
   const canUpdate = update.can;
+
+  const { search, text, inputProps, clear } = useUrlSearch();
+  const needle = search.toLocaleLowerCase();
+  const filtered = needle !== '';
+  function clearSearch(): void {
+    clear();
+    searchRef.current?.focus();
+  }
 
   const { active } = useListLocation();
   const request = useListData<{ data: Service[] }>('services', {
@@ -72,10 +88,10 @@ export default function ServiceCatalogPage(): ReactElement {
   // The new service's card, open at the top until it is saved or cancelled.
   const [creating, setCreating] = useState(false);
 
-  // Not while a new service is being written: its card is not part of the order yet.
+  // Not while a new service is being written, its card not part of the order yet, nor while a search shows part of it.
   const { ordered, itemProps } = useCatalogReorder({
     rows: rows ?? [],
-    enabled: canUpdate && !creating && (rows?.length ?? 0) > 1,
+    enabled: canUpdate && !creating && !filtered && (rows?.length ?? 0) > 1,
     reload,
     replaceData: request.replaceData,
   });
@@ -91,6 +107,12 @@ export default function ServiceCatalogPage(): ReactElement {
       {t('services.new')}
     </Button>
   );
+
+  const shown = filtered
+    ? ordered.filter((service) =>
+        service.name.toLocaleLowerCase().includes(needle),
+      )
+    : ordered;
 
   let content: ReactElement;
   if (error) {
@@ -129,7 +151,15 @@ export default function ServiceCatalogPage(): ReactElement {
             onCancelNew={() => setCreating(false)}
           />
         ) : null}
-        {ordered.map((service, index) => {
+        {shown.length === 0 && !creating ? (
+          <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+            <span>{t('services.empty.noResults')}</span>
+            <Button variant='link' size='sm' onClick={clearSearch}>
+              {t('support.filters.clear')}
+            </Button>
+          </div>
+        ) : null}
+        {shown.map((service, index) => {
           const { wrapper, reorder } = itemProps(service, index);
           return (
             <div key={service.id} {...wrapper}>
@@ -168,10 +198,30 @@ export default function ServiceCatalogPage(): ReactElement {
             ) : null}
           </>
         }
+        // The search sits in the title row, before New service, as on the tags page.
         actions={
-          canUpdate && rows !== undefined && !error && rows.length > 0
-            ? createButton
-            : null
+          rows !== undefined && !error && (rows.length > 0 || filtered) ? (
+            <div className='flex flex-wrap items-center justify-end gap-2'>
+              {text.trim() !== '' ? (
+                <Button variant='ghost' onClick={clearSearch}>
+                  {t('support.filters.clear')}
+                </Button>
+              ) : null}
+              {/* White, as the cards are, rather than the page's patterned ground showing through. */}
+              <InputGroup className='w-full bg-card sm:w-64'>
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchRef}
+                  {...inputProps}
+                  placeholder={t('services.search.placeholder')}
+                  aria-label={t('services.search.label')}
+                />
+              </InputGroup>
+              {canUpdate ? createButton : null}
+            </div>
+          ) : null
         }
       />
       {content}
