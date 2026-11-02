@@ -166,19 +166,19 @@ function CompanyPageContent({
   const [fileCount, setFileCount] = useState<number>();
   const reportFiles = useCallback((count: number) => setFileCount(count), []);
   const tabs: { readonly path: TabPath; readonly label: string }[] = [
-    ...(contactsView.can
-      ? [{ path: 'contacts' as const, label: t('companies.tabs.contacts') }]
-      : []),
-    ...(servicesView.can
-      ? [{ path: 'services' as const, label: t('companies.tabs.services') }]
-      : []),
-    // Last, so the page still opens on its first tab (design §3.6).
+    // First, so the page opens on the company's tickets.
     ...(ticketsView.can
       ? [{ path: 'tickets' as const, label: t('companies.tabs.tickets') }]
       : []),
     // After Tickets: tasks linked to the company's tickets (tasks design §3.9).
     ...(tasksView.can
       ? [{ path: 'tasks' as const, label: t('companies.tabs.tasks') }]
+      : []),
+    ...(contactsView.can
+      ? [{ path: 'contacts' as const, label: t('companies.tabs.contacts') }]
+      : []),
+    ...(servicesView.can
+      ? [{ path: 'services' as const, label: t('companies.tabs.services') }]
       : []),
     // The company's own files, for everyone who sees the company (attachments design §3.8).
     { path: 'attachments' as const, label: t('companies.tabs.attachments') },

@@ -158,7 +158,7 @@ describe('company page', () => {
     expect(heading.parentElement).toContainElement(more);
   });
 
-  it('adds the Tickets tab after the others, then 附件, for who may view tickets', async () => {
+  it('puts the Tickets tab first and 附件 last, for who may view tickets', async () => {
     await render('/companies/c-1/contacts', {
       ...all,
       'composite:support.tickets': ['view'],
@@ -168,8 +168,8 @@ describe('company page', () => {
       name: enUS.companies.tabs.label,
     });
     const links = within(tabs).getAllByRole('link');
-    expect(links.at(-2)).toHaveTextContent(enUS.companies.tabs.tickets);
-    expect(links.at(-2)).toHaveAttribute('href', '/companies/c-1/tickets');
+    expect(links.at(0)).toHaveTextContent(enUS.companies.tabs.tickets);
+    expect(links.at(0)).toHaveAttribute('href', '/companies/c-1/tickets');
     // The company's own files come last, for everyone who sees the company (attachments design §3.8).
     expect(links.at(-1)).toHaveTextContent(enUS.companies.tabs.attachments);
     expect(links.at(-1)).toHaveAttribute('href', '/companies/c-1/attachments');
