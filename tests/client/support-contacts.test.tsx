@@ -560,7 +560,7 @@ describe('contact page', () => {
     );
   });
 
-  it('keeps the switch off, with the reason, for a contact without an email', async () => {
+  it('keeps the switch off for a contact without an email, giving the reason only on hover', async () => {
     detailAnswer = () => ({ data: { ...detail, email: null } });
     await render('/contacts/p-1');
 
@@ -571,8 +571,8 @@ describe('contact page', () => {
       }),
     ).toHaveAttribute('data-disabled');
     expect(
-      within(card).getByText(enUS.contacts.portal.needsEmail),
-    ).toBeInTheDocument();
+      within(card).queryByText(enUS.contacts.portal.needsEmail),
+    ).toBeNull();
   });
 
   it('shows the record as gone when it was deleted', async () => {

@@ -155,9 +155,8 @@ export function PortalAccessControl({
           control
         )}
       </div>
-      {reason ? (
-        <p className='text-xs text-muted-foreground'>{reason}</p>
-      ) : contact.email ? (
+      {/* Why the switch is off limits is its tooltip, so it is not repeated under it. */}
+      {!reason && contact.email ? (
         // The account signs in with the contact's own email, so changing that changes how they sign in.
         <p className='text-xs text-muted-foreground'>
           {t('contacts.portal.signInWithEmail')}
