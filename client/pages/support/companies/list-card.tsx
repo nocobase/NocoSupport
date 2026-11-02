@@ -64,7 +64,7 @@ function TicketBlock({
   const { t } = useTranslation();
   if (stats.openTickets === 0)
     return (
-      <div className='flex h-11 items-center rounded-lg bg-muted/50 px-3 text-sm text-muted-foreground'>
+      <div className='flex h-11 items-center text-sm text-muted-foreground'>
         {t('companies.card.noOpenTickets')}
       </div>
     );
@@ -89,7 +89,7 @@ function TicketBlock({
     },
   ] as const;
   return (
-    <div className='flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-muted/50 px-3 py-1.5'>
+    <div className='flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5'>
       <p className='flex min-w-0 items-baseline gap-1.5'>
         <span className='text-2xl leading-none font-semibold tabular-nums'>
           {stats.openTickets}
@@ -156,7 +156,8 @@ function ServiceMeta({
 /** The orders the column titles offer: open tickets by attention, the owner by name, the last ticket update. */
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
-// The right-hand columns' widths, shared by the rows and the titles over them.
+// The columns' widths, shared by the rows and the titles over them: the name takes what is left.
+const TICKETS_COLUMN = 'md:w-60 md:shrink-0';
 const SERVICE_COLUMN = 'md:w-44';
 const OWNER_COLUMN = 'md:w-20';
 const ACTIVITY_COLUMN = 'md:w-28';
@@ -199,7 +200,7 @@ export function CompanyListCard({
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-3 md:w-52 md:shrink-0 xl:w-60 2xl:w-80',
+          'flex min-w-0 items-center gap-3 md:flex-1',
           actions && 'pr-8 md:pr-0',
         )}
       >
@@ -209,7 +210,6 @@ export function CompanyListCard({
             <Link
               to={to}
               data-slot='company-card-link'
-              title={title}
               className={cn(
                 'truncate text-base leading-snug font-medium outline-none after:absolute after:inset-0',
                 dim,
@@ -233,7 +233,7 @@ export function CompanyListCard({
           ) : null}
         </div>
       </div>
-      <div className={cn('min-w-0 md:flex-1', dim)}>
+      <div className={cn(TICKETS_COLUMN, 'min-w-0', dim)}>
         {stats ? <TicketBlock stats={stats} /> : null}
       </div>
       {/* Three columns on wide screens: the service, the owner, the latest ticket activity. */}
@@ -377,10 +377,10 @@ export function CompanyRowsHeader({
       data-stuck={stuck || undefined}
       className='sticky top-0 z-20 hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
     >
-      <span className='md:w-52 md:shrink-0 xl:w-60 2xl:w-80'>
+      <span className='min-w-0 md:flex-1'>
         {t('companies.card.columns.company')}
       </span>
-      <span className='md:flex-1'>
+      <span className={TICKETS_COLUMN}>
         {withTickets
           ? sortable('attention', t('companies.card.columns.tickets'))
           : null}
@@ -415,14 +415,14 @@ export function CompanyRowsSkeleton({
           key={index}
           className='-mx-4 flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:gap-5'
         >
-          <div className='flex items-center gap-3 md:w-52 xl:w-60 2xl:w-80'>
+          <div className='flex items-center gap-3 md:flex-1'>
             <Skeleton className='size-10 rounded-md' />
             <div className='flex flex-1 flex-col gap-1.5'>
               <Skeleton className='h-4 w-32' />
               <Skeleton className='h-3 w-44' />
             </div>
           </div>
-          <Skeleton className='h-11 w-full rounded-lg md:flex-1' />
+          <Skeleton className={cn(TICKETS_COLUMN, 'h-6 rounded-md')} />
           <div className='flex flex-col gap-1.5 md:w-[25rem]'>
             <Skeleton className='h-3 w-24' />
             <Skeleton className='h-3 w-32' />
