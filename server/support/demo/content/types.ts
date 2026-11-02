@@ -46,7 +46,11 @@ export interface DemoCompany {
   readonly city: string;
   readonly address: string;
   readonly website: string | null;
+  /** A LinkedIn company page at a made-up name. */
+  readonly linkedin: string | null;
   readonly employees: string;
+  /** In yuan, as decimal text. */
+  readonly annualRevenue: string | null;
   readonly description: string;
   readonly owner: StaffKey;
   readonly shareTickets: boolean;

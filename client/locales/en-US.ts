@@ -2599,7 +2599,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and two customer portal accounts.',
+      'Fifteen customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and fourteen customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:
@@ -2621,9 +2621,9 @@ const enUS = {
       agent: 'Agent',
       customer: 'Customer portal',
     },
-    password: 'Password for every demo account:',
+    password: 'Password',
     accountsHint:
-      'Colleagues sign in with their username, customers with their email. Removing the demo data disables these accounts.',
+      'Colleagues sign in with their username, customers with their email; every password is the address before the @ followed by 123. Removing the demo data disables these accounts.',
     language: 'Language',
     languages: { 'zh-CN': 'Chinese', 'en-US': 'English' },
     readOnly:

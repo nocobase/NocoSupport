@@ -12,14 +12,13 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleParameterStore } from '@nocobase/lifecycle';
 
 import { createClockedLifecycleRuntime } from '../../providers/lifecycles.js';
-import { generatePassword } from '../portal.js';
 import { clearDemo } from './clear.js';
 import {
   DEMO_LANGUAGES,
   demoContent,
   type DemoLanguage,
 } from './content/index.js';
-import { importDemo, type DemoAccount } from './import.js';
+import { demoPasswordOf, importDemo, type DemoAccount } from './import.js';
 import {
   chunks,
   DEMO_COLLECTIONS,
@@ -49,9 +48,10 @@ export interface DemoStatus {
   readonly startedAt: string | null;
   readonly importedAt: string | null;
   readonly counts: Readonly<Record<DemoCountKey, number>>;
-  readonly accounts: readonly DemoAccount[];
-  /** The demo accounts' password; only for whoever may import and remove the dataset. */
-  readonly password: string | null;
+  /** Each with its password, only for whoever may import and remove the dataset. */
+  readonly accounts: readonly (DemoAccount & {
+    readonly password: string | null;
+  })[];
 }
 
 export class DemoRefused extends Error {
@@ -193,11 +193,13 @@ export class SupportDemo {
       startedAt: iso(row?.startedAt),
       importedAt: state.status === 'present' ? iso(row?.importedAt) : null,
       counts,
-      accounts,
-      password:
-        withPassword && state.status === 'present' && row?.password
-          ? str(row.password)
-          : null,
+      accounts: accounts.map((account) => ({
+        ...account,
+        password:
+          withPassword && state.status === 'present'
+            ? demoPasswordOf(account.email)
+            : null,
+      })),
     };
   }
 
@@ -325,7 +327,6 @@ export class SupportDemo {
   }
 
   private async runImport(language: DemoLanguage): Promise<void> {
-    const password = generatePassword();
     let clock = new Date();
     try {
       const now = new Date();
@@ -334,8 +335,6 @@ export class SupportDemo {
         this.deps.parameters(),
         () => clock,
       );
-      // Saved before the accounts are made, so a removal after a failure still knows them.
-      await this.save({ password });
       const accounts = await importDemo({
         database: this.deps.database,
         runtime,
@@ -346,7 +345,6 @@ export class SupportDemo {
         accounts: this.deps.accounts(),
         withoutRoles: this.deps.withoutRoles,
         content: demoContent[language],
-        password,
         now,
         progress: this.progress,
         warn: this.deps.warn,

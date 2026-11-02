@@ -50,12 +50,12 @@ const DemoStatusSchema = z
         email: z.string(),
         name: z.string(),
         role: z.enum(['supervisor', 'agent', 'customer']),
+        password: z.string().nullable().meta({
+          description:
+            "The account's address before the `@` followed by `123`; only for a caller holding the settings item's `update`.",
+        }),
       })
       .array(),
-    password: z.string().nullable().meta({
-      description:
-        "The demo accounts' password, generated per import; only for a caller holding the settings item's `update`.",
-    }),
   })
   .meta({ id: 'DemoDataStatus' });
 
@@ -76,7 +76,7 @@ function refusal(error: unknown): unknown {
 
 /**
  * Settings → Demo data: the dataset's state, importing it and removing it. Behind the settings item
- * `support.demoData`: `read` to see it, `update` to import or remove it (and to see the demo accounts' password).
+ * `support.demoData`: `read` to see it, `update` to import or remove it (and to see the demo accounts' passwords).
  */
 export function demoDataRoutes(
   demo: () => SupportDemo,

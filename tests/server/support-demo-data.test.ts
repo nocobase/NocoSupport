@@ -183,7 +183,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     tickets: zhCN.tickets.length,
     tasks: zhCN.tasks.length,
     approvals: zhCN.approvals.length,
-    accounts: 5,
+    accounts: zhCN.staff.length + zhCN.contacts.filter((c) => c.portal).length,
   });
   // Every demo company comes with its short name.
   const companies = await send(lead, 'GET', '/companies?pageSize=100');
@@ -193,14 +193,20 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       .map((c: Body) => [c.name, c.shortName])
       .sort(),
   ).toEqual(zhCN.companies.map((c) => [c.name, c.shortName]).sort());
-  expect(present.password).toEqual(expect.any(String));
-  expect(present.accounts.map((a: Body) => a.role).sort()).toEqual([
-    'agent',
-    'agent',
-    'customer',
-    'customer',
-    'supervisor',
-  ]);
+  // Every account's password is its address before the @ followed by 123.
+  for (const account of present.accounts as Body[])
+    expect(account.password).toBe(`${String(account.email).split('@')[0]}123`);
+  expect(
+    present.accounts.filter((a: Body) => a.role === 'customer'),
+  ).toHaveLength(zhCN.contacts.filter((c) => c.portal).length);
+  // Every demo company has its LinkedIn page and revenue but the one on trial.
+  const linked = await query()
+    .selectFrom('companies')
+    .select(['linkedin', 'annualRevenue', 'currency'])
+    .where('linkedin', 'is not', null)
+    .execute();
+  expect(linked).toHaveLength(zhCN.companies.filter((c) => c.linkedin).length);
+  expect(linked.every((c) => c.currency === 'CNY')).toBe(true);
   const again = await send(lead, 'POST', '/demoData/import', {
     language: 'zh-CN',
   });
@@ -246,7 +252,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // A demo colleague signs in with the shown password and sees the dataset's tickets.
   const demoLead = await signIn(testApp, {
     username: 'demo_supervisor',
-    password: present.password,
+    password: 'demo_supervisor123',
   });
   const listed = await send(demoLead, 'GET', '/tickets?pageSize=100');
   expect(listed.status).toBe(200);
@@ -323,7 +329,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .select(['id', 'disabledAt'])
     .where('email', 'like', '%demo.example')
     .execute();
-  expect(demoUsers).toHaveLength(5);
+  expect(demoUsers).toHaveLength(present.accounts.length);
   expect(demoUsers.every((u) => u.disabledAt)).toBe(true);
   expect(
     await query()

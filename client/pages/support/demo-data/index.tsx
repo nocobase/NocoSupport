@@ -62,8 +62,9 @@ export interface DemoStatus {
     readonly email: string;
     readonly name: string;
     readonly role: 'supervisor' | 'agent' | 'customer';
+    /** Only for whoever may import and remove the dataset. */
+    readonly password: string | null;
   }[];
-  readonly password: string | null;
 }
 
 const PATH = 'demoData';
@@ -299,17 +300,17 @@ export default function DemoDataPage(): ReactElement {
                       <span className='text-muted-foreground'>
                         {t(`demoData.roles.${account.role}`)}
                       </span>
+                      {account.password ? (
+                        <span className='text-muted-foreground'>
+                          {t('demoData.password')}{' '}
+                          <code className='rounded bg-muted px-1.5 py-0.5 text-xs text-foreground'>
+                            {account.password}
+                          </code>
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
-                {demo.password ? (
-                  <p className='text-sm'>
-                    {t('demoData.password')}{' '}
-                    <code className='rounded bg-muted px-1.5 py-0.5 text-xs'>
-                      {demo.password}
-                    </code>
-                  </p>
-                ) : null}
                 <p className='text-xs text-muted-foreground'>
                   {t('demoData.accountsHint')}
                 </p>

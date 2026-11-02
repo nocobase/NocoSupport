@@ -136,8 +136,6 @@ export interface DemoImportContext {
     userId: string,
   ) => Promise<void>;
   readonly content: DemoContent;
-  /** The demo accounts' password for this import. */
-  readonly password: string;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
   /** Reports how far the import has got, 0 to 100, and keeps its heartbeat. */
@@ -297,6 +295,15 @@ function after(context: DemoImportContext, from: Date, hours: number): Date {
 
 // Accounts.
 
+/**
+ * A demo account's password: its address before the `@` followed by `123`, as NocoCRM's demo accounts have it, so
+ * whoever imported the dataset can sign in as anyone in it without looking it up. Demo accounts are disabled when the
+ * dataset is removed.
+ */
+export function demoPasswordOf(email: string): string {
+  return `${email.slice(0, email.indexOf('@'))}123`;
+}
+
 async function userByEmail(
   connection: DatabaseConnection,
   email: string,
@@ -341,7 +348,7 @@ async function createStaff(
           name: member.name,
           roleScopes: { app: [member.permissionSet] },
         });
-        await users.resetPassword(userId, context.password);
+        await users.resetPassword(userId, demoPasswordOf(email));
       } else {
         if (await userByEmail(connection, email))
           throw new DemoImportError(
@@ -353,7 +360,7 @@ async function createStaff(
             name: member.name,
             username: member.username,
             email,
-            password: context.password,
+            password: demoPasswordOf(email),
             roleScopes: { app: [member.permissionSet] },
           })
         ).id;
@@ -476,7 +483,10 @@ async function createCustomers(
         city: company.city,
         address: company.address,
         website: company.website,
+        linkedin: company.linkedin,
         employees: company.employees,
+        annualRevenue: company.annualRevenue,
+        currency: company.annualRevenue === null ? null : 'CNY',
         description: company.description,
         ownerId: owner(company.owner),
         status: 'active',
@@ -547,7 +557,7 @@ async function createCustomers(
       (userId) => context.withoutRoles(connection, userId),
     );
     if (!portal.userId) continue;
-    await accounts.resetPassword(portal.userId, context.password);
+    await accounts.resetPassword(portal.userId, demoPasswordOf(email));
     await connection.query
       .updateTable('contacts')
       .set({ portalAccess: portal.portalAccess, userId: portal.userId })
