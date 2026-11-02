@@ -116,9 +116,8 @@ describe('app client routes', () => {
         (name) => ({ name, authorizedAs: null }),
       ),
       ...systemSettingsAuthorizations,
-      ...['serviceCatalog', 'serviceCatalogNew', 'serviceCatalogEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.services' }),
-      ),
+      // Services are created and edited in place, so the catalog has no child routes.
+      { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       ...['ticketTags', 'ticketTagsNew', 'ticketTagsEdit'].map((name) => ({
         name,
         authorizedAs: 'settings:support.tags',

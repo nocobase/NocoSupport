@@ -149,7 +149,6 @@ export default function ServiceCatalogPage(): ReactElement {
         {creating ? (
           <ServiceCard
             canUpdate={canUpdate}
-            defaultOpen
             onDirtyChange={markDirty}
             onChanged={reload}
             onCancelNew={() => setCreating(false)}

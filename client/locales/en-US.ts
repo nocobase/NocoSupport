@@ -483,6 +483,11 @@ const enUS = {
     companies_one: '{{formatted}} company',
     companies_other: '{{formatted}} companies',
     warnValue: 'When less than {{percent}}% of the time is left',
+    detail: {
+      editHint: 'Double-click a value to edit it.',
+      yes: 'Yes',
+      no: 'No',
+    },
     setDefault: 'Make this the default service',
     defaultMustBeEnabled: 'The default service must be enabled',
     defaultHint:

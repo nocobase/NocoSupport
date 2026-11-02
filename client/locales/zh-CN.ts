@@ -425,6 +425,11 @@ const zhCN: AppResource = {
     companies_one: '{{formatted}} 家公司',
     companies_other: '{{formatted}} 家公司',
     warnValue: '剩余时间低于 {{percent}}% 时',
+    detail: {
+      editHint: '双击任一字段即可编辑。',
+      yes: '是',
+      no: '否',
+    },
     setDefault: '设为默认服务',
     defaultMustBeEnabled: '默认服务必须启用',
     defaultHint: '客户没有生效中的服务时，工单按默认服务计算 SLA。',
