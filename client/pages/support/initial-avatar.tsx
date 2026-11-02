@@ -43,7 +43,14 @@ export function InitialAvatar({
 }): ReactElement {
   return (
     <Avatar aria-hidden size={size} className={cn('after:hidden', className)}>
-      <AvatarFallback className={cn('font-medium', avatarTone(id))}>
+      <AvatarFallback
+        className={cn(
+          'font-medium',
+          // The letter keeps the default size's proportion (14px in 32px) at the small size too.
+          size === 'sm' && 'group-data-[size=sm]/avatar:text-[0.65625rem]',
+          avatarTone(id),
+        )}
+      >
         {Array.from(name)[0] ?? '?'}
       </AvatarFallback>
     </Avatar>

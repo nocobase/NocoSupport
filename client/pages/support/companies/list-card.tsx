@@ -245,7 +245,6 @@ export function CompanyListCard({
                 id={company.owner.id}
                 name={company.owner.name}
                 size='sm'
-                className='size-5 text-[10px]'
               />
               <span className='sr-only'>{t('companies.fields.owner')}</span>
               <span className='truncate'>{company.owner.name}</span>

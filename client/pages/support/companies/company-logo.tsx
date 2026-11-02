@@ -62,9 +62,10 @@ export function CompanyLogo({
       aria-hidden
       data-slot='company-logo'
       className={cn(
-        'rounded-md after:rounded-md',
+        // No ring: the tinted square or the image marks it.
+        'rounded-md after:hidden',
         SIZES[size],
-        size === 'sm' && 'rounded-sm after:rounded-sm',
+        size === 'sm' && 'rounded-sm',
         className,
       )}
     >
