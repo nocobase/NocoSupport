@@ -1,12 +1,18 @@
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { cn } from 'cn';
 
 import type { CustomerStatus } from '../portal/types.js';
 import type { ApprovalState } from './approvals/types.js';
 import type { TaskState } from './tasks/types.js';
+import type { ContactPortalSummary } from './types.js';
 import { useTicketFormat } from './tickets/format.js';
 import type {
   SlaStatus,
@@ -74,6 +80,48 @@ export function ServiceTermBadge({
 }
 
 /** A contact's flags in a list: "Primary contact" and "Left". */
+/**
+ * "Can sign in" for a contact whose customer portal access is on, with the latest sign-in in its tooltip; a dash for
+ * one whose access is off, so the lists show who can reach the portal (and a departed contact still able to).
+ */
+export function ContactPortalBadge({
+  portal,
+}: {
+  readonly portal: ContactPortalSummary;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  if (!portal.enabled)
+    return (
+      <span className='text-muted-foreground'>
+        —<span className='sr-only'>{t('contacts.portalBadge.off')}</span>
+      </span>
+    );
+  const signedIn = portal.lastSignInAt
+    ? t('contacts.portalBadge.lastSignIn', {
+        time: new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(new Date(portal.lastSignInAt)),
+      })
+    : t('contacts.portalBadge.neverSignedIn');
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <StatusBadge
+            tone='success'
+            aria-label={`${t('contacts.portalBadge.on')} · ${signedIn}`}
+          />
+        }
+      >
+        {t('contacts.portalBadge.on')}
+      </TooltipTrigger>
+      <TooltipContent>{signedIn}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ContactFlagBadge({
   kind,
 }: {

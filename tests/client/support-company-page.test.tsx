@@ -51,6 +51,8 @@ const contact = {
   jobTitle: null,
   employed: true,
   primary: true,
+  portalAccess: false,
+  portal: { enabled: false, lastSignInAt: null },
   updatedAt: '2026-10-01T08:00:00.000Z',
 };
 const all: Grants = {

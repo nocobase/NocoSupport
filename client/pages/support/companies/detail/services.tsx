@@ -226,8 +226,10 @@ export default function CompanyServicesTab(): ReactElement {
     return list;
   }, [canEdit, canDelete, formatDay, location.search, t]);
 
-  const createButton = (
+  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
+  const createButton = (variant?: 'outline') => (
     <Button
+      variant={variant}
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
@@ -255,7 +257,7 @@ export default function CompanyServicesTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>{createButton}</EmptyContent>
+          <EmptyContent>{createButton()}</EmptyContent>
         ) : null}
       </Empty>
     );
@@ -277,12 +279,12 @@ export default function CompanyServicesTab(): ReactElement {
       {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
       {(loading && rows !== undefined) ||
       ((rows?.length ?? 0) > 0 && createPermission.can) ? (
-        <div className='flex items-center justify-end gap-2'>
+        <div className='-mb-2 flex items-center justify-end gap-2'>
           {loading && rows !== undefined ? (
             <Spinner className='text-muted-foreground' />
           ) : null}
           {(rows?.length ?? 0) > 0 && createPermission.can
-            ? createButton
+            ? createButton('outline')
             : null}
         </div>
       ) : null}

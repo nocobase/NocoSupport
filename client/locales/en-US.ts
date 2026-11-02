@@ -350,7 +350,13 @@ const enUS = {
       owner: 'Owner',
       portalAccess: 'Can sign in to the customer portal',
     },
-    columns: { company: 'Company' },
+    columns: { company: 'Company', portal: 'Customer portal' },
+    portalBadge: {
+      on: 'Can sign in',
+      off: 'No portal access',
+      lastSignIn: 'Last signed in {{time}}',
+      neverSignedIn: 'Not signed in yet',
+    },
     gender: { unknown: 'Unknown', male: 'Male', female: 'Female' },
     badge: { primary: 'Primary contact', left: 'Left' },
     empty: {
@@ -358,6 +364,12 @@ const enUS = {
       description:
         'A contact belongs to a company. Add one from the company’s page, or create one here.',
       noResults: 'No contacts match your filters',
+    },
+    directory: {
+      former_one: '{{count}} former contact',
+      former_other: '{{count}} former contacts',
+      copy: 'Copy {{field}}',
+      viewAll: 'All {{count}} contacts',
     },
     companyEmpty: {
       title: 'No contacts yet',

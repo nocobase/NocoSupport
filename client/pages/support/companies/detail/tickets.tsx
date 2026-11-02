@@ -125,8 +125,10 @@ export default function CompanyTicketsTab(): ReactElement {
     sortable: SORTABLE_COLUMNS,
   });
 
-  const createButton = (
+  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
+  const createButton = (variant?: 'outline') => (
     <Button
+      variant={variant}
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
@@ -154,7 +156,7 @@ export default function CompanyTicketsTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>{createButton}</EmptyContent>
+          <EmptyContent>{createButton()}</EmptyContent>
         ) : null}
       </Empty>
     );
@@ -185,12 +187,14 @@ export default function CompanyTicketsTab(): ReactElement {
   return (
     <>
       {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
-      <div className='flex items-center justify-end gap-2'>
+      <div className='-mb-2 flex items-center justify-end gap-2'>
         {loading && rows !== undefined ? (
           <Spinner className='text-muted-foreground' />
         ) : null}
         {/* The tab's own action, once it has rows (the empty state carries it before); Refresh stays last. */}
-        {(total ?? 0) > 0 && createPermission.can ? createButton : null}
+        {(total ?? 0) > 0 && createPermission.can
+          ? createButton('outline')
+          : null}
         <RefreshButton loading={loading} onRefresh={reloadAll} />
       </div>
       {content}

@@ -298,7 +298,13 @@ const zhCN: AppResource = {
       owner: '负责人',
       portalAccess: '可登录客户工单中心',
     },
-    columns: { company: '公司' },
+    columns: { company: '公司', portal: '客户工单中心' },
+    portalBadge: {
+      on: '可登录',
+      off: '未开通客户工单中心',
+      lastSignIn: '最近登录：{{time}}',
+      neverSignedIn: '还没有登录过',
+    },
     gender: { unknown: '未知', male: '男', female: '女' },
     badge: { primary: '主要联系人', left: '已离职' },
     empty: {
@@ -306,6 +312,12 @@ const zhCN: AppResource = {
       description:
         '联系人属于一家公司，可以在公司页面里添加，也可以在这里新建。',
       noResults: '没有符合条件的联系人',
+    },
+    directory: {
+      former_one: '已离职（{{count}}）',
+      former_other: '已离职（{{count}}）',
+      copy: '复制{{field}}',
+      viewAll: '查看全部 {{count}} 位联系人',
     },
     companyEmpty: {
       title: '这家公司还没有联系人',

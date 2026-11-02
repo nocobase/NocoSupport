@@ -65,9 +65,29 @@ type Row = Record<string, unknown>;
 const RESOURCE = 'support.contacts';
 const tags = ['Contacts'];
 
+/** When each portal account's latest open session began, for the accounts given. */
+async function lastSignIns(
+  database: DatabaseManager,
+  userIds: readonly unknown[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean).map(str))];
+  if (ids.length === 0) return new Map();
+  const rows = await database
+    .query()
+    .selectFrom('session')
+    .select((eb) => ['userId', eb.fn.max('createdAt').as('at')])
+    .where('userId', 'in', ids)
+    .groupBy('userId')
+    .execute();
+  return new Map(
+    rows.filter((row) => row.at).map((row) => [str(row.userId), iso(row.at)]),
+  );
+}
+
 function contactSummaryView(
   row: Row,
   companies: Map<string, Row>,
+  signIns: Map<string, string> = new Map(),
 ): ContactSummaryView {
   const companyId = str(row.companyId);
   const company = companies.get(companyId);
@@ -81,6 +101,11 @@ function contactSummaryView(
     jobTitle: text(row.jobTitle),
     employed: Boolean(row.employed),
     primary: Boolean(row.primary),
+    portalAccess: Boolean(row.portalAccess),
+    portal: {
+      enabled: Boolean(row.portalAccess) && Boolean(row.userId),
+      lastSignInAt: row.userId ? (signIns.get(str(row.userId)) ?? null) : null,
+    },
     updatedAt: iso(row.updatedAt),
   };
 }
@@ -240,12 +265,18 @@ export function contactRoutes(
         }),
         contacts.count(where),
       ]);
-      const companies = await findByIds(
-        database.repository('companies').withPolicy(policyOf(c, 'companies')),
-        rows.map((row) => row.companyId),
-      );
+      const [companies, signIns] = await Promise.all([
+        findByIds(
+          database.repository('companies').withPolicy(policyOf(c, 'companies')),
+          rows.map((row) => row.companyId),
+        ),
+        lastSignIns(
+          database,
+          rows.filter((row) => row.portalAccess).map((row) => row.userId),
+        ),
+      ]);
       return c.json({
-        data: rows.map((row) => contactSummaryView(row, companies)),
+        data: rows.map((row) => contactSummaryView(row, companies, signIns)),
         meta: { page, pageSize, total },
       });
     },

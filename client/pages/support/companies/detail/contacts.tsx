@@ -1,16 +1,9 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type {
-  ColumnSort,
-  OnChangeFn,
-  PaginationState,
-  SortingState,
-} from '@tanstack/react-table';
 import { ContactIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
-import { DataTable } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -23,7 +16,6 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
-import { useContactColumns } from '../../contacts/use-contact-columns.js';
 import { DeleteDialog, type DeleteTarget } from '../../delete-dialog.js';
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
@@ -33,15 +25,15 @@ import type {
   ContactsOutletContext,
   ListBody,
 } from '../../types.js';
+import { ContactDirectory } from './contact-directory.js';
 
-const PAGE_SIZE = 20;
-// Latest update first until a header sorts; the tab has no update-time column, so no header shows this order.
-const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+// A company has a handful of contacts: the tab reads them in one request, up to the list's largest page, and links
+// to the full list for a company with more.
+const LIMIT = 100;
 
 /**
- * Tab `contacts` of a company's page: its contacts, latest update first, 20 a page (design §3). The page number and
- * the sort stay in this tab's state rather than the URL, whose `page` and `sort` belong to the companies list
- * underneath.
+ * Tab `contacts` of a company's page: its contacts as an address book (`ContactDirectory`), the primary contact first,
+ * those who have left folded away. The full contacts list keeps the table, for searching across companies.
  */
 export default function CompanyContactsTab(): ReactElement {
   const { t } = useTranslation();
@@ -57,24 +49,13 @@ export default function CompanyContactsTab(): ReactElement {
     action: 'delete',
   });
 
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: PAGE_SIZE,
-  });
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const onSortingChange: OnChangeFn<SortingState> = (next) => {
-    setSorting((current) =>
-      typeof next === 'function' ? next(current) : next,
-    );
-    setPagination({ pageIndex: 0, pageSize: PAGE_SIZE });
-  };
-  const sort = sorting[0] ?? DEFAULT_SORT;
   const query = new URLSearchParams({
     companyId: company.id,
-    page: String(pagination.pageIndex + 1),
-    pageSize: String(PAGE_SIZE),
-    sort: sort.id,
-    order: sort.desc ? 'desc' : 'asc',
+    page: '1',
+    pageSize: String(LIMIT),
+    // The primary contact is then among those read, however many there are.
+    sort: 'primary',
+    order: 'desc',
   });
   const request = useListData<ListBody<ContactSummary>>(`contacts?${query}`, {
     keepPreviousData: true,
@@ -82,16 +63,6 @@ export default function CompanyContactsTab(): ReactElement {
   const { reload, loading, error } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
-
-  // A page past the end after a delete moves back to the last one.
-  const lastPage = Math.max(0, Math.ceil((total ?? 0) / PAGE_SIZE) - 1);
-  if (
-    !loading &&
-    !error &&
-    total !== undefined &&
-    pagination.pageIndex > lastPage
-  )
-    setPagination({ pageIndex: lastPage, pageSize: PAGE_SIZE });
 
   // A new or deleted contact changes the tab's count, which the company's detail carries (design §3).
   const reloadAll = useCallback(() => {
@@ -129,14 +100,11 @@ export default function CompanyContactsTab(): ReactElement {
       }),
     [],
   );
-  const columns = useContactColumns({
-    withCompany: false,
-    withUpdatedAt: false,
-    onDelete: deletePermission.can ? onDelete : undefined,
-  });
 
-  const createButton = (
+  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
+  const createButton = (variant?: 'outline') => (
     <Button
+      variant={variant}
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
@@ -164,31 +132,35 @@ export default function CompanyContactsTab(): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {createPermission.can ? (
-          <EmptyContent>{createButton}</EmptyContent>
+          <EmptyContent>{createButton()}</EmptyContent>
         ) : null}
       </Empty>
     );
   } else {
     content = (
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        manualPagination
-        rowCount={total ?? 0}
-        paginationState={pagination}
-        manualSorting
-        sortingState={sorting}
-        onSortingChange={onSortingChange}
-        onPaginationChange={(next) =>
-          setPagination((current) =>
-            typeof next === 'function' ? next(current) : next,
-          )
-        }
-        pageSizeOptions={[PAGE_SIZE]}
-        showSelectedCount={false}
-        loading={loading}
-      />
+      <>
+        <ContactDirectory
+          contacts={rows}
+          onDelete={deletePermission.can ? onDelete : undefined}
+        />
+        {(total ?? 0) > rows.length ? (
+          <Button
+            variant='link'
+            className='self-start px-0'
+            nativeButton={false}
+            render={
+              <Link
+                to={{
+                  pathname: '/contacts',
+                  search: `?${new URLSearchParams({ companyId: company.id })}`,
+                }}
+              />
+            }
+          >
+            {t('contacts.directory.viewAll', { count: total })}
+          </Button>
+        ) : null}
+      </>
     );
   }
 
@@ -197,11 +169,13 @@ export default function CompanyContactsTab(): ReactElement {
       {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
       {(loading && rows !== undefined) ||
       ((total ?? 0) > 0 && createPermission.can) ? (
-        <div className='flex items-center justify-end gap-2'>
+        <div className='-mb-2 flex items-center justify-end gap-2'>
           {loading && rows !== undefined ? (
             <Spinner className='text-muted-foreground' />
           ) : null}
-          {(total ?? 0) > 0 && createPermission.can ? createButton : null}
+          {(total ?? 0) > 0 && createPermission.can
+            ? createButton('outline')
+            : null}
         </div>
       ) : null}
       {content}

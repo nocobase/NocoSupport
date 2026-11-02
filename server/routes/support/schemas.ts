@@ -198,6 +198,17 @@ export const ContactSummary = z
     jobTitle: z.string().nullable(),
     employed: z.boolean(),
     primary: z.boolean(),
+    portalAccess: z.boolean(),
+    // Who can sign in to the customer portal, for the lists; the contact itself adds its account and initial password.
+    portal: z.object({
+      enabled: z.boolean().meta({
+        description: 'The contact can sign in to the customer portal now.',
+      }),
+      lastSignInAt: z.iso.datetime().nullable().meta({
+        description:
+          'When the latest session still open began; null when none is (signed out, or access reset).',
+      }),
+    }),
     updatedAt: z.iso.datetime(),
   })
   .meta({ ref: 'SupportContactSummary' });

@@ -81,19 +81,24 @@ export interface ContactSummary {
   readonly jobTitle: string | null;
   readonly employed: boolean;
   readonly primary: boolean;
+  readonly portalAccess: boolean;
+  /** Whether the contact can sign in to the customer portal now, and when its latest open session began. */
+  readonly portal: ContactPortalSummary;
   readonly updatedAt: string;
+}
+
+export interface ContactPortalSummary {
+  readonly enabled: boolean;
+  readonly lastSignInAt: string | null;
 }
 
 export interface Contact extends ContactSummary {
   readonly gender: Gender;
   readonly ownerId: string;
   readonly owner: Named | null;
-  readonly portalAccess: boolean;
   /** The contact's customer portal account (portal design §3.7). */
-  readonly portal?: {
-    readonly enabled: boolean;
+  readonly portal: ContactPortalSummary & {
     readonly userId: string | null;
-    readonly lastSignInAt: string | null;
     /** Only in the response that turned access on: shown once, never kept. */
     readonly initialPassword?: string;
   };

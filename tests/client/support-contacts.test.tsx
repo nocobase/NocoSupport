@@ -26,6 +26,8 @@ const summary = {
   jobTitle: 'CTO',
   employed: true,
   primary: false,
+  portalAccess: false,
+  portal: { enabled: false, lastSignInAt: null },
   updatedAt: '2026-10-01T08:00:00.000Z',
 };
 const detail = {
@@ -46,8 +48,7 @@ let createAnswer: (call: ApiCall) => unknown;
 let patchAnswer: (call: ApiCall) => unknown;
 let detailAnswer: () => unknown;
 const api = vi.fn((call: ApiCall) => {
-  if (call.method === 'GET' && call.path === 'contacts')
-    return { data: [summary], meta: { page: 1, pageSize: 20, total: 1 } };
+  if (call.method === 'GET' && call.path === 'contacts') return listAnswer();
   if (call.method === 'GET' && call.path === 'contacts/p-1')
     return detailAnswer();
   if (call.method === 'PATCH' && call.path === 'contacts/p-1')
@@ -78,9 +79,52 @@ function render(route: string, grants: Grants = all) {
 
 beforeEach(() => {
   api.mockClear();
+  listAnswer = () => ({
+    data: [summary],
+    meta: { page: 1, pageSize: 20, total: 1 },
+  });
   detailAnswer = () => ({ data: detail });
   createAnswer = () => apiError(500);
   patchAnswer = () => apiError(500);
+});
+
+let listAnswer: () => unknown;
+
+describe('contacts list', () => {
+  it('shows who can sign in to the customer portal, a departed contact included', async () => {
+    listAnswer = () => ({
+      data: [
+        summary,
+        {
+          ...summary,
+          id: 'p-2',
+          name: 'Han Mei',
+          employed: false,
+          portalAccess: true,
+          portal: { enabled: true, lastSignInAt: null },
+        },
+      ],
+      meta: { page: 1, pageSize: 20, total: 2 },
+    });
+    await render('/contacts');
+
+    expect(
+      await screen.findByRole('columnheader', {
+        name: enUS.contacts.columns.portal,
+      }),
+    ).toBeInTheDocument();
+    const departed = (
+      await screen.findByRole('link', { name: 'Han Mei' })
+    ).closest('tr')!;
+    const badge = within(departed).getByText(enUS.contacts.portalBadge.on);
+    expect(badge).toHaveAccessibleName(
+      `${enUS.contacts.portalBadge.on} · ${enUS.contacts.portalBadge.neverSignedIn}`,
+    );
+    const other = screen.getByRole('link', { name: 'Li Lei' }).closest('tr')!;
+    expect(
+      within(other).getByText(enUS.contacts.portalBadge.off),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('contact drawer', () => {

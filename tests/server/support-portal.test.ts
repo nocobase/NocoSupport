@@ -187,6 +187,18 @@ test('turning access on issues an account with a password shown once; customers 
     lastSignInAt: expect.any(String),
   });
   expect(JSON.stringify(read.body)).not.toContain(password);
+  // The contacts list says who can sign in, and when they last did; a contact without access says neither.
+  const listed = (
+    await send(lead, 'GET', `/contacts?companyId=${alice.companyId}`)
+  ).body.data as Body[];
+  expect(listed.find((row) => row.id === alice.id)).toMatchObject({
+    portalAccess: true,
+    portal: { enabled: true, lastSignInAt: read.body.data.portal.lastSignInAt },
+  });
+  expect(listed.find((row) => row.id === bob.id)).toMatchObject({
+    portalAccess: false,
+    portal: { enabled: false, lastSignInAt: null },
+  });
 
   expect((await send(session, 'GET', '/portal/session')).body.data).toEqual({
     portal: true,

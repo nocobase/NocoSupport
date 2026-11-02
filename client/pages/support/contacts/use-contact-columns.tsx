@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 
-import { ContactFlagBadge } from '../badges.js';
+import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
 import { TruncatedLink, TruncatedText } from '../truncated.js';
 import type { ContactSummary } from '../types.js';
 
@@ -131,6 +131,13 @@ export function useContactColumns({
         ),
         cell: ({ row }) =>
           row.original.employed ? null : <ContactFlagBadge kind='left' />,
+      },
+      {
+        // Who can sign in to the customer portal, including a departed contact whose access is still on.
+        id: 'portal',
+        enableSorting: false,
+        header: t('contacts.columns.portal'),
+        cell: ({ row }) => <ContactPortalBadge portal={row.original.portal} />,
       },
     );
     if (withUpdatedAt)
