@@ -345,7 +345,7 @@ export const ContactSummary = z
     id: z.string(),
     name: z.string(),
     companyId: z.string(),
-    company: Named.nullable(),
+    company: Named.extend({ shortName: z.string().nullable() }).nullable(),
     phone: z.string().nullable(),
     email: z.string().nullable(),
     jobTitle: z.string().nullable(),

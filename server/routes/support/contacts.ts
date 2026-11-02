@@ -96,7 +96,13 @@ function contactSummaryView(
     id: str(row.id),
     name: str(row.name),
     companyId,
-    company: company ? { id: companyId, name: str(company.name) } : null,
+    company: company
+      ? {
+          id: companyId,
+          name: str(company.name),
+          shortName: text(company.shortName),
+        }
+      : null,
     phone: text(row.phone),
     email: text(row.email),
     jobTitle: text(row.jobTitle),

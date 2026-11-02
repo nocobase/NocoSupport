@@ -46,6 +46,7 @@ import type {
   Contact,
   ContactSummary,
   ContactsOutletContext,
+  Named,
 } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { GENDERS } from '../values.js';
@@ -82,6 +83,12 @@ const named = z.object({ id: z.string(), name: z.string() });
  * Route `new` under the contacts list and under a company's Contacts tab (design I-2): a contact of the company the
  * tab shows, or of a company chosen among the active ones. Success stays on the view it opened over.
  */
+/** A company option's owner: `/companyOptions` answers each company with it. */
+function ownerOf(company: Named | null): Named | null {
+  if (!company || !('owner' in company)) return null;
+  return (company as { readonly owner: Named | null }).owner;
+}
+
 export default function NewContactPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
@@ -215,7 +222,8 @@ function NewContactForm({
       jobTitle: '',
       gender: 'unknown' as (typeof GENDERS)[number],
       primary: false,
-      owner: null,
+      // The company's owner, as the server would choose; another can be picked.
+      owner: fixedCompany?.owner ?? null,
       portalAccess: false,
       // Generated up front so it can be read or changed before Create.
       portalPassword: generatePortalPassword(),
@@ -389,6 +397,11 @@ function NewContactForm({
     value,
     label: t(`contacts.gender.${value}`),
   }));
+  // Primary reads Yes or No from a list, as on the contact's page.
+  const yesNoItems = [
+    { value: 'true', label: t('support.yes') },
+    { value: 'false', label: t('support.no') },
+  ];
   const text = (
     name: 'name' | 'phone' | 'email' | 'jobTitle',
     label: string,
@@ -471,7 +484,12 @@ function NewContactForm({
                   name='company'
                   path='companyOptions'
                   value={field.value}
-                  onChange={field.onChange}
+                  onChange={(company) => {
+                    field.onChange(company);
+                    // The owner follows the company until someone picks one.
+                    if (!form.getFieldState('owner').isDirty)
+                      form.setValue('owner', ownerOf(company));
+                  }}
                   onBlur={field.onBlur}
                   invalid={fieldState.invalid}
                   placeholder={t('contacts.form.companyPlaceholder')}
@@ -522,6 +540,42 @@ function NewContactForm({
         />
         <Controller
           control={form.control}
+          name='primary'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${FORM_ID}-primary`}>
+                {t('contacts.form.primary')}
+              </FieldLabel>
+              <Select
+                items={yesNoItems}
+                value={String(field.value)}
+                onValueChange={(value: string | null) => {
+                  if (value) field.onChange(value === 'true');
+                }}
+              >
+                <SelectTrigger
+                  ref={field.ref}
+                  id={`${FORM_ID}-primary`}
+                  className='w-full'
+                  onBlur={field.onBlur}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {yesNoItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
           name='owner'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
@@ -539,27 +593,6 @@ function NewContactForm({
                 placeholder={t('contacts.form.ownerPlaceholder')}
               />
               <FieldError errors={[fieldState.error]} />
-            </Field>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name='primary'
-          render={({ field }) => (
-            <Field>
-              <FieldLabel htmlFor={`${FORM_ID}-primary`}>
-                {t('contacts.fields.primary')}
-              </FieldLabel>
-              <div className='flex h-9 items-center'>
-                <Switch
-                  ref={field.ref}
-                  id={`${FORM_ID}-primary`}
-                  checked={field.value}
-                  onCheckedChange={(checked: boolean) =>
-                    field.onChange(checked)
-                  }
-                />
-              </div>
             </Field>
           )}
         />

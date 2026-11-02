@@ -643,10 +643,10 @@ export function companyRoutes(
       summary: 'List companies to add a contact to',
       operationId: 'listCompanyOptions',
       description:
-        'Active companies only. Requires `support.contacts` `create`.',
+        'Active companies only, each with its owner, whom a new contact belongs to by default. Requires `support.contacts` `create`.',
       responses: {
         '200': dataResponse(
-          CompanySummary.pick({ id: true, name: true }).array(),
+          CompanySummary.pick({ id: true, name: true, owner: true }).array(),
         ),
         ...apiErrorResponses,
       },
@@ -666,10 +666,15 @@ export function companyRoutes(
           sort: (s) => [s.field('name').asc(), s.field('id').asc()],
           limit,
         });
+      const owners = await userNames(
+        database,
+        rows.map((row) => row.ownerId),
+      );
       return c.json({
         data: rows.map((row) => ({
           id: str(row.id),
           name: str(row.name),
+          owner: owners.get(str(row.ownerId)) ?? null,
         })),
       });
     },

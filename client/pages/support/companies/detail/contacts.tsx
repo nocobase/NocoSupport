@@ -86,9 +86,20 @@ export default function CompanyContactsTab(): ReactElement {
         reloadAll();
         focusTitle();
       },
-      fixedCompany: { id: company.id, name: company.name },
+      fixedCompany: {
+        id: company.id,
+        name: company.name,
+        owner: company.owner,
+      },
     }),
-    [pageContext, reloadAll, focusTitle, company.id, company.name],
+    [
+      pageContext,
+      reloadAll,
+      focusTitle,
+      company.id,
+      company.name,
+      company.owner,
+    ],
   );
 
   // The address book is read whole, so the search filters it here, as it is typed.

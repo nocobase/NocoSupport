@@ -122,7 +122,12 @@ export interface ContactSummary {
   readonly id: string;
   readonly name: string;
   readonly companyId: string;
-  readonly company: Named | null;
+  readonly company:
+    | (Named & {
+        /** What the contact list shows, the full name when there is none. */
+        readonly shortName: string | null;
+      })
+    | null;
   readonly phone: string | null;
   readonly email: string | null;
   readonly jobTitle: string | null;
@@ -201,7 +206,8 @@ export interface ListOutletContext {
 /** What the contact drawer reads from the view behind it, besides the list's functions. */
 export interface ContactsOutletContext extends ListOutletContext {
   /** Set by a company's Contacts tab: a new contact belongs to that company, shown and not chosen (design I-2). */
-  readonly fixedCompany?: Named;
+  /** With its owner, whom a new contact belongs to unless another is chosen. */
+  readonly fixedCompany?: Named & { readonly owner: Named | null };
 }
 
 /** What the company page passes to its tabs, and each tab to the overlays it opens. */

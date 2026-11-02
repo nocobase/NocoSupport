@@ -31,7 +31,7 @@ import type { ContactSummary } from '../types.js';
 // the company, the phone, the email and the menu sit above that link, so they keep their own clicks.
 
 // The columns' widths, shared by the rows and the titles over them: the contact takes what is left.
-const COMPANY_COLUMN = 'md:w-44';
+const COMPANY_COLUMN = 'md:w-64';
 const PHONE_COLUMN = 'md:w-40';
 const EMAIL_COLUMN = 'md:w-80';
 const UPDATED_COLUMN = 'md:w-24';
@@ -94,11 +94,11 @@ export function ContactListRow({
               }}
               className='relative z-10 block truncate text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
             >
-              {contact.company.name}
+              {contact.company.shortName ?? contact.company.name}
             </Link>
           ) : (
             <span className='block truncate text-muted-foreground'>
-              {contact.company.name}
+              {contact.company.shortName ?? contact.company.name}
             </span>
           )
         ) : null}

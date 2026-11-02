@@ -409,7 +409,7 @@ const enUS = {
       jobTitle: 'Job title',
       gender: 'Gender',
       employed: 'Employed',
-      primary: 'Primary contact',
+      primary: 'Primary',
       owner: 'Owner',
       portalAccess: 'Portal sign-in',
     },
@@ -449,6 +449,8 @@ const enUS = {
       success: 'Created contact "{{name}}"',
     },
     form: {
+      // The new-contact dialog spells out what the detail page's short label means.
+      primary: 'Primary contact',
       portalPasswordLength: 'Use 8 to 128 characters.',
       regeneratePassword: 'Generate another password',
       nameRequired: 'Enter a name',

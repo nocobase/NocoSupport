@@ -360,7 +360,7 @@ const zhCN: AppResource = {
       jobTitle: '职位',
       gender: '性别',
       employed: '在职',
-      primary: '主联系人',
+      primary: '主要',
       owner: '负责人',
       portalAccess: '登录工单中心',
     },
@@ -371,7 +371,7 @@ const zhCN: AppResource = {
       neverSignedIn: '还没有登录过',
     },
     gender: { unknown: '未知', male: '男', female: '女' },
-    badge: { primary: '主联系人', left: '已离职' },
+    badge: { primary: '主要', left: '已离职' },
     empty: {
       title: '还没有联系人',
       description:
@@ -399,6 +399,7 @@ const zhCN: AppResource = {
       success: '已创建联系人“{{name}}”',
     },
     form: {
+      primary: '主联系人',
       portalPasswordLength: '密码需要 8 到 128 个字符',
       regeneratePassword: '重新生成密码',
       nameRequired: '请输入姓名',

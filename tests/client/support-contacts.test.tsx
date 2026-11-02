@@ -91,7 +91,7 @@ const api = vi.fn((call: ApiCall) => {
       },
     };
   if (call.method === 'GET' && call.path === 'companyOptions')
-    return { data: [acme] };
+    return { data: [{ ...acme, owner: agent }] };
   if (call.method === 'GET' && call.path === 'supportAssignees')
     return { data: [agent] };
   return apiError(404, 'NOT_HANDLED');
@@ -153,7 +153,7 @@ beforeEach(() => {
 let listAnswer: () => unknown;
 
 describe('contacts list, as the address book', () => {
-  it('marks who can sign in to the customer portal and who has left, with their company', async () => {
+  it('marks who can sign in to the customer portal and who has left, with their company by its short name', async () => {
     listAnswer = () => ({
       data: [
         summary,
@@ -161,6 +161,7 @@ describe('contacts list, as the address book', () => {
           ...summary,
           id: 'p-2',
           name: 'Han Mei',
+          company: { ...acme, shortName: 'Acme' },
           employed: false,
           portalAccess: true,
           portal: { enabled: true, lastSignInAt: null },
@@ -182,8 +183,11 @@ describe('contacts list, as the address book', () => {
     expect(
       within(departed).getByText(enUS.contacts.badge.left),
     ).toBeInTheDocument();
-    expect(within(departed).getByText(acme.name)).toBeInTheDocument();
+    expect(within(departed).getByText('Acme')).toBeInTheDocument();
+    expect(within(departed).queryByText(acme.name)).not.toBeInTheDocument();
     const other = screen.getByRole('link', { name: 'Li Lei' }).closest('li')!;
+    // Without a short name, the full name.
+    expect(within(other).getByText(acme.name)).toBeInTheDocument();
     expect(
       within(other).queryByText(enUS.contacts.portalBadge.on),
     ).not.toBeInTheDocument();
@@ -422,10 +426,14 @@ describe('contact page', () => {
     const view = await render('/contacts/p-1?employed=true');
 
     const card = await findCard();
-    await userEvent.click(
-      within(card).getByRole('switch', {
+    // Yes or No from a list, as the other values are changed.
+    await userEvent.dblClick(
+      within(card).getByRole('button', {
         name: enUS.contacts.fields.primary,
       }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: enUS.support.yes }),
     );
 
     await waitFor(() =>
@@ -442,10 +450,10 @@ describe('contact page', () => {
       expect.objectContaining({ json: { version: 3, primary: true } }),
     );
     expect(
-      within(card).getByRole('switch', {
+      await within(card).findByRole('button', {
         name: enUS.contacts.fields.primary,
       }),
-    ).toBeChecked();
+    ).toHaveTextContent(enUS.support.yes);
   });
 
   it('keeps a refused switch where it was and explains why under it', async () => {
@@ -616,6 +624,25 @@ describe('new contact dialog', () => {
     return dialog;
   }
 
+  it('takes the chosen company’s owner as the owner, the last field before portal sign-in', async () => {
+    await render('/contacts/new');
+    const dialog = await fill();
+    const owner = within(dialog).getByLabelText(enUS.contacts.fields.owner);
+    await waitFor(() => expect(owner).toHaveValue(agent.name));
+    const labels = within(dialog)
+      .getAllByText(
+        (_, element) =>
+          element?.getAttribute('data-slot') === 'field-label' ||
+          element?.tagName === 'LABEL',
+      )
+      .map((label) => label.textContent ?? '');
+    const at = (text: string) =>
+      labels.findIndex((label) => label.startsWith(text));
+    expect(at(enUS.contacts.fields.owner)).toBe(
+      at(enUS.contacts.fields.portalAccess) - 1,
+    );
+  });
+
   it('checks the email format before sending', async () => {
     createAnswer = vi.fn(() => apiError(500));
     await render('/contacts/new');
@@ -711,6 +738,8 @@ describe('new contact dialog', () => {
           jobTitle: null,
           gender: 'unknown',
           primary: false,
+          // The company's owner, filled in when the company was picked.
+          ownerId: agent.id,
           portalAccess: false,
         },
       }),
@@ -776,9 +805,12 @@ describe('new contact dialog', () => {
     await userEvent.clear(password);
     await userEvent.type(password, 'Chosen-pass-42');
     await userEvent.click(
-      within(dialog).getByRole('switch', {
-        name: enUS.contacts.fields.primary,
+      within(dialog).getByRole('combobox', {
+        name: enUS.contacts.form.primary,
       }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: enUS.support.yes }),
     );
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),

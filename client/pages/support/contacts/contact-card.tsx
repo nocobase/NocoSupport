@@ -10,7 +10,7 @@ import {
   PropertyText,
 } from '#components/property-fields';
 
-import { InlineSwitch, RowError, RowLabel } from '../inline-fields.js';
+import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
 import { useInlineSave } from '../use-inline-save.js';
@@ -134,6 +134,11 @@ export function ContactCard({
   });
   const editable = contact.can.edit && !denied;
   const ownerOptions = useAssigneeOptions(editable, contact.owner);
+  // Employed and primary read as Yes or No and change from the same list as the other values, not as switches.
+  const yesNo = [
+    { value: 'true', label: t('support.yes') },
+    { value: 'false', label: t('support.no') },
+  ];
 
   return (
     <div className='flex flex-col gap-8'>
@@ -265,12 +270,15 @@ export function ContactCard({
             </RowLabel>
           }
         >
-          <InlineSwitch
+          <PropertySelect
             id={`${ID}-employed`}
-            label={t('contacts.fields.employed')}
-            checked={contact.employed}
-            editable={editable}
-            onSave={(checked) => save('employed', checked)}
+            aria-label={t('contacts.fields.employed')}
+            options={yesNo}
+            value={String(contact.employed)}
+            disabled={!editable}
+            onChange={(value) => {
+              if (value) void save('employed', value === 'true');
+            }}
           />
         </PropertyRow>
         <PropertyRow
@@ -281,14 +289,16 @@ export function ContactCard({
             </RowLabel>
           }
         >
-          <InlineSwitch
+          <PropertySelect
             id={`${ID}-primary`}
-            label={t('contacts.fields.primary')}
-            checked={contact.primary}
-            editable={editable}
-            onSave={(checked) => {
-              pendingPrimaryRef.current = checked;
-              return save('primary', checked);
+            aria-label={t('contacts.fields.primary')}
+            options={yesNo}
+            value={String(contact.primary)}
+            disabled={!editable}
+            onChange={(value) => {
+              if (!value) return;
+              pendingPrimaryRef.current = value === 'true';
+              void save('primary', value === 'true');
             }}
           />
         </PropertyRow>
