@@ -4,6 +4,7 @@ import { type ReactElement, useMemo } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
+import { BackButton } from '#components/back-button';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -117,6 +118,8 @@ export default function WorkflowExecutionPage(): ReactElement {
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
+        // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+        back={<BackButton />}
         title={
           lifecycle === 'approvals' && execution.record.number !== null
             ? approvalFormat.number(execution.record.number)

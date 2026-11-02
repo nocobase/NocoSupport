@@ -46,8 +46,9 @@ export default function PortalAccountPage(): ReactElement {
   const { me, meError, reloadMe } = usePortal();
   return (
     <PageContainer className={cn(PORTAL_PAGE, 'max-w-2xl')}>
-      <BackButton />
       <PageHeader
+        // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+        back={<BackButton />}
         title={t('portal.accountPage.title')}
         description={t('portal.accountPage.description')}
       />

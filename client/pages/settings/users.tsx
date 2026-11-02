@@ -394,10 +394,14 @@ export default function UsersPage(): ReactElement {
   return (
     <>
       <PageContainer>
-        {returnTo && (
-          <BackButton to={returnTo}>{t('settings.backToSource')}</BackButton>
-        )}
         <PageHeader
+          back={
+            returnTo ? (
+              <BackButton to={returnTo}>
+                {t('settings.backToSource')}
+              </BackButton>
+            ) : undefined
+          }
           title={t('settings.users')}
           description={t('settings.usersDescription')}
           actions={rows.length || filtered ? create : undefined}

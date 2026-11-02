@@ -2,6 +2,11 @@ import type { ReactElement, ReactNode } from 'react';
 
 export interface PageHeaderProps {
   readonly title: ReactNode;
+  /**
+   * The page's `BackButton`, placed to the left of the title (application change, `.agents/rules/shell.md`, "Back
+   * button"); the description lines up under the title.
+   */
+  readonly back?: ReactNode;
   readonly description?: ReactNode;
   /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
   readonly actions?: ReactNode;
@@ -10,21 +15,33 @@ export interface PageHeaderProps {
 /** The heading of a page: its only `h1`, an optional description, and the actions that apply to the whole page. */
 export function PageHeader({
   actions,
+  back,
   description,
   title,
 }: PageHeaderProps): ReactElement {
+  const heading = (
+    <div className='min-w-0'>
+      <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
+        {title}
+      </h1>
+      {description ? (
+        <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
+          {description}
+        </p>
+      ) : null}
+    </div>
+  );
   return (
     <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
-      <div className='min-w-0'>
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-          {title}
-        </h1>
-        {description ? (
-          <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
-            {description}
-          </p>
-        ) : null}
-      </div>
+      {back ? (
+        // The button is as tall as the title's first line, so the two share a centre line.
+        <div className='flex min-w-0 items-start gap-2'>
+          <div className='-ml-2 flex h-8 shrink-0 items-center'>{back}</div>
+          {heading}
+        </div>
+      ) : (
+        heading
+      )}
       {actions ? (
         <div className='flex shrink-0 items-center gap-2'>{actions}</div>
       ) : null}

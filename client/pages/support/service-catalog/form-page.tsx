@@ -148,10 +148,11 @@ function ServiceFormContent({
   return (
     <RouteChildPage>
       <PageContainer>
-        <BackButton to={back} />
         {/* A page mainly for a form limits its width (L4, design §3). */}
         <div className='flex max-w-3xl flex-col gap-6'>
           <PageHeader
+            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+            back={<BackButton to={back} />}
             title={serviceId ? t('services.editTitle') : t('services.newTitle')}
             description={
               readOnly && !update.isPending ? t('services.readOnly') : undefined

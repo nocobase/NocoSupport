@@ -424,9 +424,9 @@ function CompanyPageContent({
   return (
     <RouteChildPage>
       <PageContainer>
-        {/* Back to the list with its search and filters as they were (guideline L6). */}
-        <BackButton />
         <PageHeader
+          // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+          back={<BackButton />}
           title={
             <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
               {shown?.name ?? t('companies.detail.title')}

@@ -54,3 +54,12 @@ The customer portal (客户工单中心) has its own shell, so customers never s
 - The sign-in pages follow the portal's needs: `client/pages/auth/login.tsx` always shows 忘记密码, and `client/pages/auth/forgot-password.tsx` says whom to ask while self-service reset is off (no mail yet). Self-registration is off in configuration; `/register` stays as a route and redirects to `/login` (the template page already does).
 
 When reconciling a template upgrade, keep the identity boundary, the two guards and the route split, or the staff shell will show to customers.
+
+## Back button
+
+This application departs from the template's guideline L6 at the user's request: the back button of a page below another one (a record's page, a covering child page, a long form) sits **to the left of the title**, not above it, and returns to the page the person **actually came from**, not to the record's list.
+
+- Give `BackButton` to `PageHeader` as `back`; never render it on its own above the heading. It is an icon button with a tooltip and an accessible name ("返回" by default, or its children).
+- `client/routing/history-trail.ts` and its recorder `HistoryTrail` (`history-trail-tracker.tsx`, mounted once in `client/routing/app-router.tsx`) records where each history position leads, in session storage. `BackButton` goes back to the nearest earlier entry outside the current page, its tabs and its overlays, so switching tabs or opening a dialog on the page does not add stops.
+- With no such entry known — the page opened directly, from a link or a new tab — it navigates to its `to` (the parent route with its remembered query by default) and replaces the history entry, as the template's button did.
+- Keep the trail, the `back` slot and this placement when merging a newer template; the template's `BackButton` and `PageHeader` will not have them.

@@ -28,7 +28,7 @@ const EnclosingLayerContext =
  *
  * Unlike the other two it is deliberately **not** modal. It does not portal out of the content area or trap focus,
  * because the user is still on a page of the application and must be able to reach the sidebar. What closes it is
- * the header's breadcrumb or the `BackButton` above its heading, or the browser's back button — not an X or Escape.
+ * the header's breadcrumb or the `BackButton` beside its title, or the browser's back button — not an X or Escape.
  *
  * It is two elements, the way the layout's content area is: the outer one positions and never scrolls, the inner one
  * scrolls. A deeper layer rendered beside this component anchors to the content area, as this one does, which is

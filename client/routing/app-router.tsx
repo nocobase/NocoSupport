@@ -16,6 +16,7 @@ import {
   PortalOnly,
   StaffOnly,
 } from './portal-identity.js';
+import { HistoryTrail } from './history-trail-tracker.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
@@ -48,60 +49,64 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
   );
 
   return (
-    <Routes>
-      <Route
-        element={
-          <RequiredAuthentication>
-            <SessionPreparation>
-              <PortalIdentityProvider>
-                <Outlet />
-              </PortalIdentityProvider>
-            </SessionPreparation>
-          </RequiredAuthentication>
-        }
-      >
-        <Route element={<StaffOnly />}>
-          {/* Application change (`.agents/rules/shell.md`): the 收件箱 entry's count, given to the layout's sidebar. */}
-          <Route element={<InboxNavigationBadges />}>
-            <Route element={<AppLayout routes={routeGroups.required} />}>
-              {renderRouteTree(routeGroups.required)}
+    <>
+      {/* Application change (`.agents/rules/shell.md`, "Back button"): where each history entry leads. */}
+      <HistoryTrail />
+      <Routes>
+        <Route
+          element={
+            <RequiredAuthentication>
+              <SessionPreparation>
+                <PortalIdentityProvider>
+                  <Outlet />
+                </PortalIdentityProvider>
+              </SessionPreparation>
+            </RequiredAuthentication>
+          }
+        >
+          <Route element={<StaffOnly />}>
+            {/* Application change (`.agents/rules/shell.md`): the 收件箱 entry's count, given to the layout's sidebar. */}
+            <Route element={<InboxNavigationBadges />}>
+              <Route element={<AppLayout routes={routeGroups.required} />}>
+                {renderRouteTree(routeGroups.required)}
+              </Route>
+            </Route>
+          </Route>
+          <Route element={<PortalOnly />}>
+            <Route element={<PortalLayout routes={routeGroups.portal} />}>
+              {renderRouteTree(routeGroups.portal)}
             </Route>
           </Route>
         </Route>
-        <Route element={<PortalOnly />}>
-          <Route element={<PortalLayout routes={routeGroups.portal} />}>
-            {renderRouteTree(routeGroups.portal)}
+
+        <Route
+          element={
+            <GuestAuthentication>
+              <Outlet />
+            </GuestAuthentication>
+          }
+        >
+          <Route element={<StandalonePageLayout />}>
+            {renderRouteTree(routeGroups.guest)}
           </Route>
         </Route>
-      </Route>
 
-      <Route
-        element={
-          <GuestAuthentication>
-            <Outlet />
-          </GuestAuthentication>
-        }
-      >
-        <Route element={<StandalonePageLayout />}>
-          {renderRouteTree(routeGroups.guest)}
+        {/* A signed-in customer opening an optional page (`/device`) is sent to the portal as well. */}
+        <Route
+          element={
+            <PortalIdentityProvider>
+              <StaffOnly />
+            </PortalIdentityProvider>
+          }
+        >
+          <Route element={<StandalonePageLayout />}>
+            {renderRouteTree(routeGroups.optional)}
+          </Route>
         </Route>
-      </Route>
 
-      {/* A signed-in customer opening an optional page (`/device`) is sent to the portal as well. */}
-      <Route
-        element={
-          <PortalIdentityProvider>
-            <StaffOnly />
-          </PortalIdentityProvider>
-        }
-      >
-        <Route element={<StandalonePageLayout />}>
-          {renderRouteTree(routeGroups.optional)}
-        </Route>
-      </Route>
-
-      <Route path='*' element={<Navigate to='/' replace />} />
-    </Routes>
+        <Route path='*' element={<Navigate to='/' replace />} />
+      </Routes>
+    </>
   );
 }
 

@@ -1,0 +1,135 @@
+import {
+  TestI18nProvider,
+  createTestI18nRuntime,
+} from '@nocobase/i18n/testing';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  createBrowserRouter,
+  Link,
+  Outlet,
+  RouterProvider,
+} from 'react-router';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { BackButton } from '#components/back-button';
+import { PageHeader } from '#components/page-header';
+
+import enUS from '../../client/locales/en-US.js';
+import { HistoryTrail } from '../../client/routing/history-trail-tracker.js';
+
+const runtime = await createTestI18nRuntime({
+  application: { namespace: '@nocobase/app-template-default', resources: enUS },
+});
+
+function I18n({ children }: { readonly children: ReactNode }): ReactElement {
+  return <TestI18nProvider runtime={runtime}>{children}</TestI18nProvider>;
+}
+
+function Record(): ReactElement {
+  return (
+    <>
+      <PageHeader back={<BackButton />} title='Record 7' />
+      <nav>
+        <Link to='notes'>Notes tab</Link>
+        <Link to='files'>Files tab</Link>
+      </nav>
+      <Outlet />
+    </>
+  );
+}
+
+// A real browser history (jsdom's), so the trail sees React Router's positions as the application does.
+function renderApp(): ReturnType<typeof createBrowserRouter> {
+  const router = createBrowserRouter([
+    {
+      element: (
+        <>
+          <HistoryTrail />
+          <Outlet />
+        </>
+      ),
+      children: [
+        {
+          path: '/inbox',
+          element: (
+            <>
+              <h1>Inbox</h1>
+              <Link to='/tickets/7'>Open record</Link>
+            </>
+          ),
+        },
+        {
+          path: '/tickets',
+          element: (
+            <>
+              <h1>Tickets</h1>
+              <Outlet />
+            </>
+          ),
+          children: [
+            {
+              path: ':ticketId',
+              element: <Record />,
+              children: [
+                { path: 'notes', element: <p>Notes</p> },
+                { path: 'files', element: <p>Files</p> },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  render(<RouterProvider router={router} />, { wrapper: I18n });
+  return router;
+}
+
+afterEach(() => {
+  sessionStorage.clear();
+});
+
+describe('BackButton beside the title', () => {
+  it('sits to the left of the title, in the page header', () => {
+    window.history.replaceState(null, '', '/tickets/7');
+    renderApp();
+    const header = screen.getByRole('banner');
+    const back = screen.getByRole('link', { name: enUS.navigation.back });
+    const title = screen.getByRole('heading', { level: 1, name: 'Record 7' });
+    expect(header).toContainElement(back);
+    expect(
+      back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('returns to the page the person came from, past the tabs switched on the way', async () => {
+    window.history.replaceState(null, '', '/inbox');
+    const router = renderApp();
+    await userEvent.click(screen.getByRole('link', { name: 'Open record' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Notes tab' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Files tab' }));
+    expect(router.state.location.pathname).toBe('/tickets/7/files');
+
+    await userEvent.click(
+      screen.getByRole('link', { name: enUS.navigation.back }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    // Back to the inbox it was opened from, not the tickets list and not the previous tab.
+    expect(router.state.location.pathname).toBe('/inbox');
+    expect(router.state.historyAction).toBe('POP');
+  });
+
+  it('falls back to the parent list when the page was opened directly', async () => {
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/tickets/7');
+    const router = renderApp();
+    await userEvent.click(
+      screen.getByRole('link', { name: enUS.navigation.back }),
+    );
+    expect(router.state.location.pathname).toBe('/tickets');
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+});

@@ -660,8 +660,9 @@ function ApprovalPageContent({
     <>
       <RouteChildPage>
         <PageContainer>
-          <BackButton />
           <PageHeader
+            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+            back={<BackButton />}
             title={
               <span
                 ref={setTitleElement}

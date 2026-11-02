@@ -7,6 +7,7 @@ import { type ReactElement, useEffect, useRef } from 'react';
 import { Link, useLocation, useParams, useResolvedPath } from 'react-router';
 
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
+import { BackButton } from '#components/back-button';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { Empty, EmptyDescription } from '#components/ui/empty';
@@ -144,6 +145,8 @@ export default function WorkflowDefinitionPage(): ReactElement {
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
+        // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+        back={<BackButton />}
         title={title(workflow)}
         description={
           workflow.name === 'tickets'
