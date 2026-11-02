@@ -6,23 +6,25 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
-  ArrowDownWideNarrowIcon,
   Building2Icon,
   ExternalLinkIcon,
   MoreHorizontalIcon,
   PlusIcon,
-  SearchIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
-import { ListToolbar } from '#components/list-toolbar';
-import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import { Button, buttonVariants } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,19 +41,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -64,7 +53,6 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
-import { RemotePicker } from '../remote-picker.js';
 import type {
   CompanyListItem,
   ListBody,
@@ -80,9 +68,10 @@ import {
 } from './list-card.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-// The orders the sort select offers, each the server's `sort` value, always most first. The server still takes the
-// earlier column sorts (`type`, `industry`, `status`); a URL naming one falls back to the default here.
-const SORTS = ['attention', 'openTickets', 'updatedAt'] as const;
+// The orders the column titles offer, each the server's `sort` value, most first and then, clicked again, least first:
+// the open tickets column by attention, the owner column by name (pinyin), the last ticket update column by that time. The server still takes `openTickets`, `updatedAt` and the
+// earlier column sorts; a URL naming one falls back to the default here.
+const SORTS = ['attention', 'owner', 'lastTicketActivity'] as const;
 const DEFAULT_SORT: ColumnSort = { id: 'attention', desc: true };
 const TABLE_OPTIONS = {
   defaultPageSize: 20,
@@ -90,8 +79,6 @@ const TABLE_OPTIONS = {
   sortColumns: SORTS,
   defaultSorting: [DEFAULT_SORT],
 };
-const SELECT_CONTENT =
-  'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
 /**
  * Route `/companies`: the customer companies, one card-like row each led by its open tickets, paginated and ordered by the
@@ -118,9 +105,14 @@ export default function CompaniesPage(): ReactElement {
   const canDelete = deletePermission.can;
   // The owner filter lists people through /supportAssignees, which needs create or edit.
   const canPickOwner = createPermission.can || editPermission.can;
+  // The people a company may belong to, for the owner filter.
+  const assignees = useListData<{ data: Named[] }>('supportAssignees', {
+    active: canPickOwner,
+  });
 
-  const { searchParams, search, text, inputProps, updateParams, clear } =
-    useUrlSearch({ resetParams: ['page'] });
+  const { searchParams, updateParams, clear } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const typeParam = searchParams.get('type');
   const type = isOneOf(COMPANY_TYPES, typeParam) ? typeParam : undefined;
   const statusParam = searchParams.get('status');
@@ -145,12 +137,6 @@ export default function CompaniesPage(): ReactElement {
   // The owner picked in this visit, for its name; after a reload the rows name it.
   const [pickedOwner, setPickedOwner] = useState<Named | null>(null);
 
-  const hasFilters = text.trim() !== '' || Boolean(type || status || ownerId);
-  // The filter toggle: in the header before the create button; the panel, with the search first, under it.
-  const toolbar = useListToolbar({
-    searchRef,
-    activeCount: [search, type, status, ownerId].filter(Boolean).length,
-  });
   function clearFilters(): void {
     clear((params) => {
       params.delete('type');
@@ -163,7 +149,6 @@ export default function CompaniesPage(): ReactElement {
 
   const { active } = useListLocation();
   const remote = new URLSearchParams({
-    ...(search ? { q: search } : {}),
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
     ...(ownerId ? { ownerId } : {}),
@@ -244,11 +229,6 @@ export default function CompaniesPage(): ReactElement {
       label: t(`companies.status.${value}`),
     })),
   ];
-
-  const sortItems = SORTS.map((value) => ({
-    value,
-    label: t(`companies.sort.${value}`),
-  }));
 
   // No table on screen: the instance only drives the pagination below the rows, reading and writing the URL's page
   // as every list does.
@@ -371,6 +351,14 @@ export default function CompaniesPage(): ReactElement {
         <div className='flex flex-col gap-4'>
           <div className='flex flex-col gap-2'>
             <CompanyRowsHeader
+              sort={sort.id}
+              desc={sort.desc}
+              // The same column again turns the order round; another starts from the most.
+              onSort={(id) =>
+                tableState.onSortingChange([
+                  { id, desc: sort.id === id ? !sort.desc : true },
+                ])
+              }
               withActions={rows.some((company) => actionsOf(company))}
               withTickets={rows.some((company) => company.ticketStats)}
             />
@@ -402,135 +390,83 @@ export default function CompaniesPage(): ReactElement {
       );
   }
 
+  // The filters, a menu beside the page's name in the header (no text search: the dropdowns alone).
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'type',
+      label: t('companies.fields.type'),
+      options: typeItems.filter((item) => item.value !== 'all'),
+      value: type ?? null,
+      onChange: (value) => changeParam('type', value),
+    },
+    {
+      key: 'status',
+      label: t('companies.fields.status'),
+      options: statusItems.filter((item) => item.value !== 'all'),
+      value: status ?? null,
+      onChange: (value) => changeParam('status', value),
+    },
+    ...(canPickOwner
+      ? [
+          {
+            key: 'ownerId',
+            label: t('companies.fields.owner'),
+            options: (assignees.data?.data ?? []).map((person) => ({
+              value: person.id,
+              label: person.name,
+            })),
+            value: ownerId ?? null,
+            valueLabel: selectedOwner?.name || undefined,
+            onChange: (value: string | null) => {
+              setPickedOwner(null);
+              changeParam('ownerId', value);
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <PageContainer>
       <PageHeader
         title={t('companies.title')}
-        actions={
+        // Beside the page's name in the header: create, then the filter toggle.
+        titleActions={
           <>
-            {loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            {/* The order, at the top right with the page's other controls. */}
-            <Select
-              items={sortItems}
-              value={sort.id}
-              onValueChange={(value: string | null) => {
-                if (value)
-                  tableState.onSortingChange([{ id: value, desc: true }]);
-              }}
-            >
-              <SelectTrigger
-                className='w-auto bg-card'
-                aria-label={t('companies.sort.label')}
-              >
-                <ArrowDownWideNarrowIcon className='text-muted-foreground' />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className={SELECT_CONTENT}>
-                <SelectGroup>
-                  {sortItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {toolbar.toggle}
             {
               // Decided from loaded data: none while loading, none while the empty state carries it (L7).
               canCreate &&
               rows !== undefined &&
               !error &&
-              ((total ?? 0) > 0 || rowsFiltered)
-                ? createButton
-                : null
+              ((total ?? 0) > 0 || rowsFiltered) ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Link
+                        to={{ pathname: 'new', search: location.search }}
+                        aria-label={t('companies.create.action')}
+                        className={cn(
+                          buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+                          'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+                        )}
+                      />
+                    }
+                  >
+                    <PlusIcon className='size-3.5' />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('companies.create.action')}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null
             }
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
           </>
         }
-      />
-      <ListToolbar
-        state={toolbar}
-        search={
-          <InputGroup className='w-full sm:max-w-xs'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              {...inputProps}
-              placeholder={t('companies.search.placeholder')}
-              aria-label={t('companies.search.label')}
-            />
-          </InputGroup>
-        }
-        filters={
+        actions={
           <>
-            <Select
-              items={typeItems}
-              value={type ?? 'all'}
-              onValueChange={(value: string | null) =>
-                changeParam('type', value)
-              }
-            >
-              <SelectTrigger
-                className='w-full sm:w-40'
-                aria-label={t('companies.filters.type')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className={SELECT_CONTENT}>
-                <SelectGroup>
-                  {typeItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Select
-              items={statusItems}
-              value={status ?? 'all'}
-              onValueChange={(value: string | null) =>
-                changeParam('status', value)
-              }
-            >
-              <SelectTrigger
-                className='w-full sm:w-40'
-                aria-label={t('companies.filters.status')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className={SELECT_CONTENT}>
-                <SelectGroup>
-                  {statusItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {canPickOwner ? (
-              <div className='w-full sm:w-48'>
-                <RemotePicker
-                  path='supportAssignees'
-                  value={selectedOwner}
-                  onChange={(owner) => {
-                    setPickedOwner(owner);
-                    changeParam('ownerId', owner?.id ?? null);
-                  }}
-                  placeholder={t('companies.filters.allOwners')}
-                  aria-label={t('companies.filters.owner')}
-                />
-              </div>
-            ) : null}
-            {hasFilters ? (
-              <Button variant='ghost' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
+            {loading && rows !== undefined ? (
+              <Spinner className='text-muted-foreground' />
             ) : null}
           </>
         }

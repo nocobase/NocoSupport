@@ -234,6 +234,52 @@ test('each company carries its open-ticket counts and its service, and orders by
     quiet.id,
   ]);
 
+  // Ascending turns the whole order round, across pages too.
+  const reversed = await send(
+    lead,
+    'GET',
+    '/companies?q=排序测试&sort=attention&order=asc',
+  );
+  expect(ids(reversed.body)).toEqual([...ids(attention.body)].reverse());
+  const secondPage = await send(
+    lead,
+    'GET',
+    '/companies?q=排序测试&sort=attention&order=asc&pageSize=2&page=2',
+  );
+  expect(ids(secondPage.body)).toEqual(
+    [...ids(attention.body)].reverse().slice(2, 4),
+  );
+
+  // By the owner's name in pinyin order, either way round.
+  const collator = new Intl.Collator('zh-CN');
+  for (const order of ['asc', 'desc'] as const) {
+    const byOwner = await send(
+      lead,
+      'GET',
+      `/companies?q=排序测试&sort=owner&order=${order}`,
+    );
+    expect(byOwner.status).toBe(200);
+    const owners = (byOwner.body.data as Body[]).map((row) =>
+      String((row.owner as Body | null)?.name ?? ''),
+    );
+    expect(owners).toHaveLength(5);
+    expect(owners).toEqual(
+      [...owners].sort(
+        (a, b) => (order === 'asc' ? 1 : -1) * collator.compare(a, b),
+      ),
+    );
+  }
+
+  // By the last ticket change: companies with tickets first, the one without last.
+  const byActivity = await send(
+    lead,
+    'GET',
+    '/companies?q=排序测试&sort=lastTicketActivity',
+  );
+  expect(byActivity.status).toBe(200);
+  expect(ids(byActivity.body).at(-1)).toBe(quiet.id);
+  expect(ids(byActivity.body)).toHaveLength(5);
+
   const services = Object.fromEntries(
     attention.body.data.map((row: Body) => [row.id, row.service]),
   );

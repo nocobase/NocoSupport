@@ -81,7 +81,7 @@ describe('companies list', () => {
   });
 
   it('asks for the page the URL names, needing attention first, and shows a row per company', async () => {
-    await render('/companies?q=acme&status=active&page=2');
+    await render('/companies?type=direct&status=active&page=2');
 
     expect(
       await screen.findByRole('link', { name: company.name }),
@@ -90,7 +90,7 @@ describe('companies list', () => {
       expect.objectContaining({
         path: 'companies',
         query: {
-          q: 'acme',
+          type: 'direct',
           status: 'active',
           page: '2',
           pageSize: '20',
@@ -99,25 +99,35 @@ describe('companies list', () => {
         },
       }),
     );
-    // Rows loaded: the header carries the primary action, with the filter toggle right before it.
-    const create = screen.getByRole('button', {
+    // Rows loaded: beside the title, the create icon button, then the filter toggle.
+    const create = screen.getByRole('link', {
       name: enUS.companies.create.action,
     });
-    // The search and the status filter both count; the search box is in the closed panel.
+    // The type and status filters both count.
     const toggle = screen.getByRole('button', {
       name: enUS.listToolbar.filtersApplied.replace('{{count}}', '2'),
     });
-    expect(toggle.compareDocumentPosition(create)).toBe(
+    expect(create.compareDocumentPosition(toggle)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(toggle.closest('header')).toContainElement(create);
+    // The applied filters follow the toggle as chips, each removable.
     expect(
-      screen.queryByRole('textbox', { name: enUS.companies.search.label }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.companies.fields.type,
+        ),
+      }),
+    ).toBeInTheDocument();
+    // The toggle opens a menu of what the list filters by; no text search.
     await userEvent.click(toggle);
     expect(
-      screen.getByRole('textbox', { name: enUS.companies.search.label }),
-    ).toHaveValue('acme');
+      await screen.findByRole('menuitem', {
+        name: enUS.companies.fields.type,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText('Software')).toBeInTheDocument();
   });
 
@@ -209,29 +219,35 @@ describe('companies list', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('changes the order through the sort select, in the URL', async () => {
+  it('changes the order through a column title, in the URL', async () => {
     await render('/companies?page=2');
 
+    // Needing attention is the order at first, on the open tickets title.
+    expect(
+      await screen.findByRole('button', {
+        name: enUS.companies.card.columns.tickets,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(
-      await screen.findByRole('combobox', { name: enUS.companies.sort.label }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', {
-        name: enUS.companies.sort.updatedAt,
+      screen.getByRole('button', {
+        name: enUS.companies.card.columns.activity,
       }),
     );
 
     // A new order starts again from the first page.
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/companies?sort=updatedAt&order=desc',
+        '/companies?sort=lastTicketActivity&order=desc',
       ),
     );
     await waitFor(() =>
       expect(api).toHaveBeenLastCalledWith(
         expect.objectContaining({
           path: 'companies',
-          query: expect.objectContaining({ sort: 'updatedAt', page: '1' }),
+          query: expect.objectContaining({
+            sort: 'lastTicketActivity',
+            page: '1',
+          }),
         }),
       ),
     );
@@ -264,8 +280,8 @@ describe('companies list', () => {
   });
 
   it('tells no results apart from an empty list, and clears the filters', async () => {
-    listAnswer = (call) => (call.query?.q ? page([]) : page([company]));
-    await render('/companies?q=nothing');
+    listAnswer = (call) => (call.query?.status ? page([]) : page([company]));
+    await render('/companies?status=inactive');
 
     expect(
       await screen.findByText(enUS.companies.empty.noResults),

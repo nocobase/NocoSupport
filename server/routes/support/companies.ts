@@ -17,7 +17,9 @@ import type { z } from 'zod';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import {
   openTicketRanks,
+  companiesByOwner,
   rankedCompanies,
+  ticketActivityRanks,
   serviceSummariesOf,
   ticketStatsOf,
 } from './company-overview.js';
@@ -238,31 +240,53 @@ export function companyRoutes(
         .withPolicy(policyOf(c, 'companies'));
       const offset = (page - 1) * pageSize;
       const ticketView = await ticketPolicy(authz, 'view');
-      const ranked = sort === 'attention' || sort === 'openTickets';
+      const ranked =
+        sort === 'attention' ||
+        sort === 'openTickets' ||
+        sort === 'lastTicketActivity';
       const [rows, total] = await Promise.all([
-        ranked && ticketView
-          ? openTicketRanks(database, ticketView, now).then((ranks) =>
-              rankedCompanies(
-                companies,
-                where.filter,
-                ranks,
-                sort,
-                offset,
-                pageSize,
-              ),
-            )
-          : companies.findMany({
-              ...where,
-              // Without ticket `view` there is nothing to count by: the latest updated first.
-              sort: ranked
-                ? (s) => [s.field('updatedAt').desc(), s.field('id').asc()]
-                : (s) => [
-                    s.field(sort)[order]().nullsLast(),
-                    s.field('id').asc(),
-                  ],
-              limit: pageSize,
+        sort === 'owner'
+          ? companiesByOwner(
+              companies,
+              where.filter,
+              async (ids) =>
+                new Map(
+                  [...(await userNames(database, ids))].map(([id, user]) => [
+                    id,
+                    user.name,
+                  ]),
+                ),
+              order,
               offset,
-            }),
+              pageSize,
+            )
+          : ranked && ticketView
+            ? (sort === 'lastTicketActivity'
+                ? ticketActivityRanks(database, ticketView)
+                : openTicketRanks(database, ticketView, now)
+              ).then((ranks) =>
+                rankedCompanies(
+                  companies,
+                  where.filter,
+                  ranks,
+                  sort,
+                  order,
+                  offset,
+                  pageSize,
+                ),
+              )
+            : companies.findMany({
+                ...where,
+                // Without ticket `view` there is nothing to count by: the latest updated first.
+                sort: ranked
+                  ? (s) => [s.field('updatedAt').desc(), s.field('id').asc()]
+                  : (s) => [
+                      s.field(sort)[order]().nullsLast(),
+                      s.field('id').asc(),
+                    ],
+                limit: pageSize,
+                offset,
+              }),
         companies.count(where),
       ]);
       const ids = rows.map((row) => str(row.id));

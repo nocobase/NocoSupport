@@ -19,6 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
+import { cn } from 'cn';
 
 /** What the panel's first control can be: a select's trigger, a picker's input, a plain button or link. */
 const FOCUSABLE =
@@ -44,6 +45,11 @@ export interface UseListToolbarOptions {
    * filters) lands on the toggle rather than losing it.
    */
   readonly searchRef?: RefObject<HTMLElement | null>;
+  /**
+   * `compact`: a small borderless toggle, for beside a page's name in the layout header next to other small icon
+   * buttons; `default`: the outlined icon button.
+   */
+  readonly appearance?: 'default' | 'compact';
 }
 
 /** The filter toggle and the panel it opens, shared by `ListToolbar` and the place the page puts the toggle. */
@@ -69,6 +75,7 @@ export function useListToolbar({
   onOpenChange,
   toggleRef,
   searchRef,
+  appearance = 'default',
 }: UseListToolbarOptions): ListToolbarState {
   const { t } = useTranslation();
   const panelId = useId();
@@ -134,9 +141,12 @@ export function useListToolbar({
           render={
             <Button
               ref={buttonRef}
-              variant='outline'
-              size='icon'
-              className='relative'
+              variant={appearance === 'compact' ? 'ghost' : 'outline'}
+              size={appearance === 'compact' ? 'icon-xs' : 'icon'}
+              className={cn(
+                'relative',
+                appearance === 'compact' && 'text-muted-foreground',
+              )}
               aria-label={label}
               aria-expanded={open}
               aria-controls={panelId}
@@ -144,7 +154,9 @@ export function useListToolbar({
             />
           }
         >
-          <FunnelIcon />
+          <FunnelIcon
+            className={appearance === 'compact' ? 'size-3.5' : undefined}
+          />
           {activeCount > 0 ? (
             <span
               aria-hidden

@@ -1,11 +1,13 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
   ChevronsUpIcon,
   HistoryIcon,
   ShieldCheckIcon,
   TimerIcon,
   TimerOffIcon,
-  UserRoundIcon,
 } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, type To } from 'react-router';
@@ -15,6 +17,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
 import { CompanyStatusBadge } from '../badges.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import type { CompanyListItem, CompanyTicketStats } from '../types.js';
 import { CompanyLogo } from './company-logo.js';
 
@@ -144,10 +147,13 @@ function ServiceMeta({
   );
 }
 
+/** The orders the column titles offer: open tickets by attention, the owner by name, the last ticket update. */
+export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
+
 // The right-hand columns' widths, shared by the rows and the titles over them.
 const SERVICE_COLUMN = 'md:w-52';
 const OWNER_COLUMN = 'md:w-20';
-const ACTIVITY_COLUMN = 'md:w-24';
+const ACTIVITY_COLUMN = 'md:w-28';
 
 /** One company's row. `actions` is its menu, or nothing without one. */
 export function CompanyListCard({
@@ -185,7 +191,7 @@ export function CompanyListCard({
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-3 md:w-56 md:shrink-0 lg:w-64',
+          'flex min-w-0 items-center gap-3 md:w-64 md:shrink-0 lg:w-80',
           actions && 'pr-8 md:pr-0',
         )}
       >
@@ -232,10 +238,15 @@ export function CompanyListCard({
         <div className={cn(SERVICE_COLUMN, 'flex min-w-0')}>
           {company.service ? <ServiceMeta service={company.service} /> : null}
         </div>
-        <div className={cn(OWNER_COLUMN, 'flex min-w-0 items-center gap-1')}>
+        <div className={cn(OWNER_COLUMN, 'flex min-w-0 items-center gap-1.5')}>
           {company.owner ? (
             <>
-              <UserRoundIcon aria-hidden className='size-3.5 shrink-0' />
+              <InitialAvatar
+                id={company.owner.id}
+                name={company.owner.name}
+                size='sm'
+                className='size-5 text-[10px]'
+              />
               <span className='sr-only'>{t('companies.fields.owner')}</span>
               <span className='truncate'>{company.owner.name}</span>
             </>
@@ -284,33 +295,63 @@ export const ROW_STACK = 'flex flex-col gap-3';
  * for the rows' menu so the titles line up.
  */
 export function CompanyRowsHeader({
+  sort,
+  desc,
+  onSort,
   withActions,
   withTickets,
 }: {
+  /** The list's order: `attention` (open tickets), `owner` or `lastTicketActivity` (the last ticket update). */
+  readonly sort: string;
+  /** Whether the order runs from the most (the default) or, clicked again, from the least. */
+  readonly desc: boolean;
+  readonly onSort: (sort: CompanyColumnSort) => void;
   readonly withActions: boolean;
   /** False when the caller may not view tickets: the rows have no ticket block, so the column has no title. */
   readonly withTickets: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  return (
-    <div
-      aria-hidden
-      className='hidden items-center gap-5 px-4 text-xs font-medium text-muted-foreground md:flex'
+  // A column title that orders the list by it, the most first; clicked again, the least first. The arrow marks the
+  // current order and its direction.
+  const sortable = (id: CompanyColumnSort, label: string): ReactElement => (
+    <button
+      type='button'
+      onClick={() => onSort(id)}
+      aria-pressed={sort === id}
+      className='-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
     >
-      <span className='md:w-56 md:shrink-0 lg:w-64'>
+      {label}
+      {sort === id ? (
+        desc ? (
+          <ArrowDownIcon aria-hidden className='size-3.5' />
+        ) : (
+          <ArrowUpIcon aria-hidden className='size-3.5' />
+        )
+      ) : (
+        <ChevronsUpDownIcon aria-hidden className='size-3.5' />
+      )}
+    </button>
+  );
+  return (
+    <div className='hidden items-center gap-5 px-4 text-xs font-medium text-muted-foreground md:flex'>
+      <span className='md:w-64 md:shrink-0 lg:w-80'>
         {t('companies.card.columns.company')}
       </span>
       <span className='md:flex-1'>
-        {withTickets ? t('companies.card.columns.tickets') : null}
+        {withTickets
+          ? sortable('attention', t('companies.card.columns.tickets'))
+          : null}
       </span>
       <span className={cn(SERVICE_COLUMN, 'md:shrink-0')}>
         {t('companies.card.columns.service')}
       </span>
       <span className={cn(OWNER_COLUMN, 'md:shrink-0')}>
-        {t('companies.card.columns.owner')}
+        {sortable('owner', t('companies.card.columns.owner'))}
       </span>
-      <span className={cn(ACTIVITY_COLUMN, 'md:shrink-0')}>
-        {t('companies.card.columns.activity')}
+      <span className={cn(ACTIVITY_COLUMN, 'truncate md:shrink-0')}>
+        {withTickets
+          ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
+          : t('companies.card.columns.activity')}
       </span>
       {withActions ? <span className='w-8 shrink-0' /> : null}
     </div>
@@ -331,7 +372,7 @@ export function CompanyRowsSkeleton({
           key={index}
           className='flex flex-col gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10 md:flex-row md:items-center md:gap-5'
         >
-          <div className='flex items-center gap-3 md:w-56 lg:w-64'>
+          <div className='flex items-center gap-3 md:w-64 lg:w-80'>
             <Skeleton className='size-10 rounded-md' />
             <div className='flex flex-1 flex-col gap-1.5'>
               <Skeleton className='h-4 w-32' />

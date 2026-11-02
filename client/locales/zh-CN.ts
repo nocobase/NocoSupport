@@ -177,12 +177,6 @@ const zhCN: AppResource = {
       owner: '按负责人筛选',
       allOwners: '全部负责人',
     },
-    sort: {
-      label: '公司排序',
-      attention: '需要关注',
-      openTickets: '未完成工单最多',
-      updatedAt: '最近更新',
-    },
     card: {
       openTickets: '未完成工单',
       noOpenTickets: '没有未完成的工单',
@@ -195,7 +189,7 @@ const zhCN: AppResource = {
       lastActivity: '最近工单动态',
       noTickets: '暂无工单',
       columns: {
-        company: '公司',
+        company: '名称',
         tickets: '未完成工单',
         service: '服务',
         owner: '负责人',
@@ -643,6 +637,7 @@ const zhCN: AppResource = {
   listToolbar: {
     filters: '筛选',
     filtersApplied: '筛选（已选 {{count}} 项）',
+    removeFilter: '移除「{{name}}」筛选',
   },
 
   tickets: {

@@ -53,6 +53,8 @@ export const ListCompaniesQuery = z.object({
     .enum([
       'attention',
       'openTickets',
+      'lastTicketActivity',
+      'owner',
       'type',
       'industry',
       'status',
@@ -61,7 +63,7 @@ export const ListCompaniesQuery = z.object({
     .default('updatedAt')
     .meta({
       description:
-        '`attention` puts the companies with the most SLA-breached open tickets first, then the most at risk, then the most open tickets, then the latest updated; `openTickets` orders by the number of open tickets, most first. Both count only the tickets the caller may view, ignore `order`, and fall back to the latest updated without ticket `view`. `type`, `industry` and `status` sort by their code; companies without a type or industry come last.',
+        "`attention` puts the companies with the most SLA-breached open tickets first, then the most at risk, then the most open tickets, then the latest updated; `openTickets` orders by the number of open tickets, most first; `lastTicketActivity` puts the company whose tickets changed most recently first, then those without tickets, the latest updated first. These three count only the tickets the caller may view, and fall back to the latest updated without ticket `view`; `order=asc` turns each round. `owner` orders by the owner's name as Chinese readers order names (by pinyin), then the latest updated first. `type`, `industry` and `status` sort by their code; companies without a type or industry come last.",
     }),
   order: Order,
 });

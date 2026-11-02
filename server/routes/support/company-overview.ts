@@ -24,7 +24,11 @@ export interface OpenTicketRank {
   readonly open: number;
   readonly breached: number;
   readonly atRisk: number;
+  /** When the company's tickets last changed, in milliseconds; 0 where not read. */
+  readonly last: number;
 }
+
+export type RankedSort = 'attention' | 'openTickets' | 'lastTicketActivity';
 
 const both =
   (...conditions: readonly (Condition | undefined)[]): Condition =>
@@ -161,32 +165,61 @@ export async function openTicketRanks(
         open: count,
         breached: breachedCounts.get(id) ?? 0,
         atRisk: atRiskCounts.get(id) ?? 0,
+        last: 0,
+      });
+  return ranks;
+}
+
+/**
+ * Every company with tickets the caller may view, done ones included, with when they last changed: one grouped query.
+ * The list orders these companies by that time and pages through them before the rest.
+ */
+export async function ticketActivityRanks(
+  database: DatabaseManager,
+  policy: RepositoryPolicy,
+): Promise<Map<string, OpenTicketRank>> {
+  const tickets: Reader = database.repository('tickets').withPolicy(policy);
+  const groups = await tickets.groupBy({
+    by: ['companyId'],
+    aggregate: (a) => ({ at: a.max('updatedAt') }),
+  });
+  const ranks = new Map<string, OpenTicketRank>();
+  for (const group of groups)
+    if (group.companyId && group.at)
+      ranks.set(str(group.companyId), {
+        open: 0,
+        breached: 0,
+        atRisk: 0,
+        last: new Date(iso(group.at)).getTime(),
       });
   return ranks;
 }
 
 /** Most in need first: breached, then at risk, then open tickets; `openTickets` looks at the open count alone. */
 export function compareRanks(
-  sort: 'attention' | 'openTickets',
+  sort: RankedSort,
   a: OpenTicketRank,
   b: OpenTicketRank,
 ): number {
+  if (sort === 'lastTicketActivity') return b.last - a.last;
   if (sort === 'attention')
     return b.breached - a.breached || b.atRisk - a.atRisk || b.open - a.open;
   return b.open - a.open;
 }
 
 /**
- * One page of companies ordered by their open tickets: the companies with open tickets come first, ordered by their
- * counts, then the rest, the latest updated first. The counts come through the caller's ticket policy, which a raw
- * query cannot apply, so the ranked companies (only those with open tickets) are ordered here and the rest are paged
- * by the database after them. Three queries, whatever the page.
+ * One page of companies ordered by their tickets (`by`). Descending, the companies with ranked tickets come first,
+ * ordered by their counts or times, then the rest, the latest updated first; ascending is that order reversed, the
+ * rest first. The counts come through the caller's ticket policy, which a raw query cannot apply, so the ranked
+ * companies are ordered here and the rest are paged by the database beside them. At most four queries, whatever the
+ * page.
  */
 export async function rankedCompanies(
   companies: Reader,
   where: Condition | undefined,
   ranks: ReadonlyMap<string, OpenTicketRank>,
-  by: 'attention' | 'openTickets',
+  by: RankedSort,
+  order: 'asc' | 'desc',
   offset: number,
   limit: number,
 ): Promise<readonly Row[]> {
@@ -205,37 +238,65 @@ export async function rankedCompanies(
       time(b) - time(a) ||
       str(a.id).localeCompare(str(b.id)),
   );
+  const rest = both(
+    where,
+    ...ordered.map(
+      (row): Condition =>
+        (f) =>
+          f.string('id').ne(str(row.id)),
+    ),
+  );
+  const none: readonly Row[] = [];
+  const byIds = async (ids: readonly string[]): Promise<readonly Row[]> => {
+    if (!ids.length) return none;
+    const rows = await companies.findMany({
+      filter: (f) => f.or(ids.map((id) => f.string('id').eq(id))),
+    });
+    const byId = new Map<string, Row>(
+      (rows as readonly Row[]).map((row) => [str(row.id), row]),
+    );
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [row] : [];
+    });
+  };
+
+  if (order === 'asc') {
+    // Reversed: the rest first, the earliest updated first, then the ranked companies from the least.
+    const restCount = await companies.count({ filter: rest });
+    const restRows =
+      offset < restCount
+        ? await companies.findMany({
+            filter: rest,
+            sort: (s) => [s.field('updatedAt').asc(), s.field('id').desc()],
+            limit,
+            offset,
+          })
+        : none;
+    const left = limit - restRows.length;
+    const start = Math.max(0, offset - restCount);
+    const headIds = [...ordered]
+      .reverse()
+      .slice(start, start + left)
+      .map((row) => str(row.id));
+    return [...restRows, ...(left > 0 ? await byIds(headIds) : none)];
+  }
+
   const headIds = ordered
     .slice(offset, offset + limit)
     .map((row) => str(row.id));
-  const rest = limit - headIds.length;
-  const none: readonly Row[] = [];
-  const [head, tail] = await Promise.all([
-    headIds.length
+  const left = limit - headIds.length;
+  const [first, tail] = await Promise.all([
+    byIds(headIds),
+    left > 0
       ? companies.findMany({
-          filter: (f) => f.or(headIds.map((id) => f.string('id').eq(id))),
-        })
-      : none,
-    rest > 0
-      ? companies.findMany({
-          filter: both(
-            where,
-            ...ordered.map(
-              (row): Condition =>
-                (f) =>
-                  f.string('id').ne(str(row.id)),
-            ),
-          ),
+          filter: rest,
           sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
-          limit: rest,
+          limit: left,
           offset: Math.max(0, offset - ordered.length),
         })
       : none,
   ]);
-  const byId = new Map(head.map((row) => [str(row.id), row]));
-  const first = headIds
-    .map((id) => byId.get(id))
-    .filter((row): row is Row => Boolean(row));
   return [...first, ...tail];
 }
 
@@ -386,4 +447,58 @@ export async function serviceSummariesOf(
       serviceSummary(terms.get(id) ?? [], today, expiringDays, names),
     );
   return summaries;
+}
+
+/**
+ * One page of companies ordered by their owner's name, as Chinese readers order names (by pinyin), then the latest
+ * updated first; `desc` reverses the owners. The database cannot order by pinyin, but a company's owner is one of a
+ * few colleagues: their companies are counted per owner, the owners ordered here, and the page read owner by owner
+ * from the database. Two queries, then one per owner the page reaches into.
+ */
+export async function companiesByOwner(
+  companies: Reader,
+  where: Condition | undefined,
+  ownerNames: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
+  order: 'asc' | 'desc',
+  offset: number,
+  limit: number,
+): Promise<readonly Row[]> {
+  const groups = (await companies.groupBy({
+    by: ['ownerId'],
+    aggregate: (a) => ({ n: a.count() }),
+    filter: where,
+  })) as readonly Row[];
+  const names = await ownerNames(groups.map((group) => str(group.ownerId)));
+  const collator = new Intl.Collator('zh-CN');
+  const owners = groups
+    .map((group) => ({
+      id: str(group.ownerId),
+      name: names.get(str(group.ownerId)) ?? '',
+      count: Number(group.n ?? 0),
+    }))
+    .sort(
+      (a, b) =>
+        // A missing name sorts last either way.
+        Number(!a.name) - Number(!b.name) ||
+        (order === 'desc' ? -1 : 1) * collator.compare(a.name, b.name) ||
+        a.id.localeCompare(b.id),
+    );
+  const page: Row[] = [];
+  let skip = offset;
+  for (const owner of owners) {
+    if (page.length >= limit) break;
+    if (skip >= owner.count) {
+      skip -= owner.count;
+      continue;
+    }
+    const rows = await companies.findMany({
+      filter: both(where, (f) => f.string('ownerId').eq(owner.id)),
+      sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
+      limit: limit - page.length,
+      offset: skip,
+    });
+    page.push(...(rows as readonly Row[]));
+    skip = 0;
+  }
+  return page;
 }

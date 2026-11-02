@@ -221,12 +221,6 @@ const enUS = {
       owner: 'Filter by owner',
       allOwners: 'All owners',
     },
-    sort: {
-      label: 'Sort companies',
-      attention: 'Needs attention',
-      openTickets: 'Most open tickets',
-      updatedAt: 'Recently updated',
-    },
     card: {
       openTickets: 'Open tickets',
       noOpenTickets: 'No open tickets',
@@ -239,7 +233,7 @@ const enUS = {
       lastActivity: 'Latest ticket activity',
       noTickets: 'No tickets yet',
       columns: {
-        company: 'Company',
+        company: 'Name',
         tickets: 'Open tickets',
         service: 'Service',
         owner: 'Owner',
@@ -715,6 +709,7 @@ const enUS = {
   listToolbar: {
     filters: 'Filters',
     filtersApplied: 'Filters ({{count}} applied)',
+    removeFilter: 'Remove the {{name}} filter',
   },
 
   tickets: {
