@@ -46,6 +46,8 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly sortingState?: SortingState;
   readonly onSortingChange?: OnChangeFn<SortingState>;
   readonly showSelectedCount?: boolean;
+  /** Said on the pager's left, such as how many records there are (application addition). */
+  readonly summary?: ReactNode;
   readonly loading?: boolean;
   readonly className?: string;
   /**
@@ -113,6 +115,7 @@ export function DataTable<TData, TValue = unknown>({
   sortingState,
   onSortingChange,
   showSelectedCount = true,
+  summary,
   loading = false,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
@@ -242,6 +245,7 @@ export function DataTable<TData, TValue = unknown>({
           table={table}
           pageSizeOptions={pageSizeOptions}
           showSelectedCount={showSelectedCount}
+          summary={summary}
           disabled={loading}
         />
       ) : null}

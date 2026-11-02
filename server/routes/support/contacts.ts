@@ -33,6 +33,7 @@ import {
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   resetPortalPassword,
+  markCustomerAccount,
   syncPortalAccount,
 } from '../../support/portal.js';
 import {
@@ -110,6 +111,7 @@ function contactSummaryView(
   };
 }
 
+      userId: row.userId ? str(row.userId) : null,
 /** A contact with its company and owner, the company as far as the caller may see it. */
 async function contactView(
   database: DatabaseManager,
@@ -245,9 +247,11 @@ export function contactRoutes(
       const phone = q ? normalizePhone(q) : null;
       const where = allOf([
         q &&
+        userIds,
           ((f) =>
             f.or([
               f.string('name').includes(q, { mode: 'insensitive' }),
+      const accounts = userIds ? userIds.split(',') : [];
               f.string('email').includes(q, { mode: 'insensitive' }),
               f.string('phone').includes(q),
               ...(phone && phone !== q
@@ -261,6 +265,8 @@ export function contactRoutes(
               ? f.boolean('employed').isTrue()
               : f.boolean('employed').isFalse()),
         portalAccess &&
+        accounts.length > 0 &&
+          ((f) => f.or(accounts.map((id) => f.string('userId').eq(id)))),
           ((f) =>
             portalAccess === 'true'
               ? f.boolean('portalAccess').isTrue()
@@ -473,6 +479,8 @@ export function contactRoutes(
             .where('id', '=', id)
             .execute();
           return {
+          if (portal.userId)
+            await markCustomerAccount(connection, portal.userId);
             record: {
               ...created,
               portalAccess: portal.portalAccess,
@@ -631,6 +639,8 @@ export function contactRoutes(
               portal.portalAccess !== Boolean(saved.portalAccess) ||
               portal.userId !== (current.userId ?? null)
             ) {
+            if (portal.userId)
+              await markCustomerAccount(connection, portal.userId);
               await connection.query
                 .updateTable('contacts')
                 .set({

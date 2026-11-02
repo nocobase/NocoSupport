@@ -59,6 +59,43 @@ function Location() {
   );
 }
 
+it('lists customer portal accounts on their own tab, and staff on the first', async () => {
+  const calls = vi.fn(({ path }: { path: string }) =>
+    path === 'authorization/permissions'
+      ? { data: { unrestricted: false, permissions: [] } }
+      : path === 'users/options'
+        ? options
+        : { data: [row], meta: { total: 1 } },
+  );
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users?view=customers',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const tabs = await screen.findByRole('navigation', {
+    name: enUS.settings.userViews.label,
+  });
+  expect(
+    within(tabs).getByRole('link', { name: enUS.settings.userViews.customers }),
+  ).toHaveAttribute('aria-current', 'page');
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'users',
+        query: expect.objectContaining({
+          roleScope: 'customerPortal',
+          role: 'customer',
+        }),
+      }),
+    ),
+  );
+  expect(
+    within(tabs).getByRole('link', { name: enUS.settings.userViews.staff }),
+  ).toHaveAttribute('href', '/settings/users');
+});
+
 it('uses role labels and paired server filters, retaining the source and ordering when clearing filters', async () => {
   const calls = vi.fn(({ path }: { path: string }) =>
     path === 'authorization/permissions'
@@ -129,7 +166,15 @@ it('uses role labels and paired server filters, retaining the source and orderin
     expect(calls).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'users',
-        query: { page: '1', pageSize: '20', sort: 'name', order: 'desc' },
+        // Without a role filter, the staff tab still leaves customer portal accounts out.
+        query: {
+          page: '1',
+          pageSize: '20',
+          roleScope: 'customerPortal',
+          role: 'staff',
+          sort: 'name',
+          order: 'desc',
+        },
       }),
     ),
   );

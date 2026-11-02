@@ -292,6 +292,14 @@ export const ListContactsQuery = z.object({
   portalAccess: z.enum(['true', 'false']).optional().meta({
     description: 'Whether the contact can sign in to the customer portal.',
   }),
+  userIds: z
+    .string()
+    .regex(/^[^,]{1,64}(,[^,]{1,64}){0,99}$/u)
+    .optional()
+    .meta({
+      description:
+        'Comma-separated portal account ids, at most 100: the contacts those accounts belong to (user management lists customer accounts with their company).',
+    }),
   // Free-text columns (name, job title, email, phone) do not sort: the database does not order Chinese by pinyin.
   sort: z.enum(['primary', 'employed', 'updatedAt']).default('updatedAt').meta({
     description:
@@ -348,6 +356,9 @@ export const ContactSummary = z
     portal: z.object({
       enabled: z.boolean().meta({
         description: 'The contact can sign in to the customer portal now.',
+      }),
+      userId: z.string().nullable().meta({
+        description: 'The contact’s portal account, kept when access is off.',
       }),
       lastSignInAt: z.iso.datetime().nullable().meta({
         description:

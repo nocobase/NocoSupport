@@ -42,6 +42,15 @@ const zhCN: AppResource = {
   app: { ...systemZhCN.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 首页',
   'routeOverlay.openPage': '在整页中打开',
+  settings: {
+    ...systemZhCN.settings,
+    userViews: {
+      label: '账号类别',
+      staff: '员工',
+      customers: '客户账号',
+    },
+    customerCompany: '所属公司',
+  },
   actions: {
     ...systemZhCN.actions,
     create: '创建',
@@ -1086,7 +1095,7 @@ const zhCN: AppResource = {
   },
 
   // The role scope the server lists for customer accounts (no roles to assign); the user form hides it.
-  userRoleScopes: { customerPortal: '客户工单中心' },
+  userRoleScopes: { customerPortal: '客户工单中心', customer: '客户' },
   portal: {
     header: { title: '客户工单中心', accountMenu: '账号菜单' },
     account: {

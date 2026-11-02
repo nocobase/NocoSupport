@@ -262,6 +262,44 @@ test('turning access on issues an account with a password shown once; customers 
   expect(roled.status).toBe(400);
   expect(roled.body.error.reason).toBe('CUSTOMER_ACCOUNT_NO_ROLES');
 
+  // User management lists the account apart from staff: it reads as a customer, the customer filter finds it and the
+  // staff filter leaves it out; nobody can mark another account a customer there.
+  const customerId = contact.portal.userId;
+  const account = await send(admin, 'GET', `/users/${customerId}`);
+  expect(account.body.data.roleScopes.customerPortal).toEqual(['customer']);
+  const customers = await send(
+    admin,
+    'GET',
+    '/users?roleScope=customerPortal&role=customer&pageSize=100',
+  );
+  expect(customers.body.data.map((user: Body) => user.id)).toContain(
+    customerId,
+  );
+  const staff = await send(
+    admin,
+    'GET',
+    '/users?roleScope=customerPortal&role=staff&pageSize=100',
+  );
+  const staffIds = staff.body.data.map((user: Body) => user.id);
+  expect(staffIds).not.toContain(customerId);
+  expect(staffIds).toContain(lead.user.id);
+  // The customer tab reads each account's contact and company by the account.
+  const owners = await send(
+    lead,
+    'GET',
+    `/contacts?userIds=${customerId},${lead.user.id}`,
+  );
+  expect(owners.body.data).toHaveLength(1);
+  expect(owners.body.data[0]).toMatchObject({
+    id: contact.id,
+    company: { id: alice.companyId },
+    portal: { userId: customerId },
+  });
+  const marked = await send(admin, 'PATCH', `/users/${lead.user.id}`, {
+    roleScopes: { customerPortal: ['customer'] },
+  });
+  expect(marked.status).toBe(400);
+
   // A customer account is never a colleague.
   const people = await send(
     lead,
@@ -430,6 +468,36 @@ test('turning access off, resetting the password and leaving the company end the
   expect(
     (await send(lead, 'GET', `/contacts/${bob.id}`)).body.data.portal.enabled,
   ).toBe(false);
+});
+
+test('a deleted contact’s account stays a customer account, disabled', async ({
+  testApp,
+}) => {
+  const { admin, lead, bob } = await world(testApp);
+  const { contact } = await admit(testApp, lead, bob);
+  const accountId = contact.portal.userId as string;
+
+  expect((await send(lead, 'DELETE', `/contacts/${bob.id}`)).status).toBe(204);
+
+  // The account is disabled, not deleted, and still listed with the customers, not the staff.
+  const account = await send(admin, 'GET', `/users/${accountId}`);
+  expect(account.body.data.disabledAt).toEqual(expect.any(String));
+  expect(account.body.data.roleScopes.customerPortal).toEqual(['customer']);
+  const ids = async (role: string) =>
+    (
+      await send(
+        admin,
+        'GET',
+        `/users?roleScope=customerPortal&role=${role}&pageSize=100`,
+      )
+    ).body.data.map((user: Body) => user.id);
+  expect(await ids('customer')).toContain(accountId);
+  expect(await ids('staff')).not.toContain(accountId);
+  // Nor can it be given a colleague's roles now that no contact holds it.
+  const roled = await send(admin, 'PATCH', `/users/${accountId}`, {
+    roleScopes: { app: ['support-agent'] },
+  });
+  expect(roled.body.error.reason).toBe('CUSTOMER_ACCOUNT_NO_ROLES');
 });
 
 test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({

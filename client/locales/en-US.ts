@@ -75,6 +75,16 @@ const enUS = {
   app: { ...systemEnUS.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport home',
   'routeOverlay.openPage': 'Open full page',
+  // The users page lists staff and customer portal accounts apart (client/pages/settings/users.tsx).
+  settings: {
+    ...systemEnUS.settings,
+    userViews: {
+      label: 'Kinds of account',
+      staff: 'Staff',
+      customers: 'Customer accounts',
+    },
+    customerCompany: 'Company',
+  },
   actions: {
     ...systemEnUS.actions,
     create: 'Create',
@@ -1182,7 +1192,7 @@ const enUS = {
   },
 
   // The role scope the server lists for customer accounts (no roles to assign); the user form hides it.
-  userRoleScopes: { customerPortal: 'Customer portal' },
+  userRoleScopes: { customerPortal: 'Customer portal', customer: 'Customer' },
   portal: {
     header: { title: 'Support portal', accountMenu: 'Account menu' },
     account: {

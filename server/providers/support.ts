@@ -42,34 +42,70 @@ import {
 import { wakeDueTickets } from '../support/tickets.js';
 import { lifecycleRuntimeToken, lifecycleSweepToken } from './lifecycles.js';
 
+/** The role scope that marks customer portal accounts, and the two values its list filter takes. */
+export const CUSTOMER_PORTAL_SCOPE = 'customerPortal';
+const CUSTOMER_ROLE = 'customer';
+const STAFF_ROLE = 'staff';
+
 /**
  * Opts the support feature's collections, business actions, record access and settings items into the permission
  * model, and gives the lifecycle sweep the tickets' share of its work: waking scheduled tickets.
  */
 /**
- * A role scope that holds nothing and offers nothing: it is how user management asks the application before it
- * changes an account's roles, and the application answers no for a customer portal account. A customer is never
- * a colleague, whatever permission set someone would give them.
+ * The customer-portal role scope. User management asks it before it changes an account's roles, and it answers no
+ * for a customer portal account: a customer is never a colleague, whatever permission set someone would give them.
+ * It also tells the two kinds of account apart for the user list, read-only: a portal account (a contact's, switched on
+ * the contact) reads as `customer`, and the list's `role` filter finds `customer` accounts or every other, `staff`.
  */
 export const customerAccountGuard: UserRoleScope = {
-  key: 'customerPortal',
+  key: CUSTOMER_PORTAL_SCOPE,
   label: 'Customer portal',
   labelI18nKey: 'userRoleScopes.customerPortal',
   selection: 'multiple',
-  options: () => Promise.resolve([]),
-  get: () => Promise.resolve([]),
-  getMany: (userIds) =>
-    Promise.resolve(Object.fromEntries(userIds.map((id) => [id, []]))),
-  findUserIds: () => Promise.resolve([]),
-  replace: (_userId, value) => {
-    if (Array.isArray(value) ? value.length > 0 : Boolean(value))
-      return Promise.reject(
-        new UserRoleScopeError(
-          'INVALID_ROLE_SCOPE_VALUE',
-          'Customer portal access is given on the contact, not here.',
-        ),
+  options: () =>
+    Promise.resolve([
+      {
+        value: CUSTOMER_ROLE,
+        label: 'Customer',
+        labelI18nKey: 'userRoleScopes.customer',
+        assignable: false,
+        removable: false,
+      },
+    ]),
+  get: async (userId, connection) =>
+    (await isCustomerAccount(connection, userId)) ? [CUSTOMER_ROLE] : [],
+  getMany: async (userIds, connection) => {
+    const customers = await customerIds(connection, userIds);
+    return Object.fromEntries(
+      userIds.map((id) => [id, customers.has(id) ? [CUSTOMER_ROLE] : []]),
+    );
+  },
+  findUserIds: async (role, connection) => {
+    const customers = await customerIds(connection);
+    if (role === CUSTOMER_ROLE) return [...customers];
+    if (role !== STAFF_ROLE) return [];
+    // Every account but a customer's; the list applies its own filters (deleted accounts, status) on top.
+    const accounts = await connection.query
+      .selectFrom('user')
+      .select('id')
+      .execute();
+    return accounts
+      .map((row) => String(row.id))
+      .filter((id) => !customers.has(id));
+  },
+  // What the account is follows the contact: an edit may send it back as it is, never change it.
+  replace: async (userId, value, connection) => {
+    const sent = (Array.isArray(value) ? value : value ? [value] : []).map(
+      String,
+    );
+    const current = (await isCustomerAccount(connection, userId))
+      ? [CUSTOMER_ROLE]
+      : [];
+    if (sent.join() !== current.join())
+      throw new UserRoleScopeError(
+        'INVALID_ROLE_SCOPE_VALUE',
+        'Customer portal access is given on the contact, not here.',
       );
-    return Promise.resolve();
   },
   assertCanAdminister: async (userId, _actorId, action, connection) => {
     if (action !== 'assign-role') return;
@@ -87,11 +123,30 @@ async function isCustomerAccount(
 ): Promise<boolean> {
   return Boolean(
     await connection.query
-      .selectFrom('contacts')
-      .select('id')
+      .selectFrom('supportCustomerAccounts')
+      .select('userId')
       .where('userId', '=', userId)
       .executeTakeFirst(),
   );
+}
+
+/**
+ * The accounts among `userIds` (or all) ever issued to a contact, as `supportCustomerAccounts` records them: one whose
+ * contact was deleted stays a customer's.
+ */
+async function customerIds(
+  connection: DatabaseConnection,
+  userIds?: readonly string[],
+): Promise<Set<string>> {
+  let query = connection.query
+    .selectFrom('supportCustomerAccounts')
+    .select('userId');
+  if (userIds) {
+    if (userIds.length === 0) return new Set();
+    query = query.where('userId', 'in', [...userIds]);
+  }
+  const rows = await query.execute();
+  return new Set(rows.map((row) => String(row.userId)));
 }
 
 export default class SupportProvider extends ServiceProvider<Application> {

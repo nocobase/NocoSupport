@@ -1,3 +1,4 @@
+import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import { RecordLink } from '#components/record-link';
 import { BackButton } from '#components/back-button';
@@ -29,7 +30,8 @@ import { PlusIcon, UsersIcon } from 'lucide-react';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
+import { cn } from 'cn';
 import { StatusBadge } from '#components/status-badge';
 import {
   Empty,
@@ -39,6 +41,32 @@ import {
   EmptyContent,
 } from '#components/ui/empty';
 import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+
+// The two kinds of account the page lists apart, and the role scope that tells them apart (server/providers/support.ts).
+const USER_VIEWS = ['staff', 'customers'] as const;
+type UserView = (typeof USER_VIEWS)[number];
+const CUSTOMER_PORTAL_SCOPE = 'customerPortal';
+
+// Columns shrunk to their content, and the one that takes what is left (see DataTable's `meta.className`).
+const FIT = { className: 'w-px whitespace-nowrap' };
+const FILL = { className: 'w-full max-w-0' };
+
+/** What the customer tab reads of a customer account's contact (GET /contacts?userIds=…). */
+interface CustomerContact {
+  readonly id: string;
+  readonly company: { readonly id: string; readonly name: string } | null;
+  readonly portal: { readonly userId: string | null };
+}
+
+/** The list's URL on another tab: the first page, without the role filter, which only the staff tab has. */
+function viewSearch(params: URLSearchParams, view: UserView): string {
+  const next = new URLSearchParams(params);
+  for (const key of ['page', 'roleScope', 'role']) next.delete(key);
+  if (view === 'customers') next.set('view', 'customers');
+  else next.delete('view');
+  const text = next.toString();
+  return text ? `?${text}` : '';
+}
 
 // The account states the status filter offers, as the URL and the server take them.
 const STATUSES = ['enabled', 'disabled'] as const;
@@ -191,6 +219,11 @@ export default function UsersPage(): ReactElement {
   const returnTo = safeReturnTo(params.get('returnTo'));
   const roleScope = params.get('roleScope') ?? '';
   const role = params.get('role') ?? '';
+  // Application change: staff and customer portal accounts are listed apart, on two tabs. The customer-portal role
+  // scope (server/providers/support.ts) finds either kind; a role filter, on the staff tab, already leaves customers
+  // out, as they hold no roles.
+  const view: UserView =
+    params.get('view') === 'customers' ? 'customers' : 'staff';
   const roleText = useCallback(
     (option: { label: string; labelI18nKey?: string; labelI18nNs?: string }) =>
       option.labelI18nKey
@@ -201,12 +234,14 @@ export default function UsersPage(): ReactElement {
         : option.label,
     [t],
   );
-  const roleChoices = roleScopes.flatMap((scope) =>
-    scope.options.map((option) => ({
-      value: JSON.stringify([scope.key, option.value]),
-      label: `${roleText(scope)} · ${roleText(option)}`,
-    })),
-  );
+  const roleChoices = roleScopes
+    .filter((scope) => scope.key !== CUSTOMER_PORTAL_SCOPE)
+    .flatMap((scope) =>
+      scope.options.map((option) => ({
+        value: JSON.stringify([scope.key, option.value]),
+        label: `${roleText(scope)} · ${roleText(option)}`,
+      })),
+    );
   const selectedRole =
     roleScope && role ? JSON.stringify([roleScope, role]) : null;
   const { paginationState, sortingState } = readTableUrlState(params, {
@@ -232,8 +267,11 @@ export default function UsersPage(): ReactElement {
     page: String(page),
     pageSize: String(pageSize),
     ...(status ? { status } : {}),
-    ...(roleScope ? { roleScope } : {}),
-    ...(role ? { role } : {}),
+    ...(view === 'customers'
+      ? { roleScope: CUSTOMER_PORTAL_SCOPE, role: 'customer' }
+      : roleScope || role
+        ? { ...(roleScope ? { roleScope } : {}), ...(role ? { role } : {}) }
+        : { roleScope: CUSTOMER_PORTAL_SCOPE, role: 'staff' }),
     ...(sortingState[0]
       ? {
           sort: sortingState[0].id,
@@ -284,6 +322,22 @@ export default function UsersPage(): ReactElement {
   const canCreate = useUserPermission('create');
   const canAssign = useUserPermission('assign-role');
   const rows = request.data?.data ?? [];
+  // On the customer tab, each account's contact and company, read for the accounts on the page (who may not view
+  // contacts sees the column empty).
+  const accountIds = view === 'customers' ? rows.map((row) => row.id) : [];
+  const accounts = useListData<{ data: readonly CustomerContact[] }>(
+    `contacts?${new URLSearchParams({ userIds: accountIds.join(','), pageSize: '100' })}`,
+    { active: accountIds.length > 0, keepPreviousData: true },
+  );
+  const contactOf = useMemo(
+    () =>
+      new Map(
+        (accounts.data?.data ?? []).flatMap((contact) =>
+          contact.portal.userId ? [[contact.portal.userId, contact]] : [],
+        ),
+      ),
+    [accounts.data],
+  );
   const columns = useMemo<ColumnDef<ManagedUser>[]>(
     () => [
       {
@@ -292,14 +346,17 @@ export default function UsersPage(): ReactElement {
           <DataTableColumnHeader column={column} title={t('settings.name')} />
         ),
         enableHiding: false,
+        meta: FIT,
         cell: ({ row }) => <UserName user={row.original} />,
       },
       {
         accessorKey: 'email',
         header: t('settings.email'),
         enableSorting: false,
+        // The column that takes the spare width; a longer address is cut off with its whole in the title.
+        meta: FILL,
         cell: ({ row }) => (
-          <span className='block max-w-64 truncate' title={row.original.email}>
+          <span className='block truncate' title={row.original.email}>
             {row.original.email}
           </span>
         ),
@@ -308,6 +365,7 @@ export default function UsersPage(): ReactElement {
         id: 'status',
         header: t('settings.status'),
         enableSorting: false,
+        meta: FIT,
         cell: ({ row }) => (
           <StatusBadge tone={row.original.disabledAt ? 'neutral' : 'success'}>
             {t(
@@ -318,33 +376,57 @@ export default function UsersPage(): ReactElement {
           </StatusBadge>
         ),
       },
-      {
-        id: 'roles',
-        header: t('settings.assignedRoles'),
-        enableSorting: false,
-        cell: ({ row }) =>
-          Object.entries(row.original.roleScopes)
-            .flatMap(([scopeKey, value]) => {
-              const scope = roleScopes.find((entry) => entry.key === scopeKey);
-              return (typeof value === 'string' ? [value] : value).map(
-                (key) => {
-                  const option = scope?.options.find(
-                    (entry) => entry.value === key,
-                  );
-                  return option ? roleText(option) : key;
-                },
+      view === 'customers'
+        ? {
+            // A customer holds no roles: the company and contact the account belongs to say who it is.
+            id: 'company',
+            header: t('settings.customerCompany'),
+            enableSorting: false,
+            meta: FIT,
+            cell: ({ row }) => {
+              const contact = contactOf.get(row.original.id);
+              return contact?.company ? (
+                <RecordLink
+                  to={`/companies/${encodeURIComponent(contact.company.id)}/contacts/${encodeURIComponent(contact.id)}`}
+                >
+                  {contact.company.name}
+                </RecordLink>
+              ) : (
+                <span className='text-muted-foreground'>—</span>
               );
-            })
-            .join(', ') || t('settings.noAssignedRoles'),
-      },
+            },
+          }
+        : {
+            id: 'roles',
+            header: t('settings.assignedRoles'),
+            enableSorting: false,
+            meta: FIT,
+            cell: ({ row }) =>
+              Object.entries(row.original.roleScopes)
+                .flatMap(([scopeKey, value]) => {
+                  const scope = roleScopes.find(
+                    (entry) => entry.key === scopeKey,
+                  );
+                  return (typeof value === 'string' ? [value] : value).map(
+                    (key) => {
+                      const option = scope?.options.find(
+                        (entry) => entry.value === key,
+                      );
+                      return option ? roleText(option) : key;
+                    },
+                  );
+                })
+                .join(', ') || t('settings.noAssignedRoles'),
+          },
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('settings.actions')}</span>,
         enableSorting: false,
+        meta: FIT,
         cell: ({ row }) => <UserActions user={row.original} reload={reload} />,
       },
     ],
-    [t, reload, roleScopes, roleText],
+    [t, reload, roleScopes, roleText, view, contactOf],
   );
   const create =
     canCreate && canAssign ? (
@@ -373,25 +455,29 @@ export default function UsersPage(): ReactElement {
           else next.delete('status');
         }),
     },
-    {
-      key: 'role',
-      label: t('settings.assignedRoles'),
-      options: roleChoices,
-      value: selectedRole,
-      // A role the options no longer list (retired, or not loaded yet) is still named, from the URL.
-      valueLabel: selectedRole ? `${roleScope} · ${role}` : undefined,
-      onChange: (value) =>
-        updateFilter((next) => {
-          if (value) {
-            const [scope, key] = JSON.parse(value) as [string, string];
-            next.set('roleScope', scope);
-            next.set('role', key);
-          } else {
-            next.delete('roleScope');
-            next.delete('role');
-          }
-        }),
-    },
+    ...(view === 'customers'
+      ? []
+      : [
+          {
+            key: 'role',
+            label: t('settings.assignedRoles'),
+            options: roleChoices,
+            value: selectedRole,
+            // A role the options no longer list (retired, or not loaded yet) is still named, from the URL.
+            valueLabel: selectedRole ? `${roleScope} · ${role}` : undefined,
+            onChange: (value) =>
+              updateFilter((next) => {
+                if (value) {
+                  const [scope, key] = JSON.parse(value) as [string, string];
+                  next.set('roleScope', scope);
+                  next.set('role', key);
+                } else {
+                  next.delete('roleScope');
+                  next.delete('role');
+                }
+              }),
+          } satisfies FilterDimension,
+        ]),
   ];
   return (
     <>
@@ -414,10 +500,30 @@ export default function UsersPage(): ReactElement {
                   onClear={clearFilters}
                 />
               </div>
-              {rows.length || filtered ? create : null}
+              {/* A customer's account comes from its contact, so it is not created here. */}
+              {view === 'staff' && (rows.length || filtered) ? create : null}
             </>
           }
         />
+        <nav
+          aria-label={t('settings.userViews.label')}
+          className='-mt-2 flex gap-1 border-b pb-2'
+        >
+          {USER_VIEWS.map((option) => (
+            <Link
+              key={option}
+              aria-current={view === option ? 'page' : undefined}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'sm' }),
+                'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+              )}
+              to={{ search: viewSearch(params, option) }}
+              replace
+            >
+              {t(`settings.userViews.${option}`)}
+            </Link>
+          ))}
+        </nav>
         {request.data && request.loading && (
           <span role='status' className='text-sm text-muted-foreground'>
             {t('settings.loading')}
@@ -449,6 +555,10 @@ export default function UsersPage(): ReactElement {
               manualSorting
               showSelectedCount={false}
               loading={request.loading}
+              // The count on the pager's line, not as a line of its own below it.
+              summary={t('settings.total', {
+                count: request.data?.meta.total ?? 0,
+              })}
             />
           ) : (
             <Empty className='min-h-48 border border-dashed'>
@@ -478,11 +588,6 @@ export default function UsersPage(): ReactElement {
               </EmptyContent>
             </Empty>
           ))
-        )}
-        {request.data && (
-          <p className='text-sm text-muted-foreground'>
-            {t('settings.total', { count: request.data.meta.total })}
-          </p>
         )}
       </PageContainer>
       <Outlet context={{ reload }} />

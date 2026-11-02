@@ -14,7 +14,7 @@ import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { createApproval, submitApproval } from '../approvals.js';
-import { syncPortalAccount } from '../portal.js';
+import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { slaOnCustomerMessage, slaOnReply } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
@@ -557,6 +557,7 @@ async function createCustomers(
       (userId) => context.withoutRoles(connection, userId),
     );
     if (!portal.userId) continue;
+    await markCustomerAccount(connection, portal.userId);
     await accounts.resetPassword(portal.userId, demoPasswordOf(email));
     await connection.query
       .updateTable('contacts')

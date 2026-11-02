@@ -6,7 +6,7 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
 } from 'lucide-react';
-import type { ComponentPropsWithoutRef, ReactElement } from 'react';
+import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -25,6 +25,11 @@ export interface DataTablePaginationProps<
   readonly pageSizeOptions?: readonly number[];
   /** Hide the "n of m selected" summary for tables without row selection. */
   readonly showSelectedCount?: boolean;
+  /**
+   * What the bar says on its left in place of the selection summary, such as how many records there are (application
+   * addition), so a count sits on the pager's line rather than below it.
+   */
+  readonly summary?: ReactNode;
   readonly disabled?: boolean;
 }
 
@@ -39,6 +44,7 @@ export function DataTablePagination<TData>({
   table,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   showSelectedCount = true,
+  summary,
   disabled = false,
   className,
   ...props
@@ -61,13 +67,15 @@ export function DataTablePagination<TData>({
       {...props}
     >
       <div className='flex-1 text-sm text-muted-foreground'>
-        {showSelectedCount
-          ? t('dataTable.selectedCount', {
-              defaultValue: '{{selected}} of {{total}} row(s) selected.',
-              selected,
-              total,
-            })
-          : null}
+        {summary !== undefined
+          ? summary
+          : showSelectedCount
+            ? t('dataTable.selectedCount', {
+                defaultValue: '{{selected}} of {{total}} row(s) selected.',
+                selected,
+                total,
+              })
+            : null}
       </div>
       <div className='flex min-w-0 flex-wrap items-center justify-end gap-x-6 gap-y-3 lg:gap-x-8'>
         <div className='flex shrink-0 items-center gap-2'>

@@ -85,6 +85,26 @@ export interface PortalOutcome {
 }
 
 /**
+ * Records `userId` as a customer portal account, once: user management lists these apart from staff, also after the
+ * contact is gone (its account is disabled, never deleted). Called with the account a sync answered.
+ */
+export async function markCustomerAccount(
+  connection: DatabaseConnection,
+  userId: string,
+): Promise<void> {
+  const known = await connection.query
+    .selectFrom('supportCustomerAccounts')
+    .select('userId')
+    .where('userId', '=', userId)
+    .executeTakeFirst();
+  if (!known)
+    await connection.query
+      .insertInto('supportCustomerAccounts')
+      .values({ userId, createdAt: new Date() })
+      .execute();
+}
+
+/**
  * Brings the contact's account in line with the contact. Access needs an email, an employed contact and an active
  * company: asked for without them it is refused; lost through another change it is turned off. Turning it on creates
  * the account, or re-enables the linked one, with a new password; turning it off disables the account, which ends
