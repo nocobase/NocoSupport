@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
-import { XIcon } from 'lucide-react';
+import { Maximize2Icon, XIcon } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useLocation, useNavigate, type To } from 'react-router';
+import { Link, useLocation, useNavigate, type To } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import {
@@ -39,6 +39,11 @@ export interface RouteOverlayProps {
   readonly closeTo?: To;
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
+  /**
+   * The record's own page, when it has one: a button beside Close opens it in full (application addition, for a drawer
+   * that shows what a page shows).
+   */
+  readonly pageTo?: To;
   readonly className?: string;
 }
 
@@ -60,6 +65,7 @@ export function RouteOverlay({
   footer,
   closeTo,
   beforeClose,
+  pageTo,
   className,
   drawer = false,
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
@@ -164,7 +170,7 @@ export function RouteOverlay({
                   scroll on its own: the header and body own the padding, and the body's top padding is the gap. */}
               <header
                 data-slot='route-overlay-header'
-                className='shrink-0 px-6 pt-6'
+                className={cn('shrink-0 px-6 pt-6', pageTo && 'pr-20')}
               >
                 <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
@@ -205,6 +211,25 @@ export function RouteOverlay({
                   {t('routeOverlay.close', { defaultValue: 'Close' })}
                 </span>
               </DialogClose>
+              {pageTo ? (
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='absolute top-2 right-10'
+                  title={t('routeOverlay.openPage', {
+                    defaultValue: 'Open full page',
+                  })}
+                  nativeButton={false}
+                  render={<Link to={pageTo} />}
+                >
+                  <Maximize2Icon />
+                  <span className='sr-only'>
+                    {t('routeOverlay.openPage', {
+                      defaultValue: 'Open full page',
+                    })}
+                  </span>
+                </Button>
+              ) : null}
             </DialogPrimitive.Popup>
           </DialogPortal>
         </Dialog>

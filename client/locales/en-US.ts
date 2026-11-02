@@ -74,6 +74,7 @@ const enUS = {
   // The application's name, read out for the logo on the sign-in pages.
   app: { ...systemEnUS.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport home',
+  'routeOverlay.openPage': 'Open full page',
   actions: {
     ...systemEnUS.actions,
     create: 'Create',

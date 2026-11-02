@@ -41,6 +41,7 @@ const zhCN: AppResource = {
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 首页',
+  'routeOverlay.openPage': '在整页中打开',
   actions: {
     ...systemZhCN.actions,
     create: '创建',

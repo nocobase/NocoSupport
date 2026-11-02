@@ -84,10 +84,17 @@ export function CompanyDrawerPage(): ReactElement {
 }
 
 // The side column of the page: a white column from the top of the page to its bottom, against its right edge (the
-// negative margins undo the page's padding). In a drawer the column is only parted from the tabs by a rule.
+// negative margins undo the page's padding). In a drawer the column is parted from the tabs by a rule that runs to the
+// drawer's footer: the column stretches down the body and over its bottom padding.
 const ASIDE = {
   page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6',
-  drawer: 'lg:border-l lg:pl-6',
+  drawer: 'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-5 lg:pl-6',
+} as const;
+// The two columns: in a drawer they fill the body's height, so the side column's rule reaches its bottom.
+const COLUMNS = {
+  page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]',
+  drawer:
+    'grid items-start gap-6 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_19rem]',
 } as const;
 
 function CompanyPageContent({
@@ -394,7 +401,7 @@ function CompanyPageContent({
   } else {
     body = (
       // The header heads the left column, so the side card starts at the top of the page, beside the title.
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
+      <div className={COLUMNS[presentation]}>
         <div className='flex min-w-0 flex-col gap-4'>
           {/* In a drawer the name and its line are the drawer's title. */}
           {presentation === 'page' ? header : null}
@@ -485,6 +492,8 @@ function CompanyPageContent({
     return (
       <RouteDrawer
         className='sm:max-w-5xl'
+        // The company's own page, on the tab shown here.
+        pageTo={`/companies/${encodeURIComponent(companyId)}${currentTab ? `/${currentTab}` : ''}`}
         title={shown?.name ?? t('companies.detail.title')}
         description={description}
         footer={
