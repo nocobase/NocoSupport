@@ -159,7 +159,7 @@ export function PropertyCard({
       >
         <h2
           className={cn(
-            // Application change: the card's title is muted, labels read in the foreground and values muted.
+            // Application change: the card's title is muted; labels and values read in the foreground.
             'flex items-center gap-2 text-sm font-semibold text-muted-foreground',
             variant === 'inline' && 'pb-2',
           )}
@@ -255,7 +255,7 @@ export function PropertyRow({
       )}
       <div
         ref={valueRef}
-        className='relative min-w-0 text-muted-foreground [&_input]:text-foreground [&_textarea]:text-foreground'
+        className='relative min-w-0'
         data-copyable={copyable ? '' : undefined}
       >
         {children}
@@ -1070,7 +1070,8 @@ export function PropertyLongText({
   readonly maxLength?: number;
   readonly onChange: (value: string | null) => void;
 }): ReactElement {
-  const { variant } = useCard();
+  const card = useCard();
+  const { variant } = card;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -1105,84 +1106,97 @@ export function PropertyLongText({
       </div>
     );
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next, details) => {
-        if (next) {
-          setOpen(true);
-          if (blank) edit();
-          return;
-        }
-        // Escape leaves the text as it was; any other way out saves it.
-        if (editing && details.reason !== 'escape-key') save();
-        setEditing(false);
-        setOpen(false);
-      }}
-    >
-      <PopoverTrigger
-        id={id}
-        nativeButton={false}
-        aria-label={label}
-        render={<div />}
-        className='-mx-2 block cursor-pointer rounded-md px-2 py-1 text-left transition-colors hover:bg-hover'
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(next, details) => {
+          if (next) {
+            setOpen(true);
+            if (blank) edit();
+            return;
+          }
+          // Escape leaves the text as it was; any other way out saves it.
+          if (editing && details.reason !== 'escape-key') save();
+          setEditing(false);
+          setOpen(false);
+        }}
       >
-        {blank ? (
-          <Empty placeholder={placeholder} />
-        ) : (
-          <FadingText>{value}</FadingText>
-        )}
-      </PopoverTrigger>
-      {/* Beside the column, toward the page's middle; a very long text scrolls inside. */}
-      <PopoverContent
-        side='left'
-        align='start'
-        sideOffset={8}
-        initialFocus={blank ? editorRef : true}
-        className='max-h-[min(36rem,70vh)] w-[28rem] max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto p-4'
-      >
-        <span className='truncate text-xs font-medium text-muted-foreground'>
-          {label}
-        </span>
-        {editing ? (
-          <Textarea
-            maxLength={maxLength}
-            ref={editorRef}
-            aria-label={label}
-            autoFocus
-            rows={10}
-            value={draft}
-            data-editing=''
-            className='max-h-[50vh] text-sm leading-relaxed'
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (composing(event)) return;
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                save();
+        <PopoverTrigger
+          id={id}
+          nativeButton={false}
+          aria-label={label}
+          render={<div />}
+          className='-mx-2 block cursor-pointer rounded-md px-2 py-1 text-left transition-colors hover:bg-hover'
+        >
+          {blank ? (
+            <Empty placeholder={placeholder} />
+          ) : (
+            <FadingText>{value}</FadingText>
+          )}
+        </PopoverTrigger>
+        {/* Beside the column, toward the page's middle; a very long text scrolls inside. */}
+        <PopoverContent
+          side='left'
+          align='start'
+          sideOffset={8}
+          initialFocus={blank ? editorRef : true}
+          className='max-h-[min(36rem,70vh)] w-[28rem] max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto p-4'
+        >
+          <span className='truncate text-xs font-medium text-muted-foreground'>
+            {label}
+          </span>
+          {editing ? (
+            <Textarea
+              maxLength={maxLength}
+              ref={editorRef}
+              aria-label={label}
+              autoFocus
+              rows={10}
+              value={draft}
+              data-editing=''
+              className='max-h-[50vh] text-sm leading-relaxed'
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (composing(event)) return;
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  save();
+                }
+              }}
+            />
+          ) : (
+            // A double-click edits it, as it does every other value.
+            <div
+              className={cn(
+                'text-sm leading-relaxed break-words whitespace-pre-line',
+                editable && 'cursor-text',
+              )}
+              onDoubleClick={
+                editable
+                  ? () => {
+                      window.getSelection()?.removeAllRanges();
+                      edit();
+                    }
+                  : undefined
               }
-            }}
-          />
-        ) : (
-          // A double-click edits it, as it does every other value.
-          <div
-            className={cn(
-              'text-sm leading-relaxed break-words whitespace-pre-line',
-              editable && 'cursor-text',
-            )}
-            onDoubleClick={
-              editable
-                ? () => {
-                    window.getSelection()?.removeAllRanges();
-                    edit();
-                  }
-                : undefined
-            }
-          >
-            {value}
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
+            >
+              {value}
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
+      {/* The row's pencil, as every other editable value has, opening the text straight into editing (application
+        addition). */}
+      {editable ? (
+        <PencilButton
+          label={fill(card.labels.edit ?? 'Edit {label}', { label })}
+          onClick={() => {
+            setOpen(true);
+            edit();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
