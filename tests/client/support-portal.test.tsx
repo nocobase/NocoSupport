@@ -10,6 +10,8 @@ import {
   type PortalContextValue,
   type PortalMe,
 } from '../../client/layouts/portal-me.js';
+import { PortalLayout } from '../../client/layouts/portal-layout.js';
+import { AppThemeProvider } from '../../client/theme/index.js';
 import enUS from '../../client/locales/en-US.js';
 import PortalIndexPage from '../../client/pages/portal/index.js';
 import PortalTicketPage from '../../client/pages/portal/tickets/detail.js';
@@ -77,6 +79,7 @@ let postMessage: (call: ApiCall) => unknown;
 let resolveAnswer: () => unknown;
 let createAnswer: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {
+  if (call.method === 'GET' && call.path === 'portal/me') return { data: me };
   if (call.method === 'GET' && call.path === 'portal/tickets')
     return listAnswer(call);
   if (call.method === 'POST' && call.path === 'portal/tickets')
@@ -176,6 +179,45 @@ describe('portal shell', () => {
       </PortalIdentityContext.Provider>
     );
   }
+
+  it('heads the portal with the whole NocoSupport logo, its name and the company', async () => {
+    // The header's appearance menu reads the color-scheme media query.
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    await renderSupport(
+      <Routes>
+        <Route
+          path='/portal'
+          element={
+            <AppThemeProvider>
+              <PortalLayout routes={[]} />
+            </AppThemeProvider>
+          }
+        />
+      </Routes>,
+      { route: '/portal', grants: {}, api },
+    );
+
+    const brand = await screen.findByRole('link', {
+      name: enUS['navigation.brandHome'],
+    });
+    expect(brand).toHaveAttribute('href', '/portal');
+    // The lockup, not the compact mark alone.
+    expect(brand.querySelector('svg')).toHaveAttribute(
+      'viewBox',
+      expect.stringMatching(/^0 0 121\./u),
+    );
+    expect(screen.getByText(enUS.portal.header.title)).toBeInTheDocument();
+    expect(await screen.findByText(me.company.name)).toBeInTheDocument();
+  });
 
   it('sends a customer away from staff routes, and lets staff through', async () => {
     await renderSupport(<Guarded identity={{ status: 'portal' }} />, {

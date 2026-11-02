@@ -76,7 +76,13 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
           <div className='flex min-h-svh flex-col bg-background'>
             <LayoutHeader className='sticky top-0 z-40 justify-between gap-3'>
               <div className='flex min-w-0 items-center gap-3'>
-                <AppBrand to='/portal' compact />
+                {/* The whole NocoSupport logo, then the portal's name after a divider. */}
+                <AppBrand to='/portal' />
+                {/* A plain decorative rule: the Separator primitive stretches to the header's height. */}
+                <span
+                  aria-hidden='true'
+                  className='h-4 w-px shrink-0 bg-border'
+                />
                 <span className='truncate text-sm font-medium'>
                   {t('portal.header.title')}
                 </span>
