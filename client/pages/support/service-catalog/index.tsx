@@ -36,11 +36,13 @@ import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { Service } from '../types.js';
 import { ServiceCard } from './service-card.js';
+import { useCatalogReorder } from './use-catalog-reorder.js';
 
 /**
  * Route `/settings/services`: the service catalog, opened with the settings item's `read`; changes need `update`.
  * The catalog answers whole, in its own order (sort, then name), and holds a handful of services, so each one is a
- * card that opens in place to its whole form: read and edited here, and a new one is a card at the top.
+ * card that opens in place to its whole form: read and edited here, and a new one is a card at the top. Who may
+ * change the catalog orders it by dragging the cards.
  */
 export default function ServiceCatalogPage(): ReactElement {
   const { t } = useTranslation();
@@ -100,6 +102,14 @@ export default function ServiceCatalogPage(): ReactElement {
   });
   // The new service's card, open at the top until it is saved or cancelled.
   const [creating, setCreating] = useState(false);
+
+  // Dragging orders the whole catalog, so not while a search shows part of it or a new service is being written.
+  const { ordered, itemProps } = useCatalogReorder({
+    rows: rows ?? [],
+    enabled: canUpdate && !rowsFiltered && !creating && (rows?.length ?? 0) > 1,
+    reload,
+    replaceData: request.replaceData,
+  });
 
   const [deletion, setDeletion] = useState<{
     readonly open: boolean;
@@ -162,24 +172,29 @@ export default function ServiceCatalogPage(): ReactElement {
             </Button>
           </div>
         ) : null}
-        {rows.map((service) => (
-          <ServiceCard
-            key={service.id}
-            service={service}
-            canUpdate={canUpdate}
-            onDirtyChange={markDirty}
-            onChanged={reload}
-            onDelete={() =>
-              setDeletion({
-                open: true,
-                target: {
-                  name: service.name,
-                  path: `services/${encodeURIComponent(service.id)}`,
-                },
-              })
-            }
-          />
-        ))}
+        {ordered.map((service, index) => {
+          const { wrapper, reorder } = itemProps(service, index);
+          return (
+            <div key={service.id} {...wrapper}>
+              <ServiceCard
+                service={service}
+                canUpdate={canUpdate}
+                onDirtyChange={markDirty}
+                onChanged={reload}
+                reorder={reorder}
+                onDelete={() =>
+                  setDeletion({
+                    open: true,
+                    target: {
+                      name: service.name,
+                      path: `services/${encodeURIComponent(service.id)}`,
+                    },
+                  })
+                }
+              />
+            </div>
+          );
+        })}
       </div>
     );
   }

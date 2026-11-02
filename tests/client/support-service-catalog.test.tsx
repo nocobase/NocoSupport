@@ -201,6 +201,98 @@ describe('service catalog', () => {
   });
 });
 
+describe('catalog order', () => {
+  const menu = async (name: string) =>
+    userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.more.replace('{{name}}', name),
+      }),
+    );
+
+  it('offers a drag handle on each card', async () => {
+    await render('/settings/services');
+    expect(
+      await screen.findByRole('img', {
+        name: enUS.services.reorder.handle.replace('{{name}}', standard.name),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no handle while a search shows part of the catalog', async () => {
+    await render('/settings/services?q=support');
+    await triggerOf(standard.name);
+    expect(
+      screen.queryByRole('img', {
+        name: enUS.services.reorder.handle.replace('{{name}}', standard.name),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('moves a service down from its menu, sending the whole order with versions', async () => {
+    saveAnswer = vi.fn(() => ({ data: [premium, standard] }));
+    const page = await render('/settings/services');
+
+    await menu(standard.name);
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.services.reorder.moveUp }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.services.reorder.moveDown,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(saveAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'services/reorder',
+          json: {
+            order: [
+              { id: 's-2', version: 5 },
+              { id: 's-1', version: 1 },
+            ],
+          },
+        }),
+      ),
+    );
+    expect(page.toasts()).toEqual([
+      expect.objectContaining({
+        type: 'success',
+        title: enUS.services.reorder.moved.replace('{{name}}', standard.name),
+      }),
+    ]);
+    // The cards' triggers, in the order the page shows them.
+    const triggers = screen.getAllByRole('button', {
+      name: /^(Standard|Premium) support/u,
+    });
+    expect(triggers.map((button) => button.textContent)).toEqual([
+      expect.stringContaining(premium.name),
+      expect.stringContaining(standard.name),
+    ]);
+  });
+
+  it('says the catalog changed and reads it again when someone reordered first', async () => {
+    saveAnswer = () => apiError(409, 'RECORD_CHANGED');
+    const page = await render('/settings/services');
+
+    await menu(premium.name);
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.services.reorder.moveUp,
+      }),
+    );
+    await waitFor(() =>
+      expect(page.toasts()).toEqual([
+        expect.objectContaining({
+          type: 'info',
+          title: enUS.services.reorder.changed,
+        }),
+      ]),
+    );
+  });
+});
+
 describe('service form', () => {
   it('checks every rule on submit, sending nothing', async () => {
     saveAnswer = vi.fn(() => apiError(500));

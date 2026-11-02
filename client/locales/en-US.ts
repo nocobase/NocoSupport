@@ -483,6 +483,16 @@ const enUS = {
     companies_one: '{{formatted}} company',
     companies_other: '{{formatted}} companies',
     warnValue: 'When less than {{percent}}% of the time is left',
+    reorder: {
+      handle: 'Drag to reorder "{{name}}"',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      moved: 'Moved "{{name}}"',
+      changed:
+        'The catalog was just changed by someone else. Showing the latest.',
+      unknown:
+        "Couldn't confirm the order was saved. Showing the current order.",
+    },
     detail: {
       editHint: 'Double-click a value to edit it.',
       yes: 'Yes',
@@ -517,15 +527,12 @@ const enUS = {
       days_other: '{{count}} days',
     },
     sections: {
-      basics: 'Basics',
       sla: 'SLA',
       targets: 'Targets',
     },
     fields: {
       name: 'Name',
       description: 'Description',
-      sort: 'Sort order',
-      sortHint: 'Lower numbers come first.',
       enabled: 'Enabled',
       warnPercent: 'Warn before breach',
       warnHint: 'Warn when less than this share of the time is left.',
@@ -550,7 +557,6 @@ const enUS = {
     form: {
       nameRequired: 'Enter a name',
       nameTaken: 'A service with this name already exists',
-      sortInvalid: 'Enter a whole number',
       warnInvalid: 'Enter a whole number from 1 to 99',
       workDaysRequired: 'Choose at least one working day',
       dayStartRequired: 'Enter a start time',

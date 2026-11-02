@@ -2,13 +2,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useMemo, useRef } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
 
 import { FeedbackForm } from '#components/feedback-form';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 import { Checkbox } from '#components/ui/checkbox';
 import {
   Combobox,
@@ -20,13 +25,11 @@ import {
 } from '#components/ui/combobox';
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
-  FieldSeparator,
   FieldSet,
 } from '#components/ui/field';
 import {
@@ -148,7 +151,6 @@ export function ServiceForm({
         nameRequired: t('services.form.nameRequired'),
         nameTooLong: t('support.tooLong', { max: 64 }),
         descriptionTooLong: t('support.tooLong', { max: 255 }),
-        sortInvalid: t('services.form.sortInvalid'),
         warnInvalid: t('services.form.warnInvalid'),
         workDaysRequired: t('services.form.workDaysRequired'),
         dayStartRequired: t('services.form.dayStartRequired'),
@@ -357,7 +359,7 @@ export function ServiceForm({
       error={rootError}
       errorContent={rootContent}
       onSubmit={(event) => onSubmit(event)}
-      className='flex flex-col gap-6'
+      className='flex flex-col gap-4'
     >
       <UnknownOutcome
         outcome={outcome}
@@ -369,185 +371,143 @@ export function ServiceForm({
           if (result === 'committed' && found) onSaved(found);
         }}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('services.sections.basics')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <FieldGroup>
-            <Controller
-              control={form.control}
-              name='name'
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${FORM_ID}-name`}>
-                    {t('services.fields.name')}
-                    <RequiredMark />
-                  </FieldLabel>
-                  <Input
-                    {...field}
-                    id={`${FORM_ID}-name`}
-                    autoComplete='off'
-                    disabled={readOnly}
-                    aria-required='true'
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='description'
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${FORM_ID}-description`}>
-                    {t('services.fields.description')}
-                  </FieldLabel>
-                  <Textarea
-                    {...field}
-                    id={`${FORM_ID}-description`}
-                    rows={2}
-                    disabled={readOnly}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='sort'
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${FORM_ID}-sort`}>
-                    {t('services.fields.sort')}
-                    <RequiredMark />
-                  </FieldLabel>
-                  <Input
-                    {...field}
-                    id={`${FORM_ID}-sort`}
-                    type='number'
-                    inputMode='numeric'
-                    step={1}
-                    className='w-32'
-                    disabled={readOnly}
-                    aria-required='true'
-                    aria-invalid={fieldState.invalid}
-                  />
+      {/* Laid out as the card shows the service when it is not being edited: a label beside each value, in the same
+          order, then the targets table, so editing changes the values and not the page. */}
+      <div className='grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start'>
+        <FormRow
+          label={t('services.fields.name')}
+          htmlFor={`${FORM_ID}-name`}
+          required
+        >
+          <Controller
+            control={form.control}
+            name='name'
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className='gap-1'>
+                <Input
+                  {...field}
+                  id={`${FORM_ID}-name`}
+                  autoComplete='off'
+                  className='max-w-md'
+                  disabled={readOnly}
+                  aria-required='true'
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FormRow>
+        <FormRow
+          label={t('services.fields.description')}
+          htmlFor={`${FORM_ID}-description`}
+        >
+          <Controller
+            control={form.control}
+            name='description'
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className='gap-1'>
+                <Textarea
+                  {...field}
+                  id={`${FORM_ID}-description`}
+                  rows={2}
+                  className='max-w-md'
+                  disabled={readOnly}
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FormRow>
+        <FormRow
+          label={t('services.fields.enabled')}
+          htmlFor={`${FORM_ID}-enabled`}
+        >
+          <Controller
+            control={form.control}
+            name='enabled'
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className='gap-1 pt-2'>
+                <Switch
+                  ref={field.ref}
+                  id={`${FORM_ID}-enabled`}
+                  data-field-path='enabled'
+                  // The default service is always enabled (design §3).
+                  checked={isDefault ? true : field.value}
+                  disabled={readOnly || isDefault}
+                  onCheckedChange={(checked: boolean) =>
+                    field.onChange(checked)
+                  }
+                  onBlur={field.onBlur}
+                  aria-invalid={fieldState.invalid}
+                />
+                {isDefault ? (
                   <FieldDescription>
-                    {t('services.fields.sortHint')}
+                    {t('services.defaultMustBeEnabled')}
                   </FieldDescription>
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='enabled'
-              render={({ field, fieldState }) => (
-                <Field
-                  orientation='horizontal'
-                  data-invalid={fieldState.invalid}
-                >
-                  <Switch
-                    ref={field.ref}
-                    id={`${FORM_ID}-enabled`}
-                    data-field-path='enabled'
-                    // The default service is always enabled (design §3).
-                    checked={isDefault ? true : field.value}
-                    disabled={readOnly || isDefault}
-                    onCheckedChange={(checked: boolean) =>
-                      field.onChange(checked)
-                    }
-                    onBlur={field.onBlur}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldContent>
-                    <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-                      {t('services.fields.enabled')}
-                    </FieldLabel>
-                    {isDefault ? (
-                      <FieldDescription>
-                        {t('services.defaultMustBeEnabled')}
-                      </FieldDescription>
-                    ) : null}
-                    <FieldError errors={[fieldState.error]} />
-                  </FieldContent>
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='isDefault'
-              render={({ field }) => (
-                <Field orientation='horizontal'>
-                  <Switch
-                    ref={field.ref}
-                    id={`${FORM_ID}-default`}
-                    checked={field.value}
-                    disabled={readOnly || defaultLocked}
-                    onCheckedChange={(checked: boolean) =>
-                      field.onChange(checked)
-                    }
-                    onBlur={field.onBlur}
-                  />
-                  <FieldContent>
-                    <FieldLabel htmlFor={`${FORM_ID}-default`}>
-                      {t('services.setDefault')}
-                    </FieldLabel>
-                    <FieldDescription>
-                      {t('services.defaultHint')}
-                    </FieldDescription>
-                  </FieldContent>
-                </Field>
-              )}
-            />
-          </FieldGroup>
-        </CardContent>
-      </Card>
-
-      {/* Everything the SLA clock follows, in one section: when it runs, the targets, and when to warn. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('services.sections.sla')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <FieldGroup>
+                ) : null}
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FormRow>
+        <FormRow label={t('services.default')} htmlFor={`${FORM_ID}-default`}>
+          <Controller
+            control={form.control}
+            name='isDefault'
+            render={({ field }) => (
+              <Field className='gap-1 pt-2'>
+                <Switch
+                  ref={field.ref}
+                  id={`${FORM_ID}-default`}
+                  checked={field.value}
+                  disabled={readOnly || defaultLocked}
+                  onCheckedChange={(checked: boolean) =>
+                    field.onChange(checked)
+                  }
+                  onBlur={field.onBlur}
+                />
+                <FieldDescription>{t('services.defaultHint')}</FieldDescription>
+              </Field>
+            )}
+          />
+        </FormRow>
+        <FormRow
+          label={t('services.fields.hoursMode')}
+          labelId={`${FORM_ID}-hours-label`}
+        >
+          <div className='flex flex-col gap-3 pt-2'>
             <Controller
               control={form.control}
               name='hoursMode'
               render={({ field }) => (
-                <FieldSet>
-                  <FieldLegend variant='label'>
-                    {t('services.fields.hoursMode')}
-                  </FieldLegend>
-                  <RadioGroup
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={readOnly}
-                    className='flex flex-wrap gap-6'
-                  >
-                    <Field orientation='horizontal'>
-                      <RadioGroupItem
-                        value='always'
-                        id={`${FORM_ID}-hours-always`}
-                      />
-                      <FieldLabel htmlFor={`${FORM_ID}-hours-always`}>
-                        {t('services.hours.always')}
-                      </FieldLabel>
-                    </Field>
-                    <Field orientation='horizontal'>
-                      <RadioGroupItem
-                        value='custom'
-                        id={`${FORM_ID}-hours-custom`}
-                      />
-                      <FieldLabel htmlFor={`${FORM_ID}-hours-custom`}>
-                        {t('services.hours.custom')}
-                      </FieldLabel>
-                    </Field>
-                  </RadioGroup>
-                </FieldSet>
+                <RadioGroup
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={readOnly}
+                  aria-labelledby={`${FORM_ID}-hours-label`}
+                  className='flex flex-wrap gap-6'
+                >
+                  <Field orientation='horizontal' className='w-auto'>
+                    <RadioGroupItem
+                      value='always'
+                      id={`${FORM_ID}-hours-always`}
+                    />
+                    <FieldLabel htmlFor={`${FORM_ID}-hours-always`}>
+                      {t('services.hours.always')}
+                    </FieldLabel>
+                  </Field>
+                  <Field orientation='horizontal' className='w-auto'>
+                    <RadioGroupItem
+                      value='custom'
+                      id={`${FORM_ID}-hours-custom`}
+                    />
+                    <FieldLabel htmlFor={`${FORM_ID}-hours-custom`}>
+                      {t('services.hours.custom')}
+                    </FieldLabel>
+                  </Field>
+                </RadioGroup>
               )}
             />
             {hoursMode === 'custom' ? (
@@ -556,10 +516,12 @@ export function ServiceForm({
                   control={form.control}
                   name='workDays'
                   render={({ field, fieldState }) => (
-                    <FieldSet data-invalid={fieldState.invalid}>
-                      <FieldLegend variant='label'>
+                    <FieldSet
+                      data-invalid={fieldState.invalid}
+                      className='gap-1'
+                    >
+                      <FieldLegend className='sr-only'>
                         {t('services.fields.workDays')}
-                        <RequiredMark />
                       </FieldLegend>
                       <FieldGroup
                         data-slot='checkbox-group'
@@ -611,15 +573,20 @@ export function ServiceForm({
                     </FieldSet>
                   )}
                 />
-                <div className='grid gap-4 sm:grid-cols-[8rem_8rem_minmax(0,1fr)]'>
+                <div className='flex flex-wrap items-start gap-3'>
                   <Controller
                     control={form.control}
                     name='dayStart'
                     render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor={`${FORM_ID}-day-start`}>
+                      <Field
+                        data-invalid={fieldState.invalid}
+                        className='w-32 gap-1'
+                      >
+                        <FieldLabel
+                          htmlFor={`${FORM_ID}-day-start`}
+                          className='sr-only'
+                        >
                           {t('services.fields.dayStart')}
-                          <RequiredMark />
                         </FieldLabel>
                         <Input
                           {...field}
@@ -632,14 +599,20 @@ export function ServiceForm({
                       </Field>
                     )}
                   />
+                  <span className='pt-2 text-muted-foreground'>–</span>
                   <Controller
                     control={form.control}
                     name='dayEnd'
                     render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor={`${FORM_ID}-day-end`}>
+                      <Field
+                        data-invalid={fieldState.invalid}
+                        className='w-32 gap-1'
+                      >
+                        <FieldLabel
+                          htmlFor={`${FORM_ID}-day-end`}
+                          className='sr-only'
+                        >
                           {t('services.fields.dayEnd')}
-                          <RequiredMark />
                         </FieldLabel>
                         <Input
                           {...field}
@@ -652,202 +625,235 @@ export function ServiceForm({
                       </Field>
                     )}
                   />
-                  <Controller
-                    control={form.control}
-                    name='timezone'
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor={`${FORM_ID}-timezone`}>
-                          {t('services.fields.timezone')}
-                          <RequiredMark />
-                        </FieldLabel>
-                        <Combobox
-                          items={zones}
-                          value={field.value || null}
-                          disabled={readOnly}
-                          onValueChange={(zone: string | null) =>
-                            field.onChange(zone ?? '')
-                          }
+                  <div className='w-full max-w-xs'>
+                    <Controller
+                      control={form.control}
+                      name='timezone'
+                      render={({ field, fieldState }) => (
+                        <Field
+                          data-invalid={fieldState.invalid}
+                          className='gap-1'
                         >
-                          <ComboboxInput
-                            id={`${FORM_ID}-timezone`}
-                            data-field-path='timezone'
-                            className='w-full'
-                            placeholder={t(
-                              'services.fields.timezonePlaceholder',
-                            )}
-                            aria-invalid={fieldState.invalid || undefined}
-                            onBlur={field.onBlur}
+                          <FieldLabel
+                            htmlFor={`${FORM_ID}-timezone`}
+                            className='sr-only'
+                          >
+                            {t('services.fields.timezone')}
+                          </FieldLabel>
+                          <Combobox
+                            items={zones}
+                            value={field.value || null}
                             disabled={readOnly}
-                          />
-                          <ComboboxContent>
-                            <ComboboxEmpty>
-                              {t('support.picker.empty')}
-                            </ComboboxEmpty>
-                            <ComboboxList>
-                              {(zone: string) => (
-                                <ComboboxItem key={zone} value={zone}>
-                                  {zone}
-                                </ComboboxItem>
+                            onValueChange={(zone: string | null) =>
+                              field.onChange(zone ?? '')
+                            }
+                          >
+                            <ComboboxInput
+                              id={`${FORM_ID}-timezone`}
+                              data-field-path='timezone'
+                              className='w-full'
+                              placeholder={t(
+                                'services.fields.timezonePlaceholder',
                               )}
-                            </ComboboxList>
-                          </ComboboxContent>
-                        </Combobox>
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
+                              aria-invalid={fieldState.invalid || undefined}
+                              onBlur={field.onBlur}
+                              disabled={readOnly}
+                            />
+                            <ComboboxContent>
+                              <ComboboxEmpty>
+                                {t('support.picker.empty')}
+                              </ComboboxEmpty>
+                              <ComboboxList>
+                                {(zone: string) => (
+                                  <ComboboxItem key={zone} value={zone}>
+                                    {zone}
+                                  </ComboboxItem>
+                                )}
+                              </ComboboxList>
+                            </ComboboxContent>
+                          </Combobox>
+                          <FieldError errors={[fieldState.error]} />
+                        </Field>
+                      )}
+                    />
+                  </div>
                 </div>
               </>
             ) : null}
-            <FieldSeparator />
-            {/* A fieldset is as wide as its content by default; `min-w-0` lets the table scroll inside it instead. */}
-            <FieldSet className='min-w-0'>
-              <FieldLegend variant='label'>
-                {t('services.sections.targets')}
-              </FieldLegend>
-              <FieldDescription>
-                {t('services.fields.targetsHint')}
-              </FieldDescription>
-              {/* The table scrolls sideways on a narrow screen (design §8). */}
-              <Table className='min-w-xl'>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('services.fields.priority')}</TableHead>
-                    {TARGET_KINDS.map((kind) => (
-                      <TableHead key={kind}>
-                        {t(`services.kind.${kind}`)}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {PRIORITIES.map((priority) => (
-                    <TableRow key={priority}>
-                      <TableCell className='font-medium'>
-                        {t(`services.priority.${priority}`)}
-                      </TableCell>
-                      {TARGET_KINDS.map((kind) => {
-                        const names = {
-                          priority: t(`services.priority.${priority}`),
-                          kind: t(`services.kind.${kind}`),
-                        };
-                        return (
-                          <TableCell key={kind} className='align-top'>
-                            <div className='flex items-start gap-1'>
-                              <Controller
-                                control={form.control}
-                                name={`targets.${priority}.${kind}.value`}
-                                render={({ field, fieldState }) => (
-                                  // A Field of its own, so the form finds this error rather than adding another.
-                                  <Field
-                                    data-invalid={fieldState.invalid}
-                                    className='w-auto gap-1'
-                                  >
-                                    <Input
-                                      {...field}
-                                      type='number'
-                                      inputMode='numeric'
-                                      min={1}
-                                      step={1}
-                                      className='w-20'
-                                      disabled={readOnly}
-                                      aria-label={t(
-                                        'services.fields.targetValue',
-                                        names,
-                                      )}
-                                      aria-invalid={fieldState.invalid}
-                                    />
-                                    <FieldError
-                                      className='max-w-40 text-xs whitespace-normal'
-                                      errors={[fieldState.error]}
-                                    />
-                                  </Field>
+          </div>
+        </FormRow>
+        <FormRow
+          label={t('services.fields.warnPercent')}
+          htmlFor={`${FORM_ID}-warn`}
+          required
+        >
+          <Controller
+            control={form.control}
+            name='warnPercent'
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className='gap-1'>
+                <InputGroup className='w-32'>
+                  <InputGroupInput
+                    {...field}
+                    id={`${FORM_ID}-warn`}
+                    type='number'
+                    inputMode='numeric'
+                    min={1}
+                    max={99}
+                    disabled={readOnly}
+                    aria-required='true'
+                    aria-invalid={fieldState.invalid}
+                  />
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupText>%</InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldDescription>
+                  {t('services.fields.warnHint')}
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FormRow>
+      </div>
+      {/* A fieldset is as wide as its content by default; `min-w-0` lets the table scroll inside it instead. */}
+      <FieldSet className='min-w-0 gap-2'>
+        <FieldLegend className='sr-only'>
+          {t('services.sections.targets')}
+        </FieldLegend>
+        {/* The table scrolls sideways on a narrow screen (design §8). */}
+        <Table className='min-w-xl'>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('services.fields.priority')}</TableHead>
+              {TARGET_KINDS.map((kind) => (
+                <TableHead key={kind}>{t(`services.kind.${kind}`)}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {PRIORITIES.map((priority) => (
+              <TableRow key={priority}>
+                <TableCell className='font-medium'>
+                  {t(`services.priority.${priority}`)}
+                </TableCell>
+                {TARGET_KINDS.map((kind) => {
+                  const names = {
+                    priority: t(`services.priority.${priority}`),
+                    kind: t(`services.kind.${kind}`),
+                  };
+                  return (
+                    <TableCell key={kind} className='align-top'>
+                      <div className='flex items-start gap-1'>
+                        <Controller
+                          control={form.control}
+                          name={`targets.${priority}.${kind}.value`}
+                          render={({ field, fieldState }) => (
+                            // A Field of its own, so the form finds this error rather than adding another.
+                            <Field
+                              data-invalid={fieldState.invalid}
+                              className='w-auto gap-1'
+                            >
+                              <Input
+                                {...field}
+                                type='number'
+                                inputMode='numeric'
+                                min={1}
+                                step={1}
+                                className='w-20'
+                                disabled={readOnly}
+                                aria-label={t(
+                                  'services.fields.targetValue',
+                                  names,
                                 )}
+                                aria-invalid={fieldState.invalid}
                               />
-                              <Controller
-                                control={form.control}
-                                name={`targets.${priority}.${kind}.unit`}
-                                render={({ field }) => (
-                                  <Select
-                                    items={DURATION_UNITS.map((unit) => ({
-                                      value: unit,
-                                      label: t(`services.unit.${unit}`),
-                                    }))}
-                                    value={field.value}
-                                    disabled={readOnly}
-                                    onValueChange={(value: string | null) => {
-                                      if (value) field.onChange(value);
-                                    }}
-                                  >
-                                    <SelectTrigger
-                                      ref={field.ref}
-                                      className='w-24'
-                                      aria-label={t(
-                                        'services.fields.targetUnit',
-                                        names,
-                                      )}
-                                      onBlur={field.onBlur}
-                                    >
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className={SELECT_CONTENT}>
-                                      <SelectGroup>
-                                        {DURATION_UNITS.map((unit) => (
-                                          <SelectItem key={unit} value={unit}>
-                                            {t(`services.unit.${unit}`)}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectGroup>
-                                    </SelectContent>
-                                  </Select>
+                              <FieldError
+                                className='max-w-40 text-xs whitespace-normal'
+                                errors={[fieldState.error]}
+                              />
+                            </Field>
+                          )}
+                        />
+                        <Controller
+                          control={form.control}
+                          name={`targets.${priority}.${kind}.unit`}
+                          render={({ field }) => (
+                            <Select
+                              items={DURATION_UNITS.map((unit) => ({
+                                value: unit,
+                                label: t(`services.unit.${unit}`),
+                              }))}
+                              value={field.value}
+                              disabled={readOnly}
+                              onValueChange={(value: string | null) => {
+                                if (value) field.onChange(value);
+                              }}
+                            >
+                              <SelectTrigger
+                                ref={field.ref}
+                                className='w-24'
+                                aria-label={t(
+                                  'services.fields.targetUnit',
+                                  names,
                                 )}
-                              />
-                            </div>
-                          </TableCell>
-                        );
-                      })}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </FieldSet>
-            <FieldSeparator />
-            <Controller
-              control={form.control}
-              name='warnPercent'
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${FORM_ID}-warn`}>
-                    {t('services.fields.warnPercent')}
-                    <RequiredMark />
-                  </FieldLabel>
-                  <InputGroup className='w-32'>
-                    <InputGroupInput
-                      {...field}
-                      id={`${FORM_ID}-warn`}
-                      type='number'
-                      inputMode='numeric'
-                      min={1}
-                      max={99}
-                      disabled={readOnly}
-                      aria-required='true'
-                      aria-invalid={fieldState.invalid}
-                    />
-                    <InputGroupAddon align='inline-end'>
-                      <InputGroupText>%</InputGroupText>
-                    </InputGroupAddon>
-                  </InputGroup>
-                  <FieldDescription>
-                    {t('services.fields.warnHint')}
-                  </FieldDescription>
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-          </FieldGroup>
-        </CardContent>
-      </Card>
+                                onBlur={field.onBlur}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className={SELECT_CONTENT}>
+                                <SelectGroup>
+                                  {DURATION_UNITS.map((unit) => (
+                                    <SelectItem key={unit} value={unit}>
+                                      {t(`services.unit.${unit}`)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                      </div>
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <FieldDescription>{t('services.fields.targetsHint')}</FieldDescription>
+      </FieldSet>
     </FeedbackForm>
+  );
+}
+
+/** A label beside its control, as the service's values are shown beside theirs. */
+function FormRow({
+  label,
+  htmlFor,
+  labelId,
+  required = false,
+  children,
+}: {
+  readonly label: string;
+  /** The control the label names; a group of controls names its label by `labelId` instead. */
+  readonly htmlFor?: string;
+  readonly labelId?: string;
+  readonly required?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <>
+      <FieldLabel
+        id={labelId}
+        htmlFor={htmlFor}
+        className='font-normal text-muted-foreground sm:pt-2'
+      >
+        {label}
+        {required ? <RequiredMark /> : null}
+      </FieldLabel>
+      <div className='min-w-0'>{children}</div>
+    </>
   );
 }

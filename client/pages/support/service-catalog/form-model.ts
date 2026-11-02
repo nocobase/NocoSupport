@@ -82,7 +82,6 @@ export function serviceDefaults(service: Service | undefined) {
   return {
     name: service?.name ?? '',
     description: service?.description ?? '',
-    sort: String(service?.sort ?? 0),
     enabled: service?.enabled ?? true,
     isDefault: service?.isDefault ?? false,
     warnPercent: String(service?.warnPercent ?? 20),
@@ -101,7 +100,6 @@ export interface ServiceFormMessages {
   readonly nameRequired: string;
   readonly nameTooLong: string;
   readonly descriptionTooLong: string;
-  readonly sortInvalid: string;
   readonly warnInvalid: string;
   readonly workDaysRequired: string;
   readonly dayStartRequired: string;
@@ -146,14 +144,6 @@ export function serviceSchema(messages: ServiceFormMessages) {
         .min(1, messages.nameRequired)
         .max(64, messages.nameTooLong),
       description: z.string().trim().max(255, messages.descriptionTooLong),
-      sort: z
-        .string()
-        .trim()
-        .refine(
-          (value) =>
-            /^-?\d+$/u.test(value) && Math.abs(Number(value)) <= 100000,
-          messages.sortInvalid,
-        ),
       enabled: z.boolean(),
       isDefault: z.boolean(),
       warnPercent: z
@@ -228,7 +218,7 @@ export function serviceBody(values: ServiceFormValues) {
   return {
     name: values.name.trim(),
     description: values.description.trim() || null,
-    sort: Number(values.sort),
+    // No `sort`: the catalog's order is changed by dragging, and a new service goes last.
     // The default service is always enabled (design §3).
     enabled: values.isDefault ? true : values.enabled,
     isDefault: values.isDefault,

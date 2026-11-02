@@ -295,7 +295,9 @@ const HoursMode = z.enum(['always', 'custom']);
 export const ServiceInput = z.strictObject({
   name: Name(64),
   description: Optional(z.string().trim().max(255)),
-  sort: z.number().int().min(-100000).max(100000),
+  // Omitted, a new service goes last and an edited one keeps its place; the catalog's order changes through
+  // `POST /services/reorder`.
+  sort: z.number().int().min(-100000).max(100000).optional(),
   enabled: z.boolean(),
   isDefault: z.boolean(),
   hoursMode: HoursMode,
@@ -312,6 +314,14 @@ export const ServiceInput = z.strictObject({
 });
 
 export const UpdateServiceInput = ServiceInput.extend({ version: Version });
+
+/** Every service in the new order, each with the version that was read; all move or none does. */
+export const ReorderServicesInput = z.strictObject({
+  order: z
+    .array(z.strictObject({ id: Id, version: Version }))
+    .min(1)
+    .max(500),
+});
 
 export const ListServicesQuery = z.object({
   q: Search,

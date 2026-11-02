@@ -425,6 +425,14 @@ const zhCN: AppResource = {
     companies_one: '{{formatted}} 家公司',
     companies_other: '{{formatted}} 家公司',
     warnValue: '剩余时间低于 {{percent}}% 时',
+    reorder: {
+      handle: '拖动以调整“{{name}}”的顺序',
+      moveUp: '上移',
+      moveDown: '下移',
+      moved: '已移动“{{name}}”',
+      changed: '服务目录刚被别人改过，已显示最新内容。',
+      unknown: '没有确认顺序是否已保存，已显示当前顺序。',
+    },
     detail: {
       editHint: '双击任一字段即可编辑。',
       yes: '是',
@@ -457,12 +465,10 @@ const zhCN: AppResource = {
       days_one: '{{count}} 天',
       days_other: '{{count}} 天',
     },
-    sections: { basics: '基本信息', sla: 'SLA', targets: '时限' },
+    sections: { sla: 'SLA', targets: '时限' },
     fields: {
       name: '名称',
       description: '说明',
-      sort: '排序',
-      sortHint: '小的在前。',
       enabled: '启用',
       warnPercent: '快超时提醒',
       warnHint: '剩余时间低于此比例时提醒',
@@ -487,7 +493,6 @@ const zhCN: AppResource = {
     form: {
       nameRequired: '请输入名称',
       nameTaken: '已有同名的服务',
-      sortInvalid: '请输入整数',
       warnInvalid: '请输入 1 到 99 之间的整数',
       workDaysRequired: '至少选择一个工作日',
       dayStartRequired: '请输入开始时间',

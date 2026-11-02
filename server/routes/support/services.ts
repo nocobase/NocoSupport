@@ -16,6 +16,7 @@ import { SERVICES_SETTINGS } from '../../support/resources.js';
 import type { SlaTargets } from '../../support/values.js';
 import {
   ListServicesQuery,
+  ReorderServicesInput,
   Service as ServiceSchema,
   ServiceInput,
   ServiceParams,
@@ -156,7 +157,7 @@ function serviceValues(input: Input): Record<string, unknown> {
   return {
     name: input.name,
     description: input.description || null,
-    sort: input.sort,
+    ...(input.sort === undefined ? {} : { sort: input.sort }),
     enabled: input.enabled,
     isDefault: input.isDefault,
     warnPercent: input.warnPercent,
@@ -221,6 +222,20 @@ async function readService(
   if (!row) return undefined;
   const counts = await companyCounts(database, [id]);
   return serviceView(row, counts.get(id) ?? 0);
+}
+
+/** The whole catalog in its order, as the list shows it. */
+async function listCatalog(database: DatabaseManager): Promise<ServiceView[]> {
+  const rows = await database.repository('services').findMany({
+    sort: (s) => [
+      s.field('sort').asc(),
+      s.field('name').asc(),
+      s.field('id').asc(),
+    ],
+    limit: 500,
+  });
+  const counts = await companyCounts(database);
+  return rows.map((row) => serviceView(row, counts.get(str(row.id)) ?? 0));
 }
 
 export function serviceRoutes(
@@ -351,6 +366,16 @@ export function serviceRoutes(
           values.isDefault = true;
         }
         if (values.isDefault) await clearOtherDefaults(connection, id);
+        if (values.sort === undefined) {
+          // Last in the catalog's order.
+          const last = await connection.query
+            .selectFrom('services')
+            .select('sort')
+            .orderBy('sort', 'desc')
+            .limit(1)
+            .executeTakeFirst();
+          values.sort = (last ? Number(last.sort) : 0) + 10;
+        }
         const now = new Date();
         const { record } = await connection.repository('services').createOne({
           values: { ...values, id, createdAt: now, updatedAt: now },
@@ -358,6 +383,65 @@ export function serviceRoutes(
         return record;
       });
       return c.json({ data: serviceView(record, 0) }, 201);
+    },
+  );
+
+  routes.post(
+    '/services/reorder',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Reorder the service catalog',
+      operationId: 'reorderServices',
+      description: `${description('update')} Send every service in the new order with the version that was read; all move or none does.`,
+      responses: {
+        '200': dataResponse(
+          ServiceSchema.array(),
+          'The catalog in its new order.',
+        ),
+        ...apiErrorResponses,
+        '409': apiErrorResponse(
+          409,
+          'A service changed, was added or was deleted since the catalog was read (`RECORD_CHANGED`); nothing moved, and `metadata.record` is the latest catalog.',
+        ),
+      },
+    }),
+    apiValidator('json', ReorderServicesInput),
+    async (c) => {
+      const { order } = c.req.valid('json');
+      const moved = await database
+        .transaction(async (connection) => {
+          const current = await connection.query
+            .selectFrom('services')
+            .select(['id', 'version'])
+            .execute();
+          const versions = new Map(
+            current.map((row) => [str(row.id), Number(row.version)]),
+          );
+          const ids = new Set(order.map((entry) => entry.id));
+          if (
+            ids.size !== order.length ||
+            ids.size !== versions.size ||
+            order.some((entry) => versions.get(entry.id) !== entry.version)
+          )
+            return false;
+          for (const [index, entry] of order.entries())
+            await connection.repository('services').updateOne({
+              filter: { id: entry.id },
+              ifVersion: entry.version,
+              values: { sort: (index + 1) * 10, updatedAt: new Date() },
+            });
+          return true;
+        })
+        .catch((error: unknown) => {
+          if (isVersionConflict(error)) return false;
+          throw error;
+        });
+      const catalog = await listCatalog(database);
+      if (!moved) throw recordChanged(catalog);
+      return c.json({ data: catalog });
     },
   );
 

@@ -1,5 +1,7 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   ChevronRightIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -61,6 +63,7 @@ export function ServiceCard({
   onChanged,
   onCancelNew,
   onDelete,
+  reorder,
 }: {
   /** The service as the catalog listed it; omitted for the card of a service being created. */
   readonly service?: Service;
@@ -72,6 +75,12 @@ export function ServiceCard({
   /** The new service's card is dropped: cancelled, or saved and now listed. */
   readonly onCancelNew?: () => void;
   readonly onDelete?: () => void;
+  /** Given while the catalog can be reordered: the drag handle, and the menu's moves for the keyboard. */
+  readonly reorder?: {
+    readonly handle: ReactNode;
+    readonly up?: () => void;
+    readonly down?: () => void;
+  };
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -131,6 +140,7 @@ export function ServiceCard({
       className='rounded-lg border bg-card text-card-foreground'
     >
       <div className='flex items-center gap-2 p-2 pr-3'>
+        {reorder?.handle}
         <CollapsibleTrigger
           render={
             <Button
@@ -185,6 +195,25 @@ export function ServiceCard({
                   {t('support.actions.edit')}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
+              {reorder?.up || reorder?.down ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    {reorder.up ? (
+                      <DropdownMenuItem onClick={reorder.up}>
+                        <ArrowUpIcon />
+                        {t('services.reorder.moveUp')}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {reorder.down ? (
+                      <DropdownMenuItem onClick={reorder.down}>
+                        <ArrowDownIcon />
+                        {t('services.reorder.moveDown')}
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem variant='destructive' onClick={onDelete}>
@@ -248,12 +277,6 @@ export function ServiceCard({
                   onEdit={editsWith(byId('description'))}
                 >
                   {service.description || '—'}
-                </Detail>
-                <Detail
-                  label={t('services.fields.sort')}
-                  onEdit={editsWith(byId('sort'))}
-                >
-                  {service.sort}
                 </Detail>
                 <Detail
                   label={t('services.fields.enabled')}
