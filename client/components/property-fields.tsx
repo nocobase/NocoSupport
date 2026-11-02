@@ -2,7 +2,9 @@
 // `PropertyRow`'s `onCopy`, so a copy is confirmed in a toast; and for `PropertyText` and `PropertyLink`, an
 // `onChange` that may answer a promise, whose `false` keeps an inline value in editing with what was typed, plus an
 // `error` shown under it meanwhile (customers design I-6); and `PropertyOption.group`, which lists `PropertySelect`
-// options under a heading per group (the ticket status row). Reapply them when the item is updated.
+// options under a heading per group (the ticket status row); and in an inline card, every editable value's pencil
+// beside the copy button on hover (not only a link's), the value shaded with its row, and rows copyable unless
+// `copyable={false}` (a switch's or an option's row never offers to copy). Reapply them when the item is updated.
 import { copyText } from '@nocobase/app-client';
 
 import { format, type Locale } from 'date-fns';
@@ -167,18 +169,20 @@ export function PropertyCard({
   );
 }
 
+// On an editable value's row the buttons take the row's shade, so they read as part of the value, not boxes on it.
 const ROW_ACTION =
-  'size-6 place-items-center rounded-md bg-card text-muted-foreground transition-colors hover:bg-hover hover:text-foreground';
+  'size-6 place-items-center rounded-md bg-card text-muted-foreground transition-colors hover:text-foreground group-has-[[data-inline-editable]]/row:bg-hover';
 
 /**
  * A label and its value, one row of a card. `copyable` adds a button at the row's end, shown under the pointer, that
  * copies the value as it reads, or the `data-copy` a value carries (a link's whole address); it is not shown while the
- * value is empty or being edited.
+ * value is empty or being edited, nor on a switch's row. An inline card's rows are copyable unless told otherwise
+ * (application addition), and an editable value adds its pencil beside the copy button.
  */
 export function PropertyRow({
   label,
   htmlFor,
-  copyable = false,
+  copyable: copyableProp,
   onCopy,
   children,
 }: {
@@ -190,6 +194,7 @@ export function PropertyRow({
   readonly children: ReactNode;
 }): ReactElement {
   const { variant, labels } = useCard();
+  const copyable = copyableProp ?? variant === 'inline';
   const valueRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -239,7 +244,11 @@ export function PropertyRow({
           {label}
         </span>
       )}
-      <div ref={valueRef} className='relative min-w-0'>
+      <div
+        ref={valueRef}
+        className='relative min-w-0'
+        data-copyable={copyable ? '' : undefined}
+      >
         {children}
         {copyable ? (
           <button
@@ -248,7 +257,7 @@ export function PropertyRow({
             title={copyLabel}
             onClick={copy}
             className={cn(
-              'absolute top-0.5 right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-placeholder]]/row:hidden!',
+              'absolute top-0.5 right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-placeholder]]/row:hidden! group-has-[[role=switch]]/row:hidden! group-has-[[data-no-copy]]/row:hidden!',
               ROW_ACTION,
             )}
           >
@@ -286,6 +295,7 @@ function InlineValue({
   label,
   editable,
   onEdit,
+  noCopy = false,
   className,
   children,
 }: {
@@ -293,43 +303,60 @@ function InlineValue({
   readonly label?: string;
   readonly editable: boolean;
   readonly onEdit: () => void;
+  /** A value its row does not offer to copy, such as an option's label (application addition). */
+  readonly noCopy?: boolean;
   readonly className?: string;
   readonly children: ReactNode;
 }): ReactElement {
+  const card = useCard();
   return (
-    <div
-      id={id}
-      role={editable ? 'button' : undefined}
-      tabIndex={editable ? 0 : undefined}
-      aria-label={editable ? label : undefined}
-      className={cn(
-        '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
-        editable && 'cursor-text transition-colors hover:bg-hover',
-        className,
-      )}
-      onDoubleClick={
-        editable
-          ? () => {
-              // The double-click also selected a word; left alone, it would stay selected over the editor.
-              window.getSelection()?.removeAllRanges();
-              onEdit();
-            }
-          : undefined
-      }
-      onKeyDown={
-        editable
-          ? (event) => {
-              if (event.target !== event.currentTarget) return;
-              if (event.key === 'Enter' || event.key === 'F2') {
-                event.preventDefault();
+    <>
+      <div
+        id={id}
+        role={editable ? 'button' : undefined}
+        tabIndex={editable ? 0 : undefined}
+        aria-label={editable ? label : undefined}
+        data-inline-editable={editable ? '' : undefined}
+        data-no-copy={noCopy ? '' : undefined}
+        className={cn(
+          '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
+          // Shaded with its whole row, so the row's pencil and copy buttons sit on the same shade.
+          editable && 'cursor-text transition-colors group-hover/row:bg-hover',
+          className,
+        )}
+        onDoubleClick={
+          editable
+            ? () => {
+                // The double-click also selected a word; left alone, it would stay selected over the editor.
+                window.getSelection()?.removeAllRanges();
                 onEdit();
               }
-            }
-          : undefined
-      }
-    >
-      {children}
-    </div>
+            : undefined
+        }
+        onKeyDown={
+          editable
+            ? (event) => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === 'F2') {
+                  event.preventDefault();
+                  onEdit();
+                }
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+      {/* The same as a double-click, for who looks for a button (application addition). */}
+      {editable ? (
+        <PencilButton
+          label={fill(card.labels.edit ?? 'Edit {label}', {
+            label: label ?? '',
+          })}
+          onClick={onEdit}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -475,7 +502,10 @@ export function PropertySelect({
         label={ariaLabel}
         editable={!disabled}
         onEdit={() => setEditing(true)}
-        className='flex items-center'
+        noCopy
+        // A badge is taller than a line of text: less padding keeps the row as tall as a text row, so its label lines
+        // up with the value.
+        className='flex items-center py-0.5'
       >
         {show(selected)}
       </InlineValue>
@@ -1207,7 +1237,7 @@ function PencilButton({
       onClick={onClick}
       onDoubleClick={(event) => event.stopPropagation()}
       className={cn(
-        'absolute top-0.5 right-7.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden!',
+        'absolute top-0.5 right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-copyable]]/row:right-7.5 group-has-[[data-placeholder]]/row:right-0.5 group-has-[[data-no-copy]]/row:right-0.5',
         ROW_ACTION,
       )}
     >
@@ -1298,12 +1328,6 @@ export function PropertyLink({
             <Empty placeholder={placeholder} />
           )}
         </InlineValue>
-        {editable && value ? (
-          <PencilButton
-            label={fill(card.labels.edit ?? 'Edit {label}', { label })}
-            onClick={() => setEditing(true)}
-          />
-        ) : null}
       </div>
     );
   }

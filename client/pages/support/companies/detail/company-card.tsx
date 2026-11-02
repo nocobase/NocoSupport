@@ -120,6 +120,54 @@ export function CompanyCard({
         />
       </PropertyRow>
       <PropertyRow
+        htmlFor={`${ID}-owner`}
+        label={
+          <RowLabel saving={saving === 'ownerId'}>
+            {t('companies.fields.owner')}
+          </RowLabel>
+        }
+      >
+        <PropertySelect
+          id={`${ID}-owner`}
+          aria-label={t('companies.fields.owner')}
+          options={ownerOptions}
+          value={company.ownerId}
+          disabled={!editable}
+          onChange={(value) => {
+            if (value) void save('ownerId', value);
+          }}
+        />
+        <RowError message={errors.ownerId} />
+      </PropertyRow>
+      <PropertyRow
+        htmlFor={`${ID}-status`}
+        label={
+          <RowLabel saving={saving === 'status'}>
+            {t('companies.fields.status')}
+          </RowLabel>
+        }
+      >
+        <PropertySelect
+          id={`${ID}-status`}
+          aria-label={t('companies.fields.status')}
+          options={options(COMPANY_STATUSES, (value) =>
+            t(`companies.status.${value}`),
+          )}
+          value={company.status}
+          disabled={!editable}
+          renderValue={(value) =>
+            isOneOf(COMPANY_STATUSES, value) ? (
+              <CompanyStatusBadge status={value} />
+            ) : (
+              value
+            )
+          }
+          onChange={(value) => {
+            if (value) void save('status', value);
+          }}
+        />
+      </PropertyRow>
+      <PropertyRow
         htmlFor={`${ID}-type`}
         label={
           <RowLabel saving={saving === 'type'}>
@@ -268,54 +316,6 @@ export function CompanyCard({
           value={company.employees}
           disabled={!editable}
           onChange={(value) => void save('employees', value)}
-        />
-      </PropertyRow>
-      <PropertyRow
-        htmlFor={`${ID}-owner`}
-        label={
-          <RowLabel saving={saving === 'ownerId'}>
-            {t('companies.fields.owner')}
-          </RowLabel>
-        }
-      >
-        <PropertySelect
-          id={`${ID}-owner`}
-          aria-label={t('companies.fields.owner')}
-          options={ownerOptions}
-          value={company.ownerId}
-          disabled={!editable}
-          onChange={(value) => {
-            if (value) void save('ownerId', value);
-          }}
-        />
-        <RowError message={errors.ownerId} />
-      </PropertyRow>
-      <PropertyRow
-        htmlFor={`${ID}-status`}
-        label={
-          <RowLabel saving={saving === 'status'}>
-            {t('companies.fields.status')}
-          </RowLabel>
-        }
-      >
-        <PropertySelect
-          id={`${ID}-status`}
-          aria-label={t('companies.fields.status')}
-          options={options(COMPANY_STATUSES, (value) =>
-            t(`companies.status.${value}`),
-          )}
-          value={company.status}
-          disabled={!editable}
-          renderValue={(value) =>
-            isOneOf(COMPANY_STATUSES, value) ? (
-              <CompanyStatusBadge status={value} />
-            ) : (
-              value
-            )
-          }
-          onChange={(value) => {
-            if (value) void save('status', value);
-          }}
         />
       </PropertyRow>
       <PropertyRow

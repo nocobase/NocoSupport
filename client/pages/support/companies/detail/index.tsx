@@ -276,97 +276,7 @@ function CompanyPageContent({
   }
 
   const shown = notFound ? undefined : company;
-  let body: ReactElement;
-  if (notFound || (error && !company)) {
-    body = (
-      <LoadError
-        ref={notFoundRef}
-        error={error}
-        notFound={notFound}
-        onRetry={() => setReloadCount((count) => count + 1)}
-        notFoundAction={
-          <Button
-            variant='outline'
-            size='sm'
-            nativeButton={false}
-            render={
-              <Link
-                replace
-                to={{ pathname: '..', search: location.search }}
-                relative='route'
-              />
-            }
-          >
-            {t('navigation.back')}
-          </Button>
-        }
-      />
-    );
-  } else if (!shown) {
-    body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div
-          role='status'
-          aria-label={t('status.loading')}
-          className='flex flex-col gap-3'
-        >
-          <Skeleton className='h-8 w-48' />
-          <Skeleton className='h-40 w-full' />
-        </div>
-        <div className='rounded-lg border p-4'>
-          <DetailSkeleton />
-        </div>
-      </div>
-    );
-  } else {
-    body = (
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div className='flex min-w-0 flex-col gap-4'>
-          {tabsPending ? (
-            <Skeleton className='h-8 w-48' />
-          ) : tabs.length === 0 ? (
-            // Neither block may be seen: say so in its place (guideline S6).
-            <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
-              {t('companies.tabsDenied')}
-            </p>
-          ) : (
-            <nav
-              aria-label={t('companies.tabs.label')}
-              className='flex flex-wrap gap-1 border-b pb-2'
-            >
-              {tabs.map((tab) => (
-                <NavLink
-                  key={tab.path}
-                  className={cn(
-                    buttonVariants({ variant: 'ghost', size: 'sm' }),
-                    'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
-                  )}
-                  to={{ pathname: tab.path, search: location.search }}
-                >
-                  {tab.label}
-                  {typeof counts[tab.path] === 'number' ? (
-                    <span className='text-xs text-muted-foreground tabular-nums'>
-                      {counts[tab.path]}
-                    </span>
-                  ) : null}
-                </NavLink>
-              ))}
-            </nav>
-          )}
-          {/* The tab on screen and the overlays it opens. */}
-          {outletContext ? <Outlet context={outletContext} /> : null}
-        </div>
-        {/* Below the tabs on a narrow screen, beside them from lg up (design §3). */}
-        <CompanyCard
-          company={shown}
-          onSaved={onSaved}
-          onNotFound={onNotFound}
-        />
-      </div>
-    );
-  }
-
-  const headerAction =
+  const tabAction =
     shown && currentTab && tabRows?.tab === currentTab && tabRows.hasRows ? (
       currentTab === 'contacts' ? (
         contactsCreate.can ? (
@@ -421,55 +331,149 @@ function CompanyPageContent({
         .join(' · ')
     : undefined;
 
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      title={
+        <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
+          {shown?.name ?? t('companies.detail.title')}
+        </span>
+      }
+      description={description}
+      // The company's own menu right after its name; a tab's action sits in the tab row.
+      titleActions={
+        canDelete ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label={t('support.actions.moreActions')}
+                />
+              }
+            >
+              <MoreHorizontalIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='start' className='w-auto min-w-40'>
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  variant='destructive'
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2Icon />
+                  {t('support.actions.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : undefined
+      }
+    />
+  );
+  let body: ReactElement;
+  if (notFound || (error && !company)) {
+    body = (
+      <LoadError
+        ref={notFoundRef}
+        error={error}
+        notFound={notFound}
+        onRetry={() => setReloadCount((count) => count + 1)}
+        notFoundAction={
+          <Button
+            variant='outline'
+            size='sm'
+            nativeButton={false}
+            render={
+              <Link
+                replace
+                to={{ pathname: '..', search: location.search }}
+                relative='route'
+              />
+            }
+          >
+            {t('navigation.back')}
+          </Button>
+        }
+      />
+    );
+  } else if (!shown) {
+    body = (
+      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+        <div
+          role='status'
+          aria-label={t('status.loading')}
+          className='flex flex-col gap-3'
+        >
+          <Skeleton className='h-8 w-48' />
+          <Skeleton className='h-40 w-full' />
+        </div>
+        <div className='rounded-lg border p-4'>
+          <DetailSkeleton />
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      // The header heads the left column, so the side card starts at the top of the page, beside the title.
+      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+        <div className='flex min-w-0 flex-col gap-4'>
+          {header}
+          {tabsPending ? (
+            <Skeleton className='h-8 w-48' />
+          ) : tabs.length === 0 ? (
+            // Neither block may be seen: say so in its place (guideline S6).
+            <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
+              {t('companies.tabsDenied')}
+            </p>
+          ) : (
+            // The tab's own action (New contact, New ticket, Add service) at the end of the tab row, with the tab it
+            // belongs to.
+            <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+              <nav
+                aria-label={t('companies.tabs.label')}
+                className='flex flex-wrap gap-1'
+              >
+                {tabs.map((tab) => (
+                  <NavLink
+                    key={tab.path}
+                    className={cn(
+                      buttonVariants({ variant: 'ghost', size: 'sm' }),
+                      'text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+                    )}
+                    to={{ pathname: tab.path, search: location.search }}
+                  >
+                    {tab.label}
+                    {typeof counts[tab.path] === 'number' ? (
+                      <span className='text-xs text-muted-foreground tabular-nums'>
+                        {counts[tab.path]}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                ))}
+              </nav>
+              {tabAction}
+            </div>
+          )}
+          {/* The tab on screen and the overlays it opens. */}
+          {outletContext ? <Outlet context={outletContext} /> : null}
+        </div>
+        {/* Below the tabs on a narrow screen, beside them from lg up (design §3). */}
+        <CompanyCard
+          company={shown}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+        />
+      </div>
+    );
+  }
+
   return (
     <RouteChildPage>
       <PageContainer>
-        <PageHeader
-          // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-          back={<BackButton />}
-          title={
-            <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
-              {shown?.name ?? t('companies.detail.title')}
-            </span>
-          }
-          description={description}
-          actions={
-            headerAction || canDelete ? (
-              <>
-                {headerAction}
-                {canDelete ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant='outline'
-                          size='icon'
-                          aria-label={t('support.actions.moreActions')}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align='end'
-                      className='w-auto min-w-40'
-                    >
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          variant='destructive'
-                          onClick={() => setDeleteOpen(true)}
-                        >
-                          <Trash2Icon />
-                          {t('support.actions.delete')}
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </>
-            ) : undefined
-          }
-        />
+        {/* While the company loads or fails, the header stands alone above it. */}
+        {shown ? null : header}
         {body}
       </PageContainer>
       <DeleteDialog

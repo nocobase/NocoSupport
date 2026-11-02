@@ -136,10 +136,22 @@ describe('company page', () => {
     expect(
       within(tabs).getByRole('link', { name: /Contacts\s*1/u }),
     ).toHaveAttribute('aria-current', 'page');
-    // The tab has rows: the header carries its primary action, which opens over the tab.
-    expect(
-      await screen.findByRole('button', { name: enUS.contacts.create.action }),
-    ).toHaveAttribute('href', '/companies/c-1/contacts/new?status=active');
+    // The tab has rows: its primary action sits at the end of the tab row and opens over the tab.
+    const create = await screen.findByRole('button', {
+      name: enUS.contacts.create.action,
+    });
+    expect(create).toHaveAttribute(
+      'href',
+      '/companies/c-1/contacts/new?status=active',
+    );
+    expect(create.parentElement).toContainElement(tabs);
+    // The company's menu follows its name, outside the heading.
+    const heading = screen.getByRole('heading', { name: company.name });
+    const more = screen.getByRole('button', {
+      name: enUS.support.actions.moreActions,
+    });
+    expect(heading).not.toContainElement(more);
+    expect(heading.parentElement).toContainElement(more);
   });
 
   it('adds the Tickets tab after the others, then 附件, for who may view tickets', async () => {
@@ -234,6 +246,29 @@ describe('company page', () => {
     expect(
       within(card).getByRole('textbox', { name: enUS.companies.fields.name }),
     ).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it("offers each value's pencil and copy button, the pencil editing as a double-click does", async () => {
+    await render('/companies/c-1/contacts');
+
+    const card = await screen.findByRole('region', {
+      name: enUS.companies.detail.card,
+    });
+    const edit = within(card).getByRole('button', {
+      name: enUS.support.property.edit.replace(
+        '{label}',
+        enUS.companies.fields.name,
+      ),
+    });
+    // Every row copies, unprompted, except the switch's.
+    expect(
+      within(card).getAllByRole('button', { name: enUS.support.property.copy })
+        .length,
+    ).toBeGreaterThan(5);
+    await userEvent.click(edit);
+    expect(
+      within(card).getByRole('textbox', { name: enUS.companies.fields.name }),
+    ).toHaveValue(company.name);
   });
 
   it('shows the latest company after someone else changed it', async () => {

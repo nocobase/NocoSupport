@@ -8,6 +8,11 @@ export interface PageHeaderProps {
    */
   readonly back?: ReactNode;
   readonly description?: ReactNode;
+  /**
+   * Controls right after the title, on its line, such as a record's More menu (application addition): kept out of the
+   * `h1`, so the heading reads as the title alone.
+   */
+  readonly titleActions?: ReactNode;
   /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
   readonly actions?: ReactNode;
 }
@@ -18,12 +23,23 @@ export function PageHeader({
   back,
   description,
   title,
+  titleActions,
 }: PageHeaderProps): ReactElement {
+  const h1 = (
+    <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
+      {title}
+    </h1>
+  );
   const heading = (
     <div className='min-w-0'>
-      <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-        {title}
-      </h1>
+      {titleActions ? (
+        <div className='flex min-w-0 items-center gap-2'>
+          {h1}
+          <div className='flex shrink-0 items-center gap-1'>{titleActions}</div>
+        </div>
+      ) : (
+        h1
+      )}
       {description ? (
         <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
           {description}
