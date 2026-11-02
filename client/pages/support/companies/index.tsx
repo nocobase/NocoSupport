@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-table';
 import {
   Building2Icon,
-  ExternalLinkIcon,
   MoreHorizontalIcon,
   PlusIcon,
   Trash2Icon,
@@ -25,7 +24,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
@@ -262,13 +260,7 @@ export default function CompaniesPage(): ReactElement {
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-auto min-w-40'>
-          <DropdownMenuGroup>
-            <DropdownMenuItem render={<Link to={companyLink(company)} />}>
-              <ExternalLinkIcon />
-              {t('support.actions.open')}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
+          {/* The row itself opens the company: the menu holds Delete alone. */}
           <DropdownMenuGroup>
             <DropdownMenuItem
               variant='destructive'

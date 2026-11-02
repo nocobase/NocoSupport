@@ -327,10 +327,10 @@ describe('companies list', () => {
         name: enUS.support.actions.more.replace('{{name}}', company.name),
       }),
     );
-    // The menu opens the company too, keeping the list's search.
+    // The row opens the company: the menu holds Delete alone.
     expect(
-      await screen.findByRole('menuitem', { name: enUS.support.actions.open }),
-    ).toHaveAttribute('href', expect.stringContaining('/companies/c-1'));
+      screen.queryByRole('menuitem', { name: enUS.support.actions.open }),
+    ).not.toBeInTheDocument();
     await userEvent.click(
       await screen.findByRole('menuitem', {
         name: enUS.support.actions.delete,
