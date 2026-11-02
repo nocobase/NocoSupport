@@ -378,7 +378,8 @@ function RunsTable({
             <TableHead>{t('scheduledTasks.historyColumns.reason')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        {/* Rows on white, as every list's (the data table's). */}
+        <TableBody className='bg-card'>
           {runs.map((run) => {
             const result = words.result(run.resultSummary);
             const reason = words.reason(run.reason);

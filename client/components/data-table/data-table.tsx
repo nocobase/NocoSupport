@@ -172,7 +172,8 @@ export function DataTable<TData, TValue = unknown>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          {/* Rows on white, whatever the page behind: a list reads as one surface (application change). */}
+          <TableBody className='bg-card'>
             {rows.length > 0 ? (
               rows.map((row) => (
                 <TableRow
