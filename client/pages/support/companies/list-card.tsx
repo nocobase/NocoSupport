@@ -371,11 +371,12 @@ export function CompanyRowsHeader({
     // Pinned to the top while the page scrolls, so the titles (and their sorting) stay in view down the list; its band
     // spans the whole width (pulled over the side padding, 2rem from `md`), its titles kept in line with the rows, and it
     // sits a little closer under the page's heading than the page's section gap. It is clear over the page until it
-    // sticks, then takes the page's ground so the rows pass under it.
+    // sticks, then takes the page's ground so the rows pass under it. Layered above the rows but under a record's page
+    // opened over the list (`RouteChildPage`, z-10).
     <div
       ref={ref}
       data-stuck={stuck || undefined}
-      className='sticky top-0 z-20 hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
+      className='sticky top-0 z-[5] hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
     >
       <span className='min-w-0 md:flex-1'>
         {t('companies.card.columns.company')}
