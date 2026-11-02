@@ -71,6 +71,9 @@ const enUS = {
     scheduledTasks: 'Scheduled tasks',
     notificationLogs: 'Notification logs',
   },
+  // The application's name, read out for the logo on the sign-in pages.
+  app: { ...systemEnUS.app, title: 'NocoSupport' },
+  'navigation.brandHome': 'NocoSupport home',
   actions: {
     ...systemEnUS.actions,
     create: 'Create',

@@ -39,6 +39,8 @@ const zhCN: AppResource = {
     scheduledTasks: '定时任务',
     notificationLogs: '通知日志',
   },
+  app: { ...systemZhCN.app, title: 'NocoSupport' },
+  'navigation.brandHome': 'NocoSupport 首页',
   actions: {
     ...systemZhCN.actions,
     create: '创建',

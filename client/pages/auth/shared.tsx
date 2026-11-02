@@ -1,8 +1,8 @@
-import { resolveAssetUrl } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Blocks, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { NocoSupportLogo } from '#components/brand-logo';
 import { AuthSplitLayout } from '#extensions/nocobase-auth-split-layout/auth-split-layout';
 
 import './auth-page.css';
@@ -32,21 +32,15 @@ export function AuthPage({
       asideLabel={t('auth.about')}
       className={['auth-page', className].filter(Boolean).join(' ')}
       description={description}
-      logo={
-        <>
-          <img
-            alt=''
-            className='dark:hidden'
-            src={resolveAssetUrl('/assets/logo-mark.png')}
-          />
-          <img
-            alt=''
-            className='hidden dark:block'
-            src={resolveAssetUrl('/assets/logo-mark-dark.png')}
-          />
-        </>
+      // Application change: the NocoSupport lockup takes the place of the boxed mark and the title text. The height is
+      // the one the logo script gives for the sign-in page; "Support" descends below the baseline, hence above 1.5rem.
+      name={
+        <NocoSupportLogo
+          role='img'
+          aria-label={t('app.title')}
+          className='h-[1.655rem] w-auto'
+        />
       }
-      name={t('app.title')}
       title={title}
     >
       {children}

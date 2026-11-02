@@ -91,6 +91,13 @@ describe('application authentication pages', () => {
     ).toHaveAttribute('href', '/forgot-password');
   });
 
+  it('shows the NocoSupport logo, named for assistive technology', () => {
+    renderAt('/', <LoginPage />);
+    expect(screen.getByRole('img', { name: 'NocoSupport' })).toHaveClass(
+      'h-[1.655rem]',
+    );
+  });
+
   it('puts the brand panel beside the form on wide screens', () => {
     renderAt('/', <LoginPage />);
     const panel = screen.getByRole('complementary', {
