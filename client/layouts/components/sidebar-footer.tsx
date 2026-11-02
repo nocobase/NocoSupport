@@ -12,8 +12,8 @@ import {
 } from '#components/ui/tooltip';
 
 /**
- * The application's sidebar footer: the NocoBase slogan's two lines, then the template's name and its version, each
- * on its own line. In icon mode only the shield remains, and a tooltip carries the same text.
+ * The application's sidebar footer: the NocoBase slogan's two lines, then the application's name and its version on
+ * one line. In icon mode only the shield remains, and a tooltip carries the same text.
  */
 export function AppSidebarFooter(): ReactElement {
   const { t } = useTranslation();
@@ -90,15 +90,13 @@ export function AppSidebarFooter(): ReactElement {
               {brandLink} keeps it reliable.
             </Trans>
           </p>
-          {/* Name and version stay on one line each; a long name is cut off, with the whole name as its title. */}
-          <p
-            className='mt-1 truncate text-muted-foreground'
-            title={templateName}
-          >
-            {templateName}
-          </p>
-          <p className='truncate text-muted-foreground' title={versionLabel}>
-            {versionLabel}
+          {/* Application change (`.agents/rules/shell.md`): name and version share one line. A long name is cut off,
+              with the whole name as its title; the version always shows in full. */}
+          <p className='mt-1 flex min-w-0 gap-1.5 text-muted-foreground'>
+            <span className='truncate' title={templateName}>
+              {templateName}
+            </span>
+            <span className='shrink-0'>{versionLabel}</span>
           </p>
         </div>
       </div>

@@ -97,8 +97,12 @@ describe('application shell', () => {
     expect(
       screen.getByText('NocoBase', { selector: 'a' }).parentElement,
     ).toHaveTextContent('NocoBase keeps it reliable.');
-    expect(screen.getByText('Default Template')).toHaveClass('truncate');
-    expect(screen.getByText('v0.0.0')).toHaveClass('truncate');
+    // Name and version share one line: the name truncates, the version always shows whole.
+    const name = screen.getByText('Default Template');
+    const version = screen.getByText('v0.0.0');
+    expect(name).toHaveClass('truncate');
+    expect(version).toHaveClass('shrink-0');
+    expect(name.parentElement).toBe(version.parentElement);
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
