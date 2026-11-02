@@ -81,6 +81,9 @@ export const ListTasksQuery = z.object({
   companyId: Id.optional().meta({
     description: 'Tasks linked to any ticket of the company.',
   }),
+  contactId: Id.optional().meta({
+    description: 'Tasks linked to any ticket of the contact.',
+  }),
   overdue: z.enum(['true', 'false']).optional().meta({
     description: '`true`: only tasks still to do and past their due time.',
   }),

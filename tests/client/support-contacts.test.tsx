@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import CompanyContactsTab from '../../client/pages/support/companies/detail/contacts.js';
 import ContactCompanyDrawerPage from '../../client/pages/support/contacts/company-drawer.js';
-import ContactDrawerPage from '../../client/pages/support/contacts/detail.js';
+import ContactTasksTab from '../../client/pages/support/companies/detail/tasks.js';
+import ContactTicketsTab from '../../client/pages/support/companies/detail/tickets.js';
+import ContactPage from '../../client/pages/support/contacts/detail.js';
 import ContactsPage from '../../client/pages/support/contacts/index.js';
 import NewContactPage from '../../client/pages/support/contacts/new.js';
 import {
@@ -106,10 +108,31 @@ function Pages() {
         >
           <Route path='contacts' element={<CompanyContactsTab />} />
         </Route>
-        <Route path=':contactId' element={<ContactDrawerPage />} />
+        <Route path=':contactId' element={<ContactPage />}>
+          <Route path='tickets' element={<ContactTicketsTab />}>
+            <Route
+              path='companies/:companyId'
+              element={<ContactCompanyDrawerPage />}
+            >
+              <Route path='tickets' element={<ContactTicketsTab />} />
+            </Route>
+          </Route>
+          <Route path='tasks' element={<ContactTasksTab />} />
+        </Route>
       </Route>
     </Routes>
   );
+}
+
+/** The contact's side column beside the tabs: its particulars and its customer portal group. */
+async function findCard(): Promise<HTMLElement> {
+  const details = await screen.findByRole('region', {
+    name: enUS.contacts.detail.card,
+  });
+  expect(
+    screen.getByRole('region', { name: enUS.contacts.detail.portal }),
+  ).toBeInTheDocument();
+  return details.closest('aside')!;
 }
 
 function render(route: string, grants: Grants = all) {
@@ -249,7 +272,49 @@ describe("a contact's company", () => {
   });
 });
 
-describe('contact drawer', () => {
+describe('contact page', () => {
+  it("opens on the contact's tickets and opens its company in a drawer over the tab", async () => {
+    await render('/contacts/p-1', {
+      ...all,
+      'composite:support.tickets': ['view'],
+      'composite:support.tasks': ['view'],
+      'composite:support.companies': ['view'],
+    });
+
+    await findCard();
+    const heading = screen.getByRole('heading', { name: detail.name });
+    expect(heading).toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', {
+      name: enUS.contacts.tabs.label,
+    });
+    expect(
+      within(tabs).getByRole('link', {
+        name: new RegExp(`^${enUS.contacts.tabs.tickets}`, 'u'),
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'GET',
+          path: 'tickets',
+          query: expect.objectContaining({ contactId: 'p-1' }),
+        }),
+      ),
+    );
+
+    // The company's name, under the contact's and in the side column, opens the company over the tab.
+    const links = screen.getAllByRole('link', { name: acme.name });
+    expect(links).toHaveLength(2);
+    await userEvent.click(links[0]);
+    expect(
+      await screen.findByRole('dialog', { name: acme.name }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      // On the company's first tab the viewer may see.
+      '/contacts/p-1/tickets/companies/c-1/tickets',
+    );
+  });
+
   it('says who stopped being the primary contact when another one is made primary', async () => {
     patchAnswer = vi.fn(() => ({
       data: { ...detail, primary: true, version: 4 },
@@ -257,9 +322,9 @@ describe('contact drawer', () => {
     }));
     const view = await render('/contacts/p-1?employed=true');
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    const card = await findCard();
     await userEvent.click(
-      within(drawer).getByRole('switch', {
+      within(card).getByRole('switch', {
         name: enUS.contacts.fields.primary,
       }),
     );
@@ -278,7 +343,7 @@ describe('contact drawer', () => {
       expect.objectContaining({ json: { version: 3, primary: true } }),
     );
     expect(
-      within(drawer).getByRole('switch', {
+      within(card).getByRole('switch', {
         name: enUS.contacts.fields.primary,
       }),
     ).toBeChecked();
@@ -293,14 +358,14 @@ describe('contact drawer', () => {
       });
     await render('/contacts/p-1');
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
-    const portal = within(drawer).getByRole('switch', {
+    const card = await findCard();
+    const portal = within(card).getByRole('switch', {
       name: enUS.contacts.fields.portalAccess,
     });
     await userEvent.click(portal);
 
     expect(
-      await within(drawer).findByText(enUS.contacts.portal.companyInactive),
+      await within(card).findByText(enUS.contacts.portal.companyInactive),
     ).toBeInTheDocument();
     await waitFor(() => expect(portal).not.toBeChecked());
   });
@@ -321,9 +386,9 @@ describe('contact drawer', () => {
     }));
     await render('/contacts/p-1');
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    const card = await findCard();
     await userEvent.click(
-      within(drawer).getByRole('switch', {
+      within(card).getByRole('switch', {
         name: enUS.contacts.fields.portalAccess,
       }),
     );
@@ -342,12 +407,12 @@ describe('contact drawer', () => {
     );
     await waitFor(() => expect(screen.queryByText('Tr7-kq9-Lm2')).toBeNull());
     expect(
-      within(drawer).getByRole('button', {
+      within(card).getByRole('button', {
         name: enUS.contacts.portal.resetAction,
       }),
     ).toBeInTheDocument();
     expect(
-      within(drawer).getByText(enUS.contacts.portal.neverSignedIn),
+      within(card).getByText(enUS.contacts.portal.neverSignedIn),
     ).toBeInTheDocument();
   });
 
@@ -364,9 +429,9 @@ describe('contact drawer', () => {
     }));
     const view = await render('/contacts/p-1');
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    const card = await findCard();
     await userEvent.click(
-      within(drawer).getByRole('switch', {
+      within(card).getByRole('switch', {
         name: enUS.contacts.fields.portalAccess,
       }),
     );
@@ -400,31 +465,26 @@ describe('contact drawer', () => {
     detailAnswer = () => ({ data: { ...detail, email: null } });
     await render('/contacts/p-1');
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
+    const card = await findCard();
     expect(
-      within(drawer).getByRole('switch', {
+      within(card).getByRole('switch', {
         name: enUS.contacts.fields.portalAccess,
       }),
     ).toHaveAttribute('data-disabled');
     expect(
-      within(drawer).getByText(enUS.contacts.portal.needsEmail),
+      within(card).getByText(enUS.contacts.portal.needsEmail),
     ).toBeInTheDocument();
   });
 
-  it('shows the record as gone, with Close, when it was deleted', async () => {
+  it('shows the record as gone when it was deleted', async () => {
     detailAnswer = () => apiError(404, 'CONTACT_NOT_FOUND');
     await render('/contacts/p-1');
 
-    const drawer = await screen.findByRole('dialog');
     expect(
-      await within(drawer).findByText(enUS.support.error.notFound),
+      await screen.findByText(enUS.support.error.notFound),
     ).toBeInTheDocument();
-    // The footer's "Close", beside the corner's ×.
     expect(
-      within(drawer).getAllByRole('button', { name: enUS.actions.close }),
-    ).toHaveLength(2);
-    expect(
-      within(drawer).queryByRole('button', { name: enUS['status.retry'] }),
+      screen.queryByRole('button', { name: enUS['status.retry'] }),
     ).not.toBeInTheDocument();
   });
 
@@ -434,13 +494,12 @@ describe('contact drawer', () => {
     });
     await render('/contacts/p-1', { 'composite:support.contacts': ['view'] });
 
-    const drawer = await screen.findByRole('dialog', { name: detail.name });
-    expect(within(drawer).getByText(detail.email)).toBeInTheDocument();
-    expect(within(drawer).queryByRole('switch')).not.toBeInTheDocument();
+    const card = await findCard();
+    expect(within(card).getByText(detail.email)).toBeInTheDocument();
+    expect(within(card).queryByRole('switch')).not.toBeInTheDocument();
+    // Delete is the header's only extra action, so without it there is no menu.
     expect(
-      within(drawer).queryByRole('button', {
-        name: enUS.support.actions.delete,
-      }),
+      screen.queryByRole('button', { name: enUS.support.actions.moreActions }),
     ).not.toBeInTheDocument();
   });
 });

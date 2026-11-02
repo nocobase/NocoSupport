@@ -447,7 +447,9 @@ const taskRead = defineDatabasePermission((p) =>
         .relation('ticketLinks', (link) =>
           link
             .fields('id', 'ticketId', 'taskId')
-            .relation('ticket', (ticket) => ticket.fields('id', 'companyId')),
+            .relation('ticket', (ticket) =>
+              ticket.fields('id', 'companyId', 'contactId'),
+            ),
         ),
     ),
 );

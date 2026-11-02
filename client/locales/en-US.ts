@@ -379,7 +379,7 @@ const enUS = {
       employed: 'Employed',
       primary: 'Primary contact',
       owner: 'Owner',
-      portalAccess: 'Can sign in to the customer portal',
+      portalAccess: 'Portal sign-in',
     },
     portalBadge: {
       on: 'Can sign in',
@@ -395,6 +395,8 @@ const enUS = {
         'A contact belongs to a company. Add one from the company’s page, or create one here.',
       noResults: 'No contacts match your filters',
     },
+    tabs: { label: 'Contact views', tickets: 'Tickets', tasks: 'Tasks' },
+    tabsDenied: 'You may not view this contact’s tickets or tasks.',
     directory: {
       search: 'Search contacts',
       searchPlaceholder: 'Search name, job title, phone or email…',
@@ -428,7 +430,12 @@ const enUS = {
       createFailed: "Couldn't create the contact. Try again later.",
       portalNeedsEmail: 'Enter an email address before turning this on',
     },
-    detail: { title: 'Contact' },
+    detail: {
+      title: 'Contact',
+      card: 'Details',
+      portal: 'Customer portal',
+      portalSignIn: 'Can sign in',
+    },
     primary: {
       set: 'Made "{{name}}" the primary contact',
       replaced:

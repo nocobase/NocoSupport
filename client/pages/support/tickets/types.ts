@@ -248,6 +248,8 @@ export interface TicketsOutletContext {
   readonly reload: () => void;
   /** Set by a company's Tickets tab: a new ticket belongs to that company, shown and not chosen. */
   readonly fixedCompany?: Named;
+  /** Set by a contact's Tickets tab, with its company: a new ticket is the contact's, shown and not chosen. */
+  readonly fixedContact?: Named;
   /** Set by a task page: the ticket opened from it is nested, so its tasks read as plain text (tasks design §3.1). */
   readonly nested?: boolean;
 }

@@ -448,6 +448,15 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
     (await send(agent, 'GET', `/tasks?companyId=${company.id}`)).body.meta
       .total,
   ).toBe(2);
+  // A contact's page lists the tasks linked to the contact's tickets, and only those.
+  expect(
+    (await send(agent, 'GET', `/tasks?contactId=${ticket.contact.id}`)).body
+      .meta.total,
+  ).toBe(2);
+  expect(
+    (await send(agent, 'GET', '/tasks?contactId=no-such-contact')).body.meta
+      .total,
+  ).toBe(0);
   expect(
     (await send(agent, 'GET', `/tasks?overdue=true&ticketId=${ticket.id}`)).body
       .data,

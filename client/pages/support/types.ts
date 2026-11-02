@@ -187,6 +187,21 @@ export interface CompanyPageOutletContext {
   readonly reportFiles: (count: number) => void;
 }
 
+/**
+ * What the Tickets and Tasks tabs read from the record page around them: the company's page, or a contact's, which
+ * adds the contact. Their lists then show the contact's tickets and the tasks linked to them, and a new ticket is the
+ * contact's. The company page's context is one.
+ */
+export interface RecordTabsContext {
+  readonly company: Named;
+  /** Set by a contact's page: the tabs are the contact's. */
+  readonly contact?: Named;
+  /** Refreshes the record, for its tab counts, and the list behind it. */
+  readonly reloadCompany: () => void;
+  /** Moves focus to the record's name, where it goes after a tab's row is deleted. */
+  readonly focusTitle: () => void;
+}
+
 /** What the add and edit dialogs of a company's services read from the tab behind them. */
 export interface CompanyServicesOutletContext extends CompanyPageOutletContext {
   readonly reloadServices: () => void;

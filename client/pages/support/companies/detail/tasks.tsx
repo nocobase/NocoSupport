@@ -40,7 +40,7 @@ import { useAnyTask } from '../../tasks/list-data.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type { TaskSummary, TasksOutletContext } from '../../tasks/types.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
-import type { CompanyPageOutletContext, ListBody } from '../../types.js';
+import type { ListBody, RecordTabsContext } from '../../types.js';
 
 const PAGE_SIZE = 20;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
@@ -53,8 +53,9 @@ const SORTABLE = ['status', 'dueAt', 'updatedAt'] as const;
  */
 export default function CompanyTasksTab(): ReactElement {
   const { t } = useTranslation();
-  const { company, reloadCompany, focusTitle } =
-    useOutletContext<CompanyPageOutletContext>();
+  // A company's page, or a contact's: then the tasks linked to the contact's tickets.
+  const { company, contact, reloadCompany, focusTitle } =
+    useOutletContext<RecordTabsContext>();
   const searchRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
@@ -89,7 +90,11 @@ export default function CompanyTasksTab(): ReactElement {
     return () => window.clearTimeout(timer);
   }, [text]);
 
-  const base = new URLSearchParams({ view: 'all', companyId: company.id });
+  const base = new URLSearchParams(
+    contact
+      ? { view: 'all', contactId: contact.id }
+      : { view: 'all', companyId: company.id },
+  );
   const query = new URLSearchParams(base);
   if (search) query.set('q', search);
   if (status) query.set('status', status);

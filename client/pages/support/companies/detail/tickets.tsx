@@ -37,7 +37,7 @@ import type {
   TicketsOutletContext,
   TicketSummary,
 } from '../../tickets/types.js';
-import type { CompanyPageOutletContext, ListBody } from '../../types.js';
+import type { ListBody, RecordTabsContext } from '../../types.js';
 
 const PAGE_SIZE = 20;
 const DEFAULT_SORT = { id: 'updatedAt', desc: true };
@@ -70,8 +70,9 @@ const SORTABLE_COLUMNS: readonly TicketColumn[] = [
 export default function CompanyTicketsTab(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
-  const pageContext = useOutletContext<CompanyPageOutletContext>();
-  const { company, reloadCompany, focusTitle } = pageContext;
+  // A company's page, or a contact's: then the contact's tickets, and a new one is theirs.
+  const { company, contact, reloadCompany, focusTitle } =
+    useOutletContext<RecordTabsContext>();
   // Back from a ticket's page: focus its row again, or the company's name when the row is gone (A6; no search here).
   useFocusOnReturn(useOutlet() !== null, focusTitle);
   const createPermission = useCan({
@@ -94,7 +95,7 @@ export default function CompanyTicketsTab(): ReactElement {
   };
   const sort = sorting[0] ?? DEFAULT_SORT;
   const query = new URLSearchParams({
-    companyId: company.id,
+    ...(contact ? { contactId: contact.id } : { companyId: company.id }),
     page: String(pagination.pageIndex + 1),
     pageSize: String(PAGE_SIZE),
     sort: sort.id,
@@ -116,8 +117,9 @@ export default function CompanyTicketsTab(): ReactElement {
     () => ({
       reload: reloadAll,
       fixedCompany: { id: company.id, name: company.name },
+      ...(contact ? { fixedContact: contact } : {}),
     }),
-    [reloadAll, company.id, company.name],
+    [reloadAll, company.id, company.name, contact],
   );
 
   const columns = useTicketColumns({

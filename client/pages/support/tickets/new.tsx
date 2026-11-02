@@ -161,7 +161,8 @@ function NewTicketForm({
   const format = useTicketFormat();
   const labels = usePropertyLabels();
   const { session } = useAuthentication();
-  const { reload, fixedCompany } = useOutletContext<TicketsOutletContext>();
+  const { reload, fixedCompany, fixedContact } =
+    useOutletContext<TicketsOutletContext>();
   const assign = useCan({
     resource: { type: 'composite', id: 'support.tickets' },
     action: 'assign',
@@ -234,7 +235,7 @@ function NewTicketForm({
     resolver: zodResolver(schema),
     defaultValues: {
       company: fixedCompany ?? null,
-      contact: null,
+      contact: fixedContact ?? null,
       title: '',
       description: '',
       priority: 'normal' as Priority,
@@ -257,7 +258,7 @@ function NewTicketForm({
   onDirtyChange(
     watched[0].trim() !== '' ||
       watched[1].trim() !== '' ||
-      watched[2] !== null ||
+      (!fixedContact && watched[2] !== null) ||
       (!fixedCompany && company !== null) ||
       pending.items.length > 0,
   );
@@ -522,23 +523,34 @@ function NewTicketForm({
                 {t('tickets.fields.contact')}
                 <RequiredMark />
               </FieldLabel>
-              <RemotePicker
-                key={company?.id ?? 'none'}
-                id={`${FORM_ID}-contact`}
-                name='contact'
-                path='ticketOptions/contacts'
-                query={company ? { companyId: company.id } : undefined}
-                disabled={!company}
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                invalid={fieldState.invalid}
-                placeholder={
-                  company
-                    ? t('tickets.create.contactPlaceholder')
-                    : t('tickets.create.contactNeedsCompany')
-                }
-              />
+              {fixedContact ? (
+                <p
+                  id={`${FORM_ID}-contact`}
+                  data-field-path='contact'
+                  tabIndex={-1}
+                  className='text-sm break-words'
+                >
+                  {fixedContact.name}
+                </p>
+              ) : (
+                <RemotePicker
+                  key={company?.id ?? 'none'}
+                  id={`${FORM_ID}-contact`}
+                  name='contact'
+                  path='ticketOptions/contacts'
+                  query={company ? { companyId: company.id } : undefined}
+                  disabled={!company}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  invalid={fieldState.invalid}
+                  placeholder={
+                    company
+                      ? t('tickets.create.contactPlaceholder')
+                      : t('tickets.create.contactNeedsCompany')
+                  }
+                />
+              )}
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

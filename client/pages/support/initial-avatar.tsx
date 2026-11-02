@@ -38,7 +38,7 @@ export function InitialAvatar({
   /** What picks the colour, so a person keeps theirs everywhere. */
   readonly id: string;
   readonly name: string;
-  readonly size?: 'sm';
+  readonly size?: 'sm' | 'lg';
   readonly className?: string;
 }): ReactElement {
   return (

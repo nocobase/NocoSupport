@@ -206,7 +206,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'List tasks',
       operationId: 'listTasks',
       description:
-        'Requires `support.tasks` `view`; `view=mine` without `ownerId` or `companyId` also answers to `handle` alone. To-do tasks by due time by default, overdue ones first; tasks without a due time come last in both orders.',
+        'Requires `support.tasks` `view`; `view=mine` without `ownerId`, `companyId` or `contactId` also answers to `handle` alone. To-do tasks by due time by default, overdue ones first; tasks without a due time come last in both orders.',
       responses: {
         '200': listResponse(TaskSummary, ListMeta),
         ...apiErrorResponses,
@@ -237,6 +237,17 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                   .relation('ticket')
                   .some((ticket) =>
                     ticket.string('companyId').eq(query.companyId!),
+                  ),
+              )),
+        query.contactId &&
+          ((f) =>
+            f
+              .relation('ticketLinks')
+              .some((link) =>
+                link
+                  .relation('ticket')
+                  .some((ticket) =>
+                    ticket.string('contactId').eq(query.contactId!),
                   ),
               )),
         query.overdue === 'true' &&
@@ -271,7 +282,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         !policy &&
         query.view === 'mine' &&
         !query.ownerId &&
-        !query.companyId
+        !query.companyId &&
+        !query.contactId
       )
         policy = await taskPolicy(authz, 'handle');
       if (!policy)

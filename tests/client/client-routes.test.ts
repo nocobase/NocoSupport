@@ -9,11 +9,26 @@ import systemSettingsRoutes from '../../client/pages/settings/routes.js';
 import applicationRoutes from '../../client/routes.ts';
 
 /** The company page's tabs and their overlays, under the page and under the contacts list's company drawer. */
+// A contact's tabs, as `contactTabRoutes` names them; the contact page's also open the contact's company in a drawer.
+const contactTabs = (owner: string, companyDrawer = false): string[] => [
+  `${owner}-tickets`,
+  `${owner}-tickets-new`,
+  ...ticketPage(`${owner}-tickets`),
+  ...(companyDrawer
+    ? [`${owner}-tickets-company`, ...companyTabs(`${owner}-tickets-company`)]
+    : []),
+  `${owner}-tasks`,
+  ...taskPage(`${owner}-tasks`),
+  ...(companyDrawer
+    ? [`${owner}-tasks-company`, ...companyTabs(`${owner}-tasks-company`)]
+    : []),
+];
+
 const companyTabs = (owner: string): string[] => [
   `${owner}-contacts`,
   `${owner}-contacts-new`,
   `${owner}-contacts-detail`,
-  ...ticketPage(`${owner}-contacts-detail`),
+  ...contactTabs(`${owner}-contacts-detail`),
   `${owner}-services`,
   `${owner}-services-new`,
   `${owner}-services-edit`,
@@ -123,7 +138,7 @@ describe('app client routes', () => {
         'contact-company',
         ...companyTabs('contact-company'),
         'contact-detail',
-        ...ticketPage('contact-detail'),
+        ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
       ...systemSettingsAuthorizations,
       // Services are created and edited in place, so the catalog has no child routes.

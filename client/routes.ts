@@ -167,10 +167,59 @@ function taskPageRoutes(owner: string, nested = false): PageRoute {
   };
 }
 
-/** A ticket opened from a contact's drawer: `tickets/:ticketId` below the drawer's route. */
-function contactTicketRoutes(owner: string) {
-  const page = ticketPageRoutes(owner);
-  return { ...page, path: 'tickets/:ticketId' };
+/**
+ * A contact's page's tabs and the overlays each opens, named after `owner`: mounted under the contact page of the
+ * contacts list (`contact-detail`) and under the contact drawer of a company's Contacts tab, which shows exactly what
+ * the page shows. They are the company page's Tickets and Tasks tabs, which list the contact's own when the page
+ * gives them the contact (`RecordTabsContext`).
+ */
+function contactTabRoutes(
+  owner: string,
+  companyDrawer = false,
+): AppClientRouteDefinition[] {
+  // …/<tab>/companies/:companyId: the contact's company in a drawer over the tab, with the company page's tabs. Only
+  // the contact page has it: under a company's own Contacts tab the company is the page behind the drawer, and
+  // mounting it there would nest company and contact drawers without end.
+  const company = (tab: string): AppClientRouteDefinition[] =>
+    companyDrawer
+      ? [
+          {
+            name: `${owner}-${tab}-company`,
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes(`${owner}-${tab}-company`),
+          },
+        ]
+      : [];
+  return [
+    {
+      name: `${owner}-tickets`,
+      path: 'tickets',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/tickets.js'),
+      children: [
+        {
+          name: `${owner}-tickets-new`,
+          path: 'new',
+          authz: 'skip',
+          componentLoader: () => import('./pages/support/tickets/new.js'),
+        },
+        ticketPageRoutes(`${owner}-tickets`),
+        ...company('tickets'),
+      ],
+    },
+    {
+      name: `${owner}-tasks`,
+      path: 'tasks',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/tasks.js'),
+      children: [taskPageRoutes(`${owner}-tasks`), ...company('tasks')],
+    },
+  ];
 }
 
 /**
@@ -195,12 +244,13 @@ function companyTabRoutes(owner: string): AppClientRouteDefinition[] {
           componentLoader: () => import('./pages/support/contacts/new.js'),
         },
         {
-          // …/contacts/:contactId: the contact's drawer, over the tab.
+          // …/contacts/:contactId: the contact's drawer, over the tab, showing what the contact's page shows.
           name: `${owner}-contacts-detail`,
           path: ':contactId',
           authz: 'skip',
-          componentLoader: () => import('./pages/support/contacts/detail.js'),
-          children: [contactTicketRoutes(`${owner}-contacts-detail`)],
+          componentLoader: () =>
+            import('./pages/support/contacts/contact-drawer.js'),
+          children: contactTabRoutes(`${owner}-contacts-detail`),
         },
       ],
     },
@@ -571,11 +621,12 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             children: companyTabRoutes('contact-company'),
           },
           {
+            // /contacts/:contactId: the contact's page, covering the list, with a tab per child.
             name: 'contact-detail',
             path: ':contactId',
             authz: 'skip',
             componentLoader: () => import('./pages/support/contacts/detail.js'),
-            children: [contactTicketRoutes('contact-detail')],
+            children: contactTabRoutes('contact-detail', true),
           },
         ],
       },

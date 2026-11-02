@@ -326,7 +326,7 @@ const zhCN: AppResource = {
       employed: '在职',
       primary: '主要联系人',
       owner: '负责人',
-      portalAccess: '可登录客户工单中心',
+      portalAccess: '登录工单中心',
     },
     portalBadge: {
       on: '可登录',
@@ -342,6 +342,8 @@ const zhCN: AppResource = {
         '联系人属于一家公司，可以在公司页面里添加，也可以在这里新建。',
       noResults: '没有符合条件的联系人',
     },
+    tabs: { label: '联系人视图', tickets: '工单', tasks: '任务' },
+    tabsDenied: '你没有查看这个联系人的工单或任务的权限。',
     directory: {
       search: '搜索联系人',
       searchPlaceholder: '搜索姓名、职位、电话或邮箱…',
@@ -374,7 +376,12 @@ const zhCN: AppResource = {
       createFailed: '创建失败，请稍后重试。',
       portalNeedsEmail: '开启前请先填写邮箱',
     },
-    detail: { title: '联系人' },
+    detail: {
+      title: '联系人',
+      card: '资料',
+      portal: '客户工单中心',
+      portalSignIn: '可登录',
+    },
     primary: {
       set: '已将“{{name}}”设为主要联系人',
       replaced: '已将“{{name}}”设为主要联系人，“{{previous}}”不再是',
