@@ -404,7 +404,6 @@ export default function UsersPage(): ReactElement {
             ) : undefined
           }
           title={t('settings.users')}
-          description={t('settings.usersDescription')}
           actions={rows.length || filtered ? create : undefined}
         />
         <ListToolbar

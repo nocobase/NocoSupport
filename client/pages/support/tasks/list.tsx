@@ -358,7 +358,6 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('tasks.title')}
-        description={t('tasks.description')}
         actions={
           <>
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}

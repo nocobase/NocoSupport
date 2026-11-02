@@ -482,7 +482,6 @@ export default function CompaniesPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('companies.title')}
-        description={t('companies.description')}
         actions={
           // Decided from loaded data: none while loading, none while the empty state carries it (L7).
           canCreate &&

@@ -148,15 +148,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
         // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
         back={<BackButton />}
         title={title(workflow)}
-        description={
-          workflow.name === 'tickets'
-            ? t('workflows.tickets.description')
-            : workflow.name === 'tasks'
-              ? t('workflows.tasks.description')
-              : workflow.name === 'approvals'
-                ? t('workflows.approvals.description')
-                : undefined
-        }
       />
       <WorkflowDefinitionDetail
         diagramTitle={t('workflows.diagram')}

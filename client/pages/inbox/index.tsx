@@ -35,6 +35,8 @@ export default function InboxPage(): ReactElement {
       source={supportInboxSource}
       registry={registry}
       listFooter={<ListFooter />}
+      // No sentence under the title: page headers carry only the title.
+      description={false}
     />
   );
 }

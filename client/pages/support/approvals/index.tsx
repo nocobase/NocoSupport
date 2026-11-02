@@ -31,10 +31,7 @@ export default function ApprovalsPage(): ReactElement {
   if (pending)
     return (
       <PageContainer>
-        <PageHeader
-          title={t('approvals.title')}
-          description={t('approvals.description')}
-        />
+        <PageHeader title={t('approvals.title')} />
         <TableSkeleton />
       </PageContainer>
     );
@@ -42,10 +39,7 @@ export default function ApprovalsPage(): ReactElement {
   if (!first)
     return (
       <PageContainer>
-        <PageHeader
-          title={t('approvals.title')}
-          description={t('approvals.description')}
-        />
+        <PageHeader title={t('approvals.title')} />
         <Alert>
           <AlertDescription>{t('approvals.empty.noView')}</AlertDescription>
         </Alert>

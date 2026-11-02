@@ -1,13 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { LayersIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { LayersIcon, PlusIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useRef, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -20,15 +14,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
-import { useUrlSearch } from '#hooks/use-url-search';
 
 import { useSettingsLeave } from '../../settings/hooks.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
@@ -42,11 +29,12 @@ import { useCatalogReorder } from './use-catalog-reorder.js';
  * Route `/settings/services`: the service catalog, opened with the settings item's `read`; changes need `update`.
  * The catalog answers whole, in its own order (sort, then name), and holds a handful of services, so each one is a
  * card that opens in place to its whole form: read and edited here, and a new one is a card at the top. Who may
- * change the catalog orders it by dragging the cards.
+ * change the catalog orders it by dragging the cards. A catalog is a handful of services, so it has no search.
  */
 export default function ServiceCatalogPage(): ReactElement {
   const { t } = useTranslation();
-  const searchRef = useRef<HTMLInputElement>(null);
+  // Where focus goes once a deleted service's card is gone.
+  const listRef = useRef<HTMLDivElement>(null);
   // Keep in sync with the item the server registers and its write endpoints check.
   const update = useCan({
     resource: { type: 'settings', id: 'support.services' },
@@ -54,33 +42,14 @@ export default function ServiceCatalogPage(): ReactElement {
   });
   const canUpdate = update.can;
 
-  const { search, text, inputProps, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
-  const hasFilters = text.trim() !== '';
-  function clearFilters(): void {
-    clear();
-    searchRef.current?.focus();
-  }
-
   const { active } = useListLocation();
-  const remote = new URLSearchParams(search ? { q: search } : {});
-  const request = useListData<{ data: Service[] }>(
-    `services${search ? `?${remote}` : ''}`,
-    { active, keepPreviousData: true },
-  );
+  const request = useListData<{ data: Service[] }>('services', {
+    active,
+    keepPreviousData: true,
+  });
   const rows = request.data?.data;
   const { reload } = request;
-  const loading = request.loading && active;
   const error = request.error;
-  const rowsFiltered = request.path.includes('?');
-
-  const focusSearchAfterReloadRef = useRef(false);
-  useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
-  }, [loading]);
   // Unsaved edits in any card ask before leaving the page (T3.9): the sidebar, the trail, browser history, reload.
   const [dirtyCards, setDirtyCards] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -103,10 +72,10 @@ export default function ServiceCatalogPage(): ReactElement {
   // The new service's card, open at the top until it is saved or cancelled.
   const [creating, setCreating] = useState(false);
 
-  // Dragging orders the whole catalog, so not while a search shows part of it or a new service is being written.
+  // Not while a new service is being written: its card is not part of the order yet.
   const { ordered, itemProps } = useCatalogReorder({
     rows: rows ?? [],
-    enabled: canUpdate && !rowsFiltered && !creating && (rows?.length ?? 0) > 1,
+    enabled: canUpdate && !creating && (rows?.length ?? 0) > 1,
     reload,
     replaceData: request.replaceData,
   });
@@ -125,18 +94,10 @@ export default function ServiceCatalogPage(): ReactElement {
 
   let content: ReactElement;
   if (error) {
-    content = (
-      <LoadError
-        error={error}
-        onRetry={() => {
-          reload();
-          searchRef.current?.focus();
-        }}
-      />
-    );
+    content = <LoadError error={error} onRetry={reload} />;
   } else if (rows === undefined) {
     content = <TableSkeleton />;
-  } else if (rows.length === 0 && !rowsFiltered && !creating) {
+  } else if (rows.length === 0 && !creating) {
     content = (
       <Empty className='min-h-48 border border-dashed'>
         <EmptyHeader>
@@ -155,7 +116,11 @@ export default function ServiceCatalogPage(): ReactElement {
     );
   } else {
     content = (
-      <div className='flex flex-col gap-2'>
+      <div
+        ref={listRef}
+        tabIndex={-1}
+        className='flex flex-col gap-2 outline-none'
+      >
         {creating ? (
           <ServiceCard
             canUpdate={canUpdate}
@@ -163,14 +128,6 @@ export default function ServiceCatalogPage(): ReactElement {
             onChanged={reload}
             onCancelNew={() => setCreating(false)}
           />
-        ) : null}
-        {rows.length === 0 && !creating ? (
-          <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-            <span>{t('services.empty.noResults')}</span>
-            <Button variant='link' size='sm' onClick={clearFilters}>
-              {t('support.filters.clear')}
-            </Button>
-          </div>
         ) : null}
         {ordered.map((service, index) => {
           const { wrapper, reorder } = itemProps(service, index);
@@ -203,45 +160,16 @@ export default function ServiceCatalogPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('services.title')}
+        // Only who may just look gets a line under the title, saying so.
         description={
-          <>
-            {t('services.description')}
-            {/* One muted line under the description for who may only look (design §2, L1). */}
-            {!update.isPending && !canUpdate ? (
-              <span className='block'>{t('services.readOnly')}</span>
-            ) : null}
-          </>
+          !update.isPending && !canUpdate ? t('services.readOnly') : undefined
         }
         actions={
-          canUpdate &&
-          rows !== undefined &&
-          !error &&
-          (rows.length > 0 || rowsFiltered)
+          canUpdate && rows !== undefined && !error && rows.length > 0
             ? createButton
             : null
         }
       />
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            {...inputProps}
-            placeholder={t('services.search.placeholder')}
-            aria-label={t('services.search.label')}
-          />
-        </InputGroup>
-        {hasFilters ? (
-          <Button variant='ghost' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
-        ) : null}
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-      </div>
       {content}
 
       <DeleteDialog
@@ -259,11 +187,10 @@ export default function ServiceCatalogPage(): ReactElement {
         }}
         onDeleted={() => {
           setDeletion((current) => ({ ...current, open: false }));
-          focusSearchAfterReloadRef.current = true;
           reload();
         }}
         onUncertain={reload}
-        deletedFocusRef={searchRef}
+        deletedFocusRef={listRef}
       />
 
       {leaveGuard.dialog}

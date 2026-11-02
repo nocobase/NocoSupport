@@ -401,7 +401,6 @@ function ApprovalList({
     <PageContainer>
       <PageHeader
         title={t('approvals.title')}
-        description={t('approvals.description')}
         actions={
           <>
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}

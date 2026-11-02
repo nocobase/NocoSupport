@@ -278,7 +278,6 @@ export default function ContactsPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('contacts.title')}
-        description={t('contacts.description')}
         actions={
           canCreate &&
           rows !== undefined &&

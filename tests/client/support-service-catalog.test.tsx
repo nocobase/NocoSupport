@@ -96,11 +96,12 @@ async function open(name: string) {
   return within(card(trigger));
 }
 
-/** Opens a service and double-clicks one of its values, turning the card into the form. */
-async function edit(name: string, value: string) {
+/** Opens a service and chooses Edit, turning the card into the form. */
+async function edit(name: string) {
   const view = await open(name);
-  // The last match is the value in the card's body; the first may be its header.
-  await userEvent.dblClick(view.getAllByText(value).at(-1)!);
+  await userEvent.click(
+    view.getByRole('button', { name: enUS.support.actions.edit }),
+  );
   await view.findByRole('button', { name: enUS.actions.save });
   return view;
 }
@@ -147,7 +148,9 @@ describe('service catalog', () => {
     await render('/settings/services');
 
     const view = await open(standard.name);
-    expect(view.getByText(enUS.services.detail.editHint)).toBeInTheDocument();
+    expect(
+      view.getByRole('button', { name: enUS.support.actions.edit }),
+    ).toBeInTheDocument();
     expect(view.getByText(enUS.services.detail.yes)).toBeInTheDocument();
     expect(
       view.getByText('When less than 20% of the time is left'),
@@ -166,21 +169,19 @@ describe('service catalog', () => {
     expect(view.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('turns into the form on a double-click, with that field focused', async () => {
+  it('turns into the form on Edit, starting at the name', async () => {
     await render('/settings/services');
 
-    const view = await open(standard.name);
-    const normal = view.getByRole('row', {
-      name: new RegExp(enUS.services.priority.normal, 'u'),
-    });
-    await userEvent.dblClick(within(normal).getByText('4 hours'));
-    const field = await view.findByLabelText('Normal · First response');
-    expect(field).toHaveValue(4);
-    expect(field).toHaveFocus();
+    const view = await edit(standard.name);
     expect(view.getByLabelText(/^Name/u)).toHaveValue(standard.name);
+    await waitFor(() => expect(view.getByLabelText(/^Name/u)).toHaveFocus());
+    expect(view.getByLabelText('Normal · First response')).toHaveValue(4);
+    expect(
+      view.queryByRole('button', { name: enUS.support.actions.edit }),
+    ).not.toBeInTheDocument();
   });
 
-  it('reads only, with no new, delete or editing, for who may not change it', async () => {
+  it('reads only, with no new, delete or Edit, for who may not change it', async () => {
     await render('/settings/services', readOnly);
 
     expect(await screen.findByText(enUS.services.readOnly)).toBeInTheDocument();
@@ -193,11 +194,10 @@ describe('service catalog', () => {
       }),
     ).not.toBeInTheDocument();
     const view = await open(premium.name);
+    expect(view.getAllByText(premium.name).length).toBeGreaterThan(1);
     expect(
-      view.queryByText(enUS.services.detail.editHint),
+      view.queryByRole('button', { name: enUS.support.actions.edit }),
     ).not.toBeInTheDocument();
-    await userEvent.dblClick(view.getAllByText(premium.name).at(-1)!);
-    expect(view.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
 
@@ -218,9 +218,18 @@ describe('catalog order', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers no handle while a search shows part of the catalog', async () => {
-    await render('/settings/services?q=support');
+  it('has no search: a catalog is a handful of services', async () => {
+    await render('/settings/services');
     await triggerOf(standard.name);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: enUS.services.search.label }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no handle while a new service is being written', async () => {
+    await render('/settings/services');
+    await create();
     expect(
       screen.queryByRole('img', {
         name: enUS.services.reorder.handle.replace('{{name}}', standard.name),
@@ -358,9 +367,9 @@ describe('service form', () => {
     saveAnswer = vi.fn((call: ApiCall) => ({
       data: { ...premium, ...(call.json as object), version: 6 },
     }));
-    const page = await render('/settings/services?q=support');
+    const page = await render('/settings/services');
 
-    const view = await edit(premium.name, premium.name);
+    const view = await edit(premium.name);
     const name = view.getByLabelText(/^Name/u);
     await userEvent.clear(name);
     await userEvent.type(name, 'Premium');
@@ -415,7 +424,7 @@ describe('service form', () => {
       expect(view.queryByRole('textbox')).not.toBeInTheDocument(),
     );
     expect(screen.getByTestId('location')).toHaveTextContent(
-      /^\/settings\/services\?q=support$/u,
+      /^\/settings\/services$/u,
     );
     await waitFor(() => expect(listed()).toBeGreaterThan(before));
   });
@@ -424,7 +433,7 @@ describe('service form', () => {
     saveAnswer = vi.fn(() => apiError(500));
     await render('/settings/services');
 
-    const view = await edit(premium.name, premium.name);
+    const view = await edit(premium.name);
     await userEvent.type(view.getByLabelText(/^Name/u), ' Plus');
     await userEvent.click(
       view.getByRole('button', { name: enUS.actions.cancel }),
@@ -457,7 +466,7 @@ describe('service form', () => {
   it('keeps the default service enabled, and says why', async () => {
     await render('/settings/services');
 
-    const view = await edit(standard.name, enUS.services.status.enabled);
+    const view = await edit(standard.name);
     const enabled = view.getByRole('switch', {
       name: enUS.services.fields.enabled,
     });

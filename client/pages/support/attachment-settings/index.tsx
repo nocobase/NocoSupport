@@ -43,7 +43,6 @@ export default function AttachmentSettingsPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('attachmentSettings.title')}
-        description={t('attachmentSettings.description')}
         actions={
           <RefreshButton
             loading={loading}

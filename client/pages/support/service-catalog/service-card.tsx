@@ -40,7 +40,6 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { cn } from 'cn';
 
 import { ServiceEnabledBadge } from '../badges.js';
 import type { Service } from '../types.js';
@@ -52,8 +51,8 @@ const KINDS = ['firstResponse', 'nextResponse', 'resolution'] as const;
 
 /**
  * One service of the catalog: a row that opens in place to everything its form holds, shown as values. Who may
- * change the catalog double-clicks a value (or chooses Edit) to turn the card into the form, with that field focused;
- * Save or Cancel turns it back. A new service's card is the form from the start. The catalog is a handful of
+ * change the catalog chooses Edit to turn the card into the form, laid out the same way; Save or Cancel turns it
+ * back. A new service's card is the form from the start. The catalog is a handful of
  * services, so each is read and edited here rather than in a drawer.
  */
 export function ServiceCard({
@@ -91,8 +90,6 @@ export function ServiceCard({
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-  // The control to focus once the form is in place: the one standing for the value double-clicked.
-  const [focusTarget, setFocusTarget] = useState<string | null>(null);
 
   const cardKey = service?.id ?? 'new';
   const formId = `service-form-${cardKey}`;
@@ -106,20 +103,17 @@ export function ServiceCard({
     [cardKey, onDirtyChange],
   );
 
+  // Editing starts at the name, the form's first field.
+  const [focusName, setFocusName] = useState(false);
   useEffect(() => {
-    if (!editing || !focusTarget) return;
-    const control = panelRef.current?.querySelector<HTMLElement>(focusTarget);
-    control?.focus();
-    if (control instanceof HTMLInputElement && control.type === 'text')
-      control.select();
-  }, [editing, focusTarget]);
+    if (!editing || !focusName) return;
+    panelRef.current
+      ?.querySelector<HTMLElement>(`#${CSS.escape(`${formId}-name`)}`)
+      ?.focus();
+  }, [editing, focusName, formId]);
 
-  const byId = (suffix: string) => `#${CSS.escape(`${formId}-${suffix}`)}`;
-
-  function edit(selector: string = byId('name')): void {
-    if (!canUpdate) return;
-    setFocusTarget(selector);
-    setOpen(true);
+  function edit(): void {
+    setFocusName(true);
     setEditing(true);
   }
 
@@ -128,10 +122,6 @@ export function ServiceCard({
     if (service) setEditing(false);
     else onCancelNew?.();
   }
-
-  // Double-clicking a value edits it, for who may change the catalog.
-  const editsWith = (selector: string) =>
-    canUpdate ? () => edit(selector) : undefined;
 
   return (
     <Collapsible
@@ -189,15 +179,8 @@ export function ServiceCard({
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-auto min-w-40'>
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => edit()}>
-                  <PencilIcon />
-                  {t('support.actions.edit')}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
               {reorder?.up || reorder?.down ? (
                 <>
-                  <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     {reorder.up ? (
                       <DropdownMenuItem onClick={reorder.up}>
@@ -212,9 +195,9 @@ export function ServiceCard({
                       </DropdownMenuItem>
                     ) : null}
                   </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
                 </>
               ) : null}
-              <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem variant='destructive' onClick={onDelete}>
                   <Trash2Icon />
@@ -260,50 +243,27 @@ export function ServiceCard({
             </>
           ) : service ? (
             <div className='flex flex-col gap-4'>
-              {canUpdate ? (
-                <p className='text-sm text-muted-foreground'>
-                  {t('services.detail.editHint')}
-                </p>
-              ) : null}
               <dl className='grid gap-x-6 text-sm sm:grid-cols-[auto_1fr]'>
-                <Detail
-                  label={t('services.fields.name')}
-                  onEdit={editsWith(byId('name'))}
-                >
+                <Detail label={t('services.fields.name')}>
                   {service.name}
                 </Detail>
-                <Detail
-                  label={t('services.fields.description')}
-                  onEdit={editsWith(byId('description'))}
-                >
+                <Detail label={t('services.fields.description')}>
                   {service.description || '—'}
                 </Detail>
-                <Detail
-                  label={t('services.fields.enabled')}
-                  onEdit={editsWith(byId('enabled'))}
-                >
+                <Detail label={t('services.fields.enabled')}>
                   {service.enabled
                     ? t('services.status.enabled')
                     : t('services.status.disabled')}
                 </Detail>
-                <Detail
-                  label={t('services.default')}
-                  onEdit={editsWith(byId('default'))}
-                >
+                <Detail label={t('services.default')}>
                   {service.isDefault
                     ? t('services.detail.yes')
                     : t('services.detail.no')}
                 </Detail>
-                <Detail
-                  label={t('services.fields.hoursMode')}
-                  onEdit={editsWith(byId(`hours-${service.hoursMode}`))}
-                >
+                <Detail label={t('services.fields.hoursMode')}>
                   {format.hours(service)}
                 </Detail>
-                <Detail
-                  label={t('services.fields.warnPercent')}
-                  onEdit={editsWith(byId('warn'))}
-                >
+                <Detail label={t('services.fields.warnPercent')}>
                   {t('services.warnValue', { percent: service.warnPercent })}
                 </Detail>
               </dl>
@@ -318,29 +278,15 @@ export function ServiceCard({
                     ))}
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className='[&_tr:last-child]:border-b'>
                   {PRIORITIES.map((priority) => (
                     <TableRow key={priority}>
                       <TableCell>
                         {t(`services.priority.${priority}`)}
                       </TableCell>
                       {KINDS.map((kind) => {
-                        // The form's input for this target carries this name.
-                        const label = t('services.fields.targetValue', {
-                          priority: t(`services.priority.${priority}`),
-                          kind: t(`services.kind.${kind}`),
-                        });
                         return (
-                          <TableCell
-                            key={kind}
-                            className={cn(
-                              'whitespace-nowrap',
-                              canUpdate && 'cursor-text hover:bg-muted/50',
-                            )}
-                            onDoubleClick={editsWith(
-                              `[aria-label="${CSS.escape(label)}"]`,
-                            )}
-                          >
+                          <TableCell key={kind} className='whitespace-nowrap'>
                             {format.duration(service.targets[priority][kind])}
                           </TableCell>
                         );
@@ -349,6 +295,15 @@ export function ServiceCard({
                   ))}
                 </TableBody>
               </Table>
+              {canUpdate ? (
+                // Where Cancel and Save are while editing, so the buttons do not move.
+                <div className='flex justify-end'>
+                  <Button type='button' variant='outline' onClick={edit}>
+                    <PencilIcon data-icon='inline-start' />
+                    {t('support.actions.edit')}
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -357,28 +312,18 @@ export function ServiceCard({
   );
 }
 
-/** A label and its value; double-clicking the value edits it, for who may. */
+/** A label and its value, as the form puts the label beside its field. */
 function Detail({
   label,
-  onEdit,
   children,
 }: {
   readonly label: string;
-  readonly onEdit?: () => void;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <>
       <dt className='py-1 text-muted-foreground'>{label}</dt>
-      <dd
-        className={cn(
-          'rounded-md py-1 break-words sm:-mx-2 sm:px-2',
-          onEdit && 'cursor-text hover:bg-muted/50',
-        )}
-        onDoubleClick={onEdit}
-      >
-        {children}
-      </dd>
+      <dd className='py-1 break-words'>{children}</dd>
     </>
   );
 }

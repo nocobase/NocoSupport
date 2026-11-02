@@ -225,7 +225,6 @@ function RoleEditor(): ReactElement {
           // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
           back={<BackButton to={closeTo}>{t('settings.roles')}</BackButton>}
           title={t(creating ? 'settings.newRole' : 'settings.editRole')}
-          description={t('settings.rolesDescription')}
           actions={
             dirty ? (
               <Badge variant='secondary'>{t('settings.unsaved')}</Badge>

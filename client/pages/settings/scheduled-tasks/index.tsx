@@ -323,7 +323,6 @@ export default function ScheduledTasksPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('scheduledTasks.title')}
-        description={t('scheduledTasks.description')}
         actions={<RefreshButton loading={request.loading} onRefresh={reload} />}
       />
       {body && rows && body.meta.total > rows.length ? (

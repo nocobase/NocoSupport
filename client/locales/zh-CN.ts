@@ -436,7 +436,6 @@ const zhCN: AppResource = {
       unknown: '没有确认顺序是否已保存，已显示当前顺序。',
     },
     detail: {
-      editHint: '双击任一字段即可编辑。',
       yes: '是',
       no: '否',
     },

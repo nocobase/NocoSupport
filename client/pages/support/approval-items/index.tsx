@@ -360,7 +360,6 @@ export default function ApprovalItemsPage(): ReactElement {
             {t('approvalItems.title')}
           </span>
         }
-        description={t('approvalItems.description')}
         actions={
           canUpdate && rows !== undefined && !error && rows.length > 0
             ? createButton

@@ -128,10 +128,7 @@ export default function NotificationPreferencesPage(): ReactElement {
 
   return (
     <PageContainer className='max-w-3xl'>
-      <PageHeader
-        title={t('notificationPreferences.title')}
-        description={t('notificationPreferences.description')}
-      />
+      <PageHeader title={t('notificationPreferences.title')} />
       {sessionEnded ? <SessionExpiredAlert /> : null}
       {content}
     </PageContainer>

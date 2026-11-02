@@ -230,7 +230,6 @@ function MyTicketsList({
     <PageContainer>
       <PageHeader
         title={t('myTickets.title')}
-        description={t('myTickets.description')}
         actions={<RefreshButton loading={loading} onRefresh={reload} />}
       />
       <MyWorkTabs basePath={basePath} />

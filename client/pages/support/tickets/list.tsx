@@ -560,7 +560,6 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('tickets.title')}
-        description={t('tickets.description')}
         actions={
           <>
             {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}

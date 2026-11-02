@@ -50,7 +50,6 @@ export default function PortalAccountPage(): ReactElement {
         // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
         back={<BackButton />}
         title={t('portal.accountPage.title')}
-        description={t('portal.accountPage.description')}
       />
       <Card>
         <CardHeader>

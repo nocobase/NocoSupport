@@ -429,24 +429,27 @@ export function ServiceForm({
             name='enabled'
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className='gap-1 pt-2'>
-                <Switch
-                  ref={field.ref}
-                  id={`${FORM_ID}-enabled`}
-                  data-field-path='enabled'
-                  // The default service is always enabled (design §3).
-                  checked={isDefault ? true : field.value}
-                  disabled={readOnly || isDefault}
-                  onCheckedChange={(checked: boolean) =>
-                    field.onChange(checked)
-                  }
-                  onBlur={field.onBlur}
-                  aria-invalid={fieldState.invalid}
-                />
-                {isDefault ? (
-                  <FieldDescription>
-                    {t('services.defaultMustBeEnabled')}
-                  </FieldDescription>
-                ) : null}
+                {/* The switch's note sits right after it, on its line. */}
+                <div className='flex items-center gap-3'>
+                  <Switch
+                    ref={field.ref}
+                    id={`${FORM_ID}-enabled`}
+                    data-field-path='enabled'
+                    // The default service is always enabled (design §3).
+                    checked={isDefault ? true : field.value}
+                    disabled={readOnly || isDefault}
+                    onCheckedChange={(checked: boolean) =>
+                      field.onChange(checked)
+                    }
+                    onBlur={field.onBlur}
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {isDefault ? (
+                    <FieldDescription>
+                      {t('services.defaultMustBeEnabled')}
+                    </FieldDescription>
+                  ) : null}
+                </div>
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
@@ -457,7 +460,10 @@ export function ServiceForm({
             control={form.control}
             name='isDefault'
             render={({ field }) => (
-              <Field className='gap-1 pt-2'>
+              <Field
+                orientation='horizontal'
+                className='items-center gap-3 pt-2'
+              >
                 <Switch
                   ref={field.ref}
                   id={`${FORM_ID}-default`}
@@ -580,7 +586,7 @@ export function ServiceForm({
                     render={({ field, fieldState }) => (
                       <Field
                         data-invalid={fieldState.invalid}
-                        className='w-32 gap-1'
+                        className='w-40 gap-1'
                       >
                         <FieldLabel
                           htmlFor={`${FORM_ID}-day-start`}
@@ -606,7 +612,7 @@ export function ServiceForm({
                     render={({ field, fieldState }) => (
                       <Field
                         data-invalid={fieldState.invalid}
-                        className='w-32 gap-1'
+                        className='w-40 gap-1'
                       >
                         <FieldLabel
                           htmlFor={`${FORM_ID}-day-end`}
@@ -732,7 +738,7 @@ export function ServiceForm({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className='[&_tr:last-child]:border-b'>
             {PRIORITIES.map((priority) => (
               <TableRow key={priority}>
                 <TableCell className='font-medium'>

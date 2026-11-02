@@ -365,10 +365,7 @@ export default function DemoDataPage(): ReactElement {
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t('demoData.title')}
-        description={t('demoData.description')}
-      />
+      <PageHeader title={t('demoData.title')} />
       {content}
       <AlertDialog
         open={confirming !== undefined}

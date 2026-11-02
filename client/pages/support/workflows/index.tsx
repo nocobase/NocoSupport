@@ -39,7 +39,6 @@ export default function WorkflowsPage(): ReactElement {
   return (
     <WorkflowManagementLayout
       title={t('workflows.title')}
-      description={t('workflows.description')}
       labels={{
         presets: t('workflows.tabs.presets'),
         definitions: t('workflows.tabs.definitions'),

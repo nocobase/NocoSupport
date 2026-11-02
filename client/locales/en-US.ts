@@ -497,7 +497,6 @@ const enUS = {
         "Couldn't confirm the order was saved. Showing the current order.",
     },
     detail: {
-      editHint: 'Double-click a value to edit it.',
       yes: 'Yes',
       no: 'No',
     },
