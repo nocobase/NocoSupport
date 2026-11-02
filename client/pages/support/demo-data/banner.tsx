@@ -73,25 +73,26 @@ export function DemoDataBanner(): ReactElement | null {
   return (
     <div
       role='status'
-      className='flex items-center gap-3 border-b bg-primary/8 px-4 py-2 text-sm text-foreground sm:px-6'
+      className='flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-primary/8 px-4 py-2 text-sm text-foreground sm:px-6'
     >
       <DatabaseIcon aria-hidden className='size-4 shrink-0 text-primary' />
-      <p className='min-w-0 flex-1'>
+      {/* The text keeps a readable width; on a narrow screen the controls move to a row of their own. */}
+      <p className='min-w-0 flex-1 basis-56'>
         {running ? t('demoData.banner.importing') : t('demoData.banner.offer')}
       </p>
       {running ? (
-        <>
+        <div className='ml-auto flex shrink-0 items-center gap-3'>
           <Progress
             value={Math.round(demo.progress)}
             aria-label={t('demoData.banner.importing')}
-            className='w-40 shrink-0 sm:w-56 [&_[data-slot=progress-track]]:bg-primary/15'
+            className='w-40 sm:w-56 [&_[data-slot=progress-track]]:bg-primary/15'
           />
           <span className='w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums'>
             {Math.round(demo.progress)}%
           </span>
-        </>
+        </div>
       ) : (
-        <>
+        <div className='ml-auto flex shrink-0 items-center gap-3'>
           <Link
             to={PAGE}
             className={cn(buttonVariants({ size: 'sm' }), 'shrink-0')}
@@ -107,7 +108,7 @@ export function DemoDataBanner(): ReactElement | null {
           >
             <XIcon />
           </Button>
-        </>
+        </div>
       )}
     </div>
   );

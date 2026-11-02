@@ -2568,7 +2568,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Seven customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and two customer portal accounts.',
+      'Fifteen customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and two customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:
