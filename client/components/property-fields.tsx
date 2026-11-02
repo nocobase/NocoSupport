@@ -153,11 +153,14 @@ export function PropertyCard({
           variant === 'inline' && 'space-y-1',
         )}
         aria-label={title}
+        data-slot='property-card'
+        data-framed={framed ? undefined : 'false'}
         data-variant={variant}
       >
         <h2
           className={cn(
-            'flex items-center gap-2 text-sm font-semibold',
+            // Application change: the card's title is muted, labels read in the foreground and values muted.
+            'flex items-center gap-2 text-sm font-semibold text-muted-foreground',
             variant === 'inline' && 'pb-2',
           )}
         >
@@ -234,7 +237,7 @@ export function PropertyRow({
         <label
           htmlFor={htmlFor}
           className={cn(
-            'text-muted-foreground',
+            'font-medium text-foreground',
             variant === 'inline' && 'py-1',
           )}
         >
@@ -243,7 +246,7 @@ export function PropertyRow({
       ) : (
         <span
           className={cn(
-            'text-muted-foreground',
+            'font-medium text-foreground',
             variant === 'inline' && 'py-1',
           )}
         >
@@ -252,7 +255,7 @@ export function PropertyRow({
       )}
       <div
         ref={valueRef}
-        className='relative min-w-0'
+        className='relative min-w-0 text-muted-foreground [&_input]:text-foreground [&_textarea]:text-foreground'
         data-copyable={copyable ? '' : undefined}
       >
         {children}
