@@ -50,11 +50,18 @@ export const ListCompaniesQuery = z.object({
   ownerId: Id.optional(),
   // Free-text columns (name, short name) do not sort: the database does not order Chinese by pinyin.
   sort: z
-    .enum(['type', 'industry', 'status', 'updatedAt'])
+    .enum([
+      'attention',
+      'openTickets',
+      'type',
+      'industry',
+      'status',
+      'updatedAt',
+    ])
     .default('updatedAt')
     .meta({
       description:
-        '`type`, `industry` and `status` sort by their code; companies without a type or industry come last.',
+        '`attention` puts the companies with the most SLA-breached open tickets first, then the most at risk, then the most open tickets, then the latest updated; `openTickets` orders by the number of open tickets, most first. Both count only the tickets the caller may view, ignore `order`, and fall back to the latest updated without ticket `view`. `type`, `industry` and `status` sort by their code; companies without a type or industry come last.',
     }),
   order: Order,
 });
@@ -168,6 +175,58 @@ export const CompanySummary = z
     updatedAt: z.iso.datetime(),
   })
   .meta({ ref: 'SupportCompanySummary' });
+
+/** A company's open tickets on the list, as far as the caller may view tickets. */
+export const CompanyTicketStats = z
+  .object({
+    openTickets: z
+      .number()
+      .int()
+      .meta({ description: 'Tickets not done: pending or paused.' }),
+    breachedTickets: z.number().int().meta({
+      description: 'Open tickets whose SLA is breached.',
+    }),
+    atRiskTickets: z.number().int().meta({
+      description:
+        'Open tickets past their SLA warning time and not yet breached.',
+    }),
+    urgentTickets: z
+      .number()
+      .int()
+      .meta({ description: 'Open tickets of urgent priority.' }),
+    lastTicketActivityAt: z.iso.datetime().nullable().meta({
+      description:
+        'When any of its tickets, open or done, last changed; null when it has none.',
+    }),
+  })
+  .meta({ ref: 'SupportCompanyTicketStats' });
+
+/** Where a company's service stands today, from its service terms. */
+export const CompanyServiceSummary = z
+  .object({
+    state: z.enum(['active', 'expiring', 'expired', 'none']).meta({
+      description:
+        '`active`: a term covers today; `expiring`: the covered time (a term and the terms that follow on without a gap) ends within the `reminders` setting’s `serviceExpiringDays`; `expired`: only past terms; `none`: no term, or only terms not started.',
+    }),
+    endsAt: Day.nullable().meta({
+      description:
+        'The last day covered (`active`, `expiring`) or the last day of the latest past term (`expired`); null for `none`.',
+    }),
+    services: z.string().array().meta({
+      description:
+        'The names of the services in effect (`active`, `expiring`) or of the latest past term (`expired`), the strictest urgent resolution target first; empty for `none`.',
+    }),
+  })
+  .meta({ ref: 'SupportCompanyServiceSummary' });
+
+export const CompanyListItem = CompanySummary.extend({
+  ticketStats: CompanyTicketStats.nullable().meta({
+    description: 'Null when the caller may not view tickets.',
+  }),
+  service: CompanyServiceSummary.nullable().meta({
+    description: "Null when the caller may not view the company's services.",
+  }),
+}).meta({ ref: 'SupportCompanyListItem' });
 
 export const Company = CompanySummary.extend({
   address: z.string().nullable(),

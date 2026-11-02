@@ -15,7 +15,14 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import type { z } from 'zod';
 
 import { TICKETS_RESOURCE } from '../../support/resources.js';
+import {
+  openTicketRanks,
+  rankedCompanies,
+  serviceSummariesOf,
+  ticketStatsOf,
+} from './company-overview.js';
 import { linkedTaskCount } from './task-access.js';
+import { ticketPolicy } from './ticket-access.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   companyLogos,
@@ -28,6 +35,7 @@ import { closeCompanyPortal } from '../../support/portal.js';
 import { isCountryCode } from '../../support/values.js';
 import {
   CompanyDetail,
+  CompanyListItem,
   CompanyOptionsQuery,
   CompanyParams,
   CompanySummary,
@@ -206,9 +214,10 @@ export function companyRoutes(
       tags,
       summary: 'List companies',
       operationId: 'listCompanies',
-      description: 'Requires `support.companies` `view`.',
+      description:
+        'Requires `support.companies` `view`. Each company carries its open-ticket counts (`ticketStats`, counting only the tickets the caller may view; null without `support.tickets` `view`) and where its service stands (`service`, null without `support.companyServices` `view`). `sort=attention` and `sort=openTickets` order by those counts.',
       responses: {
-        '200': listResponse(CompanySummary, ListMeta),
+        '200': listResponse(CompanyListItem, ListMeta),
         ...apiErrorResponses,
       },
     }),
@@ -216,6 +225,8 @@ export function companyRoutes(
     async (c) => {
       const { page, pageSize, q, type, status, ownerId, sort, order } =
         c.req.valid('query');
+      const authz = c.get('authz');
+      const now = new Date();
       const where = allOf([
         q && ((f) => nameMatches(f, q)),
         type && ((f) => f.string('type').eq(type)),
@@ -225,27 +236,51 @@ export function companyRoutes(
       const companies = database
         .repository('companies')
         .withPolicy(policyOf(c, 'companies'));
+      const offset = (page - 1) * pageSize;
+      const ticketView = await ticketPolicy(authz, 'view');
+      const ranked = sort === 'attention' || sort === 'openTickets';
       const [rows, total] = await Promise.all([
-        companies.findMany({
-          ...where,
-          sort: (s) => [
-            s.field(sort)[order]().nullsLast(),
-            s.field('id').asc(),
-          ],
-          limit: pageSize,
-          offset: (page - 1) * pageSize,
-        }),
+        ranked && ticketView
+          ? openTicketRanks(database, ticketView, now).then((ranks) =>
+              rankedCompanies(
+                companies,
+                where.filter,
+                ranks,
+                sort,
+                offset,
+                pageSize,
+              ),
+            )
+          : companies.findMany({
+              ...where,
+              // Without ticket `view` there is nothing to count by: the latest updated first.
+              sort: ranked
+                ? (s) => [s.field('updatedAt').desc(), s.field('id').asc()]
+                : (s) => [
+                    s.field(sort)[order]().nullsLast(),
+                    s.field('id').asc(),
+                  ],
+              limit: pageSize,
+              offset,
+            }),
         companies.count(where),
       ]);
-      const [owners, logos] = await Promise.all([
+      const ids = rows.map((row) => str(row.id));
+      const [owners, logos, stats, services] = await Promise.all([
         userNames(
           database,
           rows.map((row) => row.ownerId),
         ),
         companyLogos(database.connection(), rows),
+        ticketStatsOf(database, ticketView, ids, now),
+        serviceSummariesOf(database, authz, ids),
       ]);
       return c.json({
-        data: rows.map((row) => companySummaryView(row, owners, logos)),
+        data: rows.map((row) => ({
+          ...companySummaryView(row, owners, logos),
+          ticketStats: stats?.get(str(row.id)) ?? null,
+          service: services?.get(str(row.id)) ?? null,
+        })),
         meta: { page, pageSize, total },
       });
     },

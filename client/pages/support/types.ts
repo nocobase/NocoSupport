@@ -60,6 +60,34 @@ export interface CompanySummary {
   readonly updatedAt: string;
 }
 
+/** A company's open tickets, as far as the viewer may view tickets (`GET /companies`). */
+export interface CompanyTicketStats {
+  /** Tickets not done: pending or paused. */
+  readonly openTickets: number;
+  readonly breachedTickets: number;
+  /** Past the SLA warning time and not breached. */
+  readonly atRiskTickets: number;
+  readonly urgentTickets: number;
+  /** When any of its tickets last changed; null when it has none. */
+  readonly lastTicketActivityAt: string | null;
+}
+
+export type CompanyServiceState = 'active' | 'expiring' | 'expired' | 'none';
+
+/** A row of the company list: the company, its open tickets and where its service stands. */
+export interface CompanyListItem extends CompanySummary {
+  /** Null (or absent) when the viewer may not view tickets. */
+  readonly ticketStats?: CompanyTicketStats | null;
+  /** Null (or absent) when the viewer may not view the company's services. */
+  readonly service?: {
+    readonly state: CompanyServiceState;
+    /** `YYYY-MM-DD`: the last day covered, or of the latest past term; null for `none`. */
+    readonly endsAt: string | null;
+    /** The services' names, the strictest first; empty for `none`. */
+    readonly services: readonly string[];
+  } | null;
+}
+
 export interface Company extends CompanySummary {
   readonly address: string | null;
   readonly website: string | null;

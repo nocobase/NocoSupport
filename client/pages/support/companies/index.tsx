@@ -1,7 +1,12 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, ColumnSort } from '@tanstack/react-table';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
+  type ColumnSort,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import {
+  ArrowDownWideNarrowIcon,
   Building2Icon,
   ExternalLinkIcon,
   MoreHorizontalIcon,
@@ -12,8 +17,7 @@ import {
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
-import { DataTable } from '#components/data-table';
-import { DataTableColumnHeader } from '#components/data-table/column-header';
+import { DataTablePagination } from '#components/data-table';
 import { ListToolbar } from '#components/list-toolbar';
 import { useListToolbar } from '#hooks/use-list-toolbar';
 import { PageContainer } from '#components/page-container';
@@ -56,43 +60,46 @@ import {
   useTableUrlState,
 } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
+import { cn } from 'cn';
 
-import { CompanyStatusBadge, CompanyTypeBadge } from '../badges.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
 import { RemotePicker } from '../remote-picker.js';
-import { TableSkeleton } from '../skeletons.js';
-import { TruncatedLink, TruncatedText } from '../truncated.js';
 import type {
-  CompanySummary,
+  CompanyListItem,
   ListBody,
   ListOutletContext,
   Named,
 } from '../types.js';
-import { useRegions } from '../use-regions.js';
 import { COMPANY_STATUSES, COMPANY_TYPES, isOneOf } from '../values.js';
-import { CompanyLogo } from './company-logo.js';
+import {
+  CompanyListCard,
+  CompanyRowsHeader,
+  CompanyRowsSkeleton,
+  ROW_STACK,
+} from './list-card.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-// Chinese free-text columns (name, short name, region, owner) do not sort: the database does not order them by pinyin.
-// Codes sort by their stored value, so the server must accept each id here as `sort`.
-const SORTABLE = ['type', 'industry', 'status', 'updatedAt'] as const;
-const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+// The orders the sort select offers, each the server's `sort` value, always most first. The server still takes the
+// earlier column sorts (`type`, `industry`, `status`); a URL naming one falls back to the default here.
+const SORTS = ['attention', 'openTickets', 'updatedAt'] as const;
+const DEFAULT_SORT: ColumnSort = { id: 'attention', desc: true };
 const TABLE_OPTIONS = {
   defaultPageSize: 20,
   pageSizeOptions: PAGE_SIZES,
-  sortColumns: SORTABLE,
+  sortColumns: SORTS,
   defaultSorting: [DEFAULT_SORT],
 };
 const SELECT_CONTENT =
   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
-/** Route `/companies`: the customer companies, paginated by the server. */
+/**
+ * Route `/companies`: the customer companies, one card-like row each led by its open tickets, paginated and ordered by the
+ * server; needing attention first by default.
+ */
 export default function CompaniesPage(): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const location = useLocation();
-  const regions = useRegions();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const createPermission = useCan({
@@ -165,10 +172,13 @@ export default function CompaniesPage(): ReactElement {
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
-  const request = useListData<ListBody<CompanySummary>>(`companies?${remote}`, {
-    active,
-    keepPreviousData: true,
-  });
+  const request = useListData<ListBody<CompanyListItem>>(
+    `companies?${remote}`,
+    {
+      active,
+      keepPreviousData: true,
+    },
+  );
   const tableState = useTableUrlState({
     ...TABLE_OPTIONS,
     active,
@@ -220,15 +230,6 @@ export default function CompaniesPage(): ReactElement {
     readonly target: DeleteTarget | null;
   }>({ open: false, target: null });
 
-  const dateFormat = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }),
-    [locale],
-  );
-
   const typeItems = [
     { value: 'all', label: t('companies.filters.allTypes') },
     ...COMPANY_TYPES.map((value) => ({
@@ -244,191 +245,76 @@ export default function CompaniesPage(): ReactElement {
     })),
   ];
 
-  const columns = useMemo<ColumnDef<CompanySummary>[]>(
-    () => [
-      {
-        accessorKey: 'name',
-        enableHiding: false,
-        enableSorting: false,
-        header: t('companies.fields.name'),
-        cell: ({ row }) => (
-          // The logo, or a building icon without one, before its name.
-          <span className='flex min-w-0 items-center gap-2'>
-            <CompanyLogo company={row.original} size='sm' />
-            <TruncatedLink
-              value={row.original.name}
-              to={{
-                pathname: encodeURIComponent(row.original.id),
-                search: location.search,
-              }}
+  const sortItems = SORTS.map((value) => ({
+    value,
+    label: t(`companies.sort.${value}`),
+  }));
+
+  // No table on screen: the instance only drives the pagination below the rows, reading and writing the URL's page
+  // as every list does.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const pager = useReactTable<CompanyListItem>({
+    data: rows ?? [],
+    columns: [],
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    autoResetPageIndex: false,
+    rowCount: total ?? 0,
+    state: { pagination: tableState.paginationState },
+    onPaginationChange: tableState.onPaginationChange,
+  });
+
+  // The company opens over the list, keeping its search and page.
+  const companyLink = (company: CompanyListItem) => ({
+    pathname: encodeURIComponent(company.id),
+    search: location.search,
+  });
+
+  // Opening is the card itself, so the menu has something to add only with Delete (design §2 "Controls and permissions").
+  function actionsOf(company: CompanyListItem): ReactElement | undefined {
+    if (!canDelete) return undefined;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label={t('support.actions.more', { name: company.name })}
             />
-          </span>
-        ),
-      },
-      {
-        accessorKey: 'shortName',
-        enableSorting: false,
-        header: t('companies.fields.shortName'),
-        cell: ({ row }) => (
-          <TruncatedText className='max-w-40' value={row.original.shortName} />
-        ),
-      },
-      {
-        accessorKey: 'type',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('companies.fields.type')}
-          />
-        ),
-        cell: ({ row }) => <CompanyTypeBadge type={row.original.type} />,
-      },
-      {
-        accessorKey: 'industry',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('companies.fields.industry')}
-          />
-        ),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-40'
-            value={
-              row.original.industry
-                ? t(`companies.industry.${row.original.industry}`)
-                : null
-            }
-          />
-        ),
-      },
-      {
-        id: 'region',
-        enableSorting: false,
-        header: t('companies.fields.region'),
-        cell: ({ row }) => {
-          const { country, state, city } = row.original;
-          const parts = [
-            country ? regions.nameOf(country) : null,
-            city ?? state,
-          ].filter(Boolean);
-          return (
-            <TruncatedText
-              className='max-w-48'
-              value={parts.length ? parts.join(' · ') : null}
-            />
-          );
-        },
-      },
-      {
-        id: 'owner',
-        enableSorting: false,
-        header: t('companies.fields.owner'),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-32'
-            value={row.original.owner?.name}
-          />
-        ),
-      },
-      {
-        accessorKey: 'status',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('companies.fields.status')}
-          />
-        ),
-        cell: ({ row }) => <CompanyStatusBadge status={row.original.status} />,
-      },
-      {
-        accessorKey: 'updatedAt',
-        enableHiding: false,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('support.fields.updatedAt')}
-          />
-        ),
-        cell: ({ row }) => (
-          <span className='whitespace-nowrap text-muted-foreground'>
-            {dateFormat.format(new Date(row.original.updatedAt))}
-          </span>
-        ),
-      },
-      // Opening is the name's link, so the menu has something to add only with Delete (design §2 "Controls and permissions").
-      ...(canDelete
-        ? [
-            {
-              id: 'actions',
-              enableHiding: false,
-              enableSorting: false,
-              header: () => (
-                <span className='sr-only'>{t('support.actions.label')}</span>
-              ),
-              cell: ({ row }) => (
-                <div className='flex justify-end'>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          aria-label={t('support.actions.more', {
-                            name: row.original.name,
-                          })}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align='end'
-                      className='w-auto min-w-40'
-                    >
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          render={
-                            <Link
-                              to={{
-                                pathname: encodeURIComponent(row.original.id),
-                                search: location.search,
-                              }}
-                            />
-                          }
-                        >
-                          <ExternalLinkIcon />
-                          {t('support.actions.open')}
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          variant='destructive'
-                          onClick={() =>
-                            setDeletion({
-                              open: true,
-                              target: {
-                                name: row.original.name,
-                                path: `companies/${encodeURIComponent(row.original.id)}`,
-                              },
-                            })
-                          }
-                        >
-                          <Trash2Icon />
-                          {t('support.actions.delete')}
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ),
-            } satisfies ColumnDef<CompanySummary>,
-          ]
-        : []),
-    ],
-    [canDelete, dateFormat, location.search, regions, t],
-  );
+          }
+        >
+          <MoreHorizontalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-auto min-w-40'>
+          <DropdownMenuGroup>
+            <DropdownMenuItem render={<Link to={companyLink(company)} />}>
+              <ExternalLinkIcon />
+              {t('support.actions.open')}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() =>
+                setDeletion({
+                  open: true,
+                  target: {
+                    name: company.name,
+                    path: `companies/${encodeURIComponent(company.id)}`,
+                  },
+                })
+              }
+            >
+              <Trash2Icon />
+              {t('support.actions.delete')}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   const createButton = (
     <Button
@@ -453,7 +339,7 @@ export default function CompaniesPage(): ReactElement {
       />
     );
   } else if (rows === undefined) {
-    content = <TableSkeleton />;
+    content = <CompanyRowsSkeleton />;
   } else if (total === 0 && !rowsFiltered) {
     content = (
       <Empty className='min-h-48 border border-dashed'>
@@ -473,33 +359,47 @@ export default function CompaniesPage(): ReactElement {
       </Empty>
     );
   } else {
-    content = (
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        manualPagination
-        rowCount={total ?? 0}
-        paginationState={tableState.paginationState}
-        onPaginationChange={tableState.onPaginationChange}
-        manualSorting
-        sortingState={tableState.sortingState}
-        onSortingChange={tableState.onSortingChange}
-        pageSizeOptions={PAGE_SIZES}
-        showSelectedCount={false}
-        loading={loading}
-        emptyMessage={
-          rowsFiltered ? (
-            <div className='flex flex-col items-center gap-2'>
-              <span>{t('companies.empty.noResults')}</span>
-              <Button variant='link' size='sm' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            </div>
-          ) : null
-        }
-      />
-    );
+    content =
+      rows.length === 0 ? (
+        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+          <span>{t('companies.empty.noResults')}</span>
+          <Button variant='link' size='sm' onClick={clearFilters}>
+            {t('support.filters.clear')}
+          </Button>
+        </div>
+      ) : (
+        <div className='flex flex-col gap-4'>
+          <div className='flex flex-col gap-2'>
+            <CompanyRowsHeader
+              withActions={rows.some((company) => actionsOf(company))}
+              withTickets={rows.some((company) => company.ticketStats)}
+            />
+            <ul
+              aria-label={t('companies.title')}
+              className={cn(
+                ROW_STACK,
+                'transition-opacity',
+                loading && 'opacity-60',
+              )}
+            >
+              {rows.map((company) => (
+                <CompanyListCard
+                  key={company.id}
+                  company={company}
+                  to={companyLink(company)}
+                  actions={actionsOf(company)}
+                />
+              ))}
+            </ul>
+          </div>
+          <DataTablePagination
+            table={pager}
+            pageSizeOptions={PAGE_SIZES}
+            showSelectedCount={false}
+            disabled={loading}
+          />
+        </div>
+      );
   }
 
   return (
@@ -511,6 +411,32 @@ export default function CompaniesPage(): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
+            {/* The order, at the top right with the page's other controls. */}
+            <Select
+              items={sortItems}
+              value={sort.id}
+              onValueChange={(value: string | null) => {
+                if (value)
+                  tableState.onSortingChange([{ id: value, desc: true }]);
+              }}
+            >
+              <SelectTrigger
+                className='w-auto bg-card'
+                aria-label={t('companies.sort.label')}
+              >
+                <ArrowDownWideNarrowIcon className='text-muted-foreground' />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className={SELECT_CONTENT}>
+                <SelectGroup>
+                  {sortItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
             {toolbar.toggle}
             {
               // Decided from loaded data: none while loading, none while the empty state carries it (L7).

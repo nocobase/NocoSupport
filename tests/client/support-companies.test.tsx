@@ -26,6 +26,14 @@ const company = {
   owner: agent,
   status: 'active',
   updatedAt: '2026-10-01T08:00:00.000Z',
+  ticketStats: {
+    openTickets: 7,
+    breachedTickets: 2,
+    atRiskTickets: 1,
+    urgentTickets: 0,
+    lastTicketActivityAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+  },
+  service: { state: 'active', endsAt: '2027-12-31', services: ['Premium'] },
 };
 const page = (rows: unknown[], total = rows.length) => ({
   data: rows,
@@ -72,7 +80,7 @@ describe('companies list', () => {
     deleteAnswer = () => new Response(null, { status: 204 });
   });
 
-  it('asks for the page the URL names, sorted by update time, and shows the rows', async () => {
+  it('asks for the page the URL names, needing attention first, and shows a row per company', async () => {
     await render('/companies?q=acme&status=active&page=2');
 
     expect(
@@ -86,7 +94,7 @@ describe('companies list', () => {
           status: 'active',
           page: '2',
           pageSize: '20',
-          sort: 'updatedAt',
+          sort: 'attention',
           order: 'desc',
         },
       }),
@@ -110,7 +118,123 @@ describe('companies list', () => {
     expect(
       screen.getByRole('textbox', { name: enUS.companies.search.label }),
     ).toHaveValue('acme');
-    expect(screen.getByText('Direct')).toBeInTheDocument();
+    expect(screen.getByText('Software')).toBeInTheDocument();
+  });
+
+  it('leads each row with its open tickets, and the owner, service and latest activity under them', async () => {
+    listAnswer = () =>
+      page([
+        { ...company, shortName: 'Acme' },
+        {
+          ...company,
+          id: 'c-2',
+          name: 'Quiet Partners',
+          type: null,
+          industry: null,
+          status: 'inactive',
+          ticketStats: {
+            openTickets: 0,
+            breachedTickets: 0,
+            atRiskTickets: 0,
+            urgentTickets: 0,
+            lastTicketActivityAt: null,
+          },
+          service: { state: 'none', endsAt: null, services: [] },
+        },
+      ]);
+    await render();
+
+    // The short name is the row's link and title; the full name sits under it.
+    const link = await screen.findByRole('link', { name: 'Acme' });
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringContaining('/companies/c-1'),
+    );
+    const card = link.closest('li')!;
+    // The second line: the full name under the short one, then the industry.
+    expect(
+      within(card).getByText(`${company.name} · Software`),
+    ).toBeInTheDocument();
+    expect(within(card).getByText('7')).toBeInTheDocument();
+    expect(
+      within(card).getByText(enUS.companies.card.openTickets),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        enUS.companies.card.breached_other.replace('{{count}}', '2'),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        enUS.companies.card.atRisk_one.replace('{{count}}', '1'),
+      ),
+    ).toBeInTheDocument();
+    // No urgent tickets, no urgent count.
+    expect(within(card).queryByText(/urgent/u)).not.toBeInTheDocument();
+    expect(within(card).getByText(agent.name)).toBeInTheDocument();
+    // The service by name, then where it stands.
+    expect(within(card).getByText('Premium ·')).toBeInTheDocument();
+    expect(
+      within(card).getByText(enUS.companies.card.service.active),
+    ).toBeInTheDocument();
+    expect(within(card).getByText('3 hours ago')).toBeInTheDocument();
+
+    // A company with nothing open says so calmly, and an inactive one carries its status.
+    const quiet = screen
+      .getByRole('link', { name: 'Quiet Partners' })
+      .closest('li')!;
+    expect(
+      within(quiet).getByText(enUS.companies.card.noOpenTickets),
+    ).toBeInTheDocument();
+    expect(
+      within(quiet).getByText(enUS.companies.status.inactive),
+    ).toBeInTheDocument();
+    expect(
+      within(quiet).getByText(enUS.companies.card.service.none),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the ticket block from who may not view tickets', async () => {
+    listAnswer = () => page([{ ...company, ticketStats: null, service: null }]);
+    await render();
+
+    expect(
+      await screen.findByRole('link', { name: company.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(enUS.companies.card.openTickets),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(enUS.companies.card.noOpenTickets),
+    ).not.toBeInTheDocument();
+  });
+
+  it('changes the order through the sort select, in the URL', async () => {
+    await render('/companies?page=2');
+
+    await userEvent.click(
+      await screen.findByRole('combobox', { name: enUS.companies.sort.label }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: enUS.companies.sort.updatedAt,
+      }),
+    );
+
+    // A new order starts again from the first page.
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/companies?sort=updatedAt&order=desc',
+      ),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'companies',
+          query: expect.objectContaining({ sort: 'updatedAt', page: '1' }),
+        }),
+      ),
+    );
   });
 
   it('shows the empty state with its action, and none in the header', async () => {
@@ -187,6 +311,10 @@ describe('companies list', () => {
         name: enUS.support.actions.more.replace('{{name}}', company.name),
       }),
     );
+    // The menu opens the company too, keeping the list's search.
+    expect(
+      await screen.findByRole('menuitem', { name: enUS.support.actions.open }),
+    ).toHaveAttribute('href', expect.stringContaining('/companies/c-1'));
     await userEvent.click(
       await screen.findByRole('menuitem', {
         name: enUS.support.actions.delete,
