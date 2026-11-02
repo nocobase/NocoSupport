@@ -99,9 +99,11 @@ const Revenue = z.union([
     .regex(/^\d{1,16}$/u, 'Enter a whole amount of up to 16 digits.'),
 ]);
 const LinkedIn = z.string().trim().max(2048);
+// A company's full name and a contact's name head their pages: kept to a length a title can hold.
+const RecordName = Name(50);
 
 export const CreateCompanyInput = z.strictObject({
-  name: Name(255),
+  name: RecordName,
   shortName: Optional(Name(64)),
   type: Optional(CompanyType),
   industry: Optional(Industry),
@@ -111,7 +113,7 @@ export const CreateCompanyInput = z.strictObject({
 
 export const UpdateCompanyInput = z.strictObject({
   version: Version,
-  name: Name(255).optional(),
+  name: RecordName.optional(),
   shortName: Optional(Name(64)),
   type: Optional(CompanyType),
   industry: Optional(Industry),
@@ -302,7 +304,7 @@ const Email = z.string().trim().toLowerCase().max(320).pipe(z.email());
 const Phone = z.string().trim().max(64);
 
 export const CreateContactInput = z.strictObject({
-  name: Name(255),
+  name: RecordName,
   companyId: Id,
   phone: Optional(Phone),
   email: Optional(Email),
@@ -319,7 +321,7 @@ export const CreateContactInput = z.strictObject({
 
 export const UpdateContactInput = z.strictObject({
   version: Version,
-  name: Name(255).optional(),
+  name: RecordName.optional(),
   phone: Optional(Phone),
   email: Optional(Email),
   jobTitle: Optional(z.string().trim().max(255)),

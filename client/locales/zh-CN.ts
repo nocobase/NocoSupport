@@ -123,6 +123,9 @@ const zhCN: AppResource = {
     yes: '是',
     no: '否',
     copied: '已复制',
+    // Beside a company's or a contact's name on its page.
+    openTicketCount_one: '{{count}} 未完成',
+    openTicketCount_other: '{{count}} 未完成',
     copyFailed: '无法复制，请选中文字后手动复制。',
     noCreatePermission: '请联系管理员开通新建权限。',
     filters: { clear: '清除筛选' },

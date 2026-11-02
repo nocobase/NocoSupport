@@ -44,14 +44,15 @@ import { DeleteDialog } from '../delete-dialog.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { OpenTicketsBadge } from '../open-tickets-badge.js';
 import { DetailSkeleton } from '../skeletons.js';
 import type {
   Contact,
   ContactDetail,
   ContactsOutletContext,
-  ListBody,
   RecordTabsContext,
 } from '../types.js';
+import { useListTotal } from '../use-list-total.js';
 import { ContactCard } from './contact-card.js';
 
 type TabPath = 'tickets' | 'tasks';
@@ -96,31 +97,6 @@ const COLUMNS = {
   drawer:
     'grid items-start gap-6 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_19rem]',
 } as const;
-
-/** How many of a list there are: its first page of one, for a tab's count; null while unknown or not allowed. */
-function useListTotal(path: string | null, revision: number): number | null {
-  const api = useApiClient();
-  const [result, setResult] = useState<{
-    readonly key: string;
-    readonly total: number | null;
-  }>();
-  const key = `${path ?? ''}:${revision}`;
-  useEffect(() => {
-    if (!path) return;
-    const controller = new AbortController();
-    api.request<ListBody<unknown>>({ path, signal: controller.signal }).then(
-      ({ meta }) => {
-        if (!controller.signal.aborted)
-          setResult({ key, total: meta.total ?? null });
-      },
-      () => {
-        if (!controller.signal.aborted) setResult({ key, total: null });
-      },
-    );
-    return () => controller.abort();
-  }, [api, path, key]);
-  return result?.key === key ? result.total : null;
-}
 
 function ContactPageContent({
   contactId,
@@ -221,6 +197,12 @@ function ContactPageContent({
   const encoded = encodeURIComponent(contactId);
   const ticketCount = useListTotal(
     ticketsView.can ? `tickets?contactId=${encoded}&page=1&pageSize=1` : null,
+    reloadCount,
+  );
+  const openTicketCount = useListTotal(
+    ticketsView.can
+      ? `tickets?contactId=${encoded}&status=open&page=1&pageSize=1`
+      : null,
     reloadCount,
   );
   const taskCount = useListTotal(
@@ -352,6 +334,7 @@ function ContactPageContent({
         </span>
       }
       description={description}
+      titleBadge={<OpenTicketsBadge count={openTicketCount} />}
       titleActions={
         canDelete ? (
           <DropdownMenu>
@@ -366,7 +349,7 @@ function ContactPageContent({
             >
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start' className='w-auto min-w-40'>
+            <DropdownMenuContent align='end' className='w-auto min-w-40'>
               <DropdownMenuGroup>
                 <DropdownMenuItem
                   variant='destructive'

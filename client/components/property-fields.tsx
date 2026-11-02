@@ -965,6 +965,7 @@ export function PropertyText({
   error,
   onChange,
   multiline = false,
+  maxLength,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
@@ -979,6 +980,8 @@ export function PropertyText({
    * sight; Enter still saves, as the value is one line (application addition).
    */
   readonly multiline?: boolean;
+  /** The most characters the value may have; typing stops there (application addition). */
+  readonly maxLength?: number;
   /** The value's accessible name while an inline card shows it as text. */
   readonly 'aria-label'?: string;
 }): ReactElement {
@@ -1010,6 +1013,7 @@ export function PropertyText({
           id={id}
           autoFocus={inline}
           rows={1}
+          maxLength={maxLength}
           value={draft.text}
           disabled={disabled}
           placeholder={placeholder}
@@ -1039,6 +1043,7 @@ export function PropertyText({
           }}
         />
         <RefusedSave id={id} shown={draft.rejected} error={error} />
+        <LengthCount length={draft.text.length} max={maxLength} />
       </>
     );
   return (
@@ -1046,6 +1051,7 @@ export function PropertyText({
       <Input
         id={id}
         autoFocus={inline}
+        maxLength={maxLength}
         value={draft.text}
         disabled={disabled}
         placeholder={placeholder}
@@ -1063,7 +1069,33 @@ export function PropertyText({
         }}
       />
       <RefusedSave id={id} shown={draft.rejected} error={error} />
+      <LengthCount length={draft.text.length} max={maxLength} />
     </>
+  );
+}
+
+/**
+ * How long a capped value is, under it while it nears the cap: typing stops at the cap without a word, so the count
+ * says why (application addition).
+ */
+function LengthCount({
+  length,
+  max,
+}: {
+  readonly length: number;
+  readonly max: number | undefined;
+}): ReactElement | null {
+  if (max === undefined || length < max - 10) return null;
+  return (
+    <p
+      aria-live='polite'
+      className={cn(
+        'mt-1 text-right text-xs tabular-nums',
+        length >= max ? 'text-destructive' : 'text-muted-foreground',
+      )}
+    >
+      {length}/{max}
+    </p>
   );
 }
 

@@ -47,6 +47,8 @@ export function ContactCard({
   // Set while the primary switch is being turned on, so its success, and only its, raises the toast (design I-8).
   const pendingPrimaryRef = useRef(false);
 
+  // The name last sent: a refused name is either empty or too long.
+  const sentNameRef = useRef('');
   const fieldMessage = useCallback(
     (field: string, reason: string | undefined): string => {
       switch (reason) {
@@ -67,7 +69,10 @@ export function ContactCard({
       }
       if (field === 'email') return t('contacts.form.emailInvalid');
       if (field === 'phone') return t('contacts.form.phoneInvalid');
-      if (field === 'name') return t('contacts.form.nameRequired');
+      if (field === 'name')
+        return sentNameRef.current.trim()
+          ? t('support.tooLong', { max: 50 })
+          : t('contacts.form.nameRequired');
       if (field === 'ownerId') return t('support.ownerInvalid');
       return t('support.tooLong', { max: 255 });
     },
@@ -165,10 +170,14 @@ export function ContactCard({
           <PropertyText
             id={`${ID}-name`}
             aria-label={t('contacts.fields.name')}
+            maxLength={50}
             value={contact.name}
             disabled={!editable}
             error={errors.name}
-            onChange={(value) => save('name', value ?? '')}
+            onChange={(value) => {
+              sentNameRef.current = value ?? '';
+              return save('name', value ?? '');
+            }}
           />
         </PropertyRow>
         <PropertyRow

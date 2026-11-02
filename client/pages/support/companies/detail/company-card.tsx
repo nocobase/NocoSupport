@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useCallback } from 'react';
+import { type ReactElement, useCallback, useRef } from 'react';
 import { Link, type To } from 'react-router';
 
 import {
@@ -72,6 +72,8 @@ export function CompanyCard({
   const labels = usePropertyLabels();
   const onCopy = useCopyToast();
 
+  // The name last sent: a refused name is either empty or too long.
+  const sentNameRef = useRef('');
   const fieldMessage = useCallback(
     (field: string, reason: string | undefined): string => {
       if (reason === 'OWNER_INVALID' || field === 'ownerId')
@@ -84,7 +86,10 @@ export function CompanyCard({
       if (reason === 'CURRENCY_REQUIRED' || field === 'currency')
         return t('companies.form.currencyRequired');
       if (field === 'annualRevenue') return t('companies.form.revenueInvalid');
-      if (field === 'name') return t('companies.form.nameRequired');
+      if (field === 'name')
+        return sentNameRef.current.trim()
+          ? t('support.tooLong', { max: 50 })
+          : t('companies.form.nameRequired');
       if (field === 'shortName') return t('support.tooLong', { max: 64 });
       if (field === 'address') return t('support.tooLong', { max: 255 });
       if (field === 'description') return t('support.tooLong', { max: 30000 });
@@ -129,10 +134,14 @@ export function CompanyCard({
             aria-label={t('companies.fields.name')}
             // A company's full name is long and the side column narrow: it wraps while edited.
             multiline
+            maxLength={50}
             value={company.name}
             disabled={!editable}
             error={errors.name}
-            onChange={(value) => save('name', value ?? '')}
+            onChange={(value) => {
+              sentNameRef.current = value ?? '';
+              return save('name', value ?? '');
+            }}
           />
         </PropertyRow>
         <PropertyRow

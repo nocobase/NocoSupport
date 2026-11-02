@@ -160,7 +160,7 @@ function NewContactForm({
             .string()
             .trim()
             .min(1, t('contacts.form.nameRequired'))
-            .max(255, t('support.tooLong', { max: 255 })),
+            .max(50, t('support.tooLong', { max: 50 })),
           company: named
             .nullable()
             .refine(

@@ -43,6 +43,7 @@ import { cn } from 'cn';
 import { DeleteDialog } from '../../delete-dialog.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import { OpenTicketsBadge } from '../../open-tickets-badge.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import type {
   Company,
@@ -51,6 +52,7 @@ import type {
   CompanyPageOutletContext,
   ListOutletContext,
 } from '../../types.js';
+import { useListTotal } from '../../use-list-total.js';
 import { CompanyLogoControl } from '../company-logo.js';
 import { CompanyCard } from './company-card.js';
 
@@ -235,6 +237,12 @@ function CompanyPageContent({
     // The company's own files, for everyone who sees the company (attachments design §3.8).
     { path: 'attachments' as const, label: t('companies.tabs.attachments') },
   ];
+  const openTicketCount = useListTotal(
+    ticketsView.can
+      ? `tickets?companyId=${encodeURIComponent(companyId)}&status=open&page=1&pageSize=1`
+      : null,
+    reloadCount,
+  );
   const counts: Record<TabPath, number | null | undefined> = {
     contacts: company?.contactCount,
     services: company?.serviceCount,
@@ -347,7 +355,8 @@ function CompanyPageContent({
         </span>
       }
       description={description}
-      // The company's own menu right after its name; a tab's action sits in the tab row.
+      titleBadge={<OpenTicketsBadge count={openTicketCount} />}
+      // The company's own menu at the title line's right end; a tab's action sits in the tab row.
       titleActions={
         canDelete ? (
           <DropdownMenu>
@@ -362,7 +371,7 @@ function CompanyPageContent({
             >
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start' className='w-auto min-w-40'>
+            <DropdownMenuContent align='end' className='w-auto min-w-40'>
               <DropdownMenuGroup>
                 <DropdownMenuItem
                   variant='destructive'

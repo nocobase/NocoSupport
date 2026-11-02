@@ -14,10 +14,15 @@ export interface PageHeaderProps {
   readonly media?: ReactNode;
   readonly description?: ReactNode;
   /**
-   * Controls right after the title, on its line, such as a record's More menu (application addition): kept out of the
-   * `h1`, so the heading reads as the title alone.
+   * Controls on the title's line at the header's right end, such as a record's More menu (application addition): kept
+   * out of the `h1`, so the heading reads as the title alone.
    */
   readonly titleActions?: ReactNode;
+  /**
+   * A short mark right after the title, on its first line, such as a record's open ticket count (application
+   * addition): kept out of the `h1`.
+   */
+  readonly titleBadge?: ReactNode;
   /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
   readonly actions?: ReactNode;
 }
@@ -30,18 +35,28 @@ export function PageHeader({
   media,
   title,
   titleActions,
+  titleBadge,
 }: PageHeaderProps): ReactElement {
   const h1 = (
-    <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
+    <h1 className='min-w-0 font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
       {title}
     </h1>
   );
   const titled = (
-    <div className='min-w-0'>
-      {titleActions ? (
-        <div className='flex min-w-0 items-center gap-2'>
+    // The heading takes the header's width, so title actions reach its right end.
+    <div className='min-w-0 flex-1'>
+      {titleActions || titleBadge ? (
+        // The badge and the actions stay on the title's first line however many lines it takes.
+        <div className='flex min-w-0 items-start gap-2'>
           {h1}
-          <div className='flex shrink-0 items-center gap-1'>{titleActions}</div>
+          {titleBadge ? (
+            <div className='flex h-8 shrink-0 items-center'>{titleBadge}</div>
+          ) : null}
+          {titleActions ? (
+            <div className='ml-auto flex h-8 shrink-0 items-center gap-1'>
+              {titleActions}
+            </div>
+          ) : null}
         </div>
       ) : (
         h1
@@ -54,7 +69,7 @@ export function PageHeader({
     </div>
   );
   const heading = media ? (
-    <div className='flex min-w-0 items-start gap-3'>
+    <div className='flex min-w-0 items-start gap-3 sm:flex-1'>
       <div className='-my-1 flex shrink-0 items-center'>{media}</div>
       {titled}
     </div>
@@ -65,7 +80,7 @@ export function PageHeader({
     <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
       {back ? (
         // The button is as tall as the title's first line, so the two share a centre line.
-        <div className='flex min-w-0 items-start gap-2'>
+        <div className='flex min-w-0 items-start gap-2 sm:flex-1'>
           <div className='-ml-2 flex h-8 shrink-0 items-center'>{back}</div>
           {heading}
         </div>

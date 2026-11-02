@@ -161,6 +161,9 @@ const enUS = {
     yes: 'Yes',
     no: 'No',
     copied: 'Copied',
+    // Beside a company's or a contact's name on its page.
+    openTicketCount_one: '{{count}} open',
+    openTicketCount_other: '{{count}} open',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
     noCreatePermission: 'Ask an administrator for permission to create one.',
     filters: { clear: 'Clear filters' },

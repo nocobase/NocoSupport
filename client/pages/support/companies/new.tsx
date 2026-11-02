@@ -135,7 +135,7 @@ function NewCompanyForm({
           .string()
           .trim()
           .min(1, t('companies.form.nameRequired'))
-          .max(255, t('support.tooLong', { max: 255 })),
+          .max(50, t('support.tooLong', { max: 50 })),
         shortName: z
           .string()
           .trim()
