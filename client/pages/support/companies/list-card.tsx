@@ -9,7 +9,13 @@ import {
   TimerIcon,
   TimerOffIcon,
 } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, type To } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
@@ -151,7 +157,7 @@ function ServiceMeta({
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
 // The right-hand columns' widths, shared by the rows and the titles over them.
-const SERVICE_COLUMN = 'md:w-52';
+const SERVICE_COLUMN = 'md:w-44';
 const OWNER_COLUMN = 'md:w-20';
 const ACTIVITY_COLUMN = 'md:w-28';
 
@@ -183,7 +189,9 @@ export function CompanyListCard({
   return (
     <li
       className={cn(
-        'relative flex flex-col gap-3 rounded-xl bg-card px-4 py-3 text-sm text-card-foreground ring-1 ring-foreground/10 transition-colors hover:bg-tint hover:ring-foreground/25 md:flex-row md:items-center md:gap-5',
+        // No frame: a rule under each row, the light blue-grey under the pointer; its content in line with the page's
+        // heading, the fill reaching a little past it.
+        'relative -mx-4 flex flex-col gap-3 border-b px-4 py-3 text-sm text-card-foreground transition-colors hover:bg-tint md:flex-row md:items-center md:gap-5',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=company-card-link]:focus-visible]:ring-[3px] has-[[data-slot=company-card-link]:focus-visible]:ring-ring/50',
         inactive && 'bg-muted/40',
@@ -191,7 +199,7 @@ export function CompanyListCard({
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-3 md:w-64 md:shrink-0 lg:w-80',
+          'flex min-w-0 items-center gap-3 md:w-52 md:shrink-0 xl:w-60 2xl:w-80',
           actions && 'pr-8 md:pr-0',
         )}
       >
@@ -203,7 +211,7 @@ export function CompanyListCard({
               data-slot='company-card-link'
               title={title}
               className={cn(
-                'truncate text-base leading-snug font-medium outline-none after:absolute after:inset-0 after:rounded-xl',
+                'truncate text-base leading-snug font-medium outline-none after:absolute after:inset-0',
                 dim,
               )}
             >
@@ -287,7 +295,7 @@ export function CompanyListCard({
 }
 
 /** The stack the rows sit in. */
-export const ROW_STACK = 'flex flex-col gap-3';
+export const ROW_STACK = 'flex flex-col';
 
 /**
  * The titles over the rows' three parts, on wide screens where the parts sit side by side; `withActions` keeps room
@@ -310,6 +318,34 @@ export function CompanyRowsHeader({
   readonly withTickets: boolean;
 }): ReactElement {
   const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  // Stuck once the page has scrolled it to the top of its scrolling area.
+  useEffect(() => {
+    const element = ref.current;
+    // The page's scrolling area (`app-scroll`, the layout's), else the nearest element that scrolls vertically.
+    let scroller: HTMLElement | null =
+      element?.closest<HTMLElement>('.app-scroll') ?? null;
+    if (!scroller) {
+      scroller = element?.parentElement ?? null;
+      while (
+        scroller &&
+        !/auto|scroll/u.test(getComputedStyle(scroller).overflowY)
+      )
+        scroller = scroller.parentElement;
+    }
+    if (!element || !scroller) return;
+    const area = scroller;
+    const update = (): void =>
+      setStuck(
+        area.scrollTop > 0 &&
+          element.getBoundingClientRect().top <=
+            area.getBoundingClientRect().top + 0.5,
+      );
+    update();
+    area.addEventListener('scroll', update, { passive: true });
+    return () => area.removeEventListener('scroll', update);
+  }, []);
   // A column title that orders the list by it, the most first; clicked again, the least first. The arrow marks the
   // current order and its direction.
   const sortable = (id: CompanyColumnSort, label: string): ReactElement => (
@@ -332,11 +368,16 @@ export function CompanyRowsHeader({
     </button>
   );
   return (
-    // At the top edge from the start and kept there while the page scrolls, so the titles (and their sorting) stay in
-    // view down the list: pulled over the page's top and side padding (2rem, `PageContainer` from `md`), so its band
-    // spans the whole width, its titles kept in line with the rows.
-    <div className='sticky top-0 z-20 hidden items-center gap-5 border-b bg-background px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground md:-mx-8 md:-mt-8 md:flex md:px-12'>
-      <span className='md:w-64 md:shrink-0 lg:w-80'>
+    // Pinned to the top while the page scrolls, so the titles (and their sorting) stay in view down the list; its band
+    // spans the whole width (pulled over the side padding, 2rem from `md`), its titles kept in line with the rows, and it
+    // sits a little closer under the page's heading than the page's section gap. It is clear over the page until it
+    // sticks, then takes the page's ground so the rows pass under it.
+    <div
+      ref={ref}
+      data-stuck={stuck || undefined}
+      className='sticky top-0 z-20 hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
+    >
+      <span className='md:w-52 md:shrink-0 xl:w-60 2xl:w-80'>
         {t('companies.card.columns.company')}
       </span>
       <span className='md:flex-1'>
@@ -372,9 +413,9 @@ export function CompanyRowsSkeleton({
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className='flex flex-col gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10 md:flex-row md:items-center md:gap-5'
+          className='-mx-4 flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:gap-5'
         >
-          <div className='flex items-center gap-3 md:w-64 lg:w-80'>
+          <div className='flex items-center gap-3 md:w-52 xl:w-60 2xl:w-80'>
             <Skeleton className='size-10 rounded-md' />
             <div className='flex flex-1 flex-col gap-1.5'>
               <Skeleton className='h-4 w-32' />

@@ -3,6 +3,7 @@ import { FunnelIcon, XIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,11 +17,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 
 /** One thing a list filters by, such as a company's type. */
 export interface FilterDimension {
@@ -35,10 +31,16 @@ export interface FilterDimension {
   /** The applied value's label when it is not among `options` (a person beyond the first page). */
   readonly valueLabel?: string;
   readonly onChange: (value: string | null) => void;
+  /** A search box at the top of the values, for a long list (companies) the caller narrows as it is typed. */
+  readonly search?: {
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+    readonly placeholder: string;
+  };
 }
 
 /**
- * A list's filters as a menu, like Linear's: a small icon button opens the things the list filters by, each opening
+ * A list's filters as a menu, like Linear's: a Filters button opens the things the list filters by, each opening
  * its values beside it. The applied filters follow the button as chips, each with a button that removes it; the menu
  * ends with Clear filters while any is applied.
  */
@@ -57,25 +59,19 @@ export function FilterMenu({
   return (
     <div className='flex min-w-0 items-center gap-1.5'>
       <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-xs'
-                    className='text-muted-foreground'
-                    aria-label={label}
-                  />
-                }
-              />
-            }
-          >
-            <FunnelIcon className='size-3.5' />
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='ghost'
+              // Under the pointer and while open, the light blue-grey of the navigation and table headers.
+              className='hover:bg-tint aria-expanded:bg-tint'
+              aria-label={label}
+            />
+          }
+        >
+          <FunnelIcon data-icon='inline-start' />
+          {t('listToolbar.filters')}
+        </DropdownMenuTrigger>
         <DropdownMenuContent align='start' className='w-44'>
           <DropdownMenuGroup>
             {dimensions.map((dimension) => (
@@ -83,7 +79,37 @@ export function FilterMenu({
                 <DropdownMenuSubTrigger>
                   {dimension.label}
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className='max-h-72 w-44 overflow-y-auto'>
+                {/* As wide as its longest value (a company's full name), up to a limit past which a value wraps. */}
+                <DropdownMenuSubContent className='max-h-72 w-max max-w-80 min-w-44 overflow-y-auto'>
+                  {dimension.search ? (
+                    <div className='sticky -top-1 z-10 -mx-1 -mt-1 mb-1 border-b bg-popover p-1.5'>
+                      <Input
+                        value={dimension.search.value}
+                        onChange={(event) =>
+                          dimension.search?.onChange(event.target.value)
+                        }
+                        // Typed letters stay in the box rather than moving the menu's highlight; Escape and the
+                        // arrows still reach the menu.
+                        onKeyDown={(event) => {
+                          if (
+                            !['Escape', 'ArrowDown', 'ArrowUp', 'Tab'].includes(
+                              event.key,
+                            )
+                          )
+                            event.stopPropagation();
+                        }}
+                        placeholder={dimension.search.placeholder}
+                        aria-label={dimension.search.placeholder}
+                        autoFocus
+                        className='h-7'
+                      />
+                    </div>
+                  ) : null}
+                  {dimension.search && dimension.options.length === 0 ? (
+                    <p className='px-2 py-1.5 text-sm text-muted-foreground'>
+                      {t('support.picker.empty')}
+                    </p>
+                  ) : null}
                   <DropdownMenuRadioGroup
                     value={dimension.value ?? ''}
                     onValueChange={(value: string) =>

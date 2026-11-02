@@ -19,12 +19,7 @@ import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
-import { Button, buttonVariants } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -349,7 +344,8 @@ export default function CompaniesPage(): ReactElement {
         </div>
       ) : (
         <div className='flex flex-col gap-4'>
-          <div className='flex flex-col gap-2'>
+          {/* The rows start right under the titles' rule. */}
+          <div className='flex flex-col'>
             <CompanyRowsHeader
               sort={sort.id}
               desc={sort.desc}
@@ -431,43 +427,22 @@ export default function CompaniesPage(): ReactElement {
       <PageHeader
         title={t('companies.title')}
         // Beside the page's name in the header: create, then the filter toggle.
-        titleActions={
-          <>
-            {
-              // Decided from loaded data: none while loading, none while the empty state carries it (L7).
-              canCreate &&
-              rows !== undefined &&
-              !error &&
-              ((total ?? 0) > 0 || rowsFiltered) ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Link
-                        to={{ pathname: 'new', search: location.search }}
-                        aria-label={t('companies.create.action')}
-                        className={cn(
-                          buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
-                          'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
-                        )}
-                      />
-                    }
-                  >
-                    <PlusIcon className='size-3.5' />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('companies.create.action')}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null
-            }
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
-          </>
-        }
         actions={
           <>
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
+            {/* The filters, then the primary action on the right. */}
+            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            {
+              // Decided from loaded data: none while loading, none while the empty state carries it (L7).
+              canCreate &&
+              rows !== undefined &&
+              !error &&
+              ((total ?? 0) > 0 || rowsFiltered)
+                ? createButton
+                : null
+            }
           </>
         }
       />

@@ -1,5 +1,5 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { type ReactElement, useContext, useState } from 'react';
+import { type ReactElement, useContext } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
@@ -26,10 +26,6 @@ import {
 } from '../routing/route-navigation.js';
 // Application change (`.agents/rules/shell.md`): the sidebar's counts come from the application, above the layout.
 import { AppLayoutBannerContext } from './app-layout-banner.js';
-import {
-  AppLayoutHeaderSlotContext,
-  useHeaderSlotState,
-} from './app-layout-header-slot.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 
 export interface AppLayoutProps {
@@ -49,11 +45,6 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   );
   const badges = useContext(AppNavigationBadgesContext);
   const banner = useContext(AppLayoutBannerContext);
-  // Application change (`.agents/rules/shell.md`): a top-level page's actions render into the header.
-  const [slotElement, setSlotElement] = useState<HTMLDivElement | null>(null);
-  const [titleSlotElement, setTitleSlotElement] =
-    useState<HTMLDivElement | null>(null);
-  const headerSlot = useHeaderSlotState(slotElement, titleSlotElement);
   const navigationLabel = t('navigation.label', {
     defaultValue: 'Application navigation',
   });
@@ -81,18 +72,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 <div className='h-5 w-px shrink-0 bg-border' />
                 {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
                 <Breadcrumbs denied={denied} />
-                <div
-                  ref={setTitleSlotElement}
-                  className='flex shrink-0 items-center gap-1 empty:hidden'
-                />
               </div>
-              <div className='flex shrink-0 items-center gap-2'>
-                <div
-                  ref={setSlotElement}
-                  className='flex items-center gap-2 empty:hidden'
-                />
-                <HeaderActions />
-              </div>
+              <HeaderActions />
             </LayoutHeader>
             <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>
               <BrandWatermark className='-z-10' />
@@ -102,9 +83,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <div className='app-scroll h-full overflow-y-auto'>
                 {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
                 {banner}
-                <AppLayoutHeaderSlotContext.Provider value={headerSlot}>
-                  <Outlet />
-                </AppLayoutHeaderSlotContext.Provider>
+                <Outlet />
               </div>
             </main>
           </div>

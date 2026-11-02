@@ -1,13 +1,4 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  useId,
-  useLayoutEffect,
-} from 'react';
-import { createPortal } from 'react-dom';
-import { useResolvedPath } from 'react-router';
-
-import { useHeaderSlot } from '../layouts/app-layout-header-slot.js';
+import type { ReactElement, ReactNode } from 'react';
 
 export interface PageHeaderProps {
   readonly title: ReactNode;
@@ -40,35 +31,6 @@ export function PageHeader({
   title,
   titleActions,
 }: PageHeaderProps): ReactElement {
-  // Application change (`.agents/rules/shell.md`, "Page titles in the header"): a top-level page (no back button, logo
-  // or description) is named by the header's breadcrumb, puts its title controls (such as create and filter icon
-  // buttons) beside it and its actions at the header's right; its heading stays for screen readers. Every header claims the layout's header by its route's depth, and only the
-  // deepest uses it, so a page opened over a list takes the header from it.
-  const slot = useHeaderSlot();
-  const id = useId();
-  const depth = useResolvedPath('.').pathname.split('/').filter(Boolean).length;
-  const inHeader = slot !== null && !back && !media && !description;
-  const claim = slot?.claim;
-  const release = slot?.release;
-  useLayoutEffect(() => {
-    if (!claim || !release) return;
-    claim(id, depth);
-    return () => release(id);
-  }, [claim, release, id, depth]);
-  if (inHeader) {
-    const owns = slot.owner === id;
-    return (
-      <>
-        <h1 className='sr-only'>{title}</h1>
-        {owns && titleActions && slot.titleElement
-          ? createPortal(titleActions, slot.titleElement)
-          : null}
-        {owns && actions && slot.element
-          ? createPortal(actions, slot.element)
-          : null}
-      </>
-    );
-  }
   const h1 = (
     <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
       {title}

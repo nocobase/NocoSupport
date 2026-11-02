@@ -99,15 +99,15 @@ describe('companies list', () => {
         },
       }),
     );
-    // Rows loaded: beside the title, the create icon button, then the filter toggle.
-    const create = screen.getByRole('link', {
+    // Rows loaded: on the right of the header, the filters, then the create button.
+    const create = screen.getByRole('button', {
       name: enUS.companies.create.action,
     });
     // The type and status filters both count.
     const toggle = screen.getByRole('button', {
       name: enUS.listToolbar.filtersApplied.replace('{{count}}', '2'),
     });
-    expect(create.compareDocumentPosition(toggle)).toBe(
+    expect(toggle.compareDocumentPosition(create)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(toggle.closest('header')).toContainElement(create);
