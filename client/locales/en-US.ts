@@ -222,7 +222,7 @@ const enUS = {
       allOwners: 'All owners',
     },
     fields: {
-      name: 'Name',
+      name: 'Full name',
       shortName: 'Short name',
       shortNameHint:
         'What the team calls the company; lists and tickets show it in place of the full name',
@@ -324,6 +324,22 @@ const enUS = {
     },
     tabsDenied:
       "You don't have permission to view contacts, services, tickets or tasks. Contact an administrator.",
+    logo: {
+      label: 'Logo',
+      change: 'Change logo',
+      upload: 'Upload logo',
+      replace: 'Replace logo',
+      remove: 'Remove logo',
+      hint: 'PNG, JPEG, WebP or GIF, up to 2 MB',
+      uploading: 'Uploading logo',
+      updated: 'Logo updated',
+      removed: 'Logo removed',
+      notImage: 'Choose a PNG, JPEG, WebP or GIF image',
+      tooLarge: 'The logo can be at most 2 MB',
+      forbidden: "You don't have permission to change this company's logo",
+      failed: "The logo couldn't be updated. Try again.",
+      removeFailed: "The logo couldn't be removed. Try again.",
+    },
     delete: {
       title: 'Delete company "{{name}}"?',
       description:

@@ -47,9 +47,11 @@ import { DetailSkeleton } from '../../skeletons.js';
 import type {
   Company,
   CompanyDetail,
+  CompanyLogo as CompanyLogoValue,
   CompanyPageOutletContext,
   ListOutletContext,
 } from '../../types.js';
+import { CompanyLogoControl } from '../company-logo.js';
 import { CompanyCard } from './company-card.js';
 
 type TabPath = 'contacts' | 'services' | 'tickets' | 'tasks' | 'attachments';
@@ -175,14 +177,25 @@ function CompanyPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(error) === 404;
   const loaded = result?.company;
-  const company = useMemo<CompanyDetail | undefined>(
-    () =>
-      loaded
-        ? saved && saved.version >= loaded.version
-          ? { ...loaded, ...saved }
-          : loaded
-        : undefined,
-    [loaded, saved],
+  // A logo change answers the logo alone and leaves the company's version as it was, so it is held apart.
+  const [logoChange, setLogoChange] = useState<{
+    readonly logo: CompanyLogoValue | null;
+  }>();
+  const company = useMemo<CompanyDetail | undefined>(() => {
+    const merged = loaded
+      ? saved && saved.version >= loaded.version
+        ? { ...loaded, ...saved }
+        : loaded
+      : undefined;
+    return merged && logoChange ? { ...merged, logo: logoChange.logo } : merged;
+  }, [loaded, saved, logoChange]);
+  const onLogoChange = useCallback(
+    (logo: CompanyLogoValue | null) => {
+      setLogoChange({ logo });
+      // The list behind shows the logo too.
+      reloadList();
+    },
+    [reloadList],
   );
 
   const reloadCompany = useCallback(() => {
@@ -318,6 +331,16 @@ function CompanyPageContent({
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
       back={<BackButton />}
+      // The logo before the name; who may edit the company changes it from here.
+      media={
+        shown ? (
+          <CompanyLogoControl
+            company={shown}
+            editable={shown.can.edit}
+            onChange={onLogoChange}
+          />
+        ) : undefined
+      }
       title={
         <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
           {shown?.name ?? t('companies.detail.title')}

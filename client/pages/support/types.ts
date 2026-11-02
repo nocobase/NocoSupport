@@ -33,11 +33,22 @@ export interface RecordAbilities {
   readonly delete: boolean;
 }
 
+/** A company's logo: an uploaded image, read by whoever may view the company. */
+export interface CompanyLogo {
+  readonly fileId: string;
+  readonly mimeType: string;
+  /** Where the image is read, with the application's base path. */
+  readonly contentUrl: string;
+  readonly updatedAt: string;
+}
+
 export interface CompanySummary {
   readonly id: string;
   readonly name: string;
   /** What the team calls the company; null shows the name. */
   readonly shortName: string | null;
+  /** Null, or absent from an older answer, when the company has no logo. */
+  readonly logo?: CompanyLogo | null;
   readonly type: CompanyType | null;
   readonly industry: Industry | null;
   readonly country: string | null;

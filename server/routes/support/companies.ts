@@ -17,6 +17,12 @@ import type { z } from 'zod';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { linkedTaskCount } from './task-access.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import {
+  companyLogos,
+  deleteFiles,
+  FILES_COLLECTION,
+  type CompanyLogoView,
+} from '../../support/files.js';
 import { linkedinPath } from '../../support/linkedin.js';
 import { closeCompanyPortal } from '../../support/portal.js';
 import { isCountryCode } from '../../support/values.js';
@@ -61,12 +67,15 @@ type Row = Record<string, unknown>;
 const RESOURCE = 'support.companies';
 const tags = ['Companies'];
 
+type Logos = Map<string, CompanyLogoView>;
+
 export function companyView(
   row: Row,
   owners: Map<string, UserRef>,
+  logos: Logos,
 ): CompanyView {
   return {
-    ...companySummaryView(row, owners),
+    ...companySummaryView(row, owners, logos),
     address: text(row.address),
     website: text(row.website),
     linkedin: text(row.linkedin),
@@ -90,12 +99,14 @@ function revenueText(value: unknown): string | null {
 function companySummaryView(
   row: Row,
   owners: Map<string, UserRef>,
+  logos: Logos,
 ): CompanySummaryView {
   const ownerId = str(row.ownerId);
   return {
     id: str(row.id),
     name: str(row.name),
     shortName: text(row.shortName),
+    logo: logos.get(str(row.id)) ?? null,
     type: text(row.type) as CompanyView['type'],
     industry: text(row.industry) as CompanyView['industry'],
     country: text(row.country),
@@ -134,7 +145,11 @@ async function readCompany(
     .withPolicy(view.policies.companies)
     .findOne({ filter: { id } });
   if (!row) return undefined;
-  return companyView(row, await userNames(database, [row.ownerId]));
+  return companyView(
+    row,
+    await userNames(database, [row.ownerId]),
+    await companyLogos(database.connection(), [row]),
+  );
 }
 
 /** Whether `action` reaches this company under the caller's grants. */
@@ -222,12 +237,15 @@ export function companyRoutes(
         }),
         companies.count(where),
       ]);
-      const owners = await userNames(
-        database,
-        rows.map((row) => row.ownerId),
-      );
+      const [owners, logos] = await Promise.all([
+        userNames(
+          database,
+          rows.map((row) => row.ownerId),
+        ),
+        companyLogos(database.connection(), rows),
+      ]);
       return c.json({
-        data: rows.map((row) => companySummaryView(row, owners)),
+        data: rows.map((row) => companySummaryView(row, owners, logos)),
         meta: { page, pageSize, total },
       });
     },
@@ -264,6 +282,7 @@ export function companyRoutes(
       if (!row) throw companyNotFound(companyId);
       const [
         owners,
+        logos,
         contactCount,
         portalContactCount,
         serviceCount,
@@ -273,6 +292,7 @@ export function companyRoutes(
         remove,
       ] = await Promise.all([
         userNames(database, [row.ownerId]),
+        companyLogos(database.connection(), [row]),
         childCount(database, authz, 'support.contacts', 'contacts', companyId),
         // Turning access on creates the contact's account, so these are the contacts who can sign in.
         childCount(database, authz, 'support.contacts', 'contacts', companyId, {
@@ -292,7 +312,7 @@ export function companyRoutes(
       ]);
       return c.json({
         data: {
-          ...companyView(row, owners),
+          ...companyView(row, owners, logos),
           contactCount,
           portalContactCount,
           serviceCount,
@@ -349,9 +369,11 @@ export function companyRoutes(
         });
       return c.json(
         {
+          // A new company has no logo yet.
           data: companyView(
             record,
             await userNames(database, [record.ownerId]),
+            new Map(),
           ),
         },
         201,
@@ -468,6 +490,7 @@ export function companyRoutes(
           data: companyView(
             record,
             await userNames(database, [record.ownerId]),
+            await companyLogos(database.connection(), [record]),
           ),
         });
       } catch (error) {
@@ -508,7 +531,7 @@ export function companyRoutes(
     async (c) => {
       const { companyId } = c.req.valid('param');
       const policy = policyOf(c, 'companies');
-      await database.transaction(async (connection) => {
+      const logos = await database.transaction(async (connection) => {
         const companies = connection.repository('companies').withPolicy(policy);
         if (!(await companies.exists({ filter: { id: companyId } })))
           throw companyNotFound(companyId);
@@ -536,7 +559,15 @@ export function companyRoutes(
             'The company still has contacts, services or tickets.',
           );
         await companies.deleteOne({ filter: { id: companyId } });
+        return connection.query
+          .selectFrom(FILES_COLLECTION)
+          .select(['id', 'key'])
+          .where('ownerType', '=', 'companyLogo')
+          .where('ownerId', '=', companyId)
+          .execute();
       });
+      // The logo goes with the company, once the deletion has committed.
+      await deleteFiles(database.connection(), logos);
       return c.body(null, 204);
     },
   );

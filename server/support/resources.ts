@@ -68,6 +68,8 @@ const companyFields = [
   'ownerId',
   'status',
   'shareTickets',
+  // The logo's file; set and removed by its own route (`PUT`/`DELETE /companies/:id/logo`), never by an edit.
+  'logoFileId',
   'createdById',
   'createdAt',
   'updatedAt',

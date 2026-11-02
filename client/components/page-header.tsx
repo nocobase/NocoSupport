@@ -7,6 +7,11 @@ export interface PageHeaderProps {
    * button"); the description lines up under the title.
    */
   readonly back?: ReactNode;
+  /**
+   * An image before the title, such as a record's logo (application addition): outside the `h1`, so the heading reads
+   * as the title alone, and centred on the title's line.
+   */
+  readonly media?: ReactNode;
   readonly description?: ReactNode;
   /**
    * Controls right after the title, on its line, such as a record's More menu (application addition): kept out of the
@@ -22,6 +27,7 @@ export function PageHeader({
   actions,
   back,
   description,
+  media,
   title,
   titleActions,
 }: PageHeaderProps): ReactElement {
@@ -30,7 +36,7 @@ export function PageHeader({
       {title}
     </h1>
   );
-  const heading = (
+  const titled = (
     <div className='min-w-0'>
       {titleActions ? (
         <div className='flex min-w-0 items-center gap-2'>
@@ -46,6 +52,14 @@ export function PageHeader({
         </p>
       ) : null}
     </div>
+  );
+  const heading = media ? (
+    <div className='flex min-w-0 items-start gap-3'>
+      <div className='-my-1 flex shrink-0 items-center'>{media}</div>
+      {titled}
+    </div>
+  ) : (
+    titled
   );
   return (
     <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>

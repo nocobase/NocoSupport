@@ -33,6 +33,7 @@ import { z } from 'zod';
 
 import {
   attachFiles,
+  companyLogos,
   deleteFiles,
   fileView,
   FILES_ACCESS_PATH,
@@ -40,6 +41,8 @@ import {
   FILES_DISK,
   FILES_EXPOSURE,
   filesOf,
+  LOGO_EXTENSIONS,
+  LOGO_MAX_SIZE,
   PREVIEWABLE,
   servedMimeType,
   uploadRefusal,
@@ -54,6 +57,7 @@ import {
 import { FILES_SETTINGS } from '../support/resources.js';
 import { readSetting } from '../support/settings.js';
 import { openableApproval } from './support/approval-access.js';
+import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
   authorizeAction,
   notFound,
@@ -227,7 +231,9 @@ export async function mayReadFile(
     }
     case 'approval':
       return Boolean(await openableApproval(database, authz, userId, ownerId));
-    case 'company': {
+    // A company's attachments and its logo: whoever may view the company.
+    case 'company':
+    case 'companyLogo': {
       const result = await authorizeAction(
         authz,
         { resource: 'support.companies', action: 'view' },
@@ -386,7 +392,11 @@ async function ownersOf(
     ['id', 'number'],
     idsOf('approval'),
   );
-  const companies = await select('companies', ['id', 'name'], idsOf('company'));
+  const companies = await select(
+    'companies',
+    ['id', 'name'],
+    [...idsOf('company'), ...idsOf('companyLogo')],
+  );
   const by = (list: Row[]) => new Map(list.map((row) => [str(row.id), row]));
   const [t, k, a, co, te, ke] = [
     by(tickets),
@@ -439,7 +449,9 @@ async function ownersOf(
           label: `AP-${str(a.get(id)?.number)}`,
         };
         break;
+      // The logo is listed under its company, as an entry's file is under its ticket.
       case 'company':
+      case 'companyLogo':
         owner = {
           type: 'company',
           id,
@@ -640,7 +652,8 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
           ticket: ['ticket', 'ticketEntry'],
           task: ['task', 'taskEntry'],
           approval: ['approval'],
-          company: ['company'],
+          // A company's logo is the company's file too.
+          company: ['company', 'companyLogo'],
         };
         const where = (eb: ExpressionBuilder): Expression<SqlBool> => {
           const conditions: Expression<SqlBool>[] = [];
@@ -926,6 +939,167 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
             `File ${fileId} was not found.`,
           );
         await deleteFiles(root(), rows);
+        return c.body(null, 204);
+      },
+    );
+
+    // A company's logo: one uploaded image, a file of its own owner type (`companyLogo`) that the Attachments tab
+    // never lists, named by `companies.logoFileId`. Read with the company (its detail and list answer `logo`; the
+    // bytes with its `view`), set and removed with its `edit`. Replacing or removing it deletes the old file, after
+    // the change has committed.
+    const logoError = (reason: string, message: string) =>
+      new ApiError({
+        status: 'INVALID_ARGUMENT',
+        reason,
+        domain: SUPPORT_DOMAIN,
+        message,
+        fieldViolations: [{ field: 'fileId', reason, description: message }],
+        metadata: { retryable: false },
+      });
+    const logosOf = async (companyId: string) => {
+      const company = await root()
+        .query.selectFrom('companies')
+        .select(['id', 'logoFileId'])
+        .where('id', '=', companyId)
+        .executeTakeFirst();
+      return company
+        ? ((await companyLogos(root(), [company])).get(companyId) ?? null)
+        : null;
+    };
+
+    router.put(
+      '/companies/:companyId/logo',
+      authenticate,
+      authorization,
+      requireAction({ resource: 'support.companies', action: 'edit' }, [
+        'companies',
+      ]),
+      companyIn('edit'),
+      describeRoute({
+        tags: companyTags,
+        summary: 'Set a company’s logo',
+        operationId: 'setCompanyLogo',
+        description:
+          'Requires `support.companies` `edit` on the company. Makes the caller’s own unattached upload the logo and deletes the previous one. Send an `Idempotency-Key`.',
+        responses: {
+          '200': dataResponse(CompanyLogo, 'The company’s logo.'),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(
+            400,
+            'The file is not a PNG, JPEG, WebP or GIF image (`LOGO_NOT_IMAGE`), is larger than 2 MB (`LOGO_TOO_LARGE`), or cannot be attached (`FILE_NOT_ATTACHABLE`).',
+          ),
+          '404': apiErrorResponse(
+            404,
+            'The company does not exist (`COMPANY_NOT_FOUND`).',
+          ),
+        },
+      }),
+      apiValidator('param', CompanyParams),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', SetCompanyLogoInput),
+      async (c) => {
+        const { companyId } = c.req.valid('param');
+        const { fileId } = c.req.valid('json');
+        const me = userIdOf(c);
+        const { data, replayed } = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${me}`,
+          operation: `companies/${companyId}/logo`,
+          input: { fileId },
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (connection) => {
+            const file = await connection.query
+              .selectFrom(FILES_COLLECTION)
+              .select(['id', 'ext', 'size', 'uploadedById', 'ownerType'])
+              .where('id', '=', fileId)
+              .executeTakeFirst();
+            // Only the caller's own waiting upload is described; anything else is refused as not attachable below.
+            if (file && str(file.uploadedById) === me && !file.ownerType) {
+              if (!LOGO_EXTENSIONS.includes(str(file.ext).toLowerCase()))
+                throw logoError(
+                  'LOGO_NOT_IMAGE',
+                  'A logo is a PNG, JPEG, WebP or GIF image.',
+                );
+              if (Number(file.size) > LOGO_MAX_SIZE)
+                throw logoError(
+                  'LOGO_TOO_LARGE',
+                  `A logo can be at most ${LOGO_MAX_SIZE / MB} MB.`,
+                );
+            }
+            const previous = await connection.query
+              .selectFrom(FILES_COLLECTION)
+              .select(['id', 'key'])
+              .where('ownerType', '=', 'companyLogo')
+              .where('ownerId', '=', companyId)
+              .execute();
+            await attachFiles(connection, {
+              fileIds: [fileId],
+              ownerType: 'companyLogo',
+              ownerId: companyId,
+              actorId: me,
+              countHeld: false,
+            });
+            await connection.query
+              .updateTable('companies')
+              .set({ logoFileId: fileId })
+              .where('id', '=', companyId)
+              .execute();
+            return { previous };
+          },
+        });
+        if (!replayed) await deleteFiles(root(), data.previous);
+        const logo = await logosOf(companyId);
+        if (!logo)
+          throw notFound(
+            'COMPANY_NOT_FOUND',
+            `Company ${companyId} was not found.`,
+          );
+        return c.json({ data: logo });
+      },
+    );
+
+    router.delete(
+      '/companies/:companyId/logo',
+      authenticate,
+      authorization,
+      requireAction({ resource: 'support.companies', action: 'edit' }, [
+        'companies',
+      ]),
+      companyIn('edit'),
+      describeRoute({
+        tags: companyTags,
+        summary: 'Remove a company’s logo',
+        operationId: 'removeCompanyLogo',
+        description:
+          'Requires `support.companies` `edit` on the company. Deletes the logo for good; a company without one answers the same.',
+        responses: {
+          '204': emptyResponse('The company has no logo.'),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(
+            404,
+            'The company does not exist (`COMPANY_NOT_FOUND`).',
+          ),
+        },
+      }),
+      apiValidator('param', CompanyParams),
+      async (c) => {
+        const { companyId } = c.req.valid('param');
+        const previous = await database.transaction(async (connection) => {
+          await connection.query
+            .updateTable('companies')
+            .set({ logoFileId: null })
+            .where('id', '=', companyId)
+            .execute();
+          return connection.query
+            .selectFrom(FILES_COLLECTION)
+            .select(['id', 'key'])
+            .where('ownerType', '=', 'companyLogo')
+            .where('ownerId', '=', companyId)
+            .execute();
+        });
+        await deleteFiles(root(), previous);
         return c.body(null, 204);
       },
     );

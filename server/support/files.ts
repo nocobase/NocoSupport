@@ -30,8 +30,21 @@ export const FILE_OWNERS = [
   'taskEntry',
   'approval',
   'company',
+  // A company's logo: the company's too, but never among its attachments (`companies.logoFileId` names it).
+  'companyLogo',
 ] as const;
 export type FileOwner = (typeof FILE_OWNERS)[number];
+
+/** The image types a company logo may be, by extension. SVG is left out: the bytes are served as a download type. */
+export const LOGO_EXTENSIONS: readonly string[] = [
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+];
+/** The largest logo, in bytes. */
+export const LOGO_MAX_SIZE = 2 * 1024 * 1024;
 
 const str = (value: unknown): string =>
   typeof value === 'string'
@@ -140,6 +153,49 @@ export async function filesOf(
     const list = result.get(str(row.ownerId)) ?? [];
     list.push(fileView(row));
     result.set(str(row.ownerId), list);
+  }
+  return result;
+}
+
+/** A company's logo as the page shows it: its bytes, for whoever may view the company. */
+export interface CompanyLogoView {
+  readonly fileId: string;
+  readonly mimeType: string;
+  /** Where the image is read, with the application's base path. */
+  readonly contentUrl: string;
+  readonly updatedAt: string;
+}
+
+export function companyLogoView(row: Row): CompanyLogoView {
+  return {
+    fileId: str(row.id),
+    mimeType: servedMimeType(str(row.ext)),
+    contentUrl: contentUrlOf(row),
+    updatedAt: toDate(row.updatedAt)?.toISOString() ?? '',
+  };
+}
+
+/** The logo of each company that has one, by company id: the file its `logoFileId` names, if it is still its logo. */
+export async function companyLogos(
+  connection: DatabaseConnection,
+  companies: readonly Row[],
+): Promise<Map<string, CompanyLogoView>> {
+  const result = new Map<string, CompanyLogoView>();
+  const ids = [
+    ...new Set(companies.map((row) => str(row.logoFileId)).filter(Boolean)),
+  ];
+  if (!ids.length) return result;
+  const rows = await connection.query
+    .selectFrom(FILES_COLLECTION)
+    .select(['id', 'ext', 'ownerId', 'updatedAt'])
+    .where('id', 'in', ids)
+    .where('ownerType', '=', 'companyLogo')
+    .execute();
+  const files = new Map(rows.map((row) => [str(row.id), row]));
+  for (const company of companies) {
+    const file = files.get(str(company.logoFileId));
+    if (file && str(file.ownerId) === str(company.id))
+      result.set(str(company.id), companyLogoView(file));
   }
   return result;
 }

@@ -126,6 +126,26 @@ export const UpdateCompanyInput = z.strictObject({
   shareTickets: z.boolean().optional(),
 });
 
+/** A company's logo: an uploaded image, read with the company's `view`. */
+export const CompanyLogo = z
+  .object({
+    fileId: z.string(),
+    mimeType: z.string(),
+    contentUrl: z.string().meta({
+      description:
+        'Where the image is read, with the application’s base path; for whoever may view the company.',
+    }),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ ref: 'SupportCompanyLogo' });
+
+export const SetCompanyLogoInput = z.strictObject({
+  fileId: z.string().min(1).max(64).meta({
+    description:
+      'The caller’s own unattached upload (`POST /supportFiles/uploadOne`): a PNG, JPEG, WebP or GIF image of at most 2 MB.',
+  }),
+});
+
 export const CompanySummary = z
   .object({
     id: z.string(),
@@ -133,6 +153,9 @@ export const CompanySummary = z
     shortName: z.string().nullable().meta({
       description:
         'What the team calls the company, shown where space is tight; null shows the name.',
+    }),
+    logo: CompanyLogo.nullable().meta({
+      description: 'Null when the company has no logo.',
     }),
     type: CompanyType.nullable(),
     industry: Industry.nullable(),

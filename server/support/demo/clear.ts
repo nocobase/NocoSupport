@@ -143,7 +143,8 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
   });
   await context.progress(20);
 
-  // Their files: on the tickets and their entries, the approvals, the companies, the tasks and their entries.
+  // Their files: on the tickets and their entries, the approvals, the companies and their logos, the tasks and their
+  // entries.
   await database.transaction(async (connection) => {
     const owners: [string, string[]][] = [
       ['ticket', tickets],
@@ -153,6 +154,8 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       ],
       ['approval', approvals],
       ['company', companies],
+      // A logo someone uploaded to a demo company; the company row, and its `logoFileId`, go below.
+      ['companyLogo', companies],
       ['task', tasks],
       ['taskEntry', taskEntries],
     ];

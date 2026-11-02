@@ -207,6 +207,35 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .execute();
   expect(linked).toHaveLength(zhCN.companies.filter((c) => c.linkedin).length);
   expect(linked.every((c) => c.currency === 'CNY')).toBe(true);
+  // Demo companies come without a logo; one uploaded to a demo company later goes with the dataset.
+  const demoCompanies = (companies.body.data as Body[]).filter(
+    (c) => c.name !== 'Real company',
+  );
+  expect(demoCompanies.every((c) => c.logo === null)).toBe(true);
+  const logoId = randomUUID();
+  await query()
+    .insertInto('supportFiles')
+    .values({
+      id: logoId,
+      disk: 'local',
+      key: `objects/${logoId}.png`,
+      filename: 'logo.png',
+      ext: 'png',
+      mimeType: 'image/png',
+      size: 16,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      uploadedById: lead.user.id,
+      ownerType: 'companyLogo',
+      ownerId: String(demoCompanies[0].id),
+      attachedAt: new Date(),
+    })
+    .execute();
+  await query()
+    .updateTable('companies')
+    .set({ logoFileId: logoId })
+    .where('id', '=', String(demoCompanies[0].id))
+    .execute();
   const again = await send(lead, 'POST', '/demoData/import', {
     language: 'zh-CN',
   });
@@ -285,6 +314,13 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');
   expect(cleared.counts.companies).toBe(0);
+  expect(
+    await query()
+      .selectFrom('supportFiles')
+      .select('id')
+      .where('id', '=', logoId)
+      .executeTakeFirst(),
+  ).toBeUndefined();
 
   expect(
     (await query().selectFrom('companies').select('id').execute()).map(

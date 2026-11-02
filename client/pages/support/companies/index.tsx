@@ -71,6 +71,7 @@ import type {
 } from '../types.js';
 import { useRegions } from '../use-regions.js';
 import { COMPANY_STATUSES, COMPANY_TYPES, isOneOf } from '../values.js';
+import { CompanyLogo } from './company-logo.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 // Chinese free-text columns (name, short name, region, owner) do not sort: the database does not order them by pinyin.
@@ -251,13 +252,17 @@ export default function CompaniesPage(): ReactElement {
         enableSorting: false,
         header: t('companies.fields.name'),
         cell: ({ row }) => (
-          <TruncatedLink
-            value={row.original.name}
-            to={{
-              pathname: encodeURIComponent(row.original.id),
-              search: location.search,
-            }}
-          />
+          // The logo, or a building icon without one, before its name.
+          <span className='flex min-w-0 items-center gap-2'>
+            <CompanyLogo company={row.original} size='sm' />
+            <TruncatedLink
+              value={row.original.name}
+              to={{
+                pathname: encodeURIComponent(row.original.id),
+                search: location.search,
+              }}
+            />
+          </span>
         ),
       },
       {
