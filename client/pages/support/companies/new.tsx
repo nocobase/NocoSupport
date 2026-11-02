@@ -13,7 +13,6 @@ import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -390,9 +389,6 @@ function NewCompanyForm({
                 autoComplete='off'
                 aria-invalid={fieldState.invalid}
               />
-              <FieldDescription>
-                {t('companies.fields.shortNameHint')}
-              </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

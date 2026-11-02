@@ -251,8 +251,6 @@ const enUS = {
     fields: {
       name: 'Full name',
       shortName: 'Short name',
-      shortNameHint:
-        'What the team calls the company; lists and tickets show it in place of the full name',
       type: 'Type',
       industry: 'Industry',
       region: 'Region',

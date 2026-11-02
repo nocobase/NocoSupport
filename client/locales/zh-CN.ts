@@ -207,7 +207,6 @@ const zhCN: AppResource = {
     fields: {
       name: '全称',
       shortName: '简称',
-      shortNameHint: '团队平时怎么叫这家公司，列表和工单里优先显示简称',
       type: '类型',
       industry: '行业',
       region: '地区',
