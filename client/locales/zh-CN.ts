@@ -327,6 +327,9 @@ const zhCN: AppResource = {
       noResults: '没有符合条件的联系人',
     },
     directory: {
+      search: '搜索联系人',
+      searchPlaceholder: '搜索姓名、职位、电话或邮箱…',
+      noMatch: '没有匹配的联系人',
       former_one: '已离职（{{count}}）',
       former_other: '已离职（{{count}}）',
       copy: '复制{{field}}',

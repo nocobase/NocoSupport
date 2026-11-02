@@ -9,7 +9,7 @@ import {
   PhoneIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
@@ -31,6 +31,23 @@ import { ContactFlagBadge, ContactPortalBadge } from '../../badges.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import type { ContactSummary } from '../../types.js';
 
+/**
+ * Whether a contact's name, job title, phone or email contains the search, ignoring case; a phone number also by its
+ * digits alone, so "138 0000" finds 13800001234.
+ */
+function matches(contact: ContactSummary, query: string): boolean {
+  const search = query.trim().toLowerCase();
+  if (!search) return true;
+  const digits = search.replace(/\D/gu, '');
+  return (
+    [contact.name, contact.jobTitle, contact.email, contact.phone].some(
+      (value) => value?.toLowerCase().includes(search),
+    ) ||
+    (digits.length >= 3 &&
+      (contact.phone?.replace(/\D/gu, '') ?? '').includes(digits))
+  );
+}
+
 /** Primary first, then by name in the reader's language. */
 function byPrimaryThenName(locale: string) {
   const collator = new Intl.Collator(locale);
@@ -45,31 +62,63 @@ function byPrimaryThenName(locale: string) {
  */
 export function ContactDirectory({
   contacts,
+  query = '',
+  onClearQuery,
+  header,
   onDelete,
 }: {
   readonly contacts: readonly ContactSummary[];
+  /** What the tab's search box holds: the contacts whose name, job title, phone or email contain it. */
+  readonly query?: string;
+  readonly onClearQuery?: () => void;
+  /** The card's head above the rows: the tab's search and its New contact. */
+  readonly header?: ReactNode;
   /** Given to who may delete contacts: the row's menu offers it. */
   readonly onDelete?: (contact: ContactSummary) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const [formerOpen, setFormerOpen] = useState(false);
   const sort = byPrimaryThenName(i18n.language);
-  const current = contacts.filter((contact) => contact.employed).sort(sort);
-  const former = contacts.filter((contact) => !contact.employed).sort(sort);
+  const searching = query.trim() !== '';
+  const shown = contacts.filter((contact) => matches(contact, query));
+  const current = shown.filter((contact) => contact.employed).sort(sort);
+  const former = shown.filter((contact) => !contact.employed).sort(sort);
   return (
     <div className='flex flex-col gap-3'>
-      {current.length > 0 ? (
-        <ul className='divide-y rounded-lg border bg-card'>
-          {current.map((contact) => (
-            <ContactRow
-              key={contact.id}
-              contact={contact}
-              onDelete={onDelete}
-            />
-          ))}
-        </ul>
-      ) : null}
+      {/* One card: its head (the search and New contact), then the contacts, or why there are none to show. */}
+      <div className='overflow-hidden rounded-lg border bg-card'>
+        {header ? (
+          <div className='flex items-center gap-2 border-b px-2 py-1.5'>
+            {header}
+          </div>
+        ) : null}
+        {searching && shown.length === 0 ? (
+          <div className='flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-6 text-sm text-muted-foreground'>
+            <span>{t('contacts.directory.noMatch')}</span>
+            {onClearQuery ? (
+              <Button variant='link' size='sm' onClick={onClearQuery}>
+                {t('support.filters.clear')}
+              </Button>
+            ) : null}
+          </div>
+        ) : current.length > 0 ? (
+          <ul className='divide-y'>
+            {current.map((contact) => (
+              <ContactRow
+                key={contact.id}
+                contact={contact}
+                onDelete={onDelete}
+              />
+            ))}
+          </ul>
+        ) : null}
+      </div>
       {former.length > 0 ? (
-        <Collapsible>
+        // A search shows the former contacts it finds without a click.
+        <Collapsible
+          open={searching || formerOpen}
+          onOpenChange={setFormerOpen}
+        >
           <CollapsibleTrigger
             render={
               <Button

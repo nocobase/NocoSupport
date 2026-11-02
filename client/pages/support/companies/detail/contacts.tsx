@@ -1,7 +1,13 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ContactIcon, PlusIcon } from 'lucide-react';
-import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { ContactIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
 import { Button } from '#components/ui/button';
@@ -85,6 +91,10 @@ export default function CompanyContactsTab(): ReactElement {
     [pageContext, reloadAll, focusTitle, company.id, company.name],
   );
 
+  // The address book is read whole, so the search filters it here, as it is typed.
+  const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+
   const [deletion, setDeletion] = useState<{
     readonly open: boolean;
     readonly target: DeleteTarget | null;
@@ -101,10 +111,11 @@ export default function CompanyContactsTab(): ReactElement {
     [],
   );
 
-  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
-  const createButton = (variant?: 'outline') => (
+  // Primary in the empty state, where it is the way forward; quiet in the list's head, a local action there.
+  const createButton = (variant?: 'ghost') => (
     <Button
       variant={variant}
+      size={variant ? 'sm' : undefined}
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
@@ -141,6 +152,37 @@ export default function CompanyContactsTab(): ReactElement {
       <>
         <ContactDirectory
           contacts={rows}
+          // The card's head: a search that reads as part of the list, and New contact beside it.
+          header={
+            <>
+              <SearchIcon
+                aria-hidden
+                className='ml-1.5 size-4 shrink-0 text-muted-foreground'
+              />
+              <input
+                ref={searchRef}
+                type='search'
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && search) {
+                    event.preventDefault();
+                    setSearch('');
+                  }
+                }}
+                placeholder={t('contacts.directory.searchPlaceholder')}
+                aria-label={t('contacts.directory.search')}
+                className='h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden'
+              />
+              {loading ? <Spinner className='text-muted-foreground' /> : null}
+              {createPermission.can ? createButton('ghost') : null}
+            </>
+          }
+          query={search}
+          onClearQuery={() => {
+            setSearch('');
+            searchRef.current?.focus();
+          }}
           onDelete={deletePermission.can ? onDelete : undefined}
         />
         {(total ?? 0) > rows.length ? (
@@ -166,18 +208,6 @@ export default function CompanyContactsTab(): ReactElement {
 
   return (
     <>
-      {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
-      {(loading && rows !== undefined) ||
-      ((total ?? 0) > 0 && createPermission.can) ? (
-        <div className='-mb-2 flex items-center justify-end gap-2'>
-          {loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null}
-          {(total ?? 0) > 0 && createPermission.can
-            ? createButton('outline')
-            : null}
-        </div>
-      ) : null}
       {content}
       <DeleteDialog
         open={deletion.open}

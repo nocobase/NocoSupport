@@ -380,6 +380,9 @@ const enUS = {
       noResults: 'No contacts match your filters',
     },
     directory: {
+      search: 'Search contacts',
+      searchPlaceholder: 'Search name, job title, phone or email…',
+      noMatch: 'No contacts match',
       former_one: '{{count}} former contact',
       former_other: '{{count}} former contacts',
       copy: 'Copy {{field}}',

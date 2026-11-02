@@ -158,6 +158,43 @@ describe("a company's contacts", () => {
     ).not.toBeInTheDocument();
   });
 
+  it('finds a contact by name, job title, phone or email, the departed included', async () => {
+    await render();
+    const search = await screen.findByRole('searchbox', {
+      name: enUS.contacts.directory.search,
+    });
+    const names = () =>
+      screen
+        .getAllByRole('listitem')
+        .map((item) => within(item).getAllByRole('link')[0]!.textContent);
+
+    await userEvent.type(search, 'director');
+    expect(names()).toEqual(['Li Lei']);
+    // A phone number by its digits, however it is spaced.
+    await userEvent.clear(search);
+    await userEvent.type(search, '13800000201');
+    expect(names()).toEqual(['Li Lei']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'lilei@');
+    expect(names()).toEqual(['Li Lei']);
+    // A departed contact it finds shows without opening the fold.
+    await userEvent.clear(search);
+    await userEvent.type(search, 'wang');
+    expect(names()).toEqual(['Wang Fang']);
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'nobody');
+    expect(
+      screen.getByText(enUS.contacts.directory.noMatch),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.filters.clear }),
+    );
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+    expect(names()).toEqual(['Li Lei', 'Han Mei', 'Zhou Kai']);
+  });
+
   it('folds away those who have left', async () => {
     await render();
 
