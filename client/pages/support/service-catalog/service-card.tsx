@@ -136,13 +136,13 @@ export function ServiceCard({
           render={
             <Button
               variant='ghost'
-              // Open is shown by the chevron: the row keeps the card's white rather than the ghost button's grey,
-              // with a light tint only under the pointer.
-              className='group min-w-0 flex-1 justify-start gap-2 pr-2 pl-0.5 text-left [&:not(:first-child)]:-ml-2 hover:bg-hover aria-expanded:bg-transparent aria-expanded:hover:bg-hover'
+              // The row keeps the card's white, open or under the pointer: the chevron shows it is open, and
+              // darkens under the pointer.
+              className='group min-w-0 flex-1 justify-start gap-2 pr-2 pl-0.5 text-left [&:not(:first-child)]:-ml-2 hover:bg-transparent aria-expanded:bg-transparent'
             />
           }
         >
-          <ChevronRightIcon className='shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
+          <ChevronRightIcon className='shrink-0 text-muted-foreground transition-[color,transform] group-hover:text-foreground group-data-[panel-open]:rotate-90' />
           {service ? (
             <span className='flex min-w-0 items-center gap-2'>
               <span className='truncate font-medium'>{service.name}</span>
