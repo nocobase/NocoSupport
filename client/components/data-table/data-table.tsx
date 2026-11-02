@@ -75,6 +75,15 @@ export interface DataTableProps<TData, TValue = unknown> {
 }
 
 /**
+ * A column's width class from its `meta.className`, on its header and every cell (application addition): `w-px` with
+ * `whitespace-nowrap` shrinks a column to its content, so the columns without one share the rest.
+ */
+function columnClass(column: { readonly meta?: unknown }): string | undefined {
+  const meta = column.meta as { readonly className?: string } | undefined;
+  return meta?.className;
+}
+
+/**
  * A table driven by TanStack Table with client-side sorting, filtering, column
  * visibility, row selection and pagination, composed from the shadcn `Table`
  * primitive the way the shadcn Data Table guide describes.
@@ -164,6 +173,7 @@ export function DataTable<TData, TValue = unknown>({
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
+                    className={columnClass(header.column.columnDef)}
                     colSpan={header.colSpan}
                     aria-sort={
                       header.column.getCanSort()
@@ -201,7 +211,10 @@ export function DataTable<TData, TValue = unknown>({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      key={cell.id}
+                      className={columnClass(cell.column.columnDef)}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),

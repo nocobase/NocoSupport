@@ -69,6 +69,10 @@ import { TruncatedText } from '../truncated.js';
 import type { Tag } from '../tickets/types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
+// A column shrunk to its content, and the one that takes what is left: `max-w-0` keeps its long text from widening the
+// table, which truncates it instead.
+const FIT = { className: 'w-px whitespace-nowrap' };
+const FILL = { className: 'w-full max-w-0' };
 // Without a sort in the URL the list keeps the order set by dragging; these columns sort it for a look.
 const SORTABLE = ['ticketCount', 'updatedAt'] as const;
 /** The server answers every tag; past this many the page says only part is shown (guideline T1.10). */
@@ -237,6 +241,7 @@ export default function TagsPage(): ReactElement {
     const list: ColumnDef<Tag>[] = [
       {
         id: 'handle',
+        meta: FIT,
         enableHiding: false,
         enableSorting: false,
         header: () => (
@@ -246,6 +251,7 @@ export default function TagsPage(): ReactElement {
       },
       {
         accessorKey: 'name',
+        meta: FIT,
         enableHiding: false,
         enableSorting: false,
         header: t('tags.fields.name'),
@@ -268,6 +274,7 @@ export default function TagsPage(): ReactElement {
       },
       {
         accessorKey: 'color',
+        meta: FIT,
         enableSorting: false,
         header: t('tags.fields.color'),
         // The swatch and its colour code; who may edit clicks either to pick another.
@@ -283,13 +290,14 @@ export default function TagsPage(): ReactElement {
       },
       {
         accessorKey: 'description',
+        meta: FILL,
         enableSorting: false,
         header: t('tags.fields.description'),
         cell: ({ row }) =>
           canUpdate ? (
             <div>
               <InlineTextCell
-                width='w-64'
+                width='w-full'
                 value={row.original.description ?? ''}
                 label={t('tags.fields.description')}
                 placeholder={t('tags.fields.descriptionPlaceholder')}
@@ -301,13 +309,14 @@ export default function TagsPage(): ReactElement {
             </div>
           ) : (
             <TruncatedText
-              className='max-w-64'
+              className='max-w-full'
               value={row.original.description}
             />
           ),
       },
       {
         accessorKey: 'ticketCount',
+        meta: FIT,
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
@@ -323,6 +332,7 @@ export default function TagsPage(): ReactElement {
       },
       {
         accessorKey: 'enabled',
+        meta: FIT,
         enableSorting: false,
         header: t('tags.fields.enabled'),
         cell: ({ row }) => (
@@ -337,6 +347,7 @@ export default function TagsPage(): ReactElement {
       },
       {
         accessorKey: 'updatedAt',
+        meta: FIT,
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
@@ -353,6 +364,7 @@ export default function TagsPage(): ReactElement {
     if (canUpdate)
       list.push({
         id: 'actions',
+        meta: FIT,
         enableHiding: false,
         enableSorting: false,
         header: () => (
@@ -521,7 +533,8 @@ export default function TagsPage(): ReactElement {
                 {t('support.filters.clear')}
               </Button>
             ) : null}
-            <InputGroup className='w-full sm:w-64'>
+            {/* White, as the list's rows are, rather than the page's patterned ground showing through. */}
+            <InputGroup className='w-full bg-card sm:w-64'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>
