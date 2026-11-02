@@ -28,6 +28,7 @@ import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { Button, buttonVariants } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -57,13 +58,44 @@ type TabPath = 'contacts' | 'services' | 'tickets' | 'tasks' | 'attachments';
 export default function CompanyPage(): ReactElement {
   const { companyId = '' } = useParams();
   // Keyed by id: going back or forward to another company starts the page over.
-  return <CompanyPageContent key={companyId} companyId={companyId} />;
+  return (
+    <CompanyPageContent
+      key={companyId}
+      companyId={companyId}
+      presentation='page'
+    />
+  );
 }
+
+/**
+ * The same company page in a drawer, over a list that names companies (the contacts list): a record's drawer shows
+ * exactly what its page shows, so it has the page's tabs, their overlays (`companyTabRoutes` in client/routes.ts) and
+ * the company card, with the name and its line as the drawer's title and Delete in its footer.
+ */
+export function CompanyDrawerPage(): ReactElement {
+  const { companyId = '' } = useParams();
+  return (
+    <CompanyPageContent
+      key={companyId}
+      companyId={companyId}
+      presentation='drawer'
+    />
+  );
+}
+
+// The side column of the page: a white column from the top of the page to its bottom, against its right edge (the
+// negative margins undo the page's padding). In a drawer the column is only parted from the tabs by a rule.
+const ASIDE = {
+  page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6',
+  drawer: 'lg:border-l lg:pl-6',
+} as const;
 
 function CompanyPageContent({
   companyId,
+  presentation,
 }: {
   readonly companyId: string;
+  readonly presentation: 'page' | 'drawer';
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -234,7 +266,14 @@ function CompanyPageContent({
   if (isParentEntry) {
     // The page's own URL goes to the first tab the viewer may see, once the checks have answered (child-routes §4).
     if (tabsPending)
-      return (
+      return presentation === 'drawer' ? (
+        <RouteDrawer
+          title={t('companies.detail.title')}
+          className='sm:max-w-5xl'
+        >
+          <Loading className='min-h-64' label={t('status.loadingPage')} />
+        </RouteDrawer>
+      ) : (
         <RouteChildPage>
           <Loading
             // The same fixed height as the shell's page loading (client/routing/client-route.tsx).
@@ -346,8 +385,8 @@ function CompanyPageContent({
           <Skeleton className='h-8 w-48' />
           <Skeleton className='h-40 w-full' />
         </div>
-        {/* The same white side column as the company card it stands for. */}
-        <div className='lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6'>
+        {/* The same side column as the company card it stands for. */}
+        <div className={ASIDE[presentation]}>
           <DetailSkeleton />
         </div>
       </div>
@@ -357,7 +396,8 @@ function CompanyPageContent({
       // The header heads the left column, so the side card starts at the top of the page, beside the title.
       <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
         <div className='flex min-w-0 flex-col gap-4'>
-          {header}
+          {/* In a drawer the name and its line are the drawer's title. */}
+          {presentation === 'page' ? header : null}
           {tabsPending ? (
             <Skeleton className='h-8 w-48' />
           ) : tabs.length === 0 ? (
@@ -397,7 +437,7 @@ function CompanyPageContent({
         </div>
         {/* Below the tabs on a narrow screen, beside them from lg up (design §3): there a white column from the top of
             the page to its bottom, against its right edge (the negative margins undo the page's padding). */}
-        <aside className='lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6'>
+        <aside className={ASIDE[presentation]}>
           <CompanyCard
             company={shown}
             onSaved={onSaved}
@@ -412,6 +452,54 @@ function CompanyPageContent({
     );
   }
 
+  const deleteDialog = (
+    <DeleteDialog
+      open={deleteOpen}
+      onOpenChange={setDeleteOpen}
+      target={
+        company
+          ? {
+              name: company.name,
+              path: `companies/${encodeURIComponent(company.id)}`,
+            }
+          : null
+      }
+      title={(name) => t('companies.delete.title', { name })}
+      description={t('companies.delete.description')}
+      success={(name) => t('companies.delete.success', { name })}
+      refusals={{ COMPANY_IN_USE: t('companies.delete.inUse') }}
+      onDeleted={() => {
+        setDeleteOpen(false);
+        // Back to the list, which refreshes and focuses its search box (design §6).
+        afterDelete();
+        void navigate(
+          { pathname: '..', search: location.search },
+          { relative: 'route', replace: true },
+        );
+      }}
+      onUncertain={reloadCompany}
+    />
+  );
+
+  if (presentation === 'drawer')
+    return (
+      <RouteDrawer
+        className='sm:max-w-5xl'
+        title={shown?.name ?? t('companies.detail.title')}
+        description={description}
+        footer={
+          canDelete ? (
+            <Button variant='destructive' onClick={() => setDeleteOpen(true)}>
+              {t('support.actions.delete')}
+            </Button>
+          ) : undefined
+        }
+      >
+        {body}
+        {deleteDialog}
+      </RouteDrawer>
+    );
+
   return (
     <RouteChildPage>
       <PageContainer>
@@ -419,32 +507,7 @@ function CompanyPageContent({
         {shown ? null : header}
         {body}
       </PageContainer>
-      <DeleteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        target={
-          company
-            ? {
-                name: company.name,
-                path: `companies/${encodeURIComponent(company.id)}`,
-              }
-            : null
-        }
-        title={(name) => t('companies.delete.title', { name })}
-        description={t('companies.delete.description')}
-        success={(name) => t('companies.delete.success', { name })}
-        refusals={{ COMPANY_IN_USE: t('companies.delete.inUse') }}
-        onDeleted={() => {
-          setDeleteOpen(false);
-          // Back to the list, which refreshes and focuses its search box (design §6).
-          afterDelete();
-          void navigate(
-            { pathname: '..', search: location.search },
-            { relative: 'route', replace: true },
-          );
-        }}
-        onUncertain={reloadCompany}
-      />
+      {deleteDialog}
     </RouteChildPage>
   );
 }

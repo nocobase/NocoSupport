@@ -326,7 +326,6 @@ const zhCN: AppResource = {
         '联系人属于一家公司，可以在公司页面里添加，也可以在这里新建。',
       noResults: '没有符合条件的联系人',
     },
-    companyDrawer: { openPage: '打开公司页' },
     directory: {
       search: '搜索联系人',
       searchPlaceholder: '搜索姓名、职位、电话或邮箱…',

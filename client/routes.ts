@@ -173,6 +173,99 @@ function contactTicketRoutes(owner: string) {
   return { ...page, path: 'tickets/:ticketId' };
 }
 
+/**
+ * The company page's tabs and the overlays each opens, named after `owner`: mounted under the company page
+ * (`company-detail`, whose names stored page grants rely on) and under the company drawer of the contacts list
+ * (`contact-company`), which shows exactly what the page shows.
+ */
+function companyTabRoutes(owner: string): AppClientRouteDefinition[] {
+  return [
+    {
+      name: `${owner}-contacts`,
+      path: 'contacts',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/contacts.js'),
+      children: [
+        {
+          // …/contacts/new: the new-contact dialog, over the tab; opened from the header too.
+          name: `${owner}-contacts-new`,
+          path: 'new',
+          authz: 'skip',
+          componentLoader: () => import('./pages/support/contacts/new.js'),
+        },
+        {
+          // …/contacts/:contactId: the contact's drawer, over the tab.
+          name: `${owner}-contacts-detail`,
+          path: ':contactId',
+          authz: 'skip',
+          componentLoader: () => import('./pages/support/contacts/detail.js'),
+          children: [contactTicketRoutes(`${owner}-contacts-detail`)],
+        },
+      ],
+    },
+    {
+      name: `${owner}-services`,
+      path: 'services',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/services.js'),
+      children: [
+        {
+          // …/services/new: the add-service dialog, over the tab; opened from the header too.
+          name: `${owner}-services-new`,
+          path: 'new',
+          authz: 'skip',
+          componentLoader: () =>
+            import('./pages/support/company-services/new.js'),
+        },
+        {
+          // …/services/:companyServiceId/edit: the edit dialog a row's menu opens, over the tab.
+          name: `${owner}-services-edit`,
+          path: ':companyServiceId/edit',
+          authz: 'skip',
+          componentLoader: () =>
+            import('./pages/support/company-services/edit.js'),
+        },
+      ],
+    },
+    {
+      // The company's tickets, the last tab (design §3.6).
+      name: `${owner}-tickets`,
+      path: 'tickets',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/tickets.js'),
+      children: [
+        {
+          name: `${owner}-tickets-new`,
+          path: 'new',
+          authz: 'skip',
+          componentLoader: () => import('./pages/support/tickets/new.js'),
+        },
+        ticketPageRoutes(`${owner}-tickets`),
+      ],
+    },
+    {
+      // Tasks linked to the company's tickets, after Tickets (tasks design §3.9).
+      name: `${owner}-tasks`,
+      path: 'tasks',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/tasks.js'),
+      children: [taskPageRoutes(`${owner}-tasks`)],
+    },
+    {
+      // The company's own files, after Tasks (attachments design §3.8); staff who see the company.
+      name: `${owner}-attachments`,
+      path: 'attachments',
+      authz: 'skip',
+      componentLoader: () =>
+        import('./pages/support/companies/detail/attachments.js'),
+    },
+  ];
+}
+
 const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // Every signed-in user reaches the landing page. `authz: 'skip'` takes it out of page authorization entirely, so
@@ -446,96 +539,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             authz: 'skip',
             componentLoader: () =>
               import('./pages/support/companies/detail/index.js'),
-            children: [
-              {
-                name: 'company-detail-contacts',
-                path: 'contacts',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/companies/detail/contacts.js'),
-                children: [
-                  {
-                    // …/contacts/new: the new-contact dialog, over the tab; opened from the header too.
-                    name: 'company-detail-contacts-new',
-                    path: 'new',
-                    authz: 'skip',
-                    componentLoader: () =>
-                      import('./pages/support/contacts/new.js'),
-                  },
-                  {
-                    // …/contacts/:contactId: the contact's drawer, over the tab.
-                    name: 'company-detail-contacts-detail',
-                    path: ':contactId',
-                    authz: 'skip',
-                    componentLoader: () =>
-                      import('./pages/support/contacts/detail.js'),
-                    children: [
-                      contactTicketRoutes('company-detail-contacts-detail'),
-                    ],
-                  },
-                ],
-              },
-              {
-                name: 'company-detail-services',
-                path: 'services',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/companies/detail/services.js'),
-                children: [
-                  {
-                    // …/services/new: the add-service dialog, over the tab; opened from the header too.
-                    name: 'company-detail-services-new',
-                    path: 'new',
-                    authz: 'skip',
-                    componentLoader: () =>
-                      import('./pages/support/company-services/new.js'),
-                  },
-                  {
-                    // …/services/:companyServiceId/edit: the edit dialog a row's menu opens, over the tab.
-                    name: 'company-detail-services-edit',
-                    path: ':companyServiceId/edit',
-                    authz: 'skip',
-                    componentLoader: () =>
-                      import('./pages/support/company-services/edit.js'),
-                  },
-                ],
-              },
-              {
-                // The company's tickets, the last tab (design §3.6).
-                name: 'company-detail-tickets',
-                path: 'tickets',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/companies/detail/tickets.js'),
-                children: [
-                  {
-                    name: 'company-detail-tickets-new',
-                    path: 'new',
-                    authz: 'skip',
-                    componentLoader: () =>
-                      import('./pages/support/tickets/new.js'),
-                  },
-                  ticketPageRoutes('company-detail-tickets'),
-                ],
-              },
-              {
-                // Tasks linked to the company's tickets, after Tickets (tasks design §3.9).
-                name: 'company-detail-tasks',
-                path: 'tasks',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/companies/detail/tasks.js'),
-                children: [taskPageRoutes('company-detail-tasks')],
-              },
-              {
-                // The company's own files, after Tasks (attachments design §3.8); staff who see the company.
-                name: 'company-detail-attachments',
-                path: 'attachments',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/companies/detail/attachments.js'),
-              },
-            ],
+            children: companyTabRoutes('company-detail'),
           },
         ],
       },
@@ -557,12 +561,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () => import('./pages/support/contacts/new.js'),
           },
           {
-            // A contact's company in a drawer over the list; its endpoint checks the companies' `view`.
+            // A contact's company in a drawer over the list, with the company page's tabs; its endpoint checks the
+            // companies' `view`.
             name: 'contact-company',
             path: 'companies/:companyId',
             authz: 'skip',
             componentLoader: () =>
               import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('contact-company'),
           },
           {
             name: 'contact-detail',

@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import CompanyContactsTab from '../../client/pages/support/companies/detail/contacts.js';
 import ContactCompanyDrawerPage from '../../client/pages/support/contacts/company-drawer.js';
 import ContactDrawerPage from '../../client/pages/support/contacts/detail.js';
 import ContactsPage from '../../client/pages/support/contacts/index.js';
@@ -102,7 +103,9 @@ function Pages() {
         <Route
           path='companies/:companyId'
           element={<ContactCompanyDrawerPage />}
-        />
+        >
+          <Route path='contacts' element={<CompanyContactsTab />} />
+        </Route>
         <Route path=':contactId' element={<ContactDrawerPage />} />
       </Route>
     </Routes>
@@ -188,7 +191,7 @@ describe('contacts list, as the address book', () => {
 });
 
 describe("a contact's company", () => {
-  it('opens in a drawer over the list, with the way to its page', async () => {
+  it('opens in a drawer over the list, showing what the company page shows', async () => {
     await render('/contacts', {
       ...all,
       'composite:support.companies': ['view'],
@@ -199,16 +202,24 @@ describe("a contact's company", () => {
     )!;
     await userEvent.click(within(row).getByRole('link', { name: acme.name }));
     const drawer = await screen.findByRole('dialog', { name: acme.name });
+    // The page's card and tabs, opening on the first tab the viewer may see.
     expect(
       await within(drawer).findByRole('region', {
         name: enUS.companies.detail.card,
       }),
     ).toBeInTheDocument();
+    const tabs = within(drawer).getByRole('navigation', {
+      name: enUS.companies.tabs.label,
+    });
     expect(
-      within(drawer).getByRole('button', {
-        name: enUS.contacts.companyDrawer.openPage,
+      within(tabs).getByRole('link', {
+        name: new RegExp(`^${enUS.companies.tabs.contacts}`, 'u'),
       }),
-    ).toHaveAttribute('href', '/companies/c-1');
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await within(drawer).findByText('Li Lei')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/contacts/companies/c-1/contacts',
+    );
   });
 
   it('reads as text for who may not view companies', async () => {

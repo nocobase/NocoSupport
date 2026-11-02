@@ -8,6 +8,24 @@ import { describe, expect, it } from 'vitest';
 import systemSettingsRoutes from '../../client/pages/settings/routes.js';
 import applicationRoutes from '../../client/routes.ts';
 
+/** The company page's tabs and their overlays, under the page and under the contacts list's company drawer. */
+const companyTabs = (owner: string): string[] => [
+  `${owner}-contacts`,
+  `${owner}-contacts-new`,
+  `${owner}-contacts-detail`,
+  ...ticketPage(`${owner}-contacts-detail`),
+  `${owner}-services`,
+  `${owner}-services-new`,
+  `${owner}-services-edit`,
+  `${owner}-tickets`,
+  `${owner}-tickets-new`,
+  ...ticketPage(`${owner}-tickets`),
+  `${owner}-tasks`,
+  ...taskPage(`${owner}-tasks`),
+  // A company's own files (attachments design §3.8): whoever sees the company.
+  `${owner}-attachments`,
+];
+
 describe('app client routes', () => {
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to
@@ -96,25 +114,14 @@ describe('app client routes', () => {
       ...[
         'company-new',
         'company-detail',
-        'company-detail-contacts',
-        'company-detail-contacts-new',
-        'company-detail-contacts-detail',
-        ...ticketPage('company-detail-contacts-detail'),
-        'company-detail-services',
-        'company-detail-services-new',
-        'company-detail-services-edit',
-        'company-detail-tickets',
-        'company-detail-tickets-new',
-        ...ticketPage('company-detail-tickets'),
-        'company-detail-tasks',
-        ...taskPage('company-detail-tasks'),
-        // A company's own files (attachments design §3.8): whoever sees the company.
-        'company-detail-attachments',
+        ...companyTabs('company-detail'),
       ].map((name) => ({ name, authorizedAs: null })),
       { name: 'contacts', authorizedAs: 'support.contacts' },
       ...[
         'contact-new',
+        // A contact's company in a drawer: the company page's own tabs and overlays.
         'contact-company',
+        ...companyTabs('contact-company'),
         'contact-detail',
         ...ticketPage('contact-detail'),
       ].map((name) => ({ name, authorizedAs: null })),

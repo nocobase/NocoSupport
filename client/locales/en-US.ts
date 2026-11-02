@@ -379,7 +379,6 @@ const enUS = {
         'A contact belongs to a company. Add one from the company’s page, or create one here.',
       noResults: 'No contacts match your filters',
     },
-    companyDrawer: { openPage: 'Open the company page' },
     directory: {
       search: 'Search contacts',
       searchPlaceholder: 'Search name, job title, phone or email…',
