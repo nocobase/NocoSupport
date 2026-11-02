@@ -210,7 +210,12 @@
    so it wins over the controls' own `text-sm`. */
 [data-slot='property-card'],
 [data-slot='property-card']
-  :is(.text-sm, input, textarea, [data-slot='select-trigger']) {
+  :is(
+    .text-sm:not([data-slot='avatar-fallback']),
+    input,
+    textarea,
+    [data-slot='select-trigger']
+  ) {
   font-size: 0.8125rem;
 }
 

@@ -167,8 +167,15 @@ export function CompanyCard({
                 ownerOptions.find((option) => option.value === value)?.label ??
                 value;
               return (
-                <span className='flex min-w-0 items-center gap-2'>
-                  <InitialAvatar id={value} name={name} size='sm' />
+                // A step below the small avatar, close to the name, so the initial marks the person without
+                // outweighing the name beside it.
+                <span className='flex min-w-0 items-center gap-1.5'>
+                  <InitialAvatar
+                    id={value}
+                    name={name}
+                    size='sm'
+                    className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                  />
                   <span className='truncate'>{name}</span>
                 </span>
               );
