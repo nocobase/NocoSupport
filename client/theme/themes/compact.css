@@ -67,8 +67,9 @@
   --muted-foreground: oklch(0.52 0 0);
   --accent: rgb(237 242 255);
   --accent-foreground: rgb(0 42 209);
-  --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
-  /* The very light blue-grey of the navigation, table headers and the selected tab, unlike a hovered row's grey. */
+  /* What is under the pointer: the navigation's blue-grey, a shade deeper so it shows on that ground too. */
+  --hover: color-mix(in srgb, var(--primary) 4.5%, oklch(0.98 0 0));
+  /* The very light blue-grey of the navigation, table headers and the selected tab. */
   --tint: color-mix(in srgb, var(--primary) 2.5%, oklch(0.99 0 0));
   --table-header: var(--tint);
   --destructive: oklch(0.577 0.245 27.325);

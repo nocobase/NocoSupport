@@ -523,7 +523,7 @@ label:has(> .sr-only:focus-visible),
 [data-slot='table-header'] [data-slot='table-row']:hover {
   background: transparent;
 }
-/* A row under the pointer takes the --hover grey, as every hovered row and
+/* A row under the pointer takes --hover, as every hovered row and
    list item does, rather than the primitive's half of --muted. Matched by
    that class, so a row given another hover keeps it, and a selected row
    keeps its own ground. */

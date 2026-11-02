@@ -269,34 +269,37 @@ export function ServiceCard({
                   {t('services.warnValue', { percent: service.warnPercent })}
                 </Detail>
               </dl>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('services.fields.priority')}</TableHead>
-                    {KINDS.map((kind) => (
-                      <TableHead key={kind}>
-                        {t(`services.kind.${kind}`)}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody className='[&_tr:last-child]:border-b'>
-                  {PRIORITIES.map((priority) => (
-                    <TableRow key={priority}>
-                      <TableCell>
-                        {t(`services.priority.${priority}`)}
-                      </TableCell>
-                      {KINDS.map((kind) => {
-                        return (
-                          <TableCell key={kind} className='whitespace-nowrap'>
-                            {format.duration(service.targets[priority][kind])}
-                          </TableCell>
-                        );
-                      })}
+              {/* Framed as the settings lists' tables are, such as the tags list. */}
+              <div className='overflow-hidden rounded-lg border'>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('services.fields.priority')}</TableHead>
+                      {KINDS.map((kind) => (
+                        <TableHead key={kind}>
+                          {t(`services.kind.${kind}`)}
+                        </TableHead>
+                      ))}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {PRIORITIES.map((priority) => (
+                      <TableRow key={priority}>
+                        <TableCell>
+                          {t(`services.priority.${priority}`)}
+                        </TableCell>
+                        {KINDS.map((kind) => {
+                          return (
+                            <TableCell key={kind} className='whitespace-nowrap'>
+                              {format.duration(service.targets[priority][kind])}
+                            </TableCell>
+                          );
+                        })}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
               {canUpdate ? (
                 // Where Cancel and Save are while editing, so the buttons do not move.
                 <div className='flex justify-end'>
