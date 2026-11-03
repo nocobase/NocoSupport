@@ -16,12 +16,6 @@ import {
   FieldSet,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -30,12 +24,8 @@ import { cn } from 'cn';
 import { TagBadge, TagDot } from '../badges.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RequiredMark } from '../required-mark.js';
-import {
-  nameLimit,
-  nameMaxLength,
-  nameWidth,
-  TAG_NAME_MAX,
-} from '../name-width.js';
+import { NameInput } from '../name-input.js';
+import { nameLimit, nameWidth, TAG_NAME_MAX } from '../name-width.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import {
@@ -232,40 +222,20 @@ function NewTagForm({
             {t('tags.fields.name')}
             <RequiredMark />
           </FieldLabel>
-          {/* How much of the ten characters is used, at the input's end. */}
-          <InputGroup>
-            <InputGroupInput
-              ref={nameRef}
-              id={`${FORM_ID}-name`}
-              autoFocus
-              autoComplete='off'
-              maxLength={nameMaxLength(TAG_NAME_MAX)}
-              aria-required='true'
-              aria-invalid={errors.name ? true : undefined}
-              aria-describedby={`${FORM_ID}-name-count`}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setErrors((current) => ({ ...current, name: undefined }));
-              }}
-            />
-            <InputGroupAddon align='inline-end'>
-              {/* Counted in the reader's own unit (`nameLimit`); red past the limit. */}
-              <InputGroupText
-                id={`${FORM_ID}-name-count`}
-                className={cn(
-                  'tabular-nums',
-                  nameWidth(name) > TAG_NAME_MAX && 'text-destructive',
-                )}
-                aria-label={t(
-                  'tags.form.nameCount',
-                  nameLimit(TAG_NAME_MAX, name),
-                )}
-              >
-                {t('tags.form.nameCounter', nameLimit(TAG_NAME_MAX, name))}
-              </InputGroupText>
-            </InputGroupAddon>
-          </InputGroup>
+          <NameInput
+            ref={nameRef}
+            id={`${FORM_ID}-name`}
+            max={TAG_NAME_MAX}
+            autoFocus
+            autoComplete='off'
+            aria-required='true'
+            aria-invalid={errors.name ? true : undefined}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setErrors((current) => ({ ...current, name: undefined }));
+            }}
+          />
           <FieldError
             errors={[errors.name ? { message: errors.name } : undefined]}
           />

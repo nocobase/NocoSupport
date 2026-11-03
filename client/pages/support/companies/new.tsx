@@ -45,6 +45,7 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
+import { NameInput } from '../name-input.js';
 import {
   nameLimit,
   nameWidth,
@@ -376,9 +377,11 @@ function NewCompanyForm({
                 {t('companies.fields.name')}
                 <RequiredMark />
               </FieldLabel>
-              <Input
+              <NameInput
                 {...field}
                 id={`${FORM_ID}-name`}
+                max={RECORD_NAME_MAX}
+                column={255}
                 autoComplete='off'
                 aria-required='true'
                 aria-invalid={fieldState.invalid}
@@ -395,9 +398,10 @@ function NewCompanyForm({
               <FieldLabel htmlFor={`${FORM_ID}-short-name`}>
                 {t('companies.fields.shortName')}
               </FieldLabel>
-              <Input
+              <NameInput
                 {...field}
                 id={`${FORM_ID}-short-name`}
+                max={SHORT_NAME_MAX}
                 autoComplete='off'
                 aria-invalid={fieldState.invalid}
               />

@@ -66,6 +66,7 @@ import {
   violatedFields,
 } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { NameCounter } from '../name-input.js';
 import { nameLimit, nameWidth, TAG_NAME_MAX } from '../name-width.js';
 import { TableSkeleton } from '../skeletons.js';
 import { TruncatedText } from '../truncated.js';
@@ -266,6 +267,9 @@ export default function TagsPage(): ReactElement {
               value={row.original.name}
               label={t('tags.fields.name')}
               editable={canUpdate}
+              counter={(text) => (
+                <NameCounter max={TAG_NAME_MAX} value={text} />
+              )}
               onSave={(name) =>
                 !name
                   ? Promise.resolve(t('tags.form.nameRequired'))

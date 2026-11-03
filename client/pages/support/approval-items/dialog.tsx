@@ -24,6 +24,8 @@ import { useApprovalFormat } from '../approvals/format.js';
 import type { ApprovalItem } from '../approvals/types.js';
 import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { NameInput } from '../name-input.js';
+import { APPROVAL_ITEM_NAME_MAX, nameLimit, nameWidth } from '../name-width.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
@@ -226,8 +228,8 @@ function ItemForm({
       name:
         !nextName.trim() && !builtIn
           ? t('approvalItems.form.nameRequired')
-          : nextName.trim().length > 64
-            ? t('support.tooLong', { max: 64 })
+          : nameWidth(nextName.trim()) > APPROVAL_ITEM_NAME_MAX
+            ? t('support.nameTooLong', nameLimit(APPROVAL_ITEM_NAME_MAX))
             : undefined,
       sort: /^-?\d+$/u.test(nextSort.trim())
         ? undefined
@@ -366,9 +368,10 @@ function ItemForm({
             {t('approvalItems.fields.name')}
             {builtIn ? null : <RequiredMark />}
           </FieldLabel>
-          <Input
+          <NameInput
             ref={nameRef}
             id={`${FORM_ID}-name`}
+            max={APPROVAL_ITEM_NAME_MAX}
             value={name}
             autoComplete='off'
             placeholder={

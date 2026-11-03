@@ -5,6 +5,7 @@ import {
   ENTRY_TYPES,
   PRIORITIES,
   SERVICE_TERM_STATUSES,
+  SUBSTATUS_NAME_MAX,
   TAG_COLORS,
   TAG_NAME_MAX,
   TICKET_SOURCES,
@@ -134,7 +135,7 @@ export const Substatus = z
 
 export const CreateSubstatusInput = z.strictObject({
   status: TicketState,
-  name: Name(64),
+  name: NameWithin(SUBSTATUS_NAME_MAX),
   sort: z.number().int().min(-100000).max(100000).default(0),
   enabled: z.boolean().default(true),
   isDefault: z.boolean().default(false),
@@ -142,7 +143,7 @@ export const CreateSubstatusInput = z.strictObject({
 
 export const UpdateSubstatusInput = z.strictObject({
   version: Version,
-  name: Name(64).nullable().optional().meta({
+  name: NameWithin(SUBSTATUS_NAME_MAX).nullable().optional().meta({
     description: 'Null puts a built-in back to its translated label.',
   }),
   sort: z.number().int().min(-100000).max(100000).optional(),

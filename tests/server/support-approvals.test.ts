@@ -622,6 +622,11 @@ test('approval items and rules are settings; agents read the items and the peopl
     approvalCount: 0,
   });
   expect(custom.body.data.key).toMatch(/^custom-/);
+  // An item's name is at most twenty characters' width, a letter counting a half.
+  for (const tooLong of ['字'.repeat(21), 'x'.repeat(41)])
+    expect(
+      (await send(lead, 'POST', '/approvalItems', { name: tooLong })).status,
+    ).toBe(400);
   expect(
     (await send(lead, 'POST', '/approvalItems', { name: name.toUpperCase() }))
       .body.error.reason,

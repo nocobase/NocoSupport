@@ -29,6 +29,7 @@ import {
   isOneOf,
 } from '../../values.js';
 import { InitialAvatar } from '../../initial-avatar.js';
+import { NameCounter } from '../../name-input.js';
 import {
   nameLimit,
   nameMaxLength,
@@ -141,7 +142,10 @@ export function CompanyCard({
             aria-label={t('companies.fields.name')}
             // A company's full name is long and the side column narrow: it wraps while edited.
             multiline
-            maxLength={nameMaxLength(RECORD_NAME_MAX)}
+            maxLength={nameMaxLength(RECORD_NAME_MAX, 255)}
+            counter={(text) => (
+              <NameCounter max={RECORD_NAME_MAX} value={text} />
+            )}
             value={company.name}
             disabled={!editable}
             error={errors.name}
@@ -164,6 +168,10 @@ export function CompanyCard({
             aria-label={t('companies.fields.shortName')}
             value={company.shortName}
             disabled={!editable}
+            maxLength={nameMaxLength(SHORT_NAME_MAX)}
+            counter={(text) => (
+              <NameCounter max={SHORT_NAME_MAX} value={text} />
+            )}
             error={errors.shortName}
             onChange={(value) => save('shortName', value)}
           />

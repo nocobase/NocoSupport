@@ -49,13 +49,14 @@ import {
 } from '../../support/settings.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { activeUsers, userNames } from '../../support/tickets.js';
-import { PRIORITIES } from '../../support/values.js';
+import { PRIORITIES, RULE_NAME_MAX } from '../../support/values.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
 import {
   fieldError,
   iso,
   isVersionConflict,
   notCustomer,
+  NameWithin,
   notFound,
   recordChanged,
   requireSettings,
@@ -111,7 +112,7 @@ const TimeWindow = z
   });
 
 const RuleFields = {
-  name: z.string().trim().min(1).max(64),
+  name: NameWithin(RULE_NAME_MAX),
   serviceIds: unique(Id, 50).meta({ description: 'Empty: any service.' }),
   tagIds: unique(Id, 50).meta({ description: 'Any of them; empty: any.' }),
   sources: unique(z.enum(TICKET_SOURCES), 2),

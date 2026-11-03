@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { nameWidth, SERVICE_NAME_MAX } from '../name-width.js';
 import type { Service } from '../types.js';
 import {
   PRIORITIES,
@@ -142,7 +143,9 @@ export function serviceSchema(messages: ServiceFormMessages) {
         .string()
         .trim()
         .min(1, messages.nameRequired)
-        .max(64, messages.nameTooLong),
+        .refine((value) => nameWidth(value) <= SERVICE_NAME_MAX, {
+          message: messages.nameTooLong,
+        }),
       description: z.string().trim().max(255, messages.descriptionTooLong),
       enabled: z.boolean(),
       isDefault: z.boolean(),

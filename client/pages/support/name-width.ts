@@ -22,9 +22,20 @@ export const TAG_NAME_MAX = 10;
 export const RECORD_NAME_MAX = 50;
 /** A company's short name stands in for it in lists, as short as a tag. */
 export const SHORT_NAME_MAX = 10;
+/** A sub-status shows beside its status on a ticket row, as short as a tag. */
+export const SUBSTATUS_NAME_MAX = 10;
+/** A service's and an approval item's name, in pickers and card titles. */
+export const SERVICE_NAME_MAX = 20;
+export const APPROVAL_ITEM_NAME_MAX = 20;
+/** An assignment rule's name, in the rules list. */
+export const RULE_NAME_MAX = 30;
 
-/** An input's own cap for a name of `max` width: loose enough for letters with combining marks. */
-export const nameMaxLength = (max: number): number => max * 4;
+/**
+ * An input's own cap for a name of `max` width: loose enough for letters with combining marks, within the name's
+ * column (64 characters unless given).
+ */
+export const nameMaxLength = (max: number, column = 64): number =>
+  Math.min(max * 4, column);
 
 /**
  * What the messages about a name's limit read: `count` and `max` in Chinese characters, `letters` and `lettersMax` in

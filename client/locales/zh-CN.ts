@@ -165,6 +165,8 @@ const zhCN: AppResource = {
     ownerInvalid: '这个用户不存在或已停用',
     tooLong: '最多 {{max}} 个字',
     nameTooLong: '最多 {{max}} 个汉字，英文字母算半个字',
+    nameCount: '已输入 {{count}} 个字，最多 {{max}} 个',
+    nameCounter: '{{count}}/{{max}}',
     picker: {
       empty: '没有匹配的选项',
       loadFailed: '选项加载失败。',
@@ -1676,8 +1678,6 @@ const zhCN: AppResource = {
     defaultNeedsTime: '需要填写时间的子状态不能设为默认。',
     reorderFailed: '排序失败，请稍后重试。',
     delete: {
-      nameCount: '已输入 {{count}} 个字，最多 {{max}} 个',
-      nameCounter: '{{count}}/{{max}}',
       title: '删除子状态“{{name}}”？',
       description: '删除后无法恢复。',
       success: '已删除子状态“{{name}}”',

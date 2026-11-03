@@ -239,6 +239,18 @@ test('auto-assignment: the first matching rule chooses among eligible colleagues
     ).body.error.reason,
   ).toBe('ASSIGNEES_INVALID');
 
+  // A rule's name is at most thirty characters' width, a letter counting a half.
+  for (const name of ['字'.repeat(31), 'x'.repeat(61)])
+    expect(
+      (
+        await rule(lead, {
+          name,
+          priorities: ['urgent'],
+          strategy: 'fixed',
+          assigneeIds: [lead.user.id],
+        })
+      ).status,
+    ).toBe(400);
   const urgent = await rule(lead, {
     name: '紧急工单',
     priorities: ['urgent'],

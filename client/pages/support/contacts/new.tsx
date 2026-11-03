@@ -49,6 +49,7 @@ import type {
   Named,
 } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
+import { NameInput } from '../name-input.js';
 import { nameLimit, nameWidth, RECORD_NAME_MAX } from '../name-width.js';
 import { GENDERS } from '../values.js';
 import {
@@ -420,14 +421,27 @@ function NewContactForm({
             {label}
             {options.required ? <RequiredMark /> : null}
           </FieldLabel>
-          <Input
-            {...field}
-            id={`${FORM_ID}-${name}`}
-            type={options.type ?? 'text'}
-            autoComplete='off'
-            aria-required={options.required ? 'true' : undefined}
-            aria-invalid={fieldState.invalid}
-          />
+          {/* The name is held to a width, and shows how much of it is used. */}
+          {name === 'name' ? (
+            <NameInput
+              {...field}
+              id={`${FORM_ID}-${name}`}
+              max={RECORD_NAME_MAX}
+              column={255}
+              autoComplete='off'
+              aria-required='true'
+              aria-invalid={fieldState.invalid}
+            />
+          ) : (
+            <Input
+              {...field}
+              id={`${FORM_ID}-${name}`}
+              type={options.type ?? 'text'}
+              autoComplete='off'
+              aria-required={options.required ? 'true' : undefined}
+              aria-invalid={fieldState.invalid}
+            />
+          )}
           <FieldError errors={[fieldState.error]} />
         </Field>
       )}

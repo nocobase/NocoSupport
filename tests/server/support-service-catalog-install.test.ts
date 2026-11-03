@@ -134,6 +134,11 @@ test('the catalog is ordered by dragging: a new service goes last, and a reorder
       ]),
     ),
   });
+  // A service's name is at most twenty characters' width, a letter counting a half.
+  for (const name of ['字'.repeat(21), 'x'.repeat(41)])
+    expect((await send(lead, 'POST', '/services', service(name))).status).toBe(
+      400,
+    );
   // No `sort` is sent: each new service goes last.
   for (const name of ['Standard', 'Premium', 'Basic'])
     expect((await send(lead, 'POST', '/services', service(name))).status).toBe(

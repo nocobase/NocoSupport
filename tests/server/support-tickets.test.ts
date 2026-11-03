@@ -819,6 +819,16 @@ test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
     isDefault: true,
   });
   expect(custom.body.data).toMatchObject({ isDefault: true, builtIn: false });
+  // A sub-status's name is at most ten characters' width, a letter counting a half.
+  for (const name of ['一二三四五六七八九十一', 'x'.repeat(21)])
+    expect(
+      (
+        await send(lead, 'POST', '/ticketSubstatuses', {
+          status: 'pending',
+          name,
+        })
+      ).status,
+    ).toBe(400);
   const after = (await send(lead, 'GET', '/ticketSubstatuses')).body.data;
   expect(
     after.filter((s: Body) => s.status === 'pending' && s.isDefault),

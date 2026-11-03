@@ -13,6 +13,7 @@ import {
 import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
+import { NameCounter } from '../name-input.js';
 import { nameLimit, nameMaxLength, RECORD_NAME_MAX } from '../name-width.js';
 import { useInlineSave } from '../use-inline-save.js';
 import { usePropertyLabels } from '../use-property-labels.js';
@@ -176,7 +177,10 @@ export function ContactCard({
           <PropertyText
             id={`${ID}-name`}
             aria-label={t('contacts.fields.name')}
-            maxLength={nameMaxLength(RECORD_NAME_MAX)}
+            maxLength={nameMaxLength(RECORD_NAME_MAX, 255)}
+            counter={(text) => (
+              <NameCounter max={RECORD_NAME_MAX} value={text} />
+            )}
             value={contact.name}
             disabled={!editable}
             error={errors.name}

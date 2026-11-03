@@ -14,13 +14,14 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
-import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 
 import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { NameInput } from '../name-input.js';
+import { nameLimit, nameWidth, SUBSTATUS_NAME_MAX } from '../name-width.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
@@ -228,8 +229,8 @@ function SubstatusForm({
       nameRef.current?.focus();
       return;
     }
-    if (value.length > 64) {
-      setError(t('support.tooLong', { max: 64 }));
+    if (nameWidth(value) > SUBSTATUS_NAME_MAX) {
+      setError(t('support.nameTooLong', nameLimit(SUBSTATUS_NAME_MAX)));
       nameRef.current?.focus();
       return;
     }
@@ -351,9 +352,10 @@ function SubstatusForm({
             {t('ticketStatuses.fields.name')}
             {builtIn ? null : <RequiredMark />}
           </FieldLabel>
-          <Input
+          <NameInput
             ref={nameRef}
             id={`${FORM_ID}-name`}
+            max={SUBSTATUS_NAME_MAX}
             value={name}
             autoComplete='off'
             placeholder={

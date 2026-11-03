@@ -13,8 +13,6 @@ export const TICKET_SOURCES = ['manual', 'portal'] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export const RULE_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type RulePriority = (typeof RULE_PRIORITIES)[number];
-/** The longest name a rule takes. */
-export const RULE_NAME_MAX = 64;
 /** The most people a group method takes. */
 export const ASSIGNEES_MAX = 20;
 

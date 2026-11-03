@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, PencilLineIcon } from 'lucide-react';
 import {
   type ReactElement,
+  type ReactNode,
   useRef,
   useState,
   useSyncExternalStore,
@@ -38,6 +39,7 @@ export function InlineTextCell({
   numeric = false,
   className,
   width,
+  counter,
   onSave,
 }: {
   readonly value: string;
@@ -51,6 +53,8 @@ export function InlineTextCell({
    * The cell's fixed width, shared by the text and the input, so opening it does not reflow the table's columns.
    */
   readonly width: string;
+  /** How much of a limit the text being edited uses, under the input while it is open. */
+  readonly counter?: (text: string) => ReactNode;
   readonly onSave: (next: string) => Promise<string | undefined>;
 }): ReactElement {
   const [draft, setDraft] = useState<string>();
@@ -151,6 +155,7 @@ export function InlineTextCell({
           <Spinner className='absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
         ) : null}
       </div>
+      {counter ? <p className='text-right'>{counter(draft)}</p> : null}
       {error ? (
         <p role='alert' className='text-xs text-destructive'>
           {error}

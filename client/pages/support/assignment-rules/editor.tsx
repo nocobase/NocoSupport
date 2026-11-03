@@ -69,6 +69,8 @@ import { useListData } from '#hooks/use-list-data';
 import { useSettingsLeave } from '../../settings/hooks.js';
 import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { NameInput } from '../name-input.js';
+import { nameLimit, nameWidth, RULE_NAME_MAX } from '../name-width.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -83,7 +85,6 @@ import {
   ASSIGNMENT_STRATEGIES,
   type AssignmentRule,
   type AssignmentStrategy,
-  RULE_NAME_MAX,
   RULE_PRIORITIES,
   type RulePriority,
   TICKET_SOURCES,
@@ -288,8 +289,8 @@ function Editor({
       const found: Errors = {};
       const name = value.name.trim();
       if (!name) found.name = t('assignmentRules.form.nameRequired');
-      else if (name.length > RULE_NAME_MAX)
-        found.name = t('support.tooLong', { max: RULE_NAME_MAX });
+      else if (nameWidth(name) > RULE_NAME_MAX)
+        found.name = t('support.nameTooLong', nameLimit(RULE_NAME_MAX));
       if (value.assignees.length === 0)
         found.assignees = t('assignmentRules.form.peopleRequired');
       else if (value.assignees.length > ASSIGNEES_MAX)
@@ -638,11 +639,11 @@ function BasicsCard({
               {t('assignmentRules.form.name')}
               <RequiredMark />
             </FieldLabel>
-            <Input
+            <NameInput
               id={`${FORM_ID}-name`}
+              max={RULE_NAME_MAX}
               value={draft.name}
               autoComplete='off'
-              maxLength={RULE_NAME_MAX + 10}
               disabled={readOnly}
               placeholder={t('assignmentRules.form.namePlaceholder')}
               aria-invalid={errors.name ? true : undefined}

@@ -8,6 +8,7 @@ import {
   INDUSTRIES,
   PRIORITIES,
   RECORD_NAME_MAX,
+  SERVICE_NAME_MAX,
   SERVICE_TERM_STATUSES,
   SHORT_NAME_MAX,
   TARGET_KINDS,
@@ -24,7 +25,6 @@ import {
 // Request and response schemas of the customers feature's endpoints.
 
 const Id = z.string().min(1).max(64);
-const Name = (max: number) => z.string().trim().min(1).max(max);
 const Optional = <T extends z.ZodType>(schema: T) =>
   schema.nullable().optional();
 const Url = z
@@ -108,7 +108,7 @@ const Revenue = z.union([
     .regex(/^\d{1,16}$/u, 'Enter a whole amount of up to 16 digits.'),
 ]);
 const LinkedIn = z.string().trim().max(2048);
-const RecordName = NameWithin(RECORD_NAME_MAX);
+const RecordName = NameWithin(RECORD_NAME_MAX, 255);
 const ShortName = NameWithin(SHORT_NAME_MAX);
 
 export const CreateCompanyInput = z.strictObject({
@@ -486,7 +486,7 @@ const HourMinute = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const HoursMode = z.enum(['always', 'custom']);
 
 export const ServiceInput = z.strictObject({
-  name: Name(64),
+  name: NameWithin(SERVICE_NAME_MAX),
   description: Optional(z.string().trim().max(255)),
   // Omitted, a new service goes last and an edited one keeps its place; the catalog's order changes through
   // `POST /services/reorder`.

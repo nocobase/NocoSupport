@@ -65,6 +65,8 @@ import {
   statusOf,
   violatedFields,
 } from '../errors.js';
+import { NameInput } from '../name-input.js';
+import { nameLimit, SERVICE_NAME_MAX } from '../name-width.js';
 import { RequiredMark } from '../required-mark.js';
 import type { Service } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
@@ -149,7 +151,7 @@ export function ServiceForm({
     () =>
       serviceSchema({
         nameRequired: t('services.form.nameRequired'),
-        nameTooLong: t('support.tooLong', { max: 64 }),
+        nameTooLong: t('support.nameTooLong', nameLimit(SERVICE_NAME_MAX)),
         descriptionTooLong: t('support.tooLong', { max: 255 }),
         warnInvalid: t('services.form.warnInvalid'),
         workDaysRequired: t('services.form.workDaysRequired'),
@@ -384,9 +386,10 @@ export function ServiceForm({
             name='name'
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className='gap-1'>
-                <Input
+                <NameInput
                   {...field}
                   id={`${FORM_ID}-name`}
+                  max={SERVICE_NAME_MAX}
                   autoComplete='off'
                   className='max-w-md'
                   disabled={readOnly}

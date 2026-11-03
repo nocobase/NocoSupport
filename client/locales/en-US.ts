@@ -208,6 +208,8 @@ const enUS = {
     tooLong: 'Use at most {{max}} characters',
     nameTooLong:
       'Use at most {{lettersMax}} characters; a Chinese character counts as two',
+    nameCount: '{{letters}} of {{lettersMax}} characters',
+    nameCounter: '{{letters}}/{{lettersMax}}',
     picker: {
       empty: 'No matches',
       loadFailed: "Couldn't load the options.",
@@ -1798,8 +1800,6 @@ const enUS = {
     enabledToast: 'Enabled sub-status "{{name}}"',
     disabledToast: 'Disabled sub-status "{{name}}"',
     defaultSet: '"{{name}}" is now the default',
-      nameCount: '{{letters}} of {{lettersMax}} characters',
-      nameCounter: '{{letters}}/{{lettersMax}}',
     defaultNeedsTime: "A sub-status that needs a time can't be the default.",
     reorderFailed: "Couldn't reorder. Try again later.",
     delete: {

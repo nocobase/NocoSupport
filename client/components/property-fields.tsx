@@ -966,6 +966,7 @@ export function PropertyText({
   onChange,
   multiline = false,
   maxLength,
+  counter,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
@@ -982,6 +983,11 @@ export function PropertyText({
   readonly multiline?: boolean;
   /** The most characters the value may have; typing stops there (application addition). */
   readonly maxLength?: number;
+  /**
+   * How much of a limit the text being edited uses, under it the whole time it is edited, in place of the count that
+   * shows near `maxLength` (application addition).
+   */
+  readonly counter?: (text: string) => ReactNode;
   /** The value's accessible name while an inline card shows it as text. */
   readonly 'aria-label'?: string;
 }): ReactElement {
@@ -1043,7 +1049,11 @@ export function PropertyText({
           }}
         />
         <RefusedSave id={id} shown={draft.rejected} error={error} />
-        <LengthCount length={draft.text.length} max={maxLength} />
+        {counter ? (
+          <p className='mt-1 text-right'>{counter(draft.text)}</p>
+        ) : (
+          <LengthCount length={draft.text.length} max={maxLength} />
+        )}
       </>
     );
   return (
@@ -1069,7 +1079,11 @@ export function PropertyText({
         }}
       />
       <RefusedSave id={id} shown={draft.rejected} error={error} />
-      <LengthCount length={draft.text.length} max={maxLength} />
+      {counter ? (
+        <p className='mt-1 text-right'>{counter(draft.text)}</p>
+      ) : (
+        <LengthCount length={draft.text.length} max={maxLength} />
+      )}
     </>
   );
 }

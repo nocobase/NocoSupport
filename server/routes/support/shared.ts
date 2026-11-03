@@ -300,14 +300,15 @@ export const Search = z.string().trim().max(255).optional();
 
 /**
  * A name held to a width on screen (`nameWidth`): at most `max` full-width characters, or twice as many half-width ones.
- * Its raw length is capped too, loosely enough for letters with combining marks, within every name column.
+ * Its raw length is capped too, loosely enough for letters with combining marks, within the name's column (64
+ * characters unless given).
  */
-export const NameWithin = (max: number) =>
+export const NameWithin = (max: number, column = 64) =>
   z
     .string()
     .trim()
     .min(1)
-    .max(max * 4)
+    .max(Math.min(max * 4, column))
     .refine(
       (name) => nameWidth(name) <= max,
       `At most ${max} Chinese characters or ${max * 2} letters.`,
