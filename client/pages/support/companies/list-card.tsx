@@ -137,7 +137,7 @@ function ServiceMeta({
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
 // The columns' widths, shared by the rows and the titles over them: the name takes what is left.
-const TICKETS_COLUMN = 'md:w-60 md:shrink-0';
+const TICKETS_COLUMN = 'md:w-80 md:shrink-0';
 const SERVICE_COLUMN = 'md:w-44';
 const OWNER_COLUMN = 'md:w-20';
 const ACTIVITY_COLUMN = 'md:w-28';

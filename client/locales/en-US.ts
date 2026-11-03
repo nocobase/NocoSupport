@@ -261,7 +261,7 @@ const enUS = {
         expiresIn_one: 'Expires in {{count}} day',
         expiresIn_other: 'Expires in {{count}} days',
         expiresToday: 'Expires today',
-        expired: 'Service expired',
+        expired: 'Expired',
         none: 'No service',
       },
     },
@@ -2695,6 +2695,8 @@ const enUS = {
       customer: 'Customer portal',
     },
     password: 'Password',
+    moreCustomers_one: 'And {{count}} more customer portal account.',
+    moreCustomers_other: 'And {{count}} more customer portal accounts.',
     accountsHint:
       'Colleagues sign in with their username, customers with their email; every password is the address before the @ followed by 123. Removing the demo data disables these accounts.',
     language: 'Language',

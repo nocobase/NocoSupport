@@ -135,6 +135,36 @@ describe('demo data page', () => {
       screen.queryByRole('button', { name: enUS.demoData.remove }),
     ).toBeNull();
   });
+
+  it('lists every colleague but one customer portal account, counting the rest', async () => {
+    const customer = (name: string) => ({
+      userId: `u-${name}`,
+      username: null,
+      email: `${name}@acme.demo.example`,
+      name,
+      role: 'customer' as const,
+      password: `${name}123`,
+    });
+    state = {
+      ...present,
+      accounts: [
+        ...present.accounts,
+        customer('zhou'),
+        customer('chen'),
+        customer('zhao'),
+      ],
+    };
+    await renderPage(['read', 'update']);
+    expect(await screen.findByText('demo_supervisor')).toBeVisible();
+    expect(screen.getByText('zhou@acme.demo.example')).toBeVisible();
+    expect(screen.queryByText('chen@acme.demo.example')).toBeNull();
+    expect(screen.queryByText('zhao@acme.demo.example')).toBeNull();
+    expect(
+      screen.getByText(
+        enUS.demoData.moreCustomers_other.replace('{{count}}', '2'),
+      ),
+    ).toBeVisible();
+  });
 });
 
 describe('demo data banner', () => {

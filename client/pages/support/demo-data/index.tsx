@@ -208,6 +208,14 @@ export default function DemoDataPage(): ReactElement {
     const canImport = demo.status === 'none' && !readOnly;
     const canRemove =
       (demo.status === 'present' || demo.status === 'failed') && !readOnly;
+    // Every colleague, but one customer only: the rest sign in the same way, and listing them all would be a long page.
+    const firstCustomer = demo.accounts.find(
+      (account) => account.role === 'customer',
+    );
+    const shownAccounts = demo.accounts.filter(
+      (account) => account.role !== 'customer' || account === firstCustomer,
+    );
+    const hiddenCustomers = demo.accounts.length - shownAccounts.length;
     content = (
       <div className='flex max-w-3xl flex-col gap-6'>
         {problem === 'session' ? <SessionExpiredAlert inline /> : null}
@@ -288,7 +296,7 @@ export default function DemoDataPage(): ReactElement {
                   {t('demoData.accountsTitle')}
                 </h3>
                 <ul className='flex flex-col gap-1 text-sm'>
-                  {demo.accounts.map((account) => (
+                  {shownAccounts.map((account) => (
                     <li
                       key={account.userId}
                       className='flex flex-wrap items-center gap-x-3 gap-y-1'
@@ -311,6 +319,11 @@ export default function DemoDataPage(): ReactElement {
                     </li>
                   ))}
                 </ul>
+                {hiddenCustomers > 0 ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('demoData.moreCustomers', { count: hiddenCustomers })}
+                  </p>
+                ) : null}
                 <p className='text-xs text-muted-foreground'>
                   {t('demoData.accountsHint')}
                 </p>

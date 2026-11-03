@@ -215,7 +215,7 @@ const zhCN: AppResource = {
         expiresIn_one: '{{count}} 天后到期',
         expiresIn_other: '{{count}} 天后到期',
         expiresToday: '今天到期',
-        expired: '服务已过期',
+        expired: '已过期',
         none: '无服务',
       },
     },
@@ -2514,6 +2514,8 @@ const zhCN: AppResource = {
       customer: '客户门户',
     },
     password: '密码',
+    moreCustomers_one: '另有 {{count}} 个客户门户账号',
+    moreCustomers_other: '另有 {{count}} 个客户门户账号',
     accountsHint:
       '同事用用户名登录，客户用邮箱登录，密码都是 @ 前面的部分加 123。清除演示数据后，这些账号会被停用。',
     language: '语言',
