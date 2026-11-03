@@ -237,6 +237,12 @@ const enUS = {
       allStatuses: 'All statuses',
       owner: 'Filter by owner',
       allOwners: 'All owners',
+      service: {
+        active: 'In service',
+        expiring: 'Expiring soon',
+        expired: 'Expired',
+        none: 'No service',
+      },
     },
     card: {
       openTickets: 'Open tickets',

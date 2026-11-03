@@ -20,6 +20,7 @@ import {
   companiesByOwner,
   rankedCompanies,
   ticketActivityRanks,
+  serviceStateCondition,
   serviceSummariesOf,
   ticketStatsOf,
 } from './company-overview.js';
@@ -226,7 +227,7 @@ export function companyRoutes(
     }),
     apiValidator('query', ListCompaniesQuery),
     async (c) => {
-      const { page, pageSize, q, type, status, ownerId, sort, order } =
+      const { page, pageSize, q, type, status, ownerId, service, sort, order } =
         c.req.valid('query');
       const authz = c.get('authz');
       const now = new Date();
@@ -235,6 +236,7 @@ export function companyRoutes(
         type && ((f) => f.string('type').eq(type)),
         status && ((f) => f.string('status').eq(status)),
         ownerId && ((f) => f.string('ownerId').eq(ownerId)),
+        service && (await serviceStateCondition(database, authz, service)),
       ]);
       const companies = database
         .repository('companies')

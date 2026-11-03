@@ -57,6 +57,10 @@ export const ListCompaniesQuery = z.object({
   type: CompanyType.optional(),
   status: CompanyStatus.optional(),
   ownerId: Id.optional(),
+  service: z.enum(['active', 'expiring', 'expired', 'none']).optional().meta({
+    description:
+      'Where the company’s service stands today, as `service.state` reads it. Ignored without `support.companyServices` `view`.',
+  }),
   // Free-text columns (name, short name) do not sort: the database does not order Chinese by pinyin.
   sort: z
     .enum([

@@ -77,6 +77,8 @@ const TABLE_OPTIONS = {
  * Route `/companies`: the customer companies, one card-like row each led by its open tickets, paginated and ordered by the
  * server; needing attention first by default.
  */
+const SERVICE_STATES = ['active', 'expiring', 'expired', 'none'] as const;
+
 export default function CompaniesPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -85,6 +87,10 @@ export default function CompaniesPage(): ReactElement {
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.companies' },
     action: 'create',
+  });
+  const servicesView = useCan({
+    resource: { type: 'composite', id: 'support.companyServices' },
+    action: 'view',
   });
   const editPermission = useCan({
     resource: { type: 'composite', id: 'support.companies' },
@@ -113,6 +119,10 @@ export default function CompaniesPage(): ReactElement {
     ? statusParam
     : undefined;
   const ownerId = searchParams.get('ownerId') || undefined;
+  const serviceParam = searchParams.get('service');
+  const service = isOneOf(SERVICE_STATES, serviceParam)
+    ? serviceParam
+    : undefined;
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     TABLE_OPTIONS,
@@ -135,6 +145,7 @@ export default function CompaniesPage(): ReactElement {
       params.delete('type');
       params.delete('status');
       params.delete('ownerId');
+      params.delete('service');
     });
     setPickedOwner(null);
     searchRef.current?.focus();
@@ -145,6 +156,7 @@ export default function CompaniesPage(): ReactElement {
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
     ...(ownerId ? { ownerId } : {}),
+    ...(service && servicesView.can ? { service } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     sort: sort.id,
@@ -171,8 +183,8 @@ export default function CompaniesPage(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'type', 'status', 'ownerId'].some((name) =>
-    shownQuery.get(name),
+  const rowsFiltered = ['q', 'type', 'status', 'ownerId', 'service'].some(
+    (name) => shownQuery.get(name),
   );
 
   const selectedOwner: Named | null = ownerId
@@ -409,6 +421,21 @@ export default function CompaniesPage(): ReactElement {
               setPickedOwner(null);
               changeParam('ownerId', value);
             },
+          },
+        ]
+      : []),
+    // Where each company's service stands, as its row shows it; only for who may see services.
+    ...(servicesView.can
+      ? [
+          {
+            key: 'service',
+            label: t('companies.card.columns.service'),
+            options: SERVICE_STATES.map((value) => ({
+              value,
+              label: t(`companies.filters.service.${value}`),
+            })),
+            value: service ?? null,
+            onChange: (value: string | null) => changeParam('service', value),
           },
         ]
       : []),

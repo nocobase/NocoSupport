@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -129,6 +129,41 @@ describe('companies list', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText('Software')).toBeInTheDocument();
+  });
+
+  it('filters by where the service stands, only for who may see services', async () => {
+    await render('/companies?service=expired', {
+      ...all,
+      'composite:support.companyServices': ['view'],
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.companies.card.columns.service,
+        ),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS.companies.filters.service.expired),
+    ).toBeVisible();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'companies',
+        query: expect.objectContaining({ service: 'expired' }),
+      }),
+    );
+
+    api.mockClear();
+    cleanup();
+    await render('/companies?service=expired');
+    await screen.findByRole('link', { name: company.name });
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'companies',
+        query: expect.objectContaining({ service: 'expired' }),
+      }),
+    );
   });
 
   it('leads each row with its open tickets, and the owner, service and latest activity under them', async () => {

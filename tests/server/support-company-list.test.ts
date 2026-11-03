@@ -298,6 +298,23 @@ test('each company carries its open-ticket counts and its service, and orders by
     endsAt: null,
     services: [],
   });
+  // Filtered by where the service stands, as the rows read it.
+  const byService = async (state: string) => {
+    const response = await send(
+      lead,
+      'GET',
+      `/companies?q=排序测试&service=${state}`,
+    );
+    expect(response.status).toBe(200);
+    return ids(response.body).sort();
+  };
+  expect(await byService('expiring')).toEqual([quiet.id]);
+  expect(await byService('expired')).toEqual([settled.id]);
+  expect(await byService('active')).toEqual([]);
+  expect(await byService('none')).toEqual([busy.id, risky.id, late.id].sort());
+  expect((await send(lead, 'GET', '/companies?service=unknown')).status).toBe(
+    400,
+  );
 });
 
 test('without ticket view the list has no ticket counts and orders by update', async ({

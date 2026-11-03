@@ -191,6 +191,12 @@ const zhCN: AppResource = {
       allStatuses: '全部状态',
       owner: '按负责人筛选',
       allOwners: '全部负责人',
+      service: {
+        active: '服务中',
+        expiring: '即将到期',
+        expired: '已过期',
+        none: '无服务',
+      },
     },
     card: {
       openTickets: '未完成工单',

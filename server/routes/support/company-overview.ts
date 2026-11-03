@@ -374,6 +374,68 @@ export function serviceSummary(
   return { state: 'none', endsAt: null, services: [] };
 }
 
+/**
+ * The companies whose service stands at `state` today, as a list condition; null when the caller may not view company
+ * services. Every term is read and summed up here: the state follows renewals, which a query cannot follow, and a
+ * catalog of companies is small enough to read whole.
+ */
+export async function serviceStateCondition(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  state: ServiceSummary['state'],
+): Promise<Condition | null> {
+  const result = await authorizeAction(
+    authz,
+    { resource: 'support.companyServices', action: 'view' },
+    ['companyServices'],
+  );
+  if (!result.policies) return null;
+  const [rows, expiringDays] = await Promise.all([
+    database
+      .repository('companyServices')
+      .withPolicy(result.policies.companyServices)
+      .findMany({
+        select: (s) =>
+          s.fields('companyId', 'serviceId', 'startDate', 'endDate'),
+      }),
+    serviceExpiringDays(database.connection()),
+  ]);
+  const terms = new Map<string, Term[]>();
+  for (const row of rows as readonly Row[]) {
+    const id = str(row.companyId);
+    const list = terms.get(id) ?? [];
+    list.push({
+      serviceId: str(row.serviceId),
+      startDate: str(row.startDate).slice(0, 10),
+      endDate: str(row.endDate).slice(0, 10),
+    });
+    terms.set(id, list);
+  }
+  const today = localDate();
+  const states = [...terms].map(
+    ([id, list]) =>
+      [id, serviceSummary(list, today, expiringDays).state] as const,
+  );
+  if (state === 'none') {
+    // Without terms, or with only terms yet to start.
+    const served = states
+      .filter(([, current]) => current !== 'none')
+      .map(([id]) => id);
+    return (f) =>
+      served.length
+        ? f.and(served.map((id) => f.string('id').ne(id)))
+        : f.string('id').ne('');
+  }
+  const matched = states
+    .filter(([, current]) => current === state)
+    .map(([id]) => id);
+  // No company id is empty: with none matched, nothing is.
+  return (f) =>
+    matched.length
+      ? f.or(matched.map((id) => f.string('id').eq(id)))
+      : f.string('id').eq('');
+}
+
 /** Each company's service summary, in one query for the page; null when the caller may not view company services. */
 export async function serviceSummariesOf(
   database: DatabaseManager,
