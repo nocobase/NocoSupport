@@ -87,9 +87,10 @@ export default function ContactsPage(): ReactElement {
   });
   const canCreate = createPermission.can;
 
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const companyId = searchParams.get('companyId') || undefined;
   const employedParam = searchParams.get('employed');
   const employed = EMPLOYED.find((value) => value === employedParam);
@@ -138,6 +139,7 @@ export default function ContactsPage(): ReactElement {
 
   const { active } = useListLocation();
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     ...(companyId ? { companyId } : {}),
     ...(employed ? { employed } : {}),
     ...(portalAccess ? { portalAccess } : {}),
@@ -164,8 +166,8 @@ export default function ContactsPage(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['companyId', 'employed', 'portalAccess'].some((name) =>
-    shownQuery.get(name),
+  const rowsFiltered = ['q', 'companyId', 'employed', 'portalAccess'].some(
+    (name) => shownQuery.get(name),
   );
 
   const selectedCompanyName = companyId
@@ -224,7 +226,7 @@ export default function ContactsPage(): ReactElement {
     onPaginationChange: tableState.onPaginationChange,
   });
 
-  // The filters, a menu in the header, as on the company list (no text search: the menu alone).
+  // The filters, a menu in the header, as on the company list (the keyword in its search box at the top).
   const filterDimensions: FilterDimension[] = [
     ...(canCreate
       ? [
@@ -373,7 +375,16 @@ export default function ContactsPage(): ReactElement {
               <Spinner className='text-muted-foreground' />
             ) : null}
             {/* The filters, then the primary action on the right. */}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.contacts'),
+              }}
+              onClear={clearFilters}
+            />
             {canCreate &&
             rows !== undefined &&
             !error &&

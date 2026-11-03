@@ -143,9 +143,10 @@ function TicketList({
   const searchRef = useRef<HTMLInputElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const { active } = useListLocation();
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const statusParam = searchParams.get('status');
   const status =
     statusParam === 'done' || statusParam === 'all' ? statusParam : undefined;
@@ -170,6 +171,7 @@ function TicketList({
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     scope,
     ...(status ? { status } : {}),
     page: String(paginationState.pageIndex + 1),
@@ -192,7 +194,7 @@ function TicketList({
   const total = request.data?.meta.total;
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = Boolean(shownQuery.get('status'));
+  const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
   // Design §3.2: an empty Open page is "nothing open" unless the customer has no ticket at all.
   const probe = useListData<ListBody<PortalTicketSummary>>(
     `portal/tickets?scope=${scope}&status=all&pageSize=1`,
@@ -390,7 +392,7 @@ function TicketList({
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
 
-  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a status the
+  // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a status the
   // list shows the open tickets.
   const filterDimensions: FilterDimension[] = [
     {
@@ -438,7 +440,16 @@ function TicketList({
               }
               aria-label={t('portal.list.sort.label')}
             />
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.tickets'),
+              }}
+              onClear={clearFilters}
+            />
             {!deciding && !noTicketsAtAll && !error ? newButton : null}
             <RefreshButton loading={loading} onRefresh={reload} />
           </>

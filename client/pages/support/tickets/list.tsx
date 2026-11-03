@@ -108,6 +108,7 @@ const FILTERS = [
 ] as const;
 /** The filters as the list request carries them: what makes a result "filtered". */
 const REQUEST_FILTERS = [
+  'q',
   'status',
   'substatusId',
   'priority',
@@ -192,9 +193,10 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   });
   const canCreate = createPermission.can;
 
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   const status =
@@ -251,6 +253,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     view,
     ...(status ? { status } : {}),
     ...(substatusId ? { substatusId } : {}),
@@ -410,7 +413,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     );
   })();
 
-  // The filters, a menu in the header, as on the company and contact lists (no text search: the menu alone).
+  // The filters, a menu in the header, as on the company and contact lists (the keyword in its search box at the top).
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
@@ -630,7 +633,16 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
               <Spinner className='text-muted-foreground' />
             ) : null}
             {/* The filters, then the primary action and Refresh on the right. */}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.tickets'),
+              }}
+              onClear={clearFilters}
+            />
             {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
             {canCreate && rows !== undefined && !error && !emptyList
               ? createButton

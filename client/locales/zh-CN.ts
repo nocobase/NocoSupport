@@ -699,6 +699,16 @@ const zhCN: AppResource = {
     filters: '筛选',
     filtersApplied: '筛选（已选 {{count}} 项）',
     removeFilter: '移除「{{name}}」筛选',
+    keyword: '关键词',
+    searchIn: {
+      companies: '搜索公司',
+      contacts: '搜索联系人',
+      tickets: '搜索工单',
+      tasks: '搜索任务',
+      approvals: '搜索审批',
+      files: '搜索文件',
+      users: '搜索用户',
+    },
   },
 
   tickets: {

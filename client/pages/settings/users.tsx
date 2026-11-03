@@ -1,5 +1,6 @@
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
+import { useUrlSearch } from '#hooks/use-url-search';
 import { RecordLink } from '#components/record-link';
 import { BackButton } from '#components/back-button';
 import { safeReturnTo } from '../../lib/return-to.js';
@@ -188,8 +189,8 @@ export default function UsersPage(): ReactElement {
   const { params, setParams, active } = useListLocation();
   const location = useLocation();
   const listPath = useResolvedPath('.').pathname;
-  // Application change: the list filters through the header's Filters menu, with no text search. Focus that would have
-  // returned to the search box (back from a drawer, after an update) lands on the Filters button.
+  // Application change: the list filters through the header's Filters menu, its keyword typed in the menu's search box.
+  // Focus that would have returned to a search box (back from a drawer, after an update) lands on the Filters button.
   const filtersRef = useRef<HTMLDivElement>(null);
   const focusFilters = useCallback(
     () => filtersRef.current?.querySelector<HTMLElement>('button')?.focus(),
@@ -217,6 +218,12 @@ export default function UsersPage(): ReactElement {
     [options.data],
   );
   const returnTo = safeReturnTo(params.get('returnTo'));
+  // The keyword the list was asked with, read with the other filters (kept while a drawer covers the list); the menu's
+  // box writes it.
+  const keyword = params.get('q')?.trim() ?? '';
+  const { inputProps: keywordInput, clear: clearKeyword } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const roleScope = params.get('roleScope') ?? '';
   const role = params.get('role') ?? '';
   // Application change: staff and customer portal accounts are listed apart, on two tabs. The customer-portal role
@@ -264,6 +271,7 @@ export default function UsersPage(): ReactElement {
     );
   };
   const remote = new URLSearchParams({
+    ...(keyword ? { q: keyword } : {}),
     page: String(page),
     pageSize: String(pageSize),
     ...(status ? { status } : {}),
@@ -294,7 +302,7 @@ export default function UsersPage(): ReactElement {
   });
   const clearFilters = () =>
     updateFilter((next) => {
-      for (const key of ['status', 'roleScope', 'role']) next.delete(key);
+      for (const key of ['q', 'status', 'roleScope', 'role']) next.delete(key);
     });
   const { data: pageData, replaceData, reload: refreshUsers } = request;
   const reload = useCallback(
@@ -438,7 +446,7 @@ export default function UsersPage(): ReactElement {
         {t('settings.newUser')}
       </Button>
     ) : null;
-  const filtered = Boolean(status || roleScope || role);
+  const filtered = Boolean(keyword || status || roleScope || role);
   // The filters, a menu in the header before the create button, as on the support lists.
   const filterDimensions: FilterDimension[] = [
     {
@@ -497,6 +505,12 @@ export default function UsersPage(): ReactElement {
               <div ref={filtersRef} className='contents'>
                 <FilterMenu
                   dimensions={filterDimensions}
+                  keyword={{
+                    applied: keyword,
+                    inputProps: keywordInput,
+                    onClear: () => clearKeyword(),
+                    placeholder: t('listToolbar.searchIn.users'),
+                  }}
                   onClear={clearFilters}
                 />
               </div>

@@ -55,9 +55,10 @@ export default function MyTasksTab(): ReactElement {
   const { allowed, pending } = useMyTasksAllowed();
   const searchRef = useRef<HTMLInputElement>(null);
   const { active } = useListLocation();
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const all = searchParams.get('status') === 'all';
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
@@ -79,6 +80,7 @@ export default function MyTasksTab(): ReactElement {
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     view: 'mine',
     ...(all ? { status: 'all' } : {}),
     page: String(paginationState.pageIndex + 1),
@@ -101,7 +103,7 @@ export default function MyTasksTab(): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = Boolean(shownQuery.get('status'));
+  const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
   const probe = useAnyTask({
     base: 'view=mine',
     needed:
@@ -205,7 +207,7 @@ export default function MyTasksTab(): ReactElement {
     );
   }
 
-  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a value the
+  // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a value the
   // list shows the open tasks; All adds the done and cancelled ones.
   const filterDimensions: FilterDimension[] = [
     {
@@ -241,7 +243,16 @@ export default function MyTasksTab(): ReactElement {
                 {t('tasks.resetSort')}
               </Button>
             ) : null}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.tasks'),
+              }}
+              onClear={clearFilters}
+            />
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
         }

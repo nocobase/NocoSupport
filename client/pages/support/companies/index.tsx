@@ -109,9 +109,10 @@ export default function CompaniesPage(): ReactElement {
     active: canPickOwner,
   });
 
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const typeParam = searchParams.get('type');
   const type = isOneOf(COMPANY_TYPES, typeParam) ? typeParam : undefined;
   const statusParam = searchParams.get('status');
@@ -153,6 +154,7 @@ export default function CompaniesPage(): ReactElement {
 
   const { active } = useListLocation();
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
     ...(ownerId ? { ownerId } : {}),
@@ -390,7 +392,7 @@ export default function CompaniesPage(): ReactElement {
       );
   }
 
-  // The filters, a menu beside the page's name in the header (no text search: the dropdowns alone).
+  // The filters, a menu beside the page's name in the header (the keyword in its search box at the top).
   const filterDimensions: FilterDimension[] = [
     {
       key: 'type',
@@ -452,7 +454,16 @@ export default function CompaniesPage(): ReactElement {
               <Spinner className='text-muted-foreground' />
             ) : null}
             {/* The filters, then the primary action on the right. */}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.companies'),
+              }}
+              onClear={clearFilters}
+            />
             {
               // Decided from loaded data: none while loading, none while the empty state carries it (L7).
               canCreate &&

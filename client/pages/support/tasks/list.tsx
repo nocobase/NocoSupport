@@ -104,9 +104,10 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const canCreate = createPermission.can;
   const options = tableOptions(view);
 
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   const status =
@@ -156,6 +157,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     view,
     ...(status ? { status } : {}),
     ...(overdue ? { overdue: 'true' } : {}),
@@ -181,7 +183,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['status', 'overdue', 'ownerId'].some((name) =>
+  const rowsFiltered = ['q', 'status', 'overdue', 'ownerId'].some((name) =>
     shownQuery.get(name),
   );
   const probe = useAnyTask({
@@ -329,7 +331,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     );
   }
 
-  // The filters, a menu in the header (no text search). Status has To do as its default, which stays out of the URL
+  // The filters, a menu in the header (the keyword in its search box at the top). Status has To do as its default, which stays out of the URL
   // and the menu: no value is To do, and All statuses is `status=all`.
   const filterDimensions: FilterDimension[] = [
     {
@@ -400,7 +402,16 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
               ) : null
             }
             {/* The filters, then the primary action and Refresh on the right. */}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.tasks'),
+              }}
+              onClear={clearFilters}
+            />
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
             {canCreate && !deciding && !error && !emptyAll
               ? createButton

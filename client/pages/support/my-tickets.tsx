@@ -97,9 +97,10 @@ function MyTicketsList({
   const { session } = useAuthentication();
   const searchRef = useRef<HTMLInputElement>(null);
   const { active } = useListLocation();
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const roleParam = searchParams.get('role');
   const role = ROLES.find((item) => item === roleParam);
   const includeDone = searchParams.get('includeDone') === 'true';
@@ -125,6 +126,7 @@ function MyTicketsList({
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     view: 'mine',
     ...(role ? { role } : {}),
     ...(includeDone ? { includeDone: 'true' } : {}),
@@ -151,7 +153,7 @@ function MyTicketsList({
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['role', 'includeDone'].some((name) =>
+  const rowsFiltered = ['q', 'role', 'includeDone'].some((name) =>
     shownQuery.get(name),
   );
 
@@ -232,7 +234,7 @@ function MyTicketsList({
     );
   }
 
-  // The filters, a menu in the header, as on the company list (no text search: the menu alone). Without a status
+  // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a status
   // value the list leaves the done tickets out.
   const filterDimensions: FilterDimension[] = [
     {
@@ -278,7 +280,16 @@ function MyTicketsList({
                 {t('myTickets.resetSort')}
               </Button>
             ) : null}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.tickets'),
+              }}
+              onClear={clearFilters}
+            />
             <RefreshButton loading={loading} onRefresh={reload} />
           </>
         }

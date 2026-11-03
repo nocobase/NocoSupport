@@ -1,6 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { FunnelIcon, XIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import {
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+  type ReactElement,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -39,26 +46,92 @@ export interface FilterDimension {
   };
 }
 
+/** The list's own keyword, typed in a box at the top of the menu and shown as a chip once applied. */
+export interface FilterKeyword {
+  /** The term in effect, for the chip. */
+  readonly applied: string;
+  /** Spread onto the box (useUrlSearch's `inputProps`), which runs ahead of the URL while typing. */
+  readonly inputProps: Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    'onKeyDown' | 'placeholder'
+  >;
+  readonly onClear: () => void;
+  readonly placeholder: string;
+}
+
+// Typed letters stay in a box inside the menu rather than moving the menu's highlight; Escape and the arrows still
+// reach the menu, the down arrow going on to the first entry under the box.
+function keepTyping(event: KeyboardEvent<HTMLInputElement>): void {
+  if (event.key === 'ArrowDown') {
+    const item = event.currentTarget
+      .closest('[role="menu"]')
+      ?.querySelector<HTMLElement>('[role^="menuitem"]');
+    if (item) {
+      event.preventDefault();
+      event.stopPropagation();
+      item.focus();
+    }
+    return;
+  }
+  if (!['Escape', 'ArrowUp', 'Tab'].includes(event.key))
+    event.stopPropagation();
+}
+
 /**
  * A list's filters as a menu, like Linear's: a Filters button opens the things the list filters by, each opening
  * its values beside it. The applied filters follow the button as chips, each with a button that removes it; the menu
- * ends with Clear filters while any is applied.
+ * ends with Clear filters while any is applied. With a `keyword`, the menu starts with the list's search box, which
+ * opens with the caret in it, and `/` opens the menu there, as in Linear and GitHub.
  */
 export function FilterMenu({
   dimensions,
+  keyword,
   onClear,
 }: {
   readonly dimensions: readonly FilterDimension[];
+  readonly keyword?: FilterKeyword;
   readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const keywordRef = useRef<HTMLInputElement>(null);
   const applied = dimensions.filter((dimension) => dimension.value);
-  const label = applied.length
-    ? t('listToolbar.filtersApplied', { count: applied.length })
+  // The effects below follow whether there is a box, not the props object each render passes anew.
+  const hasKeyword = Boolean(keyword);
+  const count = applied.length + (keyword?.applied ? 1 : 0);
+  const label = count
+    ? t('listToolbar.filtersApplied', { count })
     : t('listToolbar.filters');
+
+  // `/` brings the search box up, unless the reader is typing or a dialog is open.
+  useEffect(() => {
+    if (!hasKeyword) return;
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey)
+        return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest('input,textarea,select,[contenteditable="true"]') ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [hasKeyword]);
+
+  // The menu opens with the caret in the search box, once the menu has placed its own focus.
+  useEffect(() => {
+    if (!open || !hasKeyword) return;
+    const frame = requestAnimationFrame(() => keywordRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, hasKeyword]);
+
   return (
-    <div className='flex min-w-0 items-center gap-1.5'>
-      <DropdownMenu>
+    <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
           render={
             <Button
@@ -72,7 +145,26 @@ export function FilterMenu({
           <FunnelIcon data-icon='inline-start' />
           {t('listToolbar.filters')}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='start' className='w-44'>
+        <DropdownMenuContent
+          align='start'
+          className={keyword ? 'w-56' : 'w-44'}
+        >
+          {keyword ? (
+            <div className='-mx-1 -mt-1 mb-1 border-b p-1.5'>
+              <Input
+                ref={keywordRef}
+                {...keyword.inputProps}
+                onKeyDown={(event) => {
+                  // Enter takes the term and closes the menu, the list showing what it leaves.
+                  if (event.key === 'Enter') setOpen(false);
+                  else keepTyping(event);
+                }}
+                placeholder={keyword.placeholder}
+                aria-label={keyword.placeholder}
+                className='h-7'
+              />
+            </div>
+          ) : null}
           <DropdownMenuGroup>
             {dimensions.map((dimension) => (
               <DropdownMenuSub key={dimension.key}>
@@ -88,16 +180,7 @@ export function FilterMenu({
                         onChange={(event) =>
                           dimension.search?.onChange(event.target.value)
                         }
-                        // Typed letters stay in the box rather than moving the menu's highlight; Escape and the
-                        // arrows still reach the menu.
-                        onKeyDown={(event) => {
-                          if (
-                            !['Escape', 'ArrowDown', 'ArrowUp', 'Tab'].includes(
-                              event.key,
-                            )
-                          )
-                            event.stopPropagation();
-                        }}
+                        onKeyDown={keepTyping}
                         placeholder={dimension.search.placeholder}
                         aria-label={dimension.search.placeholder}
                         className='h-7'
@@ -128,7 +211,7 @@ export function FilterMenu({
               </DropdownMenuSub>
             ))}
           </DropdownMenuGroup>
-          {applied.length ? (
+          {count ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={onClear}>
@@ -138,35 +221,56 @@ export function FilterMenu({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      {applied.map((dimension) => {
-        const value =
-          dimension.options.find((option) => option.value === dimension.value)
-            ?.label ??
-          dimension.valueLabel ??
-          '';
-        return (
-          <span
-            key={dimension.key}
-            className='flex h-6 max-w-48 min-w-0 items-center gap-1 rounded-md bg-tint pr-0.5 pl-2 text-xs'
-          >
-            <span className='shrink-0 text-muted-foreground'>
-              {dimension.label}
-            </span>
-            <span className='truncate font-medium'>{value}</span>
-            <Button
-              variant='ghost'
-              size='icon-xs'
-              className='size-5 text-muted-foreground'
-              aria-label={t('listToolbar.removeFilter', {
-                name: dimension.label,
-              })}
-              onClick={() => dimension.onChange(null)}
-            >
-              <XIcon className='size-3' />
-            </Button>
-          </span>
-        );
-      })}
+      {keyword?.applied ? (
+        <FilterChip
+          label={t('listToolbar.keyword')}
+          value={keyword.applied}
+          onRemove={keyword.onClear}
+        />
+      ) : null}
+      {applied.map((dimension) => (
+        <FilterChip
+          key={dimension.key}
+          label={dimension.label}
+          value={
+            dimension.options.find((option) => option.value === dimension.value)
+              ?.label ??
+            dimension.valueLabel ??
+            ''
+          }
+          onRemove={() => dimension.onChange(null)}
+        />
+      ))}
     </div>
+  );
+}
+
+/** An applied filter after the Filters button, with a button that removes it. */
+function FilterChip({
+  label,
+  value,
+  onRemove,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onRemove: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span className='flex h-6 max-w-48 min-w-0 items-center gap-1 rounded-md bg-tint pr-0.5 pl-2 text-xs'>
+      <span className='shrink-0 text-muted-foreground'>{label}</span>
+      <span className='truncate font-medium' title={value}>
+        {value}
+      </span>
+      <Button
+        variant='ghost'
+        size='icon-xs'
+        className='size-5 text-muted-foreground'
+        aria-label={t('listToolbar.removeFilter', { name: label })}
+        onClick={onRemove}
+      >
+        <XIcon className='size-3' />
+      </Button>
+    </span>
   );
 }

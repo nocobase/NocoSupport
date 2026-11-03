@@ -65,7 +65,10 @@ it('lists customer portal accounts on their own tab, and staff on the first', as
       ? { data: { unrestricted: false, permissions: [] } }
       : path === 'users/options'
         ? options
-        : { data: [row], meta: { total: 1 } },
+        : // The contacts behind the customer accounts, for their companies: none here.
+          path === 'contacts'
+          ? { data: [], meta: { total: 0 } }
+          : { data: [row], meta: { total: 1 } },
   );
   await renderWithApp(<UsersPage />, {
     route: '/settings/users?view=customers',

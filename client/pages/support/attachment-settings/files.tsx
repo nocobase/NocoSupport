@@ -76,7 +76,7 @@ interface FilesBody {
 
 /**
  * Tab Files (attachments design §3.9): every stored file's metadata, server-paged and filtered by what it belongs to
- * (no text search: the Filters menu alone). Nothing opens from here (a file opens on its record's page); the record
+ * (the keyword in the Filters menu's search box). Nothing opens from here (a file opens on its record's page); the record
  * is named only when the viewer may see it. Unattached uploads can be deleted with `update`.
  */
 export default function AttachmentFilesTab(): ReactElement {
@@ -94,9 +94,11 @@ export default function AttachmentFilesTab(): ReactElement {
   const filtersButton = (): HTMLElement | null =>
     filtersRef.current?.querySelector<HTMLElement>('button') ?? null;
   const [params] = useSearchParams();
-  const { clear, updateParams } = useUrlSearch({ resetParams: ['page'] });
+  const { clear, updateParams, search, inputProps } = useUrlSearch({
+    resetParams: ['page'],
+  });
   const owner = OWNER_FILTERS.find((value) => value === params.get('owner'));
-  const hasFilters = owner !== undefined;
+  const hasFilters = owner !== undefined || search !== '';
   function clearFilters(): void {
     clear((next) => next.delete('owner'));
     filtersButton()?.focus();
@@ -119,6 +121,7 @@ export default function AttachmentFilesTab(): ReactElement {
     page: String(page),
     pageSize: String(pageSize),
   });
+  if (search) query.set('q', search);
   if (owner) query.set('owner', owner);
   const request = useListData<FilesBody>(`attachments?${query}`, {
     active,
@@ -397,7 +400,16 @@ export default function AttachmentFilesTab(): ReactElement {
         {loading && rows !== undefined ? (
           <Spinner className='text-muted-foreground' />
         ) : null}
-        <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+        <FilterMenu
+          dimensions={filterDimensions}
+          keyword={{
+            applied: search,
+            inputProps,
+            onClear: () => clear(),
+            placeholder: t('listToolbar.searchIn.files'),
+          }}
+          onClear={clearFilters}
+        />
       </div>
       {content}
       <DeleteDialog

@@ -115,9 +115,10 @@ function ApprovalList({
   const { canCreate } = useApprovalPermissions();
   const options = tableOptions(view);
 
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
   // On Assigned to me no `status` means Pending and `status=all` every status; elsewhere no `status` is every status.
@@ -157,6 +158,7 @@ function ApprovalList({
   }
 
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     view,
     ...(remoteStatus ? { status: remoteStatus } : {}),
     ...(itemId ? { itemId } : {}),
@@ -182,7 +184,7 @@ function ApprovalList({
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   // What the rows on screen were asked with: an item, or a status other than the view's default.
   const rowsFiltered =
-    Boolean(shownQuery.get('itemId')) ||
+    Boolean(shownQuery.get('q') || shownQuery.get('itemId')) ||
     (queue
       ? shownQuery.get('status') !== 'pending'
       : Boolean(shownQuery.get('status')));
@@ -335,7 +337,7 @@ function ApprovalList({
           name: format.itemName(item),
         }),
   }));
-  // The filters, a menu in the header (no text search). On Assigned to me no value is Pending, its default, and All
+  // The filters, a menu in the header (the keyword in its search box at the top). On Assigned to me no value is Pending, its default, and All
   // statuses is `status=all`; drafts never reach it. Elsewhere no value is every status.
   const filterDimensions: FilterDimension[] = [
     {
@@ -384,7 +386,16 @@ function ApprovalList({
               <Spinner className='text-muted-foreground' />
             ) : null}
             {/* The filters, then the primary action and Refresh on the right. */}
-            <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+            <FilterMenu
+              dimensions={filterDimensions}
+              keyword={{
+                applied: search,
+                inputProps,
+                onClear: () => clear(),
+                placeholder: t('listToolbar.searchIn.approvals'),
+              }}
+              onClear={clearFilters}
+            />
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
             {canCreate && !deciding && !error && !actionInEmptyState
               ? createButton

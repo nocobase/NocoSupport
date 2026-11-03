@@ -80,6 +80,38 @@ describe('companies list', () => {
     deleteAnswer = () => new Response(null, { status: 204 });
   });
 
+  it('searches by a keyword typed at the top of the Filters menu, shown as a chip until it is removed', async () => {
+    await render('/companies');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    const box = await screen.findByRole('textbox', {
+      name: enUS.listToolbar.searchIn.companies,
+    });
+    await userEvent.type(box, 'Acme{Enter}');
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'companies',
+          query: expect.objectContaining({ q: 'Acme' }),
+        }),
+      ),
+    );
+    const removeName = enUS.listToolbar.removeFilter.replace(
+      '{{name}}',
+      enUS.listToolbar.keyword,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: removeName }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: removeName }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
   it('asks for the page the URL names, needing attention first, and shows a row per company', async () => {
     await render('/companies?type=direct&status=active&page=2');
 
@@ -120,14 +152,17 @@ describe('companies list', () => {
         ),
       }),
     ).toBeInTheDocument();
-    // The toggle opens a menu of what the list filters by; no text search.
+    // The toggle opens a menu of what the list filters by, led by the list's keyword box, which takes the caret.
     await userEvent.click(toggle);
     expect(
       await screen.findByRole('menuitem', {
         name: enUS.companies.fields.type,
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const keyword = screen.getByRole('textbox', {
+      name: enUS.listToolbar.searchIn.companies,
+    });
+    await waitFor(() => expect(keyword).toHaveFocus());
     expect(screen.getByText('Software')).toBeInTheDocument();
   });
 

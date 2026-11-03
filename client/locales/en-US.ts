@@ -773,6 +773,16 @@ const enUS = {
     filters: 'Filters',
     filtersApplied: 'Filters ({{count}} applied)',
     removeFilter: 'Remove the {{name}} filter',
+    keyword: 'Keyword',
+    searchIn: {
+      companies: 'Search companies',
+      contacts: 'Search contacts',
+      tickets: 'Search tickets',
+      tasks: 'Search tasks',
+      approvals: 'Search approvals',
+      files: 'Search files',
+      users: 'Search users',
+    },
   },
 
   tickets: {
