@@ -1,7 +1,6 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronsUpIcon,
-  HistoryIcon,
   ShieldCheckIcon,
   TimerIcon,
   TimerOffIcon,
@@ -69,15 +68,16 @@ function TicketBlock({
     },
   ] as const;
   return (
-    <div className='flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5'>
-      <p className='flex min-w-0 items-baseline gap-1.5'>
+    // The count and its tags on one line, the tags close after the count.
+    <div className='flex min-h-11 items-center gap-2 py-1.5'>
+      <p className='flex shrink-0 items-baseline'>
         <span className='text-2xl leading-none font-semibold tabular-nums'>
           {stats.openTickets}
         </span>
         {/* The column's title names the number; read out with it for screen readers. */}
         <span className='sr-only'>{t('companies.card.openTickets')}</span>
       </p>
-      <ul className='flex flex-wrap gap-1.5'>
+      <ul className='flex min-w-0 gap-1.5'>
         {counts
           .filter((item) => item.count > 0)
           .map((item) => (
@@ -250,7 +250,6 @@ export function CompanyListCard({
               className='flex items-center gap-1'
               title={new Date(lastActivity).toLocaleString(locale)}
             >
-              <HistoryIcon aria-hidden className='size-3.5 shrink-0' />
               <span className='sr-only'>
                 {t('companies.card.lastActivity')}
               </span>
@@ -258,7 +257,6 @@ export function CompanyListCard({
             </span>
           ) : stats ? (
             <span className='flex items-center gap-1'>
-              <HistoryIcon aria-hidden className='size-3.5 shrink-0' />
               {t('companies.card.noTickets')}
             </span>
           ) : null}

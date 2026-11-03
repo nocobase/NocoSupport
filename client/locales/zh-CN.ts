@@ -201,12 +201,12 @@ const zhCN: AppResource = {
     card: {
       openTickets: '未完成工单',
       noOpenTickets: '没有未完成的工单',
-      breached_one: '{{count}} 个已超时',
-      breached_other: '{{count}} 个已超时',
-      atRisk_one: '{{count}} 个即将超时',
-      atRisk_other: '{{count}} 个即将超时',
-      urgent_one: '{{count}} 个紧急',
-      urgent_other: '{{count}} 个紧急',
+      breached_one: '超时 {{count}}',
+      breached_other: '超时 {{count}}',
+      atRisk_one: '将超时 {{count}}',
+      atRisk_other: '将超时 {{count}}',
+      urgent_one: '紧急 {{count}}',
+      urgent_other: '紧急 {{count}}',
       lastActivity: '最近工单动态',
       noTickets: '暂无工单',
       columns: {
