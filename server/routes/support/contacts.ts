@@ -111,13 +111,13 @@ function contactSummaryView(
     portalAccess: Boolean(row.portalAccess),
     portal: {
       enabled: Boolean(row.portalAccess) && Boolean(row.userId),
+      userId: row.userId ? str(row.userId) : null,
       lastSignInAt: row.userId ? (signIns.get(str(row.userId)) ?? null) : null,
     },
     updatedAt: iso(row.updatedAt),
   };
 }
 
-      userId: row.userId ? str(row.userId) : null,
 /** A contact with its company and owner, the company as far as the caller may see it. */
 async function contactView(
   database: DatabaseManager,
@@ -247,17 +247,17 @@ export function contactRoutes(
         companyId,
         employed,
         portalAccess,
+        userIds,
         sort,
         order,
       } = c.req.valid('query');
+      const accounts = userIds ? userIds.split(',') : [];
       const phone = q ? normalizePhone(q) : null;
       const where = allOf([
         q &&
-        userIds,
           ((f) =>
             f.or([
               f.string('name').includes(q, { mode: 'insensitive' }),
-      const accounts = userIds ? userIds.split(',') : [];
               f.string('email').includes(q, { mode: 'insensitive' }),
               f.string('phone').includes(q),
               ...(phone && phone !== q
@@ -265,14 +265,14 @@ export function contactRoutes(
                 : []),
             ])),
         companyId && ((f) => f.string('companyId').eq(companyId)),
+        accounts.length > 0 &&
+          ((f) => f.or(accounts.map((id) => f.string('userId').eq(id)))),
         employed &&
           ((f) =>
             employed === 'true'
               ? f.boolean('employed').isTrue()
               : f.boolean('employed').isFalse()),
         portalAccess &&
-        accounts.length > 0 &&
-          ((f) => f.or(accounts.map((id) => f.string('userId').eq(id)))),
           ((f) =>
             portalAccess === 'true'
               ? f.boolean('portalAccess').isTrue()
@@ -479,14 +479,14 @@ export function contactRoutes(
             },
             (userId) => withoutRoles(connection, userId),
           );
+          if (portal.userId)
+            await markCustomerAccount(connection, portal.userId);
           await connection.query
             .updateTable('contacts')
             .set({ portalAccess: portal.portalAccess, userId: portal.userId })
             .where('id', '=', id)
             .execute();
           return {
-          if (portal.userId)
-            await markCustomerAccount(connection, portal.userId);
             record: {
               ...created,
               portalAccess: portal.portalAccess,
@@ -639,14 +639,14 @@ export function contactRoutes(
               },
               (userId) => withoutRoles(connection, userId),
             );
+            if (portal.userId)
+              await markCustomerAccount(connection, portal.userId);
             password = portal.password;
             let record = saved;
             if (
               portal.portalAccess !== Boolean(saved.portalAccess) ||
               portal.userId !== (current.userId ?? null)
             ) {
-            if (portal.userId)
-              await markCustomerAccount(connection, portal.userId);
               await connection.query
                 .updateTable('contacts')
                 .set({
