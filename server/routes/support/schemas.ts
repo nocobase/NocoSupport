@@ -116,7 +116,18 @@ export const CreateCompanyInput = z.strictObject({
   shortName: Optional(ShortName),
   type: Optional(CompanyType),
   industry: Optional(Industry),
+  country: Optional(z.string().regex(/^[A-Z]{2}$/)),
+  // A subdivision of `country`, by its ISO 3166-2 code (checked by the route).
+  state: Optional(z.string().trim().max(100)),
+  city: Optional(z.string().trim().max(100)),
+  address: Optional(z.string().trim().max(255)),
   website: Optional(Url),
+  // Checked by the route as an update's are.
+  linkedin: Optional(LinkedIn),
+  employees: Optional(EmployeeRange),
+  annualRevenue: Optional(Revenue),
+  currency: Optional(Currency),
+  description: Optional(LongText),
   ownerId: Id,
 });
 
@@ -127,6 +138,7 @@ export const UpdateCompanyInput = z.strictObject({
   type: Optional(CompanyType),
   industry: Optional(Industry),
   country: Optional(z.string().regex(/^[A-Z]{2}$/)),
+  // A subdivision of `country`, by its ISO 3166-2 code (checked by the route).
   state: Optional(z.string().trim().max(100)),
   city: Optional(z.string().trim().max(100)),
   address: Optional(z.string().trim().max(255)),
@@ -544,6 +556,17 @@ export const Service = z
   .meta({ ref: 'SupportService' });
 
 // Assignees
+
+export const SubdivisionsQuery = z.object({
+  country: z.string().regex(/^[A-Z]{2}$/),
+});
+
+export const Subdivision = z
+  .object({
+    code: z.string().meta({ description: 'ISO 3166-2, such as `CN-32`.' }),
+    name: z.string().meta({ description: 'The English name.' }),
+  })
+  .meta({ ref: 'SupportSubdivision' });
 
 export const AssigneesQuery = z.object({
   q: Search,

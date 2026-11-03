@@ -456,12 +456,22 @@ describe('new company dialog', () => {
     );
     expect(createAnswer).toHaveBeenCalledWith(
       expect.objectContaining({
+        // The particulars left blank are sent empty; an amount's currency only with an amount.
         json: {
           name: 'Bright Labs',
           shortName: 'Bright',
           type: null,
           industry: null,
+          country: null,
+          state: null,
+          city: null,
+          address: null,
           website: null,
+          linkedin: null,
+          employees: null,
+          annualRevenue: null,
+          currency: null,
+          description: null,
           ownerId: agent.id,
         },
       }),

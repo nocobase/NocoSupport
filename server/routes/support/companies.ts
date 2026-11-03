@@ -34,6 +34,7 @@ import {
 } from '../../support/files.js';
 import { linkedinPath } from '../../support/linkedin.js';
 import { closeCompanyPortal } from '../../support/portal.js';
+import { isSubdivision } from '../../support/geography.js';
 import { isCountryCode } from '../../support/values.js';
 import {
   CompanyDetail,
@@ -398,7 +399,7 @@ export function companyRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The owner does not exist or is disabled (`OWNER_INVALID`).',
+          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`, `LINKEDIN_INVALID`, `CURRENCY_REQUIRED`).',
         ),
       },
     }),
@@ -406,6 +407,7 @@ export function companyRoutes(
     async (c) => {
       const input = c.req.valid('json');
       if (!(await isActiveUser(database, input.ownerId))) throw ownerInvalid();
+      checkCompanyFields(input);
       const now = new Date();
       const { record } = await database
         .repository('companies')
@@ -417,7 +419,20 @@ export function companyRoutes(
             shortName: input.shortName ?? null,
             type: input.type ?? null,
             industry: input.industry ?? null,
+            country: input.country ?? null,
+            state: input.state || null,
+            city: input.city || null,
+            address: input.address || null,
             website: input.website ?? null,
+            linkedin: input.linkedin || null,
+            employees: input.employees ?? null,
+            // No amount, no currency to keep.
+            annualRevenue: input.annualRevenue ?? null,
+            currency:
+              input.annualRevenue === null || input.annualRevenue === undefined
+                ? null
+                : (input.currency ?? null),
+            description: input.description ?? null,
             ownerId: input.ownerId,
             status: 'active',
             shareTickets: false,
@@ -456,7 +471,7 @@ export function companyRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`).',
+          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`). A `state` is sent with its `country`.',
         ),
         '404': apiErrorResponse(
           404,
@@ -475,30 +490,7 @@ export function companyRoutes(
       const input = c.req.valid('json');
       if (input.ownerId && !(await isActiveUser(database, input.ownerId)))
         throw ownerInvalid();
-      if (input.country && !isCountryCode(input.country))
-        throw fieldError('country', 'COUNTRY_INVALID', 'Unknown country code.');
-      // A company's LinkedIn is its company (or school, or showcase) page, not a person's profile.
-      if (
-        input.linkedin &&
-        !linkedinPath(input.linkedin).startsWith('company/')
-      )
-        throw fieldError(
-          'linkedin',
-          'LINKEDIN_INVALID',
-          'Not a LinkedIn company page address.',
-        );
-      // The amount and its currency change together: an amount needs a currency.
-      if ('annualRevenue' in input || 'currency' in input) {
-        const amount =
-          'annualRevenue' in input ? input.annualRevenue : undefined;
-        const currency = 'currency' in input ? input.currency : undefined;
-        if (amount !== null && amount !== undefined && !currency)
-          throw fieldError(
-            'currency',
-            'CURRENCY_REQUIRED',
-            'An annual revenue needs its currency.',
-          );
-      }
+      checkCompanyFields(input);
       const policy = policyOf(c, 'companies');
       const companies = database.repository('companies').withPolicy(policy);
       if (!(await companies.exists({ filter: { id: companyId } })))
@@ -681,4 +673,44 @@ export function companyRoutes(
   );
 
   return routes;
+}
+
+/** The checks a company's particulars take beyond their shapes, when it is created and when they change. */
+function checkCompanyFields(input: {
+  readonly country?: string | null;
+  readonly state?: string | null;
+  readonly linkedin?: string | null;
+  readonly annualRevenue?: string | number | null;
+  readonly currency?: string | null;
+}): void {
+  if (input.country && !isCountryCode(input.country))
+    throw fieldError('country', 'COUNTRY_INVALID', 'Unknown country code.');
+  // A province or state is one of the country's, chosen with it: it is sent with its country.
+  if (
+    input.state &&
+    !(input.country && isSubdivision(input.country, input.state))
+  )
+    throw fieldError(
+      'state',
+      'STATE_INVALID',
+      "Not one of the country's subdivisions.",
+    );
+  // A company's LinkedIn is its company (or school, or showcase) page, not a person's profile.
+  if (input.linkedin && !linkedinPath(input.linkedin).startsWith('company/'))
+    throw fieldError(
+      'linkedin',
+      'LINKEDIN_INVALID',
+      'Not a LinkedIn company page address.',
+    );
+  // The amount and its currency go together: an amount needs a currency.
+  if (
+    input.annualRevenue !== null &&
+    input.annualRevenue !== undefined &&
+    !input.currency
+  )
+    throw fieldError(
+      'currency',
+      'CURRENCY_REQUIRED',
+      'An annual revenue needs its currency.',
+    );
 }

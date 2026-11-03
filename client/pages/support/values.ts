@@ -40,6 +40,19 @@ export const EMPLOYEE_RANGES = [
   '1001-5000',
   '5000+',
 ] as const;
+/** The currencies the server accepts (`CURRENCIES` in server/routes/support/schemas.ts); a fixed list for now. */
+export const CURRENCIES = [
+  'CNY',
+  'USD',
+  'EUR',
+  'HKD',
+  'JPY',
+  'GBP',
+  'SGD',
+  'AUD',
+  'CAD',
+  'KRW',
+] as const;
 export const GENDERS = ['unknown', 'male', 'female'] as const;
 export const SERVICE_TERM_STATUSES = [
   'notStarted',

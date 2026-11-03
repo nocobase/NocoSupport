@@ -9,21 +9,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Textarea } from '#components/ui/textarea';
 
 import { RowError } from '../../inline-fields.js';
 import type { Company } from '../../types.js';
+import { RegionPicker } from '../../region-picker.js';
 import { useRegions } from '../../use-regions.js';
-
-const NONE = '__none__';
+import { useSubdivisions } from '../../use-subdivisions.js';
 
 export interface LocationValues {
   readonly country: string | null;
@@ -67,11 +59,14 @@ export function LocationField({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(current);
   const [saving, setSaving] = useState(false);
-  const firstRef = useRef<HTMLButtonElement>(null);
+  const firstRef = useRef<HTMLInputElement>(null);
+  const shownStates = useSubdivisions(company.country);
+  // The provinces of the country being chosen, for the pop-up.
+  const draftStates = useSubdivisions(draft.country);
 
   const parts = [
     company.city,
-    company.state,
+    company.state ? shownStates.nameOf(company.state) : null,
     company.country ? regions.nameOf(company.country) : null,
   ].filter((part): part is string => Boolean(part));
   const region = (zh ? [...parts].reverse() : parts).join(zh ? ' ' : ', ');
@@ -112,12 +107,26 @@ export function LocationField({
     setSaving(true);
     const saved = await onSave({
       country: draft.country,
-      state: trim(draft.state),
+      state: stateCode(draft.state),
       city: trim(draft.city),
       address: trim(draft.address),
     });
     setSaving(false);
     if (saved) setOpen(false);
+  }
+  // The province as a code of the chosen country. One written as text before provinces were chosen from a list is
+  // matched by its name, else left out.
+  function stateCode(value: string | null): string | null {
+    const typed = trim(value);
+    if (!typed || !draft.country) return null;
+    // Before the list arrives, the province stays as it was.
+    if (draftStates.options.length === 0)
+      return draft.country === current.country ? typed : null;
+    return (
+      draftStates.options.find(
+        (option) => option.value === typed || option.label === typed,
+      )?.value ?? null
+    );
   }
   const onEnter = (event: { key: string; preventDefault: () => void }) => {
     if (event.key !== 'Enter') return;
@@ -125,10 +134,6 @@ export function LocationField({
     void finish();
   };
 
-  const countries = [
-    { value: NONE, label: t('support.none') },
-    ...regions.options,
-  ];
   return (
     <Popover
       open={open}
@@ -167,45 +172,33 @@ export function LocationField({
           <Label htmlFor={`${id}-country`}>
             {t('companies.fields.country')}
           </Label>
-          <Select
-            items={countries}
-            value={draft.country ?? NONE}
-            onValueChange={(value: string | null) =>
+          <RegionPicker
+            id={`${id}-country`}
+            inputRef={firstRef}
+            options={regions.options}
+            value={draft.country}
+            onChange={(value) =>
               setDraft((before) => ({
                 ...before,
-                country: !value || value === NONE ? null : value,
+                country: value,
+                // Another country's provinces are not this one's.
+                state: value === before.country ? before.state : null,
               }))
             }
-          >
-            <SelectTrigger
-              ref={firstRef}
-              id={`${id}-country`}
-              className='w-full'
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {countries.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          />
         </div>
         <div className='grid grid-cols-2 gap-2'>
           <div className='grid gap-1.5'>
             <Label htmlFor={`${id}-state`}>{t('companies.fields.state')}</Label>
-            <Input
+            {/* Chosen from the country's provinces, once the country is chosen. */}
+            <RegionPicker
               id={`${id}-state`}
-              value={draft.state ?? ''}
-              maxLength={100}
-              onChange={(event) =>
-                setDraft((before) => ({ ...before, state: event.target.value }))
+              options={draftStates.options}
+              value={stateCode(draft.state)}
+              disabled={draftStates.options.length === 0}
+              onChange={(value) =>
+                setDraft((before) => ({ ...before, state: value }))
               }
-              onKeyDown={onEnter}
             />
           </div>
           <div className='grid gap-1.5'>

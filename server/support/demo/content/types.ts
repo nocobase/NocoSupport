@@ -42,6 +42,7 @@ export interface DemoCompany {
   readonly shortName: string;
   readonly type: 'direct' | 'partner' | 'distributor' | 'other';
   readonly industry: string;
+  /** The province, by its ISO 3166-2 code (`CN-32`); the company is in China. */
   readonly state: string;
   readonly city: string;
   readonly address: string;

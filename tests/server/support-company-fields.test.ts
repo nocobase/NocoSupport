@@ -123,3 +123,75 @@ test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
   expect((await patch({ annualRevenue: null })).status).toBe(200);
   expect(company).toMatchObject({ annualRevenue: null, currency: null });
 });
+
+test('a company created with all its particulars', async ({ testApp }) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(admin, 'POST', '/companies', {
+    name: 'Acme Robotics',
+    shortName: 'Acme',
+    type: 'direct',
+    industry: 'software',
+    country: 'CN',
+    state: 'CN-32',
+    city: 'Suzhou',
+    address: '328 Xinghu Street',
+    website: 'https://acme.test',
+    linkedin: 'https://www.linkedin.com/company/acme-robotics',
+    employees: '51-200',
+    annualRevenue: '35000000',
+    currency: 'CNY',
+    description: 'Robots for warehouses.',
+    ownerId: admin.user.id,
+  });
+  expect(created.status).toBe(201);
+  expect(
+    (await send(admin, 'GET', `/companies/${created.body!.data.id}`)).body!
+      .data,
+  ).toMatchObject({
+    country: 'CN',
+    state: 'CN-32',
+    city: 'Suzhou',
+    address: '328 Xinghu Street',
+    linkedin: 'https://www.linkedin.com/company/acme-robotics',
+    employees: '51-200',
+    annualRevenue: '35000000.00',
+    currency: 'CNY',
+    description: 'Robots for warehouses.',
+    status: 'active',
+  });
+
+  // The same checks as a change: a person's profile, an amount without its currency, an unknown country.
+  for (const [values, reason] of [
+    [{ linkedin: 'https://www.linkedin.com/in/jane-doe' }, 'LINKEDIN_INVALID'],
+    [{ annualRevenue: '1000' }, 'CURRENCY_REQUIRED'],
+    [{ country: 'XX' }, 'COUNTRY_INVALID'],
+    // A province is one of its country's, by code, and comes with the country.
+    [{ country: 'CN', state: 'Jiangsu' }, 'STATE_INVALID'],
+    [{ country: 'US', state: 'CN-32' }, 'STATE_INVALID'],
+    [{ state: 'CN-32' }, 'STATE_INVALID'],
+  ] as const) {
+    const refused = await send(admin, 'POST', '/companies', {
+      name: 'Refused',
+      ownerId: admin.user.id,
+      ...values,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body!.error.reason).toBe(reason);
+  }
+});
+
+test("a country's provinces, to choose a company's from", async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const china = await send(admin, 'GET', '/supportSubdivisions?country=CN');
+  expect(china.status).toBe(200);
+  expect(china.body!.data).toHaveLength(34);
+  expect(china.body!.data).toContainEqual({ code: 'CN-32', name: 'Jiangsu' });
+  expect(
+    (await send(admin, 'GET', '/supportSubdivisions?country=XX')).body!.data,
+  ).toEqual([]);
+  expect(
+    (await send(admin, 'GET', '/supportSubdivisions?country=china')).status,
+  ).toBe(400);
+});

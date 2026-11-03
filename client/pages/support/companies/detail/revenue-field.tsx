@@ -19,20 +19,7 @@ import {
 
 import { RowError } from '../../inline-fields.js';
 import type { Company } from '../../types.js';
-
-/** The currencies the server accepts (`CURRENCIES` in server/routes/support/schemas.ts); a fixed list for now. */
-const CURRENCIES = [
-  'CNY',
-  'USD',
-  'EUR',
-  'HKD',
-  'JPY',
-  'GBP',
-  'SGD',
-  'AUD',
-  'CAD',
-  'KRW',
-] as const;
+import { CURRENCIES } from '../../values.js';
 
 export interface RevenueValues {
   readonly annualRevenue: string | null;
@@ -175,29 +162,8 @@ export function RevenueField({
         className='w-80 gap-3 p-3'
         initialFocus={amountRef}
       >
-        <div className='grid grid-cols-[minmax(0,1fr)_8rem] gap-2'>
-          <div className='grid gap-1.5'>
-            <Label htmlFor={`${id}-amount`}>
-              {t('companies.fields.amount')}
-            </Label>
-            <Input
-              ref={amountRef}
-              id={`${id}-amount`}
-              inputMode='numeric'
-              value={draft.amount}
-              onChange={(event) =>
-                setDraft((before) => ({
-                  ...before,
-                  amount: event.target.value,
-                }))
-              }
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                void finish();
-              }}
-            />
-          </div>
+        {/* The currency first, as an amount is read (CNY 35,000,000); the amount keeps the focus. */}
+        <div className='grid grid-cols-[8rem_minmax(0,1fr)] gap-2'>
           <div className='grid gap-1.5'>
             <Label htmlFor={`${id}-currency`}>
               {t('companies.fields.currency')}
@@ -224,6 +190,28 @@ export function RevenueField({
                 </SelectGroup>
               </SelectContent>
             </Select>
+          </div>
+          <div className='grid gap-1.5'>
+            <Label htmlFor={`${id}-amount`}>
+              {t('companies.fields.amount')}
+            </Label>
+            <Input
+              ref={amountRef}
+              id={`${id}-amount`}
+              inputMode='numeric'
+              value={draft.amount}
+              onChange={(event) =>
+                setDraft((before) => ({
+                  ...before,
+                  amount: event.target.value,
+                }))
+              }
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                void finish();
+              }}
+            />
           </div>
         </div>
         <RowError message={error} />

@@ -87,6 +87,8 @@ export function CompanyCard({
         return t('support.ownerInvalid');
       if (reason === 'COUNTRY_INVALID' || field === 'country')
         return t('companies.form.countryInvalid');
+      if (reason === 'STATE_INVALID' || field === 'state')
+        return t('companies.form.stateInvalid');
       if (field === 'website') return t('companies.form.websiteInvalid');
       if (reason === 'LINKEDIN_INVALID' || field === 'linkedin')
         return t('companies.form.linkedinInvalid');
@@ -166,12 +168,12 @@ export function CompanyCard({
           <PropertyText
             id={`${ID}-short-name`}
             aria-label={t('companies.fields.shortName')}
-            value={company.shortName}
-            disabled={!editable}
             maxLength={nameMaxLength(SHORT_NAME_MAX)}
             counter={(text) => (
               <NameCounter max={SHORT_NAME_MAX} value={text} />
             )}
+            value={company.shortName}
+            disabled={!editable}
             error={errors.shortName}
             onChange={(value) => save('shortName', value)}
           />

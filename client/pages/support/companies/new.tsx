@@ -1,9 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import {
+  type ReactElement,
+  type Ref,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 import { z } from 'zod';
 
@@ -27,10 +34,12 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
+import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { RegionPicker } from '../region-picker.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import type {
@@ -52,7 +61,14 @@ import {
   RECORD_NAME_MAX,
   SHORT_NAME_MAX,
 } from '../name-width.js';
-import { COMPANY_TYPES, INDUSTRIES } from '../values.js';
+import { useRegions } from '../use-regions.js';
+import { useSubdivisions } from '../use-subdivisions.js';
+import {
+  COMPANY_TYPES,
+  CURRENCIES,
+  EMPLOYEE_RANGES,
+  INDUSTRIES,
+} from '../values.js';
 
 const FORM_ID = 'company-new-form';
 
@@ -61,14 +77,23 @@ interface NewInput {
   readonly shortName: string | null;
   readonly type: string | null;
   readonly industry: string | null;
+  readonly country: string | null;
+  readonly state: string | null;
+  readonly city: string | null;
+  readonly address: string | null;
   readonly website: string | null;
+  readonly linkedin: string | null;
+  readonly employees: string | null;
+  readonly annualRevenue: string | null;
+  readonly currency: string | null;
+  readonly description: string | null;
   readonly ownerId: string;
 }
 const NONE = 'none';
 const SELECT_CONTENT =
   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
-/** Route `/companies/new` (design I-1): the five most used fields; the rest are edited on the company's page. */
+/** Route `/companies/new` (design I-1): every particular the company's page shows, but its logo, added there once it exists. */
 export default function NewCompanyPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
@@ -125,6 +150,8 @@ function NewCompanyForm({
   const navigate = useNavigate();
   const location = useLocation();
   const { session } = useAuthentication();
+  const { locale } = useLocale();
+  const regions = useRegions();
   const { reload } = useOutletContext<ListOutletContext>();
   const outcome = usePendingOutcome<NewInput>(
     `${session?.user.id}:support:${FORM_ID}`,
@@ -155,6 +182,33 @@ function NewCompanyForm({
           ),
         type: z.string(),
         industry: z.string(),
+        employees: z.string(),
+        country: z.string(),
+        state: z.string(),
+        city: z
+          .string()
+          .trim()
+          .max(100, t('support.tooLong', { max: 100 })),
+        address: z
+          .string()
+          .trim()
+          .max(255, t('support.tooLong', { max: 255 })),
+        linkedin: z
+          .string()
+          .trim()
+          .max(2048, t('support.tooLong', { max: 2048 })),
+        // A whole amount, commas allowed while typing.
+        annualRevenue: z
+          .string()
+          .trim()
+          .refine(
+            (value) => /^\d{0,16}$/u.test(value.replace(/,/gu, '')),
+            t('companies.form.revenueInvalid'),
+          ),
+        currency: z.string(),
+        description: z
+          .string()
+          .max(30000, t('support.tooLong', { max: 30000 })),
         website: z
           .string()
           .trim()
@@ -183,7 +237,17 @@ function NewCompanyForm({
       shortName: '',
       type: NONE,
       industry: NONE,
+      employees: NONE,
+      country: NONE,
+      state: NONE,
+      city: '',
+      address: '',
       website: '',
+      linkedin: '',
+      annualRevenue: '',
+      // An amount starts in the reader's own currency.
+      currency: locale.startsWith('zh') ? 'CNY' : 'USD',
+      description: '',
       owner: me,
     },
   });
@@ -212,13 +276,47 @@ function NewCompanyForm({
     })),
   ];
 
+  const employeeItems = [
+    { value: NONE, label: t('support.none') },
+    ...EMPLOYEE_RANGES.map((value) => ({
+      value,
+      label: t(`companies.employees.${value}`),
+    })),
+  ];
+  // The provinces of the country chosen, once one is.
+  const country = useWatch({ control: form.control, name: 'country' });
+  const states = useSubdivisions(country === NONE ? null : country);
+  const currencyItems = useMemo(() => {
+    let names: Intl.DisplayNames | undefined;
+    try {
+      names = new Intl.DisplayNames([locale], { type: 'currency' });
+    } catch {
+      names = undefined;
+    }
+    return CURRENCIES.map((code) => ({
+      value: code,
+      label: `${names?.of(code) ?? code} (${code})`,
+    }));
+  }, [locale]);
+
   const validatedSubmit = form.handleSubmit(async (values) => {
+    const amount = values.annualRevenue.replace(/,/gu, '');
+    const chosen = (value: string) => (value === NONE ? null : value);
     await send({
       name: values.name,
       shortName: values.shortName || null,
-      type: values.type === NONE ? null : values.type,
-      industry: values.industry === NONE ? null : values.industry,
+      type: chosen(values.type),
+      industry: chosen(values.industry),
+      country: chosen(values.country),
+      state: values.country === NONE ? null : chosen(values.state),
+      city: values.city || null,
+      address: values.address || null,
       website: values.website || null,
+      linkedin: values.linkedin || null,
+      employees: chosen(values.employees),
+      annualRevenue: amount || null,
+      currency: amount ? values.currency : null,
+      description: values.description.trim() || null,
       ownerId: values.owner?.id ?? '',
     });
   });
@@ -244,8 +342,32 @@ function NewCompanyForm({
         form.setError('website', {
           message: t('companies.form.websiteInvalid'),
         });
+      } else if (fields.includes('linkedin')) {
+        form.setError('linkedin', {
+          message: t('companies.form.linkedinInvalid'),
+        });
+      } else if (fields.includes('country')) {
+        form.setError('country', {
+          message: t('companies.form.countryInvalid'),
+        });
+      } else if (fields.includes('state')) {
+        form.setError('state', {
+          message: t('companies.form.stateInvalid'),
+        });
+      } else if (fields.includes('annualRevenue')) {
+        form.setError('annualRevenue', {
+          message: t('companies.form.revenueInvalid'),
+        });
+      } else if (fields.includes('currency')) {
+        form.setError('annualRevenue', {
+          message: t('companies.form.currencyRequired'),
+        });
       } else if (fields.includes('name')) {
-        form.setError('name', { message: t('companies.form.nameRequired') });
+        form.setError('name', {
+          message: form.getValues('name').trim()
+            ? t('support.nameTooLong', nameLimit(RECORD_NAME_MAX))
+            : t('companies.form.nameRequired'),
+        });
       } else if (fields.includes('shortName')) {
         form.setError('shortName', {
           message: t('support.nameTooLong', nameLimit(SHORT_NAME_MAX)),
@@ -417,31 +539,14 @@ function NewCompanyForm({
               <FieldLabel htmlFor={`${FORM_ID}-type`}>
                 {t('companies.fields.type')}
               </FieldLabel>
-              <Select
+              <ChoiceSelect
+                id={`${FORM_ID}-type`}
                 items={typeItems}
                 value={field.value}
-                onValueChange={(value: string | null) => {
-                  if (value) field.onChange(value);
-                }}
-              >
-                <SelectTrigger
-                  ref={field.ref}
-                  id={`${FORM_ID}-type`}
-                  className='w-full'
-                  onBlur={field.onBlur}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={SELECT_CONTENT}>
-                  <SelectGroup>
-                    {typeItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                triggerRef={field.ref}
+              />
             </Field>
           )}
         />
@@ -453,52 +558,14 @@ function NewCompanyForm({
               <FieldLabel htmlFor={`${FORM_ID}-industry`}>
                 {t('companies.fields.industry')}
               </FieldLabel>
-              <Select
+              <ChoiceSelect
+                id={`${FORM_ID}-industry`}
                 items={industryItems}
                 value={field.value}
-                onValueChange={(value: string | null) => {
-                  if (value) field.onChange(value);
-                }}
-              >
-                <SelectTrigger
-                  ref={field.ref}
-                  id={`${FORM_ID}-industry`}
-                  className='w-full'
-                  onBlur={field.onBlur}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={SELECT_CONTENT}>
-                  <SelectGroup>
-                    {industryItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name='website'
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${FORM_ID}-website`}>
-                {t('companies.fields.website')}
-              </FieldLabel>
-              <Input
-                {...field}
-                id={`${FORM_ID}-website`}
-                type='url'
-                inputMode='url'
-                autoComplete='off'
-                placeholder='https://'
-                aria-invalid={fieldState.invalid}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                triggerRef={field.ref}
               />
-              <FieldError errors={[fieldState.error]} />
             </Field>
           )}
         />
@@ -525,7 +592,265 @@ function NewCompanyForm({
             </Field>
           )}
         />
+        <Controller
+          control={form.control}
+          name='employees'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${FORM_ID}-employees`}>
+                {t('companies.fields.employees')}
+              </FieldLabel>
+              <ChoiceSelect
+                id={`${FORM_ID}-employees`}
+                items={employeeItems}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                triggerRef={field.ref}
+              />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='website'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-website`}>
+                {t('companies.fields.website')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${FORM_ID}-website`}
+                type='url'
+                inputMode='url'
+                autoComplete='off'
+                placeholder='https://'
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='linkedin'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-linkedin`}>
+                {t('companies.fields.linkedin')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${FORM_ID}-linkedin`}
+                autoComplete='off'
+                inputMode='url'
+                placeholder='https://www.linkedin.com/company/'
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='annualRevenue'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-annual-revenue`}>
+                {t('companies.fields.annualRevenue')}
+              </FieldLabel>
+              {/* The currency, then the amount, as the company's page edits them. */}
+              <div className='flex gap-2'>
+                <Controller
+                  control={form.control}
+                  name='currency'
+                  render={({ field: currency }) => (
+                    <ChoiceSelect
+                      id={`${FORM_ID}-currency`}
+                      label={t('companies.fields.currency')}
+                      items={currencyItems}
+                      value={currency.value}
+                      onChange={currency.onChange}
+                      onBlur={currency.onBlur}
+                      triggerRef={currency.ref}
+                      className='w-28 shrink-0'
+                      valueShown={(value) => value}
+                    />
+                  )}
+                />
+                <Input
+                  {...field}
+                  id={`${FORM_ID}-annual-revenue`}
+                  inputMode='numeric'
+                  autoComplete='off'
+                  className='min-w-0 flex-1'
+                  aria-invalid={fieldState.invalid}
+                />
+              </div>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='country'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${FORM_ID}-country`}>
+                {t('companies.fields.country')}
+              </FieldLabel>
+              <RegionPicker
+                id={`${FORM_ID}-country`}
+                options={regions.options}
+                value={field.value === NONE ? null : field.value}
+                onChange={(value) => {
+                  const next = value ?? NONE;
+                  // Another country's provinces are not this one's.
+                  if (next !== field.value) form.setValue('state', NONE);
+                  field.onChange(next);
+                }}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+              />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='state'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-state`}>
+                {t('companies.fields.state')}
+              </FieldLabel>
+              {/* Chosen from the country's provinces, once the country is chosen. */}
+              <RegionPicker
+                id={`${FORM_ID}-state`}
+                options={states.options}
+                value={field.value === NONE ? null : field.value}
+                onChange={(value) => field.onChange(value ?? NONE)}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                disabled={states.options.length === 0}
+                invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='city'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-city`}>
+                {t('companies.fields.city')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${FORM_ID}-city`}
+                autoComplete='off'
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='address'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid} data-wide>
+              <FieldLabel htmlFor={`${FORM_ID}-address`}>
+                {t('companies.fields.address')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${FORM_ID}-address`}
+                autoComplete='off'
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='description'
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${FORM_ID}-description`}>
+                {t('companies.fields.description')}
+              </FieldLabel>
+              <Textarea
+                {...field}
+                id={`${FORM_ID}-description`}
+                rows={3}
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
       </FieldGroup>
     </FeedbackForm>
+  );
+}
+
+/** A choice of a fixed list, as a form field. `valueShown` shortens the chosen value, such as a currency's code. */
+function ChoiceSelect({
+  id,
+  label,
+  items,
+  value,
+  onChange,
+  onBlur,
+  triggerRef,
+  className,
+  valueShown,
+}: {
+  readonly id: string;
+  /** For a select without its own label, such as the currency beside the amount. */
+  readonly label?: string;
+  readonly items: readonly { readonly value: string; readonly label: string }[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly onBlur: () => void;
+  readonly triggerRef: Ref<HTMLButtonElement>;
+  readonly className?: string;
+  readonly valueShown?: (value: string) => string;
+}): ReactElement {
+  return (
+    <Select
+      items={items}
+      value={value}
+      onValueChange={(next: string | null) => {
+        if (next) onChange(next);
+      }}
+    >
+      <SelectTrigger
+        ref={triggerRef}
+        id={id}
+        aria-label={label}
+        className={className ?? 'w-full'}
+        onBlur={onBlur}
+      >
+        {valueShown ? (
+          <SelectValue>{(chosen: string) => valueShown(chosen)}</SelectValue>
+        ) : (
+          <SelectValue />
+        )}
+      </SelectTrigger>
+      <SelectContent className={SELECT_CONTENT}>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   );
 }

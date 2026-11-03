@@ -7,7 +7,13 @@ import {
 import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 
-import { Assignee, AssigneesQuery } from './schemas.js';
+import { subdivisionsOf } from '../../support/geography.js';
+import {
+  Assignee,
+  AssigneesQuery,
+  Subdivision,
+  SubdivisionsQuery,
+} from './schemas.js';
 import { notCustomer, requireAction, type SupportEnv } from './shared.js';
 
 /**
@@ -74,6 +80,25 @@ export function assigneeRoutes(
         })),
       });
     },
+  );
+  routes.get(
+    '/supportSubdivisions',
+    authenticate,
+    authorization,
+    requireAction([{ resource: 'support.companies', action: 'view' }], []),
+    describeRoute({
+      tags: ['Companies'],
+      summary: "List a country's provinces or states",
+      operationId: 'listSupportSubdivisions',
+      description:
+        "A company's province or state is chosen from its country's ISO 3166-2 subdivisions, by code, and shown by name. Requires `support.companies` `view`. An unknown country has none.",
+      responses: {
+        '200': dataResponse(Subdivision.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', SubdivisionsQuery),
+    (c) => c.json({ data: subdivisionsOf(c.req.valid('query').country) }),
   );
   return routes;
 }
