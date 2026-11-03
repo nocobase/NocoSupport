@@ -845,6 +845,27 @@ test('tags take a colour of their own and are reordered all at once', async ({
     (await send(lead, 'POST', '/tags', { name: '坏颜色', color: 'navy' }))
       .status,
   ).toBe(400);
+  // A name is at most ten characters' width: a Chinese character counts one, a letter a half.
+  expect(
+    (await send(lead, 'POST', '/tags', { name: 'abcdefghijklmnopqrstu' }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await send(lead, 'POST', '/tags', { name: 'abcdefghijklmnopqrst' }))
+      .status,
+  ).toBe(201);
+  expect(
+    (await send(lead, 'POST', '/tags', { name: '一二三四五六七八九十a' }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await send(lead, 'POST', '/tags', { name: '一二三四五六七八九十一' }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await send(lead, 'POST', '/tags', { name: '一二三四五六七八九十' }))
+      .status,
+  ).toBe(201);
   const other = await send(lead, 'POST', '/tags', {
     name: '第二个',
     color: 'green',

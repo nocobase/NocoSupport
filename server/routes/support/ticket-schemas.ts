@@ -6,10 +6,11 @@ import {
   PRIORITIES,
   SERVICE_TERM_STATUSES,
   TAG_COLORS,
+  TAG_NAME_MAX,
   TICKET_SOURCES,
   TICKET_STATES,
 } from '../../support/values.js';
-import { Page, PageSize, Search, Version } from './shared.js';
+import { NameWithin, Page, PageSize, Search, Version } from './shared.js';
 
 // Request and response schemas of the tickets feature's endpoints.
 
@@ -78,8 +79,10 @@ export const Tag = z
   })
   .meta({ ref: 'SupportTag' });
 
+const TagName = NameWithin(TAG_NAME_MAX);
+
 export const CreateTagInput = z.strictObject({
-  name: Name(64),
+  name: TagName,
   color: TagColor.default('gray'),
   description: z.string().trim().max(255).nullable().optional(),
   sort: z.number().int().min(-100000).max(100000).default(0),
@@ -88,7 +91,7 @@ export const CreateTagInput = z.strictObject({
 
 export const UpdateTagInput = z.strictObject({
   version: Version,
-  name: Name(64).optional(),
+  name: TagName.optional(),
   color: TagColor.optional(),
   description: z.string().trim().max(255).nullable().optional(),
   sort: z.number().int().min(-100000).max(100000).optional(),

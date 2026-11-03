@@ -20,6 +20,8 @@ import {
   useState,
 } from 'react';
 
+import { Link, Outlet, useLocation } from 'react-router';
+
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { PageContainer } from '#components/page-container';
@@ -54,7 +56,7 @@ import { useUrlSearch } from '#hooks/use-url-search';
 
 import { InlineSwitch } from '../inline-fields.js';
 import { InlineTextCell, TagColorPicker } from './inline-cells.js';
-import { NewTagRow } from './new-tag-row.js';
+import type { TagsOutletContext } from './outlet-context.js';
 import { useTagReorder } from './use-tag-reorder.js';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import {
@@ -64,6 +66,7 @@ import {
   violatedFields,
 } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { nameLimit, nameWidth, TAG_NAME_MAX } from '../name-width.js';
 import { TableSkeleton } from '../skeletons.js';
 import { TruncatedText } from '../truncated.js';
 import type { Tag } from '../tickets/types.js';
@@ -86,6 +89,7 @@ const CAP = 1000;
 export default function TagsPage(): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const location = useLocation();
   const api = useApiClient();
   const toaster = useToaster();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -219,7 +223,6 @@ export default function TagsPage(): ReactElement {
     },
     [api, reload, t, toaster],
   );
-  const [adding, setAdding] = useState(false);
 
   const countFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const dateFormat = useMemo(
@@ -264,9 +267,13 @@ export default function TagsPage(): ReactElement {
               label={t('tags.fields.name')}
               editable={canUpdate}
               onSave={(name) =>
-                name
-                  ? saveField(row.original, { name })
-                  : Promise.resolve(t('tags.form.nameRequired'))
+                !name
+                  ? Promise.resolve(t('tags.form.nameRequired'))
+                  : nameWidth(name) > TAG_NAME_MAX
+                    ? Promise.resolve(
+                        t('support.nameTooLong', nameLimit(TAG_NAME_MAX)),
+                      )
+                    : saveField(row.original, { name })
               }
             />
           </span>
@@ -443,9 +450,12 @@ export default function TagsPage(): ReactElement {
     toggle,
   ]);
 
-  // A new tag is typed in a row above the list, not in a dialog.
+  // A new tag is created in a dialog over the list; everything is edited in place afterwards.
   const createButton = (
-    <Button disabled={adding} onClick={() => setAdding(true)}>
+    <Button
+      nativeButton={false}
+      render={<Link to={{ pathname: 'new', search: location.search }} />}
+    >
       <PlusIcon data-icon='inline-start' />
       {t('tags.new')}
     </Button>
@@ -453,6 +463,10 @@ export default function TagsPage(): ReactElement {
   const nextSort = (all ?? []).reduce(
     (largest, tag) => Math.max(largest, tag.sort + 10),
     10,
+  );
+  const outletContext = useMemo<TagsOutletContext>(
+    () => ({ reload, nextSort }),
+    [reload, nextSort],
   );
 
   const filtered = needle !== '';
@@ -559,16 +573,6 @@ export default function TagsPage(): ReactElement {
           {t('tags.capNotice', { count: CAP })}
         </p>
       ) : null}
-      {adding ? (
-        <NewTagRow
-          nextSort={nextSort}
-          onCreated={() => {
-            setAdding(false);
-            reload();
-          }}
-          onCancel={() => setAdding(false)}
-        />
-      ) : null}
       {content}
 
       <DeleteDialog
@@ -588,6 +592,9 @@ export default function TagsPage(): ReactElement {
         onUncertain={reload}
         deletedFocusRef={searchRef}
       />
+
+      {/* The new-tag dialog opens over the list, its search kept in the URL. */}
+      <Outlet context={outletContext} />
     </PageContainer>
   );
 }

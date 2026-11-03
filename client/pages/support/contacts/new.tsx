@@ -49,6 +49,7 @@ import type {
   Named,
 } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
+import { nameLimit, nameWidth, RECORD_NAME_MAX } from '../name-width.js';
 import { GENDERS } from '../values.js';
 import {
   type OriginalAttempt,
@@ -167,7 +168,10 @@ function NewContactForm({
             .string()
             .trim()
             .min(1, t('contacts.form.nameRequired'))
-            .max(50, t('support.tooLong', { max: 50 })),
+            .refine(
+              (value) => nameWidth(value) <= RECORD_NAME_MAX,
+              t('support.nameTooLong', nameLimit(RECORD_NAME_MAX)),
+            ),
           company: named
             .nullable()
             .refine(

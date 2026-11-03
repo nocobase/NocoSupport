@@ -143,8 +143,11 @@ describe('app client routes', () => {
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
-      // Tags are created and edited in place, so the dictionary has no child routes.
-      { name: 'ticketTags', authorizedAs: 'settings:support.tags' },
+      // A new tag is created in a dialog; tags are edited in place.
+      ...['ticketTags', 'ticketTagsNew'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.tags',
+      })),
       ...systemSettingsAuthorizations,
       ...['ticketStatuses', 'ticketStatusesNew', 'ticketStatusesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.ticketStatuses' }),

@@ -1,11 +1,12 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import TagsPage from '../../client/pages/support/tags/index.js';
+import NewTagPage from '../../client/pages/support/tags/new.js';
 import SubstatusDialogPage from '../../client/pages/support/ticket-statuses/dialog.js';
 import TicketStatusesPage from '../../client/pages/support/ticket-statuses/index.js';
 import WorkflowDefinitionsPage from '../../client/pages/support/workflows/definitions.js';
@@ -111,7 +112,9 @@ const api = vi.fn((call: ApiCall) => {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/tags' element={<TagsPage />} />
+      <Route path='/settings/tags' element={<TagsPage />}>
+        <Route path='new' element={<NewTagPage />} />
+      </Route>
       <Route path='/settings/ticket-statuses' element={<TicketStatusesPage />}>
         <Route path=':status/new' element={<SubstatusDialogPage />} />
         <Route path=':substatusId/edit' element={<SubstatusDialogPage />} />
@@ -156,6 +159,26 @@ describe('tags', () => {
           json: { version: 2, name: 'Incident' },
         }),
       ),
+    );
+  });
+
+  it('says a name past ten characters is too long, a letter counting a half, sending nothing', async () => {
+    await render('/settings/tags');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tags.fields.name }),
+    );
+    const input = screen.getByRole('textbox', { name: enUS.tags.fields.name });
+    await userEvent.clear(input);
+    // Twenty-one letters: ten and a half characters' width.
+    await userEvent.type(input, 'Twentyonelettersabcde{Enter}');
+    expect(
+      await screen.findByText(
+        enUS.support.nameTooLong.replace('{{lettersMax}}', '20'),
+      ),
+    ).toBeInTheDocument();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'PATCH', path: 'tags/tag-1' }),
     );
   });
 
@@ -285,24 +308,45 @@ describe('tags', () => {
     expect(screen.getByText(enUS.tags.readOnly)).toBeInTheDocument();
   });
 
-  it('creates a tag in a row above the list, and puts a taken name under it', async () => {
+  it('creates a tag in a dialog, with a colour of its own, and puts a taken name under the name', async () => {
     postTag = () => apiError(409, 'TAG_NAME_TAKEN');
     await render('/settings/tags');
 
     await userEvent.click(
       await screen.findByRole('button', { name: enUS.tags.new }),
     );
-    const name = screen.getByRole('textbox', { name: enUS.tags.fields.name });
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tags.newTitle,
+    });
+    const name = within(dialog).getByRole('textbox', {
+      name: new RegExp(`^${enUS.tags.fields.name}`, 'u'),
+    });
     expect(name).toHaveFocus();
-    await userEvent.type(name, 'Outage{Enter}');
+    await userEvent.type(name, 'Outage');
+    // English counts in letters: six of twenty.
+    expect(within(dialog).getByText('6/20')).toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByRole('textbox', {
+        name: enUS.tags.customColor.code,
+      }),
+      '#3B82F6',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
     expect(
-      await screen.findByText(enUS.tags.form.nameTaken),
+      await within(dialog).findByText(enUS.tags.form.nameTaken),
     ).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
         path: 'tags',
-        json: { name: 'Outage', color: 'gray', description: null, sort: 10 },
+        json: {
+          name: 'Outage',
+          color: '#3b82f6',
+          description: null,
+          sort: 10,
+        },
       }),
     );
   });

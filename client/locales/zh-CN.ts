@@ -164,6 +164,7 @@ const zhCN: AppResource = {
     },
     ownerInvalid: '这个用户不存在或已停用',
     tooLong: '最多 {{max}} 个字',
+    nameTooLong: '最多 {{max}} 个汉字，英文字母算半个字',
     picker: {
       empty: '没有匹配的选项',
       loadFailed: '选项加载失败。',
@@ -1630,6 +1631,7 @@ const zhCN: AppResource = {
     },
     delete: {
       title: '删除标签“{{name}}”？',
+    preview: '预览',
       description: '删除后无法恢复。',
       success: '已删除标签“{{name}}”',
       inUse: '有工单在使用这个标签，可以改为停用。',
@@ -1674,6 +1676,8 @@ const zhCN: AppResource = {
     defaultNeedsTime: '需要填写时间的子状态不能设为默认。',
     reorderFailed: '排序失败，请稍后重试。',
     delete: {
+      nameCount: '已输入 {{count}} 个字，最多 {{max}} 个',
+      nameCounter: '{{count}}/{{max}}',
       title: '删除子状态“{{name}}”？',
       description: '删除后无法恢复。',
       success: '已删除子状态“{{name}}”',

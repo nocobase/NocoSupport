@@ -29,6 +29,12 @@ import {
   isOneOf,
 } from '../../values.js';
 import { InitialAvatar } from '../../initial-avatar.js';
+import {
+  nameLimit,
+  nameMaxLength,
+  RECORD_NAME_MAX,
+  SHORT_NAME_MAX,
+} from '../../name-width.js';
 import { LocationField } from './location-field.js';
 import { RevenueField } from './revenue-field.js';
 
@@ -88,9 +94,10 @@ export function CompanyCard({
       if (field === 'annualRevenue') return t('companies.form.revenueInvalid');
       if (field === 'name')
         return sentNameRef.current.trim()
-          ? t('support.tooLong', { max: 50 })
+          ? t('support.nameTooLong', nameLimit(RECORD_NAME_MAX))
           : t('companies.form.nameRequired');
-      if (field === 'shortName') return t('support.tooLong', { max: 64 });
+      if (field === 'shortName')
+        return t('support.nameTooLong', nameLimit(SHORT_NAME_MAX));
       if (field === 'address') return t('support.tooLong', { max: 255 });
       if (field === 'description') return t('support.tooLong', { max: 30000 });
       return t('support.tooLong', { max: 100 });
@@ -134,7 +141,7 @@ export function CompanyCard({
             aria-label={t('companies.fields.name')}
             // A company's full name is long and the side column narrow: it wraps while edited.
             multiline
-            maxLength={50}
+            maxLength={nameMaxLength(RECORD_NAME_MAX)}
             value={company.name}
             disabled={!editable}
             error={errors.name}

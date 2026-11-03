@@ -294,7 +294,9 @@ export function TagBadge({
   readonly size?: 'sm';
 }): ReactElement {
   return (
-    <StatusBadge size={size} className='max-w-40 gap-1.5'>
+    // Wide enough for a whole name at the limit (ten Chinese characters or twenty letters, capitals among them) beside
+    // its dot; an older, longer one is cut off.
+    <StatusBadge size={size} className='max-w-[22em] gap-1.5'>
       <TagDot color={tag.color} />
       <span className='truncate'>{tag.name}</span>
     </StatusBadge>

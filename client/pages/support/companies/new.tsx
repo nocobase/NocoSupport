@@ -45,6 +45,12 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
+import {
+  nameLimit,
+  nameWidth,
+  RECORD_NAME_MAX,
+  SHORT_NAME_MAX,
+} from '../name-width.js';
 import { COMPANY_TYPES, INDUSTRIES } from '../values.js';
 
 const FORM_ID = 'company-new-form';
@@ -135,11 +141,17 @@ function NewCompanyForm({
           .string()
           .trim()
           .min(1, t('companies.form.nameRequired'))
-          .max(50, t('support.tooLong', { max: 50 })),
+          .refine(
+            (value) => nameWidth(value) <= RECORD_NAME_MAX,
+            t('support.nameTooLong', nameLimit(RECORD_NAME_MAX)),
+          ),
         shortName: z
           .string()
           .trim()
-          .max(64, t('support.tooLong', { max: 64 })),
+          .refine(
+            (value) => nameWidth(value) <= SHORT_NAME_MAX,
+            t('support.nameTooLong', nameLimit(SHORT_NAME_MAX)),
+          ),
         type: z.string(),
         industry: z.string(),
         website: z
@@ -235,7 +247,7 @@ function NewCompanyForm({
         form.setError('name', { message: t('companies.form.nameRequired') });
       } else if (fields.includes('shortName')) {
         form.setError('shortName', {
-          message: t('support.tooLong', { max: 64 }),
+          message: t('support.nameTooLong', nameLimit(SHORT_NAME_MAX)),
         });
       } else if (statusOf(error) === 401) {
         form.setError('root', { type: 'sessionExpired' });

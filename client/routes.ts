@@ -653,7 +653,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/support/service-catalog/index.js'),
   },
   {
-    // The tag dictionary: /settings/tags. `read` opens it; tags are created and edited in place, which needs `update`.
+    // The tag dictionary: /settings/tags. `read` opens it; creating (in a dialog) and editing (in place) need `update`.
     parent: 'settings',
     name: 'ticketTags',
     path: '/tags',
@@ -664,6 +664,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     },
     navigation: { title: 'navigation.tags', icon: Tags, order: -1 },
     componentLoader: () => import('./pages/support/tags/index.js'),
+    children: [
+      {
+        // /settings/tags/new: a new tag in a dialog over the list; editing happens in place in the list.
+        name: 'ticketTagsNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.tags' },
+          action: 'update',
+        },
+        componentLoader: () => import('./pages/support/tags/new.js'),
+      },
+    ],
   },
   {
     // The sub-statuses of each ticket status: /settings/ticket-statuses.

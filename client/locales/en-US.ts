@@ -206,6 +206,8 @@ const enUS = {
     },
     ownerInvalid: 'This user does not exist or has been disabled.',
     tooLong: 'Use at most {{max}} characters',
+    nameTooLong:
+      'Use at most {{lettersMax}} characters; a Chinese character counts as two',
     picker: {
       empty: 'No matches',
       loadFailed: "Couldn't load the options.",
@@ -1750,6 +1752,7 @@ const enUS = {
       noResults: 'No tags match your search',
     },
     delete: {
+    preview: 'Preview',
       title: 'Delete tag "{{name}}"?',
       description: 'This cannot be undone.',
       success: 'Deleted tag "{{name}}"',
@@ -1795,6 +1798,8 @@ const enUS = {
     enabledToast: 'Enabled sub-status "{{name}}"',
     disabledToast: 'Disabled sub-status "{{name}}"',
     defaultSet: '"{{name}}" is now the default',
+      nameCount: '{{letters}} of {{lettersMax}} characters',
+      nameCounter: '{{letters}}/{{lettersMax}}',
     defaultNeedsTime: "A sub-status that needs a time can't be the default.",
     reorderFailed: "Couldn't reorder. Try again later.",
     delete: {

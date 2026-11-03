@@ -213,21 +213,47 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
     shortName: '远山医疗',
   });
 
-  // Too long is refused; null clears it.
-  expect(
-    (
-      await send(agent, 'PATCH', `/companies/${company.id}`, {
-        version: company.version,
-        shortName: 'x'.repeat(65),
-      })
-    ).status,
-  ).toBe(400);
+  // At most ten characters' width, a letter counting a half; null clears it.
+  for (const shortName of ['远山医疗器械科技有限公', 'x'.repeat(21)])
+    expect(
+      (
+        await send(agent, 'PATCH', `/companies/${company.id}`, {
+          version: company.version,
+          shortName,
+        })
+      ).status,
+    ).toBe(400);
   const cleared = await send(agent, 'PATCH', `/companies/${company.id}`, {
     version: company.version,
     shortName: null,
   });
   expect(cleared.status).toBe(200);
   expect(cleared.body!.data).toMatchObject({ shortName: null });
+});
+
+test('names are held to a width, a Chinese character counting one and a letter a half', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'widths', ['support-agent']);
+  const company = (name: string) =>
+    send(agent, 'POST', '/companies', { name, ownerId: agent.user.id });
+
+  expect((await company('字'.repeat(51))).status).toBe(400);
+  expect((await company('x'.repeat(101))).status).toBe(400);
+  expect((await company('字'.repeat(50))).status).toBe(201);
+  const wide = await company('x'.repeat(100));
+  expect(wide.status).toBe(201);
+  // A letter with a combining mark is one character seen, so a half.
+  expect((await company('e\u0301'.repeat(100))).status).toBe(201);
+
+  const contact = (name: string) =>
+    send(agent, 'POST', '/contacts', {
+      name,
+      companyId: wide.body!.data.id,
+    });
+  expect((await contact('字'.repeat(51))).status).toBe(400);
+  expect((await contact('x'.repeat(100))).status).toBe(201);
 });
 
 test('lists sort by codes and flags but not by free text', async ({

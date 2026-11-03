@@ -7,10 +7,19 @@ import {
   GENDERS,
   INDUSTRIES,
   PRIORITIES,
+  RECORD_NAME_MAX,
   SERVICE_TERM_STATUSES,
+  SHORT_NAME_MAX,
   TARGET_KINDS,
 } from '../../support/values.js';
-import { Order, Page, PageSize, Search, Version } from './shared.js';
+import {
+  NameWithin,
+  Order,
+  Page,
+  PageSize,
+  Search,
+  Version,
+} from './shared.js';
 
 // Request and response schemas of the customers feature's endpoints.
 
@@ -99,12 +108,12 @@ const Revenue = z.union([
     .regex(/^\d{1,16}$/u, 'Enter a whole amount of up to 16 digits.'),
 ]);
 const LinkedIn = z.string().trim().max(2048);
-// A company's full name and a contact's name head their pages: kept to a length a title can hold.
-const RecordName = Name(50);
+const RecordName = NameWithin(RECORD_NAME_MAX);
+const ShortName = NameWithin(SHORT_NAME_MAX);
 
 export const CreateCompanyInput = z.strictObject({
   name: RecordName,
-  shortName: Optional(Name(64)),
+  shortName: Optional(ShortName),
   type: Optional(CompanyType),
   industry: Optional(Industry),
   website: Optional(Url),
@@ -114,7 +123,7 @@ export const CreateCompanyInput = z.strictObject({
 export const UpdateCompanyInput = z.strictObject({
   version: Version,
   name: RecordName.optional(),
-  shortName: Optional(Name(64)),
+  shortName: Optional(ShortName),
   type: Optional(CompanyType),
   industry: Optional(Industry),
   country: Optional(z.string().regex(/^[A-Z]{2}$/)),

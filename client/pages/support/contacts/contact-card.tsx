@@ -13,6 +13,7 @@ import {
 import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
+import { nameLimit, nameMaxLength, RECORD_NAME_MAX } from '../name-width.js';
 import { useInlineSave } from '../use-inline-save.js';
 import { usePropertyLabels } from '../use-property-labels.js';
 import {
@@ -71,7 +72,7 @@ export function ContactCard({
       if (field === 'phone') return t('contacts.form.phoneInvalid');
       if (field === 'name')
         return sentNameRef.current.trim()
-          ? t('support.tooLong', { max: 50 })
+          ? t('support.nameTooLong', nameLimit(RECORD_NAME_MAX))
           : t('contacts.form.nameRequired');
       if (field === 'ownerId') return t('support.ownerInvalid');
       return t('support.tooLong', { max: 255 });
@@ -175,7 +176,7 @@ export function ContactCard({
           <PropertyText
             id={`${ID}-name`}
             aria-label={t('contacts.fields.name')}
-            maxLength={50}
+            maxLength={nameMaxLength(RECORD_NAME_MAX)}
             value={contact.name}
             disabled={!editable}
             error={errors.name}

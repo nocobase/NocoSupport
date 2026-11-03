@@ -20,6 +20,8 @@ import type { FilterBuilder, FilterNode } from '@nocobase/repository-input';
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import { nameWidth } from '../../support/values.js';
+
 export const SUPPORT_DOMAIN = 'support';
 
 export type SupportCollection =
@@ -295,6 +297,21 @@ export const Page = z.coerce.number().int().min(1).default(1);
 export const PageSize = z.coerce.number().int().min(1).max(100).default(20);
 export const Order = z.enum(['asc', 'desc']).default('desc');
 export const Search = z.string().trim().max(255).optional();
+
+/**
+ * A name held to a width on screen (`nameWidth`): at most `max` full-width characters, or twice as many half-width ones.
+ * Its raw length is capped too, loosely enough for letters with combining marks, within every name column.
+ */
+export const NameWithin = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max * 4)
+    .refine(
+      (name) => nameWidth(name) <= max,
+      `At most ${max} Chinese characters or ${max * 2} letters.`,
+    );
 
 export const Version = z
   .number()
