@@ -1760,6 +1760,7 @@ const enUS = {
       unknown:
         "Couldn't confirm the order was saved. Showing the current order.",
     },
+    preview: 'Preview',
     customColor: {
       picker: 'Pick a colour of your own',
       code: 'Colour code',
@@ -1798,7 +1799,6 @@ const enUS = {
       noResults: 'No tags match your search',
     },
     delete: {
-    preview: 'Preview',
       title: 'Delete tag "{{name}}"?',
       description: 'This cannot be undone.',
       success: 'Deleted tag "{{name}}"',

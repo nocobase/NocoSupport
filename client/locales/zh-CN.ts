@@ -1635,6 +1635,7 @@ const zhCN: AppResource = {
       changed: '标签刚被别人改过，已显示最新内容。',
       unknown: '没有确认顺序是否已保存，已显示当前顺序。',
     },
+    preview: '预览',
     customColor: {
       picker: '自选颜色',
       code: '颜色代码',
@@ -1673,7 +1674,6 @@ const zhCN: AppResource = {
     },
     delete: {
       title: '删除标签“{{name}}”？',
-    preview: '预览',
       description: '删除后无法恢复。',
       success: '已删除标签“{{name}}”',
       inUse: '有工单在使用这个标签，可以改为停用。',
