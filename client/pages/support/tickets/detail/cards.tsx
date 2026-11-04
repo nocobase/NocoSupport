@@ -296,10 +296,13 @@ export function PropertiesCard({
           {t(`tickets.source.${ticket.source}`)}
         </span>
       </PropertyRow>
-      {ticket.impact ? (
+      {/* What the customer said submitting it in the portal, not sure included; other tickets were not asked. */}
+      {ticket.source === 'portal' ? (
         <PropertyRow label={t('tickets.fields.impact')}>
           <span className='block py-1'>
-            {t(`tickets.impact.${ticket.impact}`)}
+            {ticket.impact
+              ? t(`tickets.impact.${ticket.impact}`)
+              : t('portal.new.impactNone')}
           </span>
         </PropertyRow>
       ) : null}

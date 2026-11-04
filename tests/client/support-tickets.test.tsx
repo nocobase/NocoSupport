@@ -689,6 +689,35 @@ describe('ticket page', () => {
     ).toHaveAttribute('href', '/tickets/all/t-2');
   });
 
+  it('shows a portal ticket’s impact, not sure included, and none on a ticket entered by staff', async () => {
+    const impactRow = () =>
+      within(
+        screen.getByRole('region', { name: enUS.tickets.cards.properties }),
+      ).queryByText(enUS.tickets.fields.impact);
+    detailAnswer = () => ({
+      data: { ...detail, source: 'portal', impact: 'business' },
+    });
+    const first = await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText(enUS.tickets.impact.business),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    detailAnswer = () => ({
+      data: { ...detail, source: 'portal', impact: null },
+    });
+    const second = await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText(enUS.portal.new.impactNone),
+    ).toBeInTheDocument();
+    second.unmount();
+
+    detailAnswer = () => ({ data: { ...detail, source: 'manual' } });
+    await render('/tickets/all/t-1');
+    await screen.findByRole('heading', { name: summary.title });
+    expect(impactRow()).not.toBeInTheDocument();
+  });
+
   it('disables Reopen past the reopen period and says why', async () => {
     detailAnswer = () => ({
       data: {
