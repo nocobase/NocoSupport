@@ -4,7 +4,12 @@ import type { ReactElement } from 'react';
 import { StatusBadge } from '#components/status-badge';
 
 import { SlaDetails, TicketSlaTag } from '../sla-tag.js';
-import { SLA_KINDS, type Sla, type SlaKind } from '../types.js';
+import {
+  SLA_KINDS,
+  type Sla,
+  type SlaKind,
+  type TimerState,
+} from '../types.js';
 import { type LiveSla, useLiveSla } from './live-sla.js';
 import { useTimerLines } from './timer-lines.js';
 
@@ -27,9 +32,22 @@ function nextTimer(sla: LiveSla): NextTimer | undefined {
   return next;
 }
 
+/** The timers the tag speaks for: every one past its target once any is, else the next due, else those paused. */
+function timersOfTag(sla: LiveSla, next: NextTimer | undefined): SlaKind[] {
+  const inState = (state: TimerState) =>
+    SLA_KINDS.filter((kind) => sla.timers[kind].state === state);
+  const breached = inState('breached');
+  if (sla.status === 'breached' && breached.length > 0) return breached;
+  if (next) return [next.kind];
+  const paused = inState('paused');
+  if (paused.length > 0) return paused;
+  return SLA_KINDS.filter((kind) => sla.timers[kind].state !== 'none');
+}
+
 /**
  * The SLA tag of a ticket's page, by its title and on its SLA card: the same tag as in the lists, of the timer still
- * running that comes due first, every timer's details on hover. With none running but one paused, it says so.
+ * running that comes due first, on hover the details of the timers it speaks for. With none running but one paused, it
+ * says so.
  */
 export function TicketSlaBadge({
   sla: read,
@@ -40,9 +58,7 @@ export function TicketSlaBadge({
   const timerLines = useTimerLines();
   const sla = useLiveSla(read);
   const next = nextTimer(sla);
-  const details = SLA_KINDS.filter(
-    (kind) => sla.timers[kind].state !== 'none',
-  ).map((kind) => ({
+  const details = timersOfTag(sla, next).map((kind) => ({
     label: t(`services.kind.${kind}`),
     lines: timerLines(kind, sla.timers[kind]),
   }));

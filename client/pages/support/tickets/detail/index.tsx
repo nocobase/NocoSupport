@@ -50,6 +50,7 @@ import {
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
+import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import {
   TICKET_LIFECYCLE,
@@ -310,12 +311,13 @@ function TicketPageContent({
         </span>
       }
       compact
-      // Above the title, which so has the column's width: the ticket's number, and the SLA alone beside it, as the
-      // ticket's status and priority are at the top of its side column.
+      // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
+      // SLA alone beside them, as the ticket's status and priority are at the top of its side column.
       overline={
         ticket ? (
           <>
             <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            <TicketChannel source={ticket.source} />
             {ticket.sla.status !== 'none' ? (
               <TicketSlaBadge sla={ticket.sla} />
             ) : null}

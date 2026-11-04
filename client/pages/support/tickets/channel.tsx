@@ -7,6 +7,12 @@ import {
   BRAND_MARK_TRANSLATE,
   BRAND_MARK_VIEW_BOX,
 } from '#components/brand-mark-geometry';
+import { Badge } from '#components/ui/badge';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import type { TicketSource } from './types.js';
 
@@ -39,7 +45,10 @@ const CHANNEL_ICONS: Readonly<
   portal: PortalIcon,
 };
 
-/** The channel a ticket came through: its icon and its name. */
+/**
+ * The channel a ticket came through: its icon and its name, outlined because it is a fact about the ticket, where the
+ * filled labels beside it are states. Nothing on the line names it, so hovering or focusing it says what it is.
+ */
 export function TicketChannel({
   source,
 }: {
@@ -48,12 +57,15 @@ export function TicketChannel({
   const { t } = useTranslation();
   const Icon = CHANNEL_ICONS[source];
   return (
-    <span
-      className='inline-flex items-center gap-1.5 py-1'
-      data-channel={source}
-    >
-      <Icon aria-hidden='true' className='size-4 shrink-0' />
-      {t(`tickets.source.${source}`)}
-    </span>
+    <Tooltip>
+      {/* Around the badge, not rendered as it: the trigger's own slot would replace the one the small size styles by. */}
+      <TooltipTrigger render={<span className='inline-flex' tabIndex={0} />}>
+        <Badge variant='outline' data-size='sm' data-channel={source}>
+          <Icon aria-hidden='true' className='shrink-0' />
+          {t(`tickets.source.${source}`)}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>{t('tickets.sourceHint')}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -30,7 +30,6 @@ import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { PRIORITIES } from '../../values.js';
-import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import {
   SLA_KINDS,
@@ -302,9 +301,6 @@ export function PropertiesCard({
         )}
         <RowError message={errors.participantIds} />
       </PropertyRow>
-      <PropertyRow label={t('tickets.fields.source')}>
-        <TicketChannel source={ticket.source} />
-      </PropertyRow>
       {/* What the customer said submitting it in the portal, not sure included; other tickets were not asked. */}
       {ticket.source === 'portal' ? (
         <PropertyRow label={t('tickets.fields.impact')}>
@@ -469,15 +465,19 @@ export function CustomerCard({
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.contact')}>
         <span className='flex flex-wrap items-center gap-1.5 py-1 break-words'>
-          {ticket.contact && drawers && contactsView.can ? (
-            <Link
-              to={`contacts/${encodeURIComponent(ticket.contact.id)}`}
-              className='underline-offset-4 hover:underline'
-            >
-              {ticket.contact.name}
-            </Link>
+          {ticket.contact ? (
+            <PersonName id={ticket.contact.id} name={ticket.contact.name}>
+              {drawers && contactsView.can ? (
+                <Link
+                  to={`contacts/${encodeURIComponent(ticket.contact.id)}`}
+                  className='underline-offset-4 hover:underline'
+                >
+                  {ticket.contact.name}
+                </Link>
+              ) : null}
+            </PersonName>
           ) : (
-            (ticket.contact?.name ?? <EmptyValue />)
+            <EmptyValue />
           )}
           {ticket.contact && !ticket.contact.employed ? (
             <Badge variant='secondary' data-size='sm'>

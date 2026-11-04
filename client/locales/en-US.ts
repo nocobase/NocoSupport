@@ -864,6 +864,7 @@ const enUS = {
     statusLine: '{{status}} · {{substatus}}',
     priorityLine: 'Priority: {{priority}}',
     source: { manual: 'Entered by staff', portal: 'Customer portal' },
+    sourceHint: 'The channel this ticket came through',
     impact: {
       self: 'Only me',
       team: 'Some of my colleagues',

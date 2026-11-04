@@ -787,6 +787,7 @@ const zhCN: AppResource = {
     statusLine: '{{status}} · {{substatus}}',
     priorityLine: '优先级：{{priority}}',
     source: { manual: '手动录入', portal: '客户工单中心' },
+    sourceHint: '工单来源渠道',
     impact: {
       self: '只影响我',
       team: '影响部分同事',

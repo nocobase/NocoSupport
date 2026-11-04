@@ -917,14 +917,24 @@ describe('ticket page', () => {
     }
   });
 
-  it('shows each channel with its own icon', async () => {
+  it('shows each channel with its own icon after the number, not among the properties', async () => {
     const icon = (name: string) =>
       screen.getByText(name).querySelector('svg')?.getAttribute('class');
     detailAnswer = () => ({ data: { ...detail, source: 'portal' } });
     const first = await render('/tickets/all/t-1');
-    await screen.findByText(enUS.tickets.source.portal);
+    const channel = await screen.findByText(enUS.tickets.source.portal);
     const portal = icon(enUS.tickets.source.portal);
     expect(portal).toBeTruthy();
+    expect(channel.parentElement?.previousElementSibling).toHaveClass(
+      'tabular-nums',
+    );
+    expect(screen.queryByText(enUS.tickets.fields.source)).toBeNull();
+    // Nothing on the line names it, so hovering it says what it is.
+    await userEvent.hover(channel);
+    expect(
+      await screen.findByText(enUS.tickets.sourceHint),
+    ).toBeInTheDocument();
+    await userEvent.unhover(channel);
     first.unmount();
 
     detailAnswer = () => ({ data: { ...detail, source: 'manual' } });
@@ -1057,6 +1067,109 @@ describe('ticket page', () => {
     expect(
       await within(await header()).findByText(enUS.tickets.sla.status.breached),
     ).toBeInTheDocument();
+  });
+
+  it('marks the contact with their initial, outside the link to them', async () => {
+    await render('/tickets/all/t-1');
+    const names = await screen.findAllByText(detail.contact.name);
+    const inCard = names
+      .map((name) => name.closest('span.truncate'))
+      .find(
+        (name) =>
+          name?.previousElementSibling?.getAttribute('data-slot') === 'avatar',
+      );
+    expect(inCard?.previousElementSibling).toHaveTextContent(
+      Array.from(detail.contact.name)[0],
+    );
+  });
+
+  it('says on hover only what the SLA tag by the title stands for, every timer once several are overdue', async () => {
+    const met = {
+      state: 'met',
+      target: 60,
+      at: '2026-10-29T09:00:00.000Z',
+      dueAt: '2026-10-29T10:00:00.000Z',
+      remainingMinutes: null,
+      warnMinutes: null,
+    };
+    const running = (state: string, remainingMinutes: number) => ({
+      ...met,
+      state,
+      target: 240,
+      at: null,
+      dueAt: '2099-01-01T00:00:00.000Z',
+      remainingMinutes,
+    });
+    const hoverTag = async (status: string, timers: object, tag: string) => {
+      detailAnswer = () => ({
+        data: {
+          ...detail,
+          sla: {
+            ...detail.sla,
+            status,
+            timers: {
+              firstResponse: { ...met, state: 'none', at: null },
+              nextResponse: { ...met, state: 'none', at: null },
+              resolution: { ...met, state: 'none', at: null },
+              ...timers,
+            },
+          },
+        },
+      });
+      const view = await render('/tickets/all/t-1');
+      const heading = await screen.findByRole('heading', {
+        name: summary.title,
+      });
+      await userEvent.hover(within(heading.closest('header')!).getByText(tag));
+      const tip = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(
+          '[data-slot="tooltip-content"]',
+        );
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      const kinds = [
+        enUS.services.kind.firstResponse,
+        enUS.services.kind.nextResponse,
+        enUS.services.kind.resolution,
+      ].filter((kind) => within(tip).queryByText(kind) !== null);
+      view.unmount();
+      return kinds;
+    };
+
+    // One overdue, one met: the overdue one alone.
+    expect(
+      await hoverTag(
+        'breached',
+        { firstResponse: met, resolution: running('breached', -120) },
+        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
+      ),
+    ).toEqual([enUS.services.kind.resolution]);
+    // Still running: the one that comes due first, not the later one.
+    expect(
+      await hoverTag(
+        'ok',
+        {
+          firstResponse: running('ok', 45),
+          resolution: running('ok', 200),
+        },
+        enUS.tickets.sla.remaining.replace('{{duration}}', '00:45'),
+      ),
+    ).toEqual([enUS.services.kind.firstResponse]);
+    // Two overdue: both.
+    expect(
+      await hoverTag(
+        'breached',
+        {
+          firstResponse: running('breached', -120),
+          resolution: running('breached', -30),
+        },
+        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
+      ),
+    ).toEqual([
+      enUS.services.kind.firstResponse,
+      enUS.services.kind.resolution,
+    ]);
   });
 
   it('says the same time left by the title and in the SLA card, whatever the second', async () => {
@@ -1380,8 +1493,8 @@ describe('ticket page', () => {
       within(details).getByText(enUS.services.kind.firstResponse),
     ).toBeInTheDocument();
     expect(
-      within(details).getByText(enUS.services.kind.resolution),
-    ).toBeInTheDocument();
+      within(details).queryByText(enUS.services.kind.resolution),
+    ).not.toBeInTheDocument();
     expect(
       within(details).queryByText(enUS.services.kind.nextResponse),
     ).not.toBeInTheDocument();

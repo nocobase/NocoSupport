@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Avatar, AvatarFallback } from '#components/ui/avatar';
 import { cn } from 'cn';
@@ -64,9 +64,12 @@ export function InitialAvatar({
 export function PersonName({
   id,
   name,
+  children,
 }: {
   readonly id: string;
   readonly name: string;
+  /** The name as something more than text, such as a link: inside it the initial would underline with the name. */
+  readonly children?: ReactNode;
 }): ReactElement {
   return (
     <span className='flex min-w-0 items-center gap-1.5'>
@@ -76,7 +79,7 @@ export function PersonName({
         size='sm'
         className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
       />
-      <span className='truncate'>{name}</span>
+      <span className='truncate'>{children ?? name}</span>
     </span>
   );
 }
