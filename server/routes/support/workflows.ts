@@ -137,6 +137,18 @@ const WorkflowDetail = z
         'The lifecycle description view: `description`, `parameters`, `diagram`.',
     }),
     parameterGroups: ParameterGroupView.array(),
+    substatuses: z
+      .object({
+        status: z.string(),
+        key: z.string(),
+        name: z.string().nullable(),
+      })
+      .array()
+      .optional()
+      .meta({
+        description:
+          'The tickets workflow only: the enabled sub-statuses in their order, to show under each state.',
+      }),
     can: z.object({ update: z.boolean() }),
   })
   .meta({ ref: 'SupportWorkflowDetail' });
@@ -354,12 +366,24 @@ export function workflowRoutes(
     apiValidator('param', WorkflowParams),
     async (c) => {
       const workflow = workflowOf(c.req.valid('param').workflowName);
-      const [view, groups, canUpdate] = await Promise.all([
+      const [view, groups, substatuses, canUpdate] = await Promise.all([
         lifecycleDescriptionViewAsync(runtime(), workflow.name, {
           record: null,
           transactionHandle: undefined,
         }),
         Promise.all(workflow.groups.map((group) => groupView(workflow, group))),
+        // A settings dictionary, not lifecycle states, so the description above does not have them. Read here because
+        // whoever may read the workflow need not be able to read the sub-status settings.
+        workflow.name === TICKET_LIFECYCLE
+          ? database
+              .connection()
+              .query.selectFrom('ticketSubstatuses')
+              .select(['status', 'key', 'name'])
+              .where('enabled', '=', true)
+              .orderBy('sort', 'asc')
+              .orderBy('id', 'asc')
+              .execute()
+          : undefined,
         c.get('authz').can({
           resource: { type: 'settings', id: WORKFLOWS_SETTINGS },
           action: 'update',
@@ -371,6 +395,16 @@ export function workflowRoutes(
           title: workflow.title,
           description: view as unknown as Record<string, unknown>,
           parameterGroups: groups,
+          ...(substatuses
+            ? {
+                substatuses: substatuses.map((row) => ({
+                  status: String(row.status),
+                  key: String(row.key),
+                  name:
+                    typeof row.name === 'string' && row.name ? row.name : null,
+                })),
+              }
+            : {}),
           can: { update: canUpdate },
         },
       });

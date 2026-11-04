@@ -31,14 +31,31 @@ import {
   type ParameterGroup,
 } from './parameter-specs.js';
 import { ParameterGroupCard } from './parameter-cards.js';
+import { useTicketFormat } from '../tickets/format.js';
 
 interface WorkflowDetail {
   readonly name: string;
   readonly title: string;
   readonly description: { readonly description: LifecycleDescription };
   readonly parameterGroups: readonly ParameterGroup[];
+  /** The tickets workflow: its enabled sub-statuses. */
+  readonly substatuses?: readonly {
+    readonly status: string;
+    readonly key: string;
+    readonly name: string | null;
+  }[];
   readonly can: { readonly update: boolean };
 }
+
+/**
+ * The automatic ticket transitions that only a certain sub-status can take, which the diagram's three states cannot
+ * show. Keyed by the transition's stored name.
+ */
+const SUBSTATUS_OF_AUTOMATIC = {
+  autoClose: 'waitingCustomer',
+  wake: 'scheduled',
+  taskReturned: 'waitingInternal',
+} as const;
 
 /**
  * Route `definitions/:lifecycle`: a workflow's diagram beside its parameters (Lifecycle UI). The ticket workflow has
@@ -49,6 +66,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
   const { lifecycle = '' } = useParams();
   const title = useWorkflowTitle();
   const labels = useLifecycleLabels(lifecycle);
+  const format = useTicketFormat();
   const rulesRead = useCan({
     resource: { type: 'settings', id: 'support.approvalRules' },
     action: 'read',
@@ -219,7 +237,35 @@ export default function WorkflowDefinitionPage(): ReactElement {
             presentation='process'
             stateKind={() => 'work'}
             stateLabel={(state) => labels.state(state.name)}
-            transitionLabel={(transition) => labels.transition(transition.name)}
+            transitionLabel={(transition) => {
+              const key =
+                workflow.name === 'tickets'
+                  ? SUBSTATUS_OF_AUTOMATIC[
+                      transition.name as keyof typeof SUBSTATUS_OF_AUTOMATIC
+                    ]
+                  : undefined;
+              return key
+                ? t(
+                    `workflows.tickets.automatic.${transition.name as keyof typeof SUBSTATUS_OF_AUTOMATIC}`,
+                    {
+                      substatus: format.substatusName(
+                        workflow.substatuses?.find(
+                          (item) => item.key === key,
+                        ) ?? { key, name: null },
+                      ),
+                    },
+                  )
+                : labels.transition(transition.name);
+            }}
+            nodeDescription={
+              workflow.substatuses
+                ? (node) =>
+                    workflow
+                      .substatuses!.filter((item) => item.status === node.id)
+                      .map((item) => format.substatusName(item))
+                      .join(' · ') || undefined
+                : undefined
+            }
             // A bound state or transition focuses its group's field in the parameter Cards beside the diagram.
             configuration={
               groups.length > 0

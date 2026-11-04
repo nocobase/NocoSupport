@@ -1728,14 +1728,18 @@ const zhCN: AppResource = {
   ticketStatuses: {
     title: '工单状态',
     description: '每个状态下的子状态，处理工单时从这里选择。',
+    viewFlow: '查看流程图',
     readOnly: '你只能查看，修改请联系管理员。',
     cards: {
       pending: '待处理',
       paused: '已暂停',
       done: '已完成',
-      pendingDescription: '工单还需要你们处理。',
-      pausedDescription: '在等客户或等到某个时间，解决时限暂停计时。',
-      doneDescription: '工单已经结束，期限内可以重新打开。',
+      pendingDescription:
+        '工单还需要你们处理。客户回复、定时到期或重新打开时会回到这里。',
+      pausedDescription:
+        '在等客户或等到某个时间，解决时限暂停计时。客户回复或时间到了，自动回到待处理；等客户太久会自动关闭。',
+      doneDescription:
+        '工单已经结束，期限内可以重新打开。客户再发消息不会重新打开。',
     },
     add: '添加子状态',
     newTitle: '添加子状态',
@@ -1782,6 +1786,11 @@ const zhCN: AppResource = {
     tickets: {
       title: '工单处理流程',
       description: '工单从待处理、暂停到完成的流转，以及完成后重新打开的期限。',
+      automatic: {
+        autoClose: '自动（{{substatus}}）：超时未回复就关闭',
+        wake: '自动（{{substatus}}）：到时间恢复',
+        taskReturned: '自动（{{substatus}}）：任务完成后恢复',
+      },
     },
     tasks: {
       title: '任务流程',

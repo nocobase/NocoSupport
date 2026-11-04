@@ -1854,15 +1854,18 @@ const enUS = {
     title: 'Ticket statuses',
     description:
       'The sub-statuses under each status, chosen while handling tickets.',
+    viewFlow: 'View the flow diagram',
     readOnly: 'You can only view this; ask an administrator to change it.',
     cards: {
       pending: 'Open',
       paused: 'Paused',
       done: 'Done',
-      pendingDescription: 'Tickets your team still has to work on.',
+      pendingDescription:
+        'Tickets your team still has to work on. A customer reply, a scheduled time or reopening brings a ticket back here.',
       pausedDescription:
-        'Waiting on the customer or a set time; the resolution clock stops.',
-      doneDescription: 'Finished tickets, which can be reopened for a while.',
+        'Waiting on the customer or a set time; the resolution clock stops. A customer reply or that time brings it back by itself, and one waiting too long on the customer closes by itself.',
+      doneDescription:
+        'Finished tickets, which can be reopened for a while. Another message from the customer does not reopen one.',
     },
     add: 'Add sub-status',
     newTitle: 'Add sub-status',
@@ -1911,6 +1914,11 @@ const enUS = {
       title: 'Ticket handling',
       description:
         'How tickets move between open, paused and done, and how long a done ticket can be reopened.',
+      automatic: {
+        autoClose: 'Automatic ({{substatus}}): closed after no reply',
+        wake: 'Automatic ({{substatus}}): resume when due',
+        taskReturned: 'Automatic ({{substatus}}): resume when the task is done',
+      },
     },
     tasks: {
       title: 'Task handling',

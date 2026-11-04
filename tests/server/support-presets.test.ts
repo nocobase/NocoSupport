@@ -809,6 +809,40 @@ test('the reminder settings: one versioned record read by the sweep and by every
   expect(history[1]!.previous).toMatchObject({ serviceExpiringDays: 10 });
 });
 
+test('the ticket workflow brings its enabled sub-statuses for the diagram, and only it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  const { agent, lead } = w;
+  expect((await send(agent, 'GET', '/workflows/tickets')).status).toBe(403);
+  const { substatuses } = (await send(lead, 'GET', '/workflows/tickets')).body
+    .data as { substatuses: Body[] };
+  const keysOf = (status: string) =>
+    substatuses.filter((row) => row.status === status).map((row) => row.key);
+  expect(keysOf('paused')).toEqual(['waitingCustomer', 'scheduled']);
+  expect(keysOf('pending')).toEqual(
+    expect.arrayContaining(['new', 'inProgress', 'waitingInternal']),
+  );
+
+  await db(app)
+    .query.updateTable('ticketSubstatuses')
+    .set({ enabled: false })
+    .where('key', '=', 'scheduled')
+    .execute();
+  const after = (await send(lead, 'GET', '/workflows/tickets')).body.data as {
+    substatuses: Body[];
+  };
+  expect(
+    after.substatuses
+      .filter((row) => row.status === 'paused')
+      .map((row) => row.key),
+  ).toEqual(['waitingCustomer']);
+
+  const tasks = (await send(lead, 'GET', '/workflows/tasks')).body.data as Body;
+  expect(tasks).not.toHaveProperty('substatuses');
+});
+
 test('the presets overview answers every preset in one read', async ({
   app,
   testApp,

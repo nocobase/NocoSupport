@@ -558,6 +558,7 @@ export function FlowDiagram({
     () =>
       (layout?.nodes ?? []).map((placed) => {
         const item = nodes.find((node) => node.id === placed.id)!;
+        const description = nodeDescription?.(item);
         return {
           id: item.id,
           type: 'diagram',
@@ -598,7 +599,11 @@ export function FlowDiagram({
               height: 0,
             },
           ],
-          ariaLabel: item.label,
+          // The label hides the card's text from a screen reader, so a written description joins it.
+          ariaLabel:
+            typeof description === 'string'
+              ? `${item.label}: ${description}`
+              : item.label,
           data: {
             item,
             direction,
@@ -609,7 +614,7 @@ export function FlowDiagram({
                 })
               : item.label,
             actions: nodeActions?.(item),
-            description: nodeDescription?.(item),
+            description,
           },
         };
       }),
@@ -1072,13 +1077,19 @@ export function FlowDiagramStep({
   const { t } = useTranslation();
   const card = kind === 'approval' || kind === 'work';
   const Icon = stepIcons[kind];
+  // On a card the description takes its own full-width row under the icon and label: beside them, with the actions on
+  // the same row, a list of sub-statuses had room for about two names before it was cut off.
+  const cardDescription = card && description;
   return (
     <div
       data-execution-state={progress}
       className={cn(
         'relative flex h-full border bg-card text-card-foreground transition-[border-color,box-shadow,opacity]',
         card
-          ? 'items-center gap-3 rounded-lg px-3 shadow-xs'
+          ? cn(
+              'items-center gap-3 rounded-lg px-3 shadow-xs',
+              cardDescription && 'flex-col justify-center gap-1',
+            )
           : 'flex-col items-center justify-center rounded-full px-4',
         kind === 'success' &&
           'border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)',
@@ -1115,7 +1126,7 @@ export function FlowDiagramStep({
           )}
         >
           <span className='truncate'>{label}</span>
-          {description && (
+          {!card && description && (
             <span className='truncate text-xs font-normal text-muted-foreground'>
               {description}
             </span>
@@ -1123,6 +1134,14 @@ export function FlowDiagramStep({
         </span>
         {card && actions}
       </span>
+      {cardDescription && (
+        <span
+          title={typeof description === 'string' ? description : undefined}
+          className='line-clamp-2 w-full text-xs text-muted-foreground'
+        >
+          {description}
+        </span>
+      )}
       {!card && actions}
       {progress === 'current' && (
         <span className='absolute -top-2.5 right-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground'>
@@ -1187,7 +1206,7 @@ export function FlowDiagramTransitionNotes({
       })}
       className='nodrag nopan absolute top-1/2 left-full z-10 -translate-y-1/2 pl-2 text-left'
     >
-      <div className='flex w-max max-w-72 flex-col gap-2 rounded-lg border bg-popover p-2.5 text-xs text-popover-foreground shadow-md'>
+      <div className='flex w-max max-w-52 flex-col gap-2 rounded-lg border bg-popover p-2.5 text-xs text-popover-foreground shadow-md'>
         {sections.map(({ direction, title, icon: Icon }) => {
           const items = notes.filter(
             (note) => (note.direction ?? 'out') === direction,
@@ -1202,27 +1221,31 @@ export function FlowDiagramTransitionNotes({
                     <span
                       role='note'
                       aria-label={note.detail}
-                      className='flex min-w-0 items-center gap-1.5'
+                      className='flex min-w-0 items-start gap-1.5'
                     >
                       <span
                         aria-hidden
                         className={cn(
-                          'size-1.5 shrink-0 rounded-full',
+                          'mt-1.5 size-1.5 shrink-0 rounded-full',
                           stepDotTones[note.kind ?? 'start'],
                         )}
                       />
-                      <span className='shrink-0 font-medium'>{note.label}</span>
-                      {note.peers?.length ? (
-                        <>
-                          <Icon
-                            aria-hidden
-                            className='size-3 shrink-0 text-muted-foreground'
-                          />
-                          <span className='truncate text-muted-foreground'>
-                            {note.peers.join(', ')}
-                          </span>
-                        </>
-                      ) : null}
+                      {/* Wraps instead of running past the canvas, which cuts off whatever leaves it. */}
+                      <span className='min-w-0'>
+                        <span className='font-medium'>{note.label}</span>
+                        {note.peers?.length ? (
+                          <>
+                            {' '}
+                            <Icon
+                              aria-hidden
+                              className='inline size-3 text-muted-foreground'
+                            />{' '}
+                            <span className='text-muted-foreground'>
+                              {note.peers.join(', ')}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
                     </span>
                   </li>
                 ))}

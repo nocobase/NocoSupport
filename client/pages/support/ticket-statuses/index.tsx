@@ -76,6 +76,11 @@ export default function TicketStatusesPage(): ReactElement {
     action: 'update',
   });
   const canUpdate = update.can;
+  // The flow diagram lives in Workflow management, for who may open it.
+  const workflows = useCan({
+    resource: { type: 'settings', id: 'support.workflows' },
+    action: 'read',
+  });
   const { active } = useListLocation();
   const request = useListData<{ data: Substatus[] }>('ticketSubstatuses', {
     active,
@@ -129,6 +134,14 @@ export default function TicketStatusesPage(): ReactElement {
         description={
           <>
             {t('ticketStatuses.description')}
+            {workflows.can ? (
+              <Link
+                to='/settings/workflows/definitions/tickets'
+                className='ml-1 text-foreground underline underline-offset-4'
+              >
+                {t('ticketStatuses.viewFlow')}
+              </Link>
+            ) : null}
             {!update.isPending && !canUpdate ? (
               <span className='block'>{t('ticketStatuses.readOnly')}</span>
             ) : null}

@@ -9,6 +9,7 @@ import TagsPage from '../../client/pages/support/tags/index.js';
 import NewTagPage from '../../client/pages/support/tags/new.js';
 import SubstatusDialogPage from '../../client/pages/support/ticket-statuses/dialog.js';
 import TicketStatusesPage from '../../client/pages/support/ticket-statuses/index.js';
+import WorkflowDefinitionPage from '../../client/pages/support/workflows/definition.js';
 import WorkflowDefinitionsPage from '../../client/pages/support/workflows/definitions.js';
 import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
 import WorkflowsPage from '../../client/pages/support/workflows/index.js';
@@ -100,6 +101,20 @@ const api = vi.fn((call: ApiCall) => {
         },
       ],
     };
+  if (call.method === 'GET' && call.path === 'workflows/tickets')
+    return {
+      data: {
+        name: 'tickets',
+        title: 'Ticket handling',
+        description: { description: { stateInfo: [], transitions: [] } },
+        parameterGroups: [],
+        substatuses: [
+          { status: 'paused', key: 'waitingCustomer', name: 'With the client' },
+          { status: 'paused', key: 'scheduled', name: null },
+        ],
+        can: { update: false },
+      },
+    };
   if (call.method === 'GET' && call.path === 'workflows/tickets/executions')
     return { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
   if (call.method === 'GET' && call.path === 'ticketOptions')
@@ -108,6 +123,30 @@ const api = vi.fn((call: ApiCall) => {
     };
   return apiError(404, 'NOT_HANDLED');
 });
+
+// The real diagram needs a browser's layout; this draws what the page tells it to show about each state and transition.
+vi.mock('#components/lifecycle-diagram', () => ({
+  LifecycleDiagram: ({
+    nodeDescription,
+    transitionLabel,
+  }: {
+    nodeDescription: (node: { id: string }) => string | undefined;
+    transitionLabel: (transition: { name: string }) => string;
+  }) => (
+    <>
+      {['paused', 'done'].map((id) => (
+        <div key={id} data-testid={`node-${id}`}>
+          {nodeDescription({ id })}
+        </div>
+      ))}
+      {['autoClose', 'wake', 'taskReturned'].map((name) => (
+        <div key={name} data-testid={`edge-${name}`}>
+          {transitionLabel({ name })}
+        </div>
+      ))}
+    </>
+  ),
+}));
 
 function Pages() {
   return (
@@ -119,6 +158,10 @@ function Pages() {
         <Route path=':status/new' element={<SubstatusDialogPage />} />
         <Route path=':substatusId/edit' element={<SubstatusDialogPage />} />
       </Route>
+      <Route
+        path='/settings/workflows/definitions/:lifecycle'
+        element={<WorkflowDefinitionPage />}
+      />
       <Route path='/settings/workflows' element={<WorkflowsPage />}>
         <Route path='definitions' element={<WorkflowDefinitionsPage />} />
         <Route path='executions' element={<WorkflowExecutionsPage />} />
@@ -352,7 +395,46 @@ describe('tags', () => {
   });
 });
 
+describe('the ticket flow diagram', () => {
+  it('lists each state’s sub-statuses and names the one an automatic transition needs', async () => {
+    await render('/settings/workflows/definitions/tickets');
+
+    expect(await screen.findByTestId('node-paused')).toHaveTextContent(
+      `With the client · ${enUS.tickets.substatus.scheduled}`,
+    );
+    expect(screen.getByTestId('node-done')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('edge-autoClose')).toHaveTextContent(
+      'Automatic (With the client): closed after no reply',
+    );
+    expect(screen.getByTestId('edge-wake')).toHaveTextContent(
+      `Automatic (${enUS.tickets.substatus.scheduled}): resume when due`,
+    );
+    // A built-in one left out of the list (disabled) keeps its system name.
+    expect(screen.getByTestId('edge-taskReturned')).toHaveTextContent(
+      `Automatic (${enUS.tickets.substatus.waitingInternal}): resume when the task is done`,
+    );
+  });
+});
+
 describe('ticket statuses', () => {
+  it('links to the flow diagram only for who may open it', async () => {
+    const view = await render('/settings/ticket-statuses');
+    const link = await screen.findByRole('link', {
+      name: enUS.ticketStatuses.viewFlow,
+    });
+    expect(link.getAttribute('href')).toContain(
+      '/settings/workflows/definitions/tickets',
+    );
+    view.unmount();
+
+    const { 'settings:support.workflows': _workflows, ...withoutFlow } = admin;
+    await render('/settings/ticket-statuses', withoutFlow);
+    await screen.findByText(enUS.ticketStatuses.cards.pending);
+    expect(
+      screen.queryByRole('link', { name: enUS.ticketStatuses.viewFlow }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows one card per status, the default switch locked', async () => {
     await render('/settings/ticket-statuses');
 
