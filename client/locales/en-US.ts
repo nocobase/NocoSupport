@@ -1283,7 +1283,12 @@ const enUS = {
       descriptionNoCompany: 'Submit problems here and follow their progress.',
       tabs: { label: 'Ticket views', mine: 'Mine', company: "My company's" },
       new: 'New ticket',
-      status: { field: 'Status', done: 'Done', all: 'All' },
+      status: { field: 'Status', open: 'Open', done: 'Done' },
+      group: {
+        label: 'Group',
+        status: 'By status',
+        contact: 'By submitter',
+      },
       sort: {
         label: 'Sort',
         activity: 'Latest activity',
@@ -1297,11 +1302,6 @@ const enUS = {
         title: 'No tickets yet',
         description:
           'When something goes wrong, submit a ticket here and we will get back to you.',
-      },
-      openEmpty: {
-        title: 'No open tickets',
-        description: 'Done tickets are under "Done".',
-        showDone: 'Show done',
       },
       noResults: 'No tickets match',
       clear: 'Clear filters',

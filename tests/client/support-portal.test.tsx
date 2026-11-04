@@ -282,9 +282,10 @@ describe('portal list', () => {
     );
     const link = await screen.findByRole('link', { name: /Export fails/u });
     expect(link).toHaveAttribute('href', '/portal/tickets/mine/t-1');
+    // The rows stand under their status.
     expect(
-      within(link).getByText(enUS.portal.status.waitingForYou),
-    ).toBeInTheDocument();
+      screen.getByRole('region', { name: enUS.portal.status.waitingForYou }),
+    ).toContainElement(link);
     expect(
       screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
     ).toBeInTheDocument();
@@ -300,7 +301,7 @@ describe('portal list', () => {
     );
   });
 
-  it('filters by status through the header menu, with no text search', async () => {
+  it('filters by status through the header menu', async () => {
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Export fails/u });
 
@@ -356,26 +357,81 @@ describe('portal list', () => {
     ).toHaveLength(1);
   });
 
-  it('says nothing is open, keeping the header action, while done tickets exist', async () => {
-    listAnswer = (call) =>
-      call.query?.status === 'all' ? page([row]) : page([]);
+  it("shows every status grouped by status, and among the company's can group by submitter instead", async () => {
+    listAnswer = () =>
+      page([
+        {
+          ...row,
+          id: 't-2',
+          number: 2,
+          title: 'Second',
+          customerStatus: 'waitingForYou',
+        },
+        {
+          ...row,
+          id: 't-3',
+          number: 3,
+          title: 'Third',
+          customerStatus: 'closed',
+        },
+      ]);
     await render('/portal/tickets/mine');
-
+    await screen.findByRole('link', { name: /Second/u });
+    // No status is asked for: the server's default is all of them.
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({ status: expect.anything() }),
+      }),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({ scope: 'mine', group: 'status' }),
+      }),
+    );
     expect(
-      await screen.findByText(enUS.portal.list.openEmpty.title),
+      within(
+        screen.getByRole('region', { name: enUS.portal.status.waitingForYou }),
+      ).getByRole('link', { name: /Second/u }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByRole('button', { name: enUS.portal.list.new }),
-    ).toHaveLength(1);
-    // Show done applies the filter straight away.
+      within(
+        screen.getByRole('region', { name: enUS.portal.status.closed }),
+      ).getByRole('link', { name: /Third/u }),
+    ).toBeInTheDocument();
+    // One's own tickets have nothing else to group by.
+    expect(
+      screen.queryByRole('combobox', { name: enUS.portal.list.group.label }),
+    ).not.toBeInTheDocument();
+
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.portal.list.openEmpty.showDone }),
+      screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
+    );
+    await userEvent.click(
+      await screen.findByRole('combobox', {
+        name: enUS.portal.list.group.label,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: enUS.portal.list.group.contact,
+      }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/portal/tickets/mine?status=done',
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({
+            scope: 'company',
+            group: 'contact',
+          }),
+        }),
       ),
     );
+    expect(
+      await screen.findByRole('region', { name: row.contact.name }),
+    ).toBeInTheDocument();
   });
 
   it('shows the access-ended page when the portal refuses the person', async () => {

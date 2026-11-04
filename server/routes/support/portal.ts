@@ -74,6 +74,13 @@ export const CUSTOMER_STATUSES = [
   'closed',
 ] as const;
 type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
+/** The order a list grouped by status follows: what waits for the customer first, what has ended last. */
+const CUSTOMER_STATUS_GROUPS: readonly CustomerStatus[] = [
+  'waitingForYou',
+  'inProgress',
+  'resolved',
+  'closed',
+];
 
 /** What the customer is told about where the ticket stands. */
 export function customerStatus(
@@ -200,9 +207,13 @@ const ListQuery = z.object({
   scope: z.enum(['mine', 'company']).default('mine').meta({
     description: '`company` needs the company to share tickets.',
   }),
-  status: z.enum(['open', 'done', 'all']).default('open'),
+  status: z.enum(['open', 'done', 'all']).default('all'),
   q: Search.meta({
     description: 'A number, with or without `NS-`, or words of the title.',
+  }),
+  group: z.enum(['status', 'contact']).optional().meta({
+    description:
+      'Keeps the groups together across pages, `sort` ordering within each: `status` by what the customer is told, waiting for them first; `contact` by who submitted the ticket.',
   }),
   page: Page,
   pageSize: PageSize,
@@ -573,7 +584,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       summary: 'List the customer’s tickets',
       operationId: 'listPortalTickets',
       description:
-        'The caller’s own tickets submitted in the portal, or with `scope=company` every portal ticket of their company when it shares tickets; latest activity first.',
+        'The caller’s own tickets submitted in the portal, or with `scope=company` every portal ticket of their company when it shares tickets, whatever their status unless `status` says; latest activity first.',
       responses: {
         '200': listResponse(PortalTicketSummary, ListMeta),
         ...apiErrorResponses,
@@ -581,7 +592,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }),
     apiValidator('query', ListQuery),
     async (c) => {
-      const { scope, status, q, page, pageSize, sort, order } =
+      const { scope, status, q, group, page, pageSize, sort, order } =
         c.req.valid('query');
       const caller = c.get('portal');
       if (scope === 'company' && !caller.company.shareTickets)
@@ -609,25 +620,71 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           );
         return query;
       };
-      const [rows, counted] = await Promise.all([
-        filtered()
+      const ordered = () =>
+        (group === 'contact'
+          ? filtered().orderBy('contactId', 'asc')
+          : filtered()
+        )
           .orderBy(
             sort === 'lastActivityAt' ? 'customerActivityAt' : sort,
             order,
           )
           .orderBy('createdAt', order)
-          .orderBy('id', 'asc')
-          .limit(pageSize)
-          .offset((page - 1) * pageSize)
-          .execute(),
-        filtered()
-          .clearSelect()
-          .select((eb) => [eb.fn.countAll<number>().as('total')])
-          .executeTakeFirst(),
-      ]);
+          .orderBy('id', 'asc');
+      // What the customer is told comes from a ticket's status and sub-status, which the database cannot order by here:
+      // the customer's tickets are ranked in memory, keeping `sort` within each status, and only the page is read in full.
+      const byStatus = async () => {
+        const [candidates, substatuses] = await Promise.all([
+          ordered()
+            .clearSelect()
+            .select(['id', 'status', 'substatusId'])
+            .execute(),
+          root()
+            .query.selectFrom('ticketSubstatuses')
+            .select(['id', 'key'])
+            .execute(),
+        ]);
+        const keys = new Map(
+          substatuses.map((row) => [str(row.id), str(row.key)]),
+        );
+        const rank = (row: Row) =>
+          CUSTOMER_STATUS_GROUPS.indexOf(
+            customerStatus(row.status, keys.get(str(row.substatusId))),
+          );
+        const ids = [...candidates]
+          .sort((a, b) => rank(a) - rank(b))
+          .slice((page - 1) * pageSize, page * pageSize)
+          .map((row) => str(row.id));
+        const found = ids.length
+          ? await filtered().where('id', 'in', ids).execute()
+          : [];
+        const byId = new Map<string, Row>(
+          found.map((row) => [str(row.id), row]),
+        );
+        return {
+          rows: ids.flatMap<Row>((id) => byId.get(id) ?? []),
+          total: candidates.length,
+        };
+      };
+      const { rows, total } =
+        group === 'status'
+          ? await byStatus()
+          : await Promise.all([
+              ordered()
+                .limit(pageSize)
+                .offset((page - 1) * pageSize)
+                .execute(),
+              filtered()
+                .clearSelect()
+                .select((eb) => [eb.fn.countAll<number>().as('total')])
+                .executeTakeFirst(),
+            ]).then(([listed, counted]) => ({
+              rows: listed,
+              total: Number(counted?.total ?? 0),
+            }));
       return c.json({
         data: await summaries(caller, rows),
-        meta: { page, pageSize, total: Number(counted?.total ?? 0) },
+        meta: { page, pageSize, total },
       });
     },
   );

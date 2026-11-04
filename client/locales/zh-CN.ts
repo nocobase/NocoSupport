@@ -1179,7 +1179,12 @@ const zhCN: AppResource = {
       descriptionNoCompany: '在这里提交问题，查看处理进度。',
       tabs: { label: '工单视图', mine: '我的', company: '公司的' },
       new: '新建工单',
-      status: { field: '状态', done: '已结束', all: '全部' },
+      status: { field: '状态', open: '未结束', done: '已结束' },
+      group: {
+        label: '分组',
+        status: '按状态',
+        contact: '按提交人',
+      },
       sort: { label: '排序', activity: '最近动态', created: '最近提交' },
       replied: '客服 {{time}} 回复',
       activity: '最近动态 {{time}}',
@@ -1188,11 +1193,6 @@ const zhCN: AppResource = {
       empty: {
         title: '还没有工单',
         description: '遇到问题时，在这里提交，我们会尽快回复。',
-      },
-      openEmpty: {
-        title: '没有进行中的工单',
-        description: '已结束的工单在“已结束”里。',
-        showDone: '查看已结束',
       },
       noResults: '没有符合条件的工单',
       clear: '清除筛选',

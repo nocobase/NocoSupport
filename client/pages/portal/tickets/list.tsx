@@ -59,6 +59,7 @@ import { useFocusOnReturn } from '../../support/use-focus-on-return.js';
 import { PortalLoadError } from '../load-error.js';
 import { PORTAL_PAGE } from '../page.js';
 import {
+  type CustomerStatus,
   PORTAL_SCOPES,
   type PortalListContext,
   type PortalScope,
@@ -76,8 +77,9 @@ const TABLE_OPTIONS = {
 
 /**
  * Route `/portal/tickets/:scope`: the customer's tickets (Mine) or their company's (My company's, only while the company
- * shares tickets), as a list of rows rather than a table — phones first (portal design §3.2, §12). Status, sort and
- * page are in the URL; a ticket and the create dialog open over it.
+ * shares tickets), as a list of rows rather than a table — phones first (portal design §3.2, §12). Every status shows
+ * unless a filter narrows it, grouped by status, or by submitter among the company's. Status, sort, grouping and page
+ * are in the URL; a ticket and the create dialog open over it.
  */
 export default function PortalTicketListPage(): ReactElement {
   const { scope = '' } = useParams();
@@ -107,6 +109,24 @@ export default function PortalTicketListPage(): ReactElement {
   return (
     <TicketList key={scope} scope={scope} shared={me.company.shareTickets} />
   );
+}
+
+/** The page's rows as runs of one status or one submitter, in the order the server gave them. */
+function groupRows(
+  rows: readonly PortalTicketSummary[],
+  group: 'status' | 'contact',
+): readonly {
+  readonly key: string;
+  readonly rows: readonly PortalTicketSummary[];
+}[] {
+  const runs: { key: string; rows: PortalTicketSummary[] }[] = [];
+  for (const row of rows) {
+    const key = group === 'status' ? row.customerStatus : row.contact.name;
+    const last = runs.at(-1);
+    if (last?.key === key) last.rows.push(row);
+    else runs.push({ key, rows: [row] });
+  }
+  return runs;
 }
 
 function ListSkeleton(): ReactElement {
@@ -149,7 +169,12 @@ function TicketList({
     });
   const statusParam = searchParams.get('status');
   const status =
-    statusParam === 'done' || statusParam === 'all' ? statusParam : undefined;
+    statusParam === 'open' || statusParam === 'done' ? statusParam : undefined;
+  // Who submitted a ticket only varies among the company's.
+  const group =
+    scope === 'company' && searchParams.get('group') === 'contact'
+      ? 'contact'
+      : 'status';
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     TABLE_OPTIONS,
@@ -174,6 +199,7 @@ function TicketList({
     ...(search ? { q: search } : {}),
     scope,
     ...(status ? { status } : {}),
+    group,
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     sort: sort ?? 'lastActivityAt',
@@ -195,29 +221,8 @@ function TicketList({
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
-  // Design §3.2: an empty Open page is "nothing open" unless the customer has no ticket at all.
-  const probe = useListData<ListBody<PortalTicketSummary>>(
-    `portal/tickets?scope=${scope}&status=all&pageSize=1`,
-    {
-      active:
-        rows !== undefined && !request.error && total === 0 && !rowsFiltered,
-    },
-  );
-  const probing =
-    rows !== undefined && !request.error && total === 0 && !rowsFiltered;
-  const any = probing
-    ? probe.loading || probe.error || !probe.data
-      ? undefined
-      : probe.data.meta.total > 0
-    : undefined;
-  const error =
-    tableState.error ?? request.error ?? (probing ? probe.error : undefined);
-  const { reload: reloadRows } = request;
-  const { reload: reloadProbe } = probe;
-  const reload = useCallback(() => {
-    reloadRows();
-    reloadProbe();
-  }, [reloadRows, reloadProbe]);
+  const error = tableState.error ?? request.error;
+  const { reload } = request;
 
   // The portal refused: access ended for good, or the company stopped sharing (§3.2).
   useEffect(() => {
@@ -260,9 +265,8 @@ function TicketList({
       {t('portal.list.new')}
     </Button>
   );
-  const deciding =
-    rows === undefined || (total === 0 && !rowsFiltered && any === undefined);
-  const noTicketsAtAll = total === 0 && !rowsFiltered && any === false;
+  const deciding = rows === undefined;
+  const noTicketsAtAll = total === 0 && !rowsFiltered;
 
   let content: ReactElement;
   if (error && !isSharingOff(error) && !isAccessDenied(error)) {
@@ -295,28 +299,6 @@ function TicketList({
         <EmptyContent>{newButton}</EmptyContent>
       </Empty>
     );
-  } else if (total === 0 && !rowsFiltered) {
-    content = (
-      <Empty className='min-h-48 border border-dashed'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <TicketIcon />
-          </EmptyMedia>
-          <EmptyTitle>{t('portal.list.openEmpty.title')}</EmptyTitle>
-          <EmptyDescription>
-            {t('portal.list.openEmpty.description')}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button
-            variant='outline'
-            onClick={() => changeParams({ status: 'done' })}
-          >
-            {t('portal.list.openEmpty.showDone')}
-          </Button>
-        </EmptyContent>
-      </Empty>
-    );
   } else if (total === 0) {
     content = (
       <div className='flex flex-col items-center gap-2 rounded-lg border p-8 text-sm text-muted-foreground'>
@@ -329,49 +311,78 @@ function TicketList({
   } else {
     content = (
       <div className='flex flex-col gap-3'>
-        <ul
-          aria-busy={loading || undefined}
-          className='flex flex-col divide-y rounded-lg border bg-card'
-        >
-          {(rows ?? []).map((row) => {
-            const replyIsLatest =
-              row.lastSupportReplyAt !== null &&
-              row.lastSupportReplyAt >= row.lastActivityAt;
-            return (
-              <li key={row.id}>
-                <Link
-                  to={{
-                    pathname: encodeURIComponent(row.id),
-                    search: location.search,
-                  }}
-                  className='flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
-                >
-                  <span className='flex min-w-0 flex-1 flex-col gap-1'>
-                    <span className='font-medium break-words'>{row.title}</span>
-                    <span className='text-xs text-muted-foreground'>
-                      {[
-                        format.number(row.number),
-                        scope === 'company'
-                          ? t('portal.list.by', { name: row.contact.name })
-                          : null,
-                        replyIsLatest && row.lastSupportReplyAt
-                          ? t('portal.list.replied', {
-                              time: format.dateTime(row.lastSupportReplyAt),
-                            })
-                          : t('portal.list.activity', {
-                              time: format.dateTime(row.lastActivityAt),
-                            }),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </span>
-                  <PortalStatusBadge status={row.customerStatus} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        {/* The server keeps a group's rows together, so a group is a run of rows; one may go on over the next page. */}
+        <div aria-busy={loading || undefined} className='flex flex-col gap-4'>
+          {groupRows(rows ?? [], group).map((rowGroup) => (
+            <section
+              // By its first row: two people of one name may each lead a run.
+              key={rowGroup.rows[0]?.id}
+              aria-label={
+                group === 'status'
+                  ? t(`portal.status.${rowGroup.key as CustomerStatus}`)
+                  : rowGroup.key
+              }
+              className='flex flex-col gap-2'
+            >
+              {group === 'status' ? (
+                <h2 className='flex'>
+                  <PortalStatusBadge status={rowGroup.key as CustomerStatus} />
+                </h2>
+              ) : (
+                <h2 className='text-sm font-medium'>{rowGroup.key}</h2>
+              )}
+              <ul className='flex flex-col divide-y rounded-lg border bg-card'>
+                {rowGroup.rows.map((row) => {
+                  const replyIsLatest =
+                    row.lastSupportReplyAt !== null &&
+                    row.lastSupportReplyAt >= row.lastActivityAt;
+                  return (
+                    <li key={row.id}>
+                      <Link
+                        to={{
+                          pathname: encodeURIComponent(row.id),
+                          search: location.search,
+                        }}
+                        className='flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
+                      >
+                        <span className='flex min-w-0 flex-1 flex-col gap-1'>
+                          <span className='font-medium break-words'>
+                            {row.title}
+                          </span>
+                          <span className='text-xs text-muted-foreground'>
+                            {[
+                              format.number(row.number),
+                              // Under a heading naming the person, the row need not say it again.
+                              scope === 'company' && group !== 'contact'
+                                ? t('portal.list.by', {
+                                    name: row.contact.name,
+                                  })
+                                : null,
+                              replyIsLatest && row.lastSupportReplyAt
+                                ? t('portal.list.replied', {
+                                    time: format.dateTime(
+                                      row.lastSupportReplyAt,
+                                    ),
+                                  })
+                                : t('portal.list.activity', {
+                                    time: format.dateTime(row.lastActivityAt),
+                                  }),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        {group === 'status' ? null : (
+                          <PortalStatusBadge status={row.customerStatus} />
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
         <DataTablePagination
           table={table}
           pageSizeOptions={PAGE_SIZES}
@@ -393,14 +404,14 @@ function TicketList({
   };
 
   // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a status the
-  // list shows the open tickets.
+  // list shows every ticket.
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
       label: t('portal.list.status.field'),
       options: [
+        { value: 'open', label: t('portal.list.status.open') },
         { value: 'done', label: t('portal.list.status.done') },
-        { value: 'all', label: t('portal.list.status.all') },
       ],
       value: status ?? null,
       onChange: (value) => changeParams({ status: value }),
@@ -416,7 +427,27 @@ function TicketList({
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {/* The order is not a filter: it sits before the filters, then the primary action. */}
+            {/* The grouping and the order are not filters: they sit before the filters, then the primary action. Your
+                own tickets only group by status, so there is nothing to choose. */}
+            {scope === 'company' ? (
+              <FilterSelect
+                className='w-auto'
+                value={group === 'contact' ? group : undefined}
+                allLabel={t('portal.list.group.status')}
+                groups={[
+                  {
+                    options: [
+                      {
+                        value: 'contact',
+                        label: t('portal.list.group.contact'),
+                      },
+                    ],
+                  },
+                ]}
+                onChange={(value) => changeParams({ group: value })}
+                aria-label={t('portal.list.group.label')}
+              />
+            ) : null}
             <FilterSelect
               className='w-auto'
               value={sort}

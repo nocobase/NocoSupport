@@ -500,6 +500,52 @@ test('a deleted contact’s account stays a customer account, disabled', async (
   expect(roled.body.error.reason).toBe('CUSTOMER_ACCOUNT_NO_ROLES');
 });
 
+test('the list holds every status by default, and can keep each status together, what waits for the customer first', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const submit = async (title: string) =>
+    (
+      await send(
+        customer,
+        'POST',
+        '/portal/tickets',
+        { title, description: '看看' },
+        operationKey(),
+      )
+    ).body.data;
+  const ended = await submit('已解决的');
+  const inProgress = await submit('处理中的');
+  const waiting = await submit('等客户的');
+  await send(lead, 'POST', `/tickets/${waiting.id}/entries`, {
+    type: 'reply',
+    content: '请确认。',
+    then: { transition: 'pause' },
+  });
+  await send(customer, 'POST', `/portal/tickets/${ended.id}/resolve`);
+
+  const list = (await send(customer, 'GET', '/portal/tickets')).body;
+  expect(list.meta.total).toBe(3);
+  expect(
+    (await send(customer, 'GET', '/portal/tickets?status=open')).body.meta
+      .total,
+  ).toBe(2);
+  const pageOf = async (page: number) => {
+    const { body } = await send(
+      customer,
+      'GET',
+      `/portal/tickets?group=status&pageSize=1&page=${page}`,
+    );
+    expect(body.meta.total).toBe(3);
+    return body.data.map((ticket: Body) => ticket.id);
+  };
+  expect(await pageOf(1)).toEqual([waiting.id]);
+  expect(await pageOf(2)).toEqual([inProgress.id]);
+  expect(await pageOf(3)).toEqual([ended.id]);
+  expect(await pageOf(4)).toEqual([]);
+});
+
 test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({
   testApp,
 }) => {
