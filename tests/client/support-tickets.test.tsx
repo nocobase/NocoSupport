@@ -210,6 +210,7 @@ let detailAnswer: () => unknown;
 let serviceOptions: unknown[] = [];
 let entriesAnswer: () => unknown;
 let postEntry: (call: ApiCall) => unknown;
+let claimAnswer: (call: ApiCall) => unknown = () => apiError(500);
 let createTicket: (call: ApiCall) => unknown;
 let patchTicket: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {
@@ -224,6 +225,8 @@ const api = vi.fn((call: ApiCall) => {
     return entriesAnswer();
   if (call.method === 'POST' && call.path === 'tickets/t-1/entries')
     return postEntry(call);
+  if (call.method === 'POST' && call.path === 'tickets/t-1/claim')
+    return claimAnswer(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1/serviceOptions')
     return { data: serviceOptions };
   if (call.method === 'GET' && call.path === 'ticketOptions')
@@ -1677,6 +1680,44 @@ describe('ticket page', () => {
       expect(row).toHaveTextContent(agent.name);
       expect(row).not.toHaveTextContent(other.name);
     });
+  });
+
+  it('offers Claim on a ticket nobody owns, in place of the read-only note, and is then the owner', async () => {
+    const unowned = {
+      ...detail,
+      ownerId: null,
+      owner: null,
+      can: { handle: false, assign: false, claim: true },
+    };
+    detailAnswer = () => ({ data: unowned });
+    const claim = vi.fn(() => ({
+      data: {
+        ...detail,
+        can: { handle: true, assign: false, claim: false },
+      },
+    }));
+    claimAnswer = claim;
+    await render('/tickets/all/t-1');
+
+    expect(
+      await screen.findByText(enUS.tickets.claim.readOnly),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: enUS.tickets.composer.label }),
+    ).not.toBeInTheDocument();
+    const [button] = screen.getAllByRole('button', {
+      name: enUS.tickets.claim.action,
+    });
+    await userEvent.click(button!);
+    await waitFor(() =>
+      expect(claim).toHaveBeenCalledWith(
+        expect.objectContaining({ json: { version: detail.version } }),
+      ),
+    );
+    // It can be handled now: the composer takes the note's place.
+    expect(
+      await screen.findByRole('region', { name: enUS.tickets.composer.label }),
+    ).toBeInTheDocument();
   });
 
   it('shows one company row: its short name over its full name, when it has one', async () => {

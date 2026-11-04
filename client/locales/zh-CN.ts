@@ -840,6 +840,13 @@ const zhCN: AppResource = {
       linkCopied: '已复制链接',
       readOnly: '你不是这张工单的负责人或参与人，只能查看。',
     },
+    claim: {
+      action: '认领',
+      readOnly: '这张工单还没有负责人，认领后就可以处理。',
+      done: '已认领，你现在是负责人',
+      taken: '这张工单刚被处理过，已显示最新内容',
+      failed: '没有认领成功，请重试',
+    },
     edit: { title: '编辑工单', saved: '已保存工单 {{number}}' },
     cards: { properties: '属性', customer: '客户' },
     options: {

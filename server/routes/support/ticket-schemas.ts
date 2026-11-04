@@ -424,7 +424,11 @@ export const TicketDetail = TicketSummary.extend({
     description: 'The ticket’s approvals; null without any approvals action.',
   }),
   available: AvailableTransition.array(),
-  can: z.object({ handle: z.boolean(), assign: z.boolean() }),
+  can: z.object({
+    handle: z.boolean(),
+    assign: z.boolean(),
+    claim: z.boolean(),
+  }),
 }).meta({ ref: 'SupportTicketDetail' });
 
 export const CreateTicketInput = z.strictObject({
@@ -438,6 +442,12 @@ export const CreateTicketInput = z.strictObject({
   ownerId: Id.nullable().optional().meta({
     description:
       'Yourself or null without `assign`; anyone with it. Defaults to nobody.',
+  }),
+});
+
+export const ClaimTicketInput = z.strictObject({
+  version: z.number().int().min(0).meta({
+    description: 'The ticket `version` as it was read.',
   }),
 });
 

@@ -274,7 +274,11 @@ test('agents handle their own tickets and those they take part in; supervisors h
 
   // Another agent sees it but may not work on it.
   const seen = await send(other, 'GET', `/tickets/${id}`);
-  expect(seen.body.data.can).toEqual({ handle: false, assign: false });
+  expect(seen.body.data.can).toEqual({
+    handle: false,
+    assign: false,
+    claim: false,
+  });
   expect(
     seen.body.data.available.every(
       (t: Body) =>
@@ -366,6 +370,67 @@ test('agents handle their own tickets and those they take part in; supervisors h
       'priorityChanged',
       'assigned',
     ]),
+  );
+});
+
+test('anyone who handles tickets may claim one nobody owns, and only that', async ({
+  testApp,
+  request,
+}) => {
+  const { lead, agent, other, nobody, company, contact } = await world(testApp);
+  const created = await send(lead, 'POST', '/tickets', {
+    title: '没人负责',
+    companyId: company.id,
+    contactId: contact.id,
+  });
+  const ticket = created.body.data;
+  expect(ticket.ownerId).toBeNull();
+  const id = ticket.id;
+  const claim = (session: typeof agent, version = ticket.version) =>
+    send(session, 'POST', `/tickets/${id}/claim`, { version });
+
+  // Unowned: the agent reads it, and may take it but not yet touch it.
+  const read = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(read.can).toEqual({ handle: false, assign: false, claim: true });
+  expect(
+    (
+      await send(agent, 'POST', `/tickets/${id}/entries`, {
+        type: 'note',
+        content: '先记一下',
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (await request(`/tickets/${id}/claim`, { method: 'POST' })).status,
+  ).toBe(401);
+
+  // An old version moves nothing.
+  expect((await claim(agent, ticket.version + 9)).status).toBe(409);
+  // Who handles no tickets may not.
+  expect((await claim(nobody)).status).toBe(403);
+
+  const claimed = await claim(agent);
+  expect(claimed.status).toBe(200);
+  expect(claimed.body.data).toMatchObject({
+    ownerId: agent.user.id,
+    can: { handle: true, assign: false, claim: false },
+  });
+  const entries = (await send(agent, 'GET', `/tickets/${id}/entries`)).body
+    .data;
+  expect(entries.at(-1) ?? entries[0]).toBeDefined();
+  expect(
+    entries.some(
+      (entry: Body) =>
+        entry.action === 'assigned' && entry.actorId === agent.user.id,
+    ),
+  ).toBe(true);
+
+  // Owned now: nobody else can take it, not with the version it has either.
+  const taken = await claim(other, claimed.body.data.version);
+  expect(taken.status).toBe(409);
+  expect(taken.body.error.reason).toBe('RECORD_CHANGED');
+  expect((await send(other, 'GET', `/tickets/${id}`)).body.data.can.claim).toBe(
+    false,
   );
 });
 

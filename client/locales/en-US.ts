@@ -923,6 +923,13 @@ const enUS = {
       readOnly:
         "You are not this ticket's owner or a participant, so you can only view it.",
     },
+    claim: {
+      action: 'Claim',
+      readOnly: 'Nobody owns this ticket yet. Claim it to work on it.',
+      done: 'Claimed: you own this ticket now',
+      taken: 'This ticket just changed; showing the latest',
+      failed: 'The ticket wasn’t claimed. Try again.',
+    },
     edit: { title: 'Edit ticket', saved: 'Saved ticket {{number}}' },
     cards: { properties: 'Details', customer: 'Customer' },
     options: {

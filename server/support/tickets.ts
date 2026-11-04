@@ -866,7 +866,7 @@ function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {
 }
 
 export interface TicketDetailExtras {
-  can: { handle: boolean; assign: boolean };
+  can: { handle: boolean; assign: boolean; claim: boolean };
   /** Linked tasks the caller may view, or null without the tasks `view`. */
   taskCount: number | null;
   /** The ticket's approvals, or null without any approvals action. */

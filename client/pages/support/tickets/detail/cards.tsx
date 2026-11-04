@@ -17,6 +17,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 
 import { PersonName } from '../../initial-avatar.js';
+import { ClaimButton } from './claim-button.js';
 import { PriorityBadge, ServiceTermBadge, TagBadge } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
@@ -247,6 +248,14 @@ export function PropertiesCard({
           disabled={!assign}
           onChange={(value) => void save('ownerId', value)}
         />
+        {ticket.can.claim ? (
+          <ClaimButton
+            ticket={ticket}
+            onClaimed={onSaved}
+            onStale={onChanged}
+            variant='link'
+          />
+        ) : null}
         <RowError message={errors.ownerId} />
       </PropertyRow>
       <PropertyRow

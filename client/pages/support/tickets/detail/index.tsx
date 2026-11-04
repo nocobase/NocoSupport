@@ -60,6 +60,7 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
+import { ClaimButton } from './claim-button.js';
 import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
@@ -497,9 +498,20 @@ function TicketPageContent({
                   onNotFound={onNotFound}
                 />
               ) : (
-                <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
-                  {t('tickets.detail.readOnly')}
-                </p>
+                <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
+                  <p>
+                    {ticket.can.claim
+                      ? t('tickets.claim.readOnly')
+                      : t('tickets.detail.readOnly')}
+                  </p>
+                  {ticket.can.claim ? (
+                    <ClaimButton
+                      ticket={ticket}
+                      onClaimed={onSaved}
+                      onStale={refreshAll}
+                    />
+                  ) : null}
+                </div>
               )}
             </div>
             {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}

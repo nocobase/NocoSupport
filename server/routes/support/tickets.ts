@@ -74,6 +74,7 @@ import {
   TicketDetail as TicketDetailSchema,
   TicketParams,
   TicketSummary,
+  ClaimTicketInput,
   UpdateTicketInput,
 } from './ticket-schemas.js';
 import {
@@ -184,7 +185,12 @@ export async function detailFor(
     ticketApprovalCount(deps.database, authz, id),
   ]);
   return ticketDetail(deps.database.connection(), row, {
-    can: { handle, assign },
+    // Anyone who handles tickets may take one nobody owns, even one out of their reach until they do.
+    can: {
+      handle,
+      assign,
+      claim: !row.ownerId && Boolean(await ticketPolicy(authz, 'handle')),
+    },
     taskCount,
     approvalCount,
     available,
@@ -928,6 +934,75 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       if (outcome === 'stale') throw await stale();
       const row = await visibleTicket(c, database, ticketId);
       return c.json({ data: await detailFor(deps, authz, me, row) });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/claim',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Claim a ticket',
+      operationId: 'claimTicket',
+      description:
+        'Requires `support.tickets` `handle`, on any tickets, and `view` on this one. Makes the caller the owner of a ticket that has none, whoever else may reach it.',
+      responses: {
+        '200': dataResponse(
+          TicketDetailSchema,
+          'The ticket, now the caller’s.',
+        ),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'Someone changed the ticket since it was read, or it has an owner by now (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator('json', ClaimTicketInput),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { version } = c.req.valid('json');
+      const me = userIdOf(c);
+      const authz = c.get('authz');
+      await visibleTicket(c, database, ticketId);
+      const claimed = await database.transaction(async (connection) => {
+        const row = await connection
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        if (!row || row.ownerId || Number(row.lifecycleVersion) !== version)
+          return false;
+        const now = new Date();
+        if (
+          !(await updateTicketIf(connection, ticketId, version, {
+            ownerId: me,
+            updatedAt: now,
+          }))
+        )
+          return false;
+        await appendEntry(connection, {
+          ticketId,
+          at: now,
+          type: 'activity',
+          actorType: 'person',
+          actorId: me,
+          action: 'assigned',
+          changes: [{ field: 'ownerId', from: null, to: me }],
+        });
+        return true;
+      });
+      const row = await visibleTicket(c, database, ticketId);
+      const detail = await detailFor(deps, authz, me, row);
+      if (!claimed) throw recordChanged(detail);
+      return c.json({ data: detail });
     },
   );
 

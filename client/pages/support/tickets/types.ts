@@ -172,7 +172,12 @@ export interface TicketDetail extends Omit<
   readonly sla: Sla;
   readonly version: number;
   readonly available: readonly AvailableTransition[];
-  readonly can: { readonly handle: boolean; readonly assign: boolean };
+  readonly can: {
+    readonly handle: boolean;
+    readonly assign: boolean;
+    /** Nobody owns it, and this person may take it. */
+    readonly claim?: boolean;
+  };
   /** The customer portal shows this ticket (portal design §2.3): replies reach the customer there. */
   readonly portalVisible?: boolean;
   /** Who reads it in the portal: the contact, or their whole company when it shares tickets. */
