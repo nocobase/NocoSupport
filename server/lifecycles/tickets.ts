@@ -85,6 +85,10 @@ export interface TicketLifecycleServices {
   readonly timeline: {
     activity(entry: TicketActivity): Promise<void>;
   };
+  readonly nextResponses: {
+    /** Ends the round the ticket had running as it stood before the transition, if any. */
+    ended(previous: Ticket, now: Date): Promise<void>;
+  };
 }
 
 export interface TicketTypes {
@@ -288,6 +292,14 @@ function toPending(useInput: boolean) {
   };
 }
 
+/** Completion settles every timer: a next response still owed counts as given now, so its round ends here. */
+async function recordCompletion(
+  context: TransitionHookContext<TicketTypes>,
+): Promise<void> {
+  await context.services.nextResponses.ended(context.previous, context.now);
+  await recordActivity(context);
+}
+
 /** The timeline entry of a transition, written in its transaction. */
 async function recordActivity({
   record,
@@ -433,7 +445,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
             updatedAt: context.now,
           };
         },
-        onTransition: recordActivity,
+        onTransition: recordCompletion,
       },
       // The customer confirms in the portal that the problem is solved: the done default sub-status, as the customer.
       customerResolved: {
@@ -453,7 +465,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
             updatedAt: context.now,
           };
         },
-        onTransition: recordActivity,
+        onTransition: recordCompletion,
       },
       reopen: {
         title: 'Reopen',
@@ -524,6 +536,10 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
           };
         },
         onTransition: async (context) => {
+          await context.services.nextResponses.ended(
+            context.previous,
+            context.now,
+          );
           await context.services.timeline.activity({
             ticketId: String(context.record.id),
             at: context.now,

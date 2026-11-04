@@ -380,6 +380,45 @@ describe('ticket SLA', () => {
     expect(storedSlaStatus({ ...stored, tracked: false }, now)).toBe('none');
   });
 
+  it('says how the next response rounds went, around the one running', () => {
+    const record = fresh('2026-10-30T00:00:00Z');
+    const replied: SlaRecord = {
+      ...record,
+      ...slaOnReply(policy, record, at('2026-10-30T00:30:00Z')),
+    };
+    const rounds = { total: 3, late: 1, lastAt: at('2026-10-30T01:00:00Z') };
+    // None running: their outcome, without making an open ticket overdue.
+    const between = slaView(
+      policy,
+      replied,
+      at('2026-10-30T01:10:00Z'),
+      rounds,
+    );
+    expect(between.timers.nextResponse).toMatchObject({
+      state: 'breached',
+      at: '2026-10-30T01:00:00.000Z',
+      rounds: { total: 3, late: 1 },
+    });
+    expect(between.status).toBe('ok');
+    expect(
+      slaView(policy, replied, at('2026-10-30T01:10:00Z'), {
+        ...rounds,
+        late: 0,
+      }).timers.nextResponse.state,
+    ).toBe('met');
+    // One running: it speaks for the timer, and says how the others went.
+    const asked: SlaRecord = {
+      ...replied,
+      ...slaOnCustomerMessage(policy, replied, at('2026-10-30T01:10:00Z')),
+    };
+    const running = slaView(policy, asked, at('2026-10-30T01:20:00Z'), rounds);
+    expect(running.timers.nextResponse).toMatchObject({
+      state: 'ok',
+      at: null,
+      rounds: { total: 3, late: 1 },
+    });
+  });
+
   it('lets a late reply go once it is given, while its own timer still says so', () => {
     const record = fresh('2026-10-30T00:00:00Z');
     const replied: SlaRecord = {

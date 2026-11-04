@@ -231,6 +231,13 @@ const Timer = z.object({
     description:
       'While the timer runs: how few minutes left make it `warning`; null when it never warns.',
   }),
+  rounds: z
+    .object({ total: z.number().int(), late: z.number().int() })
+    .optional()
+    .meta({
+      description:
+        'The next response alone, which comes round many times: how many rounds have ended and how many of those were late. With none running, `state` is their outcome and `at` when the last one ended.',
+    }),
 });
 export const Sla = z
   .object({

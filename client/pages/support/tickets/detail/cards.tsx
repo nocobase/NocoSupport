@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheckIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
 import type { LifecycleClient } from '@nocobase/lifecycle/react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -651,6 +651,12 @@ function TimerValue({
   readonly timer: LiveTimer;
 }): ReactElement {
   const lines = useTimerLines()(kind, timer);
+  const outcome =
+    timer.state === 'met'
+      ? { Icon: CircleCheckIcon, colour: 'text-(--status-success)' }
+      : timer.state === 'breached'
+        ? { Icon: CircleAlertIcon, colour: 'text-destructive' }
+        : null;
   return (
     <span className='flex flex-col py-1'>
       {lines.map((line, index) => (
@@ -659,13 +665,13 @@ function TimerValue({
           className={
             index > 0
               ? 'text-xs text-muted-foreground'
-              : timer.state === 'met'
-                ? 'inline-flex items-center gap-1 font-medium text-(--status-success)'
+              : outcome
+                ? `inline-flex items-center gap-1 font-medium tabular-nums ${outcome.colour}`
                 : 'tabular-nums'
           }
         >
-          {index === 0 && timer.state === 'met' ? (
-            <CircleCheckIcon aria-hidden='true' className='size-4 shrink-0' />
+          {index === 0 && outcome ? (
+            <outcome.Icon aria-hidden='true' className='size-4 shrink-0' />
           ) : null}
           {line}
         </span>

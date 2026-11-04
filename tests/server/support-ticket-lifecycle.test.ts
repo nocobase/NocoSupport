@@ -49,6 +49,7 @@ function services(): TicketLifecycleServices & { log: TicketActivity[] } {
         log.push(entry);
       },
     },
+    nextResponses: { ended: async () => undefined },
   };
 }
 

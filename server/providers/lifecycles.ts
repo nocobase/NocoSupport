@@ -30,6 +30,7 @@ import {
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
 import { ruleApprover } from '../support/approvals.js';
+import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
@@ -99,6 +100,10 @@ export function ticketLifecycleServices(
           .findOne({ filter: { status, key, enabled: true } });
         return row ? substatusRef(row) : undefined;
       },
+    },
+    nextResponses: {
+      ended: (previous, now) =>
+        recordEndedNextResponse(connection, previous, now),
     },
     timeline: {
       activity: async ({ ticketId, at, actor, action, changes }) => {

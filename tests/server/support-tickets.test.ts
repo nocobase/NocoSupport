@@ -682,6 +682,86 @@ test('the timeline records replies and notes with their SLA effects, and no cust
   expect(completed.body.data.ticket).toMatchObject({ status: 'done' });
 });
 
+test('each next response that ends leaves its round, and the ticket says how they went', async ({
+  testApp,
+  connection,
+}) => {
+  const { agent, company, contact } = await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: '令牌有效期',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  await connection.query
+    .updateTable('tickets')
+    .set({
+      slaPolicy: JSON.stringify({
+        hoursMode: 'always',
+        workDays: null,
+        dayStart: null,
+        dayEnd: null,
+        timezone: null,
+        warnPercent: 20,
+        firstResponse: 60,
+        nextResponse: 120,
+        resolution: 6000,
+      }),
+    })
+    .where('id', '=', id)
+    .execute();
+  const roundStarted = (minutesAgo: number) =>
+    connection.query
+      .updateTable('tickets')
+      .set({
+        nextResponseStartedAt: new Date(Date.now() - minutesAgo * 60_000),
+      })
+      .where('id', '=', id)
+      .execute();
+  const reply = () =>
+    send(agent, 'POST', `/tickets/${id}/entries`, {
+      type: 'reply',
+      content: '收到。',
+    });
+  const nextResponse = async () =>
+    (await send(agent, 'GET', `/tickets/${id}`)).body.data.sla.timers
+      .nextResponse;
+
+  // The first reply ends no round.
+  expect((await reply()).status).toBe(201);
+  expect((await nextResponse()).rounds).toBeUndefined();
+
+  // A reply in time ends one.
+  await roundStarted(60);
+  expect((await nextResponse()).state).toBe('ok');
+  expect((await reply()).status).toBe(201);
+  expect(await nextResponse()).toMatchObject({
+    state: 'met',
+    rounds: { total: 1, late: 0 },
+  });
+
+  // Completion counts one still owed as given: late, here, and that is what the whole ticket is left with.
+  await roundStarted(180);
+  expect((await fire(agent, id, 'complete')).status).toBe(200);
+  const done = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(done.sla.status).toBe('breached');
+  expect(done.sla.timers.nextResponse).toMatchObject({
+    state: 'breached',
+    rounds: { total: 2, late: 1 },
+  });
+  const rounds = await connection.query
+    .selectFrom('ticketNextResponses')
+    .select(['late'])
+    .where('ticketId', '=', id)
+    .execute();
+  expect(rounds.map((round) => Boolean(round.late)).sort()).toEqual([
+    false,
+    true,
+  ]);
+});
+
 test('a ticket takes the company’s service, or asks for one when it has several', async ({
   testApp,
 }) => {

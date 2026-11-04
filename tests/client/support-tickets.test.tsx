@@ -1320,6 +1320,10 @@ describe('ticket page', () => {
     expect(
       within(await header()).queryByText(enUS.tickets.sla.status.breached),
     ).not.toBeInTheDocument();
+    // Its own row says so, marked as a met one is.
+    const lateRow = await screen.findByText(enUS.tickets.sla.respondedLate);
+    expect(lateRow).toHaveClass('text-destructive');
+    expect(lateRow.querySelector('svg')).not.toBeNull();
   });
 
   it('marks the contact with their initial, outside the link to them', async () => {
@@ -1633,6 +1637,58 @@ describe('ticket page', () => {
     expect(await screen.findByText(waiting)).toBeInTheDocument();
     // The card's rows state how it stands: nothing there is worth copying.
     expect(screen.getByText(waiting).closest('[data-copyable]')).toBeNull();
+    // A met timer says only that: when is on the timeline.
+    expect(
+      screen.getByText(enUS.tickets.sla.met).parentElement,
+    ).toHaveTextContent(new RegExp(`^${enUS.tickets.sla.met}$`, 'u'));
+    page.unmount();
+
+    // It comes round many times: the row says how the rounds went, on a finished ticket too, and around one running.
+    const ended = {
+      target: 480,
+      dueAt: null,
+      at: '2026-10-29T12:00:00.000Z',
+      remainingMinutes: null,
+    };
+    page = await show({ status: 'done' }, undefined, {
+      ...ended,
+      state: 'met',
+      rounds: { total: 3, late: 0 },
+    });
+    expect(
+      await screen.findByText(
+        enUS.tickets.sla.metRounds_other.replace('{{count}}', '3'),
+      ),
+    ).toBeInTheDocument();
+    page.unmount();
+    page = await show({}, undefined, {
+      ...ended,
+      state: 'breached',
+      rounds: { total: 3, late: 1 },
+    });
+    expect(
+      await screen.findByText(
+        enUS.tickets.sla.lateRounds
+          .replace('{{late}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toHaveClass('text-destructive');
+    page.unmount();
+    page = await show({}, undefined, {
+      target: 480,
+      dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      at: null,
+      remainingMinutes: 60,
+      state: 'ok',
+      rounds: { total: 3, late: 1 },
+    });
+    expect(
+      await screen.findByText(
+        enUS.tickets.sla.earlierRounds
+          .replace('{{late}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toBeInTheDocument();
     page.unmount();
 
     // Before the first reply, on a finished ticket, or with no such target: nothing to say.

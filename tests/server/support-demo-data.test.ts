@@ -394,6 +394,19 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     expect([key, timers[timer].state]).toEqual([key, status]);
     expect([key, timers[timer].at !== null]).toEqual([key, settled]);
   }
+  // Each next response that ended left its round, on time or late, and the ticket says how they went.
+  const rounds = await query()
+    .selectFrom('ticketNextResponses')
+    .select(['ticketId', 'late'])
+    .execute();
+  expect(rounds.some((round) => !round.late)).toBe(true);
+  expect(rounds.length).toBeGreaterThan(0);
+  const { sla: withRounds } = (
+    await send(demoLead, 'GET', `/tickets/${rounds[0]!.ticketId}`)
+  ).body.data;
+  expect(withRounds.timers.nextResponse.rounds).toMatchObject({
+    total: rounds.filter((r) => r.ticketId === rounds[0]!.ticketId).length,
+  });
   // Its first reply came late, which its timer keeps; that is over, so the ticket is not overdue for it.
   const answeredLate = await timersOf('webhookRetry');
   expect(answeredLate.firstResponse.state).toBe('breached');
@@ -527,6 +540,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
   expect(
     await query().selectFrom('ticketParticipants').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('ticketNextResponses').select('id').execute(),
   ).toEqual([]);
   expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
     [],

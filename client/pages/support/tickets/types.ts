@@ -107,6 +107,8 @@ export interface Timer {
   readonly at: string | null;
   readonly remainingMinutes: number | null;
   readonly warnMinutes?: number | null;
+  /** The next response alone, which comes round many times: how the rounds already ended went. */
+  readonly rounds?: { readonly total: number; readonly late: number };
 }
 
 export interface Sla {

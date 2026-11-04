@@ -16,6 +16,7 @@ import {
   type FileView,
 } from './files.js';
 import { ticketEntryNotices } from './inbox-senders.js';
+import { nextResponseRoundsOf } from './next-responses.js';
 import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 
 import {
@@ -965,7 +966,12 @@ export async function ticketDetail(
           )?.toISOString() ?? null)
         : null,
     statusChangedAt: iso(row.statusChangedAt) ?? '',
-    sla: slaView(slaPolicyOfRow(row), slaRecordOf(row), now),
+    sla: slaView(
+      slaPolicyOfRow(row),
+      slaRecordOf(row),
+      now,
+      await nextResponseRoundsOf(connection, str(row.id)),
+    ),
     version: Number(row.lifecycleVersion ?? 0),
     taskCount: extras.taskCount,
     approvalCount: extras.approvalCount,

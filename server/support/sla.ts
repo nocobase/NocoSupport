@@ -547,6 +547,15 @@ export interface TimerView {
   readonly remainingMinutes: number | null;
   /** While it runs: how few minutes left make it `warning`; null when it never warns. */
   readonly warnMinutes?: number | null;
+  /** The next response alone, which comes round many times: how the rounds already ended went. */
+  readonly rounds?: { readonly total: number; readonly late: number };
+}
+
+/** How the ended rounds of a ticket's next response went. */
+export interface NextResponseRounds {
+  readonly total: number;
+  readonly late: number;
+  readonly lastAt: Date;
 }
 
 export interface SlaView {
@@ -616,6 +625,7 @@ export function slaView(
   policy: SlaPolicy | null,
   record: SlaRecord,
   now: Date,
+  rounds: NextResponseRounds | null = null,
 ): SlaView {
   if (!policy)
     return {
@@ -639,17 +649,24 @@ export function slaView(
     else firstResponse = running(policy, timers.firstResponse, due, now);
   }
 
+  const ended = rounds ? { total: rounds.total, late: rounds.late } : undefined;
   let nextResponse: TimerView =
     policy.nextResponse === null
       ? NONE
       : { ...NONE, target: policy.nextResponse };
   if (timers.nextResponse && record.status !== 'done')
-    nextResponse = running(
-      policy,
-      timers.nextResponse,
-      schedule.nextResponseDueAt!,
-      now,
-    );
+    nextResponse = {
+      ...running(policy, timers.nextResponse, schedule.nextResponseDueAt!, now),
+      ...(ended ? { rounds: ended } : {}),
+    };
+  // None running: what is left to say is how the rounds went.
+  else if (rounds)
+    nextResponse = {
+      ...nextResponse,
+      state: rounds.late > 0 ? 'breached' : 'met',
+      at: iso(rounds.lastAt),
+      rounds: ended,
+    };
 
   let resolution = NONE;
   if (timers.resolution) {

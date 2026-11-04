@@ -26,12 +26,16 @@ export function useTimerLines(): (
         lines.push(t('tickets.sla.paused'));
         break;
       case 'met':
-        // As the rows around it: where it stands, then the time in the smaller line.
-        lines.push(t('tickets.sla.met'));
-        if (timer.at) lines.push(format.dateTime(timer.at));
+        // The outcome is all it says: when it happened is on the timeline.
+        lines.push(
+          timer.rounds
+            ? t('tickets.sla.metRounds', { count: timer.rounds.total })
+            : t('tickets.sla.met'),
+        );
         break;
       case 'breached':
-        // How far overdue says it is breached; only one already settled needs the word.
+        // How far overdue says it is breached and still owed; one already settled says what came late, or a bare word
+        // would read as not done yet.
         if (!timer.at && timer.remainingMinutes !== null) {
           lines.push(
             t('tickets.sla.overdue', {
@@ -44,17 +48,16 @@ export function useTimerLines(): (
             );
           break;
         }
-        lines.push(t('tickets.sla.status.breached'));
-        if (timer.at)
-          lines.push(
-            kind === 'resolution'
-              ? t('tickets.sla.completedLate', {
-                  time: format.dateTime(timer.at),
-                })
-              : t('tickets.sla.respondedLate', {
-                  time: format.dateTime(timer.at),
-                }),
-          );
+        lines.push(
+          timer.rounds
+            ? t('tickets.sla.lateRounds', {
+                late: timer.rounds.late,
+                total: timer.rounds.total,
+              })
+            : kind === 'resolution'
+              ? t('tickets.sla.completedLate')
+              : t('tickets.sla.respondedLate'),
+        );
         break;
       default:
         if (timer.remainingMinutes !== null)
@@ -76,6 +79,16 @@ export function useTimerLines(): (
             t('tickets.sla.dueAt', { time: format.dateTime(timer.dueAt) }),
           );
     }
+    // A round running now, after others that have ended.
+    if (!timer.at && timer.rounds)
+      lines.push(
+        timer.rounds.late > 0
+          ? t('tickets.sla.earlierRounds', {
+              late: timer.rounds.late,
+              total: timer.rounds.total,
+            })
+          : t('tickets.sla.earlierRoundsMet', { total: timer.rounds.total }),
+      );
     return lines;
   };
 }

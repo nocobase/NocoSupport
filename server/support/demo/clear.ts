@@ -249,6 +249,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     await deleteWhere(connection, 'approvals', 'id', approvals);
     for (const table of [
       'ticketEntries',
+      'ticketNextResponses',
       'ticketTags',
       'ticketParticipants',
       'ticketTaskLinks',

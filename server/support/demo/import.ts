@@ -20,6 +20,7 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
+import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
@@ -926,6 +927,7 @@ async function runStep(
       if (!who.portalUser) {
         const row = await ticketRow(connection, ticketId);
         const changes = slaOnReply(slaPolicyOfRow(row), slaRecordOf(row), at);
+        await recordEndedNextResponse(connection, row, at);
         if (
           !(await updateTicketIf(
             connection,
@@ -962,6 +964,7 @@ async function runStep(
       const changes = customer
         ? slaOnCustomerMessage(policy, slaRecordOf(row), at)
         : slaOnReply(policy, slaRecordOf(row), at);
+      if (!customer) await recordEndedNextResponse(connection, row, at);
       if (
         !(await updateTicketIf(
           connection,

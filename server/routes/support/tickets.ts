@@ -19,6 +19,7 @@ import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
+import { recordEndedNextResponse } from '../../support/next-responses.js';
 import { slaOnReply, slaSchedule, startOfLocalDay } from '../../support/sla.js';
 import {
   parseJson,
@@ -1200,6 +1201,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             const changes = responds
               ? slaOnReply(policy, slaRecordOf(row), now)
               : null;
+            if (responds) await recordEndedNextResponse(transaction, row, now);
             if (
               !(await updateTicketIf(
                 transaction,
