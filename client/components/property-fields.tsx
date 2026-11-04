@@ -134,10 +134,13 @@ export function PropertyCard({
   busy = false,
   variant = 'form',
   framed = true,
+  titleBadge,
   children,
   labels = defaultPropertyFieldLabels,
 }: {
   readonly title: string;
+  /** A short mark beside the title, such as where an SLA stands (application addition). */
+  readonly titleBadge?: ReactNode;
   readonly busy?: boolean;
   readonly variant?: PropertyCardVariant;
   /** Without a frame, the fields sit straight on the page, for a side column of one card (application addition). */
@@ -166,6 +169,7 @@ export function PropertyCard({
           )}
         >
           {title}
+          {titleBadge}
           {busy ? (
             <Loader2Icon
               className='size-3.5 animate-spin text-muted-foreground'

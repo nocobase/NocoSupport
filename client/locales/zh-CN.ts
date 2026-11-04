@@ -797,7 +797,6 @@ const zhCN: AppResource = {
       none: '不考核',
       pausedTotal: '累计暂停',
       hours: '工作时间',
-      hint: '按服务的工作时间计算。',
       noTargets: '这个服务没有设置 SLA 时限。',
     },
     duration: { hm: '{{h}} 小时 {{m}} 分钟', dh: '{{d}} 天 {{h}} 小时' },

@@ -874,7 +874,6 @@ const enUS = {
       none: 'Not tracked',
       pausedTotal: 'Paused in total',
       hours: 'Business hours',
-      hint: "Counted in the service's business hours.",
       noTargets: 'This service sets no SLA targets.',
     },
     duration: { hm: '{{h}} h {{m}} min', dh: '{{d}} d {{h}} h' },

@@ -587,6 +587,11 @@ export function SlaCard({
   return (
     <PropertyCard
       title={t('tickets.sla.title')}
+      titleBadge={
+        sla.status === 'none' ? undefined : (
+          <SlaBadge status={sla.status} size='sm' />
+        )
+      }
       variant='inline'
       framed={false}
       labels={labels}
@@ -597,10 +602,11 @@ export function SlaCard({
         </p>
       ) : (
         <>
-          <div>
-            <SlaBadge status={sla.status} />
-          </div>
-          {SLA_KINDS.map((kind) => (
+          {/* Next response only once it has something to say: it starts with a customer's message after a reply. */}
+          {SLA_KINDS.filter(
+            (kind) =>
+              kind !== 'nextResponse' || sla.timers[kind].state !== 'none',
+          ).map((kind) => (
             <PropertyRow key={kind} label={t(`services.kind.${kind}`)}>
               <TimerValue
                 kind={kind}
@@ -627,9 +633,6 @@ export function SlaCard({
               </span>
             </PropertyRow>
           ) : null}
-          <p className='text-xs text-muted-foreground'>
-            {t('tickets.sla.hint')}
-          </p>
         </>
       )}
     </PropertyCard>
