@@ -355,11 +355,52 @@ describe('tickets list', () => {
     await render('/tickets/all');
 
     expect(
-      await screen.findByText(enUS.tickets.empty.title),
+      await screen.findByText(enUS.tickets.empty.noOpen),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: enUS.tickets.create.action }),
     ).toHaveLength(1);
+  });
+
+  it('shows only unresolved tickets unless every status is asked for', async () => {
+    const asked = (query: Record<string, unknown>) =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining(query),
+        }),
+      );
+    await render('/tickets/all');
+    await waitFor(() => asked({ view: 'all', status: 'open' }));
+    // The default is no filter the person chose: nothing to clear.
+    expect(
+      await screen.findByRole('button', { name: enUS.listToolbar.filters }),
+    ).toBeInTheDocument();
+    cleanup();
+    api.mockClear();
+
+    listAnswer = () => page([]);
+    await render('/tickets/all');
+    // Nothing open: all the statuses are one click away, and the view is not "filtered".
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.tickets.filters.allStatuses,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.not.objectContaining({ status: expect.anything() }),
+        }),
+      ),
+    );
+    cleanup();
+    api.mockClear();
+
+    listAnswer = () => page([summary]);
+    await render('/tickets/all?status=done');
+    await waitFor(() => asked({ view: 'all', status: 'done' }));
   });
 
   it('keeps the header action on an empty view other than All', async () => {

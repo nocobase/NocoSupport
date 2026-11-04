@@ -716,7 +716,7 @@ const zhCN: AppResource = {
     description: '客户提交和你录入的所有工单。',
     views: {
       label: '工单视图',
-      all: '全部',
+      all: '未完成',
       mine: '我的',
       unassigned: '未分配',
       warning: '快超时',
@@ -724,7 +724,7 @@ const zhCN: AppResource = {
     },
     search: { label: '搜索工单', placeholder: '搜索编号或标题…' },
     filters: {
-      open: '未完成',
+      allStatuses: '全部状态',
       searchOwner: '搜索人员',
       searchCompany: '搜索公司',
       createdPresets: {
@@ -976,6 +976,7 @@ const zhCN: AppResource = {
     },
     empty: {
       title: '还没有工单',
+      noOpen: '没有未完成的工单',
       description: '客户在客户工单中心提交、或你录入的工单会出现在这里。',
       noResults: '没有符合条件的工单',
       mine: {

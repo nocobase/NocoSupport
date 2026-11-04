@@ -790,7 +790,7 @@ const enUS = {
     description: 'Every ticket customers submitted or you entered.',
     views: {
       label: 'Ticket views',
-      all: 'All',
+      all: 'Open',
       mine: 'Mine',
       unassigned: 'Unassigned',
       warning: 'At risk',
@@ -801,7 +801,7 @@ const enUS = {
       placeholder: 'Search by number or title…',
     },
     filters: {
-      open: 'Not done',
+      allStatuses: 'All statuses',
       searchOwner: 'Search people',
       searchCompany: 'Search companies',
       createdPresets: {
@@ -1068,6 +1068,7 @@ const enUS = {
     },
     empty: {
       title: 'No tickets yet',
+      noOpen: 'No open tickets',
       description:
         'Tickets customers submit in the portal, or that you enter, appear here.',
       noResults: 'No tickets match your filters',

@@ -121,6 +121,10 @@ const REQUEST_FILTERS = [
 ] as const;
 /** The views that choose their own owner, where an owner filter would contradict them (design I-1). */
 const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
+/** The views the list itself narrows to unresolved tickets; the server does it for the others (design §3.2). */
+const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
+/** The views of work still to be done, on the server too, where every status would mean nothing. */
+const OPEN_ONLY_VIEWS: readonly TicketView[] = ['warning', 'breached'];
 const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Module constants, so the columns stay memoized and a re-render of the list does not remount its cells.
 const COLUMNS: readonly TicketColumn[] = [
@@ -199,11 +203,18 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     });
   const read = (name: string) => searchParams.get(name) || undefined;
   const statusParam = read('status');
+  // `all` asks for every status; without a choice these views show what is still to be done (`DEFAULT_OPEN_VIEWS`).
   const status =
-    statusParam === 'open' || isOneOfValues(TICKET_STATES, statusParam)
+    statusParam === 'all' || isOneOfValues(TICKET_STATES, statusParam)
       ? statusParam
       : undefined;
-  const substatusId = status ? read('substatusId') : undefined;
+  const chosenState = status === 'all' ? undefined : status;
+  const requestStatus =
+    chosenState ??
+    (status !== 'all' && DEFAULT_OPEN_VIEWS.includes(view)
+      ? 'open'
+      : undefined);
+  const substatusId = chosenState ? read('substatusId') : undefined;
   const priorityParam = read('priority');
   const priority = isOneOfValues(PRIORITIES, priorityParam)
     ? priorityParam
@@ -255,7 +266,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
     view,
-    ...(status ? { status } : {}),
+    ...(requestStatus ? { status: requestStatus } : {}),
+    // Mine leaves done tickets out unless told otherwise.
+    ...(view === 'mine' && status === 'all' ? { includeDone: 'true' } : {}),
     ...(substatusId ? { substatusId } : {}),
     ...(priority ? { priority } : {}),
     ...(ownerId ? { ownerId } : {}),
@@ -287,7 +300,13 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const shownView = shownQuery.get('view');
-  const rowsFiltered = REQUEST_FILTERS.some((name) => shownQuery.get(name));
+  // The default `status=open` is not a filter the person chose.
+  const rowsFiltered = REQUEST_FILTERS.some((name) =>
+    name === 'status'
+      ? shownQuery.get(name) !== null && shownQuery.get(name) !== 'open'
+      : shownQuery.get(name),
+  );
+  const onlyOpenShown = shownQuery.get('status') === 'open';
 
   const ticketOptions = useTicketOptions();
   const services = useListData<{ data: (Named & { enabled: boolean })[] }>(
@@ -403,9 +422,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
 
   const substatusOptions = (() => {
     const options = ticketOptions.options?.substatuses;
-    if (!options || !status) return [];
-    const states =
-      status === 'open' ? (['pending', 'paused'] as const) : [status];
+    if (!options || !chosenState) return [];
+    const states = [chosenState];
     return states.flatMap((state) =>
       options[state].map((item) => ({
         value: item.id,
@@ -420,7 +438,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       key: 'status',
       label: t('tickets.fields.status'),
       options: [
-        { value: 'open', label: t('tickets.filters.open') },
+        ...(OPEN_ONLY_VIEWS.includes(view)
+          ? []
+          : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
         ...TICKET_STATES.map((value) => ({
           value,
           label: t(`tickets.status.${value}`),
@@ -430,7 +450,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       onChange: (value) => changeParams({ status: value, substatusId: null }),
     },
     // The sub-statuses belong to the chosen status, so they are offered once a status is.
-    ...(status
+    ...(chosenState
       ? [
           {
             key: 'substatusId',
@@ -564,7 +584,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           <EmptyMedia variant='icon'>
             <TicketIcon />
           </EmptyMedia>
-          <EmptyTitle>{t('tickets.empty.title')}</EmptyTitle>
+          <EmptyTitle>
+            {t(onlyOpenShown ? 'tickets.empty.noOpen' : 'tickets.empty.title')}
+          </EmptyTitle>
           <EmptyDescription>
             {canCreate
               ? t('tickets.empty.description')
@@ -572,7 +594,23 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           </EmptyDescription>
         </EmptyHeader>
         {/* While the list is empty the primary action is only here (guideline L7). */}
-        {canCreate ? <EmptyContent>{createButton}</EmptyContent> : null}
+        {canCreate || onlyOpenShown ? (
+          <EmptyContent>
+            <div className='flex flex-wrap justify-center gap-2'>
+              {canCreate ? createButton : null}
+              {onlyOpenShown ? (
+                <Button
+                  variant='outline'
+                  onClick={() =>
+                    changeParams({ status: 'all', substatusId: null })
+                  }
+                >
+                  {t('tickets.filters.allStatuses')}
+                </Button>
+              ) : null}
+            </div>
+          </EmptyContent>
+        ) : null}
       </Empty>
     );
   } else if (
