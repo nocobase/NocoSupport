@@ -33,6 +33,7 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 
+import { useCollapsedSidebarOnPage } from '../../../../layouts/use-collapsed-sidebar-on-page.js';
 import {
   TICKET_APPROVALS_TITLE_ID,
   TicketApprovalsCard,
@@ -85,6 +86,8 @@ const DETAIL_REFRESH_MS = 60_000;
  */
 export default function TicketPage(): ReactElement {
   const { ticketId = '' } = useParams();
+  // A ticket's conversation and its details need the width.
+  useCollapsedSidebarOnPage();
   return <TicketPageContent key={ticketId} ticketId={ticketId} />;
 }
 
