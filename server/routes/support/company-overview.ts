@@ -48,15 +48,12 @@ const companyIn =
 function ticketConditions(now: Date) {
   const open: Condition = (f) =>
     f.or([f.string('status').eq('pending'), f.string('status').eq('paused')]);
+  // Only ever asked of open tickets, which stand by what is still overdue: a reply given late is over.
   const breached: Condition = (f) =>
-    f.or([
-      f.boolean('slaBreached').isTrue(),
-      f.and([f.date('slaDueAt').notEmpty(), f.date('slaDueAt').notAfter(now)]),
-    ]);
+    f.and([f.date('slaDueAt').notEmpty(), f.date('slaDueAt').notAfter(now)]);
   // Past the warning time and not breached: breached tickets count once, as breached.
   const atRisk: Condition = (f) =>
     f.and([
-      f.boolean('slaBreached').isFalse(),
       f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]),
       f.date('slaWarnAt').notEmpty(),
       f.date('slaWarnAt').notAfter(now),

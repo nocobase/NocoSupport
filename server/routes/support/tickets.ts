@@ -299,19 +299,22 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           f.string('status').eq('pending'),
           f.string('status').eq('paused'),
         ]);
+      // As `storedSlaStatus` says it: an open ticket by what is still overdue, a reply given late being over; a done one
+      // by whether it kept to its targets.
       const breached: Condition = (f) =>
         f.or([
-          f.boolean('slaBreached').isTrue(),
+          f.and([
+            f.string('status').eq('done'),
+            f.boolean('slaBreached').isTrue(),
+          ]),
           f.and([
             f.date('slaDueAt').notEmpty(),
             f.date('slaDueAt').notAfter(now),
           ]),
         ]);
+      // Only ever asked of open tickets: a done one has no due time, and nothing to warn of.
       const notBreached: Condition = (f) =>
-        f.and([
-          f.boolean('slaBreached').isFalse(),
-          f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]),
-        ]);
+        f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]);
       const warning: Condition = (f) =>
         f.and([
           f.date('slaWarnAt').notEmpty(),

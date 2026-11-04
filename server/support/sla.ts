@@ -669,16 +669,23 @@ export function slaView(
   }
 
   const states = [firstResponse.state, nextResponse.state, resolution.state];
-  const status: SlaStatus =
-    record.slaBreached || states.includes('breached')
-      ? 'breached'
-      : states.includes('warning')
-        ? 'warning'
-        : policy.firstResponse !== null ||
-            policy.nextResponse !== null ||
-            policy.resolution !== null
-          ? 'ok'
-          : 'none';
+  // An open ticket stands by what is still owed: a reply given late is over, and only its own timer still says so. A
+  // done ticket owes nothing, so all there is left to say of it is whether it kept to its targets.
+  const breached =
+    record.status === 'done'
+      ? record.slaBreached || states.includes('breached')
+      : [firstResponse, nextResponse, resolution].some(
+          (timer) => timer.state === 'breached' && timer.at === null,
+        );
+  const status: SlaStatus = breached
+    ? 'breached'
+    : states.includes('warning')
+      ? 'warning'
+      : policy.firstResponse !== null ||
+          policy.nextResponse !== null ||
+          policy.resolution !== null
+        ? 'ok'
+        : 'none';
   return {
     status,
     dueAt: iso(schedule.slaDueAt),
@@ -697,6 +704,7 @@ export function slaView(
 /** The overall status a list row shows, from the stored fields alone. */
 export function storedSlaStatus(
   stored: {
+    readonly done: boolean;
     readonly slaBreached: boolean;
     readonly slaDueAt: Date | null;
     readonly slaWarnAt: Date | null;
@@ -704,7 +712,10 @@ export function storedSlaStatus(
   },
   now: Date,
 ): SlaStatus {
-  if (stored.slaBreached || (stored.slaDueAt && stored.slaDueAt <= now))
+  if (
+    (stored.done && stored.slaBreached) ||
+    (stored.slaDueAt && stored.slaDueAt <= now)
+  )
     return 'breached';
   if (stored.slaWarnAt && stored.slaWarnAt <= now) return 'warning';
   return stored.tracked ? 'ok' : 'none';

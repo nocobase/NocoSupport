@@ -210,7 +210,8 @@ export const CompanyTicketStats = z
       .int()
       .meta({ description: 'Tickets not done: pending or paused.' }),
     breachedTickets: z.number().int().meta({
-      description: 'Open tickets whose SLA is breached.',
+      description:
+        'Open tickets with a response or resolution overdue, not counting a reply already given late.',
     }),
     atRiskTickets: z.number().int().meta({
       description:

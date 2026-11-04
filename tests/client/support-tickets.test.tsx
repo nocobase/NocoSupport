@@ -1262,18 +1262,36 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
     view.unmount();
 
-    // A breach already settled stays said, whatever a later timer has left.
-    await show('breached', {
-      firstResponse: {
-        ...running('breached', 0),
-        at: '2026-10-29T09:00:00.000Z',
-        remainingMinutes: null,
-      },
+    // A reply given late is over: the tag says what is still owed, and only that timer's own row says it was late.
+    const answeredLate = {
+      ...running('breached', 0),
+      at: '2026-10-29T09:00:00.000Z',
+      remainingMinutes: null,
+    };
+    view = await show('ok', {
+      firstResponse: answeredLate,
       resolution: running('ok', 200),
     });
     expect(
-      await within(await header()).findByText(enUS.tickets.sla.status.breached),
+      await within(await header()).findByText(
+        enUS.tickets.sla.remaining.replace('{{duration}}', '3h 20m'),
+      ),
     ).toBeInTheDocument();
+    expect(
+      within(await header()).queryByText(enUS.tickets.sla.status.breached),
+    ).not.toBeInTheDocument();
+    view.unmount();
+
+    await show('ok', {
+      firstResponse: answeredLate,
+      resolution: { ...stopped, state: 'paused' },
+    });
+    expect(
+      await within(await header()).findByText(enUS.tickets.sla.headerPaused),
+    ).toBeInTheDocument();
+    expect(
+      within(await header()).queryByText(enUS.tickets.sla.status.breached),
+    ).not.toBeInTheDocument();
   });
 
   it('marks the contact with their initial, outside the link to them', async () => {

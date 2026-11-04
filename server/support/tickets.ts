@@ -860,6 +860,7 @@ function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {
   return {
     status: storedSlaStatus(
       {
+        done: row.status === 'done',
         slaBreached: Boolean(row.slaBreached),
         slaDueAt: due,
         slaWarnAt: toDate(row.slaWarnAt),

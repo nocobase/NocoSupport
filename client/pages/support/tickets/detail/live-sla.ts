@@ -54,7 +54,10 @@ function liveTimer(timer: Timer, readAt: number, now: number): LiveTimer {
   };
 }
 
-/** The SLA as it stands at `now`, from what the server said at `readAt`; a breach already settled stays. */
+/**
+ * The SLA as it stands at `now`, from what the server said at `readAt`. A timer it answered late stays breached on its
+ * own, without making the whole SLA so: that takes one still overdue.
+ */
 export function liveSla(sla: Sla, readAt: number, now: number): LiveSla {
   const timers = {
     firstResponse: liveTimer(sla.timers.firstResponse, readAt, now),
@@ -63,7 +66,10 @@ export function liveSla(sla: Sla, readAt: number, now: number): LiveSla {
   };
   const states = SLA_KINDS.map((kind) => timers[kind].state);
   const status =
-    sla.status === 'breached' || states.includes('breached')
+    sla.status === 'breached' ||
+    SLA_KINDS.some(
+      (kind) => timers[kind].state === 'breached' && timers[kind].at === null,
+    )
       ? 'breached'
       : states.includes('warning')
         ? 'warning'

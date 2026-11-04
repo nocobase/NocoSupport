@@ -352,28 +352,58 @@ describe('ticket SLA', () => {
 
   it('derives a list status from the stored fields', () => {
     const now = at('2026-10-30T01:00:00Z');
+    const stored = {
+      done: false,
+      slaBreached: false,
+      slaDueAt: null,
+      slaWarnAt: null,
+      tracked: true,
+    };
     expect(
       storedSlaStatus(
         {
-          slaBreached: false,
+          ...stored,
           slaDueAt: at('2026-10-30T02:00:00Z'),
           slaWarnAt: at('2026-10-30T00:30:00Z'),
-          tracked: true,
         },
         now,
       ),
     ).toBe('warning');
     expect(
-      storedSlaStatus(
-        { slaBreached: true, slaDueAt: null, slaWarnAt: null, tracked: true },
-        now,
-      ),
+      storedSlaStatus({ ...stored, slaDueAt: at('2026-10-30T00:30:00Z') }, now),
     ).toBe('breached');
+    // A reply given late is over: an open ticket stands by what it still owes.
+    expect(storedSlaStatus({ ...stored, slaBreached: true }, now)).toBe('ok');
     expect(
-      storedSlaStatus(
-        { slaBreached: false, slaDueAt: null, slaWarnAt: null, tracked: false },
-        now,
-      ),
-    ).toBe('none');
+      storedSlaStatus({ ...stored, done: true, slaBreached: true }, now),
+    ).toBe('breached');
+    expect(storedSlaStatus({ ...stored, tracked: false }, now)).toBe('none');
+  });
+
+  it('lets a late reply go once it is given, while its own timer still says so', () => {
+    const record = fresh('2026-10-30T00:00:00Z');
+    const replied: SlaRecord = {
+      ...record,
+      ...slaOnReply(policy, record, at('2026-10-30T01:30:00Z')),
+    };
+    const view = slaView(policy, replied, at('2026-10-30T01:40:00Z'));
+    expect(view.timers.firstResponse).toMatchObject({
+      state: 'breached',
+      at: '2026-10-30T01:30:00.000Z',
+    });
+    expect(view.status).toBe('ok');
+    // A timer overdue again is breached, whatever came before it.
+    expect(slaView(policy, replied, at('2026-10-30T11:00:00Z')).status).toBe(
+      'breached',
+    );
+    // Done, whether it kept to its targets is all that is left to say.
+    const done: SlaRecord = {
+      ...replied,
+      ...slaOnComplete(policy, replied, at('2026-10-30T02:00:00Z')),
+      status: 'done',
+    };
+    expect(slaView(policy, done, at('2026-10-30T03:00:00Z')).status).toBe(
+      'breached',
+    );
   });
 });

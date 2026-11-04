@@ -32,11 +32,16 @@ function nextTimer(sla: LiveSla): NextTimer | undefined {
   return next;
 }
 
-/** The timers the tag speaks for: every one past its target once any is, else the next due, else those paused. */
+/**
+ * The timers the tag speaks for: every one overdue once any is, else the next due, else those paused; of a done ticket
+ * that missed a target, those it missed.
+ */
 function timersOfTag(sla: LiveSla, next: NextTimer | undefined): SlaKind[] {
   const inState = (state: TimerState) =>
     SLA_KINDS.filter((kind) => sla.timers[kind].state === state);
   const breached = inState('breached');
+  const overdue = breached.filter((kind) => sla.timers[kind].at === null);
+  if (overdue.length > 0) return overdue;
   if (sla.status === 'breached' && breached.length > 0) return breached;
   if (next) return [next.kind];
   const paused = inState('paused');

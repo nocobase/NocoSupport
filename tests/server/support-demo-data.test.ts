@@ -388,13 +388,22 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ['nightChangeFailed', 'breached', 'firstResponse', false],
     ['drawingUpload', 'breached', 'nextResponse', false],
     ['orderApiDown', 'breached', 'resolution', false],
-    ['webhookRetry', 'breached', 'firstResponse', true],
   ] as const) {
     const timers = await timersOf(key);
     expect([key, timers.status]).toEqual([key, status]);
     expect([key, timers[timer].state]).toEqual([key, status]);
     expect([key, timers[timer].at !== null]).toEqual([key, settled]);
   }
+  // Its first reply came late, which its timer keeps; that is over, so the ticket is not overdue for it.
+  const answeredLate = await timersOf('webhookRetry');
+  expect(answeredLate.firstResponse.state).toBe('breached');
+  expect(answeredLate.firstResponse.at).not.toBeNull();
+  expect(answeredLate.status).not.toBe('breached');
+  const overdue = await send(demoLead, 'GET', '/tickets?view=breached');
+  expect(overdue.status).toBe(200);
+  expect(overdue.body.data.map((t: Body) => t.title)).not.toContain(
+    zhCN.tickets.find((t) => t.key === 'webhookRetry')!.title,
+  );
   expect((await timersOf('roomSystemQuestion')).status).toBe('none');
   // Some tickets bring colleagues in along the way, never their owner or anyone twice, at the moment the story says.
   const addedTo = zhCN.tickets.flatMap((ticket) => {
