@@ -65,18 +65,26 @@ import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
 
-// The page's two columns and its side column, as a company's page lays them out: the side column is white from the
-// top of the page to its bottom, against its right edge (the negative margins undo the page's padding).
-const COLUMNS = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]';
-// Opened from a list, the list's tickets come first from xl up, against the page's left edge and scrolling apart.
-const QUEUE_COLUMNS =
-  'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[17rem_minmax(0,1fr)_19rem]';
+// The page's columns. From lg up the page itself holds still: it is exactly as tall as the content area, the screen less
+// the header's h-16 in spacing units as a density preset scales it (the negative margins undo the page's padding), and
+// each column scrolls apart. The side column is white from the top of the page to
+// its bottom, against its right edge, as a company's page has it.
+const FIXED_PAGE =
+  'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
+const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+// Opened from a list, the list's tickets come first from xl up, against the page's left edge.
+const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[17rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 const QUEUE =
-  'hidden xl:sticky xl:top-0 xl:-my-8 xl:-ml-8 xl:block xl:h-[calc(100svh-4rem)] xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
-// The conversation's column, half the page's padding above its title.
-const MIDDLE = '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4';
+  'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
+// The conversation's column, half the page's padding above its title: the conversation scrolls, and under it the
+// composer stays where it is, half the page's padding above the bottom.
+const MIDDLE =
+  '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4 lg:mt-0 lg:min-h-0 lg:pb-4';
+// The small side padding keeps the focus rings of what is inside from being cut off by the scrolling.
+const CONVERSATION =
+  'flex min-w-0 flex-col gap-4 lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pt-4 lg:[scrollbar-width:thin]';
 const ASIDE =
-  'flex min-w-0 flex-col gap-8 lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6';
+  'flex min-w-0 flex-col gap-8 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-6 lg:[scrollbar-width:thin]';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -214,6 +222,7 @@ function TicketPageContent({
     if (gone) notFoundRef.current?.focus();
   }, [gone]);
 
+  const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const onPosted = useCallback(
     (entries: readonly Entry[], saved: TicketDetail) => {
@@ -221,9 +230,10 @@ function TicketPageContent({
       append(entries);
       reloadNewest();
       reloadList?.();
-      requestAnimationFrame(() =>
-        endRef.current?.scrollIntoView?.({ block: 'nearest' }),
-      );
+      requestAnimationFrame(() => {
+        conversationEndRef.current?.scrollIntoView?.({ block: 'nearest' });
+        endRef.current?.scrollIntoView?.({ block: 'nearest' });
+      });
     },
     [replaceData, append, reloadNewest, reloadList],
   );
@@ -429,15 +439,17 @@ function TicketPageContent({
           </div>
         ) : null}
         <div className={MIDDLE}>
-          {header}
-          <div
-            role='status'
-            aria-label={t('status.loading')}
-            className='flex flex-col gap-3'
-          >
-            <Skeleton className='h-24 w-full' />
-            <Skeleton className='h-5 w-2/3' />
-            <Skeleton className='h-24 w-full' />
+          <div className={CONVERSATION}>
+            {header}
+            <div
+              role='status'
+              aria-label={t('status.loading')}
+              className='flex flex-col gap-3'
+            >
+              <Skeleton className='h-24 w-full' />
+              <Skeleton className='h-5 w-2/3' />
+              <Skeleton className='h-24 w-full' />
+            </div>
           </div>
         </div>
         <div className={ASIDE}>
@@ -455,8 +467,11 @@ function TicketPageContent({
           </div>
         ) : null}
         <div className={MIDDLE}>
-          {header}
-          <Timeline ticket={ticket} timeline={timeline} />
+          <div className={CONVERSATION}>
+            {header}
+            <Timeline ticket={ticket} timeline={timeline} />
+            <div ref={conversationEndRef} />
+          </div>
           {ticket.can.handle ? (
             <Composer
               ticket={ticket}
@@ -471,11 +486,10 @@ function TicketPageContent({
               {t('tickets.detail.readOnly')}
             </p>
           )}
-          {/* After the composer: scrolling it into view puts the newest entry right above the sticky composer. */}
+          {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
           <div ref={endRef} />
         </div>
-        {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4): there a white column from
-            the top of the page to its bottom, against its right edge, as a company's page has. */}
+        {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
         <aside className={ASIDE}>
           <PropertiesCard
             ticket={ticket}

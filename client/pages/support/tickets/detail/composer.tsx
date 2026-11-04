@@ -344,7 +344,8 @@ export function Composer({
     <section
       aria-label={t('tickets.composer.label')}
       data-dragging={drop.dragging ? true : undefined}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4 data-dragging:border-dashed data-dragging:border-primary lg:sticky lg:bottom-4'
+      // Under the conversation, which scrolls: it does not give up height to it.
+      className='flex shrink-0 flex-col gap-3 rounded-lg border bg-card p-4 data-dragging:border-dashed data-dragging:border-primary'
       {...drop.handlers}
     >
       <Tabs
