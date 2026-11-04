@@ -764,7 +764,7 @@ const zhCN: AppResource = {
     moreTags: '另有 {{count}} 个标签：{{names}}',
     participantsCount: '{{count}} 人',
     pausedUntilShort: '至 {{time}}',
-    status: { pending: '待处理', paused: '已暂停', done: '已完成' },
+    status: { pending: '待处理', paused: '暂停中', done: '已完成' },
     substatus: {
       new: '新工单',
       inProgress: '处理中',
@@ -1732,7 +1732,7 @@ const zhCN: AppResource = {
     readOnly: '你只能查看，修改请联系管理员。',
     cards: {
       pending: '待处理',
-      paused: '已暂停',
+      paused: '暂停中',
       done: '已完成',
       pendingDescription:
         '工单还需要你们处理。客户回复、定时到期或重新打开时会回到这里。',
