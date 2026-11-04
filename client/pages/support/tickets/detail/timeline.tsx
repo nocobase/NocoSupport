@@ -65,16 +65,31 @@ export function Timeline({
     Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
   // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
   // the description reads as the customer's, so that line is the only one saying who wrote it down.
+  const isCreated = (entry: Entry) =>
+    entry.type === 'activity' && entry.action === 'created';
   const shown = opensWithDescription
     ? entries.filter(
-        (entry) =>
-          !(
-            entry.type === 'activity' &&
-            entry.action === 'created' &&
-            entry.actorType === 'customer'
-          ),
+        (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
       )
     : entries;
+  // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
+  const opening = opensWithDescription ? shown.filter(isCreated) : [];
+  const entryItem = (entry: Entry) => (
+    <li
+      key={entry.id}
+      data-entry-id={entry.id}
+      tabIndex={-1}
+      className='flex flex-col outline-none'
+    >
+      <EntryItem
+        entry={entry}
+        refs={refs}
+        ticket={ticket}
+        contactName={contactName}
+        format={format}
+      />
+    </li>
+  );
   return (
     <section
       aria-label={t('tickets.timeline.label')}
@@ -82,6 +97,7 @@ export function Timeline({
     >
       <OlderEntriesButton timeline={timeline} onLoad={loadOlder} />
       <ol ref={listRef} className='flex flex-col gap-3'>
+        {opening.map(entryItem)}
         {opensWithDescription ? (
           <li
             ref={firstRef}
@@ -105,22 +121,7 @@ export function Timeline({
             </MessageCard>
           </li>
         ) : null}
-        {shown.map((entry) => (
-          <li
-            key={entry.id}
-            data-entry-id={entry.id}
-            tabIndex={-1}
-            className='flex flex-col outline-none'
-          >
-            <EntryItem
-              entry={entry}
-              refs={refs}
-              ticket={ticket}
-              contactName={contactName}
-              format={format}
-            />
-          </li>
-        ))}
+        {shown.filter((entry) => !opening.includes(entry)).map(entryItem)}
       </ol>
     </section>
   );

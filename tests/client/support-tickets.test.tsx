@@ -739,9 +739,15 @@ describe('ticket page', () => {
 
     entriesAnswer = () => ({ ...entries, data: [createdBy('person')] });
     await render('/tickets/all/t-1');
+    const line = await screen.findByText(createdLine('Li Lei'), {
+      exact: false,
+    });
+    expect(line).toBeInTheDocument();
+    // Above the description: the ticket is created, then speaks.
     expect(
-      await screen.findByText(createdLine('Li Lei'), { exact: false }),
-    ).toBeInTheDocument();
+      line.compareDocumentPosition(screen.getByText(/The console is/u)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('keeps the created line when no description says it', async () => {
