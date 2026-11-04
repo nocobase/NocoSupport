@@ -27,10 +27,7 @@ import {
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
 import type { Named } from '../../types.js';
-import {
-  useAssigneeOptions,
-  useCopyToast,
-} from '../../use-assignee-options.js';
+import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { PRIORITIES } from '../../values.js';
@@ -344,7 +341,6 @@ export function CustomerCard({
   const api = useApiClient();
   const format = useTicketFormat();
   const labels = usePropertyLabels();
-  const onCopy = useCopyToast();
   const fieldMessage = useFieldMessage();
   const { saving, errors, denied, save } = useInlineSave<TicketDetail>({
     path: `tickets/${encodeURIComponent(ticket.id)}`,
@@ -426,7 +422,7 @@ export function CustomerCard({
       framed={false}
       labels={labels}
     >
-      <PropertyRow label={t('tickets.fields.company')}>
+      <PropertyRow label={t('tickets.customer.companyFullName')}>
         <span className='block py-1 break-words'>
           {ticket.company && drawers && companiesView.can ? (
             <Link
@@ -440,6 +436,13 @@ export function CustomerCard({
           )}
         </span>
       </PropertyRow>
+      {ticket.company?.shortName ? (
+        <PropertyRow label={t('companies.fields.shortName')}>
+          <span className='block py-1 break-words'>
+            {ticket.company.shortName}
+          </span>
+        </PropertyRow>
+      ) : null}
       <PropertyRow label={t('tickets.fields.contact')}>
         <span className='flex flex-wrap items-center gap-1.5 py-1 break-words'>
           {ticket.contact && drawers && contactsView.can ? (
@@ -459,24 +462,6 @@ export function CustomerCard({
           ) : null}
         </span>
       </PropertyRow>
-      {ticket.contact?.phone ? (
-        <PropertyRow
-          label={t('contacts.fields.phone')}
-          copyable
-          onCopy={onCopy}
-        >
-          <span className='block py-1 break-words'>{ticket.contact.phone}</span>
-        </PropertyRow>
-      ) : null}
-      {ticket.contact?.email ? (
-        <PropertyRow
-          label={t('contacts.fields.email')}
-          copyable
-          onCopy={onCopy}
-        >
-          <span className='block py-1 break-all'>{ticket.contact.email}</span>
-        </PropertyRow>
-      ) : null}
       <PropertyRow
         htmlFor={`${ID}-service`}
         label={

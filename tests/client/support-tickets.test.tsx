@@ -1161,6 +1161,24 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the company’s short name under its full name, when it has one', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, company: { ...detail.company, shortName: 'Acme' } },
+    });
+    await render('/tickets/all/t-1');
+    const label = await screen.findByText(enUS.companies.fields.shortName);
+    expect(label.parentElement).toHaveTextContent('Acme');
+    expect(screen.getByText(detail.company.name)).toBeInTheDocument();
+    cleanup();
+
+    detailAnswer = () => ({ data: detail });
+    await render('/tickets/all/t-1');
+    await screen.findByText(detail.company.name);
+    expect(
+      screen.queryByText(enUS.companies.fields.shortName),
+    ).not.toBeInTheDocument();
+  });
+
   it('opens the company and the contact in drawers, for who may view them, from a ticket list only', async () => {
     await render('/with-drawers/t-1', {
       ...handler,

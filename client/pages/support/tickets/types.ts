@@ -139,7 +139,12 @@ export interface TicketDetail extends Omit<
   readonly description: string | null;
   /** The files sent with the ticket when it was created (attachments design §3.3). */
   readonly descriptionFiles?: readonly AttachedFile[];
-  readonly company: (Named & { readonly status: 'active' | 'inactive' }) | null;
+  readonly company:
+    | (Named & {
+        readonly status: 'active' | 'inactive';
+        readonly shortName: string | null;
+      })
+    | null;
   readonly contact:
     | (Named & {
         readonly email: string | null;

@@ -353,7 +353,10 @@ export const TicketDetail = TicketSummary.extend({
     phone: z.string().nullable(),
     employed: z.boolean(),
   }).nullable(),
-  company: Named.extend({ status: z.enum(['active', 'inactive']) }).nullable(),
+  company: Named.extend({
+    shortName: z.string().nullable(),
+    status: z.enum(['active', 'inactive']),
+  }).nullable(),
   service: z
     .object({
       id: z.string(),

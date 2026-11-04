@@ -819,7 +819,12 @@ export async function ticketDetail(
 ) {
   const [summary] = await ticketSummaries(connection, [row], now);
   const [company, contact, service, people] = await Promise.all([
-    byIds(connection, 'companies', ['id', 'name', 'status'], [row.companyId]),
+    byIds(
+      connection,
+      'companies',
+      ['id', 'name', 'shortName', 'status'],
+      [row.companyId],
+    ),
     byIds(
       connection,
       'contacts',
@@ -843,6 +848,7 @@ export async function ticketDetail(
       ? {
           id: str(companyRow.id),
           name: str(companyRow.name),
+          shortName: text(companyRow.shortName),
           status:
             companyRow.status === 'inactive'
               ? ('inactive' as const)

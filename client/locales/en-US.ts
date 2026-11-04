@@ -1056,6 +1056,7 @@ const enUS = {
       pauseConfirm: 'Pause',
     },
     customer: {
+      companyFullName: 'Company full name',
       left: 'Left',
       defaultService: 'Default service',
       expiresOn: 'Ends {{date}}',

@@ -965,6 +965,7 @@ const zhCN: AppResource = {
       pauseConfirm: '暂停',
     },
     customer: {
+      companyFullName: '公司全称',
       left: '已离职',
       defaultService: '默认服务',
       expiresOn: '{{date}} 到期',
