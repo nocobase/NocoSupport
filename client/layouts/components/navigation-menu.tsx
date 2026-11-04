@@ -179,7 +179,7 @@ function NavigationSection({
 }: ItemProps): ReactElement {
   const label = useItemLabel(item);
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem className='not-first:mt-1.5'>
       <SidebarGroup role='group' aria-label={label} className='p-0'>
         <SidebarGroupLabel
           className={
@@ -191,7 +191,7 @@ function NavigationSection({
           {label}
         </SidebarGroupLabel>
         <SidebarGroupContent>
-          <SidebarMenu>
+          <SidebarMenu className='gap-0.5'>
             {item.children.map((child) => (
               <NavigationSubItem
                 key={routeKey(child.route)}

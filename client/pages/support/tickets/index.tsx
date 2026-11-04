@@ -16,7 +16,10 @@ export default function TicketsPage(): ReactElement {
   const own = useResolvedPath('.');
   if (matchPath({ path: own.pathname, end: true }, location.pathname))
     return (
-      <Navigate replace to={{ pathname: 'all', search: location.search }} />
+      <Navigate
+        replace
+        to={{ pathname: 'everything', search: location.search }}
+      />
     );
   return <Outlet />;
 }

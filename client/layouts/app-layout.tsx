@@ -27,7 +27,7 @@ import {
 // Application change (`.agents/rules/shell.md`): the sidebar's counts come from the application, above the layout.
 import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
-import { startsWithCollapsedSidebar } from './use-collapsed-sidebar-on-page.js';
+import { AppNavigationItemsContext } from './app-navigation-items.js';
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
@@ -39,8 +39,15 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
 
   const { t } = useTranslation();
   const { items: menuItems, denied } = useRouteNavigation(routes);
-  const { pathname } = useLocation();
-  const selectedKey = selectedNavigationId(routes, pathname, denied);
+  const { pathname, search } = useLocation();
+  const extendMenu = useContext(AppNavigationItemsContext);
+  const selectedKey = selectedNavigationId(
+    routes,
+    pathname,
+    denied,
+    search,
+    extendMenu,
+  );
   const badges = useContext(AppNavigationBadgesContext);
   const banner = useContext(AppLayoutBannerContext);
   const navigationLabel = t('navigation.label', {
@@ -51,13 +58,10 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     // The shell owns the business route tree used by its pages and navigation.
     <RouteTreeProvider routes={routes}>
       <PageBreadcrumbProvider>
-        {/* Application change (`.agents/rules/shell.md`): a page that starts it collapsed does so from the first paint. */}
-        <AppSidebarProvider
-          startCollapsed={startsWithCollapsedSidebar(pathname)}
-        >
+        <AppSidebarProvider>
           <AppSidebar label={navigationLabel} footer={<AppSidebarFooter />}>
             <NavigationMenu
-              items={menuItems}
+              items={extendMenu(menuItems)}
               label={navigationLabel}
               selectedKey={selectedKey}
               badges={badges}

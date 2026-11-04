@@ -24,11 +24,6 @@ import {
   SidebarProvider,
   useSidebar,
 } from '../../client/components/ui/sidebar.js';
-import { AppSidebarProvider } from '../../client/layouts/components/app-sidebar.js';
-import {
-  startsWithCollapsedSidebar,
-  useCollapsedSidebarOnPage,
-} from '../../client/layouts/use-collapsed-sidebar-on-page.js';
 
 const key = 'nocobase:sidebar:collapsed:app:/main';
 function wrapper(store: ReturnType<typeof createSidebarPreferenceStore>) {
@@ -172,111 +167,6 @@ describe('application sidebar preference', () => {
       screen.getByRole('button', { name: 'collapsed' }),
     ).toBeInTheDocument();
     expect(cookie).not.toHaveBeenCalled();
-  });
-});
-
-describe('a page that starts the sidebar collapsed', () => {
-  function Page() {
-    useCollapsedSidebarOnPage();
-    return null;
-  }
-  function State() {
-    const { open, setOpen } = useSidebar();
-    return (
-      <button type='button' onClick={() => setOpen(!open)}>
-        {open ? 'open' : 'collapsed'}
-      </button>
-    );
-  }
-  function Shell({ onPage }: { readonly onPage: boolean }) {
-    return (
-      <AppSidebarProvider>
-        <State />
-        {onPage ? <Page /> : null}
-      </AppSidebarProvider>
-    );
-  }
-
-  beforeEach(() => {
-    localStorage.clear();
-    // `useIsMobile` reads it as the provider mounts.
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('collapses it over the preference, without saving, and restores it on leaving', () => {
-    const store = createAppSidebarPreferenceStore('/main');
-    const Wrapper = wrapper(store);
-    const view = render(<Shell onPage />, { wrapper: Wrapper });
-
-    expect(screen.getByRole('button', { name: 'collapsed' })).toBeVisible();
-    expect(store.getSnapshot()).toBe(false);
-    expect(localStorage.getItem(key)).toBeNull();
-
-    view.rerender(<Shell onPage={false} />);
-    expect(screen.getByRole('button', { name: 'open' })).toBeVisible();
-  });
-
-  it('lets the person open it on the page, still not collapsing the preference', () => {
-    const store = createAppSidebarPreferenceStore('/main');
-    render(<Shell onPage />, { wrapper: wrapper(store) });
-
-    fireEvent.click(screen.getByRole('button', { name: 'collapsed' }));
-    expect(screen.getByRole('button', { name: 'open' })).toBeVisible();
-    expect(store.getSnapshot()).toBe(false);
-  });
-
-  it('is collapsed from the first paint on a reload of a ticket, and opens on leaving', () => {
-    const id = '1c01760c-138c-45b8-a5ef-d29c57e0f276';
-    for (const path of [
-      `/tickets/all/${id}`,
-      `/my-tickets/${id}`,
-      `/tickets/all/${id}/edit`,
-      `/companies/c-1/tickets/${id}`,
-    ])
-      expect(startsWithCollapsedSidebar(path)).toBe(true);
-    for (const path of ['/tickets', '/tickets/all', '/tickets/all/new', '/'])
-      expect(startsWithCollapsedSidebar(path)).toBe(false);
-
-    const store = createAppSidebarPreferenceStore('/main');
-    const states: string[] = [];
-    function Recorder() {
-      states.push(useSidebar().open ? 'open' : 'collapsed');
-      return null;
-    }
-    const view = render(
-      <AppSidebarProvider startCollapsed>
-        <Recorder />
-        <Page />
-      </AppSidebarProvider>,
-      { wrapper: wrapper(store) },
-    );
-    expect(states[0]).toBe('collapsed');
-    expect(states).not.toContain('open');
-    expect(store.getSnapshot()).toBe(false);
-
-    view.rerender(
-      <AppSidebarProvider startCollapsed>
-        <Recorder />
-      </AppSidebarProvider>,
-    );
-    expect(states.at(-1)).toBe('open');
-  });
-
-  it('leaves a sidebar the person keeps collapsed as it was after leaving', () => {
-    const store = createAppSidebarPreferenceStore('/main');
-    store.setCollapsed(true);
-    const view = render(<Shell onPage />, { wrapper: wrapper(store) });
-
-    view.rerender(<Shell onPage={false} />);
-    expect(screen.getByRole('button', { name: 'collapsed' })).toBeVisible();
   });
 });
 

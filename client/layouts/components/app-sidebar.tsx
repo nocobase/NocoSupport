@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
-  useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -26,7 +25,6 @@ import {
 } from '#components/ui/sidebar';
 import { TooltipProvider } from '#components/ui/tooltip';
 
-import { PageCollapsedSidebarProvider } from '../use-collapsed-sidebar-on-page.js';
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';
 
@@ -40,23 +38,15 @@ import { AppBrand } from './app-brand.js';
  */
 export function AppSidebarProvider({
   children,
-  startCollapsed = false,
 }: {
   readonly children: ReactNode;
-  /** The page opened first starts it collapsed (`startsWithCollapsedSidebar`), over the preference, unsaved. */
-  readonly startCollapsed?: boolean;
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
-  // A page's collapse (`useCollapsedSidebarOnPage`) sits over the preference and is never saved in it.
-  const [pageCollapsed, setPageCollapsed] = useState(startCollapsed);
   useSuppressSidebarShortcut();
   return (
     <SidebarProvider
-      open={!collapsed && !pageCollapsed}
-      onOpenChange={(open) => {
-        setPageCollapsed(false);
-        setCollapsed(!open);
-      }}
+      open={!collapsed}
+      onOpenChange={(open) => setCollapsed(!open)}
       className='h-svh bg-background'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
@@ -67,10 +57,8 @@ export function AppSidebarProvider({
         } as CSSProperties
       }
     >
-      <PageCollapsedSidebarProvider value={setPageCollapsed}>
-        {/* Icon-mode labels appear as soon as the pointer reaches an entry, like the header's hints. */}
-        <TooltipProvider delay={0}>{children}</TooltipProvider>
-      </PageCollapsedSidebarProvider>
+      {/* Icon-mode labels appear as soon as the pointer reaches an entry, like the header's hints. */}
+      <TooltipProvider delay={0}>{children}</TooltipProvider>
     </SidebarProvider>
   );
 }

@@ -13,6 +13,13 @@ import { transformNavigation } from '#lib/navigation-transform';
 export interface RouteNavigationItem {
   /** Route keys represented by a single sidebar entry whose content uses tabs. */
   readonly activeRouteKeys?: readonly string[];
+  /**
+   * Application addition (`.agents/rules/shell.md`): the URL this entry stands for, for an entry of the navigation
+   * transform that is one value of a route's parameter (`/tickets/mine` of `/tickets/:view`), which no route key tells.
+   */
+  readonly activePath?: string;
+  /** With `activePath`: the query it stands for as well, ahead of an entry of the same URL without one. */
+  readonly activeSearch?: Readonly<Record<string, string>>;
   readonly section?: boolean;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];
@@ -45,13 +52,43 @@ export function selectedNavigationId(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
   denied: ReadonlySet<string> = new Set(),
+  search = '',
+  /** What the layout does to its menu besides (`AppNavigationItemsContext`). */
+  extend: (
+    items: readonly RouteNavigationItem[],
+  ) => readonly RouteNavigationItem[] = (items) => items,
 ): string | undefined {
   const matches = matchRouteTree(routes, pathname);
-  const items = buildRouteNavigation(routes, denied);
+  const items = extend(buildRouteNavigation(routes, denied));
+  const params = new URLSearchParams(search);
+  const filtered = (
+    nodes: readonly RouteNavigationItem[],
+  ): AppClientRegisteredRoute | undefined => {
+    for (const item of nodes) {
+      if (
+        item.activePath &&
+        item.activeSearch &&
+        matchPath({ path: item.activePath, end: false }, pathname) &&
+        Object.entries(item.activeSearch).every(
+          ([name, value]) => params.get(name) === value,
+        )
+      )
+        return item.route;
+      const child = filtered(item.children);
+      if (child) return child;
+    }
+    return undefined;
+  };
   const represented = (
     nodes: readonly RouteNavigationItem[],
   ): AppClientRegisteredRoute | undefined => {
     for (const item of nodes) {
+      if (
+        item.activePath &&
+        !item.activeSearch &&
+        matchPath({ path: item.activePath, end: false }, pathname)
+      )
+        return item.route;
       if (
         item.activeRouteKeys?.some((key) =>
           matches?.some(({ route }) => routeKey(route) === key),
@@ -63,7 +100,7 @@ export function selectedNavigationId(
     }
     return undefined;
   };
-  const active = represented(items);
+  const active = filtered(items) ?? represented(items);
   if (active) return routeKey(active);
   const pages = navigationPages(items);
   const visible = new Set(pages.map(routeKey));

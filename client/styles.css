@@ -453,6 +453,13 @@ label:has(> .sr-only:focus-visible),
   padding-inline: calc(var(--spacing) * 3.5);
   color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
 }
+/* A heading inside a sub-menu: its words start where its entries' do, and it
+   sits closer to them than to the entries above. */
+.app-navigation [data-slot='sidebar-menu-sub'] [data-sidebar='group-label'] {
+  height: calc(var(--spacing) * 6);
+  /* Less the pixel the entries are shifted by (`-translate-x-px`). */
+  padding-inline: calc(var(--spacing) * 2.5 - 1px);
+}
 .app-navigation [data-slot='sidebar-menu-button'] {
   height: calc(var(--spacing) * 10);
   gap: calc(var(--spacing) * 2);

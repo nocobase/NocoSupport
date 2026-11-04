@@ -378,29 +378,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/account/notifications',
   },
   {
-    // My tickets: right after Home, at the top level (design §3.1). No count beside it (design §10).
-    name: 'myTickets',
-    path: '/my-tickets',
-    auth: 'required',
-    authz: {
-      resource: { type: 'page', id: 'support.myTickets' },
-      action: 'access',
-    },
-    navigation: { title: 'navigation.myTickets', icon: ListTodo },
-    componentLoader: () => import('./pages/support/my-tickets.js'),
-    children: [
-      ticketPageRoutes('my-tickets', false, true),
-      {
-        // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
-        name: 'my-tickets-tasks',
-        path: 'tasks',
-        authz: 'skip',
-        componentLoader: () => import('./pages/support/tasks/my-tasks.js'),
-        children: [taskPageRoutes('my-tickets-tasks')],
-      },
-    ],
-  },
-  {
     // The customer portal (portal design §3.1): the top-level group `portal` renders in the portal shell
     // (`client/routing/app-router.tsx`), never in the staff one. Customers hold no business grants, so every page
     // skips page authorization; the server authorizes every `/portal/*` call by the contact link.
@@ -500,6 +477,29 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'support',
     navigation: { title: 'navigation.support' },
     children: [
+      {
+        // My tickets: beside all tickets, the first of the section. No count beside it (design §10).
+        name: 'myTickets',
+        path: '/my-tickets',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'support.myTickets' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.myTickets', icon: ListTodo },
+        componentLoader: () => import('./pages/support/my-tickets.js'),
+        children: [
+          ticketPageRoutes('my-tickets', false, true),
+          {
+            // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
+            name: 'my-tickets-tasks',
+            path: 'tasks',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/tasks/my-tasks.js'),
+            children: [taskPageRoutes('my-tickets-tasks')],
+          },
+        ],
+      },
       {
         // The tickets: /tickets goes to its first view, /tickets/:view is a view as a tab (design §3.2).
         name: 'tickets',

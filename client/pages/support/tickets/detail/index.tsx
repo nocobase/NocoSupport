@@ -42,7 +42,6 @@ import {
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
-import { useCollapsedSidebarOnPage } from '../../../../layouts/use-collapsed-sidebar-on-page.js';
 import {
   TICKET_APPROVALS_TITLE_ID,
   TicketApprovalsCard,
@@ -102,17 +101,30 @@ export default function TicketPage({
   readonly customerDrawers?: boolean;
 }): ReactElement {
   const { ticketId = '' } = useParams();
-  // A ticket's conversation and its details need the width.
-  useCollapsedSidebarOnPage();
+  const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
+  const queue = parent?.queue;
   return (
-    <TicketPageContent
-      key={ticketId}
-      ticketId={ticketId}
-      customerDrawers={customerDrawers}
-    />
+    <RouteChildPage>
+      <PageContainer>
+        <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
+          {/* Outside the key: another ticket opens beside the same list, which keeps its place and the focus. */}
+          {queue ? (
+            <div className={QUEUE}>
+              <TicketQueue tickets={queue} currentId={ticketId} />
+            </div>
+          ) : null}
+          <TicketPageContent
+            key={ticketId}
+            ticketId={ticketId}
+            customerDrawers={customerDrawers}
+          />
+        </div>
+      </PageContainer>
+    </RouteChildPage>
   );
 }
 
+/** The ticket's columns and whatever stacks on them, in the grid `TicketPage` lays out. */
 function TicketPageContent({
   ticketId,
   customerDrawers,
@@ -430,29 +442,17 @@ function TicketPageContent({
         }
       />
     );
-    // A ticket that is gone leaves the list beside it: another of its tickets is one click away.
-    body =
-      notFound && queue ? (
-        <div className={QUEUE_COLUMNS}>
-          <div className={QUEUE}>
-            <TicketQueue tickets={queue} currentId={ticketId} />
-          </div>
-          <div className='flex min-w-0 flex-col lg:col-span-2 lg:min-h-0'>
-            {failure}
-          </div>
-        </div>
-      ) : (
-        failure
-      );
+    // A failed read has the header alone above the error; a ticket that is gone has nothing to head. The padding is what
+    // the fixed page's columns take back from the page.
+    body = (
+      <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
+        {notFound ? null : header}
+        {failure}
+      </div>
+    );
   } else if (!ticket) {
     body = (
-      // The list stays beside it while another of its tickets loads.
-      <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
-        {queue ? (
-          <div className={QUEUE}>
-            <TicketQueue tickets={queue} currentId={ticketId} />
-          </div>
-        ) : null}
+      <>
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
@@ -470,17 +470,12 @@ function TicketPageContent({
         <div className={ASIDE}>
           <DetailSkeleton />
         </div>
-      </div>
+      </>
     );
   } else {
     body = (
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
-      <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
-        {queue ? (
-          <div className={QUEUE}>
-            <TicketQueue tickets={queue} currentId={ticket.id} />
-          </div>
-        ) : null}
+      <>
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
@@ -560,21 +555,14 @@ function TicketPageContent({
           />
           <SlaCard ticket={ticket} />
         </aside>
-      </div>
+      </>
     );
   }
 
   return (
     <>
-      <RouteChildPage>
-        <PageContainer>
-          {/* A failed read has the header alone above the error; loading, it heads the middle column. A ticket that is
-              gone has nothing to head. */}
-          {ticket || notFound || !request.error ? null : header}
-          {body}
-        </PageContainer>
-      </RouteChildPage>
-      {/* The edit dialog, the task dialogs and a linked task's page stack on this page (I9). */}
+      {body}
+      {/* The edit dialog, the task dialogs and a linked task's page stack on this page (I9), a layer over all of it. */}
       {outletContext ? <Outlet context={outletContext} /> : null}
     </>
   );

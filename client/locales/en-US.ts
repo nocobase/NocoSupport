@@ -55,7 +55,8 @@ const enUS = {
     contacts: 'Contacts',
     services: 'Service catalog',
     myTickets: 'My tickets',
-    tickets: 'Tickets',
+    tickets: 'All tickets',
+    ticketViews: { sla: 'SLA', status: 'Status group' },
     tags: 'Tags',
     ticketStatuses: 'Ticket statuses',
     workflows: 'Workflow management',
@@ -794,7 +795,7 @@ const enUS = {
     title: 'Tickets',
     description: 'Every ticket customers submitted or you entered.',
     views: {
-      all: 'Open',
+      all: 'Not done',
       mine: 'Mine',
       unassigned: 'Unassigned',
       warning: 'At risk',

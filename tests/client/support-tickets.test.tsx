@@ -337,12 +337,12 @@ describe('tickets list', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/tickets/all?priority=urgent',
+        '/tickets/everything?priority=urgent',
       ),
     );
     expect(await screen.findByRole('link', { name: /#1024/u })).toHaveAttribute(
       'href',
-      '/tickets/all/t-1?priority=urgent',
+      '/tickets/everything/t-1?priority=urgent',
     );
     // The company's short name stands in for its full name in the row.
     expect(screen.getByText('Acme')).toBeInTheDocument();
@@ -913,6 +913,34 @@ describe('ticket page', () => {
     });
     expect(unowned).toHaveTextContent(enUS.tickets.unassigned);
     expect(unowned).toHaveAttribute('href', '/tickets/all/t-2');
+  });
+
+  it('keeps the list beside the tickets where it was when another of them opens', async () => {
+    listAnswer = () =>
+      page([
+        summary,
+        {
+          ...summary,
+          id: 't-2',
+          number: 1025,
+          title: 'Export times out',
+        },
+      ]);
+    await render('/tickets/all/t-1');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const column = queue.parentElement!;
+    column.scrollTop = 300;
+    const other = await within(queue).findByRole('link', {
+      name: /Export times out/u,
+    });
+    await userEvent.click(other);
+
+    await waitFor(() => expect(other).toHaveAttribute('aria-current', 'page'));
+    expect(queue).toBeInTheDocument();
+    expect(column.scrollTop).toBe(300);
+    expect(other).toHaveFocus();
   });
 
   it('shows a portal ticket’s impact, not sure included, and none on a ticket entered by staff', async () => {
