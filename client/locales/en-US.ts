@@ -856,6 +856,7 @@ const enUS = {
     unassigned: 'Unassigned',
     sla: {
       badge: 'SLA {{status}}',
+      headerPaused: 'SLA paused',
       title: 'SLA',
       status: {
         ok: 'On track',
