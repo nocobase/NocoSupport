@@ -101,7 +101,6 @@ import {
   sendModifierKey,
   useTicketFormat,
 } from '../../support/tickets/format.js';
-import { RefreshButton } from '../../support/tickets/refresh-button.js';
 import { PortalLoadError } from '../load-error.js';
 import { PORTAL_PAGE } from '../page.js';
 import type {
@@ -110,6 +109,7 @@ import type {
   PortalTicket,
 } from '../types.js';
 
+const DETAIL_REFRESH_MS = 60_000;
 const MAX = 30000;
 /** The server keeps an unsent upload this long; a restored draft drops older files. */
 const RETENTION_HOURS = 24;
@@ -197,6 +197,13 @@ function PortalTicketContent({
     reloadTicket();
     reloadNewest();
   }, [reloadTicket, reloadNewest]);
+  // Replies show up by themselves, so the page has no Refresh (guideline R4): every minute while it is looked at.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshAll();
+    }, DETAIL_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshAll]);
   // Customers switch apps on their phones: coming back to the tab is when they expect new replies (§3.4, §12).
   useEffect(() => {
     const onVisible = (): void => {
@@ -337,12 +344,6 @@ function PortalTicketContent({
                 {t('portal.resolve.action')}
               </Button>
             ) : null}
-            {/* Last of the header's actions (R4). */}
-            <RefreshButton
-              loading={request.loading}
-              onRefresh={refreshAll}
-              variant='ghost'
-            />
           </>
         ) : undefined
       }

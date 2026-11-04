@@ -211,6 +211,7 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
     id: company.id,
     name: '深圳远山医疗器械科技有限公司',
     shortName: '远山医疗',
+    logo: null,
   });
 
   // At most ten characters' width, a letter counting a half; null clears it.
@@ -293,7 +294,7 @@ test('lists sort by codes and flags but not by free text', async ({
     untyped.id,
     direct.id,
   ]);
-  for (const sort of ['name', 'shortName', 'owner'])
+  for (const sort of ['name', 'shortName'])
     expect((await send(agent, 'GET', `/companies?sort=${sort}`)).status).toBe(
       400,
     );

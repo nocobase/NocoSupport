@@ -855,8 +855,9 @@ describe('ticket page', () => {
       current: 'page',
     });
     expect(open).toHaveTextContent(summary.title);
-    // The number before the title, in its short form.
-    expect(open).toHaveTextContent(`#1024${summary.title}`);
+    // The number first in the row, in its short form, the company after it and the title below.
+    expect(open).toHaveTextContent(`#1024Acme`);
+    expect(open).toHaveTextContent(summary.title);
     expect(open).toHaveTextContent(summary.tags[0]!.name);
     // Every row says who owns it, or that nobody does.
     expect(open).toHaveTextContent(summary.owner.name);
@@ -1742,6 +1743,78 @@ describe('ticket page', () => {
     expect(
       screen.queryByRole('button', { name: enUS.tickets.transitions.pause }),
     ).not.toBeInTheDocument();
+  });
+
+  it('can show only the messages with the customer', async () => {
+    const entry = (id: string, type: string, content: string) => ({
+      ...entries.data[0],
+      id,
+      type,
+      content,
+      action: null,
+      changes: null,
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        entry('e-reply', 'reply', 'We are on it'),
+        entry('e-note', 'note', 'Looks like the certificate'),
+      ],
+    });
+    await render('/tickets/all/t-1');
+    await screen.findByText('Looks like the certificate');
+    const toggle = screen.getByRole('button', {
+      name: enUS.tickets.timeline.customerOnly,
+    });
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('We are on it')).toBeInTheDocument();
+    expect(screen.queryByText('Looks like the certificate')).toBeNull();
+    expect(
+      within(
+        screen.getByRole('region', { name: enUS.tickets.timeline.label }),
+      ).queryByText(/Agent One changed/u),
+    ).toBeNull();
+
+    await userEvent.click(toggle);
+    expect(screen.getByText('Looks like the certificate')).toBeInTheDocument();
+  });
+
+  it('reads the ticket and its messages again every minute, with no Refresh', async () => {
+    const setInterval = vi.spyOn(window, 'setInterval');
+    await render('/tickets/all/t-1');
+    const heading = await screen.findByRole('heading', { name: summary.title });
+    const page = await screen.findByRole('region', {
+      name: enUS.tickets.timeline.label,
+    });
+    expect(
+      within(heading.closest('header')!).queryByRole('button', {
+        name: enUS.actions.refresh,
+      }),
+    ).toBeNull();
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          ...entries.data[0],
+          id: 'e-later',
+          type: 'customerMessage',
+          actorType: 'customer',
+          content: 'Any news?',
+          action: null,
+          changes: null,
+        },
+      ],
+    });
+    act(() => {
+      for (const [tick, delay] of setInterval.mock.calls)
+        if (delay === 60_000) (tick as () => void)();
+    });
+    expect(await within(page).findByText('Any news?')).toBeInTheDocument();
+    setInterval.mockRestore();
   });
 
   describe('editing an internal note', () => {

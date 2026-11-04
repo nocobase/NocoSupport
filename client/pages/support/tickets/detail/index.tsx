@@ -1,6 +1,9 @@
-import { copyText, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { MoreHorizontalIcon, PencilIcon, LinkIcon } from 'lucide-react';
+import {
+  MessagesSquareIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+} from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -32,6 +35,11 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
 import { useCollapsedSidebarOnPage } from '../../../../layouts/use-collapsed-sidebar-on-page.js';
@@ -48,7 +56,6 @@ import {
   useTicketLifecycle,
   useTicketOptions,
 } from '../options.js';
-import { RefreshButton } from '../refresh-button.js';
 import type {
   Entry,
   TicketDetail,
@@ -113,7 +120,6 @@ function TicketPageContent({
   readonly customerDrawers: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const toaster = useToaster();
   const location = useLocation();
   const navigate = useNavigate();
   const format = useTicketFormat();
@@ -123,6 +129,7 @@ function TicketPageContent({
   const nested = parent?.nested === true;
   const queue = parent?.queue;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [customerOnly, setCustomerOnly] = useState(false);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
@@ -198,9 +205,20 @@ function TicketPageContent({
       refreshAll();
   }, [polledVersion, shownVersion, refreshAll]);
   useEffect(() => {
-    const timer = window.setInterval(reloadTicket, DETAIL_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [reloadTicket]);
+    // What others write and do shows up by itself, so the page has no Refresh (guideline R4): every minute while it is
+    // looked at, and on coming back to it.
+    const refresh = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      reloadTicket();
+      reloadNewest();
+    };
+    const timer = window.setInterval(refresh, DETAIL_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [reloadTicket, reloadNewest]);
 
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
@@ -324,26 +342,43 @@ function TicketPageContent({
       titleActions={
         ticket ? (
           <>
-            <RefreshButton
-              loading={request.loading}
-              onRefresh={refreshAll}
-              variant='ghost'
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger
+            <Tooltip>
+              <TooltipTrigger
                 render={
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    aria-label={t('support.actions.moreActions')}
+                    aria-pressed={customerOnly}
+                    aria-label={t('tickets.timeline.customerOnly')}
+                    className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+                    onClick={() => setCustomerOnly((on) => !on)}
                   />
                 }
               >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                <DropdownMenuGroup>
-                  {ticket.can.handle ? (
+                <MessagesSquareIcon />
+              </TooltipTrigger>
+              <TooltipContent>
+                {customerOnly
+                  ? t('tickets.timeline.showAll')
+                  : t('tickets.timeline.customerOnly')}
+              </TooltipContent>
+            </Tooltip>
+            {/* Editing is all it holds, so it is not there for whoever cannot. */}
+            {ticket.can.handle ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      aria-label={t('support.actions.moreActions')}
+                    />
+                  }
+                >
+                  <MoreHorizontalIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto min-w-40'>
+                  <DropdownMenuGroup>
                     <DropdownMenuItem
                       onClick={() =>
                         void navigate({
@@ -355,30 +390,10 @@ function TicketPageContent({
                       <PencilIcon />
                       {t('support.actions.edit')}
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    onClick={() => {
-                      void copyText(window.location.href).then((copied) =>
-                        toaster.show(
-                          copied
-                            ? {
-                                type: 'success',
-                                title: t('tickets.detail.linkCopied'),
-                              }
-                            : {
-                                type: 'error',
-                                title: t('support.copyFailed'),
-                              },
-                        ),
-                      );
-                    }}
-                  >
-                    <LinkIcon />
-                    {t('tickets.detail.copyLink')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </>
         ) : undefined
       }
@@ -467,7 +482,11 @@ function TicketPageContent({
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
-            <Timeline ticket={ticket} timeline={timeline} />
+            <Timeline
+              ticket={ticket}
+              timeline={timeline}
+              customerOnly={customerOnly}
+            />
             <div className={cn(COMPOSER_FOOT, edges)}>
               {ticket.can.handle ? (
                 <Composer

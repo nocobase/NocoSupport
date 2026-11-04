@@ -957,6 +957,8 @@ const enUS = {
     },
     timeline: {
       label: 'Timeline',
+      customerOnly: 'Only messages with the customer',
+      showAll: 'Show all messages',
       more: 'Message actions',
       copyLink: 'Copy message link',
       copyMessage: 'Copy message',

@@ -874,6 +874,8 @@ const zhCN: AppResource = {
     },
     timeline: {
       label: '时间线',
+      customerOnly: '只看与客户的沟通',
+      showAll: '显示全部消息',
       more: '消息操作',
       copyLink: '复制消息链接',
       copyMessage: '复制消息',

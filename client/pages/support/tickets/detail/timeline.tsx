@@ -55,9 +55,12 @@ const ENTRY_HASH = 'entry-';
 export function Timeline({
   ticket,
   timeline,
+  customerOnly = false,
 }: {
   readonly ticket: TicketDetail;
   readonly timeline: TimelineState;
+  /** Only what passed between the team and the customer. */
+  readonly customerOnly?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -118,11 +121,18 @@ export function Timeline({
   // the description reads as the customer's, so that line is the only one saying who wrote it down.
   const isCreated = (entry: Entry) =>
     entry.type === 'activity' && entry.action === 'created';
-  const shown = opensWithDescription
-    ? entries.filter(
-        (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
-      )
-    : entries;
+  // On a ticket the portal does not show, a note is what records what was said to the customer.
+  const withCustomer = (entry: Entry) =>
+    entry.type === 'customerMessage' ||
+    entry.type === 'reply' ||
+    (entry.type === 'note' && !ticket.portalVisible);
+  const shown = (
+    opensWithDescription
+      ? entries.filter(
+          (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
+        )
+      : entries
+  ).filter((entry) => !customerOnly || withCustomer(entry));
   // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
   const opening = opensWithDescription ? shown.filter(isCreated) : [];
   const entryItem = (entry: Entry) => (

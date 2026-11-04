@@ -61,6 +61,9 @@ export function TicketQueue({
                 )}
               >
                 <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+                  <span className='mr-1 shrink-0 tabular-nums'>
+                    {t('tickets.number', { number: ticket.number })}
+                  </span>
                   {ticket.company ? (
                     <>
                       <CompanyLogo
@@ -78,19 +81,13 @@ export function TicketQueue({
                     {relativeTime(ticket.updatedAt, locale)}
                   </span>
                 </span>
-                {/* The number reads as part of the title, in its weight, set back only by its colour. */}
-                <span className='flex min-w-0 items-baseline gap-1.5 font-medium'>
-                  <span className='shrink-0 text-muted-foreground/80 tabular-nums'>
-                    {t('tickets.number', { number: ticket.number })}
-                  </span>
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 truncate',
-                      current && 'font-semibold',
-                    )}
-                  >
-                    {ticket.title}
-                  </span>
+                <span
+                  className={cn(
+                    'min-w-0 truncate',
+                    current ? 'font-semibold' : 'font-medium',
+                  )}
+                >
+                  {ticket.title}
                 </span>
                 {ticket.tags.length > 0 ? (
                   <QueueTags tags={ticket.tags} />

@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
@@ -761,10 +761,8 @@ describe('failures on a ticket already on screen', () => {
       await screen.findByRole('heading', { name: ticket.title }),
     ).toBeInTheDocument();
     ticketAnswer = () => apiError(503);
-    // The ticket page's, over the list's.
-    await userEvent.click(
-      screen.getAllByRole('button', { name: enUS.actions.refresh }).at(-1)!,
-    );
+    // Reads again by itself on coming back to the tab.
+    fireEvent(document, new Event('visibilitychange'));
     expect(await screen.findByText(enUS.portal.loadFailed)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: ticket.title }),
