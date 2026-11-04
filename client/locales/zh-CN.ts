@@ -799,6 +799,7 @@ const zhCN: AppResource = {
       completedLate: '{{time}} 才完成',
       paused: '已暂停计时',
       none: '不考核',
+      startsOnCustomerReply: '客户回复后开始计时',
       pausedTotal: '累计暂停',
       hours: '工作时间',
       noTargets: '这个服务没有设置 SLA 时限。',

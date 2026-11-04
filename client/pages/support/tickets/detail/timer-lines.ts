@@ -15,7 +15,12 @@ export function useTimerLines(): (
     const lines: string[] = [];
     switch (timer.state) {
       case 'none':
-        lines.push(t('tickets.sla.none'));
+        lines.push(
+          // A target that has not started: one waiting for the customer's next message.
+          timer.target === null
+            ? t('tickets.sla.none')
+            : t('tickets.sla.startsOnCustomerReply'),
+        );
         break;
       case 'paused':
         lines.push(t('tickets.sla.paused'));

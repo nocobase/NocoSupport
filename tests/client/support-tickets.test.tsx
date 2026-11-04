@@ -1145,6 +1145,80 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the next response on the SLA card from the first reply on, while it can still run', async () => {
+    const waiting = enUS.tickets.sla.startsOnCustomerReply;
+    const show = (
+      overrides: object,
+      firstResponse: object = {
+        state: 'met',
+        target: 240,
+        dueAt: '2099-01-01T00:00:00.000Z',
+        at: '2026-10-29T09:00:00.000Z',
+        remainingMinutes: null,
+      },
+      nextResponse: object = {
+        state: 'none',
+        target: 480,
+        dueAt: null,
+        at: null,
+        remainingMinutes: null,
+      },
+    ) => {
+      detailAnswer = () => ({
+        data: {
+          ...detail,
+          ...overrides,
+          sla: {
+            ...detail.sla,
+            status: 'ok',
+            timers: {
+              ...detail.sla.timers,
+              firstResponse,
+              nextResponse,
+            },
+          },
+        },
+      });
+      return render('/tickets/all/t-1');
+    };
+
+    let page = await show({});
+    expect(await screen.findByText(waiting)).toBeInTheDocument();
+    page.unmount();
+
+    // Before the first reply, on a finished ticket, or with no such target: nothing to say.
+    for (const hidden of [
+      () =>
+        show(
+          {},
+          {
+            state: 'ok',
+            target: 240,
+            dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+            at: null,
+            remainingMinutes: 60,
+          },
+        ),
+      () => show({ status: 'done' }),
+      () =>
+        show({}, undefined, {
+          state: 'none',
+          target: null,
+          dueAt: null,
+          at: null,
+          remainingMinutes: null,
+        }),
+    ]) {
+      page = await hidden();
+      await screen.findByRole('heading', { name: summary.title });
+      expect(await screen.findAllByText(enUS.tickets.sla.title)).not.toEqual(
+        [],
+      );
+      expect(screen.queryByText(waiting)).not.toBeInTheDocument();
+      page.unmount();
+    }
+  });
+
   it('says more when the SLA tag is hovered: every timer by the title, the next one in the list', async () => {
     const dueAt = new Date(Date.now() + 90 * 60_000).toISOString();
     const resolutionDue = new Date(Date.now() + 600 * 60_000).toISOString();

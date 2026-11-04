@@ -876,6 +876,7 @@ const enUS = {
       completedLate: 'Done late {{time}}',
       paused: 'Paused',
       none: 'Not tracked',
+      startsOnCustomerReply: 'Starts when the customer replies',
       pausedTotal: 'Paused in total',
       hours: 'Business hours',
       noTargets: 'This service sets no SLA targets.',

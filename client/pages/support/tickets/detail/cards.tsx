@@ -589,10 +589,16 @@ export function SlaCard({
         </p>
       ) : (
         <>
-          {/* Next response only once it has something to say: it starts with a customer's message after a reply. */}
+          {/* Next response from the first reply on, while it can still run: it starts with a customer's message after a
+              reply, and says so until then. */}
           {SLA_KINDS.filter(
             (kind) =>
-              kind !== 'nextResponse' || sla.timers[kind].state !== 'none',
+              kind !== 'nextResponse' ||
+              sla.timers[kind].state !== 'none' ||
+              (sla.timers[kind].target !== null &&
+                ticket.status !== 'done' &&
+                (sla.timers.firstResponse.at !== null ||
+                  sla.timers.firstResponse.target === null)),
           ).map((kind) => (
             <PropertyRow key={kind} label={t(`services.kind.${kind}`)}>
               <TimerValue kind={kind} timer={sla.timers[kind]} />
