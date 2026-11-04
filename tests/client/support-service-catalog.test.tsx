@@ -161,10 +161,10 @@ describe('service catalog', () => {
     // A target's own warning under it; a target without one shows none.
     expect(
       within(view.getByRole('row', { name: /^Urgent/u })).getByText(
-        /^At risk with 15 .+ left$/u,
+        /^At risk 15 .+ before$/u,
       ),
     ).toBeInTheDocument();
-    expect(view.getAllByText(/^At risk with .+ left$/u)).toHaveLength(1);
+    expect(view.getAllByText(/^At risk .+ before$/u)).toHaveLength(1);
     const normal = view.getByRole('row', {
       name: new RegExp(enUS.services.priority.normal, 'u'),
     });
@@ -186,7 +186,7 @@ describe('service catalog', () => {
     expect(view.getByLabelText(/^Name/u)).toHaveValue(standard.name);
     await waitFor(() => expect(view.getByLabelText(/^Name/u)).toHaveFocus());
     expect(view.getByLabelText('Normal · First response')).toHaveValue(4);
-    expect(view.getByLabelText('Normal · First response warning')).toHaveValue(
+    expect(view.getByLabelText('Normal · First response at-risk')).toHaveValue(
       null,
     );
     expect(
@@ -349,12 +349,12 @@ describe('service form', () => {
     expect(view.getByLabelText(/^Name/u)).toHaveValue('');
     // A warning without a time limit, and one as long as its time limit.
     await userEvent.type(
-      view.getByLabelText('Low · Next response warning'),
+      view.getByLabelText('Low · Next response at-risk'),
       '10',
     );
     await userEvent.type(view.getByLabelText('High · Resolution'), '1');
     await userEvent.type(
-      view.getByLabelText('High · Resolution warning'),
+      view.getByLabelText('High · Resolution at-risk'),
       '60',
     );
     await userEvent.click(
@@ -427,7 +427,7 @@ describe('service form', () => {
     await userEvent.clear(normalFirst);
     await userEvent.type(normalFirst, '3');
     await userEvent.type(
-      view.getByLabelText('Normal · First response warning'),
+      view.getByLabelText('Normal · First response at-risk'),
       '30',
     );
     const listed = () =>
