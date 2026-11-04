@@ -434,30 +434,37 @@ export function CustomerCard({
       framed={false}
       labels={labels}
     >
-      {/* One row: the short name the list reads by, the full name under it when there is one. */}
+      {/* The logo and the short name on one line, the full name under them from the column's edge when they differ. */}
       <PropertyRow label={t('tickets.fields.company')}>
-        <span className='flex items-start gap-1.5 py-1 break-words'>
-          {ticket.company ? (
-            <CompanyLogo company={ticket.company} size='sm' className='mt-px' />
-          ) : null}
-          <span className='min-w-0'>
-            {ticket.company && drawers && companiesView.can ? (
-              <Link
-                to={`companies/${encodeURIComponent(ticket.company.id)}`}
-                className='underline-offset-4 hover:underline'
-              >
-                {ticket.company.shortName || ticket.company.name}
-              </Link>
-            ) : (
-              ticket.company?.shortName ||
-              ticket.company?.name || <EmptyValue />
-            )}
-            {ticket.company?.shortName ? (
-              <span className='block text-xs text-muted-foreground'>
-                {ticket.company.name}
-              </span>
+        <span className='flex flex-col gap-1 py-1 break-words'>
+          <span className='flex items-start gap-1.5'>
+            {/* As tall as a line of the name, so it sits level with the first line however the name wraps. */}
+            {ticket.company ? (
+              <CompanyLogo
+                company={ticket.company}
+                size='sm'
+                className='size-5 [&_svg]:size-3'
+              />
             ) : null}
+            <span className='min-w-0'>
+              {ticket.company && drawers && companiesView.can ? (
+                <Link
+                  to={`companies/${encodeURIComponent(ticket.company.id)}`}
+                  className='underline-offset-4 hover:underline'
+                >
+                  {ticket.company.shortName || ticket.company.name}
+                </Link>
+              ) : (
+                ticket.company?.shortName ||
+                ticket.company?.name || <EmptyValue />
+              )}
+            </span>
           </span>
+          {ticket.company?.shortName ? (
+            <span className='text-xs text-muted-foreground'>
+              {ticket.company.name}
+            </span>
+          ) : null}
         </span>
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.contact')}>

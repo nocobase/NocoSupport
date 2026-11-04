@@ -2039,16 +2039,38 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows one company row: its short name over its full name, when it has one', async () => {
+  it('shows one company row: its logo and short name, the full name muted under them', async () => {
     detailAnswer = () => ({
       data: { ...detail, company: { ...detail.company, shortName: 'Acme' } },
     });
     await render('/tickets/all/t-1');
-    const fullName = await screen.findByText(detail.company.name);
-    expect(fullName.parentElement).toHaveTextContent('Acme');
+    const card = await screen.findByRole('region', {
+      name: enUS.tickets.cards.customer,
+    });
+    const shortName = await within(card).findByText('Acme');
+    const logoLine = shortName.closest('span.flex');
+    expect(
+      logoLine?.querySelector('[data-slot="company-logo"]'),
+    ).not.toBeNull();
+    const fullName = within(card).getByText(detail.company.name);
+    expect(fullName).toHaveClass('text-muted-foreground');
+    expect(logoLine).not.toContainElement(fullName);
     expect(
       screen.queryByText(enUS.companies.fields.shortName),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a company without a short name once, beside its logo', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, company: { ...detail.company, shortName: null } },
+    });
+    await render('/tickets/all/t-1');
+    const card = await screen.findByRole('region', {
+      name: enUS.tickets.cards.customer,
+    });
+    const name = await within(card).findByText(detail.company.name);
+    expect(name).not.toHaveClass('text-muted-foreground');
+    expect(within(card).getAllByText(detail.company.name)).toHaveLength(1);
   });
 
   it('opens the company and the contact in drawers, for who may view them, from a ticket list only', async () => {
