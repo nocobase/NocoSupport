@@ -1,4 +1,4 @@
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
   HistoryIcon,
   LockIcon,
@@ -18,7 +18,7 @@ import { cn } from 'cn';
 
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { InitialAvatar } from '../../initial-avatar.js';
-import { relativeTime } from '../../list-row-styles.js';
+import { RelativeTime } from '../../relative-time.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
@@ -123,7 +123,6 @@ function EntryItem({
   readonly format: TicketFormat;
 }): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -157,9 +156,7 @@ function EntryItem({
         <p className='min-w-0 break-words'>
           {sentences.join(t('tickets.activity.separator'))}
           <span aria-hidden='true'> · </span>
-          <time dateTime={entry.at} title={format.fullDateTime(entry.at)}>
-            {relativeTime(entry.at, locale)}
-          </time>
+          <RelativeTime at={entry.at} full={format.fullDateTime(entry.at)} />
         </p>
       </div>
     );
@@ -313,7 +310,6 @@ export function MessageCard({
   /** Sent with it, under the text (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
 }): ReactElement {
-  const { locale } = useLocale();
   const card = (
     <article
       className={cn(
@@ -339,13 +335,11 @@ export function MessageCard({
             · {item}
           </span>
         ))}
-        <time
-          dateTime={at}
-          title={format.fullDateTime(at)}
+        <RelativeTime
+          at={at}
+          full={format.fullDateTime(at)}
           className='ml-auto text-xs text-muted-foreground'
-        >
-          {relativeTime(at, locale)}
-        </time>
+        />
       </header>
       {children.trim() ? (
         <LongText lines={5}>

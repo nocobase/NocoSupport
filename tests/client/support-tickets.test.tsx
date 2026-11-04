@@ -1080,6 +1080,26 @@ describe('ticket page', () => {
     }
   });
 
+  it('shows the actual time of a message on a click, keeping the relative one in the line', async () => {
+    await render('/tickets/all/t-1');
+    const article = (
+      await screen.findByText(enUS.tickets.timeline.description)
+    ).closest('article')!;
+    const time = article.querySelector('time')!;
+    expect(time.textContent).toMatch(/ago|now|yesterday|in |next|last/u);
+    expect(time).not.toHaveAttribute('title');
+
+    await userEvent.click(time);
+    expect(
+      await screen.findByText(
+        new Intl.DateTimeFormat('en-US', {
+          dateStyle: 'full',
+          timeStyle: 'medium',
+        }).format(new Date(time.dateTime)),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('opens the company and the contact in drawers, for who may view them, from a ticket list only', async () => {
     await render('/with-drawers/t-1', {
       ...handler,
