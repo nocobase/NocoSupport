@@ -611,12 +611,15 @@ export function PropertyMultiSelect({
   onChange,
   action,
   labels = defaultPropertyFieldLabels,
+  plain = false,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
   readonly options: readonly (PropertyOption & {
     readonly render?: ReactNode;
   })[];
+  /** An inline card shows the values' `render` as they are, without a chip behind each (application addition). */
+  readonly plain?: boolean;
   readonly value: readonly string[];
   readonly disabled?: boolean;
   readonly placeholder?: string;
@@ -671,7 +674,10 @@ export function PropertyMultiSelect({
         label={ariaLabel}
         editable={!disabled}
         onEdit={() => setEditing(true)}
-        className='flex flex-wrap items-center gap-1'
+        className={cn(
+          'flex flex-wrap items-center',
+          plain ? 'gap-x-2.5 gap-y-1' : 'gap-1',
+        )}
       >
         {value.length === 0 ? (
           <Empty placeholder={placeholder} />
@@ -679,7 +685,11 @@ export function PropertyMultiSelect({
           value.map((item) => (
             <span
               key={item}
-              className='inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-xs font-medium'
+              className={
+                plain
+                  ? 'inline-flex h-5 min-w-0 items-center'
+                  : 'inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-xs font-medium'
+              }
             >
               {byValue.get(item)?.render ?? labelOf(item)}
             </span>

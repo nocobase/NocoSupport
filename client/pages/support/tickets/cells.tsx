@@ -52,7 +52,7 @@ export function TagsCell({
     .map((tag) => tag.name)
     .join(t('tickets.activity.separator'));
   return (
-    <div className='flex items-center gap-1'>
+    <div className='flex items-center gap-2.5'>
       {shown.map((tag) => (
         <TagBadge key={tag.id} tag={tag} />
       ))}

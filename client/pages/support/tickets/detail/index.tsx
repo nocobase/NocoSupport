@@ -73,7 +73,7 @@ const FIXED_PAGE =
   'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
 const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // Opened from a list, the list's tickets come first from xl up, against the page's left edge.
-const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[17rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 const QUEUE =
   'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
 // The conversation's column, half the page's padding above its title: the conversation scrolls, and under it the

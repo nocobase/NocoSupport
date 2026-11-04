@@ -11,5 +11,8 @@ export function TicketPageCover(): ReactElement | null {
   const own = useResolvedPath('.');
   const rest = location.pathname.slice(own.pathname.length + 1);
   if (!rest || rest === 'new' || rest.startsWith('new/')) return null;
-  return <div aria-hidden className='absolute inset-0 z-10 bg-background' />;
+  // `m-0`: not the last in the page's `space-y`, whose margin would stop it short of the bottom.
+  return (
+    <div aria-hidden className='absolute inset-0 z-10 m-0 bg-background' />
+  );
 }

@@ -1,5 +1,6 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
+import { TagIcon } from 'lucide-react';
 
 import { StatusBadge } from '#components/status-badge';
 import {
@@ -285,18 +286,24 @@ export function TagDot({
 
 export function TagBadge({
   tag,
-  size,
 }: {
   readonly tag: Pick<TagRef, 'name' | 'color'>;
-  readonly size?: 'sm';
 }): ReactElement {
+  const color = isPresetTagColor(tag.color)
+    ? `var(--tag-${tag.color})`
+    : tag.color;
   return (
-    // Wide enough for a whole name at the limit (ten Chinese characters or twenty letters, capitals among them) beside
-    // its dot; an older, longer one is cut off.
-    <StatusBadge size={size} className='max-w-[22em] gap-1.5'>
-      <TagDot color={tag.color} />
+    // A tag icon in its colour and the name, no fill: beside the status badges a tag reads as a label, not one more
+    // status. Wide enough for a whole name at the limit (ten Chinese characters or twenty letters, capitals among
+    // them); an older, longer one is cut off.
+    <span className='inline-flex max-w-[22em] min-w-0 items-center gap-1 text-xs'>
+      <TagIcon
+        aria-hidden='true'
+        className='size-3.5 shrink-0'
+        style={{ color }}
+      />
       <span className='truncate'>{tag.name}</span>
-    </StatusBadge>
+    </span>
   );
 }
 

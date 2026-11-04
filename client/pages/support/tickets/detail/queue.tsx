@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router';
 
 import { cn } from 'cn';
 
+import { TagBadge } from '../../badges.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { SummarySlaTag } from '../sla-tag.js';
 import type { TicketSummary } from '../types.js';
@@ -85,6 +86,18 @@ export function TicketQueue({
                     <QueueSlaTag sla={ticket.sla} />
                   ) : null}
                 </span>
+                {ticket.tags.length > 0 ? (
+                  <span className='flex min-w-0 items-center gap-2.5 text-muted-foreground'>
+                    {ticket.tags.slice(0, 2).map((tag) => (
+                      <TagBadge key={tag.id} tag={tag} />
+                    ))}
+                    {ticket.tags.length > 2 ? (
+                      <span className='shrink-0 text-xs'>
+                        +{ticket.tags.length - 2}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

@@ -793,6 +793,7 @@ describe('ticket page', () => {
     expect(open).toHaveTextContent(summary.title);
     // The number before the title.
     expect(open).toHaveTextContent(`#1024${summary.title}`);
+    expect(open).toHaveTextContent(summary.tags[0]!.name);
     expect(
       within(queue).getByRole('link', { name: /Export times out/u }),
     ).toHaveAttribute('href', '/tickets/all/t-2');

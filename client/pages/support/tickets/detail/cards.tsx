@@ -18,7 +18,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 
-import { PriorityBadge, ServiceTermBadge, TagDot } from '../../badges.js';
+import { PriorityBadge, ServiceTermBadge, TagBadge } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
 import type { Named } from '../../types.js';
@@ -118,12 +118,7 @@ export function PropertiesCard({
     ...(options?.tags ?? []).map((tag) => ({
       value: tag.id,
       label: tag.name,
-      render: (
-        <span className='inline-flex items-center gap-1'>
-          <TagDot color={tag.color} />
-          {tag.name}
-        </span>
-      ),
+      render: <TagBadge tag={tag} />,
     })),
     // A tag the ticket has that is no longer offered still reads as its name.
     ...ticket.tags
@@ -132,12 +127,7 @@ export function PropertiesCard({
         value: tag.id,
         label: tag.name,
         disabled: true,
-        render: (
-          <span className='inline-flex items-center gap-1'>
-            <TagDot color={tag.color} />
-            {tag.name}
-          </span>
-        ),
+        render: <TagBadge tag={tag} />,
       })),
   ];
   const optionsLoading = options === undefined && !optionsError;
@@ -208,6 +198,7 @@ export function PropertiesCard({
           aria-label={t('tickets.fields.tags')}
           labels={labels}
           options={tagOptions}
+          plain
           value={ticket.tags.map((tag) => tag.id)}
           disabled={!handle || !options}
           onChange={(value) => void save('tagIds', value)}

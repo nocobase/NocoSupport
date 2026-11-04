@@ -34,13 +34,18 @@ const components: Components = {
   code: ({ node: _node, className, ...props }) => (
     <code
       {...props}
-      className={cn('rounded-sm bg-muted px-1 font-mono text-xs', className)}
+      // As large as the text around it: a word set apart, not a button. A tint of the text, not `bg-muted`, so it shows
+      // on a tinted surface as well, such as a message's bubble.
+      className={cn(
+        'rounded-[0.25em] bg-foreground/[0.06] px-[0.35em] py-[0.1em] font-mono text-[0.92em]',
+        className,
+      )}
     />
   ),
   pre: ({ node: _node, ...props }) => (
     <pre
       {...props}
-      className='overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0'
+      className='overflow-x-auto rounded-md bg-foreground/[0.06] p-3 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]'
     />
   ),
   h1: ({ node: _node, ...props }) => (
