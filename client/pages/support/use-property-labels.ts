@@ -11,6 +11,7 @@ export function usePropertyLabels(): PropertyFieldLabels {
       saving: t('actions.saving'),
       createNamed: t('support.property.createNamed'),
       noOptions: t('support.property.noOptions'),
+      search: t('support.property.search'),
       copy: t('support.property.copy'),
       copied: t('support.copied'),
       edit: t('support.property.edit'),

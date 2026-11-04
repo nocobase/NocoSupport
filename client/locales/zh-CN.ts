@@ -173,6 +173,7 @@ const zhCN: AppResource = {
     },
     property: {
       createNamed: '创建“{name}”',
+      search: '搜索…',
       noOptions: '没有选项',
       copy: '复制',
       edit: '编辑{label}',

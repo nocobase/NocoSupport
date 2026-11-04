@@ -1084,6 +1084,37 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("narrows a ticket's tags by what is typed, and says it can", async () => {
+    await render('/tickets/all/t-1');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.property.edit.replace(
+          '{label}',
+          enUS.tickets.fields.tags,
+        ),
+      }),
+    );
+    const search = await screen.findByPlaceholderText(
+      enUS.support.property.search,
+    );
+    expect(search).toHaveFocus();
+    expect(
+      await screen.findByRole('option', { name: 'Outage' }),
+    ).toBeInTheDocument();
+
+    await userEvent.type(search, 'zz');
+    expect(
+      await screen.findByText(enUS.support.property.noOptions),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'out');
+    expect(
+      await screen.findByRole('option', { name: 'Outage' }),
+    ).toBeInTheDocument();
+  });
+
   it('says more when the SLA tag is hovered: every timer by the title, the next one in the list', async () => {
     const dueAt = new Date(Date.now() + 90 * 60_000).toISOString();
     const resolutionDue = new Date(Date.now() + 600 * 60_000).toISOString();

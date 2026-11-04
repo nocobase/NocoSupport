@@ -80,6 +80,8 @@ export interface PropertyFieldLabels {
   readonly saving: string;
   readonly createNamed: string;
   readonly noOptions: string;
+  /** What a field of options says it does when typed into. */
+  readonly search?: string;
   /** A row's copy button, and what it says once it has copied. */
   readonly copy?: string;
   readonly copied?: string;
@@ -93,6 +95,7 @@ const defaultPropertyFieldLabels: PropertyFieldLabels = {
   saving: 'Saving…',
   createNamed: 'Create "{name}"',
   noOptions: 'No options',
+  search: 'Search…',
   copy: 'Copy',
   copied: 'Copied',
   edit: 'Edit {label}',
@@ -730,8 +733,11 @@ export function PropertyMultiSelect({
           id={id}
           autoFocus={inline}
           aria-label={ariaLabel}
-          className='min-w-6'
-          placeholder={value.length === 0 ? placeholder : undefined}
+          className='min-w-16'
+          // Typing narrows the options: said beside the chips too, or the field looks as if it only takes a click.
+          placeholder={
+            value.length === 0 && placeholder ? placeholder : labels.search
+          }
         />
         {action ? (
           // Its own control: pressing it neither focuses the search nor opens the options.

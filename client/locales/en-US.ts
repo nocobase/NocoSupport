@@ -216,6 +216,7 @@ const enUS = {
     },
     property: {
       createNamed: 'Create "{name}"',
+      search: 'Search…',
       noOptions: 'No options',
       copy: 'Copy',
       edit: 'Edit {label}',
