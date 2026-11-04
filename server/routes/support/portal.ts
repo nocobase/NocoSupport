@@ -17,6 +17,8 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { readSetting } from '../../support/settings.js';
+import { TICKET_IMPACTS } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
 import { portalContactOf } from '../../support/portal.js';
 import { slaOnCustomerMessage } from '../../support/sla.js';
@@ -234,6 +236,10 @@ const CreateTicketInput = z.strictObject({
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().min(1).max(30000),
   fileIds: PortalFileIds,
+  impact: z.enum(TICKET_IMPACTS).optional().meta({
+    description:
+      'How far the problem reaches. Sets the priority the ticket starts with, as configured; without it, normal.',
+  }),
 });
 const CreateMessageInput = z.strictObject({
   content: z.string().trim().max(30000).default('').meta({
@@ -664,7 +670,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         input,
         authorize: () => undefined,
         authorizeReplay: async () => undefined,
-        execute: (transaction) =>
+        execute: async (transaction) =>
           createTicket(
             transaction,
             deps.runtime(),
@@ -673,10 +679,16 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
               description: input.description,
               companyId: str(company.id),
               contactId: str(contact.id),
-              priority: 'normal',
+              // The customer says how far it reaches; what that means for the queue is the administrators' call.
+              priority: input.impact
+                ? (await readSetting(transaction, 'portalImpact')).values[
+                    input.impact
+                  ]
+                : 'normal',
               tagIds: [],
               ownerId: null,
               source: 'portal',
+              impact: input.impact ?? null,
             },
             userId,
           ).then(async (created) => {

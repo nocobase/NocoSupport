@@ -425,6 +425,50 @@ describe('new portal ticket', () => {
   });
 });
 
+describe('new portal ticket, impact', () => {
+  const submit = async (choose?: string) => {
+    createAnswer = () => ({ data: ticket });
+    await render('/portal/tickets/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(
+      within(dialog).getByLabelText(/What happened/u),
+      'It fails.',
+    );
+    if (choose) {
+      await userEvent.click(
+        within(dialog).getByLabelText(enUS.portal.new.fieldImpact),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: choose }),
+      );
+    }
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.portal.new.create }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/mine/t-1',
+      ),
+    );
+  };
+  const sent = () =>
+    api.mock.calls
+      .map(([call]) => call)
+      .find((call) => call.method === 'POST' && call.path === 'portal/tickets')
+      ?.json as Record<string, unknown>;
+
+  it('sends the impact the customer chose', async () => {
+    await submit(enUS.tickets.impact.business);
+    expect(sent().impact).toBe('business');
+  });
+
+  it('is optional: without a choice nothing is sent', async () => {
+    await submit();
+    expect(sent()).not.toHaveProperty('impact');
+  });
+});
+
 describe('new portal ticket, refused fields', () => {
   it('says the ticket was not created when the server refuses a field the form finds valid', async () => {
     createAnswer = () =>

@@ -1,7 +1,7 @@
 // The support feature's own settings records: one versioned row per key in `supportSettings`, every saved version
 // kept in `supportSettingChanges` (who, when, what it was before). The values are read by the server logic they name
 // — never a form over a constant: `reminders` by the reminder sweep and every service term status, `assignment` by
-// the auto-assignment of new tickets. A key never saved reads as its defaults, with version 0.
+// the auto-assignment of new tickets, `portalImpact` by a ticket submitted in the portal. A key never saved reads as its defaults, with version 0.
 
 import { randomUUID } from 'node:crypto';
 
@@ -9,6 +9,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
 import { parseJson, toDate } from './ticket-rows.js';
+import { PRIORITIES } from './values.js';
 
 export const ReminderSettings = z.strictObject({
   /** A company's service is "expiring", and its owner reminded, this many days before it ends. */
@@ -26,6 +27,15 @@ export const AssignmentSettings = z.strictObject({
   enabled: z.boolean(),
 });
 export type AssignmentSettings = z.infer<typeof AssignmentSettings>;
+
+const ImpactPriority = z.enum(PRIORITIES);
+/** The priority a ticket submitted in the portal starts with, by the impact the customer chose. */
+export const PortalImpactSettings = z.strictObject({
+  self: ImpactPriority,
+  team: ImpactPriority,
+  business: ImpactPriority,
+});
+export type PortalImpactSettings = z.infer<typeof PortalImpactSettings>;
 
 /** Never accepted by default: programs, scripts and active web content. */
 export const DEFAULT_BLOCKED_EXTENSIONS = [
@@ -84,6 +94,14 @@ export const SETTINGS = {
   assignment: {
     schema: AssignmentSettings,
     defaults: { enabled: true } satisfies AssignmentSettings,
+  },
+  portalImpact: {
+    schema: PortalImpactSettings,
+    defaults: {
+      self: 'normal',
+      team: 'high',
+      business: 'urgent',
+    } satisfies PortalImpactSettings,
   },
   uploads: {
     schema: UploadSettings,

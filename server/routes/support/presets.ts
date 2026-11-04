@@ -205,6 +205,7 @@ const CandidatesQuery = z.object({
 
 const ReminderValues = SETTINGS.reminders.schema;
 const AssignmentValues = SETTINGS.assignment.schema;
+const PortalImpactValues = SETTINGS.portalImpact.schema;
 const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
   z.object({
@@ -228,7 +229,7 @@ const SettingChange = z
   .meta({ ref: 'SupportSettingChange' });
 
 const SettingParams = z.object({
-  key: z.enum(['reminders', 'assignment', 'uploads']),
+  key: z.enum(['reminders', 'assignment', 'portalImpact', 'uploads']),
 });
 const SaveSettingInput = z.strictObject({
   version: z.number().int().min(0),
@@ -245,6 +246,7 @@ const Preset = z
       'serviceExpiring',
       'slaReminders',
       'taskDueSoon',
+      'portalImpact',
     ]),
     enabled: z
       .boolean()
@@ -261,7 +263,7 @@ const Preset = z
       }),
       z.object({
         kind: z.literal('setting'),
-        key: z.enum(['reminders', 'assignment']),
+        key: z.enum(['reminders', 'assignment', 'portalImpact']),
         version: z.number().int(),
         values: z.record(z.string(), z.unknown()),
       }),
@@ -778,9 +780,9 @@ export function presetRoutes(
   // Support settings records.
 
   const settingsTags = ['Support settings'];
-  /** `reminders` belongs to workflow management, `assignment` to the assignment rules, `uploads` to the files. */
+  /** `reminders` and `portalImpact` belong to workflow management, `assignment` to the assignment rules, `uploads` to the files. */
   const settingItem = (key: SettingKey) =>
-    key === 'reminders'
+    key === 'reminders' || key === 'portalImpact'
       ? WORKFLOWS_SETTINGS
       : key === 'uploads'
         ? FILES_SETTINGS
@@ -831,11 +833,16 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`self\`, \`team\`, \`business\`) requires \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
-            z.union([ReminderValues, AssignmentValues, UploadValues]),
+            z.union([
+              ReminderValues,
+              AssignmentValues,
+              PortalImpactValues,
+              UploadValues,
+            ]),
           ),
         ),
         ...apiErrorResponses,
@@ -855,11 +862,16 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Save a support settings record',
       operationId: 'saveSupportSetting',
-      description: `Requires \`update\` of the record's settings item (\`reminders\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next reminder sweep or the next ticket; reminders already sent stay.`,
+      description: `Requires \`update\` of the record's settings item (\`reminders\`, \`portalImpact\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next reminder sweep or the next ticket; reminders already sent stay.`,
       responses: {
         '200': dataResponse(
           settingView(
-            z.union([ReminderValues, AssignmentValues, UploadValues]),
+            z.union([
+              ReminderValues,
+              AssignmentValues,
+              PortalImpactValues,
+              UploadValues,
+            ]),
           ),
         ),
         ...apiErrorResponses,
@@ -963,12 +975,14 @@ export function presetRoutes(
         rulesUpdateAllowed,
         reminders,
         assignment,
+        portalImpact,
         rules,
       ] = await Promise.all([
         may(WORKFLOWS_SETTINGS),
         may(ASSIGNMENT_RULES_SETTINGS),
         readSetting(root(), 'reminders'),
         readSetting(root(), 'assignment'),
+        readSetting(root(), 'portalImpact'),
         root()
           .query.selectFrom('assignmentRules')
           .select(['enabled'])
@@ -1069,6 +1083,18 @@ export function presetRoutes(
             enabled: reminders.values.taskDueSoonEnabled,
             summary: { taskDueSoonHours: reminders.values.taskDueSoonHours },
             source: reminderSource,
+            can: { update: workflowsUpdate },
+          },
+          {
+            key: 'portalImpact',
+            enabled: null,
+            summary: {},
+            source: {
+              kind: 'setting',
+              key: 'portalImpact',
+              version: portalImpact.version,
+              values: portalImpact.values,
+            },
             can: { update: workflowsUpdate },
           },
         ],

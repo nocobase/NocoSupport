@@ -17,6 +17,7 @@ export const PRESET_KEYS = [
   'serviceExpiring',
   'slaReminders',
   'taskDueSoon',
+  'portalImpact',
 ] as const;
 export type PresetKey = (typeof PRESET_KEYS)[number];
 
@@ -30,7 +31,7 @@ export interface LifecycleGroupSource {
 
 export interface SettingSource {
   readonly kind: 'setting';
-  readonly key: 'reminders' | 'assignment';
+  readonly key: 'reminders' | 'assignment' | 'portalImpact';
   readonly version: number;
   readonly values: Readonly<Record<string, unknown>>;
 }
@@ -70,6 +71,8 @@ export function presetTitleKey(key: PresetKey): string {
       return 'workflowPresets.reminders.slaTitle';
     case 'taskDueSoon':
       return 'workflowPresets.reminders.taskTitle';
+    case 'portalImpact':
+      return 'workflowPresets.portalImpact.title';
   }
 }
 

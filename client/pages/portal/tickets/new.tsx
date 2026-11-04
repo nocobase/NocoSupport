@@ -31,6 +31,14 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -53,6 +61,7 @@ import {
   violatedFields,
 } from '../../support/errors.js';
 import { RequiredMark } from '../../support/required-mark.js';
+import { TICKET_IMPACTS } from '../../support/values.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
 import { useDiscardGuard } from '../../support/tickets/use-discard-guard.js';
 import { UnknownOutcome } from '../../support/unknown-outcome.js';
@@ -71,11 +80,16 @@ const FORM_ID = 'portal-new-form';
 const TITLE_MAX = 255;
 const DESCRIPTION_MAX = 30000;
 
+/** The form's value when the customer does not say how far it reaches: nothing is sent. */
+const IMPACT_NONE = 'none';
+
 interface NewTicketInput {
   readonly title: string;
   readonly description: string;
   /** Sent with the ticket (attachments design §3.4). */
   readonly fileIds?: readonly string[];
+  /** How far the problem reaches; the administrators decide the priority it means. */
+  readonly impact?: string;
 }
 
 /**
@@ -196,6 +210,7 @@ function NewTicketForm({
   );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [impact, setImpact] = useState(IMPACT_NONE);
   const [errors, setErrors] = useState<Errors>({});
   // Set by a failed submit: from then on each field is checked again as it changes (guideline T3.3).
   const [checking, setChecking] = useState(false);
@@ -229,8 +244,17 @@ function NewTicketForm({
   onDirtyChange(
     title.trim() !== '' ||
       description.trim() !== '' ||
+      impact !== IMPACT_NONE ||
       pending.items.length > 0,
   );
+
+  const impactItems = [
+    { value: IMPACT_NONE, label: t('portal.new.impactNone') },
+    ...TICKET_IMPACTS.map((value) => ({
+      value,
+      label: t(`tickets.impact.${value}`),
+    })),
+  ];
 
   const titleError = (value: string): string | undefined =>
     !value.trim()
@@ -270,6 +294,7 @@ function NewTicketForm({
       title: title.trim(),
       description,
       ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+      ...(impact === IMPACT_NONE ? {} : { impact }),
     };
     entryRef.current = true;
     onSubmittingChange(true);
@@ -451,6 +476,32 @@ function NewTicketForm({
           {errors.description ? (
             <FieldError>{errors.description}</FieldError>
           ) : null}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${FORM_ID}-impact`}>
+            {t('portal.new.fieldImpact')}
+          </FieldLabel>
+          <Select
+            items={impactItems}
+            value={impact}
+            onValueChange={(value: string | null) => {
+              if (value) setImpact(value);
+            }}
+          >
+            <SelectTrigger id={`${FORM_ID}-impact`} className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {impactItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('portal.new.impactHint')}</FieldDescription>
         </Field>
         <Field
           {...drop.handlers}

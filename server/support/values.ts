@@ -44,6 +44,8 @@ export const SERVICE_TERM_STATUSES = [
   'expired',
 ] as const;
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+/** How far a problem reaches, as the customer says when submitting a ticket in the portal. */
+export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [
   'firstResponse',
   'nextResponse',
@@ -52,6 +54,7 @@ export const TARGET_KINDS = [
 
 export type ServiceTermStatus = (typeof SERVICE_TERM_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
+export type TicketImpact = (typeof TICKET_IMPACTS)[number];
 export type TargetKind = (typeof TARGET_KINDS)[number];
 export type SlaTargets = Record<Priority, Record<TargetKind, number | null>>;
 

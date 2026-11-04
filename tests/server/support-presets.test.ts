@@ -826,7 +826,18 @@ test('the presets overview answers every preset in one read', async ({
     'serviceExpiring',
     'slaReminders',
     'taskDueSoon',
+    'portalImpact',
   ]);
+  expect(presets.find((p) => p.key === 'portalImpact')).toMatchObject({
+    enabled: null,
+    source: {
+      kind: 'setting',
+      key: 'portalImpact',
+      version: 0,
+      values: { self: 'normal', team: 'high', business: 'urgent' },
+    },
+    can: { update: true },
+  });
   expect(presets.find((p) => p.key === 'waitingCustomer')).toMatchObject({
     enabled: true,
     summary: { remindAfterDays: 3, closeAfterDays: 7 },

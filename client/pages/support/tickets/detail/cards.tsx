@@ -294,6 +294,13 @@ export function PropertiesCard({
           {t(`tickets.source.${ticket.source}`)}
         </span>
       </PropertyRow>
+      {ticket.impact ? (
+        <PropertyRow label={t('tickets.fields.impact')}>
+          <span className='block py-1'>
+            {t(`tickets.impact.${ticket.impact}`)}
+          </span>
+        </PropertyRow>
+      ) : null}
       <PropertyRow label={t('tickets.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(ticket.createdAt)}</span>
       </PropertyRow>

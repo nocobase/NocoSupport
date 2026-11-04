@@ -8,6 +8,7 @@ import {
   SUBSTATUS_NAME_MAX,
   TAG_COLORS,
   TAG_NAME_MAX,
+  TICKET_IMPACTS,
   TICKET_SOURCES,
   TICKET_STATES,
 } from '../../support/values.js';
@@ -368,6 +369,10 @@ export const TicketDetail = TicketSummary.extend({
     })
     .nullable(),
   serviceNeedsChoice: z.boolean(),
+  impact: z.enum(TICKET_IMPACTS).nullable().meta({
+    description:
+      'How far the problem reaches, as the customer said submitting it in the portal; null when they did not say.',
+  }),
   participants: Named.array(),
   createdBy: Named.nullable(),
   pausedUntil: Instant.nullable(),

@@ -294,6 +294,7 @@ const ticketFields = [
   'contactId',
   'serviceId',
   'source',
+  'impact',
   'priority',
   'ownerId',
   'createdById',

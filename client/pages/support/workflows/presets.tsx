@@ -25,6 +25,7 @@ import { useListData } from '#hooks/use-list-data';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { UnknownLine } from './unknown-line.js';
 import { LoadError } from '../load-error.js';
+import { PortalImpactCard } from './portal-impact-card.js';
 import {
   type Preset,
   type PresetKey,
@@ -138,6 +139,12 @@ export default function WorkflowPresetsPage(): ReactElement {
             />
           ),
         )}
+        {byKey('portalImpact') ? (
+          <PortalImpactCard
+            preset={byKey('portalImpact') as Preset}
+            onSaved={reload}
+          />
+        ) : null}
         <RemindersCard
           presets={presets}
           unknown={unknown}
@@ -242,6 +249,9 @@ function useSummary(): (preset: Preset) => string {
             hours: value('taskDueSoonHours'),
             hoursText: hours('taskDueSoonHours'),
           });
+        case 'portalImpact':
+          // Its card lists every value itself.
+          return '';
       }
     },
     [t],

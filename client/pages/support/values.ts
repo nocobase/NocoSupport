@@ -61,6 +61,7 @@ export const SERVICE_TERM_STATUSES = [
   'expired',
 ] as const;
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [
   'firstResponse',
   'nextResponse',

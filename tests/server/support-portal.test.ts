@@ -825,6 +825,61 @@ test('the portal list sorts by the ticket number and refuses the title', async (
   ).toBe(400);
 });
 
+test('the impact a customer chooses sets the priority the administrators gave it', async ({
+  testApp,
+}) => {
+  const { lead, agent, alice } = await world(testApp);
+  const { session } = await admit(testApp, lead, alice);
+  const submit = async (impact?: string) =>
+    send(session, 'POST', '/portal/tickets', {
+      title: 'Export fails',
+      description: 'It fails.',
+      ...(impact ? { impact } : {}),
+    });
+  const staffView = async (id: string) =>
+    (await send(lead, 'GET', `/tickets/${id}`)).body.data;
+
+  // Saying nothing is normal, and says nothing.
+  const quiet = await staffView((await submit()).body.data.id);
+  expect(quiet).toMatchObject({ priority: 'normal', impact: null });
+  // The defaults as shipped.
+  const stopped = await staffView((await submit('business')).body.data.id);
+  expect(stopped).toMatchObject({ priority: 'urgent', impact: 'business' });
+  expect((await submit('everyone')).status).toBe(400);
+
+  // Only who manages the workflows changes what an impact means, and the next ticket follows it.
+  const read = (await send(lead, 'GET', '/supportSettings/portalImpact')).body
+    .data;
+  expect(
+    (
+      await send(agent, 'PUT', '/supportSettings/portalImpact', {
+        version: read.version,
+        values: { ...read.values, business: 'low' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/portalImpact', {
+        version: read.version,
+        values: { ...read.values, business: 'not-a-priority' },
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/portalImpact', {
+        version: read.version,
+        values: { ...read.values, business: 'high' },
+      })
+    ).status,
+  ).toBe(200);
+  const after = await staffView((await submit('business')).body.data.id);
+  expect(after).toMatchObject({ priority: 'high', impact: 'business' });
+  // What was already submitted keeps the priority it started with.
+  expect((await staffView(stopped.id)).priority).toBe('urgent');
+});
+
 test('a customer account manages no API keys and approves no device sign-in; staff still do', async ({
   testApp,
 }) => {

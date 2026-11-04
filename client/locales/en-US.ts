@@ -820,6 +820,7 @@ const enUS = {
       contact: 'Contact',
       service: 'Service',
       source: 'Source',
+      impact: 'Impact',
       priority: 'Priority',
       status: 'Status',
       substatus: 'Sub-status',
@@ -847,6 +848,11 @@ const enUS = {
     },
     statusLine: '{{status}} · {{substatus}}',
     source: { manual: 'Entered by staff', portal: 'Customer portal' },
+    impact: {
+      self: 'Only me',
+      team: 'Some of my colleagues',
+      business: 'Our business has stopped',
+    },
     unassigned: 'Unassigned',
     sla: {
       badge: 'SLA {{status}}',
@@ -1310,6 +1316,9 @@ const enUS = {
       title: 'New ticket',
       fieldTitle: 'Title',
       fieldDescription: 'What happened',
+      fieldImpact: 'Impact',
+      impactNone: 'Not sure',
+      impactHint: 'This helps us judge how urgent it is.',
       descriptionHint:
         'Describe what happened, what you expected, and any error you saw. Markdown is supported.',
       create: 'Create',
@@ -2471,6 +2480,14 @@ const enUS = {
         'Tickets waiting on the team go back to in progress; owners are notified',
       offConfirm:
         "Tickets keep their status when a task is done, and owners aren't told.",
+    },
+    portalImpact: {
+      title: 'Priority from the customer portal',
+      description:
+        'Customers choose an impact when submitting a ticket in the portal, and the ticket starts with the priority set here; without one it is Normal. Staff can change it afterwards.',
+      changed:
+        'Someone just changed this setting. The latest is shown; choose again.',
+      failed: "Couldn't save. Try again in a moment.",
     },
     reopen: {
       title: 'Reopening window',

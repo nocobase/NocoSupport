@@ -743,6 +743,7 @@ const zhCN: AppResource = {
       contact: '联系人',
       service: '服务',
       source: '来源',
+      impact: '影响范围',
       priority: '优先级',
       status: '状态',
       substatus: '子状态',
@@ -770,6 +771,11 @@ const zhCN: AppResource = {
     },
     statusLine: '{{status}} · {{substatus}}',
     source: { manual: '手动录入', portal: '客户工单中心' },
+    impact: {
+      self: '只影响我',
+      team: '影响部分同事',
+      business: '业务完全停止',
+    },
     unassigned: '未分配',
     sla: {
       badge: 'SLA {{status}}',
@@ -1201,6 +1207,9 @@ const zhCN: AppResource = {
       title: '新建工单',
       fieldTitle: '标题',
       fieldDescription: '问题描述',
+      fieldImpact: '影响范围',
+      impactNone: '不确定',
+      impactHint: '帮助我们判断紧急程度。',
       descriptionHint:
         '写下发生了什么、你期望的结果，以及出错时看到的提示。支持 Markdown。',
       create: '创建',
@@ -2306,6 +2315,13 @@ const zhCN: AppResource = {
       description: '任务完成后，关联的工单回到处理中，并通知负责人。',
       summary: '等内部处理的工单改回处理中，并通知负责人',
       offConfirm: '任务完成后，工单保持原状态，也不再通知负责人。',
+    },
+    portalImpact: {
+      title: '客户提交时的优先级',
+      description:
+        '客户在客户工单中心提交工单时选择影响范围，工单按这里的对应关系确定优先级；不选时为普通。之后客服可以修改。',
+      changed: '这项设置刚被别人改过，已显示最新内容，请重新选择。',
+      failed: '保存失败，请稍后重试。',
     },
     reopen: {
       title: '重新打开期限',

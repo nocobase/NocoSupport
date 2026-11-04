@@ -38,9 +38,11 @@ import {
   localDate,
   SCHEDULED_SUBSTATUS,
   serviceTermStatus,
+  TICKET_IMPACTS,
   type Priority,
   type ServiceTermStatus,
   type SlaTargets,
+  type TicketImpact,
   type TicketState,
 } from './values.js';
 
@@ -487,6 +489,8 @@ export interface NewTicket {
   ownerId: string | null;
   /** `portal` when the customer submitted it; `manual` by default. */
   source?: 'manual' | 'portal';
+  /** How far the problem reaches, as the customer said in the portal. */
+  impact?: TicketImpact | null;
 }
 
 export interface TimelineEntryValues {
@@ -590,6 +594,7 @@ export async function createTicket(
       contactId: input.contactId,
       serviceId: str(service.id),
       source: input.source ?? 'manual',
+      impact: input.impact ?? null,
       priority: input.priority,
       ownerId: input.ownerId,
       createdById: actorId,
@@ -855,6 +860,9 @@ export async function ticketDetail(
       : null,
     service,
     serviceNeedsChoice: Boolean(row.serviceNeedsChoice),
+    impact: (TICKET_IMPACTS as readonly unknown[]).includes(row.impact)
+      ? (row.impact as TicketImpact)
+      : null,
     participants: summary.participantIds.map(
       (id) => people.get(id) ?? { id, name: id },
     ),
