@@ -794,7 +794,6 @@ const enUS = {
     title: 'Tickets',
     description: 'Every ticket customers submitted or you entered.',
     views: {
-      label: 'Ticket views',
       all: 'Open',
       mine: 'Mine',
       unassigned: 'Unassigned',
@@ -1113,22 +1112,6 @@ const enUS = {
       description:
         'Tickets customers submit in the portal, or that you enter, appear here.',
       noResults: 'No tickets match your filters',
-      mine: {
-        title: 'No tickets for you',
-        description: 'Tickets assigned to you or that include you appear here.',
-      },
-      unassigned: {
-        title: 'No unassigned tickets',
-        description: 'New tickets without an owner appear here first.',
-      },
-      warning: {
-        title: 'No tickets at risk',
-        description: 'Open tickets close to their SLA deadline appear here.',
-      },
-      breached: {
-        title: 'No breached tickets',
-        description: 'Tickets past an SLA deadline appear here.',
-      },
       companyTitle: 'No tickets for this company yet',
       companyDescription: "Create a ticket to log this company's request.",
       contactNone: 'No tickets yet',

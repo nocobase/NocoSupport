@@ -1,38 +1,26 @@
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import {
-  AlertTriangleIcon,
-  ClockIcon,
-  InboxIcon,
-  PlusIcon,
-  TicketIcon,
-  UserIcon,
-} from 'lucide-react';
+import { PlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
-  type ReactNode,
-  useCallback,
   useEffect,
-  useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   Link,
   Navigate,
-  NavLink,
   Outlet,
   useLocation,
   useParams,
   useResolvedPath,
 } from 'react-router';
 
-import { DataTable } from '#components/data-table';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import type { FilterDimension } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -41,30 +29,24 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
+import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
-import {
-  readTableUrlState,
-  useTableUrlState,
-} from '#hooks/use-table-url-state';
+import { readTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
-import { cn } from 'cn';
 
 import { LoadError } from '../load-error.js';
-import { useFocusOnReturn } from '../use-focus-on-return.js';
-import { TableSkeleton } from '../skeletons.js';
 import type { ListBody, Named } from '../types.js';
 import { PRIORITIES } from '../values.js';
-import { type TicketColumn, useTicketColumns } from './columns.js';
 import {
   CREATED_PRESET_KEYS,
   CREATED_PRESETS,
   createdRange,
 } from './created-presets.js';
 import { useTicketFormat } from './format.js';
+import { TicketQueue } from './detail/queue.js';
 import { useTicketOptions } from './options.js';
-import { RefreshButton } from './refresh-button.js';
 import { useMoreTickets } from './use-more-tickets.js';
 import { TicketPageCover } from './ticket-page-cover.js';
 import {
@@ -79,9 +61,9 @@ import {
   type TicketView,
 } from './types.js';
 
-const PAGE_SIZES = [10, 20, 50] as const;
-// Every column of the tickets table sorts; the title, company, owner and tags do not: the database does not order
-// Chinese by pinyin, and the names live in other tables (design §12, T1.8). Ids are the server's `sort` values.
+const PAGE_SIZE = 20;
+// What the list can be ordered by; the title, company, owner and tags cannot: the database does not order Chinese by
+// pinyin, and the names live in other tables (design §12, T1.8). Ids are the server's `sort` values.
 const SORTABLE = [
   'number',
   'status',
@@ -92,8 +74,8 @@ const SORTABLE = [
 ] as const;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 const TABLE_OPTIONS = {
-  defaultPageSize: 20,
-  pageSizeOptions: PAGE_SIZES,
+  defaultPageSize: PAGE_SIZE,
+  pageSizeOptions: [PAGE_SIZE],
   sortColumns: SORTABLE,
   defaultSorting: [DEFAULT_SORT],
 };
@@ -130,43 +112,25 @@ const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
 const OPEN_ONLY_VIEWS: readonly TicketView[] = ['warning', 'breached'];
 const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const LIST_REFRESH_MS = 60_000;
-// Module constants, so the columns stay memoized and a re-render of the list does not remount its cells.
-const COLUMNS: readonly TicketColumn[] = [
-  'number',
-  'title',
-  'status',
-  'priority',
-  'sla',
-  'company',
-  'owner',
-  'tags',
-  'updatedAt',
-  'createdAt',
-];
-const SORTABLE_COLUMNS: readonly TicketColumn[] = [
-  'number',
-  'status',
-  'priority',
-  'sla',
-  'updatedAt',
-  'createdAt',
-];
-
 /** What the server knows as `all`, narrowed here to what is still to be done unless it is `everything`. */
 const WHOLE_LIST_VIEWS: readonly TicketView[] = ['all', 'everything'];
-const EMPTY_ICONS: Record<
-  Exclude<TicketView, 'all' | 'everything'>,
-  ReactNode
-> = {
-  mine: <UserIcon />,
-  unassigned: <InboxIcon />,
-  warning: <ClockIcon />,
-  breached: <AlertTriangleIcon />,
-};
+/** From here up the queue stands beside the ticket (`QUEUE_COLUMNS`), so a ticket opens with it. */
+const BESIDE_QUEUE = '(min-width: 80rem)';
+
+function subscribeToWidth(listener: () => void): () => void {
+  const query = window.matchMedia?.(BESIDE_QUEUE);
+  query?.addEventListener('change', listener);
+  return () => query?.removeEventListener('change', listener);
+}
+
+function isWide(): boolean {
+  return window.matchMedia?.(BESIDE_QUEUE).matches ?? false;
+}
 
 /**
- * Route `/tickets/:view`: one of the ticket views as a tab, with a filter menu and server paging (design §3.2).
- * The ticket page and the create dialog open over it through its Outlet.
+ * Route `/tickets/:view`: the tickets of a view and what narrows them, handed to the ticket page, which keeps them
+ * beside the ticket (design §3.2). With no ticket open it opens one where they fit beside it, and stands as the list
+ * itself where they do not. The ticket page and the create dialog open over it through its Outlet.
  */
 export default function TicketListPage(): ReactElement {
   const { view: viewParam = '' } = useParams();
@@ -194,11 +158,15 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const format = useTicketFormat();
-  const { session } = useAuthentication();
-  // Focus falls back to the current view's tab: the list has no search box (A6).
-  const viewsRef = useRef<HTMLElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const ownPath = useResolvedPath('.').pathname;
   const { active } = useListLocation();
+  const wide = useSyncExternalStore(subscribeToWidth, isWide);
+  // The ticket last open, gone back to when a dialog over the list closes, wherever it is in the list.
+  const open = location.pathname.slice(ownPath.length + 1).split('/')[0];
+  const ticketOpen = Boolean(open) && open !== 'new';
+  const [lastOpen, setLastOpen] = useState<string>();
+  if (ticketOpen && open !== lastOpen) setLastOpen(open);
 
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.tickets' },
@@ -242,10 +210,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const created = isOneOfValues(CREATED_PRESETS, createdParam)
     ? createdParam
     : undefined;
-  const { paginationState, sortingState } = readTableUrlState(
-    searchParams,
-    TABLE_OPTIONS,
-  );
+  const { sortingState } = readTableUrlState(searchParams, TABLE_OPTIONS);
   const sort = sortingState[0] ?? DEFAULT_SORT;
 
   function changeParams(values: Record<string, string | null>): void {
@@ -258,18 +223,10 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     });
   }
 
-  const focusView = useCallback(
-    () =>
-      viewsRef.current
-        ?.querySelector<HTMLElement>('[aria-current="page"]')
-        ?.focus(),
-    [],
-  );
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
     });
-    focusView();
   }
 
   const remote = new URLSearchParams({
@@ -290,21 +247,14 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     order: sort.desc ? 'desc' : 'asc',
   });
   const listQuery = remote.toString();
-  remote.set('page', String(paginationState.pageIndex + 1));
-  remote.set('pageSize', String(paginationState.pageSize));
+  remote.set('page', '1');
+  remote.set('pageSize', String(PAGE_SIZE));
   // Read under a ticket's page too, which lists these rows beside the ticket: opened by a link, it has them as well.
   const request = useListData<ListBody<TicketSummary>>(`tickets?${remote}`, {
     keepPreviousData: true,
   });
-  const tableState = useTableUrlState({
-    ...TABLE_OPTIONS,
-    active,
-    revision: request.revision,
-    rowCount:
-      !request.loading && !request.error ? request.data?.meta.total : undefined,
-  });
   const { reload, revision } = request;
-  const loading = request.loading && active;
+  const loading = request.loading;
   // Reads again a minute after the last read, so others' tickets show up unasked; not while nobody is looking. A read of
   // its own that fails leaves the rows it had rather than an error nobody asked for, and the next one tries again.
   const [polledRevision, setPolledRevision] = useState<number>();
@@ -318,8 +268,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   }, [reload, revision]);
   const backgroundFailure =
     polledRevision === revision && request.data !== undefined;
-  const error =
-    tableState.error ?? (backgroundFailure ? undefined : request.error);
+  const error = backgroundFailure ? undefined : request.error;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
@@ -402,27 +351,17 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           ?.name ?? (ticketOptions.options ? unknown : undefined))
       : undefined;
 
-  // The rows on screen go to the ticket page too, which lists them beside the ticket, with those after them on demand.
+  // The rows go to the ticket page too, which lists them beside the ticket, with those after them on demand.
   const { rows: queue, more: queueMore } = useMoreTickets({
-    query: active ? null : listQuery,
+    query: listQuery,
     rows,
-    page: paginationState.pageIndex + 1,
-    pageSize: paginationState.pageSize,
+    page: 1,
+    pageSize: PAGE_SIZE,
     total,
     revision,
   });
-  // Back from a ticket's page: focus its row again, or the current view's tab when the row is gone (A6).
-  useFocusOnReturn(!active, focusView);
 
-  // After "Retry", focus goes back to the current view's tab once the list has answered (A6).
-  const focusAfterReloadRef = useRef(false);
-  useEffect(() => {
-    if (loading || !focusAfterReloadRef.current) return;
-    focusAfterReloadRef.current = false;
-    focusView();
-  }, [loading, focusView]);
-
-  // The tab links keep the filters and the sorting, never the page; the views that pick the owner drop its filter.
+  // Another view keeps the filters and the order; the views that pick the owner drop its filter.
   const tabTarget = (tab: TicketView) => {
     const params = new URLSearchParams(location.search);
     params.delete('page');
@@ -604,10 +543,13 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       dimensions: filterDimensions,
       keyword,
       onClearFilters: clearFilters,
+      newTicket: canCreate
+        ? { pathname: `${ownPath}/new`, search: location.search }
+        : undefined,
       sort: `${sort.id}:${sort.desc ? 'desc' : 'asc'}`,
       onSort: (next: QueueSort) => {
         const [id = '', order = ''] = next.split(':');
-        // The default is no parameter at all, as the table's own reset leaves it.
+        // The default is no parameter at all.
         changeParams(
           next === QUEUE_SORTS[0]
             ? { sort: null, order: null }
@@ -617,25 +559,20 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     },
   };
 
-  const columns = useTicketColumns({
-    columns: COLUMNS,
-    sortable: SORTABLE_COLUMNS,
-    userId: session?.user.id,
-  });
-
-  let content: ReactElement;
-  if (error) {
-    content = (
-      <LoadError
-        error={error}
-        onRetry={() => {
-          focusAfterReloadRef.current = true;
-          reload();
-        }}
-      />
-    );
+  let content: ReactElement | null;
+  if (ticketOpen) {
+    // The ticket's page covers this and has the tickets beside it.
+    content = null;
+  } else if (error) {
+    content = <LoadError error={error} onRetry={reload} />;
   } else if (rows === undefined) {
-    content = <TableSkeleton />;
+    content = (
+      <div className='flex flex-col gap-2'>
+        {[0, 1, 2, 3, 4].map((row) => (
+          <Skeleton key={row} className='h-20 w-full' />
+        ))}
+      </div>
+    );
   } else if (emptyList) {
     content = (
       <Empty className='min-h-48 border border-dashed'>
@@ -672,90 +609,48 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         ) : null}
       </Empty>
     );
-  } else if (
-    total === 0 &&
-    !rowsFiltered &&
-    shownView !== null &&
-    shownView !== 'all' &&
-    isOneOfValues(TICKET_VIEWS, shownView)
-  ) {
-    const tab = shownView as Exclude<TicketView, 'all' | 'everything'>;
-    content = (
-      <Empty className='min-h-48 border border-dashed'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>{EMPTY_ICONS[tab]}</EmptyMedia>
-          <EmptyTitle>{t(`tickets.empty.${tab}.title`)}</EmptyTitle>
-          <EmptyDescription>
-            {t(`tickets.empty.${tab}.description`)}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+  } else if (wide && active && !loading && rows.length > 0) {
+    // In place of this address: Back leaves for where the person came from.
+    const ticket = rows.find((row) => row.id === lastOpen) ?? rows[0];
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: encodeURIComponent(ticket?.id ?? ''),
+          search: location.search,
+        }}
+      />
     );
   } else {
     content = (
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        manualPagination
-        rowCount={total ?? 0}
-        paginationState={tableState.paginationState}
-        onPaginationChange={tableState.onPaginationChange}
-        manualSorting
-        sortingState={tableState.sortingState}
-        onSortingChange={tableState.onSortingChange}
-        pageSizeOptions={PAGE_SIZES}
-        showSelectedCount={false}
-        loading={loading}
-        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
-        listState={rowsFiltered && rows.length === 0 ? 'no-results' : undefined}
-        onClearFilters={clearFilters}
-      />
+      <div className='overflow-hidden rounded-lg border'>
+        <TicketQueue
+          tickets={queue ?? []}
+          tools={outletContext.queueTools}
+          more={queueMore}
+        />
+      </div>
     );
   }
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t('tickets.title')}
-        actions={
-          <>
-            {loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            {/* The filters, then the primary action and Refresh on the right. */}
-            <FilterMenu
-              dimensions={filterDimensions}
-              // Over a ticket the queue beside it has the box, and `/` opens that one.
-              keyword={active ? keyword : undefined}
-              onClear={clearFilters}
-            />
-            {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
-            {canCreate && rows !== undefined && !error && !emptyList
-              ? createButton
-              : null}
-            <RefreshButton loading={loading} onRefresh={reload} />
-          </>
-        }
-      />
-      <nav
-        ref={viewsRef}
-        aria-label={t('tickets.views.label')}
-        className='flex flex-wrap gap-1 border-b pb-2'
-      >
-        {TICKET_VIEWS.map((tab) => (
-          <NavLink
-            key={tab}
-            className={cn(
-              buttonVariants({ variant: 'ghost', size: 'sm' }),
-              'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-            )}
-            to={tabTarget(tab)}
-          >
-            {t(`tickets.views.${tab}`)}
-          </NavLink>
-        ))}
-      </nav>
+      {ticketOpen ? null : (
+        <PageHeader
+          title={t('tickets.title')}
+          actions={
+            <>
+              {loading && rows !== undefined ? (
+                <Spinner className='text-muted-foreground' />
+              ) : null}
+              {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
+              {canCreate && rows !== undefined && !error && !emptyList
+                ? createButton
+                : null}
+            </>
+          }
+        />
+      )}
       {content}
       <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}

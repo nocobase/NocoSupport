@@ -14,9 +14,8 @@ function pagePath(query: string, page: number, pageSize: number): string {
 }
 
 /**
- * The tickets after the list's page, read as the queue beside a ticket scrolls down to them. The list's table keeps
- * paging; these go when `query` changes, null while nothing lists them, and are read again whenever the list is, so a
- * row far down the queue is as current as the first.
+ * The tickets after the list's first page, read as the queue scrolls down to them. These go when `query` changes, and
+ * are read again whenever the list is, so a row far down the queue is as current as the first.
  */
 export function useMoreTickets({
   query,
@@ -26,8 +25,8 @@ export function useMoreTickets({
   total,
   revision,
 }: {
-  /** The list's request without its page, or null while no ticket is open beside the list. */
-  readonly query: string | null;
+  /** The list's request without its page. */
+  readonly query: string;
   /** The list's own page. */
   readonly rows: readonly TicketSummary[] | undefined;
   readonly page: number;
@@ -37,7 +36,7 @@ export function useMoreTickets({
 }): { readonly rows: typeof rows; readonly more: QueueMore } {
   const api = useApiClient();
   const [later, setLater] = useState<{
-    readonly query: string | null;
+    readonly query: string;
     readonly pages: readonly (readonly TicketSummary[])[];
   }>({ query, pages: [] });
   const [loading, setLoading] = useState(false);
@@ -54,7 +53,6 @@ export function useMoreTickets({
 
   const nextPage = page + pages.length + 1;
   const load = useCallback(() => {
-    if (query === null) return;
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -91,7 +89,7 @@ export function useMoreTickets({
   });
   useEffect(() => {
     const count = heldRef.current;
-    if (query === null || count === 0) return;
+    if (count === 0) return;
     const controller = new AbortController();
     void Promise.all(
       Array.from({ length: count }, (_, index) =>

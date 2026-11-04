@@ -16,30 +16,43 @@ import { InitialAvatar } from '../../initial-avatar.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
 import { SummarySlaTag } from '../sla-tag.js';
-import type { TicketsOutletContext, TicketSummary } from '../types.js';
+import type {
+  QueueMore,
+  QueueTools,
+  TicketsOutletContext,
+  TicketSummary,
+} from '../types.js';
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 
 /**
  * The tickets of the list the ticket was opened from, beside its page, as Plain and Chatwoot keep the inbox beside a
  * conversation: the same view, filters, order and page, the open ticket marked. A click opens another in its place.
+ * With no ticket open (`currentId` left out) it is the list itself, which hands it its tools.
  */
 export function TicketQueue({
   tickets,
   currentId,
+  tools,
+  more,
 }: {
   readonly tickets: readonly TicketSummary[];
-  readonly currentId: string;
+  readonly currentId?: string;
+  readonly tools?: QueueTools;
+  readonly more?: QueueMore;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const location = useLocation();
   const format = useTicketFormat();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
+  const shownTools = tools ?? parent?.queueTools;
+  const shownMore = more ?? parent?.queueMore;
+  const beside = currentId !== undefined;
   return (
     <nav aria-label={t('tickets.title')}>
-      {parent?.queueTools ? (
-        <QueueBar tools={parent.queueTools} currentId={currentId} />
+      {shownTools ? (
+        <QueueBar tools={shownTools} currentId={currentId} />
       ) : null}
       {tickets.length === 0 ? (
         <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
@@ -57,12 +70,12 @@ export function TicketQueue({
               <Link
                 // A sibling of this ticket's route, under the list it came from, with its filters.
                 to={{
-                  pathname: `../${encodeURIComponent(ticket.id)}`,
+                  pathname: `${beside ? '../' : ''}${encodeURIComponent(ticket.id)}`,
                   search: location.search,
                 }}
                 relative='route'
-                // In place of the open ticket: Back still leaves for the list, not through each ticket looked at.
-                replace
+                // In place of the open ticket: Back does not go through each ticket looked at.
+                replace={beside}
                 aria-current={current ? 'page' : undefined}
                 className={cn(
                   'flex flex-col gap-1 border-b px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover',
@@ -126,7 +139,7 @@ export function TicketQueue({
           );
         })}
       </ul>
-      {parent?.queueMore ? <QueueFoot more={parent.queueMore} /> : null}
+      {shownMore ? <QueueFoot more={shownMore} /> : null}
     </nav>
   );
 }

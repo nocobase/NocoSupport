@@ -301,9 +301,11 @@ export interface QueueTools {
   readonly dimensions: readonly FilterDimension[];
   readonly keyword: FilterKeyword;
   readonly onClearFilters: () => void;
-  /** The order in effect: not one of `QUEUE_SORTS` when the list's table chose another. */
+  /** The order in effect: not one of `QUEUE_SORTS` when the address asks for another. */
   readonly sort: string;
   readonly onSort: (sort: QueueSort) => void;
+  /** Where New ticket opens, for whoever may create one. */
+  readonly newTicket?: { readonly pathname: string; readonly search: string };
 }
 
 export interface QueueMore {

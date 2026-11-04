@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import MyTicketsPage from '../../client/pages/support/my-tickets.js';
@@ -340,7 +340,7 @@ describe('tickets list', () => {
         '/tickets/all?priority=urgent',
       ),
     );
-    expect(await screen.findByRole('link', { name: '#1024' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /#1024/u })).toHaveAttribute(
       'href',
       '/tickets/all/t-1?priority=urgent',
     );
@@ -363,18 +363,83 @@ describe('tickets list', () => {
     );
   });
 
-  it('drops the page and the owner filter when moving to Mine', async () => {
-    await render('/tickets/all?page=2&ownerId=agent-9&priority=high');
+  it('drops the owner filter when moving to Mine, and keeps it for another view', async () => {
+    const moveTo = async (name: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: enUS.tickets.queue.view }),
+      );
+      await userEvent.click(await screen.findByRole('menuitemradio', { name }));
+    };
+    await render('/tickets/all?ownerId=agent-9&priority=high');
+    await moveTo(enUS.tickets.views.warning);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/warning?ownerId=agent-9&priority=high',
+      ),
+    );
+    await moveTo(enUS.tickets.views.mine);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/mine?priority=high',
+      ),
+    );
+  });
 
-    const views = await screen.findByRole('navigation', {
-      name: enUS.tickets.views.label,
+  describe('where the queue fits beside a ticket', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
     });
-    expect(
-      within(views).getByRole('link', { name: enUS.tickets.views.mine }),
-    ).toHaveAttribute('href', '/tickets/mine?priority=high');
-    expect(
-      within(views).getByRole('link', { name: enUS.tickets.views.warning }),
-    ).toHaveAttribute('href', '/tickets/warning?ownerId=agent-9&priority=high');
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('opens the first ticket, keeping the query, in place of the list', async () => {
+      await render('/tickets/all?priority=urgent');
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(
+          '/tickets/all/t-1?priority=urgent',
+        ),
+      );
+      expect(
+        await screen.findByRole('heading', { name: summary.title }),
+      ).toBeInTheDocument();
+    });
+
+    it('stays with nothing to open', async () => {
+      listAnswer = () => page([]);
+      await render('/tickets/all');
+      expect(
+        await screen.findByText(enUS.tickets.empty.noOpen),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent('/tickets/all');
+    });
+
+    it('offers New ticket beside the ticket, and cancelling comes back to that ticket', async () => {
+      listAnswer = () =>
+        page([{ ...summary, id: 't-2', number: 1025 }, summary]);
+      await render('/tickets/all/t-1');
+      await userEvent.click(
+        await screen.findByRole('button', { name: enUS.tickets.create.action }),
+      );
+      const dialog = await screen.findByRole('dialog', {
+        name: enUS.tickets.create.title,
+      });
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/all/new',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: enUS.actions.cancel }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(
+          '/tickets/all/t-1',
+        ),
+      );
+    });
   });
 
   it('puts New ticket only in the empty state while All is empty', async () => {
@@ -392,7 +457,7 @@ describe('tickets list', () => {
   it('covers the list while a ticket opened over it loads, but not for a dialog', async () => {
     const cover = () => document.querySelector('.absolute.inset-0.z-10');
     await render('/tickets/all');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
     expect(cover()).toBeNull();
     cleanup();
 
@@ -452,10 +517,7 @@ describe('tickets list', () => {
     await render('/tickets/unassigned');
 
     expect(
-      await screen.findByText(enUS.tickets.empty.unassigned.title),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(enUS.tickets.empty.unassigned.description),
+      await screen.findByText(enUS.tickets.queue.empty),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: enUS.tickets.create.action }),
@@ -472,22 +534,13 @@ describe('tickets list', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('filters through the header menu, without a search box, by company and owner', async () => {
+  it('filters through the menu of the queue, by company and owner', async () => {
     await render('/tickets/all');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
 
-    // No text search: the Filters menu sits in the header, before New ticket.
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    const filters = screen.getByRole('button', {
-      name: enUS.listToolbar.filters,
-    });
-    expect(
-      filters.compareDocumentPosition(
-        screen.getByRole('button', { name: enUS.tickets.create.action }),
-      ),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-
-    await userEvent.click(filters);
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
     await userEvent.click(
       await screen.findByRole('menuitem', {
         name: enUS.tickets.fields.company,
@@ -528,7 +581,7 @@ describe('tickets list', () => {
 
   it('filters by a created-date preset, worked out as days in the browser time zone', async () => {
     await render('/tickets/all');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
 
     await userEvent.click(
       screen.getByRole('button', { name: enUS.listToolbar.filters }),
@@ -577,7 +630,7 @@ describe('tickets list', () => {
   it('reads again every minute, and a read of its own that fails leaves the rows', async () => {
     const setInterval = vi.spyOn(window, 'setInterval');
     await render('/tickets/all');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
     const tick = () =>
       act(() => {
         const timers = setInterval.mock.calls.filter(
@@ -588,7 +641,7 @@ describe('tickets list', () => {
 
     listAnswer = () => page([{ ...summary, number: 1025 }]);
     tick();
-    expect(await screen.findByRole('link', { name: '#1025' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /#1025/u })).toBeVisible();
 
     const reads = () =>
       api.mock.calls.filter(([call]) => call.path === 'tickets').length;
@@ -597,13 +650,7 @@ describe('tickets list', () => {
     tick();
     await waitFor(() => expect(reads()).toBe(before + 1));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(screen.getByRole('link', { name: '#1025' })).toBeVisible();
-
-    // Refresh, asked for, does say it failed.
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.refresh }),
-    );
-    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('link', { name: /#1025/u })).toBeVisible();
     setInterval.mockRestore();
   });
 
@@ -614,7 +661,7 @@ describe('tickets list', () => {
     });
 
     expect(
-      await screen.findByRole('link', { name: '#1024' }),
+      await screen.findByRole('link', { name: /#1024/u }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: enUS.tickets.create.action }),
@@ -1034,18 +1081,18 @@ describe('ticket page', () => {
         .filter((call) => call.method === 'GET' && call.path === 'tickets')
         .at(-1)!.query as Record<string, string>;
     const open = await render('/tickets/all');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
     expect(lastQuery().view).toBe('all');
     expect(lastQuery().status).toBe('open');
     open.unmount();
 
     await render('/tickets/everything');
-    await screen.findByRole('link', { name: '#1024' });
+    await screen.findByRole('link', { name: /#1024/u });
     expect(lastQuery().view).toBe('all');
     expect(lastQuery().status).toBeUndefined();
     expect(
-      screen.getByRole('link', { name: enUS.tickets.views.everything }),
-    ).toHaveAttribute('aria-current', 'page');
+      screen.getByRole('button', { name: enUS.tickets.queue.view }),
+    ).toHaveTextContent(enUS.tickets.views.everything);
   });
 
   it('marks a service only when its term is not in force', async () => {

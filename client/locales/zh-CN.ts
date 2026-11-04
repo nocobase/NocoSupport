@@ -720,7 +720,6 @@ const zhCN: AppResource = {
     title: '工单',
     description: '客户提交和你录入的所有工单。',
     views: {
-      label: '工单视图',
       all: '未完成',
       mine: '我的',
       unassigned: '未分配',
@@ -1022,22 +1021,6 @@ const zhCN: AppResource = {
       noOpen: '没有未完成的工单',
       description: '客户在客户工单中心提交、或你录入的工单会出现在这里。',
       noResults: '没有符合条件的工单',
-      mine: {
-        title: '没有分给你的工单',
-        description: '分给你或你参与的工单会出现在这里。',
-      },
-      unassigned: {
-        title: '没有未分配的工单',
-        description: '新工单进来时如果没有负责人，会先出现在这里。',
-      },
-      warning: {
-        title: '没有快超时的工单',
-        description: 'SLA 快到期的未完成工单会出现在这里。',
-      },
-      breached: {
-        title: '没有已超时的工单',
-        description: '超过 SLA 时限的工单会出现在这里。',
-      },
       companyTitle: '这家公司还没有工单',
       companyDescription: '新建工单，记录这家公司客户的问题。',
       contactNone: '还没有工单',

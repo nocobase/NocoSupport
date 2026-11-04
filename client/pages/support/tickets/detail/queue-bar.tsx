@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowDownUpIcon, ChevronDownIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { AppliedFilters, FilterMenu } from '#components/filter-menu';
 import { Button } from '#components/ui/button';
@@ -29,7 +29,8 @@ export function QueueBar({
   currentId,
 }: {
   readonly tools: QueueTools;
-  readonly currentId: string;
+  /** The open ticket, if one is: the list's own header has New ticket when none is. */
+  readonly currentId?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -63,10 +64,13 @@ export function QueueBar({
               value={tools.view}
               onValueChange={(value: string) => {
                 const target = tools.viewTarget(value as TicketView);
-                // The open ticket stays, whichever list stands beside it, and Back still leaves for the list.
+                // The open ticket stays, whichever list stands beside it, and Back does not return to the other view.
                 void navigate(
                   {
-                    pathname: `${target.pathname}/${encodeURIComponent(currentId)}`,
+                    pathname:
+                      currentId === undefined
+                        ? target.pathname
+                        : `${target.pathname}/${encodeURIComponent(currentId)}`,
                     search: target.search,
                   },
                   { replace: true },
@@ -120,6 +124,19 @@ export function QueueBar({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          {tools.newTicket && currentId !== undefined ? (
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              className='hover:bg-tint'
+              nativeButton={false}
+              aria-label={t('tickets.create.action')}
+              title={t('tickets.create.action')}
+              render={<Link to={tools.newTicket} />}
+            >
+              <PlusIcon />
+            </Button>
+          ) : null}
         </span>
       </div>
       {anyApplied ? (
