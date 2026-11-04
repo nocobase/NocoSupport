@@ -12,6 +12,7 @@ import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useSettingsData, useUserPermission } from './hooks.js';
 import {
+  ApiClientError,
   resolveListState,
   useApiClient,
   useSubmission,
@@ -376,6 +377,10 @@ export default function UsersPage(): ReactElement {
     `contacts?${new URLSearchParams({ userIds: accountIds.join(','), pageSize: '100' })}`,
     { active: accountIds.length > 0, keepPreviousData: true },
   );
+  const statusOfAccounts: unknown =
+    accounts.error instanceof ApiClientError
+      ? accounts.error.status
+      : undefined;
   const contactOf = useMemo(
     () =>
       new Map(
@@ -588,6 +593,10 @@ export default function UsersPage(): ReactElement {
           </p>
         )}
         <SettingsError error={options.error} retry={options.reload} />
+        {/* Who may not view contacts sees the column blank; any other failure must not read as "no contact". */}
+        {statusOfAccounts === 403 ? null : (
+          <SettingsError error={accounts.error} retry={accounts.reload} />
+        )}
         <DataTable<ManagedUser>
           columns={columns}
           data={rows}

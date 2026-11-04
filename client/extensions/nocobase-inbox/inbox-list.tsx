@@ -1,3 +1,4 @@
+import { ApiClientError } from '@nocobase/app-client';
 import { AlertCircleIcon, InboxIcon, ListTodoIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -7,6 +8,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '#components/ui/alert';
+import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -46,6 +48,8 @@ import { categoriesOfRegistry, useInboxRegistry } from './registry.js';
 export interface InboxListQuery {
   readonly isError: boolean;
   readonly error: unknown;
+  /** Whether the failure is "load more", which leaves what is listed correct (application change). */
+  readonly isFetchNextPageError?: boolean;
   readonly hasNextPage: boolean;
   readonly isFetchingNextPage: boolean;
   refetch(): unknown;
@@ -84,6 +88,8 @@ export interface InboxListProps {
   /** The feeds' sections (decisions kept in a contributor's own API), shown first with every kind or decisions. */
   readonly feeds?: ReactNode;
   readonly feedCount?: number;
+  /** Whether a feed's latest read failed: its alert says so, and nothing may claim the list is empty (application change). */
+  readonly feedsFailed?: boolean;
   /** What each collection category shows, by its id. */
   readonly collections?: Readonly<Record<string, InboxListCollection>>;
   /** Beside the kind filter, such as a sound reminder switch. */
@@ -117,6 +123,7 @@ export function InboxList({
   onAction,
   feeds,
   feedCount = 0,
+  feedsFailed = false,
   collections = {},
   footer,
   idPrefix = 'nocobase-inbox',
@@ -137,10 +144,12 @@ export function InboxList({
         )
       : [];
   const firstEntries = shown[0]?.category.id;
-  const showFeeds = (kind === 'all' || kind === firstEntries) && feedCount > 0;
+  const feedsHere = kind === 'all' || kind === firstEntries;
+  const showFeeds = feedsHere && feedCount > 0;
   const empty =
     loaded &&
     !showFeeds &&
+    !(feedsHere && feedsFailed) &&
     shownCollections.length === 0 &&
     shown.every(({ entries }) => entries.length === 0);
   const kinds = kindsOf(view, categories).map((value) => ({
@@ -168,9 +177,26 @@ export function InboxList({
         </CollectionSlot>
       ));
 
+  // Application change: a refresh that fails keeps the rows it could not refresh, so it says so; 401 and 403 withhold
+  // them. A failed "load more" leaves what is listed correct and says so beside its button.
+  const loadStatus =
+    query.error instanceof ApiClientError ? query.error.status : undefined;
+  const refreshFailed =
+    query.isError &&
+    loaded &&
+    loadStatus !== 401 &&
+    loadStatus !== 403 &&
+    !query.isFetchNextPageError;
+
   let content: ReactNode;
   if (selectedCollection) content = collections[selectedCollection.id]?.list;
-  else if (query.isError && !loaded)
+  else if (query.isError && loadStatus === 401)
+    content = (
+      <div className='px-1'>
+        <SessionExpiredAlert />
+      </div>
+    );
+  else if (query.isError && (!loaded || loadStatus === 403))
     content = (
       <div className='px-1'>
         <Alert variant='destructive'>
@@ -290,7 +316,14 @@ export function InboxList({
         })}
         {after(null)}
         {query.hasNextPage ? (
-          <div className='flex justify-center pt-1'>
+          <div className='flex flex-col items-center gap-1 pt-1'>
+            {query.isFetchNextPageError ? (
+              <p role='alert' className='text-xs text-destructive'>
+                {t('inbox.loadMoreFailed', {
+                  defaultValue: "Couldn't load more. Try again.",
+                })}
+              </p>
+            ) : null}
             <Button
               variant='ghost'
               size='sm'
@@ -382,7 +415,35 @@ export function InboxList({
         </Select>
         {footer}
       </div>
-      <div className='min-h-0 flex-1 overflow-y-auto px-6 py-3'>{content}</div>
+      <div className='min-h-0 flex-1 overflow-y-auto px-6 py-3'>
+        {refreshFailed ? (
+          <div className='mb-3 px-1'>
+            <Alert variant='destructive'>
+              <AlertCircleIcon />
+              <AlertTitle>
+                {t('inbox.refreshFailed', {
+                  defaultValue: "Couldn't refresh the inbox",
+                })}
+              </AlertTitle>
+              <AlertDescription>
+                {t('inbox.refreshFailedDescription', {
+                  defaultValue: 'What is listed here may be out of date.',
+                })}
+              </AlertDescription>
+              <AlertAction>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => void query.refetch()}
+                >
+                  {t('inbox.retry', { defaultValue: 'Retry' })}
+                </Button>
+              </AlertAction>
+            </Alert>
+          </div>
+        ) : null}
+        {content}
+      </div>
       <p className='hidden shrink-0 items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground lg:flex'>
         <span className='inline-flex items-center gap-1'>
           <Kbd>J</Kbd>

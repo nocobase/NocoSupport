@@ -518,6 +518,7 @@ function InboxPageContent({
             pending={pendingTotal}
             waiting={waitingCounts}
             feedCount={feedCount}
+            feedsFailed={feeds.some(({ failed }) => failed)}
             feeds={feeds.map(({ feed, items: feedItems }) =>
               feedItems.length === 0 ? null : (
                 <ContributorScope
@@ -544,6 +545,7 @@ function InboxPageContent({
             query={{
               isError: pages.isError,
               error: pages.error,
+              isFetchNextPageError: pages.isFetchNextPageError,
               isFetchingNextPage: pages.isFetchingNextPage,
               refetch: pages.refetch,
               fetchNextPage: pages.fetchNextPage,

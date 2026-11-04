@@ -96,3 +96,5 @@ Attachment surfaces share `client/pages/support/attachments/` (`usePendingFiles`
 ### List feedback in application lists
 
 `DataTable` shows the standard feedback (`client/components/list-feedback.tsx`). Application lists keep their own `LoadError`, skeleton and designed empty state. A list filtered in the URL passes `listState='no-results'` when it came back empty, and `onClearFilters` unless Clear already sits beside its search; `emptyMessage` would render under "No data yet". A list that keeps pagination in local state corrects a page past the end itself, because `DataTable` treats an empty page of a non-empty result as still loading. A list that keeps old data after a failed refresh shows `LoadError` above it.
+
+The inbox block (`client/extensions/nocobase-inbox/`) follows the same rule, as application changes to the installed copy: `useFeedItems` reports `failed` and withholds a feed's items after a 401 or 403, `InboxList` does not call the list empty while a feed it shows has failed, and it says when a refresh or "load more" of the items fails. The sidebar badge staying at 0 while the decisions read fails is intended: the alert in the list says why.

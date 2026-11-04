@@ -15,7 +15,11 @@
  * The registry is a React context (`InboxRegistryProvider`, `registry-scope.tsx`); without a provider it is
  * `defaultInboxRegistry`: no contributors, and the decisions and notifications as categories.
  */
-import { useApiClient, type ApiClient } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  type ApiClient,
+} from '@nocobase/app-client';
 import { useTranslation, type Namespace } from '@nocobase/i18n/client';
 import { useQueries, type QueryKey } from '@tanstack/react-query';
 import { BellIcon, type LucideIcon } from 'lucide-react';
@@ -283,6 +287,11 @@ export interface FeedItems {
    * `.agents/rules/components.md`): the page's list waits for it.
    */
   readonly settled: boolean;
+  /**
+   * Whether its latest read failed (application change): the list then must not say nothing waits. After a 401 or 403
+   * its earlier items are withheld too.
+   */
+  readonly failed: boolean;
   /** How many wait in all: the feed's `total`, else its items' number (application change, recorded). */
   readonly count: number;
 }
@@ -299,15 +308,22 @@ export function useFeedItems(registry: InboxRegistry): readonly FeedItems[] {
           readonly total?: number;
         };
         readonly status: 'pending' | 'error' | 'success';
+        readonly error?: unknown;
       }[],
     ): FeedItems[] =>
       feeds.map((feed, index) => {
-        const data = results[index]?.data;
+        const result = results[index];
+        const error = result?.error;
+        const denied =
+          error instanceof ApiClientError &&
+          (error.status === 401 || error.status === 403);
+        const data = denied ? undefined : result?.data;
         const items = data?.items ?? [];
         return {
           feed,
           items,
-          settled: results[index]?.status !== 'pending',
+          settled: result?.status !== 'pending',
+          failed: result?.status === 'error',
           count: data?.total ?? items.length,
         };
       }),

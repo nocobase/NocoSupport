@@ -61,6 +61,8 @@ export function NotificationLogsView({
   const [logs, setLogs] = useState<readonly NotificationLogDetails[]>([]);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
+  // Application change: the figures and "No deliveries yet" wait for the first answer.
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
 
   const refresh = (): void => {
@@ -72,11 +74,17 @@ export function NotificationLogsView({
   useEffect(() => {
     const controller = new AbortController();
     loadLogs(controller.signal)
-      .then(setLogs)
+      .then((next) => {
+        setLogs(next);
+        setLoaded(true);
+      })
       .catch((reason: Error) => {
         if (reason.name !== 'AbortError') setError(reason.message);
       })
-      .finally(() => setLoading(false));
+      // Application change: an aborted read has a newer one running, which still owes its answer.
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [loadLogs, revision]);
 
@@ -123,7 +131,7 @@ export function NotificationLogsView({
 
       {/* Application change (recorded in `.agents/rules/components.md`): a failed load shows only the failure, with a
           retry, never zero figures and "No deliveries yet" beside it, which would read as nothing having been sent. */}
-      {error ? null : (
+      {error || !loaded ? null : (
         <div className='grid grid-cols-2 gap-3 sm:max-w-md'>
           <Metric
             label={t('notificationLogs.logs.deliveriesShown', {

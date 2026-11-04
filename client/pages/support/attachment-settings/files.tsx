@@ -98,7 +98,6 @@ export default function AttachmentFilesTab(): ReactElement {
     resetParams: ['page'],
   });
   const owner = OWNER_FILTERS.find((value) => value === params.get('owner'));
-  const hasFilters = owner !== undefined || search !== '';
   function clearFilters(): void {
     clear((next) => next.delete('owner'));
     filtersButton()?.focus();
@@ -131,6 +130,9 @@ export default function AttachmentFilesTab(): ReactElement {
   const loading = request.loading && active;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
+  // Read from the query these rows answered, so clearing the filters does not call the old empty result "none yet".
+  const shownQuery = new URLSearchParams(request.path.split('?')[1]);
+  const rowsFiltered = shownQuery.has('q') || shownQuery.has('owner');
   // A page past the end (rows deleted meanwhile) moves back to the last one.
   const tableState = useTableUrlState({
     active,
@@ -356,7 +358,7 @@ export default function AttachmentFilesTab(): ReactElement {
       />
     );
   else if (rows === undefined) content = <TableSkeleton />;
-  else if (rows.length === 0 && !hasFilters)
+  else if (rows.length === 0 && !rowsFiltered)
     content = (
       <Empty className='min-h-48 border border-dashed'>
         <EmptyHeader>

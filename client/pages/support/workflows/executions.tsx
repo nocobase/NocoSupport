@@ -1,5 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import { Outlet, useLocation, useOutlet } from 'react-router';
 
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
@@ -104,6 +104,30 @@ export default function WorkflowExecutionsPage(): ReactElement {
     `workflows/${workflow}/executions?${remote}`,
     { active: child === null, keepPreviousData: true },
   );
+  // The previous answer stays while the next loads, within this workflow: another workflow's rows would link and read
+  // as this one's.
+  const data = request.path.startsWith(`workflows/${workflow}/`)
+    ? request.data
+    : undefined;
+  const rows = data?.data ?? [];
+  const total = data?.meta.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // A page past the end (the last rows left the result) moves back to the last one.
+  const pastEnd =
+    child === null &&
+    !request.loading &&
+    !request.error &&
+    data !== undefined &&
+    rows.length === 0 &&
+    total > 0 &&
+    page > 1;
+  useEffect(() => {
+    if (!pastEnd) return;
+    updateParams((params) => {
+      if (pages > 1) params.set('page', String(pages));
+      else params.delete('page');
+    });
+  }, [pastEnd, pages, updateParams]);
   const dateFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -137,10 +161,10 @@ export default function WorkflowExecutionsPage(): ReactElement {
     },
   ];
 
-  const rows = request.data?.data ?? [];
-  const total = request.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const filtered = Boolean(status);
+  // Read from the query these rows answered, so clearing the filter does not call the old empty result "none yet".
+  const filtered = Boolean(
+    new URLSearchParams(request.path.split('?')[1]).get('status'),
+  );
   const setPage = (next: number) =>
     updateParams((params) => {
       if (next > 1) params.set('page', String(next));
@@ -195,7 +219,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
         ),
         createdAt: dateFormat.format(new Date(row.statusChangedAt)),
       }))}
-      loaded={request.data !== undefined && !request.error}
+      loaded={data !== undefined && !request.error}
       loading={request.loading}
       // The list's own row: the Workflow control (a view control rather than a filter: it picks the list, resets the
       // filters, and Clear filters leaves it), then the Filters menu; the list puts Refresh on the right.
@@ -242,9 +266,11 @@ export default function WorkflowExecutionsPage(): ReactElement {
       }
       // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
       listState={
-        filtered && request.data !== undefined && rows.length === 0
-          ? 'no-results'
-          : undefined
+        pastEnd
+          ? 'loading'
+          : filtered && data !== undefined && rows.length === 0
+            ? 'no-results'
+            : undefined
       }
       onClearFilters={() =>
         updateParams((params) => {

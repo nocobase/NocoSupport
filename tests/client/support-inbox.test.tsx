@@ -1,5 +1,6 @@
 import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
+import enUSInbox from '../../client/extensions/nocobase-inbox/locales/en-US.js';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useContext } from 'react';
@@ -144,6 +145,7 @@ const deciding: Grants = {
 };
 
 let decisionsAnswer: () => unknown;
+let messagesAnswer: (call: ApiCall) => unknown;
 let detailA1: () => unknown;
 let noticesAnswer: () => unknown;
 let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
@@ -154,7 +156,7 @@ let schedulesAnswer: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall): unknown => {
   const { method, path } = call;
   if (method === 'GET' && path === 'notificationInApp/messages')
-    return { data: messages, meta: {} };
+    return messagesAnswer(call);
   if (method === 'GET' && path.startsWith('notificationInApp/'))
     return { data: { count: 1 } };
   if (method === 'POST' && path.endsWith('/markRead'))
@@ -249,6 +251,7 @@ beforeEach(() => {
   fireAnswer = () => ({ data: {} });
   detailA1 = () => ({ data: detailOf('a-1', 12) });
   noticesAnswer = () => ({ data: notices });
+  messagesAnswer = () => ({ data: messages, meta: {} });
   watched = [];
   preferencesAnswer = () => apiError(500);
   schedulesAnswer = () => apiError(500);
@@ -394,6 +397,76 @@ describe('inbox: 待我决定', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByTestId('support-inbox-decisions')).toBeVisible();
   });
+
+  it('does not say the list is empty while 待我决定 has failed', async () => {
+    decisionsAnswer = () => apiError(500);
+    messagesAnswer = () => ({ data: [], meta: {} });
+    await render('/inbox');
+    expect(
+      await screen.findByText("Couldn't load your decisions"),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(enUSInbox['inbox.emptyAll']),
+    ).not.toBeInTheDocument();
+  });
+
+  it('withholds the decisions it listed when a later read is refused', async () => {
+    await render('/inbox');
+    expect(await screen.findByTestId('support-inbox-decisions')).toBeVisible();
+    decisionsAnswer = () => apiError(403);
+    fireEvent.focus(window);
+    expect(
+      await screen.findByText(
+        "You don't have permission to see approvals waiting for you.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByTestId('support-inbox-decisions')).toBeNull();
+  });
+
+  it('says when refreshing the notifications fails, above the ones it could not refresh', async () => {
+    await render('/inbox');
+    const notice = (
+      await screen.findAllByText(/Wang Fang assigned it to you/u)
+    )[0];
+    expect(notice).toBeVisible();
+    messagesAnswer = () => apiError(500);
+    fireEvent.focus(window);
+    // The items' query retries first, as every query of this cache does.
+    expect(
+      await screen.findByText(
+        enUSInbox['inbox.refreshFailed'],
+        {},
+        { timeout: 15_000 },
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(/Wang Fang assigned it to you/u)[0],
+    ).toBeVisible();
+  }, 20_000);
+
+  it('says when loading more fails, and keeps what it listed', async () => {
+    messagesAnswer = () => ({
+      data: messages,
+      meta: { nextPageToken: 'next' },
+    });
+    await render('/inbox');
+    const more = await screen.findByRole('button', {
+      name: enUSInbox['inbox.loadMore'],
+    });
+    messagesAnswer = () => apiError(500);
+    await userEvent.click(more);
+    expect(
+      await screen.findByText(
+        enUSInbox['inbox.loadMoreFailed'],
+        {},
+        { timeout: 15_000 },
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(/Wang Fang assigned it to you/u)[0],
+    ).toBeVisible();
+    expect(screen.queryByText(enUSInbox['inbox.refreshFailed'])).toBeNull();
+  }, 20_000);
 
   it('explains a 403 on 待我决定 without offering a retry', async () => {
     decisionsAnswer = () => apiError(403);

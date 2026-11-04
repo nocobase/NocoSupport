@@ -17,6 +17,9 @@ export interface InboxLocale {
   readonly 'inbox.loading': string;
   readonly 'inbox.loadFailed': string;
   readonly 'inbox.loadFailedDescription': string;
+  readonly 'inbox.refreshFailed': string;
+  readonly 'inbox.refreshFailedDescription': string;
+  readonly 'inbox.loadMoreFailed': string;
   readonly 'inbox.retry': string;
   readonly 'inbox.loadMore': string;
   readonly 'inbox.emptyAll': string;
@@ -71,6 +74,9 @@ const enUS: InboxLocale = {
   'inbox.loading': 'Loading',
   'inbox.loadFailed': 'Unable to load the inbox',
   'inbox.loadFailedDescription': 'Check your connection and try again.',
+  'inbox.refreshFailed': "Couldn't refresh the inbox",
+  'inbox.refreshFailedDescription': 'What is listed here may be out of date.',
+  'inbox.loadMoreFailed': "Couldn't load more. Try again.",
   'inbox.retry': 'Retry',
   'inbox.loadMore': 'Load more',
   'inbox.emptyAll': 'Nothing here',

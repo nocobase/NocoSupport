@@ -138,6 +138,41 @@ it.each(['fast', 'slow'] as const)(
   },
 );
 
+it.each([
+  [500, true],
+  [403, false],
+])(
+  'on the customer tab a failed contacts read (%i) says so only if it is not a refusal',
+  async (status, says) => {
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users?view=customers',
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi(({ path }: { path: string }) =>
+        path === 'authorization/permissions'
+          ? { data: { unrestricted: false, permissions: [] } }
+          : path === 'users/options'
+            ? options
+            : path === 'contacts'
+              ? Response.json(
+                  { error: { code: status, message: 'refused' } },
+                  { status },
+                )
+              : { data: [row], meta: { total: 1 } },
+      ),
+    });
+    await screen.findByText('Alice');
+    const retry = () => screen.queryByRole('button', { name: 'Retry' });
+    if (says) await waitFor(() => expect(retry()).toBeInTheDocument());
+    else {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(retry()).not.toBeInTheDocument();
+    }
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+  },
+);
+
 it('lists customer portal accounts on their own tab, and staff on the first', async () => {
   const calls = vi.fn(({ path }: { path: string }) =>
     path === 'authorization/permissions'
