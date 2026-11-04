@@ -180,8 +180,8 @@ export function PropertyCard({
 }
 
 // On an editable value's row the buttons take the row's shade, so they read as part of the value, not boxes on it.
-// `top-0` on these buttons rather than centred on the row's line: Chinese glyphs sit above their line's centre, and the
-// icon reads as level with them this way (application change).
+// `top-px` on these buttons, a little above the row line's exact centre: the icons' weight sits low (a copy icon's front
+// square is its lower right), so this is where they read as level with the text (application change).
 const ROW_ACTION =
   'size-6 place-items-center rounded-md bg-card text-muted-foreground transition-colors hover:text-foreground group-has-[[data-inline-editable]]/row:bg-hover';
 
@@ -269,7 +269,7 @@ export function PropertyRow({
             title={copyLabel}
             onClick={copy}
             className={cn(
-              'absolute top-0 right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-placeholder]]/row:hidden! group-has-[[role=switch]]/row:hidden! group-has-[[data-no-copy]]/row:hidden!',
+              'absolute top-px right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-placeholder]]/row:hidden! group-has-[[role=switch]]/row:hidden! group-has-[[data-no-copy]]/row:hidden!',
               ROW_ACTION,
             )}
           >
@@ -722,7 +722,7 @@ export function PropertyMultiSelect({
         {action ? (
           // Its own control: pressing it neither focuses the search nor opens the options.
           <span
-            className='absolute top-0 right-0.5 flex items-center'
+            className='absolute top-px right-0.5 flex items-center'
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
@@ -1353,7 +1353,7 @@ function PencilButton({
       onClick={onClick}
       onDoubleClick={(event) => event.stopPropagation()}
       className={cn(
-        'absolute top-0 right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-copyable]]/row:right-7.5 group-has-[[data-placeholder]]/row:right-0.5 group-has-[[data-no-copy]]/row:right-0.5',
+        'absolute top-px right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-copyable]]/row:right-7.5 group-has-[[data-placeholder]]/row:right-0.5 group-has-[[data-no-copy]]/row:right-0.5',
         ROW_ACTION,
       )}
     >
