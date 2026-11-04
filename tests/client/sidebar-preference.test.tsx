@@ -25,7 +25,10 @@ import {
   useSidebar,
 } from '../../client/components/ui/sidebar.js';
 import { AppSidebarProvider } from '../../client/layouts/components/app-sidebar.js';
-import { useCollapsedSidebarOnPage } from '../../client/layouts/use-collapsed-sidebar-on-page.js';
+import {
+  startsWithCollapsedSidebar,
+  useCollapsedSidebarOnPage,
+} from '../../client/layouts/use-collapsed-sidebar-on-page.js';
 
 const key = 'nocobase:sidebar:collapsed:app:/main';
 function wrapper(store: ReturnType<typeof createSidebarPreferenceStore>) {
@@ -228,6 +231,43 @@ describe('a page that starts the sidebar collapsed', () => {
     fireEvent.click(screen.getByRole('button', { name: 'collapsed' }));
     expect(screen.getByRole('button', { name: 'open' })).toBeVisible();
     expect(store.getSnapshot()).toBe(false);
+  });
+
+  it('is collapsed from the first paint on a reload of a ticket, and opens on leaving', () => {
+    const id = '1c01760c-138c-45b8-a5ef-d29c57e0f276';
+    for (const path of [
+      `/tickets/all/${id}`,
+      `/my-tickets/${id}`,
+      `/tickets/all/${id}/edit`,
+      `/companies/c-1/tickets/${id}`,
+    ])
+      expect(startsWithCollapsedSidebar(path)).toBe(true);
+    for (const path of ['/tickets', '/tickets/all', '/tickets/all/new', '/'])
+      expect(startsWithCollapsedSidebar(path)).toBe(false);
+
+    const store = createAppSidebarPreferenceStore('/main');
+    const states: string[] = [];
+    function Recorder() {
+      states.push(useSidebar().open ? 'open' : 'collapsed');
+      return null;
+    }
+    const view = render(
+      <AppSidebarProvider startCollapsed>
+        <Recorder />
+        <Page />
+      </AppSidebarProvider>,
+      { wrapper: wrapper(store) },
+    );
+    expect(states[0]).toBe('collapsed');
+    expect(states).not.toContain('open');
+    expect(store.getSnapshot()).toBe(false);
+
+    view.rerender(
+      <AppSidebarProvider startCollapsed>
+        <Recorder />
+      </AppSidebarProvider>,
+    );
+    expect(states.at(-1)).toBe('open');
   });
 
   it('leaves a sidebar the person keeps collapsed as it was after leaving', () => {

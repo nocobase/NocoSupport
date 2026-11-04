@@ -251,7 +251,7 @@ describe('tasks list', () => {
       await screen.findByRole('link', { name: summary.title }),
     ).toHaveAttribute('href', '/tasks/mine/k-1');
     expect(screen.getByText(enUS.tasks.due.overdue)).toBeInTheDocument();
-    expect(screen.getByText('NS-1024')).toBeInTheDocument();
+    expect(screen.getByText('#1024')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: enUS.tasks.new }),
     ).toBeInTheDocument();
@@ -615,10 +615,10 @@ describe('task page', () => {
       await screen.findByRole('heading', { name: summary.title }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'NS-1024 Console shows a blank page' }),
+      screen.getByRole('link', { name: '#1024 Console shows a blank page' }),
     ).toHaveAttribute('href', '/tasks/mine/k-1/tickets/t-1');
     expect(
-      await screen.findByText(/Agent One linked ticket NS-1024/u),
+      await screen.findByText(/Agent One linked ticket #1024/u),
     ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: enUS.tasks.transitions.complete }),

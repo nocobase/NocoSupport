@@ -158,7 +158,7 @@ export const ListApprovalsQuery = z.object({
   ticketId: Id.optional(),
   q: Search.meta({
     description:
-      'An approval number (with or without `AP-`), a ticket number (`NS-…`) or words of the ticket title.',
+      'An approval number (with or without `AP-`), a ticket number (`#…`) or words of the ticket title.',
   }),
   page: Page,
   pageSize: PageSize,
@@ -235,7 +235,7 @@ export const ApproversQuery = z.object({
 
 export const TicketOptionsQuery = z.object({
   q: Search.meta({
-    description: 'A ticket number (`NS-1009`, `1009`) or words of the title.',
+    description: 'A ticket number (`#1009`, `1009`) or words of the title.',
   }),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

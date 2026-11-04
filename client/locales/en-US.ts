@@ -832,7 +832,7 @@ const enUS = {
       updatedAt: 'Updated',
       pausedUntil: 'Paused until',
     },
-    number: 'NS-{{number}}',
+    number: '#{{number}}',
     moreTags: '{{count}} more tags: {{names}}',
     participantsCount: '{{count}} people',
     pausedUntilShort: 'until {{time}}',

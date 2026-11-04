@@ -37,6 +37,7 @@ import { useFocusOnReturn } from './use-focus-on-return.js';
 import { TableSkeleton } from './skeletons.js';
 import { type TicketColumn, useTicketColumns } from './tickets/columns.js';
 import { RefreshButton } from './tickets/refresh-button.js';
+import { TicketPageCover } from './tickets/ticket-page-cover.js';
 import type { TicketsOutletContext, TicketSummary } from './tickets/types.js';
 import type { ListBody } from './types.js';
 
@@ -297,6 +298,7 @@ function MyTicketsList({
       />
       <MyWorkTabs basePath={basePath} />
       {content}
+      <TicketPageCover />
       <Outlet context={outletContext} />
     </PageContainer>
   );

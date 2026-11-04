@@ -81,7 +81,7 @@ const messages = [
     deliveryId: 'd-1',
     notificationId: 'n-1',
     title: '工单分给你',
-    body: '王芳把 NS-1009 分给了你',
+    body: '王芳把 #1009 分给了你',
     target: { type: 'route', path: '/my-tickets/t-1' },
     createdAt: '2026-10-30T08:00:00.000Z',
   },
@@ -111,7 +111,7 @@ const notices = [
     source: 'support',
     kind: 'info',
     type: 'ticketAssigned',
-    subject: { type: 'ticket', id: 't-1', label: 'NS-1009' },
+    subject: { type: 'ticket', id: 't-1', label: '#1009' },
     decisionKey: null,
     data: { actor: wang, ticket },
     count: 1,
@@ -123,7 +123,7 @@ const notices = [
     source: 'support',
     kind: 'info',
     type: 'ticketCustomerMessage',
-    subject: { type: 'ticket', id: 't-1', label: 'NS-1009' },
+    subject: { type: 'ticket', id: 't-1', label: '#1009' },
     decisionKey: null,
     data: {
       ticket,
@@ -267,7 +267,7 @@ describe('inbox: 待我决定', () => {
     const cards = within(list).getAllByRole('button');
     expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringMatching(
-        /^AP-12 · Refund.*Approval waiting for you NS-1009 · Li Lei · 1,200\.00$/u,
+        /^AP-12 · Refund.*Approval waiting for you #1009 · Li Lei · 1,200\.00$/u,
       ),
       expect.stringMatching(/^AP-13 · Refund/u),
     ]);

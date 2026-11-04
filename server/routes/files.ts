@@ -414,7 +414,7 @@ async function ownersOf(
         owner = {
           type: 'ticket',
           id,
-          label: `NS-${str(t.get(id)?.number)}`,
+          label: `#${str(t.get(id)?.number)}`,
         };
         break;
       case 'ticketEntry': {
@@ -422,7 +422,7 @@ async function ownersOf(
         owner = {
           type: 'ticket',
           id: ticketId,
-          label: `NS-${str(t.get(ticketId)?.number)}`,
+          label: `#${str(t.get(ticketId)?.number)}`,
         };
         break;
       }

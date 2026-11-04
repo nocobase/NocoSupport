@@ -314,9 +314,10 @@ describe('tickets list', () => {
         '/tickets/all?priority=urgent',
       ),
     );
-    expect(
-      await screen.findByRole('link', { name: 'NS-1024' }),
-    ).toHaveAttribute('href', '/tickets/all/t-1?priority=urgent');
+    expect(await screen.findByRole('link', { name: '#1024' })).toHaveAttribute(
+      'href',
+      '/tickets/all/t-1?priority=urgent',
+    );
     // The company's short name stands in for its full name in the row.
     expect(screen.getByText('Acme')).toBeInTheDocument();
     expect(screen.queryByText('Acme Robotics')).not.toBeInTheDocument();
@@ -360,6 +361,23 @@ describe('tickets list', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.tickets.create.action }),
     ).toHaveLength(1);
+  });
+
+  it('covers the list while a ticket opened over it loads, but not for a dialog', async () => {
+    const cover = () => document.querySelector('.absolute.inset-0.z-10');
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: '#1024' });
+    expect(cover()).toBeNull();
+    cleanup();
+
+    await render('/tickets/all/new');
+    await screen.findByRole('dialog');
+    expect(cover()).toBeNull();
+    cleanup();
+
+    await render('/tickets/all/t-1');
+    await screen.findByRole('heading', { name: summary.title });
+    expect(cover()).not.toBeNull();
   });
 
   it('shows only unresolved tickets unless every status is asked for', async () => {
@@ -430,7 +448,7 @@ describe('tickets list', () => {
 
   it('filters through the header menu, without a search box, by company and owner', async () => {
     await render('/tickets/all');
-    await screen.findByRole('link', { name: 'NS-1024' });
+    await screen.findByRole('link', { name: '#1024' });
 
     // No text search: the Filters menu sits in the header, before New ticket.
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -484,7 +502,7 @@ describe('tickets list', () => {
 
   it('filters by a created-date preset, worked out as days in the browser time zone', async () => {
     await render('/tickets/all');
-    await screen.findByRole('link', { name: 'NS-1024' });
+    await screen.findByRole('link', { name: '#1024' });
 
     await userEvent.click(
       screen.getByRole('button', { name: enUS.listToolbar.filters }),
@@ -537,7 +555,7 @@ describe('tickets list', () => {
     });
 
     expect(
-      await screen.findByRole('link', { name: 'NS-1024' }),
+      await screen.findByRole('link', { name: '#1024' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: enUS.tickets.create.action }),
@@ -725,6 +743,8 @@ describe('ticket page', () => {
       current: 'page',
     });
     expect(open).toHaveTextContent(summary.title);
+    // The number before the title.
+    expect(open).toHaveTextContent(`#1024${summary.title}`);
     expect(
       within(queue).getByRole('link', { name: /Export times out/u }),
     ).toHaveAttribute('href', '/tickets/all/t-2');
@@ -1069,7 +1089,7 @@ describe('ticket page', () => {
     );
     await waitFor(() =>
       expect(view.toasts()).toEqual([
-        expect.objectContaining({ title: 'Saved ticket NS-1024' }),
+        expect.objectContaining({ title: 'Saved ticket #1024' }),
       ]),
     );
   });

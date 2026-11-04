@@ -755,7 +755,7 @@ const zhCN: AppResource = {
       updatedAt: '更新时间',
       pausedUntil: '暂停到',
     },
-    number: 'NS-{{number}}',
+    number: '#{{number}}',
     moreTags: '另有 {{count}} 个标签：{{names}}',
     participantsCount: '{{count}} 人',
     pausedUntilShort: '至 {{time}}',

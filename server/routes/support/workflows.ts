@@ -465,7 +465,7 @@ export function workflowRoutes(
       tags,
       summary: 'List a workflow’s executions',
       operationId: 'listWorkflowExecutions',
-      description: `${description('read')} The records the lifecycle runs on, ordered by their latest transition (\`statusChangedAt\`, then \`recordId\` ascending), most recent first by default, or by \`sort=status\`; \`q\` matches the title, and a ticket’s number (with or without \`NS-\`), \`status\` the current state.`,
+      description: `${description('read')} The records the lifecycle runs on, ordered by their latest transition (\`statusChangedAt\`, then \`recordId\` ascending), most recent first by default, or by \`sort=status\`; \`q\` matches the title, and a ticket’s number (with or without \`#\`), \`status\` the current state.`,
       responses: {
         '200': listResponse(Execution, ListMeta),
         ...apiErrorResponses,
@@ -482,7 +482,7 @@ export function workflowRoutes(
       const { q, status, page, pageSize, sort, order } = c.req.valid('query');
       const number =
         q && workflow.numbered
-          ? /^(?:NS-|AP-)?(\d{1,9})$/i.exec(q.trim())
+          ? /^(?:#|NS-|AP-)?(\d{1,9})$/i.exec(q.trim())
           : null;
       const conditions = [
         ...(status

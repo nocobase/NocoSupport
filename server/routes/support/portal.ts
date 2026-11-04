@@ -209,7 +209,7 @@ const ListQuery = z.object({
   }),
   status: z.enum(['open', 'done', 'all']).default('all'),
   q: Search.meta({
-    description: 'A number, with or without `NS-`, or words of the title.',
+    description: 'A number, with or without `#`, or words of the title.',
   }),
   group: z.enum(['status', 'contact']).optional().meta({
     description:
@@ -602,7 +602,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           domain: SUPPORT_DOMAIN,
           message: 'Your company does not share tickets among its contacts.',
         });
-      const number = q ? /^(?:NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
+      const number = q ? /^(?:#|NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
       const filtered = () => {
         let query = visibleTo(
           caller,

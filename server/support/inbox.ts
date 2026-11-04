@@ -1,7 +1,7 @@
 // The inbox's application side: the facts the support feature tells people about, recorded in the business
 // transaction that made them and sent afterwards as in-app notifications.
 //
-// A fact ("Zhang San assigned NS-1024 to you") is one `supportNotices` row with a unique fact key, so recording it
+// A fact ("Zhang San assigned #1024 to you") is one `supportNotices` row with a unique fact key, so recording it
 // again changes nothing and sending it again replays the first send (the key is also the notification's
 // idempotency key). Recording never fails the business write: it runs in a savepoint whose failure is logged and
 // dropped. Sending happens after the commit, through `@nocobase/app-plugin-notification`'s `inbox` channel (an
@@ -487,7 +487,7 @@ export async function nameOf(
   return (await userNames(connection, [userId])).get(userId) ?? null;
 }
 
-export const ticketLabel = (number: unknown): string => `NS-${str(number)}`;
+export const ticketLabel = (number: unknown): string => `#${str(number)}`;
 export const approvalLabel = (number: unknown): string => `AP-${str(number)}`;
 
 /** The first characters of a message, on one line, as plain text. */

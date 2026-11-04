@@ -324,7 +324,7 @@ describe('设置 → 附件 → 文件', () => {
       updatedAt: '2026-10-30T08:00:00.000Z',
       contentUrl: '/uploads/support/a-1.pdf',
       inline: true,
-      owner: { type: 'ticket', id: 't-1', label: 'NS-1001', entryId: null },
+      owner: { type: 'ticket', id: 't-1', label: '#1001', entryId: null },
       uploadedBy: { id: 'u-1', name: 'Wang Fang' },
     },
     {
@@ -380,7 +380,7 @@ describe('设置 → 附件 → 文件', () => {
       },
     );
     expect(await screen.findByText('contract.pdf')).toBeVisible();
-    expect(screen.getByText('NS-1001')).toBeVisible();
+    expect(screen.getByText('#1001')).toBeVisible();
     expect(
       screen.getByText(enUS.attachmentSettings.files.ownerHidden),
     ).toBeVisible();

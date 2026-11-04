@@ -40,12 +40,15 @@ import { AppBrand } from './app-brand.js';
  */
 export function AppSidebarProvider({
   children,
+  startCollapsed = false,
 }: {
   readonly children: ReactNode;
+  /** The page opened first starts it collapsed (`startsWithCollapsedSidebar`), over the preference, unsaved. */
+  readonly startCollapsed?: boolean;
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
   // A page's collapse (`useCollapsedSidebarOnPage`) sits over the preference and is never saved in it.
-  const [pageCollapsed, setPageCollapsed] = useState(false);
+  const [pageCollapsed, setPageCollapsed] = useState(startCollapsed);
   useSuppressSidebarShortcut();
   return (
     <SidebarProvider

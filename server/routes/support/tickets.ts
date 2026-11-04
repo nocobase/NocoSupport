@@ -338,7 +338,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           : undefined);
 
       const number = query.q
-        ? /^(?:NS-)?(\d{1,9})$/i.exec(query.q.trim())
+        ? /^(?:#|NS-)?(\d{1,9})$/i.exec(query.q.trim())
         : null;
       const createdFrom = query.createdFrom
         ? query.createdFrom.length === 10

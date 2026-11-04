@@ -182,7 +182,7 @@ test('an owner someone else chose is told once, with what the inbox renders', as
     kind: 'info',
     subjectType: 'ticket',
     subjectId: created.body.data.id,
-    subjectLabel: `NS-${created.body.data.number}`,
+    subjectLabel: `#${created.body.data.number}`,
     targetPath: `/my-tickets/${created.body.data.id}`,
   });
   expect(notice!.notificationId).toBeTruthy();
@@ -195,7 +195,7 @@ test('an owner someone else chose is told once, with what the inbox renders', as
       title: created.body.data.title,
     },
   });
-  expect(notice!.title).toContain(`NS-${created.body.data.number}`);
+  expect(notice!.title).toContain(`#${created.body.data.number}`);
   expect(notice!.title).toContain(lead.user.name);
 
   // The inbox block reads it back by notification id; another person's ids say nothing.
@@ -213,7 +213,7 @@ test('an owner someone else chose is told once, with what the inbox renders', as
       subject: {
         type: 'ticket',
         id: created.body.data.id,
-        label: `NS-${created.body.data.number}`,
+        label: `#${created.body.data.number}`,
       },
       decisionKey: null,
       data: parsed(notice!.data),
@@ -375,7 +375,7 @@ test('a customer message tells the owner and participants, never who recorded it
       subject: null,
       data: {},
       targetPath: null,
-      params: { label: 'NS-1', title: 'x' },
+      params: { label: '#1', title: 'x' },
     },
   ]);
   await inbox.flush();

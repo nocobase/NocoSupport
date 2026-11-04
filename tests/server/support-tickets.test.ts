@@ -694,6 +694,16 @@ test('a ticket takes the company’s service, or asks for one when it has severa
     `/tickets?view=unassigned&sort=priority&companyId=${company.id}`,
   );
   expect(list.body.meta.total).toBe(3);
+  // By its number as it reads, and as it read before, which old notices still say.
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/tickets?q=${encodeURIComponent(`#${one.number}`)}`,
+      )
+    ).body.data,
+  ).toMatchObject([{ id: one.id }]);
   expect(
     (await send(lead, 'GET', `/tickets?q=NS-${one.number}`)).body.data,
   ).toMatchObject([{ id: one.id }]);

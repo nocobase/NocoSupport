@@ -676,7 +676,7 @@ describe('new approval from a ticket', () => {
     await render('/tickets/t-1/new-approval');
     const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByText('NS-1009 · Export fails'),
+      within(dialog).getByText('#1009 · Export fails'),
     ).toBeInTheDocument();
     await userEvent.click(
       within(dialog).getByRole('combobox', { name: /Item/u }),

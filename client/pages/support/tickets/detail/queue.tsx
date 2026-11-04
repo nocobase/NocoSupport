@@ -47,6 +47,9 @@ export function TicketQueue({
                 )}
               >
                 <span className='flex min-w-0 items-baseline gap-2'>
+                  <span className='shrink-0 text-muted-foreground tabular-nums'>
+                    {t('tickets.number', { number: ticket.number })}
+                  </span>
                   <span
                     className={cn(
                       'min-w-0 flex-1 truncate',

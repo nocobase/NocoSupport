@@ -66,6 +66,7 @@ import {
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
 import { RefreshButton } from './refresh-button.js';
+import { TicketPageCover } from './ticket-page-cover.js';
 import {
   isOneOfValues,
   TICKET_SOURCES,
@@ -709,6 +710,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         ))}
       </nav>
       {content}
+      <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />
     </PageContainer>

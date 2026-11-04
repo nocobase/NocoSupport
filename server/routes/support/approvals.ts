@@ -308,7 +308,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         : database.repository('approvals');
       const q = query.q?.trim();
       const approvalNumber = q ? /^(?:AP-)?(\d{1,9})$/i.exec(q) : null;
-      const ticketNumber = q ? /^(?:NS-)?(\d{1,9})$/i.exec(q) : null;
+      const ticketNumber = q ? /^(?:#|NS-)?(\d{1,9})$/i.exec(q) : null;
       const where = allOf([
         query.view === 'mine' && ((f) => f.string('applicantId').eq(me)),
         query.view === 'approver' && ((f) => f.string('approverId').eq(me)),
@@ -443,7 +443,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       summary: 'List the tickets an approval can be started on',
       operationId: 'listApprovalTicketOptions',
       description:
-        'Requires `support.approvals` `create`. Tickets the caller handles (`support.tickets` `handle`), most recently updated first, matching `q` by number (`NS-1009`, `1009`) or title; empty without `handle`. Creating an approval checks again.',
+        'Requires `support.approvals` `create`. Tickets the caller handles (`support.tickets` `handle`), most recently updated first, matching `q` by number (`#1009`, `1009`) or title; empty without `handle`. Creating an approval checks again.',
       responses: {
         '200': dataResponse(ApprovalTicketOption.array()),
         ...apiErrorResponses,
@@ -455,7 +455,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       const policy = await ticketPolicy(c.get('authz'), 'handle');
       if (!policy) return c.json({ data: [] });
       const words = q?.trim();
-      const number = words ? /^(?:NS-)?(\d{1,9})$/i.exec(words) : null;
+      const number = words ? /^(?:#|NS-)?(\d{1,9})$/i.exec(words) : null;
       const where = allOf([
         words &&
           ((f) =>

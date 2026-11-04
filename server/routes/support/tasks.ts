@@ -848,7 +848,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'List tickets to link a task to',
       operationId: 'listTaskTicketOptions',
       description:
-        'Requires `support.tickets` `handle`: the tickets the caller may link, matching `q` by number (with or without `NS-`) or title, leaving out those already linked to `taskId`; most recently changed first.',
+        'Requires `support.tickets` `handle`: the tickets the caller may link, matching `q` by number (with or without `#`) or title, leaving out those already linked to `taskId`; most recently changed first.',
       responses: {
         '200': dataResponse(TicketOption.array()),
         ...apiErrorResponses,
@@ -873,7 +873,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             .execute()
         ).map((row) => str(row.ticketId));
       }
-      const number = q ? /^(?:NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
+      const number = q ? /^(?:#|NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
       const where = allOf([
         q &&
           ((f) =>

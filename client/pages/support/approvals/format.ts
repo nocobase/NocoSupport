@@ -19,7 +19,7 @@ export interface ApprovalFormat {
   readonly ruleSummary: (rule: ApprovalRuleRef) => string;
   readonly dateTime: (iso: string) => string;
   readonly fullDateTime: (iso: string) => string;
-  /** A ticket's `NS-1009`. */
+  /** A ticket's `#1009`. */
   readonly ticketNumber: (number: number) => string;
 }
 
