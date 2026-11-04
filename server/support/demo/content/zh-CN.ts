@@ -838,7 +838,7 @@ const content: DemoContent = {
       contact: 'wumin',
       title: '二号基地 MES 下达的生产工单从 9 点起没有同步到 ERP，报工全部卡住',
       description:
-        '今天上午 9 点起，MES 中下达的生产工单没有同步到 ERP，二号基地的报工全部卡住。接口日志里大量 504。',
+        '今天上午开始，接口日志里有大量 504，下达的工单都停在“待同步”。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
       priority: 'urgent',
       source: 'manual',
       tags: ['sync', 'outage'],
@@ -909,9 +909,9 @@ const content: DemoContent = {
       key: 'terminalLogin',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: '三号车间 6 台新换的终端提示会话已过期，重新登录后马上又被退出',
+      title: '三号车间 6 台终端提示会话已过期，重新登录后马上又被退出',
       description:
-        '三号车间的 6 台终端从早班开始提示“会话已过期”，重新登录后马上又被退出，其他车间正常。',
+        '从早班开始，这几台终端一登录就被退回登录页，其他车间的终端都正常。工人现在只能到班组长的电脑上报工。',
       priority: 'high',
       source: 'portal',
       tags: ['login'],
@@ -947,7 +947,8 @@ const content: DemoContent = {
       company: 'hengtong',
       contact: 'zhoujg',
       title: '新基地投产需要增加 20 个用户许可，请提供报价和开通时间',
-      description: '新基地投产，需要增加 20 个用户许可，请提供报价和开通时间。',
+      description:
+        '现有的许可已经用完了，新基地投产前要把账号开好。麻烦一起说明开通需要我们准备什么。',
       priority: 'normal',
       source: 'manual',
       tags: ['billing'],
@@ -988,7 +989,8 @@ const content: DemoContent = {
       company: 'hengtong',
       contact: 'zhenghao',
       title: '设备点检报表导出为 Excel 后中文列名全部显示为乱码',
-      description: '设备点检报表导出为 Excel 后，中文列名全部显示为乱码。',
+      description:
+        '页面上显示都正常，下载下来用 Excel 打开才乱。换了两台电脑、两个 Excel 版本，结果都一样。',
       priority: 'low',
       source: 'manual',
       tags: [],
@@ -1050,7 +1052,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '早高峰调度看板要 30 秒以上才能打开，调度员只能先用纸质单派车',
       description:
-        '早高峰时调度看板要 30 秒以上才能打开，调度员只能先用纸质单派车。',
+        '这周开始越来越明显，其他页面打开都正常，只有调度看板一直转圈，刷新也没用。',
       priority: 'high',
       source: 'manual',
       tags: ['performance'],
@@ -1119,7 +1121,7 @@ const content: DemoContent = {
       contact: 'chensy',
       title: '部分安卓机型的司机 App 在地下车库出口定位漂移，导致签到失败',
       description:
-        '部分安卓机型在地下车库出口处定位会漂移两三公里，导致签到失败。',
+        '漂移时定位会偏出两三公里，司机人在仓库门口也签不上到，只能打电话找调度确认。开到地面之后基本就正常了。',
       priority: 'normal',
       source: 'manual',
       tags: [],
@@ -1171,7 +1173,8 @@ const content: DemoContent = {
       company: 'yunfan',
       contact: 'chensy',
       title: '标准支持下月到期，想了解续约和升级到高级支持的价格差异',
-      description: '标准支持快到期了，想了解升级到高级支持的价格和差异。',
+      description:
+        '我们想在到期前定下来。请发一下两档服务的价格，以及响应时间和支持范围有什么不同。',
       priority: 'normal',
       source: 'manual',
       tags: ['billing'],
@@ -1202,7 +1205,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '批量导入 35 个仓库账号时提示第 12 行格式错误，看不出问题在哪',
       description:
-        '用模板批量导入 35 个仓库账号，提示第 12 行格式错误，但看不出问题。',
+        '用的是官方模板，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
       priority: 'normal',
       source: 'manual',
       tags: ['login'],
@@ -1266,7 +1269,7 @@ const content: DemoContent = {
       title:
         '向监管平台上传本周 UDI 追溯数据时提示签名校验失败，今天下班前必须报送',
       description:
-        '向监管平台上传本周的 UDI 追溯数据时，接口返回“签名校验失败”，今天下班前必须报送。',
+        '页面只返回一条错误提示，重试了三次都一样。这是监管要求的定期报送，不能延期。',
       priority: 'urgent',
       source: 'portal',
       tags: ['sync'],
@@ -1296,7 +1299,8 @@ const content: DemoContent = {
       company: 'kangrui',
       contact: 'zhaoxue',
       title: '内审需要导出一年内的操作日志，希望增加审计日志导出功能',
-      description: '内审需要导出一年内的操作日志，目前只能在页面上逐页查看。',
+      description:
+        '目前操作日志只能在页面上逐页看，一年的量翻不过来，也没法交给审计。内审组希望能按时间段导出成文件。',
       priority: 'low',
       source: 'portal',
       tags: ['feature'],
@@ -1354,7 +1358,8 @@ const content: DemoContent = {
       company: 'kangrui',
       contact: 'zhaoxue',
       title: '按服务协议申请提供第三季度的系统合规巡检报告',
-      description: '按服务协议，需要我们提供第三季度的系统合规巡检报告。',
+      description:
+        '这是服务协议约定的季度交付内容，我们要归档并提交给质量部门。麻烦告知大概什么时候能出。',
       priority: 'normal',
       source: 'manual',
       tags: [],
@@ -1397,8 +1402,9 @@ const content: DemoContent = {
       key: 'firmwareSchedule',
       company: 'kangrui',
       contact: 'sunli',
-      title: '设备接口模块升级到 3.2 版本，希望排在周六停产窗口内完成',
-      description: '设备接口模块需要升级到 3.2 版本，希望安排在周末停产窗口。',
+      title: '设备接口模块升级到 3.2 版本，希望排在周末停产窗口内完成',
+      description:
+        '厂商通知旧版本年底停止维护。升级期间设备接口会中断，只能放在不生产的时间做，需要你们的工程师配合。',
       priority: 'high',
       source: 'manual',
       tags: [],
@@ -1434,8 +1440,9 @@ const content: DemoContent = {
       key: 'posPrice',
       company: 'xinghe',
       contact: 'yangfan',
-      title: '总部调价后约三成门店的收银系统仍按旧价格结算，已有顾客投诉',
-      description: '总部调价后，约三成门店的收银系统仍按旧价格结算。',
+      title: '总部调价后约三成门店的收银系统仍按旧价格结算，需要尽快恢复',
+      description:
+        '昨晚总部下发了新价目表，今天开门后发现部分门店的小票还是旧价格。收银员现在只能手工改价，结账越来越慢。',
       priority: 'urgent',
       source: 'manual',
       tags: ['sync', 'outage'],
@@ -1521,7 +1528,8 @@ const content: DemoContent = {
       company: 'xinghe',
       contact: 'hejing',
       title: '会员积分有效期想从一年改成两年，请问系统里在哪里设置',
-      description: '想把积分有效期从一年改成两年，系统里在哪里设置？',
+      description:
+        '下季度的会员活动要延长积分有效期，运营在后台没找到对应的设置项。',
       priority: 'low',
       source: 'manual',
       tags: [],
@@ -1556,7 +1564,7 @@ const content: DemoContent = {
       contact: 'hejing',
       title: '支持服务已到期、续约流程还在走，这段时间出现问题还能处理吗',
       description:
-        '支持服务到期了，续约流程还在走，这段时间出现问题还能处理吗？',
+        '合同已经到期半个月，续约卡在我们财务走流程。这期间业务还在跑，想先确认哪些问题你们能继续支持，是否另外收费。',
       priority: 'normal',
       source: 'manual',
       tags: ['billing'],
@@ -1607,8 +1615,9 @@ const content: DemoContent = {
       key: 'peakTimeout',
       company: 'qingshi',
       contact: 'liuyang',
-      title: '开学第一周选课高峰，排课系统页面频繁超时，学生和家长反馈很多',
-      description: '开学第一周选课高峰，排课页面频繁超时，学生反馈很多。',
+      title: '开学第一周选课高峰，排课系统页面频繁超时，学生反馈很多',
+      description:
+        '上午选课一开放，页面要么转很久，要么直接报超时，学生只能反复刷新。这一周是选课最集中的时候，等不到下周。',
       priority: 'high',
       source: 'manual',
       tags: ['performance'],
@@ -1655,7 +1664,8 @@ const content: DemoContent = {
       company: 'qingshi',
       contact: 'huanglei',
       title: '新学期有 60 位教师需要批量重置初始密码，请协助处理',
-      description: '新学期有 60 位教师需要重置初始密码。',
+      description:
+        '名单已按模板整理好，都是这学期重新分配账号的老师。希望开学前处理完，初始密码请直接发给老师本人。',
       priority: 'normal',
       source: 'manual',
       tags: ['login'],
@@ -1687,7 +1697,8 @@ const content: DemoContent = {
       company: 'qingshi',
       contact: 'liuyang',
       title: '昨晚发布的停课通知，部分家长今天早上才收到，家长端推送延迟',
-      description: '昨晚发布的停课通知，部分家长今天早上才收到。',
+      description:
+        '这次是临时停课，通知时效很重要。后台显示已经发送，但不少家长说没有及时看到，想知道是哪里慢了。',
       priority: 'normal',
       source: 'manual',
       tags: [],
@@ -1719,7 +1730,7 @@ const content: DemoContent = {
       title:
         '客户项目上线后接口调用超出每分钟 600 次的限制，申请提升到 2000 次',
       description:
-        '客户项目上线后，接口调用量超出每分钟 600 次的限制，希望提升到 2000 次。',
+        '现在高峰时段已经开始返回 429，客户的部分调用被限流。想了解提升限额要走什么流程、费用怎么算。',
       priority: 'high',
       source: 'manual',
       tags: ['billing'],
@@ -1772,8 +1783,9 @@ const content: DemoContent = {
       key: 'sandboxCert',
       company: 'dingxin',
       contact: 'xunan',
-      title: '沙箱环境 HTTPS 证书今天过期，客户现场联调全部中断',
-      description: '沙箱环境 HTTPS 证书今天过期，客户联调全部中断。',
+      title: '沙箱环境 HTTPS 证书今天过期，客户联调全部中断',
+      description:
+        '从今天上午开始，所有调用沙箱的请求都报证书错误，我们这边没有做过任何改动。今天的联调现在完全进行不下去。',
       priority: 'urgent',
       source: 'manual',
       tags: ['outage'],
@@ -1812,7 +1824,7 @@ const content: DemoContent = {
       contact: 'gaofeng',
       title: '合作伙伴门户的客户资料希望增加“所属行业”和“实施阶段”两个字段',
       description:
-        '希望在合作伙伴门户的客户资料里增加“所属行业”和“实施阶段”两个字段。',
+        '我们的销售按行业和实施进度跟进客户，现在只能另外维护一张表，希望能直接在门户里填写和查看。',
       priority: 'low',
       source: 'manual',
       tags: ['feature'],
@@ -1854,7 +1866,8 @@ const content: DemoContent = {
       company: 'haichuan',
       contact: 'luoting',
       title: '大促开始后订单同步到仓储系统延迟 20 分钟以上，已经出现超卖',
-      description: '大促开始后，订单同步到仓储系统延迟 20 分钟以上，出现超卖。',
+      description:
+        '大促开场后，仓储系统里待处理的订单越积越多，库存数字也跟不上，热门商品最明显。',
       priority: 'urgent',
       source: 'manual',
       tags: ['sync', 'performance'],
@@ -1919,8 +1932,9 @@ const content: DemoContent = {
       key: 'messageLoss',
       company: 'haichuan',
       contact: 'xielei',
-      title: '客服工作台高峰时收不到买家新消息，刷新页面后才出现',
-      description: '客服工作台偶尔收不到买家的新消息，刷新后才出现。',
+      title: '客服工作台偶尔收不到买家新消息，刷新页面后才出现',
+      description:
+        '客服说有时候买家发了消息，工作台上没有任何提示，已经有买家抱怨没人回复。',
       priority: 'high',
       source: 'manual',
       tags: [],
@@ -1963,7 +1977,8 @@ const content: DemoContent = {
       company: 'haichuan',
       contact: 'handong',
       title: '公司名称变更，需要把上月发票的抬头修改为新名称',
-      description: '公司名称变更，需要把上月的发票抬头改成新名称。',
+      description:
+        '工商变更上个月已经办完，上月开给我们的发票还是旧名称，财务入账时被退了回来。麻烦告知需要提供哪些材料。',
       priority: 'low',
       source: 'manual',
       tags: ['billing'],
@@ -1995,7 +2010,8 @@ const content: DemoContent = {
       company: 'haichuan',
       contact: 'handong',
       title: '咨询未使用的增值模块能否按剩余月份退款，以及审批流程怎么走',
-      description: '想了解未使用的增值模块能否按月退款。',
+      description:
+        '去年加购的增值模块我们一直没有启用，预算调整后想停掉。还没用到的月份如果能退，想了解要走哪些手续。',
       priority: 'normal',
       source: 'manual',
       tags: ['billing'],
@@ -2033,7 +2049,8 @@ const content: DemoContent = {
       company: 'hengtong',
       contact: 'wumin',
       title: '设备点检记录希望增加“点检人工号”字段，方便追溯到人',
-      description: '点检记录里希望增加“点检人工号”字段，方便追溯。',
+      description:
+        '质量部门抽查时要能查到每条点检是谁做的，现在记录上只有姓名，重名的时候分不清。',
       priority: 'low',
       source: 'manual',
       tags: ['feature'],
@@ -2059,7 +2076,7 @@ const content: DemoContent = {
       contact: 'caizhiqiang',
       title: '上周提交的历史工单数据迁移还卡在 60%，旧系统下个月就要下线',
       description:
-        '上周提交的历史工单迁移还卡在 60%，我们的旧系统下个月就要下线。',
+        '任务提交后前两天进度正常，之后就一直停着，页面上也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
       priority: 'normal',
       source: 'portal',
       tags: ['sync'],
@@ -2119,7 +2136,7 @@ const content: DemoContent = {
       contact: 'caizhiqiang',
       title: '本月计费账单和我们的对账结果差了 3 笔，请帮忙核对差异原因',
       description:
-        '本月账单和我们自己的对账结果差了 3 笔，麻烦帮忙核对差异原因。',
+        '我们按订单明细逐笔核对过，总额对不上。财务要据此付款，想弄清楚应该以哪边为准。',
       priority: 'normal',
       source: 'manual',
       tags: ['billing'],
@@ -2142,7 +2159,7 @@ const content: DemoContent = {
       contact: 'caizhiqiang',
       title: '昨晚变更窗口之后工单同步接口一直返回 502，运维值班在等回复',
       description:
-        '昨晚变更窗口之后，工单同步接口一直返回 502，运维值班在等回复。',
+        '今早上班发现工单全部同步不过去，我们这边没有改过配置。从时间上看，是你们昨晚变更之后开始的。',
       priority: 'high',
       source: 'manual',
       tags: ['sync', 'outage'],
@@ -2173,9 +2190,9 @@ const content: DemoContent = {
       key: 'siteAttendance',
       company: 'zhongjian',
       contact: 'songjianhua',
-      title:
-        '长沙二号项目部昨天的考勤记录没有同步到项目协同模块，今天要核算工时',
-      description: '长沙二号项目部昨天的考勤记录没有同步到项目协同模块。',
+      title: '长沙二号项目部昨天的考勤记录没有同步到项目协同模块',
+      description:
+        '项目部的人都正常打了卡，考勤机上也能看到记录，但系统里有一部分人昨天的记录是空的。',
       priority: 'normal',
       source: 'manual',
       tags: ['sync'],
@@ -2221,7 +2238,8 @@ const content: DemoContent = {
       company: 'zhongjian',
       contact: 'songjianhua',
       title: '超过 200 MB 的施工图纸上传到 90% 就报错，换网络也一样',
-      description: '超过 200 MB 的图纸上传到 90% 就报错，换网络也一样。',
+      description:
+        '这批施工图单个文件都比较大，已经试过公司网络和手机热点，也换了两台电脑，都是传到快结束时失败。',
       priority: 'normal',
       source: 'manual',
       tags: ['performance'],
@@ -2267,7 +2285,8 @@ const content: DemoContent = {
       company: 'tongda',
       contact: 'zhangweidong',
       title: '厦门两家下游经销商登录后看不到授权列表，影响今天的报价',
-      description: '厦门两家经销商登录后看不到授权列表，影响今天的报价。',
+      description:
+        '两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
       priority: 'high',
       source: 'manual',
       tags: ['login'],
@@ -2310,7 +2329,8 @@ const content: DemoContent = {
       company: 'tongda',
       contact: 'zhangweidong',
       title: '分销订单下发接口从今早开始全部超时，所有下游客户都下不了单',
-      description: '订单下发接口从今早开始全部超时，所有下游客户都下不了单。',
+      description:
+        '这个接口是我们的主要下单通道，现在所有调用都超时，也没有替代办法。我们这边的系统近期没有发布过。',
       priority: 'urgent',
       source: 'manual',
       tags: ['outage'],
@@ -2356,8 +2376,9 @@ const content: DemoContent = {
       key: 'webhookRetry',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: 'Webhook 回调失败之后没有按文档重试，我们漏了几笔数据，影响对账',
-      description: '回调失败之后没有按文档说的重试，我们漏了几笔数据。',
+      title: 'Webhook 回调失败之后没有按文档重试，我们漏了几笔数据',
+      description:
+        '接口文档写的是失败后会按间隔重试，但我们的服务短暂重启之后，那段时间的回调就再也没有收到。想确认是配置问题还是重试没有生效。',
       priority: 'normal',
       source: 'manual',
       tags: ['sync'],
@@ -2407,9 +2428,9 @@ const content: DemoContent = {
       key: 'roomSystemQuestion',
       company: 'yuelai',
       contact: 'weiqiming',
-      title: '想了解客房系统能否对接集团现有的第三方会员卡系统，没有时间要求',
+      title: '想了解客房系统能否对接集团现有的会员卡系统，没有时间要求',
       description:
-        '想了解一下客房系统能不能对接集团现有的会员卡，没有时间要求。',
+        '集团今年想统一会员权益，客人入住时希望能直接识别会员卡。想先了解有没有做过类似的对接，需要我们提供什么资料。',
       priority: 'low',
       source: 'manual',
       tags: ['feature'],
