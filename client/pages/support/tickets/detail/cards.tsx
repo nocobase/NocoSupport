@@ -506,7 +506,8 @@ export function CustomerCard({
             service ? (
               <span className='flex min-w-0 flex-wrap items-center gap-1.5'>
                 <span className='truncate'>{service.name}</span>
-                {service.termStatus ? (
+                {/* A term in force is what's expected: only one that isn't deserves a mark. */}
+                {service.termStatus && service.termStatus !== 'active' ? (
                   <ServiceTermBadge status={service.termStatus} />
                 ) : null}
               </span>

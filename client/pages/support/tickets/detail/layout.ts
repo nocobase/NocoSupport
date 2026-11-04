@@ -25,7 +25,7 @@ export const COMPOSER_FOOT = cn(
 );
 // `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 export const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-20 lg:overflow-y-auto lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-width:thin]';
 // The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
 // at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
 export const CONVERSATION_HEAD = cn(

@@ -827,7 +827,7 @@ const content: DemoContent = {
     { company: 'lvyuan', service: 'standard', startDays: -20, endDays: 345 },
     { company: 'lvyuan', service: 'premium', startDays: 30, endDays: 395 },
     { company: 'zhongjian', service: 'premium', startDays: -300, endDays: 65 },
-    { company: 'renhe', service: 'standard', startDays: -330, endDays: 35 },
+    { company: 'renhe', service: 'standard', startDays: 14, endDays: 379 },
     { company: 'yuelai', service: 'basic', startDays: -180, endDays: 185 },
     { company: 'tongda', service: 'premium', startDays: -120, endDays: 245 },
   ],
@@ -1445,6 +1445,7 @@ const content: DemoContent = {
       key: 'posPrice',
       company: 'xinghe',
       contact: 'yangfan',
+      service: 'standard',
       title: '总部调价后约三成门店的收银系统仍按旧价格结算，需要尽快恢复',
       description:
         '昨晚总部下发了新价目表，今天开门后发现部分门店的小票还是旧价格。收银员现在只能手工改价，结账越来越慢。',
@@ -1533,6 +1534,7 @@ const content: DemoContent = {
       key: 'pointsRule',
       company: 'xinghe',
       contact: 'hejing',
+      service: 'standard',
       title: '会员积分有效期想从一年改成两年，请问系统里在哪里设置',
       description:
         '下季度的会员活动要延长积分有效期，运营在后台没找到对应的设置项。',
@@ -1568,6 +1570,7 @@ const content: DemoContent = {
       key: 'scopeAfterExpiry',
       company: 'xinghe',
       contact: 'hejing',
+      service: 'standard',
       title: '支持服务已到期、续约流程还在走，这段时间出现问题还能处理吗',
       description:
         '合同已经到期半个月，续约卡在我们财务走流程。这期间业务还在跑，想先确认哪些问题你们能继续支持，是否另外收费。',
@@ -2496,6 +2499,73 @@ const content: DemoContent = {
           text: '不着急，下季度做预算前有方案就可以。',
         },
         { at: 5, kind: 'reply', text: '好的，下周给您方案。' },
+      ],
+    },
+    // A term signed but not begun: the ticket follows it, and the service row says it has not started.
+    {
+      key: 'renheHandover',
+      company: 'renhe',
+      contact: 'xiaoyating',
+      service: 'standard',
+      title: '两周后服务才开始，想提前确认门店账号的开通安排和资料清单',
+      description:
+        '合同约定两周后开始服务，我们想趁现在把准备工作做好。需要提供哪些门店资料？账号是统一开通还是分批开通？',
+      priority: 'low',
+      source: 'portal',
+      tags: ['login'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 20,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '肖经理您好，账号建议分批开通，先开总部和两家试点门店。资料清单稍后发您。',
+        },
+        { at: 1.6, kind: 'substatus', substatus: 'inProgress' },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '好的，试点门店我们内部定一下，这两天告诉你们。',
+        },
+        {
+          at: 6,
+          kind: 'reply',
+          text: '好的，资料清单已发到您邮箱，定了门店告诉我，我们按服务开始日期排期。',
+        },
+      ],
+    },
+    // A company with no service term at all: the ticket falls to the default service, with no mark.
+    {
+      key: 'mingshiTrial',
+      company: 'mingshi',
+      contact: 'sujiaxin',
+      title: '还没签服务，创始人电话咨询素材库能否按项目分权限',
+      description:
+        '苏总来电：团队二十来人，想按项目隔开素材库的查看权限。还在比较方案，暂未购买服务。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['feature'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 9,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'note',
+          text: '已电话回复：可以按项目分权限，发了说明文档。苏总下周内部讨论后再联系。',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '苏总追问能否先试用两周。已转给销售，试用期按默认服务支持。',
+        },
+        {
+          at: 6,
+          kind: 'note',
+          text: '销售已联系，试用账号开好了。这家还没有服务期，先走默认服务。',
+        },
       ],
     },
   ],

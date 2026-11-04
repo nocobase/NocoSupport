@@ -297,12 +297,13 @@ function PortalTicketContent({
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
       back={<BackButton />}
       compact
-      // As on the staff's page: the number before the title, outside the heading so that reads as the title alone.
-      media={
+      // As on the staff's page, above the title: the number, and beside it what a customer comes to see, where it stands.
+      overline={
         ticket ? (
-          <span className='block py-1 font-heading text-xl leading-8 font-normal tracking-[-0.035em] whitespace-nowrap text-muted-foreground tabular-nums'>
-            {format.number(ticket.number)}
-          </span>
+          <>
+            <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            <PortalStatusBadge status={ticket.customerStatus} />
+          </>
         ) : undefined
       }
       title={
@@ -320,16 +321,8 @@ function PortalTicketContent({
           )}
         </span>
       }
-      // Where it stands is what a customer comes to see, so by the title, as the staff's page has the SLA.
-      titleBadge={
-        ticket ? (
-          <span className='inline-flex translate-y-px'>
-            <PortalStatusBadge status={ticket.customerStatus} size='sm' />
-          </span>
-        ) : undefined
-      }
-      // Not on the title's line: a phone would leave the title no room beside them, so they go under it there.
-      actions={
+      // On the line above the title, as on the staff's page: the title keeps the whole width, on a phone too.
+      titleActions={
         ticket ? (
           <>
             {ticket.canResolve ? (
@@ -345,7 +338,11 @@ function PortalTicketContent({
               </Button>
             ) : null}
             {/* Last of the header's actions (R4). */}
-            <RefreshButton loading={request.loading} onRefresh={refreshAll} />
+            <RefreshButton
+              loading={request.loading}
+              onRefresh={refreshAll}
+              variant='ghost'
+            />
           </>
         ) : undefined
       }

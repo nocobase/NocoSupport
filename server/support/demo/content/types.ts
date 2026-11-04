@@ -107,6 +107,11 @@ export interface DemoTicket {
   readonly key: string;
   readonly company: string;
   readonly contact: string;
+  /**
+   * The service it follows when that is not what a new ticket gets: a term that lapsed or has not begun, which only the
+   * catalog's default would otherwise show, whatever the installation has made its default.
+   */
+  readonly service?: ServiceKey;
   readonly title: string;
   readonly description: string;
   readonly priority: Priority;

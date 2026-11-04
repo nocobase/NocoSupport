@@ -896,6 +896,26 @@ describe('ticket page', () => {
     expect(impactRow()).not.toBeInTheDocument();
   });
 
+  it('marks a service only when its term is not in force', async () => {
+    const withTerm = (termStatus: string) => () => ({
+      data: { ...detail, service: { ...detail.service, termStatus } },
+    });
+    detailAnswer = withTerm('active');
+    const first = await render('/tickets/all/t-1');
+    await screen.findByRole('heading', { name: summary.title });
+    expect(screen.queryByText(enUS.companyServices.status.active)).toBeNull();
+    first.unmount();
+
+    for (const status of ['notStarted', 'expiring', 'expired'] as const) {
+      detailAnswer = withTerm(status);
+      const page = await render('/tickets/all/t-1');
+      expect(
+        await screen.findByText(enUS.companyServices.status[status]),
+      ).toBeInTheDocument();
+      page.unmount();
+    }
+  });
+
   it('shows each channel with its own icon', async () => {
     const icon = (name: string) =>
       screen.getByText(name).querySelector('svg')?.getAttribute('class');

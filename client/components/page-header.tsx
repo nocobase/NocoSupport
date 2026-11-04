@@ -26,6 +26,11 @@ export interface PageHeaderProps {
    */
   readonly titleBadge?: ReactNode;
   /**
+   * A line of its own above the title, sharing it with `titleActions`, such as a record's number and state (application
+   * addition): the title below it then has the header's whole width. Kept out of the `h1`.
+   */
+  readonly overline?: ReactNode;
+  /**
    * A smaller title on the same line height, for a page whose title is a record's long text; the description starts
    * under `media` rather than under the title (application addition).
    */
@@ -41,6 +46,7 @@ export function PageHeader({
   compact = false,
   description,
   media,
+  overline,
   title,
   titleActions,
   titleBadge,
@@ -63,7 +69,21 @@ export function PageHeader({
   const titled = (
     // The heading takes the header's width, so title actions reach its right end.
     <div className='min-w-0 flex-1'>
-      {titleActions || titleBadge ? (
+      {overline ? (
+        <>
+          <div className='flex h-8 min-w-0 items-center gap-2'>
+            <div className='flex min-w-0 items-center gap-2 text-sm text-muted-foreground'>
+              {overline}
+            </div>
+            {titleActions ? (
+              <div className='ml-auto flex shrink-0 items-center gap-1'>
+                {titleActions}
+              </div>
+            ) : null}
+          </div>
+          {h1}
+        </>
+      ) : titleActions || titleBadge ? (
         // The badge and the actions stay on the title's first line however many lines it takes.
         <div className='flex min-w-0 items-start gap-2'>
           {h1}

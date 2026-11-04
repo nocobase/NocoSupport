@@ -308,6 +308,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const slaStates = new Set(listed.body.data.map((t: Body) => t.sla.status));
   for (const state of ['none', 'ok', 'warning', 'breached'])
     expect(slaStates).toContain(state);
+  // Every way a ticket's service can stand against its term is on some ticket, and none at all.
+  const termStates = new Set<unknown>();
+  for (const ticket of listed.body.data as Body[]) {
+    const read = await send(demoLead, 'GET', `/tickets/${String(ticket.id)}`);
+    termStates.add(read.body.data.service.termStatus);
+  }
+  for (const state of ['notStarted', 'active', 'expiring', 'expired', null])
+    expect(termStates).toContain(state);
   // Its warnings are round numbers, not shares of the time limits.
   const premium = (await send(demoLead, 'GET', '/services')).body.data.find(
     (row: Body) =>

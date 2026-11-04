@@ -625,7 +625,7 @@ describe('portal ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reads as the staff page does: number and status by the title, particulars beside the conversation', async () => {
+  it('reads as the staff page does: number and status above the title, particulars beside the conversation', async () => {
     await render('/portal/tickets/mine/t-1');
 
     const heading = await screen.findByRole('heading', { name: ticket.title });

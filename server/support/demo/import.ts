@@ -16,10 +16,15 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
-import { slaOnCustomerMessage, slaOnReply } from '../sla.js';
+import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
-import { appendEntry, createTicket, updateTicketIf } from '../tickets.js';
+import {
+  appendEntry,
+  createTicket,
+  slaPolicyFor,
+  updateTicketIf,
+} from '../tickets.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
@@ -224,7 +229,7 @@ export async function importDemo(
   const staff = await createStaff(context);
   await context.progress(10);
 
-  const { tags, companies, contacts, portalUsers, customers } =
+  const { tags, services, companies, contacts, portalUsers, customers } =
     await database.transaction((connection) =>
       createCustomers(connection, context, staff),
     );
@@ -236,6 +241,7 @@ export async function importDemo(
       createDemoTicket(connection, context, ticket, {
         staff,
         tags,
+        services,
         companies,
         contacts,
         portalUsers,
@@ -450,6 +456,7 @@ async function createStaff(
 interface Customers {
   /** Each tag the tickets use, by key: found by name or made. */
   tags: Map<string, string>;
+  services: Map<ServiceKey, string>;
   companies: Map<string, Row>;
   contacts: Map<string, Row>;
   /** Each portal contact's account. */
@@ -666,7 +673,7 @@ async function createCustomers(
     });
     await track(connection, 'companyServices', [id]);
   }
-  return { tags, companies, contacts, portalUsers, customers };
+  return { tags, services, companies, contacts, portalUsers, customers };
 }
 
 // Tickets.
@@ -674,6 +681,7 @@ async function createCustomers(
 interface TicketRefs {
   staff: Map<StaffKey, DemoAccount>;
   tags: Map<string, string>;
+  services: Map<ServiceKey, string>;
   companies: Map<string, Row>;
   contacts: Map<string, Row>;
   portalUsers: Map<string, string>;
@@ -739,6 +747,23 @@ async function createDemoTicket(
     { now: created, autoAssign: false },
   );
   await track(connection, 'tickets', [id]);
+  if (ticket.service) {
+    const row = await ticketRow(connection, id);
+    const service = await connection
+      .repository('services')
+      .findOne({ filter: { id: refs.services.get(ticket.service)! } });
+    if (!service) throw new Error(`Demo service ${ticket.service} is missing.`);
+    const policy = slaPolicyFor(service, ticket.priority);
+    if (
+      !(await updateTicketIf(connection, id, Number(row.lifecycleVersion), {
+        serviceId: str(service.id),
+        slaPolicy: policy,
+        ...slaSchedule(policy, slaRecordOf(row)),
+        updatedAt: created,
+      }))
+    )
+      throw new Error('A demo ticket changed while its service was set.');
+  }
   let owner = ticket.owner;
   let participants: string[] = [];
   for (const step of ticket.steps) {

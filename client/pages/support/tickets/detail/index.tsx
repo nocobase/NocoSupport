@@ -292,16 +292,16 @@ function TicketPageContent({
         </span>
       }
       compact
-      // Under the title, which so has the column's width: the ticket's number, and the SLA alone beside it, as the
+      // Above the title, which so has the column's width: the ticket's number, and the SLA alone beside it, as the
       // ticket's status and priority are at the top of its side column.
-      description={
+      overline={
         ticket ? (
-          <span className='flex flex-wrap items-center gap-2'>
+          <>
             <span className='tabular-nums'>{format.number(ticket.number)}</span>
             {ticket.sla.status !== 'none' ? (
               <TicketSlaBadge sla={ticket.sla} />
             ) : null}
-          </span>
+          </>
         ) : undefined
       }
       title={
