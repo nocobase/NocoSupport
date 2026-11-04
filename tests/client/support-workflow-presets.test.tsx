@@ -608,7 +608,7 @@ describe('分配规则', () => {
     expect(
       await screen.findByRole('link', { name: 'Portal to Wang' }),
     ).toHaveAttribute('href', '/settings/assignment-rules/r-1/edit');
-    expect(screen.getAllByText('Source: Customer portal')[0]).toBeVisible();
+    expect(screen.getAllByText('Channel: Customer portal')[0]).toBeVisible();
     expect(screen.getAllByText('Fixed: Wang Fang')[0]).toBeVisible();
     await user.click(
       screen.getByRole('switch', { name: 'Enable "Portal to Wang"' }),
