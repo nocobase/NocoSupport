@@ -348,6 +348,69 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     expect([key, timers[timer].at !== null]).toEqual([key, settled]);
   }
   expect((await timersOf('roomSystemQuestion')).status).toBe('none');
+  // Some tickets bring colleagues in along the way, never their owner or anyone twice, at the moment the story says.
+  const addedTo = zhCN.tickets.flatMap((ticket) => {
+    const steps = ticket.steps.filter((step) => step.kind === 'participants');
+    if (!steps.length) return [];
+    const added = steps.flatMap((step) => step.add);
+    const owner =
+      ticket.steps.filter((step) => step.kind === 'assign').at(-1)?.to ??
+      ticket.owner;
+    expect([ticket.key, new Set(added).size]).toEqual([
+      ticket.key,
+      added.length,
+    ]);
+    expect([ticket.key, added.includes(owner!)]).toEqual([ticket.key, false]);
+    const times = ticket.steps.map((step) => step.at);
+    expect([ticket.key, times]).toEqual([
+      ticket.key,
+      [...times].sort((a, b) => a - b),
+    ]);
+    return [{ ticket, added, steps: steps.length }];
+  });
+  expect(addedTo.length).toBeGreaterThan(0);
+  expect(addedTo.length).toBeLessThan(zhCN.tickets.length);
+  const demoTicketIds = tickets.map((t) => String(t.id));
+  expect(
+    await query()
+      .selectFrom('ticketParticipants')
+      .select('id')
+      .where('ticketId', 'in', demoTicketIds)
+      .execute(),
+  ).toHaveLength(addedTo.reduce((sum, one) => sum + one.added.length, 0));
+  expect(
+    await query()
+      .selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', 'in', demoTicketIds)
+      .where('action', '=', 'participantsChanged')
+      .execute(),
+  ).toHaveLength(addedTo.reduce((sum, one) => sum + one.steps, 0));
+  // A second person joins those already there, and the ticket shows both.
+  const staffName = (key: string) =>
+    zhCN.staff.find((one) => one.key === key)!.name;
+  const twice = listed.body.data.find(
+    (t: Body) =>
+      t.title === zhCN.tickets.find((one) => one.key === 'dispatchSlow')!.title,
+  );
+  const shown = (await send(demoLead, 'GET', `/tickets/${twice.id}`)).body.data;
+  expect(shown.participants.map((p: Body) => p.name)).toEqual([
+    staffName('agentA'),
+    staffName('supervisor'),
+  ]);
+  // The supervisor finds what they were brought into under their own tickets.
+  const following = await send(
+    demoLead,
+    'GET',
+    '/tickets?view=mine&role=participant&includeDone=true&pageSize=100',
+  );
+  expect(following.status).toBe(200);
+  expect(following.body.data.map((t: Body) => t.title).sort()).toEqual(
+    addedTo
+      .filter((one) => one.added.includes('supervisor'))
+      .map((one) => one.ticket.title)
+      .sort(),
+  );
   // Overdue by days: three, whenever it is imported.
   expect((await timersOf('dataMigration')).resolution).toMatchObject({
     state: 'breached',
@@ -401,6 +464,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  expect(
+    await query().selectFrom('ticketParticipants').select('id').execute(),
+  ).toEqual([]);
   expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
     [],
   );

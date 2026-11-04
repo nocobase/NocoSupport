@@ -887,6 +887,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '已重放 28 张，剩余 12 张校验失败，正在核对失败原因。',
         },
+        { at: 2.6, kind: 'participants', add: ['supervisor'] },
         {
           at: 3,
           kind: 'customer',
@@ -1078,6 +1079,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '慢查询集中在车辆位置汇总，缺少复合索引。',
         },
+        { at: 3.1, kind: 'participants', add: ['agentA'] },
         {
           at: 6,
           kind: 'customer',
@@ -1098,6 +1100,7 @@ const content: DemoContent = {
           kind: 'customer',
           text: '今天早上比昨天还慢，调度员已经在抱怨了，请问有什么临时办法吗？',
         },
+        { at: 20.5, kind: 'participants', add: ['supervisor'] },
         {
           at: 22,
           kind: 'note',
@@ -1149,6 +1152,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '已在两款机型上复现，地下车库出口首次定位误差最大。',
         },
+        { at: 25.5, kind: 'participants', add: ['agentA'] },
         {
           at: 26,
           kind: 'reply',
@@ -1369,6 +1373,7 @@ const content: DemoContent = {
           text: '可以，电子章版本会和报告一起发送，纸质版另外邮寄。',
         },
         { at: 20, kind: 'note', text: '巡检项已全部完成，报告交法务盖章。' },
+        { at: 20.1, kind: 'participants', add: ['supervisor'] },
         {
           at: 30,
           kind: 'reply',
@@ -1486,6 +1491,7 @@ const content: DemoContent = {
           text: '今天早上又有两家门店价格不对，问题好像又出现了。',
         },
         { at: 30, kind: 'reopen' },
+        { at: 30.5, kind: 'participants', add: ['supervisor'] },
         {
           at: 31,
           kind: 'reply',
@@ -1577,6 +1583,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '已提交超范围支持审批，等待主管意见。',
         },
+        { at: 1.55, kind: 'participants', add: ['supervisor'] },
         { at: 1.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 3,
@@ -1629,6 +1636,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '数据库连接数接近上限，扩容需要加只读副本。',
         },
+        { at: 4.1, kind: 'participants', add: ['agentB'] },
         {
           at: 6,
           kind: 'customer',
@@ -1737,6 +1745,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '合作伙伴折扣需主管审批，已提交。',
         },
+        { at: 6.05, kind: 'participants', add: ['supervisor'] },
         { at: 6.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 7,
@@ -1862,6 +1871,7 @@ const content: DemoContent = {
           kind: 'customer',
           text: '目前超卖了 300 多单，客服已经顶不住了。',
         },
+        { at: 1.2, kind: 'participants', add: ['supervisor'] },
         {
           at: 1.5,
           kind: 'reply',
@@ -1943,6 +1953,7 @@ const content: DemoContent = {
           text: '实时连接在高峰时有断开，正在看网关日志。',
         },
         { at: 3.2, kind: 'note', text: '疑似网关连接数限制，已请运维一起看。' },
+        { at: 3.25, kind: 'participants', add: ['agentA'] },
       ],
     },
     {
@@ -2075,6 +2086,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '分批策略调整后速度还是不够，需要研发加一台迁移机器。',
         },
+        { at: 30.1, kind: 'participants', add: ['supervisor'] },
         {
           at: 70,
           kind: 'customer',
@@ -2146,6 +2158,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '暂时还没有分配负责人，已在群里找昨晚的变更负责人。',
         },
+        { at: 1.6, kind: 'participants', add: ['supervisor'] },
         { at: 2.2, kind: 'customer', text: '已经影响到早班了，请尽快回复。' },
         {
           at: 2.6,
@@ -2233,6 +2246,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '分片上传在最后合并时超时，正在和研发确认合并的时限。',
         },
+        { at: 2.1, kind: 'participants', add: ['agentA'] },
         {
           at: 3.5,
           kind: 'customer',
@@ -2306,6 +2320,7 @@ const content: DemoContent = {
           kind: 'reply',
           text: '张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
         },
+        { at: 0.25, kind: 'participants', add: ['agentA', 'agentB'] },
         {
           at: 1,
           kind: 'customer',

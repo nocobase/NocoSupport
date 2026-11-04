@@ -86,6 +86,8 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
   | { readonly kind: 'reply'; readonly text: string }
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'assign'; readonly to: StaffKey }
+  /** Colleagues brought in to follow the ticket, beside those already on it. */
+  | { readonly kind: 'participants'; readonly add: readonly StaffKey[] }
   | {
       readonly kind: 'pause';
       readonly substatus: 'waitingCustomer' | 'scheduled';

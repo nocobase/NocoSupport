@@ -740,6 +740,7 @@ async function createDemoTicket(
   );
   await track(connection, 'tickets', [id]);
   let owner = ticket.owner;
+  let participants: string[] = [];
   for (const step of ticket.steps) {
     const at = after(context, created, step.at);
     context.setClock(at);
@@ -770,6 +771,33 @@ async function createDemoTicket(
         action: 'assigned',
         changes: [{ field: 'ownerId', from: row.ownerId ?? null, to }],
       });
+    }
+    // Written as the ticket update route writes it.
+    if (step.kind === 'participants') {
+      const added = step.add.map(userOf);
+      const next = [...participants, ...added];
+      const row = await ticketRow(connection, id);
+      if (
+        !(await updateTicketIf(connection, id, Number(row.lifecycleVersion), {
+          updatedAt: at,
+        }))
+      )
+        throw new Error('A demo ticket changed while people were added.');
+      for (const userId of added)
+        await connection.query
+          .insertInto('ticketParticipants')
+          .values({ id: randomUUID(), ticketId: id, userId, createdAt: at })
+          .execute();
+      await appendEntry(connection, {
+        ticketId: id,
+        at,
+        type: 'activity',
+        actorType: 'person',
+        actorId: userOf(by),
+        action: 'participantsChanged',
+        changes: [{ field: 'participantIds', from: participants, to: next }],
+      });
+      participants = next;
     }
   }
   return id;
@@ -805,6 +833,7 @@ async function runStep(
     });
   switch (step.kind) {
     case 'assign':
+    case 'participants':
       return;
     case 'note':
       await appendEntry(connection, {
