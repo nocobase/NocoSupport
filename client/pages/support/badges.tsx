@@ -232,21 +232,18 @@ const SLA_TONE = {
   breached: 'danger',
 } as const satisfies Record<SlaStatus, string>;
 
-/** The overall SLA state; `withPrefix` reads "SLA At risk", as beside a ticket's title. */
+/** The overall SLA state. */
 export function SlaBadge({
   status,
   size,
-  withPrefix = false,
 }: {
   readonly status: SlaStatus;
   readonly size?: 'sm';
-  readonly withPrefix?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const label = t(`tickets.sla.status.${status}`);
   return (
     <StatusBadge tone={SLA_TONE[status]} size={size}>
-      {withPrefix ? t('tickets.sla.badge', { status: label }) : label}
+      {t(`tickets.sla.status.${status}`)}
     </StatusBadge>
   );
 }

@@ -567,7 +567,7 @@ const zhCN: AppResource = {
     default: '默认',
     companies_one: '{{formatted}} 家公司',
     companies_other: '{{formatted}} 家公司',
-    warnValue: '剩余时间低于 {{percent}}% 时',
+    warnBeforeValue: '到期前 {{duration}} 提醒',
     reorder: {
       handle: '拖动以调整“{{name}}”的顺序',
       moveUp: '上移',
@@ -612,8 +612,9 @@ const zhCN: AppResource = {
       name: '名称',
       description: '说明',
       enabled: '启用',
-      warnPercent: '快超时提醒',
-      warnHint: '剩余时间低于此比例时提醒',
+      warnBefore: '到期前提醒',
+      warnValue: '{{priority}} · {{kind}}的到期前提醒',
+      warnUnit: '{{priority}} · {{kind}}的到期前提醒单位',
       hoursMode: '工作时间',
       workDays: '工作日',
       dayStart: '开始',
@@ -621,7 +622,9 @@ const zhCN: AppResource = {
       timezone: '时区',
       timezonePlaceholder: '搜索时区',
       priority: '优先级',
-      targetsHint: '留空表示不考核这一项。',
+      targetsHint:
+        '时限留空表示不考核这一项，改动只影响之后新建的工单。到期前提醒留空表示不提醒；剩余时间低于它时，工单变为快超时，改动对未结束的工单立即生效。',
+      targetLimit: '时限',
       targetValue: '{{priority}} · {{kind}}',
       targetUnit: '{{priority}} · {{kind}}的单位',
     },
@@ -635,7 +638,8 @@ const zhCN: AppResource = {
     form: {
       nameRequired: '请输入名称',
       nameTaken: '已有同名的服务',
-      warnInvalid: '请输入 1 到 99 之间的整数',
+      warnNotShorter: '要短于时限',
+      warnNeedsTarget: '先填写时限',
       workDaysRequired: '至少选择一个工作日',
       dayStartRequired: '请输入开始时间',
       dayEndRequired: '请输入结束时间',
@@ -778,7 +782,6 @@ const zhCN: AppResource = {
     },
     unassigned: '未分配',
     sla: {
-      badge: 'SLA {{status}}',
       headerPaused: 'SLA 已暂停',
       title: 'SLA',
       status: {

@@ -61,13 +61,16 @@ export function timeZones(): string[] {
   return zones.includes(own) ? zones : [own, ...zones];
 }
 
-function targetsDraft(targets: SlaTargets | undefined): TargetsDraft {
+function targetsDraft(
+  targets: SlaTargets | undefined,
+  emptyUnit: DurationUnit,
+): TargetsDraft {
   const draft = {} as Record<Priority, Record<TargetKind, TargetDraft>>;
   for (const priority of PRIORITIES) {
     const row = {} as Record<TargetKind, TargetDraft>;
     for (const kind of TARGET_KINDS) {
       const minutes = targets?.[priority][kind] ?? null;
-      if (minutes === null) row[kind] = { value: '', unit: 'hours' };
+      if (minutes === null) row[kind] = { value: '', unit: emptyUnit };
       else {
         const { value, unit } = splitMinutes(minutes);
         row[kind] = { value: String(value), unit };
@@ -85,13 +88,14 @@ export function serviceDefaults(service: Service | undefined) {
     description: service?.description ?? '',
     enabled: service?.enabled ?? true,
     isDefault: service?.isDefault ?? false,
-    warnPercent: String(service?.warnPercent ?? 20),
     hoursMode: service?.hoursMode ?? 'always',
     workDays: service?.workDays ?? [1, 2, 3, 4, 5],
     dayStart: service?.dayStart ?? '09:00',
     dayEnd: service?.dayEnd ?? '18:00',
     timezone: service?.timezone ?? browserTimeZone(),
-    targets: targetsDraft(service?.targets),
+    targets: targetsDraft(service?.targets, 'hours'),
+    // A warning is a short time before its target: minutes, unless it was saved otherwise.
+    warnBefore: targetsDraft(service?.warnBefore, 'minutes'),
   };
 }
 
@@ -101,7 +105,8 @@ export interface ServiceFormMessages {
   readonly nameRequired: string;
   readonly nameTooLong: string;
   readonly descriptionTooLong: string;
-  readonly warnInvalid: string;
+  readonly warnNotShorter: string;
+  readonly warnNeedsTarget: string;
   readonly workDaysRequired: string;
   readonly dayStartRequired: string;
   readonly dayEndRequired: string;
@@ -109,6 +114,17 @@ export interface ServiceFormMessages {
   readonly timezoneInvalid: string;
   readonly targetInvalid: string;
   readonly targetTooLong: string;
+}
+
+/** A draft's minutes; null when it is empty or not a usable number. */
+function minutesOf(draft: {
+  readonly value: string;
+  readonly unit: DurationUnit;
+}): number | null {
+  const text = draft.value.trim();
+  return /^\d+$/u.test(text) && Number(text) > 0
+    ? toMinutes(Number(text), draft.unit)
+    : null;
 }
 
 /** The checks run on submit (design I-10), with messages in the current language. */
@@ -137,6 +153,12 @@ export function serviceSchema(messages: ServiceFormMessages) {
     nextResponse: target,
     resolution: target,
   });
+  const targetGrid = z.object({
+    urgent: targetRow,
+    high: targetRow,
+    normal: targetRow,
+    low: targetRow,
+  });
   return z
     .object({
       name: z
@@ -149,27 +171,36 @@ export function serviceSchema(messages: ServiceFormMessages) {
       description: z.string().trim().max(255, messages.descriptionTooLong),
       enabled: z.boolean(),
       isDefault: z.boolean(),
-      warnPercent: z
-        .string()
-        .trim()
-        .refine(
-          (value) =>
-            /^\d+$/u.test(value) && Number(value) >= 1 && Number(value) <= 99,
-          messages.warnInvalid,
-        ),
       hoursMode: z.enum(['always', 'custom']),
       workDays: z.array(z.number().int()),
       dayStart: z.string(),
       dayEnd: z.string(),
       timezone: z.string(),
-      targets: z.object({
-        urgent: targetRow,
-        high: targetRow,
-        normal: targetRow,
-        low: targetRow,
-      }),
+      targets: targetGrid,
+      warnBefore: targetGrid,
     })
     .superRefine((values, context) => {
+      // A warning needs its target, and comes before it. Numbers the fields already refuse are left to them.
+      for (const priority of PRIORITIES)
+        for (const kind of TARGET_KINDS) {
+          const warn = minutesOf(values.warnBefore[priority][kind]);
+          if (warn === null) continue;
+          const target = minutesOf(values.targets[priority][kind]);
+          const message =
+            target === null
+              ? values.targets[priority][kind].value.trim() === ''
+                ? messages.warnNeedsTarget
+                : null
+              : warn >= target
+                ? messages.warnNotShorter
+                : null;
+          if (message)
+            context.addIssue({
+              code: 'custom',
+              message,
+              path: ['warnBefore', priority, kind, 'value'],
+            });
+        }
       // Working hours are checked only for a custom schedule; 24×7 clears them.
       if (values.hoursMode !== 'custom') return;
       if (values.workDays.length === 0)
@@ -207,16 +238,16 @@ export function serviceSchema(messages: ServiceFormMessages) {
 
 /** The body the endpoints take, from values the schema accepted. */
 export function serviceBody(values: ServiceFormValues) {
-  const targets = {} as Record<Priority, Record<TargetKind, number | null>>;
-  for (const priority of PRIORITIES) {
-    const row = {} as Record<TargetKind, number | null>;
-    for (const kind of TARGET_KINDS) {
-      const draft = values.targets[priority][kind];
-      const text = draft.value.trim();
-      row[kind] = text === '' ? null : toMinutes(Number(text), draft.unit);
+  const grid = (drafts: TargetsDraft) => {
+    const minutes = {} as Record<Priority, Record<TargetKind, number | null>>;
+    for (const priority of PRIORITIES) {
+      const row = {} as Record<TargetKind, number | null>;
+      for (const kind of TARGET_KINDS)
+        row[kind] = minutesOf(drafts[priority][kind]);
+      minutes[priority] = row;
     }
-    targets[priority] = row;
-  }
+    return minutes;
+  };
   const custom = values.hoursMode === 'custom';
   return {
     name: values.name.trim(),
@@ -230,14 +261,15 @@ export function serviceBody(values: ServiceFormValues) {
     dayStart: custom ? values.dayStart : null,
     dayEnd: custom ? values.dayEnd : null,
     timezone: custom ? values.timezone : null,
-    warnPercent: Number(values.warnPercent),
-    targets,
+    warnBefore: grid(values.warnBefore),
+    targets: grid(values.targets),
   };
 }
 
 /** The form field a server field error names: `targets.urgent.firstResponse` is that target's number. */
 export function formFieldOf(path: string): string {
-  return path.startsWith('targets.') && path.split('.').length === 3
+  return (path.startsWith('targets.') || path.startsWith('warnBefore.')) &&
+    path.split('.').length === 3
     ? `${path}.value`
     : path;
 }

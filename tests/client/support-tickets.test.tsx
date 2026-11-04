@@ -134,7 +134,6 @@ const detail = {
       dayEnd: null,
       timezone: null,
     },
-    warnPercent: 20,
     pausedMinutes: 0,
     timers: {
       firstResponse: timer('warning'),
@@ -689,6 +688,55 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  const createdBy = (actorType: 'customer' | 'person') => ({
+    id: 'e-created',
+    ticketId: 't-1',
+    at: '2026-10-29T08:00:00.000Z',
+    type: 'activity',
+    actorType,
+    actorId: 'p-1',
+    actor: { id: 'p-1', name: 'Li Lei' },
+    content: null,
+    action: 'created',
+    changes: [],
+    customerVisible: false,
+  });
+  const createdLine = (actor: string) =>
+    enUS.tickets.activity.created.replace('{{actor}}', actor);
+
+  it("drops the created line under a customer's own description, and keeps a colleague's", async () => {
+    entriesAnswer = () => ({ ...entries, data: [createdBy('customer')] });
+    const customerLine = createdLine(
+      enUS.tickets.activity.customerActor.replace('{{name}}', 'Li Lei'),
+    );
+    const page = await render('/tickets/all/t-1');
+    await screen.findByText(enUS.tickets.timeline.description);
+    expect(screen.queryByText(customerLine, { exact: false })).toBeNull();
+    page.unmount();
+
+    entriesAnswer = () => ({ ...entries, data: [createdBy('person')] });
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText(createdLine('Li Lei'), { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the created line when no description says it', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, description: null, descriptionFiles: [] },
+    });
+    entriesAnswer = () => ({ ...entries, data: [createdBy('customer')] });
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText(
+        createdLine(
+          enUS.tickets.activity.customerActor.replace('{{name}}', 'Li Lei'),
+        ),
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the original-channel wording on a ticket the portal does not show', async () => {
     detailAnswer = () => ({
       data: { ...detail, portalVisible: false, portalAudience: null },
@@ -779,6 +827,48 @@ describe('ticket page', () => {
     expect(impactRow()).not.toBeInTheDocument();
   });
 
+  it('marks the tickets in the list beside it that need someone soon, and no others', async () => {
+    const row = (
+      id: string,
+      title: string,
+      status: string,
+      slaStatus: string,
+    ) => ({
+      ...summary,
+      id,
+      title,
+      status,
+      sla: { status: slaStatus, dueAt: null },
+    });
+    listAnswer = () =>
+      page([
+        row('t-2', 'Soon', 'pending', 'warning'),
+        row('t-3', 'Late', 'paused', 'breached'),
+        row('t-4', 'Fine', 'pending', 'ok'),
+        row('t-5', 'Over', 'done', 'breached'),
+      ]);
+    await render('/tickets/all/t-1');
+
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const link = async (name: RegExp) =>
+      within(queue).findByRole('link', { name });
+    expect(await link(/Soon/u)).toHaveTextContent(
+      enUS.tickets.sla.status.warning,
+    );
+    expect(await link(/Late/u)).toHaveTextContent(
+      enUS.tickets.sla.status.breached,
+    );
+    expect(await link(/Fine/u)).not.toHaveTextContent(
+      enUS.tickets.sla.status.ok,
+    );
+    // The SLA of a ticket that is over is history, not something to act on.
+    expect(await link(/Over/u)).not.toHaveTextContent(
+      enUS.tickets.sla.status.breached,
+    );
+  });
+
   it('says in its header how long the next SLA timer has left', async () => {
     const stopped = {
       state: 'none',
@@ -833,9 +923,7 @@ describe('ticket page', () => {
       resolution: running('breached', -120),
     });
     expect(
-      await within(await header()).findByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '2 hours'),
-      ),
+      await within(await header()).findByText(enUS.tickets.sla.status.breached),
     ).toBeInTheDocument();
     view.unmount();
 
@@ -855,16 +943,169 @@ describe('ticket page', () => {
       resolution: running('ok', 200),
     });
     expect(
-      await within(await header()).findByText(
-        enUS.tickets.sla.badge.replace(
-          '{{status}}',
-          enUS.tickets.sla.status.breached,
-        ),
-      ),
+      await within(await header()).findByText(enUS.tickets.sla.status.breached),
     ).toBeInTheDocument();
   });
 
-  it('counts the last hour down by the second, unless non-working time lies before the due time', async () => {
+  it('says the same time left by the title and in the SLA card, whatever the second', async () => {
+    const seconds = 16 * 60 + 10;
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        sla: {
+          ...detail.sla,
+          status: 'ok',
+          timers: {
+            // The server rounds 16:10 down; both read it by the same clock.
+            firstResponse: {
+              state: 'ok',
+              target: 240,
+              dueAt: new Date(Date.now() + seconds * 1000).toISOString(),
+              at: null,
+              remainingMinutes: 16,
+              warnMinutes: 6,
+            },
+            nextResponse: { state: 'none', at: null, remainingMinutes: null },
+            resolution: { state: 'none', at: null, remainingMinutes: null },
+          },
+        },
+      },
+    });
+    await render('/tickets/all/t-1');
+    const left = enUS.tickets.sla.remaining.replace(
+      '{{duration}}',
+      '17 minutes',
+    );
+    // By the title, on the SLA card's tag and in its row.
+    expect(await screen.findAllByText(left)).toHaveLength(3);
+  });
+
+  it('counts down at risk in the list beside a ticket, and turns to it without reading again', async () => {
+    const row = (id: string, number: number, sla: object) => ({
+      ...summary,
+      id,
+      number,
+      title: `Ticket ${number}`,
+      sla,
+    });
+    const inMinutes = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+    listAnswer = () => ({
+      data: [
+        summary,
+        row('t-at-risk', 11, {
+          status: 'warning',
+          dueAt: inMinutes(4),
+          warnAt: inMinutes(-1),
+          remainingMinutes: 4,
+        }),
+        // Read as all being well, its warning has already started.
+        row('t-turned', 12, {
+          status: 'ok',
+          dueAt: inMinutes(9),
+          warnAt: inMinutes(-1),
+          remainingMinutes: 9,
+        }),
+        // Due after non-working time: the minutes, not the wall clock.
+        row('t-overnight', 13, {
+          status: 'warning',
+          dueAt: inMinutes(16 * 60),
+          warnAt: inMinutes(-1),
+          remainingMinutes: 30,
+        }),
+        row('t-quiet', 14, {
+          status: 'ok',
+          dueAt: inMinutes(120),
+          warnAt: inMinutes(60),
+          remainingMinutes: 120,
+        }),
+      ],
+      meta: { count: 5, page: 1, pageSize: 20 },
+    });
+    await render('/tickets/all/t-1');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const line = async (title: string) =>
+      within(
+        await within(queue).findByRole('link', {
+          name: new RegExp(title, 'u'),
+        }),
+      );
+    const left = (duration: string) =>
+      new RegExp(
+        `^${enUS.tickets.sla.remaining.replace('{{duration}}', duration)}$`,
+        'u',
+      );
+    expect(
+      (await line('Ticket 11')).getByText(left('0[34]:[0-9]{2}')),
+    ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 12')).getByText(left('0[89]:[0-9]{2}')),
+    ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 13')).getByText(left('30 minutes')),
+    ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 14')).queryByText(left('.*')),
+    ).not.toBeInTheDocument();
+  });
+
+  it('counts down and turns to at risk only once the warning starts', async () => {
+    const running = (warnMinutes: number | null) => ({
+      data: {
+        ...detail,
+        sla: {
+          ...detail.sla,
+          status: 'ok',
+          timers: {
+            firstResponse: {
+              state: 'ok',
+              target: 240,
+              dueAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+              at: null,
+              remainingMinutes: 30,
+              warnMinutes,
+            },
+            nextResponse: { state: 'none', at: null, remainingMinutes: null },
+            resolution: { state: 'none', at: null, remainingMinutes: null },
+          },
+        },
+      },
+    });
+    const header = async () =>
+      within(
+        (await screen.findByRole('heading', { name: summary.title })).closest(
+          'header',
+        )!,
+      );
+    // Before its warning, and with none set: the minutes, as all being well.
+    for (const warnMinutes of [6, null]) {
+      detailAnswer = () => running(warnMinutes);
+      const view = await render('/tickets/all/t-1');
+      const left = await (
+        await header()
+      ).findByText(
+        enUS.tickets.sla.remaining.replace('{{duration}}', '30 minutes'),
+      );
+      expect(left.className).toContain('success');
+      view.unmount();
+    }
+    // Inside it: by the second, as at risk, though the ticket was read as all being well.
+    detailAnswer = () => running(31);
+    await render('/tickets/all/t-1');
+    const clock = await (
+      await header()
+    ).findByText(
+      new RegExp(
+        `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:00)')}$`,
+        'u',
+      ),
+    );
+    expect(clock.className).toContain('warning');
+  });
+
+  it('counts down by the second when at risk, unless non-working time lies before the due time', async () => {
     const lastHour = (dueInMinutes: number) => ({
       data: {
         ...detail,
@@ -887,14 +1128,15 @@ describe('ticket page', () => {
     });
     detailAnswer = () => lastHour(30);
     const view = await render('/tickets/all/t-1');
+    // By the title, on the SLA card's tag and in its row, the same.
     expect(
-      await screen.findByText(
+      await screen.findAllByText(
         new RegExp(
           `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:00)')}$`,
           'u',
         ),
       ),
-    ).toBeInTheDocument();
+    ).toHaveLength(3);
     view.unmount();
 
     // Due tomorrow morning, with 30 working minutes left: the wall clock is not the SLA's.

@@ -32,31 +32,9 @@ import {
   FieldLegend,
   FieldSet,
 } from '#components/ui/field';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from '#components/ui/input-group';
 import { Input } from '#components/ui/input';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 import { Textarea } from '#components/ui/textarea';
 
 import {
@@ -75,9 +53,8 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
-import { PRIORITIES, TARGET_KINDS, WEEKDAYS } from '../values.js';
+import { WEEKDAYS } from '../values.js';
 import {
-  DURATION_UNITS,
   formFieldOf,
   serviceBody,
   serviceDefaults,
@@ -85,6 +62,7 @@ import {
   serviceSchema,
   timeZones,
 } from './form-model.js';
+import { ServiceTargets } from './service-targets.js';
 import { useServiceFormat } from './use-service-format.js';
 
 /** The form's id, for the Save button the drawer's footer holds outside it. */
@@ -93,9 +71,6 @@ import { useServiceFormat } from './use-service-format.js';
 type ServiceInput = ReturnType<typeof serviceBody> & {
   readonly version?: number;
 };
-const SELECT_CONTENT =
-  'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
-
 /** The server's field reasons, by the message each shows under its field. */
 const REASON_FIELDS: Readonly<Record<string, string>> = {
   WORK_DAYS_REQUIRED: 'workDays',
@@ -153,7 +128,8 @@ export function ServiceForm({
         nameRequired: t('services.form.nameRequired'),
         nameTooLong: t('support.nameTooLong', nameLimit(SERVICE_NAME_MAX)),
         descriptionTooLong: t('support.tooLong', { max: 255 }),
-        warnInvalid: t('services.form.warnInvalid'),
+        warnNotShorter: t('services.form.warnNotShorter'),
+        warnNeedsTarget: t('services.form.warnNeedsTarget'),
         workDaysRequired: t('services.form.workDaysRequired'),
         dayStartRequired: t('services.form.dayStartRequired'),
         dayEndRequired: t('services.form.dayEndRequired'),
@@ -691,149 +667,13 @@ export function ServiceForm({
             ) : null}
           </div>
         </FormRow>
-        <FormRow
-          label={t('services.fields.warnPercent')}
-          htmlFor={`${FORM_ID}-warn`}
-          required
-        >
-          <Controller
-            control={form.control}
-            name='warnPercent'
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid} className='gap-1'>
-                <InputGroup className='w-32'>
-                  <InputGroupInput
-                    {...field}
-                    id={`${FORM_ID}-warn`}
-                    type='number'
-                    inputMode='numeric'
-                    min={1}
-                    max={99}
-                    disabled={readOnly}
-                    aria-required='true'
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <InputGroupAddon align='inline-end'>
-                    <InputGroupText>%</InputGroupText>
-                  </InputGroupAddon>
-                </InputGroup>
-                <FieldDescription>
-                  {t('services.fields.warnHint')}
-                </FieldDescription>
-                <FieldError errors={[fieldState.error]} />
-              </Field>
-            )}
-          />
-        </FormRow>
       </div>
       {/* A fieldset is as wide as its content by default; `min-w-0` lets the table scroll inside it instead. */}
       <FieldSet className='min-w-0 gap-2'>
         <FieldLegend className='sr-only'>
           {t('services.sections.targets')}
         </FieldLegend>
-        {/* Framed as the card shows the targets, so editing does not move them; the table scrolls sideways on a
-            narrow screen (design §8). */}
-        <div className='overflow-hidden rounded-lg border'>
-          <Table className='min-w-xl'>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('services.fields.priority')}</TableHead>
-                {TARGET_KINDS.map((kind) => (
-                  <TableHead key={kind}>{t(`services.kind.${kind}`)}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {PRIORITIES.map((priority) => (
-                <TableRow key={priority}>
-                  <TableCell className='font-medium'>
-                    {t(`services.priority.${priority}`)}
-                  </TableCell>
-                  {TARGET_KINDS.map((kind) => {
-                    const names = {
-                      priority: t(`services.priority.${priority}`),
-                      kind: t(`services.kind.${kind}`),
-                    };
-                    return (
-                      <TableCell key={kind} className='align-top'>
-                        <div className='flex items-start gap-1'>
-                          <Controller
-                            control={form.control}
-                            name={`targets.${priority}.${kind}.value`}
-                            render={({ field, fieldState }) => (
-                              // A Field of its own, so the form finds this error rather than adding another.
-                              <Field
-                                data-invalid={fieldState.invalid}
-                                className='w-auto gap-1'
-                              >
-                                <Input
-                                  {...field}
-                                  type='number'
-                                  inputMode='numeric'
-                                  min={1}
-                                  step={1}
-                                  className='w-20'
-                                  disabled={readOnly}
-                                  aria-label={t(
-                                    'services.fields.targetValue',
-                                    names,
-                                  )}
-                                  aria-invalid={fieldState.invalid}
-                                />
-                                <FieldError
-                                  className='max-w-40 text-xs whitespace-normal'
-                                  errors={[fieldState.error]}
-                                />
-                              </Field>
-                            )}
-                          />
-                          <Controller
-                            control={form.control}
-                            name={`targets.${priority}.${kind}.unit`}
-                            render={({ field }) => (
-                              <Select
-                                items={DURATION_UNITS.map((unit) => ({
-                                  value: unit,
-                                  label: t(`services.unit.${unit}`),
-                                }))}
-                                value={field.value}
-                                disabled={readOnly}
-                                onValueChange={(value: string | null) => {
-                                  if (value) field.onChange(value);
-                                }}
-                              >
-                                <SelectTrigger
-                                  ref={field.ref}
-                                  className='w-24'
-                                  aria-label={t(
-                                    'services.fields.targetUnit',
-                                    names,
-                                  )}
-                                  onBlur={field.onBlur}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className={SELECT_CONTENT}>
-                                  <SelectGroup>
-                                    {DURATION_UNITS.map((unit) => (
-                                      <SelectItem key={unit} value={unit}>
-                                        {t(`services.unit.${unit}`)}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </div>
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <ServiceTargets control={form.control} disabled={readOnly} />
         <FieldDescription>{t('services.fields.targetsHint')}</FieldDescription>
       </FieldSet>
     </FeedbackForm>

@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
 import {
   Tooltip,
@@ -8,34 +9,39 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { SlaBadge, TagBadge } from '../badges.js';
+import { TagBadge } from '../badges.js';
+import { useLiveSummarySla } from './detail/live-sla.js';
+import { TicketSlaTag } from './sla-tag.js';
 import type { TagRef, TicketSummary } from './types.js';
 
 export function SlaCell({
-  sla,
-  now,
+  sla: read,
+  paused,
   duration,
 }: {
   readonly sla: TicketSummary['sla'];
-  readonly now: number;
+  /** Whether the ticket is paused: with no timer left running, that is where its SLA stands. */
+  readonly paused: boolean;
   readonly duration: (minutes: number) => string;
 }): ReactElement {
   const { t } = useTranslation();
+  const sla = useLiveSummarySla(read);
   if (sla.status === 'none')
     return <span className='text-muted-foreground'>—</span>;
-  const left = sla.dueAt
-    ? Math.round((new Date(sla.dueAt).getTime() - now) / 60_000)
-    : null;
+  if (paused && sla.status !== 'breached' && sla.remainingMinutes === null)
+    return (
+      <StatusBadge tone='neutral'>{t('tickets.sla.headerPaused')}</StatusBadge>
+    );
+  const left = sla.remainingMinutes;
   return (
     <div className='flex items-center gap-2 whitespace-nowrap'>
-      <SlaBadge status={sla.status} />
-      {left === null ? null : (
+      <TicketSlaTag sla={sla} />
+      {/* The tag says the time left; how far overdue it does not. */}
+      {sla.status === 'breached' && left !== null && left < 0 ? (
         <span className='text-muted-foreground'>
-          {left >= 0
-            ? t('tickets.sla.remaining', { duration: duration(left) })
-            : t('tickets.sla.overdue', { duration: duration(-left) })}
+          {t('tickets.sla.overdue', { duration: duration(-left) })}
         </span>
-      )}
+      ) : null}
     </div>
   );
 }

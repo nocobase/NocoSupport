@@ -426,7 +426,12 @@ test('a supervisor manages services, primary contacts and conflicts', async ({
     dayStart: '18:00',
     dayEnd: '09:00',
     timezone: 'Asia/Shanghai',
-    warnPercent: 20,
+    warnBefore: Object.fromEntries(
+      Object.keys(emptyTargets).map((priority) => [
+        priority,
+        { firstResponse: null, nextResponse: null, resolution: null },
+      ]),
+    ),
     targets: emptyTargets,
   });
   expect(custom.body!.error.reason).toBe('DAY_END_BEFORE_START');

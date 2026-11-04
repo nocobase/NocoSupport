@@ -18,12 +18,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 
-import {
-  PriorityBadge,
-  ServiceTermBadge,
-  SlaBadge,
-  TagDot,
-} from '../../badges.js';
+import { PriorityBadge, ServiceTermBadge, TagDot } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
 import type { Named } from '../../types.js';
@@ -37,8 +32,9 @@ import {
   type TicketDetail,
   type TicketOptions,
   type TicketService,
-  type Timer,
 } from '../types.js';
+import { type LiveTimer, secondsClock, useLiveSla } from './live-sla.js';
+import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusField } from './status-field.js';
 
 const ID = 'ticket-card';
@@ -568,14 +564,13 @@ export function SlaCard({
   const format = useTicketFormat();
   const serviceFormat = useServiceFormat();
   const labels = usePropertyLabels();
-  const { sla } = ticket;
+  // The same clock as the badge by the ticket's title, so the two never say different times.
+  const sla = useLiveSla(ticket.sla);
   return (
     <PropertyCard
       title={t('tickets.sla.title')}
       titleBadge={
-        sla.status === 'none' ? undefined : (
-          <SlaBadge status={sla.status} size='sm' />
-        )
+        sla.status === 'none' ? undefined : <TicketSlaBadge sla={ticket.sla} />
       }
       variant='inline'
       framed={false}
@@ -630,7 +625,7 @@ function TimerValue({
   format,
 }: {
   readonly kind: (typeof SLA_KINDS)[number];
-  readonly timer: Timer;
+  readonly timer: LiveTimer;
   readonly format: ReturnType<typeof useTicketFormat>;
 }): ReactElement {
   const { t } = useTranslation();
@@ -673,7 +668,11 @@ function TimerValue({
         lines.push(
           timer.remainingMinutes >= 0
             ? t('tickets.sla.remaining', {
-                duration: format.duration(timer.remainingMinutes),
+                // By the second once at risk, as the badge by the title says it.
+                duration:
+                  timer.state === 'warning' && timer.secondsLeft !== null
+                    ? secondsClock(Math.max(0, timer.secondsLeft))
+                    : format.duration(timer.remainingMinutes),
               })
             : t('tickets.sla.overdue', {
                 duration: format.duration(-timer.remainingMinutes),
@@ -683,15 +682,15 @@ function TimerValue({
         lines.push(
           t('tickets.sla.dueAt', { time: format.dateTime(timer.dueAt) }),
         );
-      if (timer.state === 'warning')
-        lines.unshift(t('tickets.sla.status.warning'));
   }
   return (
     <span className='flex flex-col py-1'>
       {lines.map((line, index) => (
         <span
           key={line}
-          className={index === 0 ? undefined : 'text-xs text-muted-foreground'}
+          className={
+            index === 0 ? 'tabular-nums' : 'text-xs text-muted-foreground'
+          }
         >
           {line}
         </span>

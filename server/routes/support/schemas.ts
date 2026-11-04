@@ -518,7 +518,10 @@ export const ServiceInput = z.strictObject({
   dayStart: HourMinute.nullable().optional(),
   dayEnd: HourMinute.nullable().optional(),
   timezone: z.string().max(64).nullable().optional(),
-  warnPercent: z.number().int().min(1).max(99),
+  warnBefore: SlaTargets.meta({
+    description:
+      'Minutes before each target to warn, null for no warning; shorter than its target, and null where the target is.',
+  }),
   targets: SlaTargets,
 });
 
@@ -551,7 +554,7 @@ export const Service = z
     dayStart: z.string().nullable(),
     dayEnd: z.string().nullable(),
     timezone: z.string().nullable(),
-    warnPercent: z.number().int(),
+    warnBefore: SlaTargets,
     targets: SlaTargets,
     companyCount: z.number().int(),
     updatedAt: z.iso.datetime(),

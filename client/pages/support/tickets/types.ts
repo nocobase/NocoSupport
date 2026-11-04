@@ -79,7 +79,12 @@ export interface TicketSummary {
   readonly owner: Named | null;
   readonly participantIds: readonly string[];
   readonly tags: readonly TagRef[];
-  readonly sla: { readonly status: SlaStatus; readonly dueAt: string | null };
+  readonly sla: {
+    readonly status: SlaStatus;
+    readonly dueAt: string | null;
+    readonly warnAt?: string | null;
+    readonly remainingMinutes?: number | null;
+  };
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -90,6 +95,7 @@ export interface Timer {
   readonly dueAt: string | null;
   readonly at: string | null;
   readonly remainingMinutes: number | null;
+  readonly warnMinutes?: number | null;
 }
 
 export interface Sla {
@@ -102,7 +108,6 @@ export interface Sla {
     readonly dayEnd: string | null;
     readonly timezone: string | null;
   } | null;
-  readonly warnPercent: number | null;
   readonly pausedMinutes: number;
   readonly timers: Readonly<Record<SlaKind, Timer>>;
 }

@@ -9,6 +9,7 @@ import {
   slaOnReply,
   slaOnResume,
   slaPolicyOf,
+  serviceWarnBefore,
   slaSchedule,
   slaView,
   storedSlaStatus,
@@ -157,18 +158,80 @@ describe('ticket SLA', () => {
       normal: { firstResponse: null, nextResponse: null, resolution: 5 },
       low: { firstResponse: 1, nextResponse: 1, resolution: 1 },
     };
+    const warnBefore = {
+      urgent: { firstResponse: 5, nextResponse: null, resolution: 15 },
+      high: { firstResponse: null, nextResponse: null, resolution: null },
+      normal: { firstResponse: null, nextResponse: null, resolution: null },
+      low: { firstResponse: null, nextResponse: null, resolution: null },
+    };
     expect(
-      slaPolicyOf({ ...shanghaiWeekdays, warnPercent: 25, targets }, 'urgent'),
+      slaPolicyOf({ ...shanghaiWeekdays, warnBefore, targets }, 'urgent'),
     ).toEqual({
       ...shanghaiWeekdays,
-      warnPercent: 25,
+      warnBefore: { firstResponse: 5, nextResponse: null, resolution: 15 },
       firstResponse: 10,
       nextResponse: 20,
       resolution: 30,
     });
     expect(
-      slaPolicyOf({ ...always, warnPercent: 20, targets }, 'normal'),
+      slaPolicyOf({ ...always, warnBefore, targets }, 'normal'),
     ).toMatchObject({ firstResponse: null, resolution: 5 });
+  });
+
+  it('warns before each target by its own period, and not at all without one', () => {
+    const own: SlaPolicy = {
+      ...always,
+      warnBefore: { firstResponse: 10, nextResponse: null, resolution: null },
+      firstResponse: 60,
+      nextResponse: 120,
+      resolution: 600,
+    };
+    const record = fresh('2026-10-30T00:00:00Z');
+    // The first response warns 10 minutes before its hour; the resolution never does.
+    expect(slaSchedule(own, record).slaWarnAt?.toISOString()).toBe(
+      '2026-10-30T00:50:00.000Z',
+    );
+    const before = slaView(own, record, at('2026-10-30T00:49:00Z'));
+    expect(before.status).toBe('ok');
+    const inside = slaView(own, record, at('2026-10-30T00:55:00Z'));
+    expect(inside.timers.firstResponse.state).toBe('warning');
+    expect(inside.status).toBe('warning');
+    expect(inside.timers.resolution.state).toBe('ok');
+
+    const silent: SlaPolicy = {
+      ...own,
+      warnBefore: { firstResponse: null, nextResponse: null, resolution: null },
+    };
+    expect(slaSchedule(silent, record).slaWarnAt).toBeNull();
+    expect(slaView(silent, record, at('2026-10-30T00:59:00Z')).status).toBe(
+      'ok',
+    );
+    // Past the due time it is breached, warned of or not.
+    expect(slaView(silent, record, at('2026-10-30T01:01:00Z')).status).toBe(
+      'breached',
+    );
+  });
+
+  it('keeps a ticket created before warnings per target on its share, and derives a service saved before them', () => {
+    // `policy` is such a ticket's: 20% of 60 minutes.
+    expect(
+      slaSchedule(
+        policy,
+        fresh('2026-10-30T00:00:00Z'),
+      ).slaWarnAt?.toISOString(),
+    ).toBe('2026-10-30T00:48:00.000Z');
+    const targets = {
+      urgent: { firstResponse: 30, nextResponse: null, resolution: 1440 },
+      high: { firstResponse: null, nextResponse: null, resolution: null },
+      normal: { firstResponse: null, nextResponse: null, resolution: null },
+      low: { firstResponse: null, nextResponse: null, resolution: null },
+    };
+    expect(serviceWarnBefore(null, 20, targets).urgent).toEqual({
+      firstResponse: 6,
+      nextResponse: null,
+      resolution: 288,
+    });
+    expect(serviceWarnBefore(targets, 20, targets)).toBe(targets);
   });
 
   it('dues from creation, the earliest open one first', () => {

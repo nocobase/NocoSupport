@@ -53,7 +53,6 @@ export function useTicketColumns({
   const { t } = useTranslation();
   const location = useLocation();
   const format = useTicketFormat();
-  const now = useNow();
 
   return useMemo(() => {
     const to = (ticket: TicketSummary) => ({
@@ -127,7 +126,7 @@ export function useTicketColumns({
         cell: ({ row }) => (
           <SlaCell
             sla={row.original.sla}
-            now={now}
+            paused={row.original.status === 'paused'}
             duration={format.duration}
           />
         ),
@@ -226,5 +225,5 @@ export function useTicketColumns({
       },
     };
     return columns.map((id) => all[id]);
-  }, [columns, sortable, userId, t, format, location.search, now]);
+  }, [columns, sortable, userId, t, format, location.search]);
 }

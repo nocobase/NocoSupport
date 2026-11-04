@@ -3,7 +3,14 @@
 // its IANA time zone; offsets come from Intl, so day boundaries and daylight saving changes fall where the zone
 // puts them.
 
-import type { Priority, SlaTargets, TicketState } from './values.js';
+import {
+  type Priority,
+  PRIORITIES,
+  type SlaTargets,
+  TARGET_KINDS,
+  type TargetKind,
+  type TicketState,
+} from './values.js';
 
 const MINUTE = 60_000;
 /** Business time is never searched further than this many calendar days ahead. */
@@ -21,9 +28,12 @@ export interface BusinessHours {
   readonly timezone: string | null;
 }
 
-/** What a ticket keeps of its service and priority: the hours, the warning threshold and its three targets. */
+/** What a ticket keeps of its service and priority: the hours, its three targets and the warning before each. */
 export interface SlaPolicy extends BusinessHours {
-  readonly warnPercent: number;
+  /** Minutes before each target to warn, null for no warning. */
+  readonly warnBefore?: Readonly<Record<TargetKind, number | null>>;
+  /** What a ticket created before `warnBefore` keeps instead: warn when less than this share of a target is left. */
+  readonly warnPercent?: number;
   /** Minutes, or null when the timer is not tracked. */
   readonly firstResponse: number | null;
   readonly nextResponse: number | null;
@@ -31,8 +41,30 @@ export interface SlaPolicy extends BusinessHours {
 }
 
 export interface ServiceSlaSource extends BusinessHours {
-  readonly warnPercent: number;
+  readonly warnBefore: SlaTargets;
   readonly targets: SlaTargets;
+}
+
+/**
+ * A service's warnings: as saved, or from the share of each target a service saved before there were warnings per
+ * target still holds (`warnPercent`), so it keeps warning when it did.
+ */
+export function serviceWarnBefore(
+  stored: SlaTargets | null | undefined,
+  warnPercent: number,
+  targets: SlaTargets,
+): SlaTargets {
+  if (stored) return stored;
+  const derive = (target: number | null | undefined) =>
+    target ? Math.max(1, Math.round((target * warnPercent) / 100)) : null;
+  return Object.fromEntries(
+    PRIORITIES.map((priority) => [
+      priority,
+      Object.fromEntries(
+        TARGET_KINDS.map((kind) => [kind, derive(targets[priority]?.[kind])]),
+      ),
+    ]),
+  ) as SlaTargets;
 }
 
 export function slaPolicyOf(
@@ -40,6 +72,7 @@ export function slaPolicyOf(
   priority: Priority,
 ): SlaPolicy {
   const targets = service.targets[priority];
+  const warnings = service.warnBefore[priority];
   const custom = service.hoursMode === 'custom';
   return {
     hoursMode: custom ? 'custom' : 'always',
@@ -47,7 +80,11 @@ export function slaPolicyOf(
     dayStart: custom ? service.dayStart : null,
     dayEnd: custom ? service.dayEnd : null,
     timezone: custom ? service.timezone : null,
-    warnPercent: service.warnPercent,
+    warnBefore: {
+      firstResponse: warnings?.firstResponse ?? null,
+      nextResponse: warnings?.nextResponse ?? null,
+      resolution: warnings?.resolution ?? null,
+    },
     firstResponse: targets?.firstResponse ?? null,
     nextResponse: targets?.nextResponse ?? null,
     resolution: targets?.resolution ?? null,
@@ -207,7 +244,11 @@ export function businessMinutesBetween(
 }
 
 /** Business minutes from `now` until `due`, negative once it has passed. */
-function remainingMinutes(now: Date, due: Date, hours: BusinessHours): number {
+export function remainingMinutes(
+  now: Date,
+  due: Date,
+  hours: BusinessHours,
+): number {
   return now < due
     ? Math.round(businessMs(now.getTime(), due.getTime(), hours) / MINUTE)
     : -Math.round(businessMs(due.getTime(), now.getTime(), hours) / MINUTE);
@@ -248,6 +289,8 @@ interface Timer {
   readonly start: Date;
   /** Business minutes from `start` to the due time: the target plus what was excluded. */
   readonly span: number;
+  /** Business minutes before the due time to warn, null for no warning. */
+  readonly warn: number | null;
 }
 
 function earliest(values: readonly (Date | null)[]): Date | null {
@@ -255,6 +298,16 @@ function earliest(values: readonly (Date | null)[]): Date | null {
   for (const value of values)
     if (value && (!best || value < best)) best = value;
   return best;
+}
+
+/** How long before a target it warns: its own period, or the older tickets' share of the target. */
+function warnMinutes(
+  policy: SlaPolicy,
+  kind: TargetKind,
+  target: number,
+): number | null {
+  if (policy.warnBefore) return policy.warnBefore[kind] ?? null;
+  return (target * (policy.warnPercent ?? 20)) / 100;
 }
 
 function timersOf(
@@ -269,6 +322,7 @@ function timersOf(
             target: policy.firstResponse,
             start: record.createdAt,
             span: policy.firstResponse,
+            warn: warnMinutes(policy, 'firstResponse', policy.firstResponse),
           },
     nextResponse:
       policy.nextResponse === null || !record.nextResponseStartedAt
@@ -277,6 +331,7 @@ function timersOf(
             target: policy.nextResponse,
             start: record.nextResponseStartedAt,
             span: policy.nextResponse,
+            warn: warnMinutes(policy, 'nextResponse', policy.nextResponse),
           },
     resolution:
       policy.resolution === null
@@ -285,6 +340,7 @@ function timersOf(
             target: policy.resolution,
             start: record.createdAt,
             span: policy.resolution + record.pausedMinutes,
+            warn: warnMinutes(policy, 'resolution', policy.resolution),
           },
   };
 }
@@ -292,12 +348,14 @@ function timersOf(
 const dueOf = (timer: Timer | null, policy: SlaPolicy): Date | null =>
   timer ? addBusinessMinutes(timer.start, timer.span, policy) : null;
 
-const warnOf = (timer: Timer, policy: SlaPolicy): Date =>
-  addBusinessMinutes(
-    timer.start,
-    Math.max(0, timer.span - (timer.target * policy.warnPercent) / 100),
-    policy,
-  );
+const warnOf = (timer: Timer, policy: SlaPolicy): Date | null =>
+  timer.warn === null
+    ? null
+    : addBusinessMinutes(
+        timer.start,
+        Math.max(0, timer.span - timer.warn),
+        policy,
+      );
 
 /**
  * The due times a ticket stores. Response timers run while the ticket is paused and stop once it is done; the
@@ -487,6 +545,8 @@ export interface TimerView {
   readonly at: string | null;
   /** Business minutes left, negative once overdue; frozen while paused; null once settled or not running. */
   readonly remainingMinutes: number | null;
+  /** While it runs: how few minutes left make it `warning`; null when it never warns. */
+  readonly warnMinutes?: number | null;
 }
 
 export interface SlaView {
@@ -499,7 +559,6 @@ export interface SlaView {
     readonly dayEnd: string | null;
     readonly timezone: string | null;
   } | null;
-  readonly warnPercent: number | null;
   readonly pausedMinutes: number;
   readonly timers: {
     readonly firstResponse: TimerView;
@@ -529,7 +588,7 @@ function running(
   const state: TimerState =
     now >= due
       ? 'breached'
-      : remaining < (timer.target * policy.warnPercent) / 100
+      : timer.warn !== null && remaining < timer.warn
         ? 'warning'
         : 'ok';
   return {
@@ -538,6 +597,7 @@ function running(
     dueAt: iso(due),
     at: null,
     remainingMinutes: remaining,
+    warnMinutes: timer.warn,
   };
 }
 
@@ -562,7 +622,6 @@ export function slaView(
       status: 'none',
       dueAt: null,
       hours: null,
-      warnPercent: null,
       pausedMinutes: record.pausedMinutes,
       timers: { firstResponse: NONE, nextResponse: NONE, resolution: NONE },
     };
@@ -630,7 +689,6 @@ export function slaView(
       dayEnd: policy.dayEnd,
       timezone: policy.timezone,
     },
-    warnPercent: policy.warnPercent,
     pausedMinutes: record.pausedMinutes,
     timers: { firstResponse, nextResponse, resolution },
   };

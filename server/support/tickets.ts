@@ -18,6 +18,7 @@ import {
   TICKET_LIFECYCLE,
 } from '../lifecycles/tickets.js';
 import {
+  remainingMinutes,
   slaPolicyOf,
   slaSchedule,
   slaView,
@@ -25,6 +26,7 @@ import {
   tracksAny,
   type ServiceSlaSource,
   type SlaPolicy,
+  serviceWarnBefore,
   type SlaView,
 } from './sla.js';
 import {
@@ -233,19 +235,59 @@ async function participantsOf(
 // Services and SLA.
 
 function serviceSource(row: Row): ServiceSlaSource {
+  const targets = parseJson<SlaTargets>(row.targets) as SlaTargets;
   return {
     hoursMode: row.hoursMode === 'custom' ? 'custom' : 'always',
     workDays: parseJson<number[]>(row.workDays),
     dayStart: text(row.dayStart),
     dayEnd: text(row.dayEnd),
     timezone: text(row.timezone),
-    warnPercent: Number(row.warnPercent ?? 20),
-    targets: parseJson<SlaTargets>(row.targets) as SlaTargets,
+    warnBefore: serviceWarnBefore(
+      parseJson<SlaTargets>(row.warnBefore),
+      Number(row.warnPercent ?? 20),
+      targets,
+    ),
+    targets,
   };
 }
 
 export function slaPolicyFor(service: Row, priority: Priority): SlaPolicy {
   return slaPolicyOf(serviceSource(service), priority);
+}
+
+/**
+ * Saving a service moves the warnings of its unfinished tickets to the new ones. A warning is only a reminder to the
+ * team, so it follows the settings; the time limits were what the customer was promised, and stay as they were. Its
+ * updated time does not move: nothing about the ticket itself changed.
+ */
+export async function applyServiceWarnings(
+  connection: DatabaseConnection,
+  serviceId: string,
+  warnBefore: ServiceSlaSource['warnBefore'],
+): Promise<void> {
+  const rows = await connection.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('serviceId', '=', serviceId)
+    .where('status', '!=', 'done')
+    .execute();
+  for (const row of rows) {
+    const held = slaPolicyOfRow(row);
+    if (!held) continue;
+    const { warnPercent: _legacy, ...policy } = held;
+    const next: SlaPolicy = {
+      ...policy,
+      warnBefore: warnBefore[row.priority as Priority],
+    };
+    await connection.query
+      .updateTable('tickets')
+      .set({
+        slaPolicy: JSON.stringify(next),
+        slaWarnAt: slaSchedule(next, slaRecordOf(row)).slaWarnAt,
+      })
+      .where('id', '=', str(row.id))
+      .execute();
+  }
 }
 
 export interface ServiceOption {
@@ -724,7 +766,12 @@ export interface TicketSummaryView {
   owner: Named | null;
   participantIds: string[];
   tags: TagRef[];
-  sla: { status: SlaView['status']; dueAt: string | null };
+  sla: {
+    status: SlaView['status'];
+    dueAt: string | null;
+    warnAt: string | null;
+    remainingMinutes: number | null;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -783,22 +830,30 @@ export async function ticketSummaries(
       owner: ownerId ? (owners.get(ownerId) ?? null) : null,
       participantIds: participants.get(id) ?? [],
       tags: tags.get(id) ?? [],
-      sla: {
-        status: storedSlaStatus(
-          {
-            slaBreached: Boolean(row.slaBreached),
-            slaDueAt: toDate(row.slaDueAt),
-            slaWarnAt: toDate(row.slaWarnAt),
-            tracked: tracksAny(slaPolicyOfRow(row)),
-          },
-          now,
-        ),
-        dueAt: iso(row.slaDueAt),
-      },
+      sla: summarySla(row, now),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
     };
   });
+}
+
+function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {
+  const policy = slaPolicyOfRow(row);
+  const due = toDate(row.slaDueAt);
+  return {
+    status: storedSlaStatus(
+      {
+        slaBreached: Boolean(row.slaBreached),
+        slaDueAt: due,
+        slaWarnAt: toDate(row.slaWarnAt),
+        tracked: tracksAny(policy),
+      },
+      now,
+    ),
+    dueAt: iso(row.slaDueAt),
+    warnAt: iso(row.slaWarnAt),
+    remainingMinutes: policy && due ? remainingMinutes(now, due, policy) : null,
+  };
 }
 
 export interface TicketDetailExtras {

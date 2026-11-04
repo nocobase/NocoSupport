@@ -5,7 +5,9 @@ import { Link, useLocation } from 'react-router';
 import { cn } from 'cn';
 
 import { relativeTime } from '../../list-row-styles.js';
+import { TicketSlaTag } from '../sla-tag.js';
 import type { TicketSummary } from '../types.js';
+import { useLiveSummarySla } from './live-sla.js';
 
 /**
  * The tickets of the list the ticket was opened from, beside its page, as Plain and Chatwoot keep the inbox beside a
@@ -78,6 +80,10 @@ export function TicketQueue({
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
+                  {/* A done ticket's SLA is history. */}
+                  {ticket.status !== 'done' ? (
+                    <QueueSlaTag sla={ticket.sla} />
+                  ) : null}
                 </span>
               </Link>
             </li>
@@ -85,5 +91,20 @@ export function TicketQueue({
         })}
       </ul>
     </nav>
+  );
+}
+
+/** What needs someone soon, and nothing else; the rest of its line gives way to it. */
+function QueueSlaTag({
+  sla: read,
+}: {
+  readonly sla: TicketSummary['sla'];
+}): ReactElement | null {
+  const sla = useLiveSummarySla(read);
+  if (sla.status !== 'warning' && sla.status !== 'breached') return null;
+  return (
+    <span className='ml-auto shrink-0'>
+      <TicketSlaTag sla={sla} size='sm' />
+    </span>
   );
 }

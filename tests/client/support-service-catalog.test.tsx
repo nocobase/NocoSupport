@@ -18,6 +18,12 @@ const targets = {
   normal: { firstResponse: 240, nextResponse: 480, resolution: 4320 },
   low: { firstResponse: 1440, nextResponse: null, resolution: 7200 },
 };
+const warnBefore = {
+  urgent: { firstResponse: 15, nextResponse: null, resolution: null },
+  high: { firstResponse: null, nextResponse: null, resolution: null },
+  normal: { firstResponse: null, nextResponse: null, resolution: null },
+  low: { firstResponse: null, nextResponse: null, resolution: null },
+};
 const standard = {
   id: 's-1',
   name: 'Standard support',
@@ -30,7 +36,7 @@ const standard = {
   dayStart: null,
   dayEnd: null,
   timezone: null,
-  warnPercent: 20,
+  warnBefore,
   targets,
   companyCount: 3,
   updatedAt: '2026-10-01T08:00:00.000Z',
@@ -152,9 +158,13 @@ describe('service catalog', () => {
       view.getByRole('button', { name: enUS.support.actions.edit }),
     ).toBeInTheDocument();
     expect(view.getByText(enUS.services.detail.yes)).toBeInTheDocument();
+    // A target's own warning under it; a target without one shows none.
     expect(
-      view.getByText('When less than 20% of the time is left'),
+      within(view.getByRole('row', { name: /^Urgent/u })).getByText(
+        /^Warn 15 .+ before$/u,
+      ),
     ).toBeInTheDocument();
+    expect(view.getAllByText(/^Warn .+ before$/u)).toHaveLength(1);
     const normal = view.getByRole('row', {
       name: new RegExp(enUS.services.priority.normal, 'u'),
     });
@@ -176,6 +186,9 @@ describe('service catalog', () => {
     expect(view.getByLabelText(/^Name/u)).toHaveValue(standard.name);
     await waitFor(() => expect(view.getByLabelText(/^Name/u)).toHaveFocus());
     expect(view.getByLabelText('Normal · First response')).toHaveValue(4);
+    expect(view.getByLabelText('Normal · First response warning')).toHaveValue(
+      null,
+    );
     expect(
       view.queryByRole('button', { name: enUS.support.actions.edit }),
     ).not.toBeInTheDocument();
@@ -334,9 +347,16 @@ describe('service form', () => {
 
     const view = await create();
     expect(view.getByLabelText(/^Name/u)).toHaveValue('');
-    const warn = view.getByLabelText(/^Warn before breach/u);
-    await userEvent.clear(warn);
-    await userEvent.type(warn, '100');
+    // A warning without a time limit, and one as long as its time limit.
+    await userEvent.type(
+      view.getByLabelText('Low · Next response warning'),
+      '10',
+    );
+    await userEvent.type(view.getByLabelText('High · Resolution'), '1');
+    await userEvent.type(
+      view.getByLabelText('High · Resolution warning'),
+      '60',
+    );
     await userEvent.click(
       view.getByRole('radio', { name: enUS.services.hours.custom }),
     );
@@ -354,7 +374,12 @@ describe('service form', () => {
     expect(
       await view.findByText(enUS.services.form.nameRequired),
     ).toBeInTheDocument();
-    expect(view.getByText(enUS.services.form.warnInvalid)).toBeInTheDocument();
+    expect(
+      view.getByText(enUS.services.form.warnNeedsTarget),
+    ).toBeInTheDocument();
+    expect(
+      view.getByText(enUS.services.form.warnNotShorter),
+    ).toBeInTheDocument();
     expect(
       view.getByText(enUS.services.form.workDaysRequired),
     ).toBeInTheDocument();
@@ -401,6 +426,10 @@ describe('service form', () => {
     const normalFirst = view.getByLabelText('Normal · First response');
     await userEvent.clear(normalFirst);
     await userEvent.type(normalFirst, '3');
+    await userEvent.type(
+      view.getByLabelText('Normal · First response warning'),
+      '30',
+    );
     const listed = () =>
       api.mock.calls.filter(
         ([call]) => call.method === 'GET' && call.path === 'services',
@@ -421,6 +450,19 @@ describe('service form', () => {
             hoursMode: 'custom',
             workDays: [1, 2, 3, 4, 5],
             timezone: 'Asia/Shanghai',
+            warnBefore: expect.objectContaining({
+              // Each target's own warning, in minutes unless told otherwise; none stays none.
+              urgent: {
+                firstResponse: 15,
+                nextResponse: null,
+                resolution: null,
+              },
+              normal: {
+                firstResponse: 30,
+                nextResponse: null,
+                resolution: null,
+              },
+            }),
             targets: expect.objectContaining({
               // 4 hours became 3 hours; a target left empty stays untracked.
               normal: {

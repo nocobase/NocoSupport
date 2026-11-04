@@ -187,7 +187,8 @@ export interface Service {
   readonly dayStart: string | null;
   readonly dayEnd: string | null;
   readonly timezone: string | null;
-  readonly warnPercent: number;
+  /** Minutes before each target to warn, null for no warning. */
+  readonly warnBefore: SlaTargets;
   readonly targets: SlaTargets;
   /** How many companies use the service. */
   readonly companyCount: number;

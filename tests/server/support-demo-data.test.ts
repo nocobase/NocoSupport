@@ -112,7 +112,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     dayStart: null,
     dayEnd: null,
     timezone: null,
-    warnPercent: 20,
+    warnBefore: {
+      urgent: { firstResponse: 10, nextResponse: null, resolution: null },
+      high: { firstResponse: null, nextResponse: null, resolution: null },
+      normal: { firstResponse: null, nextResponse: null, resolution: null },
+      low: { firstResponse: null, nextResponse: null, resolution: null },
+    },
     targets: {
       urgent: { firstResponse: 60, nextResponse: 120, resolution: 1440 },
       high: { firstResponse: 120, nextResponse: 240, resolution: 2880 },

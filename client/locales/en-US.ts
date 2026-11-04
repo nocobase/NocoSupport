@@ -630,7 +630,7 @@ const enUS = {
     default: 'Default',
     companies_one: '{{formatted}} company',
     companies_other: '{{formatted}} companies',
-    warnValue: 'When less than {{percent}}% of the time is left',
+    warnBeforeValue: 'Warn {{duration}} before',
     reorder: {
       handle: 'Drag to reorder "{{name}}"',
       moveUp: 'Move up',
@@ -681,8 +681,9 @@ const enUS = {
       name: 'Name',
       description: 'Description',
       enabled: 'Enabled',
-      warnPercent: 'Warn before breach',
-      warnHint: 'Warn when less than this share of the time is left.',
+      warnBefore: 'Warn before',
+      warnValue: '{{priority}} · {{kind}} warning',
+      warnUnit: '{{priority}} · {{kind}} warning unit',
       hoursMode: 'Working hours',
       workDays: 'Working days',
       dayStart: 'Starts',
@@ -690,7 +691,9 @@ const enUS = {
       timezone: 'Time zone',
       timezonePlaceholder: 'Search time zones',
       priority: 'Priority',
-      targetsHint: 'Leave a target empty to not track it.',
+      targetsHint:
+        'Leave a target empty to not track it; a change applies to tickets created afterwards. Leave a warning empty to not warn; when less time is left than the warning, the ticket is At risk, and a change applies to unfinished tickets at once.',
+      targetLimit: 'Target',
       targetValue: '{{priority}} · {{kind}}',
       targetUnit: '{{priority}} · {{kind}} unit',
     },
@@ -704,7 +707,8 @@ const enUS = {
     form: {
       nameRequired: 'Enter a name',
       nameTaken: 'A service with this name already exists',
-      warnInvalid: 'Enter a whole number from 1 to 99',
+      warnNotShorter: 'Make it shorter than the target',
+      warnNeedsTarget: 'Set the target first',
       workDaysRequired: 'Choose at least one working day',
       dayStartRequired: 'Enter a start time',
       dayEndRequired: 'Enter an end time',
@@ -855,7 +859,6 @@ const enUS = {
     },
     unassigned: 'Unassigned',
     sla: {
-      badge: 'SLA {{status}}',
       headerPaused: 'SLA paused',
       title: 'SLA',
       status: {

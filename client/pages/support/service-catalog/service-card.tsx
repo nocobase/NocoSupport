@@ -266,9 +266,6 @@ export function ServiceCard({
                 <Detail label={t('services.fields.hoursMode')}>
                   {format.hours(service)}
                 </Detail>
-                <Detail label={t('services.fields.warnPercent')}>
-                  {t('services.warnValue', { percent: service.warnPercent })}
-                </Detail>
               </dl>
               {/* Framed as the settings lists' tables are, such as the tags list. */}
               <div className='overflow-hidden rounded-lg border'>
@@ -293,6 +290,16 @@ export function ServiceCard({
                           return (
                             <TableCell key={kind} className='whitespace-nowrap'>
                               {format.duration(service.targets[priority][kind])}
+                              {service.warnBefore[priority][kind] ===
+                              null ? null : (
+                                <span className='block text-xs text-muted-foreground'>
+                                  {t('services.warnBeforeValue', {
+                                    duration: format.duration(
+                                      service.warnBefore[priority][kind],
+                                    ),
+                                  })}
+                                </span>
+                              )}
                             </TableCell>
                           );
                         })}

@@ -61,6 +61,21 @@ export function Timeline({
     );
 
   const contactName = ticket.contact?.name ?? t('tickets.timeline.customer');
+  const opensWithDescription =
+    !timeline.hasMore &&
+    Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
+  // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
+  // the description reads as the customer's, so that line is the only one saying who wrote it down.
+  const shown = opensWithDescription
+    ? entries.filter(
+        (entry) =>
+          !(
+            entry.type === 'activity' &&
+            entry.action === 'created' &&
+            entry.actorType === 'customer'
+          ),
+      )
+    : entries;
   return (
     <section
       aria-label={t('tickets.timeline.label')}
@@ -68,8 +83,7 @@ export function Timeline({
     >
       <OlderEntriesButton timeline={timeline} onLoad={loadOlder} />
       <ol ref={listRef} className='flex flex-col gap-3'>
-        {!timeline.hasMore &&
-        (ticket.description?.trim() || ticket.descriptionFiles?.length) ? (
+        {opensWithDescription ? (
           <li
             ref={firstRef}
             tabIndex={-1}
@@ -92,7 +106,7 @@ export function Timeline({
             </MessageCard>
           </li>
         ) : null}
-        {entries.map((entry) => (
+        {shown.map((entry) => (
           <li
             key={entry.id}
             data-entry-id={entry.id}

@@ -13,7 +13,13 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import type { z } from 'zod';
 
 import { SERVICES_SETTINGS } from '../../support/resources.js';
-import type { SlaTargets } from '../../support/values.js';
+import { serviceWarnBefore } from '../../support/sla.js';
+import { applyServiceWarnings } from '../../support/tickets.js';
+import {
+  PRIORITIES,
+  type SlaTargets,
+  TARGET_KINDS,
+} from '../../support/values.js';
 import {
   ListServicesQuery,
   ReorderServicesInput,
@@ -57,7 +63,11 @@ function serviceView(row: Row, companyCount: number): ServiceView {
     dayStart: text(row.dayStart),
     dayEnd: text(row.dayEnd),
     timezone: text(row.timezone),
-    warnPercent: Number(row.warnPercent),
+    warnBefore: serviceWarnBefore(
+      row.warnBefore as SlaTargets | null,
+      Number(row.warnPercent),
+      row.targets as SlaTargets,
+    ),
     targets: row.targets as SlaTargets,
     companyCount,
     updatedAt: iso(row.updatedAt),
@@ -154,13 +164,24 @@ function serviceValues(input: Input): Record<string, unknown> {
       'DEFAULT_MUST_BE_ENABLED',
       'The default service must be enabled.',
     );
+  for (const priority of PRIORITIES)
+    for (const kind of TARGET_KINDS) {
+      const warn = input.warnBefore[priority]?.[kind] ?? null;
+      const target = input.targets[priority]?.[kind] ?? null;
+      if (warn !== null && (target === null || warn >= target))
+        throw fieldError(
+          `warnBefore.${priority}.${kind}`,
+          'WARN_NOT_BEFORE_TARGET',
+          'A warning needs its target, and must be shorter than it.',
+        );
+    }
   return {
     name: input.name,
     description: input.description || null,
     ...(input.sort === undefined ? {} : { sort: input.sort }),
     enabled: input.enabled,
     isDefault: input.isDefault,
-    warnPercent: input.warnPercent,
+    warnBefore: input.warnBefore,
     targets: input.targets,
     ...hoursValues(input),
   };
@@ -454,7 +475,7 @@ export function serviceRoutes(
       tags,
       summary: 'Update a service',
       operationId: 'updateService',
-      description: `${description('update')} Send the whole service with the \`version\` that was read. Making it the default makes the previous default an ordinary service.`,
+      description: `${description('update')} Send the whole service with the \`version\` that was read. Making it the default makes the previous default an ordinary service. Its warnings also apply to its unfinished tickets at once; its time limits apply only to tickets created afterwards.`,
       responses: {
         '200': dataResponse(ServiceSchema, 'The updated service.'),
         ...apiErrorResponses,
@@ -494,6 +515,7 @@ export function serviceRoutes(
             ifVersion: version,
             values: { ...values, updatedAt: new Date() },
           });
+          await applyServiceWarnings(connection, serviceId, input.warnBefore);
           return record;
         });
         const counts = await companyCounts(database, [serviceId]);

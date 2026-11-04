@@ -223,6 +223,10 @@ const Timer = z.object({
     description:
       'Business minutes left, negative once overdue; frozen while paused.',
   }),
+  warnMinutes: z.number().nullable().optional().meta({
+    description:
+      'While the timer runs: how few minutes left make it `warning`; null when it never warns.',
+  }),
 });
 export const Sla = z
   .object({
@@ -237,7 +241,6 @@ export const Sla = z
         timezone: z.string().nullable(),
       })
       .nullable(),
-    warnPercent: z.number().int().nullable(),
     pausedMinutes: z.number().int(),
     timers: z.object({
       firstResponse: Timer,
@@ -326,7 +329,17 @@ export const TicketSummary = z
     owner: Named.nullable(),
     participantIds: z.array(z.string()),
     tags: TagRef.array(),
-    sla: z.object({ status: SlaStatus, dueAt: Instant.nullable() }),
+    sla: z.object({
+      status: SlaStatus,
+      dueAt: Instant.nullable(),
+      warnAt: Instant.nullable().meta({
+        description: 'When the first warning of a running timer starts.',
+      }),
+      remainingMinutes: z.number().int().nullable().meta({
+        description:
+          'Business minutes until `dueAt`, negative once overdue, for telling whether the wall clock can count it down.',
+      }),
+    }),
     createdAt: Instant,
     updatedAt: Instant,
   })
