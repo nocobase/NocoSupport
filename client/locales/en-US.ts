@@ -856,7 +856,6 @@ const enUS = {
     unassigned: 'Unassigned',
     sla: {
       badge: 'SLA {{status}}',
-      headerPaused: 'SLA paused',
       title: 'SLA',
       status: {
         ok: 'On track',
@@ -915,8 +914,6 @@ const enUS = {
     },
     detail: {
       title: 'Ticket',
-      createdLine: '{{source}} · created by {{name}} {{time}}',
-      createdLineNoName: '{{source}} · created {{time}}',
       copyLink: 'Copy link',
       linkCopied: 'Link copied',
       readOnly:

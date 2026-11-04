@@ -64,7 +64,7 @@ export function TagsCell({
           <TooltipTrigger
             render={
               <Badge
-                variant='outline'
+                variant='secondary'
                 tabIndex={0}
                 aria-label={t('tickets.moreTags', {
                   count: rest.length,

@@ -249,7 +249,7 @@ function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
             </span>
             {data.actions ??
               (data.item.configurable && (
-                <span className='inline-flex items-center gap-1 rounded-md border border-primary/15 bg-primary/5 px-1.5 py-0.5 text-primary'>
+                <span className='inline-flex items-center gap-1 rounded-md bg-primary/5 px-1.5 py-0.5 text-primary'>
                   <Settings2Icon className='size-3' aria-hidden />
                   {t('flowDiagram.configurable', {
                     defaultValue: 'Parameters',

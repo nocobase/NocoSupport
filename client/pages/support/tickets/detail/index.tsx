@@ -38,6 +38,7 @@ import {
   TICKET_APPROVALS_TITLE_ID,
   TicketApprovalsCard,
 } from '../../approvals/ticket-card.js';
+import { PriorityBadge, SlaBadge, TicketStatusBadge } from '../../badges.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
@@ -60,7 +61,6 @@ import {
 } from '../../tasks/ticket-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { Composer } from './composer.js';
-import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
@@ -289,6 +289,20 @@ function TicketPageContent({
     (item) => item.isDefault,
   );
 
+  const description = ticket ? (
+    <span className='flex flex-wrap items-center gap-2'>
+      <TicketStatusBadge
+        status={ticket.status}
+        substatus={ticket.substatus}
+        size='sm'
+      />
+      <PriorityBadge priority={ticket.priority} size='sm' />
+      {ticket.sla.status === 'none' ? null : (
+        <SlaBadge status={ticket.sla.status} size='sm' withPrefix />
+      )}
+    </span>
+  ) : undefined;
+
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
@@ -323,15 +337,7 @@ function TicketPageContent({
           )}
         </span>
       }
-      // Only the SLA by the title: the ticket's status and priority are at the top of its side column.
-      titleBadge={
-        ticket && ticket.sla.status !== 'none' ? (
-          // 1px down: centred boxes read high, as Chinese glyphs sit low in the title's line.
-          <span className='inline-flex translate-y-px'>
-            <TicketSlaBadge sla={ticket.sla} />
-          </span>
-        ) : undefined
-      }
+      description={description}
       // Beside the title, as on a company's page: refreshing the ticket, and its own menu.
       titleActions={
         ticket ? (

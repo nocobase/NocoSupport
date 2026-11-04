@@ -205,7 +205,7 @@ export default function AttachmentFilesTab(): ReactElement {
           const value = row.original.owner;
           return (
             <span className='flex max-w-72 min-w-0 items-center gap-2'>
-              <Badge variant='outline' className='shrink-0'>
+              <Badge variant='secondary' className='shrink-0'>
                 {ownerLabel(value?.type ?? 'unattached')}
               </Badge>
               {value ? (

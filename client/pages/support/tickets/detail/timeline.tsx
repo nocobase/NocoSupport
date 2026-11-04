@@ -1,4 +1,4 @@
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   HistoryIcon,
   LockIcon,
@@ -17,6 +17,8 @@ import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { EntryFiles } from '../../attachments/entry-files.js';
+import { InitialAvatar } from '../../initial-avatar.js';
+import { relativeTime } from '../../list-row-styles.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
@@ -64,13 +66,22 @@ export function Timeline({
       <ol ref={listRef} className='flex flex-col gap-3'>
         {!timeline.hasMore &&
         (ticket.description?.trim() || ticket.descriptionFiles?.length) ? (
-          <li ref={firstRef} tabIndex={-1} className='outline-none'>
+          <li
+            ref={firstRef}
+            tabIndex={-1}
+            className='flex flex-col outline-none'
+          >
             <MessageCard
               icon={<MessageSquareIcon />}
               label={t('tickets.timeline.description')}
               meta={[contactName]}
               at={ticket.createdAt}
               format={format}
+              speaker={{
+                side: 'customer',
+                id: ticket.contact?.id ?? ticket.id,
+                name: contactName,
+              }}
               files={ticket.descriptionFiles}
             >
               {ticket.description ?? ''}
@@ -82,7 +93,7 @@ export function Timeline({
             key={entry.id}
             data-entry-id={entry.id}
             tabIndex={-1}
-            className='outline-none'
+            className='flex flex-col outline-none'
           >
             <EntryItem
               entry={entry}
@@ -112,6 +123,7 @@ function EntryItem({
   readonly format: TicketFormat;
 }): ReactElement {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -134,15 +146,19 @@ function EntryItem({
       ? [t('tickets.activity.customerResolved', { actor: actorName })]
       : activitySentences(entry, refs, actorName, t, format);
     return (
-      <div className='flex items-start gap-2 px-1 text-sm text-muted-foreground'>
-        <span className='mt-0.5 [&_svg]:size-4' aria-hidden='true'>
+      // What happened to the ticket, between the messages rather than said by either side.
+      <div className='flex items-start justify-center gap-1.5 px-4 text-xs text-muted-foreground'>
+        <span
+          className='flex h-[1lh] shrink-0 items-center [&_svg]:size-3.5'
+          aria-hidden='true'
+        >
           {entry.actorType === 'system' ? <SettingsIcon /> : <HistoryIcon />}
         </span>
-        <p className='min-w-0 flex-1 break-words'>
+        <p className='min-w-0 break-words'>
           {sentences.join(t('tickets.activity.separator'))}
           <span aria-hidden='true'> · </span>
           <time dateTime={entry.at} title={format.fullDateTime(entry.at)}>
-            {format.dateTime(entry.at)}
+            {relativeTime(entry.at, locale)}
           </time>
         </p>
       </div>
@@ -164,6 +180,12 @@ function EntryItem({
         ]}
         at={entry.at}
         format={format}
+        speaker={{
+          side: 'customer',
+          // A customer in the portal under their account; recorded by staff, the ticket's contact.
+          id: (customer ? entry.actorId : ticket.contact?.id) ?? entry.id,
+          name: customer ? name : contactName,
+        }}
         files={entry.files}
       >
         {entry.content ?? ''}
@@ -182,7 +204,7 @@ function EntryItem({
         ]}
         at={entry.at}
         format={format}
-        className='border-primary/20'
+        speaker={{ side: 'staff', id: entry.actorId ?? entry.id, name }}
         files={entry.files}
       >
         {entry.content ?? ''}
@@ -195,7 +217,7 @@ function EntryItem({
       meta={[actorName, t('tickets.timeline.noteHint')]}
       at={entry.at}
       format={format}
-      className='bg-muted'
+      speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
     >
       {entry.content ?? ''}
@@ -244,6 +266,23 @@ export function OlderEntriesButton({
   );
 }
 
+// The ticket's conversation as a chat: the customer's words on the left, the team's on the right, and a note, which the
+// customer never sees, on the team's side in the colour that says so.
+const SIDES = {
+  customer: {
+    row: '',
+    bubble: 'rounded-tl-sm bg-sidebar',
+  },
+  staff: {
+    row: 'flex-row-reverse',
+    bubble: 'rounded-tr-sm bg-primary/10',
+  },
+  note: {
+    row: 'flex-row-reverse',
+    bubble: 'rounded-tr-sm bg-(--status-warning-background)',
+  },
+} as const;
+
 export function MessageCard({
   icon,
   label,
@@ -252,6 +291,7 @@ export function MessageCard({
   at,
   format,
   className,
+  speaker,
   children,
   files,
 }: {
@@ -263,14 +303,24 @@ export function MessageCard({
   readonly at: string;
   readonly format: TicketFormat;
   readonly className?: string;
+  /** Who says it, as a bubble on their side beside their avatar; without it, a card across the column (a task's timeline). */
+  readonly speaker?: {
+    readonly side: keyof typeof SIDES;
+    readonly id: string;
+    readonly name: string;
+  };
   readonly children: string;
   /** Sent with it, under the text (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
 }): ReactElement {
-  return (
+  const { locale } = useLocale();
+  const card = (
     <article
       className={cn(
-        'flex flex-col gap-2 rounded-lg border bg-card p-4',
+        'flex min-w-0 flex-col gap-2 p-4',
+        speaker
+          ? cn('flex-1 rounded-2xl', SIDES[speaker.side].bubble)
+          : 'rounded-lg border bg-card',
         className,
       )}
     >
@@ -280,7 +330,7 @@ export function MessageCard({
           {label}
         </span>
         {badge ? (
-          <Badge variant='outline' data-size='sm'>
+          <Badge variant='secondary' data-size='sm'>
             {badge}
           </Badge>
         ) : null}
@@ -294,7 +344,7 @@ export function MessageCard({
           title={format.fullDateTime(at)}
           className='ml-auto text-xs text-muted-foreground'
         >
-          {format.dateTime(at)}
+          {relativeTime(at, locale)}
         </time>
       </header>
       {children.trim() ? (
@@ -304,5 +354,18 @@ export function MessageCard({
       ) : null}
       <EntryFiles files={files} />
     </article>
+  );
+  if (!speaker) return card;
+  return (
+    <div
+      className={cn(
+        // The whole column: which side the avatar and the sharp corner are on says whose message it is.
+        'flex items-start gap-2',
+        SIDES[speaker.side].row,
+      )}
+    >
+      <InitialAvatar id={speaker.id} name={speaker.name} className='shrink-0' />
+      {card}
+    </div>
   );
 }

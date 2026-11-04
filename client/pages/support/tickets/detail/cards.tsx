@@ -453,7 +453,7 @@ export function CustomerCard({
             (ticket.contact?.name ?? '—')
           )}
           {ticket.contact && !ticket.contact.employed ? (
-            <Badge variant='outline' data-size='sm'>
+            <Badge variant='secondary' data-size='sm'>
               {t('tickets.customer.left')}
             </Badge>
           ) : null}

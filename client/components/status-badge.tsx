@@ -2,15 +2,14 @@ import type { ComponentProps, ReactElement } from 'react';
 import { cn } from 'cn';
 import { Badge } from '#components/ui/badge';
 
+// Colour alone marks a label: no border (the outline variant's is cleared below).
 const tones = {
-  neutral: 'border-border bg-muted text-muted-foreground',
-  info: 'border-primary/15 bg-primary/8 text-primary',
-  warning:
-    'border-(--status-warning)/20 bg-(--status-warning-background) text-(--status-warning)',
-  success:
-    'border-(--status-success)/20 bg-(--status-success-background) text-(--status-success)',
+  neutral: 'bg-muted text-muted-foreground',
+  info: 'bg-primary/8 text-primary',
+  warning: 'bg-(--status-warning-background) text-(--status-warning)',
+  success: 'bg-(--status-success-background) text-(--status-success)',
   // A state that is already wrong, such as a breached deadline: stronger than `warning`, still text first.
-  danger: 'border-destructive/20 bg-destructive/10 text-destructive',
+  danger: 'bg-destructive/10 text-destructive',
 };
 
 /**
@@ -31,7 +30,7 @@ export function StatusBadge({
       {...props}
       data-size={size}
       variant='outline'
-      className={cn(tones[tone], className)}
+      className={cn('border-transparent', tones[tone], className)}
     />
   );
 }

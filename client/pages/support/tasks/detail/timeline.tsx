@@ -1,9 +1,10 @@
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { HistoryIcon, NotebookPenIcon, SettingsIcon } from 'lucide-react';
 import { type ReactElement, useRef } from 'react';
 
 import { Skeleton } from '#components/ui/skeleton';
 
+import { relativeTime } from '../../list-row-styles.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import {
@@ -23,6 +24,7 @@ export function TaskTimeline({
   readonly timeline: TaskTimelineState;
 }): ReactElement {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const format = useTicketFormat();
   const { entries, refs } = timeline;
   const firstRef = useRef<HTMLLIElement>(null);
@@ -98,7 +100,7 @@ export function TaskTimeline({
                         dateTime={entry.at}
                         title={format.fullDateTime(entry.at)}
                       >
-                        {format.dateTime(entry.at)}
+                        {relativeTime(entry.at, locale)}
                       </time>
                     </p>
                   </div>

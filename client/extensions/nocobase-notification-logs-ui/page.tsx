@@ -402,7 +402,7 @@ function DeliveryTable(props: {
             <Fragment key={details.delivery.id}>
               <TableRow>
                 <TableCell>
-                  <Badge variant='outline'>
+                  <Badge variant='secondary'>
                     {details.delivery.channelName}
                   </Badge>
                 </TableCell>
@@ -499,16 +499,14 @@ function statusTone(status: NotificationStatus): {
 } {
   if (status === 'completed' || status === 'accepted')
     return {
-      badge:
-        'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+      badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
     };
   if (status === 'failed' || status === 'unknown' || status === 'partial')
     return {
-      badge: 'border-destructive/20 bg-destructive/10 text-destructive',
+      badge: 'bg-destructive/10 text-destructive',
     };
   return {
-    badge:
-      'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+    badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
   };
 }
 
