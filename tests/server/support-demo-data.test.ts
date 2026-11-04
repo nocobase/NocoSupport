@@ -304,6 +304,36 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const listed = await send(demoLead, 'GET', '/tickets?pageSize=100');
   expect(listed.status).toBe(200);
   expect(listed.body.meta.total).toBeGreaterThanOrEqual(zhCN.tickets.length);
+  // One portal account can see every state a customer finds their ticket in.
+  const customer = await signIn(testApp, {
+    email: 'gaofeng@dingxin.demo.example',
+    password: 'gaofeng123',
+  });
+  const mine = await send(
+    customer,
+    'GET',
+    '/portal/tickets?scope=mine&pageSize=100',
+  );
+  expect(mine.status).toBe(200);
+  const seen = await Promise.all(
+    mine.body.data.map(async (t: Body) => {
+      const { body } = await send(customer, 'GET', `/portal/tickets/${t.id}`);
+      return {
+        status: body.data.customerStatus,
+        reopens: body.data.reopensOnReply,
+        reason: body.data.closedReason,
+      };
+    }),
+  );
+  for (const expected of [
+    { status: 'inProgress', reopens: false, reason: null },
+    { status: 'waitingForYou', reopens: false, reason: null },
+    { status: 'resolved', reopens: true, reason: null },
+    { status: 'resolved', reopens: false, reason: null },
+    { status: 'closed', reopens: false, reason: null },
+    { status: 'closed', reopens: false, reason: 'noReply' },
+  ])
+    expect(seen).toContainEqual(expected);
   // Dated relative to the import, the SLA timers are alive: some on time, some close, some late.
   const slaStates = new Set(listed.body.data.map((t: Body) => t.sla.status));
   for (const state of ['none', 'ok', 'warning', 'breached'])

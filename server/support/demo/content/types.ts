@@ -100,6 +100,8 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
     }
   | { readonly kind: 'complete'; readonly substatus?: 'resolved' | 'closed' }
   | { readonly kind: 'customerResolved' }
+  /** Closed by the system for no reply; it must have waited for the customer as long as the installation asks. */
+  | { readonly kind: 'autoClose' }
   | { readonly kind: 'reopen' }
 );
 

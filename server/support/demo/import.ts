@@ -8,7 +8,11 @@ import { randomUUID } from 'node:crypto';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import {
+  LifecycleError,
+  type LifecycleRuntime,
+  SYSTEM_ACTOR,
+} from '@nocobase/lifecycle';
 
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
@@ -965,6 +969,17 @@ async function runStep(
           transaction: connection,
         });
       else await fire('complete');
+      return;
+    case 'autoClose':
+      // An installation that has turned this off, or waits longer, leaves the ticket waiting for the customer.
+      try {
+        await runtime.fire(TICKET_LIFECYCLE, ticketId, 'autoClose', {
+          actor: SYSTEM_ACTOR,
+          transaction: connection,
+        });
+      } catch (error) {
+        if (!(error instanceof LifecycleError)) throw error;
+      }
       return;
     case 'reopen':
       await fire('reopen');
