@@ -862,7 +862,6 @@ const zhCN: AppResource = {
       system: '系统',
       customer: '客户',
       someone: '有人',
-      customerBadge: '客户',
       customerSent: '在客户工单中心发送',
     },
     activity: {

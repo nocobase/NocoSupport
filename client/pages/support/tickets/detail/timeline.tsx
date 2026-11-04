@@ -9,7 +9,6 @@ import {
 import { type ReactElement, type ReactNode, useRef } from 'react';
 
 import { LongText } from '#components/long-text';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
@@ -92,7 +91,7 @@ export function Timeline({
             <MessageCard
               icon={<MessageSquareIcon />}
               label={t('tickets.timeline.description')}
-              meta={[contactName]}
+              meta={[]}
               at={ticket.createdAt}
               format={format}
               speaker={{
@@ -184,9 +183,7 @@ function EntryItem({
       <MessageCard
         icon={<MessageSquareIcon />}
         label={t('tickets.timeline.customerMessage')}
-        badge={customer ? t('tickets.timeline.customerBadge') : undefined}
         meta={[
-          customer ? name : contactName,
           ...(entry.actorType === 'person'
             ? [t('tickets.timeline.recordedBy', { name: actorName })]
             : customer
@@ -197,8 +194,11 @@ function EntryItem({
         format={format}
         speaker={{
           side: 'customer',
-          // A customer in the portal under their account; recorded by staff, the ticket's contact.
-          id: (customer ? entry.actorId : ticket.contact?.id) ?? entry.id,
+          // The contact's own colour whichever way the message came; another customer of the company by their account.
+          id:
+            (customer && name !== contactName
+              ? entry.actorId
+              : ticket.contact?.id) ?? entry.id,
           name: customer ? name : contactName,
         }}
         files={entry.files}
@@ -212,7 +212,6 @@ function EntryItem({
         icon={<ReplyIcon />}
         label={t('tickets.timeline.reply')}
         meta={[
-          actorName,
           ticket.portalVisible
             ? t('tickets.timeline.replyPortal')
             : t('tickets.timeline.replyManual'),
@@ -229,7 +228,7 @@ function EntryItem({
     <MessageCard
       icon={<LockIcon />}
       label={t('tickets.timeline.note')}
-      meta={[actorName, t('tickets.timeline.noteHint')]}
+      meta={[t('tickets.timeline.noteHint')]}
       at={entry.at}
       format={format}
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
@@ -301,7 +300,6 @@ const SIDES = {
 export function MessageCard({
   icon,
   label,
-  badge,
   meta,
   at,
   format,
@@ -312,8 +310,6 @@ export function MessageCard({
 }: {
   readonly icon: ReactNode;
   readonly label: string;
-  /** A short marker after the label, in words, such as Customer on a message a customer wrote in the portal. */
-  readonly badge?: string;
   readonly meta: readonly string[];
   readonly at: string;
   readonly format: TicketFormat;
@@ -330,6 +326,7 @@ export function MessageCard({
 }): ReactElement {
   const card = (
     <article
+      aria-label={speaker ? label : undefined}
       className={cn(
         'flex min-w-0 flex-col gap-2 p-4',
         speaker
@@ -339,15 +336,12 @@ export function MessageCard({
       )}
     >
       <header className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm'>
+        {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's lock
+            says it stays inside the team. */}
         <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
-          {icon}
-          {label}
+          {!speaker || speaker.side === 'note' ? icon : null}
+          {speaker ? speaker.name : label}
         </span>
-        {badge ? (
-          <Badge variant='secondary' data-size='sm'>
-            {badge}
-          </Badge>
-        ) : null}
         {meta.map((item) => (
           <span key={item} className='text-muted-foreground'>
             · {item}

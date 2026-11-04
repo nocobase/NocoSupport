@@ -945,7 +945,6 @@ const enUS = {
       system: 'System',
       customer: 'Customer',
       someone: 'Someone',
-      customerBadge: 'Customer',
       customerSent: 'Sent from the portal',
     },
     activity: {

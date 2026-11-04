@@ -680,9 +680,11 @@ describe('ticket page', () => {
     const message = (await screen.findByText('Still broken.')).closest(
       'article',
     )!;
-    expect(
-      within(message).getByText(enUS.tickets.timeline.customerBadge),
-    ).toBeInTheDocument();
+    // Headed by who said it; the side and the words below say it is a customer's.
+    expect(message).toHaveAttribute(
+      'aria-label',
+      enUS.tickets.timeline.customerMessage,
+    );
     expect(
       within(message).getByText(`· ${enUS.tickets.timeline.customerSent}`),
     ).toBeInTheDocument();
@@ -710,7 +712,9 @@ describe('ticket page', () => {
       enUS.tickets.activity.customerActor.replace('{{name}}', 'Li Lei'),
     );
     const page = await render('/tickets/all/t-1');
-    await screen.findByText(enUS.tickets.timeline.description);
+    await screen.findByRole('article', {
+      name: enUS.tickets.timeline.description,
+    });
     expect(screen.queryByText(customerLine, { exact: false })).toBeNull();
     page.unmount();
 
@@ -762,7 +766,9 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
     // The description comes first, labelled as such.
     expect(
-      screen.getAllByText(enUS.tickets.timeline.description).length,
+      screen.getAllByRole('article', {
+        name: enUS.tickets.timeline.description,
+      }).length,
     ).toBeGreaterThan(0);
     // The state changes the ticket offers now.
     expect(
@@ -1485,9 +1491,9 @@ describe('ticket page', () => {
 
   it('shows the actual time of a message on a click, keeping the relative one in the line', async () => {
     await render('/tickets/all/t-1');
-    const article = (
-      await screen.findByText(enUS.tickets.timeline.description)
-    ).closest('article')!;
+    const article = await screen.findByRole('article', {
+      name: enUS.tickets.timeline.description,
+    });
     const time = article.querySelector('time')!;
     expect(time.textContent).toMatch(/ago|now|yesterday|in |next|last/u);
     expect(time).not.toHaveAttribute('title');
