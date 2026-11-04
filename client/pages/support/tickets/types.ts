@@ -1,3 +1,5 @@
+import type { FilterDimension, FilterKeyword } from '#components/filter-menu';
+
 import type { ApprovalsOutletContext } from '../approvals/types.js';
 import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
@@ -10,11 +12,13 @@ import type { Priority, ServiceTermStatus } from '../values.js';
 export const TICKET_STATES = ['pending', 'paused', 'done'] as const;
 export const TICKET_SOURCES = ['manual', 'portal'] as const;
 export const TICKET_VIEWS = [
-  'all',
   'mine',
+  'all',
   'unassigned',
   'warning',
   'breached',
+  // Every ticket, done ones too; `all` is the tickets still to be done, by its older name.
+  'everything',
 ] as const;
 export const TAG_COLORS = [
   'gray',
@@ -277,6 +281,38 @@ export interface Substatus extends SubstatusRef {
 }
 
 /** What a view that lists tickets passes to the overlays it opens: the create dialog and the ticket page. */
+/** The orders the queue beside a ticket offers, as `sort:order`; the first is the list's default. */
+export const QUEUE_SORTS = [
+  'updatedAt:desc',
+  'createdAt:desc',
+  'priority:desc',
+  'slaDueAt:asc',
+] as const;
+export type QueueSort = (typeof QUEUE_SORTS)[number];
+
+export interface QueueTools {
+  readonly view: TicketView;
+  readonly total: number | undefined;
+  /** Where another view of the list is, with the filters and the order it keeps. */
+  readonly viewTarget: (view: TicketView) => {
+    readonly pathname: string;
+    readonly search: string;
+  };
+  readonly dimensions: readonly FilterDimension[];
+  readonly keyword: FilterKeyword;
+  readonly onClearFilters: () => void;
+  /** The order in effect: not one of `QUEUE_SORTS` when the list's table chose another. */
+  readonly sort: string;
+  readonly onSort: (sort: QueueSort) => void;
+}
+
+export interface QueueMore {
+  readonly hasMore: boolean;
+  readonly loading: boolean;
+  readonly failed: boolean;
+  readonly load: () => void;
+}
+
 export interface TicketsOutletContext {
   /** Refreshes the tickets behind, in the background. */
   readonly reload: () => void;
@@ -288,6 +324,10 @@ export interface TicketsOutletContext {
   readonly nested?: boolean;
   /** Set by a list of tickets: its rows on screen, which the ticket page lists beside the ticket to move between. */
   readonly queue?: readonly TicketSummary[];
+  /** Set by a list of tickets: what the queue beside the ticket offers to change what it lists. */
+  readonly queueTools?: QueueTools;
+  /** Set by a list of tickets: the queue's next tickets. */
+  readonly queueMore?: QueueMore;
 }
 
 /**

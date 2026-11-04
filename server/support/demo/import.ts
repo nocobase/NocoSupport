@@ -38,7 +38,12 @@ import type {
   StaffKey,
 } from './content/index.js';
 import { DEMO_LOGOS } from './logos.js';
-import { DEMO_EMAIL_DOMAIN, isDemoEmail, track } from './records.js';
+import {
+  DEMO_EMAIL_DOMAIN,
+  isDemoEmail,
+  SUPERVISOR_ROLE,
+  track,
+} from './records.js';
 
 type Row = Record<string, unknown>;
 
@@ -231,6 +236,11 @@ export async function importDemo(
 ): Promise<DemoAccount[]> {
   const { database, content } = context;
   const staff = await createStaff(context);
+  // Without an administrator to give them to, their tickets go to the demo's supervisor.
+  staff.set(
+    'admin',
+    (await makeAdministratorSupervisor(context)) ?? staff.get('supervisor')!,
+  );
   await context.progress(10);
 
   const { tags, services, companies, contacts, portalUsers, customers } =
@@ -354,7 +364,8 @@ export async function importDemo(
     });
   await context.progress(98);
 
-  return [...staff.values(), ...customers];
+  // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
+  return [...content.staff.map(({ key }) => staff.get(key)!), ...customers];
 }
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {
@@ -388,6 +399,43 @@ async function userByEmail(
     .where('email', '=', email)
     .where('deletedAt', 'is', null)
     .executeTakeFirst();
+}
+
+/**
+ * The installation's first administrator, who whoever imports the dataset is likely to be signed in as: made a
+ * supervisor too, so the views and the tickets the dataset gives them read as a supervisor's. Tracked only when the
+ * import is what made them one, so removal takes back exactly that.
+ */
+async function makeAdministratorSupervisor(
+  context: DemoImportContext,
+): Promise<DemoAccount | undefined> {
+  return context.database.transaction(async (connection) => {
+    const users = context.users.withConnection(connection);
+    const { items } = await users.list({
+      roleScope: 'app',
+      role: 'root',
+      status: 'enabled',
+      sort: 'name',
+      pageSize: 1,
+    });
+    const admin = items[0];
+    if (!admin) return undefined;
+    const roles = [admin.roleScopes.app ?? []].flat();
+    if (!roles.includes(SUPERVISOR_ROLE)) {
+      await users.replaceRoleScope(admin.id, 'app', [
+        ...roles,
+        SUPERVISOR_ROLE,
+      ]);
+      await track(connection, 'supervisorRole', [admin.id]);
+    }
+    return {
+      userId: admin.id,
+      username: admin.username ?? null,
+      email: admin.email,
+      name: admin.name,
+      role: 'supervisor',
+    };
+  });
 }
 
 /**

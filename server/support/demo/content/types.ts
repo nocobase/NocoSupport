@@ -8,10 +8,12 @@ export const DEMO_LANGUAGES = ['zh-CN'] as const;
 export type DemoLanguage = (typeof DEMO_LANGUAGES)[number];
 
 /** The demo's colleagues: one supervisor and two agents, each a demo account. */
-export type StaffKey = 'supervisor' | 'agentA' | 'agentB';
+export type DemoStaffKey = 'supervisor' | 'agentA' | 'agentB';
+/** Who tickets can go to: those, and `admin`, the installation's own administrator, not a demo account. */
+export type StaffKey = DemoStaffKey | 'admin';
 
 export interface DemoStaff {
-  readonly key: StaffKey;
+  readonly key: DemoStaffKey;
   /** The same in every language: the accounts are found again by it on a later import. */
   readonly username: string;
   readonly name: string;

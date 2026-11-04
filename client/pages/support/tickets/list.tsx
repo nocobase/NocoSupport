@@ -15,7 +15,6 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -66,9 +65,12 @@ import {
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
 import { RefreshButton } from './refresh-button.js';
+import { useMoreTickets } from './use-more-tickets.js';
 import { TicketPageCover } from './ticket-page-cover.js';
 import {
   isOneOfValues,
+  QUEUE_SORTS,
+  type QueueSort,
   TICKET_SOURCES,
   TICKET_STATES,
   TICKET_VIEWS,
@@ -150,7 +152,12 @@ const SORTABLE_COLUMNS: readonly TicketColumn[] = [
   'createdAt',
 ];
 
-const EMPTY_ICONS: Record<Exclude<TicketView, 'all'>, ReactNode> = {
+/** What the server knows as `all`, narrowed here to what is still to be done unless it is `everything`. */
+const WHOLE_LIST_VIEWS: readonly TicketView[] = ['all', 'everything'];
+const EMPTY_ICONS: Record<
+  Exclude<TicketView, 'all' | 'everything'>,
+  ReactNode
+> = {
   mine: <UserIcon />,
   unassigned: <InboxIcon />,
   warning: <ClockIcon />,
@@ -267,7 +274,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
 
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
-    view,
+    view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : view,
     ...(requestStatus ? { status: requestStatus } : {}),
     // Mine leaves done tickets out unless told otherwise.
     ...(view === 'mine' && status === 'all' ? { includeDone: 'true' } : {}),
@@ -279,11 +286,12 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     ...(tagId ? { tagId } : {}),
     ...(source ? { source } : {}),
     ...(created ? { ...createdRange(created), timezone: TIMEZONE } : {}),
-    page: String(paginationState.pageIndex + 1),
-    pageSize: String(paginationState.pageSize),
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
+  const listQuery = remote.toString();
+  remote.set('page', String(paginationState.pageIndex + 1));
+  remote.set('pageSize', String(paginationState.pageSize));
   // Read under a ticket's page too, which lists these rows beside the ticket: opened by a link, it has them as well.
   const request = useListData<ListBody<TicketSummary>>(`tickets?${remote}`, {
     keepPreviousData: true,
@@ -394,11 +402,15 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           ?.name ?? (ticketOptions.options ? unknown : undefined))
       : undefined;
 
-  // The rows on screen go to the ticket page too, which lists them beside the ticket.
-  const outletContext = useMemo<TicketsOutletContext>(
-    () => ({ reload, queue: rows }),
-    [reload, rows],
-  );
+  // The rows on screen go to the ticket page too, which lists them beside the ticket, with those after them on demand.
+  const { rows: queue, more: queueMore } = useMoreTickets({
+    query: active ? null : listQuery,
+    rows,
+    page: paginationState.pageIndex + 1,
+    pageSize: paginationState.pageSize,
+    total,
+    revision,
+  });
   // Back from a ticket's page: focus its row again, or the current view's tab when the row is gone (A6).
   useFocusOnReturn(!active, focusView);
 
@@ -454,7 +466,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       key: 'status',
       label: t('tickets.fields.status'),
       options: [
-        ...(OPEN_ONLY_VIEWS.includes(view)
+        // On Every ticket that is what no choice already means.
+        ...(OPEN_ONLY_VIEWS.includes(view) || view === 'everything'
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
         ...TICKET_STATES.map((value) => ({
@@ -574,6 +587,36 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     },
   ];
 
+  const keyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.tickets'),
+  };
+  const outletContext: TicketsOutletContext = {
+    reload,
+    queue,
+    queueMore,
+    queueTools: {
+      view,
+      total,
+      viewTarget: tabTarget,
+      dimensions: filterDimensions,
+      keyword,
+      onClearFilters: clearFilters,
+      sort: `${sort.id}:${sort.desc ? 'desc' : 'asc'}`,
+      onSort: (next: QueueSort) => {
+        const [id = '', order = ''] = next.split(':');
+        // The default is no parameter at all, as the table's own reset leaves it.
+        changeParams(
+          next === QUEUE_SORTS[0]
+            ? { sort: null, order: null }
+            : { sort: id, order },
+        );
+      },
+    },
+  };
+
   const columns = useTicketColumns({
     columns: COLUMNS,
     sortable: SORTABLE_COLUMNS,
@@ -636,7 +679,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     shownView !== 'all' &&
     isOneOfValues(TICKET_VIEWS, shownView)
   ) {
-    const tab = shownView as Exclude<TicketView, 'all'>;
+    const tab = shownView as Exclude<TicketView, 'all' | 'everything'>;
     content = (
       <Empty className='min-h-48 border border-dashed'>
         <EmptyHeader>
@@ -683,12 +726,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
             {/* The filters, then the primary action and Refresh on the right. */}
             <FilterMenu
               dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.tickets'),
-              }}
+              // Over a ticket the queue beside it has the box, and `/` opens that one.
+              keyword={active ? keyword : undefined}
               onClear={clearFilters}
             />
             {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}

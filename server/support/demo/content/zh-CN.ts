@@ -919,7 +919,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 3,
       steps: [
-        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' },
+        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'admin' },
         {
           at: 0.8,
           kind: 'customer',
@@ -1131,7 +1131,7 @@ const content: DemoContent = {
       createdBy: 'agentB',
       createdHoursAgo: 70,
       steps: [
-        { at: 1.5, kind: 'assign', to: 'agentB' },
+        { at: 1.5, kind: 'assign', to: 'admin' },
         {
           at: 3,
           kind: 'reply',
@@ -1371,7 +1371,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 90,
       steps: [
-        { at: 1, kind: 'assign', to: 'agentA' },
+        { at: 1, kind: 'assign', to: 'admin' },
         {
           at: 2,
           kind: 'reply',
@@ -1635,7 +1635,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 8,
       steps: [
-        { at: 0.4, kind: 'assign', to: 'agentA' },
+        { at: 0.4, kind: 'assign', to: 'admin' },
         {
           at: 0.8,
           kind: 'reply',
@@ -1684,7 +1684,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 30,
       steps: [
-        { at: 1, kind: 'assign', to: 'agentA' },
+        { at: 1, kind: 'assign', to: 'admin' },
         {
           at: 2,
           kind: 'reply',
@@ -2110,7 +2110,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 120,
       steps: [
-        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' },
+        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'admin' },
         {
           at: 1,
           kind: 'reply',

@@ -8,6 +8,9 @@ import type { DatabaseConnection } from '@nocobase/db';
 /** The demo accounts' addresses: `<username>@demo.example` for colleagues, `…@<company>.demo.example` for customers. */
 export const DEMO_EMAIL_DOMAIN = 'demo.example';
 
+/** The permission set of a support supervisor. */
+export const SUPERVISOR_ROLE = 'support-supervisor';
+
 export function isDemoEmail(email: string): boolean {
   const domain = email.toLowerCase().split('@')[1] ?? '';
   return (
@@ -22,6 +25,8 @@ export function isDemoEmail(email: string): boolean {
  */
 export const DEMO_COLLECTIONS = [
   'user',
+  // An administrator the import made a supervisor, who stops being one on removal; the account itself stays.
+  'supervisorRole',
   'services',
   'tags',
   'companies',

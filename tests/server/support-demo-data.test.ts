@@ -338,6 +338,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const slaStates = new Set(listed.body.data.map((t: Body) => t.sla.status));
   for (const state of ['none', 'ok', 'warning', 'breached'])
     expect(slaStates).toContain(state);
+  // The installation's administrator is a supervisor now, with tickets of their own, and no demo account's password.
+  const administrator = async () =>
+    (await send(admin, 'GET', '/users?pageSize=100')).body.data.find(
+      (user: Body) => [user.roleScopes.app].flat().includes('root'),
+    );
+  expect((await administrator()).roleScopes.app).toContain(
+    'support-supervisor',
+  );
+  const adminTickets = await send(admin, 'GET', '/tickets?view=mine');
+  expect(adminTickets.body.meta.total).toBeGreaterThan(0);
   // Every way a ticket's service can stand against its term is on some ticket, and none at all.
   const termStates = new Set<unknown>();
   for (const ticket of listed.body.data as Body[]) {
@@ -478,6 +488,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');
   expect(cleared.counts.companies).toBe(0);
+  // What the import gave the administrator goes with it, and only that.
+  const after = (await administrator()).roleScopes.app;
+  expect(after).toContain('root');
+  expect(after).not.toContain('support-supervisor');
   expect(
     await query()
       .selectFrom('supportFiles')

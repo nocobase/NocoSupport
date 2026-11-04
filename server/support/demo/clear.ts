@@ -24,7 +24,7 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
 import { deleteFiles, FILES_COLLECTION } from '../files.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
-import { chunks, isDemoEmail, trackedIds } from './records.js';
+import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 
 type Row = Record<string, unknown>;
 
@@ -348,6 +348,24 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    }
+  }
+  // An administrator the import made a supervisor goes back to what they were; one who already was is not tracked.
+  for (const id of tracked.supervisorRole) {
+    try {
+      const { roleScopes } = await context.users.get(id);
+      await context.users.replaceRoleScope(
+        id,
+        'app',
+        [roleScopes.app ?? []]
+          .flat()
+          .filter((role) => role !== SUPERVISOR_ROLE),
+      );
+    } catch (error) {
+      context.warn('A demo supervisor role could not be taken back.', {
+        userId: id,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   await root.query.deleteFrom('supportDemoRecords').allowAllRows().execute();

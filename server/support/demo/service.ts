@@ -34,7 +34,8 @@ export type DemoState =
   'none' | 'importing' | 'present' | 'removing' | 'failed';
 
 /** What the status counts: the business records still there, and the demo accounts. */
-export type DemoCountKey = Exclude<DemoCollection, 'user'> | 'accounts';
+export type DemoCountKey =
+  Exclude<DemoCollection, 'user' | 'supervisorRole'> | 'accounts';
 
 export interface DemoStatus {
   readonly status: DemoState;
@@ -106,7 +107,10 @@ function parseAccounts(value: unknown): DemoAccount[] {
 const isLanguage = (value: unknown): value is DemoLanguage =>
   (DEMO_LANGUAGES as readonly unknown[]).includes(value);
 
-const TABLES: Record<Exclude<DemoCollection, 'user'>, string> = {
+const TABLES: Record<
+  Exclude<DemoCollection, 'user' | 'supervisorRole'>,
+  string
+> = {
   services: 'services',
   tags: 'tags',
   companies: 'companies',
@@ -168,7 +172,7 @@ export class SupportDemo {
     const tracked = await trackedIds(connection);
     const counts = {} as Record<DemoCountKey, number>;
     for (const collection of DEMO_COLLECTIONS) {
-      if (collection === 'user') continue;
+      if (collection === 'user' || collection === 'supervisorRole') continue;
       let count = 0;
       for (const part of chunks(tracked[collection]))
         count += (

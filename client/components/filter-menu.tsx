@@ -24,6 +24,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import { cn } from 'cn';
 
 /** One thing a list filters by, such as a company's type. */
 export interface FilterDimension {
@@ -87,10 +88,13 @@ export function FilterMenu({
   dimensions,
   keyword,
   onClear,
+  compact = false,
 }: {
   readonly dimensions: readonly FilterDimension[];
   readonly keyword?: FilterKeyword;
   readonly onClear: () => void;
+  /** For a narrow column: the button is an icon with the applied count, and `AppliedFilters` goes where there is room. */
+  readonly compact?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -136,14 +140,35 @@ export function FilterMenu({
           render={
             <Button
               variant='ghost'
+              size={compact ? 'icon-sm' : 'default'}
               // Under the pointer and while open, the light blue-grey of the navigation and table headers.
-              className='hover:bg-tint aria-expanded:bg-tint'
+              className={cn(
+                'hover:bg-tint aria-expanded:bg-tint',
+                compact && 'relative',
+              )}
               aria-label={label}
+              title={compact ? label : undefined}
             />
           }
         >
-          <FunnelIcon data-icon='inline-start' />
-          {t('listToolbar.filters')}
+          {compact ? (
+            <>
+              <FunnelIcon />
+              {count ? (
+                <span
+                  aria-hidden='true'
+                  className='absolute -top-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-[0.625rem] leading-none text-primary-foreground tabular-nums'
+                >
+                  {count}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <FunnelIcon data-icon='inline-start' />
+              {t('listToolbar.filters')}
+            </>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align='start'
@@ -221,6 +246,24 @@ export function FilterMenu({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {compact ? null : (
+        <AppliedFilters dimensions={dimensions} keyword={keyword} />
+      )}
+    </div>
+  );
+}
+
+/** The applied filters as chips, each with a button that removes it. */
+export function AppliedFilters({
+  dimensions,
+  keyword,
+}: {
+  readonly dimensions: readonly FilterDimension[];
+  readonly keyword?: FilterKeyword;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <>
       {keyword?.applied ? (
         <FilterChip
           label={t('listToolbar.keyword')}
@@ -228,20 +271,23 @@ export function FilterMenu({
           onRemove={keyword.onClear}
         />
       ) : null}
-      {applied.map((dimension) => (
-        <FilterChip
-          key={dimension.key}
-          label={dimension.label}
-          value={
-            dimension.options.find((option) => option.value === dimension.value)
-              ?.label ??
-            dimension.valueLabel ??
-            ''
-          }
-          onRemove={() => dimension.onChange(null)}
-        />
-      ))}
-    </div>
+      {dimensions
+        .filter((dimension) => dimension.value)
+        .map((dimension) => (
+          <FilterChip
+            key={dimension.key}
+            label={dimension.label}
+            value={
+              dimension.options.find(
+                (option) => option.value === dimension.value,
+              )?.label ??
+              dimension.valueLabel ??
+              ''
+            }
+            onRemove={() => dimension.onChange(null)}
+          />
+        ))}
+    </>
   );
 }
 

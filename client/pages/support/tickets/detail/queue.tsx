@@ -1,7 +1,7 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useLayoutEffect, useRef, useState } from 'react';
 import { UserRoundIcon } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useOutletContext } from 'react-router';
 
 import {
   Tooltip,
@@ -16,8 +16,9 @@ import { InitialAvatar } from '../../initial-avatar.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
 import { SummarySlaTag } from '../sla-tag.js';
-import type { TicketSummary } from '../types.js';
+import type { TicketsOutletContext, TicketSummary } from '../types.js';
 import { useLiveSummarySla } from './live-sla.js';
+import { QueueBar, QueueFoot } from './queue-bar.js';
 
 /**
  * The tickets of the list the ticket was opened from, beside its page, as Plain and Chatwoot keep the inbox beside a
@@ -34,8 +35,17 @@ export function TicketQueue({
   const { locale } = useLocale();
   const location = useLocation();
   const format = useTicketFormat();
+  const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   return (
     <nav aria-label={t('tickets.title')}>
+      {parent?.queueTools ? (
+        <QueueBar tools={parent.queueTools} currentId={currentId} />
+      ) : null}
+      {tickets.length === 0 ? (
+        <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
+          {t('tickets.queue.empty')}
+        </p>
+      ) : null}
       <ul className='flex flex-col'>
         {tickets.map((ticket) => {
           const current = ticket.id === currentId;
@@ -116,6 +126,7 @@ export function TicketQueue({
           );
         })}
       </ul>
+      {parent?.queueMore ? <QueueFoot more={parent.queueMore} /> : null}
     </nav>
   );
 }

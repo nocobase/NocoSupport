@@ -726,6 +726,7 @@ const zhCN: AppResource = {
       unassigned: '未分配',
       warning: '快超时',
       breached: '已超时',
+      everything: '全部',
     },
     search: { label: '搜索工单', placeholder: '搜索编号或标题…' },
     filters: {
@@ -867,6 +868,19 @@ const zhCN: AppResource = {
     },
     edit: { title: '编辑工单', saved: '已保存工单 {{number}}' },
     cards: { properties: '属性', customer: '客户' },
+    queue: {
+      view: '切换视图',
+      sort: '排序',
+      sorts: {
+        'updatedAt:desc': '最近更新',
+        'createdAt:desc': '最新创建',
+        'priority:desc': '优先级从高到低',
+        'slaDueAt:asc': 'SLA 最先到期',
+      },
+      empty: '这里没有工单',
+      more: '加载更多',
+      moreFailed: '更多工单没有加载出来。',
+    },
     options: {
       failed: '选项加载失败。',
       statusUnavailable: '暂时无法修改状态。',

@@ -897,6 +897,157 @@ describe('ticket page', () => {
     expect(impactRow()).not.toBeInTheDocument();
   });
 
+  describe('the queue beside a ticket', () => {
+    const listCalls = () =>
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'GET' && call.path === 'tickets');
+    const lastQuery = () => listCalls().at(-1)!.query as Record<string, string>;
+    const queueOf = () =>
+      screen.findByRole('navigation', { name: enUS.tickets.title });
+
+    it('changes view and order in place, the ticket staying open', async () => {
+      await render('/tickets/all/t-1');
+      const queue = await queueOf();
+      expect(lastQuery().view).toBe('all');
+
+      await userEvent.click(
+        within(queue).getByRole('button', {
+          name: enUS.tickets.queue.view,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitemradio', {
+          name: enUS.tickets.views.mine,
+        }),
+      );
+      await waitFor(() => expect(lastQuery().view).toBe('mine'));
+      expect(
+        screen.getByRole('heading', { name: summary.title }),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        within(await queueOf()).getByRole('button', {
+          name: enUS.tickets.queue.sort,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitemradio', {
+          name: enUS.tickets.queue.sorts['slaDueAt:asc'],
+        }),
+      );
+      await waitFor(() => expect(lastQuery().sort).toBe('slaDueAt'));
+      expect(lastQuery().order).toBe('asc');
+      expect(
+        screen.getByRole('heading', { name: summary.title }),
+      ).toBeInTheDocument();
+    });
+
+    it('shows an applied filter, which can be removed there', async () => {
+      await render('/tickets/all/t-1?priority=urgent');
+      const queue = await queueOf();
+      const remove = await within(queue).findByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.tickets.fields.priority,
+        ),
+      });
+      await userEvent.click(remove);
+      await waitFor(() => expect(lastQuery().priority).toBeUndefined());
+    });
+
+    it('reads the next tickets on demand, and again after a failure', async () => {
+      const second = { ...summary, id: 't-2', number: 1025, title: 'Second' };
+      let fail = true;
+      listAnswer = (call) => {
+        const asked = Number((call.query as Record<string, string>).page);
+        if (asked === 1) return page([summary], 21);
+        if (fail) return apiError(500);
+        return page([second], 21);
+      };
+      await render('/tickets/all/t-1');
+      const queue = await queueOf();
+      const more = await within(queue).findByRole('button', {
+        name: enUS.tickets.queue.more,
+      });
+
+      await userEvent.click(more);
+      expect(
+        await within(queue).findByText(enUS.tickets.queue.moreFailed),
+      ).toBeVisible();
+
+      fail = false;
+      await userEvent.click(
+        within(queue).getByRole('button', { name: enUS.tickets.queue.more }),
+      );
+      expect(
+        await within(queue).findByRole('link', { name: /Second/u }),
+      ).toBeVisible();
+      expect(
+        within(queue).queryByRole('button', { name: enUS.tickets.queue.more }),
+      ).toBeNull();
+    });
+  });
+
+  it('says how far overdue in minutes within the hour, where a clock would read as the countdown before it', async () => {
+    const overdue = (minutes: number) => () => ({
+      data: {
+        ...detail,
+        sla: {
+          ...detail.sla,
+          status: 'breached',
+          timers: {
+            ...detail.sla.timers,
+            firstResponse: {
+              state: 'breached',
+              target: 60,
+              dueAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+              at: null,
+              remainingMinutes: -minutes,
+            },
+          },
+        },
+      },
+    });
+    detailAnswer = overdue(47);
+    const first = await render('/tickets/all/t-1');
+    expect(
+      await screen.findAllByText(
+        enUS.tickets.sla.overdue.replace('{{duration}}', '47 minutes'),
+      ),
+    ).not.toHaveLength(0);
+    first.unmount();
+
+    detailAnswer = overdue(99);
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findAllByText(
+        enUS.tickets.sla.overdue.replace('{{duration}}', '01:39'),
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it('lists every ticket on All, done ones too, and only what is left on Open', async () => {
+    const lastQuery = () =>
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'GET' && call.path === 'tickets')
+        .at(-1)!.query as Record<string, string>;
+    const open = await render('/tickets/all');
+    await screen.findByRole('link', { name: '#1024' });
+    expect(lastQuery().view).toBe('all');
+    expect(lastQuery().status).toBe('open');
+    open.unmount();
+
+    await render('/tickets/everything');
+    await screen.findByRole('link', { name: '#1024' });
+    expect(lastQuery().view).toBe('all');
+    expect(lastQuery().status).toBeUndefined();
+    expect(
+      screen.getByRole('link', { name: enUS.tickets.views.everything }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it('marks a service only when its term is not in force', async () => {
     const withTerm = (termStatus: string) => () => ({
       data: { ...detail, service: { ...detail.service, termStatus } },

@@ -800,6 +800,7 @@ const enUS = {
       unassigned: 'Unassigned',
       warning: 'At risk',
       breached: 'Breached',
+      everything: 'All',
     },
     search: {
       label: 'Search tickets',
@@ -950,6 +951,19 @@ const enUS = {
     },
     edit: { title: 'Edit ticket', saved: 'Saved ticket {{number}}' },
     cards: { properties: 'Details', customer: 'Customer' },
+    queue: {
+      view: 'Choose a view',
+      sort: 'Sort',
+      sorts: {
+        'updatedAt:desc': 'Recently updated',
+        'createdAt:desc': 'Newest first',
+        'priority:desc': 'Highest priority first',
+        'slaDueAt:asc': 'SLA due soonest',
+      },
+      empty: 'No tickets here',
+      more: 'Load more',
+      moreFailed: 'More tickets could not be loaded.',
+    },
     options: {
       failed: 'Options could not be loaded.',
       statusUnavailable: "The status can't be changed right now.",

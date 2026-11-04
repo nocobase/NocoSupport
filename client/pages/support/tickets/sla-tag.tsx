@@ -18,6 +18,7 @@ import {
 import { useTicketFormat } from './format.js';
 import type { TicketSummary } from './types.js';
 
+const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 1440;
 
 /** One timer in a tag's details: which, and how it stands. */
@@ -77,11 +78,14 @@ export function TicketSlaTag({
     return (
       <StatusBadge tone='danger' size={size} className='tabular-nums'>
         {t('tickets.sla.overdue', {
-          // Past a day the exact time no longer matters: the details on hover have it.
+          // Past a day the exact time no longer matters: the details on hover have it. Within the hour, in words:
+          // `00:47` is 47 seconds on the countdown just before it.
           duration:
             -left >= MINUTES_PER_DAY
               ? dayLabel(Math.floor(-left / MINUTES_PER_DAY))
-              : hoursMinutes(-left, dayLabel),
+              : -left < MINUTES_PER_HOUR
+                ? t('services.duration.minutes', { count: -left })
+                : hoursMinutes(-left, dayLabel),
         })}
       </StatusBadge>
     );
