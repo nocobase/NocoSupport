@@ -161,10 +161,10 @@ describe('service catalog', () => {
     // A target's own warning under it; a target without one shows none.
     expect(
       within(view.getByRole('row', { name: /^Urgent/u })).getByText(
-        /^Warn 15 .+ before$/u,
+        /^At risk with 15 .+ left$/u,
       ),
     ).toBeInTheDocument();
-    expect(view.getAllByText(/^Warn .+ before$/u)).toHaveLength(1);
+    expect(view.getAllByText(/^At risk with .+ left$/u)).toHaveLength(1);
     const normal = view.getByRole('row', {
       name: new RegExp(enUS.services.priority.normal, 'u'),
     });

@@ -630,7 +630,7 @@ const enUS = {
     default: 'Default',
     companies_one: '{{formatted}} company',
     companies_other: '{{formatted}} companies',
-    warnBeforeValue: 'Warn {{duration}} before',
+    warnBeforeValue: 'At risk with {{duration}} left',
     reorder: {
       handle: 'Drag to reorder "{{name}}"',
       moveUp: 'Move up',
@@ -2720,7 +2720,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and services, about 25 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and fourteen customer portal accounts.',
+      'Fifteen customer companies with their contacts and services, about 35 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and fourteen customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:

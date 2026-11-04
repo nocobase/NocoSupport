@@ -567,7 +567,7 @@ const zhCN: AppResource = {
     default: '默认',
     companies_one: '{{formatted}} 家公司',
     companies_other: '{{formatted}} 家公司',
-    warnBeforeValue: '到期前 {{duration}} 提醒',
+    warnBeforeValue: '剩 {{duration}} 时快超时',
     reorder: {
       handle: '拖动以调整“{{name}}”的顺序',
       moveUp: '上移',
@@ -2539,7 +2539,7 @@ const zhCN: AppResource = {
     },
     presentSince: '导入于 {{date}}。',
     contents:
-      '包含十五家客户公司及其联系人和服务，约 25 张覆盖各种状态的工单（含沟通记录和 SLA 计时），以及任务、审批、三个同事账号和十四个客户门户账号。',
+      '包含十五家客户公司及其联系人和服务，约 35 张覆盖各种状态的工单（含沟通记录和 SLA 计时），以及任务、审批、三个同事账号和十四个客户门户账号。',
     importing: '正在导入…',
     removing: '正在清除…',
     failedHint: '请先清除演示数据，清理掉这次留下的内容，再重新导入。',

@@ -293,8 +293,48 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(listed.body.meta.total).toBeGreaterThanOrEqual(zhCN.tickets.length);
   // Dated relative to the import, the SLA timers are alive: some on time, some close, some late.
   const slaStates = new Set(listed.body.data.map((t: Body) => t.sla.status));
-  for (const state of ['ok', 'warning', 'breached'])
+  for (const state of ['none', 'ok', 'warning', 'breached'])
     expect(slaStates).toContain(state);
+  // Its warnings are round numbers, not shares of the time limits.
+  const premium = (await send(demoLead, 'GET', '/services')).body.data.find(
+    (row: Body) =>
+      row.name === zhCN.services.find((one) => one.key === 'premium')!.name,
+  );
+  expect(premium.warnBefore.urgent).toEqual({
+    firstResponse: 10,
+    nextResponse: 15,
+    resolution: 60,
+  });
+  // Each ticket reads as a conversation, not a line or two.
+  for (const ticket of zhCN.tickets) {
+    const written = ticket.steps.filter((step) =>
+      ['customer', 'reply', 'note'].includes(step.kind),
+    );
+    expect([ticket.key, written.length >= 3]).toEqual([ticket.key, true]);
+  }
+  // Every way a timer stands is there to look at, whenever it is imported: these run on the 24×7 service, or none.
+  const timersOf = async (key: string) => {
+    const { title } = zhCN.tickets.find((t) => t.key === key)!;
+    const row = listed.body.data.find((t: Body) => t.title === title);
+    const { sla } = (await send(demoLead, 'GET', `/tickets/${row.id}`)).body
+      .data;
+    return { status: sla.status, ...sla.timers };
+  };
+  for (const [key, status, timer, settled] of [
+    ['billingReconcile', 'warning', 'firstResponse', false],
+    ['siteAttendance', 'warning', 'nextResponse', false],
+    ['dealerPortal', 'warning', 'resolution', false],
+    ['nightChangeFailed', 'breached', 'firstResponse', false],
+    ['drawingUpload', 'breached', 'nextResponse', false],
+    ['orderApiDown', 'breached', 'resolution', false],
+    ['webhookRetry', 'breached', 'firstResponse', true],
+  ] as const) {
+    const timers = await timersOf(key);
+    expect([key, timers.status]).toEqual([key, status]);
+    expect([key, timers[timer].state]).toEqual([key, status]);
+    expect([key, timers[timer].at !== null]).toEqual([key, settled]);
+  }
+  expect((await timersOf('roomSystemQuestion')).status).toBe('none');
 
   // A real ticket now uses a demo tag: the tag stays when the dataset goes.
   const demoTag = await query()

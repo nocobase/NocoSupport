@@ -71,10 +71,12 @@ export function liveSla(sla: Sla, readAt: number, now: number): LiveSla {
   return { ...sla, status, timers };
 }
 
-/** `47:12`, as the time left counts down once a ticket is at risk. */
+/** `47:12`, or `3:47:12` past an hour, as the time left counts down once a ticket is at risk. */
 export function secondsClock(seconds: number): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+  const hours = Math.floor(seconds / 3600);
+  const rest = `${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
 }
 
 // One clock for the whole page: everything showing the SLA changes in the same instant.

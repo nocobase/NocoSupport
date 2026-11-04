@@ -36,6 +36,11 @@ const content: DemoContent = {
       name: '高级支持',
       description: '7×24 小时响应，紧急问题 30 分钟内响应，配专属客服。',
     },
+    {
+      key: 'basic',
+      name: '基础咨询',
+      description: '使用咨询与问题转交，不承诺响应和解决时限。',
+    },
   ],
   tags: [
     {
@@ -823,7 +828,7 @@ const content: DemoContent = {
     { company: 'lvyuan', service: 'premium', startDays: 30, endDays: 395 },
     { company: 'zhongjian', service: 'premium', startDays: -300, endDays: 65 },
     { company: 'renhe', service: 'standard', startDays: -330, endDays: 35 },
-    { company: 'yuelai', service: 'standard', startDays: -180, endDays: 185 },
+    { company: 'yuelai', service: 'basic', startDays: -180, endDays: 185 },
     { company: 'tongda', service: 'premium', startDays: -120, endDays: 245 },
   ],
   tickets: [
@@ -852,15 +857,50 @@ const content: DemoContent = {
           text: '吴老师您好，已收到。我们正在排查同步服务，初步看是 ERP 网关超时，30 分钟内给您进展。',
         },
         {
+          at: 0.6,
+          kind: 'customer',
+          text: '好的，我们先把最紧急的几张工单手工补录到 ERP，等您的进展。',
+        },
+        {
           at: 1,
           kind: 'note',
           text: '网关连接池被打满，重启后恢复了一部分，积压的消息需要重放，已建任务。',
         },
+        {
+          at: 1.1,
+          kind: 'reply',
+          text: '吴老师，网关已恢复，新下达的工单可以正常同步了。之前积压的工单正在重放，大约一小时内完成。',
+        },
         { at: 1.2, kind: 'substatus', substatus: 'inProgress' },
+        {
+          at: 1.6,
+          kind: 'customer',
+          text: '新工单确实过去了，谢谢。积压的那些下午两点交货要用，来得及吗？',
+        },
+        {
+          at: 1.8,
+          kind: 'reply',
+          text: '来得及，重放按下达时间排序，两点前能处理完，有异常我马上告诉您。',
+        },
+        {
+          at: 2.5,
+          kind: 'note',
+          text: '已重放 28 张，剩余 12 张校验失败，正在核对失败原因。',
+        },
         {
           at: 3,
           kind: 'customer',
           text: '还有 12 张工单没过去，下午两点要交货，请再确认一下。',
+        },
+        {
+          at: 3.5,
+          kind: 'note',
+          text: '失败的 12 张物料编码在 ERP 里不存在，需要客户 ERP 管理员确认编码映射。',
+        },
+        {
+          at: 4.2,
+          kind: 'note',
+          text: '已联系客户 ERP 管理员，对方正在核对编码，核对完由我们重放。',
         },
       ],
     },
@@ -877,7 +917,29 @@ const content: DemoContent = {
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 3,
-      steps: [{ at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' }],
+      steps: [
+        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' },
+        {
+          at: 0.8,
+          kind: 'customer',
+          text: '补充一下：这 6 台都是上周新换的终端，旧终端没有这个问题。',
+        },
+        {
+          at: 1.5,
+          kind: 'note',
+          text: '日志里是令牌校验失败，怀疑新终端的系统时间不对，等现场确认。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '中班马上要交接了，工人还是登录不了，有没有临时办法？',
+        },
+        {
+          at: 2.6,
+          kind: 'note',
+          text: '已和研发确认可以放宽时间校验作为临时方案，准备回复客户。',
+        },
+      ],
     },
     {
       key: 'licenseQuota',
@@ -893,11 +955,31 @@ const content: DemoContent = {
       createdHoursAgo: 30,
       steps: [
         {
+          at: 0.8,
+          kind: 'customer',
+          text: '都是新基地的生产账号，大约 20 人，后面可能还会加。',
+        },
+        {
+          at: 1.2,
+          kind: 'reply',
+          text: '明白，账号可以先开 20 个，后续增购按同样的单价走。新基地需要单独的组织架构吗？',
+        },
+        {
+          at: 1.6,
+          kind: 'customer',
+          text: '我们内部还在讨论组织架构，今天下午给您答复。',
+        },
+        {
           at: 2,
           kind: 'reply',
           text: '周经理您好，报价单正在准备，想确认一下：新增的许可是否都用于新基地的生产账号？是否需要单独的组织架构？',
         },
         { at: 2.1, kind: 'pause', substatus: 'waitingCustomer' },
+        {
+          at: 6,
+          kind: 'note',
+          text: '报价单草稿已发给销售复核，等客户确认组织架构后发出。',
+        },
       ],
     },
     {
@@ -919,14 +1001,44 @@ const content: DemoContent = {
           text: '郑工您好，已复现，是导出时的编码设置问题，我们会在下个补丁中修复，临时可以用 CSV 导入 Excel。',
         },
         {
+          at: 5,
+          kind: 'customer',
+          text: 'CSV 可以打开，但字段多的时候列会错位，有没有别的办法？',
+        },
+        {
+          at: 6,
+          kind: 'reply',
+          text: '可以在导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
+        },
+        {
           at: 20,
           kind: 'note',
           text: '补丁已合入，预计周四发布。',
         },
         {
+          at: 25,
+          kind: 'customer',
+          text: '步骤可行，谢谢。补丁大概几点发布？我们周四要交月度报表。',
+        },
+        {
+          at: 26,
+          kind: 'reply',
+          text: '周四上午 10 点前发布，不影响您交报表，发布后我会通知您。',
+        },
+        {
           at: 46,
           kind: 'reply',
           text: '补丁已发布，请刷新页面后再导出一次，如还有问题随时联系。',
+        },
+        {
+          at: 47,
+          kind: 'customer',
+          text: '刚试了一下，中文列名正常了，谢谢。',
+        },
+        {
+          at: 47.5,
+          kind: 'reply',
+          text: '不客气，这张工单我们先完成，再有问题随时联系。',
         },
         { at: 48, kind: 'complete' },
       ],
@@ -950,11 +1062,51 @@ const content: DemoContent = {
           kind: 'reply',
           text: '林主管您好，我们已拿到慢请求的日志，正在和研发一起定位，今天内给您初步结论。',
         },
+        {
+          at: 1.5,
+          kind: 'customer',
+          text: '好的。现在大约有 20 位调度员受影响，早高峰是 7 点到 9 点。',
+        },
+        {
+          at: 1.8,
+          kind: 'reply',
+          text: '收到，我们会重点看这个时间段的数据。',
+        },
         { at: 2, kind: 'substatus', substatus: 'waitingInternal' },
+        {
+          at: 3,
+          kind: 'note',
+          text: '慢查询集中在车辆位置汇总，缺少复合索引。',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '今天下午不慢了，是不是你们调整了什么？',
+        },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '下午调度量小，还没有做调整。优化方案在评审，预计明天早高峰前上线一部分。',
+        },
+        {
+          at: 12,
+          kind: 'note',
+          text: '索引变更需要停写 5 分钟，已排到今晚 11 点的窗口。',
+        },
         {
           at: 20,
           kind: 'customer',
           text: '今天早上比昨天还慢，调度员已经在抱怨了，请问有什么临时办法吗？',
+        },
+        {
+          at: 22,
+          kind: 'note',
+          text: '今晚的索引变更已执行，但车辆位置汇总还是慢，研发继续分析执行计划。',
+        },
+        {
+          at: 24,
+          kind: 'note',
+          text: '临时方案：把看板的自动刷新从 10 秒调到 60 秒，等客户同意后操作。',
         },
       ],
     },
@@ -978,9 +1130,24 @@ const content: DemoContent = {
           text: '陈总您好，能否提供出现问题的机型和系统版本？我们这边先按常见机型测试。',
         },
         {
+          at: 4,
+          kind: 'customer',
+          text: '出问题的司机不少，今天又有 8 个人签到失败，能不能先人工补签？',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '可以，签到失败的名单发给我们，我们当天帮您补签。机型信息也请一并提供。',
+        },
+        {
           at: 24,
           kind: 'customer',
           text: '主要是两款千元机，系统版本都是安卓 12，已发到您邮箱。',
+        },
+        {
+          at: 25,
+          kind: 'note',
+          text: '已在两款机型上复现，地下车库出口首次定位误差最大。',
         },
         {
           at: 26,
@@ -988,6 +1155,11 @@ const content: DemoContent = {
           text: '收到，新版本加入了定位纠偏，下周二发布，发布后我们回访确认效果。',
         },
         { at: 26.1, kind: 'pause', substatus: 'scheduled', untilHours: 20 },
+        {
+          at: 40,
+          kind: 'note',
+          text: '定位纠偏已进入测试，两款机型的误差降到 50 米以内。',
+        },
       ],
     },
     {
@@ -1002,7 +1174,23 @@ const content: DemoContent = {
       owner: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 3.4,
-      steps: [],
+      steps: [
+        {
+          at: 1.5,
+          kind: 'customer',
+          text: '另外想问一下，按年付有没有折扣？我们这周五前要提预算。',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '客户标准支持下月到期，升级可走老客户折扣，已向销售要价格表。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '如果升级的话，服务能不能从现在就开始算？',
+        },
+      ],
     },
     {
       key: 'bulkImport',
@@ -1024,9 +1212,29 @@ const content: DemoContent = {
           text: '林主管您好，第 12 行的手机号带了空格，去掉后再导入即可。',
         },
         {
+          at: 2,
+          kind: 'customer',
+          text: '去掉空格后第 20 行也报错了，也是手机号吗？',
+        },
+        {
+          at: 2.5,
+          kind: 'reply',
+          text: '第 20 行是邮箱域名多了一个点，改掉就可以。也可以先用模板里的校验列检查一遍。',
+        },
+        {
           at: 3,
           kind: 'customer',
           text: '改了以后可以了，但还有几个人收不到初始密码短信。',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '是哪几个号码收不到？我们可以换个号码。',
+        },
+        {
+          at: 4.5,
+          kind: 'reply',
+          text: '正在查短信发送记录，查到后马上告诉您。',
         },
         {
           at: 5,
@@ -1034,6 +1242,11 @@ const content: DemoContent = {
           text: '这几个号码在短信黑名单里，已帮您改为邮件发送，请他们查收邮箱。',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
+        {
+          at: 30,
+          kind: 'note',
+          text: '已发提醒邮件，确认账号是否都登录成功。',
+        },
         {
           at: 100,
           kind: 'note',
@@ -1055,7 +1268,23 @@ const content: DemoContent = {
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 0.42,
-      steps: [],
+      steps: [
+        {
+          at: 0.2,
+          kind: 'customer',
+          text: '补充错误码：SIGN_VERIFY_FAILED。昨天还是好的，今天早上换过一次证书。',
+        },
+        {
+          at: 0.3,
+          kind: 'note',
+          text: '高度怀疑新证书没有同步到上传服务，准备核对证书指纹。',
+        },
+        {
+          at: 0.38,
+          kind: 'customer',
+          text: '监管平台 17 点截止，麻烦优先处理。',
+        },
+      ],
     },
     {
       key: 'auditExport',
@@ -1092,6 +1321,27 @@ const content: DemoContent = {
           text: '好的，导出文件生成后会在这里回复您。',
         },
         { at: 22.1, kind: 'substatus', substatus: 'inProgress' },
+        { at: 23, kind: 'customer', text: '大概多久能导出来？' },
+        {
+          at: 24,
+          kind: 'reply',
+          text: '数据量比较大，预计明天中午前可以给您。',
+        },
+        {
+          at: 40,
+          kind: 'customer',
+          text: '内审下周一开始，文件能不能再带上操作人的部门？',
+        },
+        {
+          at: 41,
+          kind: 'reply',
+          text: '可以加上部门列，已重新生成，稍后把下载链接发给您。',
+        },
+        {
+          at: 45,
+          kind: 'note',
+          text: '导出已完成，文件 86 MB，走安全链接发送。',
+        },
       ],
     },
     {
@@ -1112,10 +1362,27 @@ const content: DemoContent = {
           kind: 'reply',
           text: '赵经理您好，巡检已经安排，预计明天下午出报告。',
         },
+        { at: 3, kind: 'customer', text: '报告需要盖章版，能一起提供吗？' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '可以，电子章版本会和报告一起发送，纸质版另外邮寄。',
+        },
+        { at: 20, kind: 'note', text: '巡检项已全部完成，报告交法务盖章。' },
         {
           at: 30,
           kind: 'reply',
           text: '第三季度巡检报告已发送到您的邮箱，共发现两项低风险建议，均已附处理方案。',
+        },
+        {
+          at: 31,
+          kind: 'customer',
+          text: '收到了。第二项建议里的日志留存周期，改成 180 天够吗？',
+        },
+        {
+          at: 33,
+          kind: 'reply',
+          text: '180 天满足当前要求，建议同时开启归档。需要的话我们可以远程帮您配置。',
         },
         { at: 40, kind: 'customerResolved' },
       ],
@@ -1134,11 +1401,27 @@ const content: DemoContent = {
       createdHoursAgo: 20,
       steps: [
         {
+          at: 0.5,
+          kind: 'customer',
+          text: '周六上午我们停产，窗口最好在 12 点前结束。',
+        },
+        {
           at: 1,
           kind: 'reply',
           text: '孙工您好，已为您预约本周六上午的升级窗口，届时工程师远程操作，预计两小时。',
         },
+        { at: 1.2, kind: 'customer', text: '升级前需要我们做备份吗？' },
+        {
+          at: 1.3,
+          kind: 'reply',
+          text: '不需要，工程师会先做配置备份。请周五下班前确认设备处于待机状态。',
+        },
         { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
+        {
+          at: 6,
+          kind: 'note',
+          text: '已确认升级包和回滚包，周六 8 点开始操作。',
+        },
       ],
     },
     {
@@ -1166,6 +1449,16 @@ const content: DemoContent = {
         },
         { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
+          at: 2,
+          kind: 'customer',
+          text: '大概 120 家门店受影响，今天有顾客投诉多收钱了。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '明白，重推完成前建议门店按小票人工核对。多收的订单我们会导出清单给您。',
+        },
+        {
           at: 6,
           kind: 'customer',
           text: '大部分门店恢复了，还有 5 家不对，名单发您了。',
@@ -1174,6 +1467,17 @@ const content: DemoContent = {
           at: 7,
           kind: 'reply',
           text: '这 5 家门店的收银机版本较旧，已远程升级，请再确认一下。',
+        },
+        {
+          at: 8,
+          kind: 'note',
+          text: '已导出多收订单清单 37 笔，发给客户财务。',
+        },
+        { at: 9, kind: 'customer', text: '这 5 家也恢复了，谢谢。' },
+        {
+          at: 9.5,
+          kind: 'reply',
+          text: '好的，我们观察到今晚，没有问题就先完成这张工单。',
         },
         { at: 10, kind: 'complete' },
         {
@@ -1188,6 +1492,21 @@ const content: DemoContent = {
           text: '抱歉给您带来不便，我们重新开启了这张工单，正在排查这两家门店的同步记录。',
         },
         { at: 31.1, kind: 'substatus', substatus: 'inProgress' },
+        {
+          at: 33,
+          kind: 'customer',
+          text: '这两家是上周新开的门店，会不会和这个有关？',
+        },
+        {
+          at: 34,
+          kind: 'reply',
+          text: '很可能有关，新门店的价格组没有同步，我们正在补齐，下午给您结果。',
+        },
+        {
+          at: 40,
+          kind: 'note',
+          text: '新门店开店流程漏了价格组同步，已提给研发修复。',
+        },
       ],
     },
     {
@@ -1204,11 +1523,18 @@ const content: DemoContent = {
       createdHoursAgo: 240,
       steps: [
         {
+          at: 1,
+          kind: 'customer',
+          text: '修改以后，已经发出去的积分会受影响吗？',
+        },
+        { at: 3, kind: 'customer', text: '还有，到期提醒的短信能不能改文案？' },
+        {
           at: 5,
           kind: 'reply',
           text: '何经理您好，在“会员中心 → 积分规则”里可以修改有效期，修改后只对新产生的积分生效。需要我们远程协助吗？',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
+        { at: 100, kind: 'note', text: '电话回访未接通，已留言。' },
         {
           at: 200,
           kind: 'note',
@@ -1237,11 +1563,36 @@ const content: DemoContent = {
           text: '何经理您好，我们先按单次支持为您处理，同时申请续约期间的支持安排，有结论后第一时间告知。',
         },
         {
+          at: 1.2,
+          kind: 'customer',
+          text: '好的。今天有个报表导不出来，这种情况也能处理吗？',
+        },
+        {
+          at: 1.4,
+          kind: 'reply',
+          text: '可以，这个问题我们先处理。请把报表名称和报错截图发给我们。',
+        },
+        {
           at: 1.5,
           kind: 'note',
           text: '已提交超范围支持审批，等待主管意见。',
         },
         { at: 1.6, kind: 'substatus', substatus: 'inProgress' },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '截图已发。续约合同财务说这周能走完。',
+        },
+        {
+          at: 3.5,
+          kind: 'reply',
+          text: '收到，报表问题已定位，今天内修复。续约完成后支持范围会自动恢复。',
+        },
+        {
+          at: 4.5,
+          kind: 'note',
+          text: '主管同意续约期内按单次支持处理，不另外收费。',
+        },
       ],
     },
     {
@@ -1263,6 +1614,31 @@ const content: DemoContent = {
           text: '刘老师您好，我们已临时调高了服务器配额，同时评估扩容方案，今晚 8 点前给您结论。',
         },
         { at: 1, kind: 'substatus', substatus: 'waitingInternal' },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '调高以后好一些了，但午休时段还是有超时。',
+        },
+        {
+          at: 2.5,
+          kind: 'reply',
+          text: '午休是第二个高峰，我们已把配额再调高一档，请继续观察。',
+        },
+        {
+          at: 4,
+          kind: 'note',
+          text: '数据库连接数接近上限，扩容需要加只读副本。',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '有家长开始投诉了，今晚能给出结论吗？',
+        },
+        {
+          at: 6.5,
+          kind: 'reply',
+          text: '可以，今晚 8 点前给您扩容方案和时间，明早选课前完成。',
+        },
       ],
     },
     {
@@ -1283,6 +1659,17 @@ const content: DemoContent = {
           kind: 'reply',
           text: '黄老师您好，已按名单重置，初始密码已通过短信发送给各位老师，首次登录需修改。',
         },
+        {
+          at: 2.5,
+          kind: 'customer',
+          text: '有 3 位老师说没收到短信，名单发您了。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '这 3 位的手机号有变更，已更新并重新发送，请他们查收。',
+        },
+        { at: 3.5, kind: 'customer', text: '都收到了，谢谢。' },
         { at: 4, kind: 'complete' },
       ],
     },
@@ -1298,7 +1685,23 @@ const content: DemoContent = {
       owner: null,
       createdBy: 'supervisor',
       createdHoursAgo: 2,
-      steps: [],
+      steps: [
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '昨晚 9 点发的通知，有的家长今早 8 点才收到，家委会在问原因。',
+        },
+        {
+          at: 0.8,
+          kind: 'note',
+          text: '初步看是推送渠道昨晚有限流，正在查具体时段。',
+        },
+        {
+          at: 1.5,
+          kind: 'customer',
+          text: '今晚还要发一次通知，会不会再延迟？',
+        },
+      ],
     },
     {
       key: 'apiQuota',
@@ -1335,6 +1738,23 @@ const content: DemoContent = {
           text: '合作伙伴折扣需主管审批，已提交。',
         },
         { at: 6.1, kind: 'substatus', substatus: 'inProgress' },
+        {
+          at: 7,
+          kind: 'customer',
+          text: '1200 次够这次压测了，谢谢。正式方案大概什么时候有？',
+        },
+        { at: 8, kind: 'reply', text: '主管审批后就能给您，预计两个工作日。' },
+        {
+          at: 30,
+          kind: 'customer',
+          text: '压测通过了，峰值到了 1100 次。正式上线后估计要 1800 次。',
+        },
+        {
+          at: 31,
+          kind: 'reply',
+          text: '好的，方案按 2000 次来做，留一些余量。',
+        },
+        { at: 32, kind: 'note', text: '审批还在主管处，已提醒。' },
       ],
     },
     {
@@ -1355,10 +1775,22 @@ const content: DemoContent = {
           kind: 'reply',
           text: '徐工您好，证书已在更新，预计 20 分钟内恢复。',
         },
+        { at: 0.5, kind: 'customer', text: '客户在现场等着联调，还需要多久？' },
+        {
+          at: 0.7,
+          kind: 'reply',
+          text: '新证书已签发，正在部署，大约还要 10 分钟。',
+        },
         {
           at: 1,
           kind: 'reply',
           text: '证书已更新，联调已恢复。我们会配置自动续期，避免再次发生。',
+        },
+        { at: 1.2, kind: 'customer', text: '确认联调恢复了，谢谢。' },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '不客气，自动续期配置好之后我们会再告知您。',
         },
         { at: 2, kind: 'complete' },
       ],
@@ -1377,10 +1809,21 @@ const content: DemoContent = {
       createdBy: 'agentB',
       createdHoursAgo: 100,
       steps: [
+        { at: 2, kind: 'customer', text: '这个需求有排期吗？客户那边在等。' },
         {
           at: 6,
           kind: 'reply',
           text: '高总您好，这两个字段已排入下个版本，预计三天后发布，发布后我们通知您。',
+        },
+        {
+          at: 6.4,
+          kind: 'customer',
+          text: '实施阶段的选项能不能自定义？每个客户不太一样。',
+        },
+        {
+          at: 6.6,
+          kind: 'reply',
+          text: '可以自定义，发布后在“字段设置”里维护选项。',
         },
         {
           at: 7,
@@ -1388,6 +1831,11 @@ const content: DemoContent = {
           text: '研发确认在 4.8 版本中提供。',
         },
         { at: 7.1, kind: 'pause', substatus: 'scheduled', untilHours: 72 },
+        {
+          at: 30,
+          kind: 'note',
+          text: '4.8 版本提测通过，字段和选项配置都正常。',
+        },
       ],
     },
     {
@@ -1410,6 +1858,16 @@ const content: DemoContent = {
         },
         { at: 0.3, kind: 'substatus', substatus: 'inProgress' },
         {
+          at: 1,
+          kind: 'customer',
+          text: '目前超卖了 300 多单，客服已经顶不住了。',
+        },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '明白，我们正在扩容。同步恢复前建议暂时调低热门商品的可售库存。',
+        },
+        {
           at: 2,
           kind: 'note',
           text: '同步队列消费者数量不足，已扩容到 8 个。',
@@ -1418,6 +1876,16 @@ const content: DemoContent = {
           at: 4,
           kind: 'reply',
           text: '已扩容同步服务，目前延迟降到 30 秒以内，我们会持续监控到大促结束。',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '延迟确实降下来了，热门商品库存恢复了。',
+        },
+        {
+          at: 5.5,
+          kind: 'reply',
+          text: '好的，我们继续盯着，有波动会第一时间通知您。',
         },
         {
           at: 10,
@@ -1429,6 +1897,9 @@ const content: DemoContent = {
           kind: 'reply',
           text: '理解，我们已提交补偿申请，审批后会通知您具体金额。',
         },
+        { at: 12, kind: 'note', text: '大促峰值已过，消费者保持 8 个到明早。' },
+        { at: 15, kind: 'customer', text: '补偿申请大概什么时候有结果？' },
+        { at: 16, kind: 'reply', text: '主管正在审批，预计明天给您答复。' },
         { at: 20, kind: 'complete' },
       ],
     },
@@ -1445,16 +1916,33 @@ const content: DemoContent = {
       createdBy: 'agentB',
       createdHoursAgo: 4.4,
       steps: [
+        { at: 0.2, kind: 'customer', text: '今天下午咨询量大的时候特别明显。' },
         {
           at: 0.5,
           kind: 'reply',
           text: '谢主管您好，请问是所有客服都有这个情况，还是个别人？方便的话提供一下浏览器版本。',
         },
         {
+          at: 0.7,
+          kind: 'customer',
+          text: '补充一下，刷新之后消息是全的，只是不会自动弹出来。',
+        },
+        {
+          at: 0.8,
+          kind: 'reply',
+          text: '这个信息很有帮助，说明消息没丢，是实时推送的问题。',
+        },
+        {
           at: 1,
           kind: 'customer',
           text: '大概有三分之一的人遇到，都是用 Chrome，版本不一样。',
         },
+        {
+          at: 2,
+          kind: 'note',
+          text: '实时连接在高峰时有断开，正在看网关日志。',
+        },
+        { at: 3.2, kind: 'note', text: '疑似网关连接数限制，已请运维一起看。' },
       ],
     },
     {
@@ -1471,11 +1959,22 @@ const content: DemoContent = {
       createdHoursAgo: 26,
       steps: [
         {
+          at: 1,
+          kind: 'customer',
+          text: '变更后的新名称已经生效了，上个月的发票能直接改吗？',
+        },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '已开出的发票需要红冲后重开，流程我们来走。',
+        },
+        {
           at: 3,
           kind: 'reply',
           text: '韩经理您好，请提供工商变更通知书的扫描件，我们收到后三个工作日内重开发票。',
         },
         { at: 3.1, kind: 'pause', substatus: 'waitingCustomer' },
+        { at: 10, kind: 'note', text: '财务确认收到扫描件后可以当天红冲。' },
       ],
     },
     {
@@ -1496,10 +1995,22 @@ const content: DemoContent = {
           kind: 'reply',
           text: '韩经理您好，增值模块可以按剩余月份退款，我们先为您提交申请。',
         },
+        { at: 2.5, kind: 'customer', text: '退款大概多久到账？' },
+        { at: 2.8, kind: 'reply', text: '审批通过后 5 个工作日内原路退回。' },
         {
           at: 3,
           kind: 'note',
           text: '客户随后来电表示继续使用，撤回退款申请。',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '就按刚才电话里说的，继续使用，退款先不办了。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '好的，退款申请已撤回，模块继续正常使用。',
         },
         { at: 6, kind: 'complete' },
       ],
@@ -1522,6 +2033,335 @@ const content: DemoContent = {
           kind: 'reply',
           text: '吴老师您好，这个字段可以通过自定义字段配置实现，我们明天远程帮您配置。',
         },
+        { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
+        { at: 5.5, kind: 'reply', text: '可以设为必填，历史记录不受影响。' },
+        { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
+        { at: 9, kind: 'reply', text: '可以，配置时加上 6 位数字的校验规则。' },
+      ],
+    },
+    // One for each way an SLA stands that the others leave to chance. On the 24×7 service (or none), so they read the same
+    // whenever the dataset is imported.
+    {
+      key: 'billingReconcile',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title: '计费账单对账差异核对',
+      description:
+        '本月账单和我们自己的对账结果差了 3 笔，麻烦帮忙核对差异原因。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['billing'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 1.75,
+      steps: [
+        { at: 0.5, kind: 'customer', text: '差异的 3 笔单号已发到您的邮箱。' },
+        {
+          at: 0.8,
+          kind: 'note',
+          text: '3 笔都是月底跨月的调整单，等财务确认归属月份。',
+        },
+        { at: 1.4, kind: 'customer', text: '我们月底要结账，今天能有结果吗？' },
+      ],
+    },
+    {
+      key: 'nightChangeFailed',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title: '夜间变更后工单接口报错',
+      description:
+        '昨晚变更窗口之后，工单同步接口一直返回 502，运维值班在等回复。',
+      priority: 'high',
+      source: 'manual',
+      tags: ['sync', 'outage'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 3,
+      steps: [
+        {
+          at: 1,
+          kind: 'customer',
+          text: '运维值班问有没有人在看？现在工单都同步不过去。',
+        },
+        {
+          at: 1.5,
+          kind: 'note',
+          text: '暂时还没有分配负责人，已在群里找昨晚的变更负责人。',
+        },
+        { at: 2.2, kind: 'customer', text: '已经影响到早班了，请尽快回复。' },
+        {
+          at: 2.6,
+          kind: 'note',
+          text: '变更负责人还在路上，初步怀疑网关配置没有一起发布。',
+        },
+      ],
+    },
+    {
+      key: 'siteAttendance',
+      company: 'zhongjian',
+      contact: 'songjianhua',
+      title: '项目部考勤数据缺失',
+      description: '长沙二号项目部昨天的考勤记录没有同步到项目协同模块。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['sync'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 8,
+      steps: [
+        { at: 0.5, kind: 'customer', text: '今天要核算工时，麻烦尽快。' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '宋经理您好，我们在排查考勤同步任务，麻烦提供一下缺失的人员名单。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '是只有二号项目部缺，其他项目部没问题。',
+        },
+        {
+          at: 2.5,
+          kind: 'reply',
+          text: '明白，二号项目部昨天换过考勤机，我们重点查这块。',
+        },
+        {
+          at: 4.5,
+          kind: 'customer',
+          text: '名单发您邮箱了，一共 12 个人，今天发工资前要补齐。',
+        },
+        {
+          at: 6,
+          kind: 'note',
+          text: '新考勤机的设备编号没有登记，导致数据被过滤。',
+        },
+        {
+          at: 7,
+          kind: 'note',
+          text: '已补登设备编号，准备重新拉取昨天的记录。',
+        },
+      ],
+    },
+    {
+      key: 'drawingUpload',
+      company: 'zhongjian',
+      contact: 'songjianhua',
+      title: '施工图纸上传一直失败',
+      description: '超过 200 MB 的图纸上传到 90% 就报错，换网络也一样。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['performance'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 7,
+      steps: [
+        {
+          at: 0.2,
+          kind: 'customer',
+          text: '文件都是 CAD 导出的 PDF，小于 200 MB 的没有问题。',
+        },
+        {
+          at: 0.5,
+          kind: 'reply',
+          text: '您好，已收到，请问是所有项目都这样，还是只有某一个项目？',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '所有项目都一样，今天必须把图纸发给监理，能不能尽快看一下？',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '分片上传在最后合并时超时，正在和研发确认合并的时限。',
+        },
+        {
+          at: 3.5,
+          kind: 'customer',
+          text: '监理下午四点要图纸，有没有别的办法先传上去？',
+        },
+        {
+          at: 4.5,
+          kind: 'note',
+          text: '可以先调大合并超时作为临时方案，需要运维今晚操作。',
+        },
+      ],
+    },
+    {
+      key: 'dealerPortal',
+      company: 'tongda',
+      contact: 'zhangweidong',
+      title: '下游经销商无法查看授权',
+      description: '厦门两家经销商登录后看不到授权列表，影响今天的报价。',
+      priority: 'high',
+      source: 'manual',
+      tags: ['login'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 20.5,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'reply',
+          text: '张总您好，我们已定位到是授权范围的配置问题，正在修复。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '大概什么时候能修好？两家经销商都在催。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '预计明天上午修复。今天需要报价的话，我们可以先把授权清单导出发给您。',
+        },
+        { at: 4, kind: 'customer', text: '好的，先发清单吧，谢谢。' },
+        { at: 4.5, kind: 'reply', text: '清单已发到您的邮箱。' },
+        { at: 10, kind: 'note', text: '授权范围的配置已修复，等灰度验证。' },
+        {
+          at: 15,
+          kind: 'customer',
+          text: '今天早上还是看不到，修复上线了吗？',
+        },
+        {
+          at: 15.5,
+          kind: 'reply',
+          text: '还在灰度，今天中午前全量，上线后马上通知您。',
+        },
+      ],
+    },
+    {
+      key: 'orderApiDown',
+      company: 'tongda',
+      contact: 'zhangweidong',
+      title: '分销订单接口不可用',
+      description: '订单下发接口从今早开始全部超时，所有下游客户都下不了单。',
+      priority: 'urgent',
+      source: 'manual',
+      tags: ['outage'],
+      owner: 'supervisor',
+      createdBy: 'supervisor',
+      createdHoursAgo: 7,
+      steps: [
+        {
+          at: 0.2,
+          kind: 'reply',
+          text: '张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '有初步原因了吗？下游已经开始打电话了。',
+        },
+        {
+          at: 1.2,
+          kind: 'reply',
+          text: '初步看是数据库连接耗尽，正在扩容和限流。一小时内给您下一步进展。',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '连接耗尽由一个慢查询引发，已杀掉并加索引。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '现在偶尔能下单了，但还是有一半超时。',
+        },
+        {
+          at: 3.5,
+          kind: 'reply',
+          text: '慢查询已处理，连接数在回落。请再观察半小时。',
+        },
+        { at: 6, kind: 'note', text: '超时率还有 15%，继续排查缓存命中率。' },
+      ],
+    },
+    {
+      key: 'webhookRetry',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: 'Webhook 回调失败后没有重试',
+      description: '回调失败之后没有按文档说的重试，我们漏了几笔数据。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['sync'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 30,
+      steps: [
+        { at: 1, kind: 'customer', text: '有人在看吗？这个问题影响我们对账。' },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '今天下午要出对账结果，麻烦尽快回复。',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '高总您好，抱歉回复晚了。我们确认是重试队列的配置问题，正在修复，漏掉的数据稍后帮您补发。',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '漏掉的数据大概有多少？我们要评估影响。',
+        },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '初步统计 46 笔，明细今晚发给您，修复后统一补发。',
+        },
+        {
+          at: 10,
+          kind: 'note',
+          text: '重试队列的消费者配置被上次发布覆盖了，已恢复。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '明细收到了，和我们这边对得上，什么时候补发？',
+        },
+        {
+          at: 21,
+          kind: 'reply',
+          text: '今晚 10 点补发，完成后我们再核对一次。',
+        },
+      ],
+    },
+    {
+      key: 'roomSystemQuestion',
+      company: 'yuelai',
+      contact: 'weiqiming',
+      title: '客房系统能否对接我们的会员卡',
+      description:
+        '想了解一下客房系统能不能对接集团现有的会员卡，没有时间要求。',
+      priority: 'low',
+      source: 'manual',
+      tags: ['feature'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 6,
+      steps: [
+        {
+          at: 1,
+          kind: 'reply',
+          text: '魏总您好，可以对接。想确认一下，会员卡系统是集团自建的，还是第三方的？',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '是第三方的，对方有接口文档，我发给您。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '收到，我们看过文档后给您一个对接方案和大致工期。',
+        },
+        {
+          at: 4.5,
+          kind: 'customer',
+          text: '不着急，下季度做预算前有方案就可以。',
+        },
+        { at: 5, kind: 'reply', text: '好的，下周给您方案。' },
       ],
     },
   ],

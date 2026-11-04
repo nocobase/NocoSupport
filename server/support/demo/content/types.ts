@@ -18,7 +18,7 @@ export interface DemoStaff {
   readonly permissionSet: 'support-supervisor' | 'support-agent';
 }
 
-export type ServiceKey = 'standard' | 'premium';
+export type ServiceKey = 'standard' | 'premium' | 'basic';
 
 export interface DemoService {
   readonly key: ServiceKey;

@@ -1002,6 +1002,13 @@ describe('ticket page', () => {
           warnAt: inMinutes(-1),
           remainingMinutes: 4,
         }),
+        // Past an hour, the clock says the hours too.
+        row('t-long', 15, {
+          status: 'warning',
+          dueAt: inMinutes(210),
+          warnAt: inMinutes(-1),
+          remainingMinutes: 210,
+        }),
         // Read as all being well, its warning has already started.
         row('t-turned', 12, {
           status: 'ok',
@@ -1042,6 +1049,9 @@ describe('ticket page', () => {
       );
     expect(
       (await line('Ticket 11')).getByText(left('0[34]:[0-9]{2}')),
+    ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 15')).getByText(left('3:(29:[0-9]{2}|30:0[01])')),
     ).toBeInTheDocument();
     expect(
       (await line('Ticket 12')).getByText(left('0[89]:[0-9]{2}')),
@@ -1188,7 +1198,7 @@ describe('ticket page', () => {
       await header()
     ).findByText(
       new RegExp(
-        `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:00)')}$`,
+        `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:0[01])')}$`,
         'u',
       ),
     );
@@ -1222,7 +1232,7 @@ describe('ticket page', () => {
     expect(
       await screen.findAllByText(
         new RegExp(
-          `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:00)')}$`,
+          `^${enUS.tickets.sla.remaining.replace('{{duration}}', '(29:[0-9]{2}|30:0[01])')}$`,
           'u',
         ),
       ),

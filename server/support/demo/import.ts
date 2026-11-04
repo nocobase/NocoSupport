@@ -48,9 +48,31 @@ const MINUTES_WORKDAY = 9 * MINUTES_HOUR;
 
 /**
  * The service hours and SLA targets (in minutes) a service the dataset creates gets: those of the example catalog
- * (`database/main/seeds/202610290002_support_services.ts`), so either source gives the same services.
+ * (`database/main/seeds/202610290002_support_services.ts`), so either source gives the same hours and targets. Its
+ * warnings are round numbers of its own, easier to read in a demonstration than the seed's share of each target.
  */
 const SERVICE_SETTINGS: Record<ServiceKey, Record<string, unknown>> = {
+  // Only in the dataset: consultation with no targets, so its tickets show what an untracked SLA looks like.
+  basic: {
+    hoursMode: 'always',
+    workDays: null,
+    dayStart: null,
+    dayEnd: null,
+    timezone: null,
+    warnPercent: 20,
+    warnBefore: {
+      urgent: { firstResponse: null, nextResponse: null, resolution: null },
+      high: { firstResponse: null, nextResponse: null, resolution: null },
+      normal: { firstResponse: null, nextResponse: null, resolution: null },
+      low: { firstResponse: null, nextResponse: null, resolution: null },
+    },
+    targets: {
+      urgent: { firstResponse: null, nextResponse: null, resolution: null },
+      high: { firstResponse: null, nextResponse: null, resolution: null },
+      normal: { firstResponse: null, nextResponse: null, resolution: null },
+      low: { firstResponse: null, nextResponse: null, resolution: null },
+    },
+  },
   standard: {
     hoursMode: 'custom',
     workDays: [1, 2, 3, 4, 5],
@@ -58,6 +80,28 @@ const SERVICE_SETTINGS: Record<ServiceKey, Record<string, unknown>> = {
     dayEnd: '18:00',
     timezone: 'Asia/Shanghai',
     warnPercent: 20,
+    warnBefore: {
+      urgent: {
+        firstResponse: 15,
+        nextResponse: 30,
+        resolution: 2 * MINUTES_HOUR,
+      },
+      high: {
+        firstResponse: 30,
+        nextResponse: MINUTES_HOUR,
+        resolution: 4 * MINUTES_HOUR,
+      },
+      normal: {
+        firstResponse: MINUTES_HOUR,
+        nextResponse: 2 * MINUTES_HOUR,
+        resolution: 6 * MINUTES_HOUR,
+      },
+      low: {
+        firstResponse: 2 * MINUTES_HOUR,
+        nextResponse: 4 * MINUTES_HOUR,
+        resolution: 8 * MINUTES_HOUR,
+      },
+    },
     targets: {
       urgent: {
         firstResponse: MINUTES_HOUR,
@@ -88,6 +132,24 @@ const SERVICE_SETTINGS: Record<ServiceKey, Record<string, unknown>> = {
     dayEnd: null,
     timezone: null,
     warnPercent: 20,
+    warnBefore: {
+      urgent: { firstResponse: 10, nextResponse: 15, resolution: MINUTES_HOUR },
+      high: {
+        firstResponse: 15,
+        nextResponse: 30,
+        resolution: 4 * MINUTES_HOUR,
+      },
+      normal: {
+        firstResponse: 30,
+        nextResponse: MINUTES_HOUR,
+        resolution: 8 * MINUTES_HOUR,
+      },
+      low: {
+        firstResponse: MINUTES_HOUR,
+        nextResponse: 2 * MINUTES_HOUR,
+        resolution: 12 * MINUTES_HOUR,
+      },
+    },
     targets: {
       urgent: {
         firstResponse: 30,
