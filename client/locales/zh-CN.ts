@@ -779,6 +779,7 @@ const zhCN: AppResource = {
     unassigned: '未分配',
     sla: {
       badge: 'SLA {{status}}',
+      headerPaused: 'SLA 已暂停',
       title: 'SLA',
       status: {
         ok: '正常',
