@@ -12,6 +12,7 @@ import {
   TICKET_SOURCES,
   TICKET_STATES,
 } from '../../support/values.js';
+import { CompanyLogo } from './schemas.js';
 import { NameWithin, Page, PageSize, Search, Version } from './shared.js';
 
 // Request and response schemas of the tickets feature's endpoints.
@@ -23,6 +24,9 @@ const Named = z.object({ id: z.string(), name: z.string() });
 const CompanyRef = Named.extend({
   shortName: z.string().nullable().meta({
     description: 'What the team calls the company; null shows the name.',
+  }),
+  logo: CompanyLogo.nullable().meta({
+    description: 'The company logo, or null when it has none.',
   }),
 });
 const Instant = z.iso.datetime();
@@ -372,6 +376,7 @@ export const TicketDetail = TicketSummary.extend({
   }).nullable(),
   company: Named.extend({
     shortName: z.string().nullable(),
+    logo: CompanyLogo.nullable(),
     status: z.enum(['active', 'inactive']),
   }).nullable(),
   service: z
@@ -504,9 +509,13 @@ export const Entry = z
       )
       .nullable(),
     customerVisible: z.boolean(),
+    editedAt: Instant.nullable().meta({
+      description:
+        'When its author last corrected it; only an internal note can change.',
+    }),
     files: SupportFile.array().meta({
       description:
-        'Sent with the entry; entries are append-only, so are their files.',
+        'Sent with the entry. Editing a note changes its text, never its files.',
     }),
   })
   .meta({ ref: 'SupportTicketEntry' });
@@ -567,6 +576,14 @@ export const CreateEntryInput = z
     message: 'Write something or attach a file.',
     path: ['content'],
   });
+
+export const EntryParams = z.object({ ticketId: Id, entryId: Id });
+
+export const UpdateNoteInput = z.strictObject({
+  content: z.string().trim().max(30000).meta({
+    description: 'May be empty only when the note has files.',
+  }),
+});
 
 export const CreatedEntries = z.object({
   entries: Entry.array(),

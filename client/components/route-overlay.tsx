@@ -26,6 +26,8 @@ import {
   DialogPortal,
   DialogTitle,
 } from '#components/ui/dialog';
+import { markOverlayPath } from '../routing/history-trail.js';
+
 import { cn } from 'cn';
 
 import { RouteOverlayContext } from './use-route-overlay.js';
@@ -85,6 +87,10 @@ export function RouteOverlay({
     typeof location | null
   >(null);
   const isClosing = closingLocation === location;
+  // Application change (`.agents/rules/shell.md`, "Back button"): a page opened from here returns past this overlay.
+  useLayoutEffect(() => {
+    markOverlayPath(location.pathname);
+  }, [location.pathname]);
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
 

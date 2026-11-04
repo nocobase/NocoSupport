@@ -11,6 +11,8 @@ import {
 } from '#components/ui/popover';
 import { Textarea } from '#components/ui/textarea';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { RowError } from '../../inline-fields.js';
 import type { Company } from '../../types.js';
 import { RegionPicker } from '../../region-picker.js';
@@ -72,9 +74,7 @@ export function LocationField({
   const region = (zh ? [...parts].reverse() : parts).join(zh ? ' ' : ', ');
   const blank = !region && !company.address;
   const shown = blank ? (
-    <span data-placeholder='' className='text-muted-foreground'>
-      —
-    </span>
+    <EmptyValue />
   ) : (
     <>
       {region ? <span className='block'>{region}</span> : null}

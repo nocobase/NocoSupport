@@ -292,11 +292,15 @@ function TicketPageContent({
         </span>
       }
       compact
-      // The ticket's number before its title, outside the heading so that reads as the title alone.
-      media={
+      // Under the title, which so has the column's width: the ticket's number, and the SLA alone beside it, as the
+      // ticket's status and priority are at the top of its side column.
+      description={
         ticket ? (
-          <span className='block py-1 font-heading text-xl leading-8 font-normal tracking-[-0.035em] whitespace-nowrap text-muted-foreground tabular-nums'>
-            {format.number(ticket.number)}
+          <span className='flex flex-wrap items-center gap-2'>
+            <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            {ticket.sla.status !== 'none' ? (
+              <TicketSlaBadge sla={ticket.sla} />
+            ) : null}
           </span>
         ) : undefined
       }
@@ -315,15 +319,6 @@ function TicketPageContent({
             <Skeleton className='inline-block h-8 w-64 align-middle' />
           )}
         </span>
-      }
-      // Only the SLA by the title: the ticket's status and priority are at the top of its side column.
-      titleBadge={
-        ticket && ticket.sla.status !== 'none' ? (
-          // 1px down: centred boxes read high, as Chinese glyphs sit low in the title's line.
-          <span className='inline-flex translate-y-px'>
-            <TicketSlaBadge sla={ticket.sla} />
-          </span>
-        ) : undefined
       }
       // Beside the title, as on a company's page: refreshing the ticket, and its own menu.
       titleActions={
@@ -393,7 +388,7 @@ function TicketPageContent({
   const edges = queue ? MIDDLE_EDGES_BESIDE_QUEUE : MIDDLE_EDGES;
   let body: ReactElement;
   if (notFound || (request.error && !ticket)) {
-    body = (
+    const failure = (
       <LoadError
         ref={notFoundRef}
         error={notFound ? undefined : request.error}
@@ -418,6 +413,20 @@ function TicketPageContent({
         }
       />
     );
+    // A ticket that is gone leaves the list beside it: another of its tickets is one click away.
+    body =
+      notFound && queue ? (
+        <div className={QUEUE_COLUMNS}>
+          <div className={QUEUE}>
+            <TicketQueue tickets={queue} currentId={ticketId} />
+          </div>
+          <div className='flex min-w-0 flex-col lg:col-span-2 lg:min-h-0'>
+            {failure}
+          </div>
+        </div>
+      ) : (
+        failure
+      );
   } else if (!ticket) {
     body = (
       // The list stays beside it while another of its tickets loads.
@@ -538,8 +547,9 @@ function TicketPageContent({
     <>
       <RouteChildPage>
         <PageContainer>
-          {/* When the ticket fails, the header stands alone above the error; loading, it heads the middle column. */}
-          {ticket || !(notFound || request.error) ? null : header}
+          {/* A failed read has the header alone above the error; loading, it heads the middle column. A ticket that is
+              gone has nothing to head. */}
+          {ticket || notFound || !request.error ? null : header}
           {body}
         </PageContainer>
       </RouteChildPage>

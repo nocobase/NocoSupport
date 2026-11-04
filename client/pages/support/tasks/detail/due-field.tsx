@@ -14,6 +14,8 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { OverdueBadge } from '../../badges.js';
 import { changedRecord, statusOf, violatedFields } from '../../errors.js';
 import { useNow } from '../../tickets/columns.js';
@@ -147,7 +149,7 @@ export function TaskDueField({
       {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
     </span>
   ) : (
-    <span className='text-muted-foreground'>—</span>
+    <EmptyValue />
   );
 
   return (

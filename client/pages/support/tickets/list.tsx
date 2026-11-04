@@ -127,6 +127,7 @@ const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
 /** The views of work still to be done, on the server too, where every status would mean nothing. */
 const OPEN_ONLY_VIEWS: readonly TicketView[] = ['warning', 'breached'];
 const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const LIST_REFRESH_MS = 60_000;
 // Module constants, so the columns stay memoized and a re-render of the list does not remount its cells.
 const COLUMNS: readonly TicketColumn[] = [
   'number',
@@ -294,9 +295,23 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     rowCount:
       !request.loading && !request.error ? request.data?.meta.total : undefined,
   });
-  const { reload } = request;
+  const { reload, revision } = request;
   const loading = request.loading && active;
-  const error = tableState.error ?? request.error;
+  // Reads again a minute after the last read, so others' tickets show up unasked; not while nobody is looking. A read of
+  // its own that fails leaves the rows it had rather than an error nobody asked for, and the next one tries again.
+  const [polledRevision, setPolledRevision] = useState<number>();
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setPolledRevision(revision + 1);
+      reload();
+    }, LIST_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reload, revision]);
+  const backgroundFailure =
+    polledRevision === revision && request.data !== undefined;
+  const error =
+    tableState.error ?? (backgroundFailure ? undefined : request.error);
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);

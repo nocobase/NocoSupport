@@ -10,6 +10,8 @@ import {
   PropertyText,
 } from '#components/property-fields';
 
+import { EmptyValue } from '../empty-value.js';
+
 import { PersonName } from '../initial-avatar.js';
 import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
@@ -163,7 +165,7 @@ export function ContactCard({
                 {contact.company.name}
               </Link>
             ) : (
-              (contact.company?.name ?? '—')
+              (contact.company?.name ?? <EmptyValue />)
             )}
           </span>
         </PropertyRow>

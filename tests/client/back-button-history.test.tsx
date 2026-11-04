@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { BackButton } from '#components/back-button';
 import { PageHeader } from '#components/page-header';
+import { RouteDrawer } from '#components/route-drawer';
 
 import enUS from '../../client/locales/en-US.js';
 import { HistoryTrail } from '../../client/routing/history-trail-tracker.js';
@@ -57,8 +58,20 @@ function renderApp(): ReturnType<typeof createBrowserRouter> {
             <>
               <h1>Inbox</h1>
               <Link to='/tickets/7'>Open record</Link>
+              <Link to='/inbox/company'>Open drawer</Link>
+              <Outlet />
             </>
           ),
+          children: [
+            {
+              path: 'company',
+              element: (
+                <RouteDrawer title='Company' pageTo='/tickets/7'>
+                  <p>In the drawer</p>
+                </RouteDrawer>
+              ),
+            },
+          ],
         },
         {
           path: '/tickets',
@@ -120,6 +133,24 @@ describe('BackButton beside the title', () => {
     // Back to the inbox it was opened from, not the tickets list and not the previous tab.
     expect(router.state.location.pathname).toBe('/inbox');
     expect(router.state.historyAction).toBe('POP');
+  });
+
+  it('returns past a drawer to the page that opened it', async () => {
+    window.history.replaceState(null, '', '/inbox');
+    const router = renderApp();
+    await userEvent.click(screen.getByRole('link', { name: 'Open drawer' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /full page/iu }),
+    );
+    expect(router.state.location.pathname).toBe('/tickets/7');
+
+    await userEvent.click(
+      screen.getByRole('link', { name: enUS.navigation.back }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(router.state.location.pathname).toBe('/inbox');
   });
 
   it('falls back to the parent list when the page was opened directly', async () => {

@@ -48,6 +48,8 @@ export interface TimelineState<E extends TimelineEntry = Entry, R = EntryRefs> {
   readonly reloadNewest: () => void;
   /** Adds entries a write answered, before the next read. */
   readonly append: (entries: readonly E[]) => void;
+  /** Puts an edited entry a write answered in place of the one shown. */
+  readonly replaceEntry: (entry: E) => void;
   readonly retry: () => void;
 }
 
@@ -168,6 +170,14 @@ export function useEntryTimeline<E extends TimelineEntry, R>(
       entries: ordered([...(current.entries ?? []), ...entries]),
     }));
   }, []);
+  const replaceEntry = useCallback((entry: E) => {
+    setState((current) => ({
+      ...current,
+      entries: current.entries?.map((item) =>
+        item.id === entry.id ? entry : item,
+      ),
+    }));
+  }, []);
   const retry = useCallback(() => {
     setState((current) => ({ ...current, error: undefined }));
     setNewestCount((n) => n + 1);
@@ -183,6 +193,7 @@ export function useEntryTimeline<E extends TimelineEntry, R>(
     loadOlder,
     reloadNewest,
     append,
+    replaceEntry,
     retry,
   };
 }

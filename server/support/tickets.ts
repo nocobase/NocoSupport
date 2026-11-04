@@ -8,7 +8,13 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { noticeSafely } from './inbox.js';
 import { serviceExpiringDays } from './settings.js';
 import { autoAssign } from './assignment.js';
-import { attachFiles, filesOf, type FileView } from './files.js';
+import {
+  attachFiles,
+  companyLogos,
+  type CompanyLogoView,
+  filesOf,
+  type FileView,
+} from './files.js';
 import { ticketEntryNotices } from './inbox-senders.js';
 import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 
@@ -78,11 +84,20 @@ export interface Named {
 /** A company as a ticket row shows it: its short name, when it has one, where space is tight. */
 export interface CompanyRef extends Named {
   shortName: string | null;
+  logo: CompanyLogoView | null;
 }
 
-const companyRef = (row: Row | undefined): CompanyRef | null =>
+const companyRef = (
+  row: Row | undefined,
+  logos: ReadonlyMap<string, CompanyLogoView>,
+): CompanyRef | null =>
   row
-    ? { id: str(row.id), name: str(row.name), shortName: text(row.shortName) }
+    ? {
+        id: str(row.id),
+        name: str(row.name),
+        shortName: text(row.shortName),
+        logo: logos.get(str(row.id)) ?? null,
+      }
     : null;
 
 // Lookups read once for a whole list.
@@ -789,7 +804,7 @@ export async function ticketSummaries(
       byIds(
         connection,
         'companies',
-        ['id', 'name', 'shortName'],
+        ['id', 'name', 'shortName', 'logoFileId'],
         rows.map((r) => r.companyId),
       ),
       byIds(
@@ -813,6 +828,7 @@ export async function ticketSummaries(
     const row = map.get(str(id));
     return row ? { id: str(row.id), name: str(row.name) } : null;
   };
+  const logos = await companyLogos(connection, [...companies.values()]);
   return rows.map((row) => {
     const id = str(row.id);
     const ownerId = text(row.ownerId);
@@ -824,7 +840,7 @@ export async function ticketSummaries(
       substatus: substatuses.get(str(row.substatusId)) ?? null,
       priority: str(row.priority) as Priority,
       source: row.source === 'portal' ? 'portal' : 'manual',
-      company: companyRef(companies.get(str(row.companyId))),
+      company: companyRef(companies.get(str(row.companyId)), logos),
       contact: named(contacts, row.contactId),
       serviceId: str(row.serviceId),
       ownerId,
@@ -913,6 +929,7 @@ export async function ticketDetail(
           id: str(companyRow.id),
           name: str(companyRow.name),
           shortName: text(companyRow.shortName),
+          logo: summary.company?.logo ?? null,
           status:
             companyRow.status === 'inactive'
               ? ('inactive' as const)
@@ -1014,6 +1031,8 @@ export interface EntryView {
   action: string | null;
   changes: { field: string; from: unknown; to: unknown }[] | null;
   customerVisible: boolean;
+  /** When its author last corrected it; only a note can change. */
+  editedAt: string | null;
   files: FileView[];
 }
 
@@ -1119,6 +1138,7 @@ export async function entryViews(
       action: text(row.action),
       changes,
       customerVisible: Boolean(row.customerVisible),
+      editedAt: iso(row.editedAt),
       files: files.get(str(row.id)) ?? [],
     };
   });

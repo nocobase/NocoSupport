@@ -1,15 +1,33 @@
+import { copyText, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  HistoryIcon,
-  LockIcon,
+  CopyIcon,
+  LinkIcon,
   MessageSquareIcon,
+  MoreHorizontalIcon,
+  NotebookPenIcon,
+  PencilIcon,
   ReplyIcon,
-  SettingsIcon,
 } from 'lucide-react';
-import { type ReactElement, type ReactNode, useRef } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useLocation } from 'react-router';
 
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
@@ -26,8 +44,12 @@ import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketDetail } from '../types.js';
+import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
+
+/** How a link names a message in the page's address: `#entry-<id>`. */
+const ENTRY_HASH = 'entry-';
 
 /** The ticket's timeline: its description, then every entry, oldest first (design §3.4). */
 export function Timeline({
@@ -43,6 +65,35 @@ export function Timeline({
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
+
+  // A message's copied link: goes to it, reading earlier pages until it is there, and marks it for a moment.
+  const { hash } = useLocation();
+  const linked = hash.startsWith(`#${ENTRY_HASH}`)
+    ? hash.slice(ENTRY_HASH.length + 1)
+    : null;
+  const [marked, setMarked] = useState<string>();
+  const reachedRef = useRef<string>(undefined);
+  const { hasMore, olderLoading, loadOlder: readOlder } = timeline;
+  useEffect(() => {
+    if (!linked || !entries || reachedRef.current === linked) return;
+    const item = listRef.current?.querySelector<HTMLElement>(
+      `[data-entry-id="${CSS.escape(linked)}"]`,
+    );
+    if (!item) {
+      if (hasMore && !olderLoading) readOlder();
+      return;
+    }
+    reachedRef.current = linked;
+    item.scrollIntoView?.({ block: 'center' });
+    item.focus({ preventScroll: true });
+    setMarked(linked);
+  }, [linked, entries, hasMore, olderLoading, readOlder]);
+  // Apart from the effect above: a read of the timeline meanwhile must not leave the mark up for good.
+  useEffect(() => {
+    if (!marked) return;
+    const timer = window.setTimeout(() => setMarked(undefined), 2400);
+    return () => window.clearTimeout(timer);
+  }, [marked]);
 
   if (timeline.error)
     return <LoadError error={timeline.error} onRetry={timeline.retry} />;
@@ -78,8 +129,13 @@ export function Timeline({
     <li
       key={entry.id}
       data-entry-id={entry.id}
+      data-activity={entry.type === 'activity' ? '' : undefined}
       tabIndex={-1}
-      className='flex flex-col outline-none'
+      className={cn(
+        'flex flex-col rounded-lg outline-none transition-shadow duration-500',
+        marked === entry.id &&
+          'ring-2 ring-ring/50 ring-offset-2 ring-offset-background',
+      )}
     >
       <EntryItem
         entry={entry}
@@ -87,16 +143,22 @@ export function Timeline({
         ticket={ticket}
         contactName={contactName}
         format={format}
+        onEntryEdited={timeline.replaceEntry}
       />
     </li>
   );
   return (
     <section
       aria-label={t('tickets.timeline.label')}
-      className='flex flex-col gap-3'
+      // Clear of the composer's glass at the column's foot, scrolled to the end.
+      className='flex flex-col gap-3 lg:pb-8'
     >
       <OlderEntriesButton timeline={timeline} onLoad={loadOlder} />
-      <ol ref={listRef} className='flex flex-col gap-3'>
+      {/* Things that happened in a row read as one block, closer together than the messages are, one line joining their dots; one on its own has only its dot. */}
+      <ol
+        ref={listRef}
+        className='flex flex-col gap-3 [&>[data-activity]+[data-activity]]:-mt-1.5 [&>[data-activity]+[data-activity]_[data-activity-rail]]:-top-1.5 [&>[data-activity]:has(+[data-activity])_[data-activity-rail]]:bottom-0'
+      >
         {opening.map(entryItem)}
         {opensWithDescription ? (
           <li
@@ -133,12 +195,14 @@ function EntryItem({
   ticket,
   contactName,
   format,
+  onEntryEdited,
 }: {
   readonly entry: Entry;
   readonly refs: EntryRefs;
   readonly ticket: TicketDetail;
   readonly contactName: string;
   readonly format: TicketFormat;
+  readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const name =
@@ -163,19 +227,31 @@ function EntryItem({
       ? [t('tickets.activity.customerResolved', { actor: actorName })]
       : activitySentences(entry, refs, actorName, t, format);
     return (
-      // What happened to the ticket, between the messages rather than said by either side.
-      <div className='flex items-start justify-center gap-1.5 px-4 text-xs text-muted-foreground'>
-        <span
-          className='flex h-[1lh] shrink-0 items-center [&_svg]:size-3.5'
-          aria-hidden='true'
-        >
-          {entry.actorType === 'system' ? <SettingsIcon /> : <HistoryIcon />}
+      // What happened to the ticket, between the messages rather than said by either side: its dot down the avatars'
+      // column, its words under the speakers' names, its time after them as a message's is.
+      <div className='flex items-start gap-2 text-xs text-muted-foreground'>
+        <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
+          <span
+            data-activity-rail=''
+            className='absolute top-[0.5lh] bottom-[calc(100%-0.5lh)] inset-x-0 mx-auto w-px bg-muted-foreground/30'
+          />
+          <span className='relative flex h-[1lh] items-center justify-center'>
+            {/* The background hides the line just around the dot. */}
+            <span className='rounded-full bg-background p-1'>
+              <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
+            </span>
+          </span>
         </span>
-        <p className='min-w-0 break-words'>
-          {sentences.join(t('tickets.activity.separator'))}
-          <span aria-hidden='true'> · </span>
-          <RelativeTime at={entry.at} full={format.fullDateTime(entry.at)} />
-        </p>
+        <div className='flex min-w-0 flex-1 items-start gap-2.5 px-3'>
+          <p className='min-w-0 break-words'>
+            {sentences.join(t('tickets.activity.separator'))}
+          </p>
+          <RelativeTime
+            at={entry.at}
+            full={format.fullDateTime(entry.at)}
+            className='shrink-0'
+          />
+        </div>
       </div>
     );
   }
@@ -184,15 +260,15 @@ function EntryItem({
       <MessageCard
         icon={<MessageSquareIcon />}
         label={t('tickets.timeline.customerMessage')}
-        meta={[
-          ...(entry.actorType === 'person'
+        // Where the ticket came from is its Source on the side; a message only says when someone else wrote it down.
+        meta={
+          entry.actorType === 'person'
             ? [t('tickets.timeline.recordedBy', { name: actorName })]
-            : customer
-              ? [t('tickets.timeline.customerSent')]
-              : []),
-        ]}
+            : []
+        }
         at={entry.at}
         format={format}
+        entryId={entry.id}
         speaker={{
           side: 'customer',
           // The contact's own colour whichever way the message came; another customer of the company by their account.
@@ -212,13 +288,11 @@ function EntryItem({
       <MessageCard
         icon={<ReplyIcon />}
         label={t('tickets.timeline.reply')}
-        meta={[
-          ticket.portalVisible
-            ? t('tickets.timeline.replyPortal')
-            : t('tickets.timeline.replyManual'),
-        ]}
+        // A reply reaches the customer unless it says otherwise.
+        meta={ticket.portalVisible ? [] : [t('tickets.timeline.replyManual')]}
         at={entry.at}
         format={format}
+        entryId={entry.id}
         speaker={{ side: 'staff', id: entry.actorId ?? entry.id, name }}
         files={entry.files}
       >
@@ -226,14 +300,65 @@ function EntryItem({
       </MessageCard>
     );
   return (
+    <NoteEntry
+      entry={entry}
+      name={name}
+      ticketId={ticket.id}
+      canHandle={ticket.can.handle}
+      format={format}
+      onEdited={onEntryEdited}
+    />
+  );
+}
+
+/** An internal note, which its author can correct in place: the one thing in the timeline that can change. */
+function NoteEntry({
+  entry,
+  name,
+  ticketId,
+  canHandle,
+  format,
+  onEdited,
+}: {
+  readonly entry: Entry;
+  readonly name: string;
+  readonly ticketId: string;
+  readonly canHandle: boolean;
+  readonly format: TicketFormat;
+  readonly onEdited: (entry: Entry) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { session } = useAuthentication();
+  const [editing, setEditing] = useState(false);
+  const mine =
+    canHandle &&
+    entry.actorType === 'person' &&
+    entry.actorId === session?.user.id;
+  return (
     <MessageCard
-      icon={<LockIcon />}
+      icon={<NotebookPenIcon />}
       label={t('tickets.timeline.note')}
-      meta={[t('tickets.timeline.noteHint')]}
+      meta={[t('tickets.timeline.note')]}
       at={entry.at}
       format={format}
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
+      editedAt={entry.editedAt}
+      entryId={entry.id}
+      onEdit={mine ? () => setEditing(true) : undefined}
+      body={
+        editing ? (
+          <NoteEditor
+            ticketId={ticketId}
+            entry={entry}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => {
+              onEdited(saved);
+              setEditing(false);
+            }}
+          />
+        ) : undefined
+      }
     >
       {entry.content ?? ''}
     </MessageCard>
@@ -281,21 +406,82 @@ export function OlderEntriesButton({
   );
 }
 
-// The ticket's conversation as a chat: the customer's words on the left, the team's on the right, and a note, which the
-// customer never sees, on the team's side in the colour that says so.
-const SIDES = {
-  customer: {
-    row: '',
-    bubble: 'rounded-tl-sm bg-sidebar',
-  },
-  staff: {
-    row: 'flex-row-reverse',
-    bubble: 'rounded-tr-sm bg-primary/10',
-  },
-  note: {
-    row: 'flex-row-reverse',
-    bubble: 'rounded-tr-sm bg-(--status-warning-background)',
-  },
+/** A message's More menu: a link to it, its words, and changing it for whoever may. */
+function MessageMenu({
+  entryId,
+  onEdit,
+  textOf,
+}: {
+  readonly entryId?: string;
+  readonly onEdit?: () => void;
+  /** Its words as they read; none when it is only files. */
+  readonly textOf?: () => string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const copy = (value: string): void => {
+    void copyText(value).then((copied) =>
+      toaster.show(
+        copied
+          ? { type: 'success', title: t('support.copied') }
+          : { type: 'error', title: t('support.copyFailed') },
+      ),
+    );
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('tickets.timeline.more')}
+            title={t('tickets.timeline.more')}
+            // Out of the way until the message is pointed at; always there where nothing can point.
+            className='opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100'
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-36'>
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            onClick={() => {
+              const { origin, pathname, search } = window.location;
+              copy(
+                `${origin}${pathname}${search}${entryId ? `#${ENTRY_HASH}${entryId}` : ''}`,
+              );
+            }}
+          >
+            <LinkIcon />
+            {t('tickets.timeline.copyLink')}
+          </DropdownMenuItem>
+          {textOf ? (
+            <DropdownMenuItem onClick={() => copy(textOf())}>
+              <CopyIcon />
+              {t('tickets.timeline.copyMessage')}
+            </DropdownMenuItem>
+          ) : null}
+          {onEdit ? (
+            <DropdownMenuItem onClick={onEdit}>
+              <PencilIcon />
+              {t('tickets.noteEdit.action')}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// The ticket's conversation, every speaker's avatar down the left and the words the column's width. The customer and the
+// team each have a bubble of their own colour. A note is not said to the customer, so it has none, nor a bubble's padding
+// that would set it further from its neighbours: its icon and amber line say what it is.
+const BUBBLES = {
+  customer: 'rounded-lg rounded-tl-sm bg-primary/10 py-2',
+  staff: 'rounded-lg rounded-tl-sm bg-sidebar py-2',
+  note: '',
 } as const;
 
 export function MessageCard({
@@ -308,6 +494,10 @@ export function MessageCard({
   speaker,
   children,
   files,
+  editedAt,
+  entryId,
+  onEdit,
+  body,
 }: {
   readonly icon: ReactNode;
   readonly label: string;
@@ -317,7 +507,7 @@ export function MessageCard({
   readonly className?: string;
   /** Who says it, as a bubble on their side beside their avatar; without it, a card across the column (a task's timeline). */
   readonly speaker?: {
-    readonly side: keyof typeof SIDES;
+    readonly side: keyof typeof BUBBLES;
     readonly id: string;
     readonly name: string;
     /** Whose initial the avatar shows, where the name above says more than the person's name. */
@@ -326,64 +516,116 @@ export function MessageCard({
   readonly children: string;
   /** Sent with it, under the text (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
+  /** When its author last corrected it. */
+  readonly editedAt?: string | null;
+  /** In the conversation: what its link points at; without one, the ticket. */
+  readonly entryId?: string;
+  /** Offered in its menu to whoever may change it. */
+  readonly onEdit?: () => void;
+  /** Shown in place of its text, as while it is being edited. */
+  readonly body?: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation();
+  const textRef = useRef<HTMLDivElement>(null);
   const card = (
     <article
       aria-label={speaker ? label : undefined}
       className={cn(
-        'flex min-w-0 flex-col gap-2 p-4',
+        'group/entry flex min-w-0 flex-col',
         speaker
-          ? cn('flex-1 rounded-2xl', SIDES[speaker.side].bubble)
-          : 'rounded-lg border bg-card',
+          ? cn('flex-1 gap-1.5 px-3', BUBBLES[speaker.side])
+          : 'gap-2 rounded-lg border bg-card p-4',
         className,
       )}
     >
-      <header className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm'>
-        {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's lock
-            says it stays inside the team. */}
+      <header className='flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm'>
+        {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's
+            icon stands where the avatar would. */}
         <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
-          {!speaker || speaker.side === 'note' ? icon : null}
+          {speaker ? null : icon}
           {speaker ? speaker.name : label}
         </span>
         {meta.map((item) => (
-          <span key={item} className='text-muted-foreground'>
-            · {item}
+          <span
+            key={item}
+            className={cn(
+              'text-xs',
+              speaker?.side === 'note'
+                ? 'text-(--status-warning)'
+                : 'text-muted-foreground',
+            )}
+          >
+            {item}
           </span>
         ))}
         <RelativeTime
           at={at}
           full={format.fullDateTime(at)}
-          className='ml-auto text-xs text-muted-foreground'
+          className={cn(
+            'text-xs text-muted-foreground',
+            // After the name in the conversation; a card has the column to set it apart in.
+            !speaker && 'ml-auto',
+          )}
         />
+        {editedAt ? (
+          <span
+            className='text-xs text-muted-foreground'
+            title={format.fullDateTime(editedAt)}
+          >
+            {t('tickets.noteEdit.edited')}
+          </span>
+        ) : null}
+        {speaker && !body ? (
+          <span className='ml-auto flex h-0 items-center'>
+            <MessageMenu
+              entryId={entryId}
+              onEdit={onEdit}
+              textOf={
+                children.trim()
+                  ? () => textRef.current?.innerText ?? children
+                  : undefined
+              }
+            />
+          </span>
+        ) : null}
       </header>
-      {children.trim() ? (
-        // Files in the text are not cut off with it: it stands whole around them.
-        hasInlineFiles(children) ? (
-          <EntryMarkdown files={files}>{children}</EntryMarkdown>
-        ) : (
-          <LongText lines={5}>
-            <EntryMarkdown files={files}>{children}</EntryMarkdown>
-          </LongText>
-        )
-      ) : null}
+      {body ??
+        (children.trim() ? (
+          <div ref={textRef} className='min-w-0'>
+            {/* Files in the text are not cut off with it: it stands whole around them. */}
+            {hasInlineFiles(children) ? (
+              <EntryMarkdown files={files}>{children}</EntryMarkdown>
+            ) : (
+              <LongText lines={5}>
+                <EntryMarkdown files={files}>{children}</EntryMarkdown>
+              </LongText>
+            )}
+          </div>
+        ) : null)}
       {/* What the text shows is not listed again. */}
       <EntryFiles files={filesOutsideText(files, children)} />
     </article>
   );
   if (!speaker) return card;
   return (
-    <div
-      className={cn(
-        // The whole column: which side the avatar and the sharp corner are on says whose message it is.
-        'flex items-start gap-2',
-        SIDES[speaker.side].row,
-      )}
-    >
-      <InitialAvatar
-        id={speaker.id}
-        name={speaker.avatarName ?? speaker.name}
-        className='shrink-0'
-      />
+    <div className='flex items-start gap-2'>
+      {/* Centred on the name's line, not the message's top. A note has its icon there rather than an avatar: it is said
+          to the team, not in the conversation. */}
+      <div
+        className={cn(
+          'flex h-[1lh] w-8 shrink-0 items-center justify-center text-sm',
+          speaker.side !== 'note' && 'mt-2',
+        )}
+      >
+        {speaker.side === 'note' ? (
+          <span className='text-(--status-warning) [&_svg]:size-4'>{icon}</span>
+        ) : (
+          <InitialAvatar
+            id={speaker.id}
+            name={speaker.avatarName ?? speaker.name}
+          />
+        )}
+      </div>
       {card}
     </div>
   );

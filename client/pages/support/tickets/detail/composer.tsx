@@ -4,7 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
   ChevronUpIcon,
-  LockIcon,
+  NotebookPenIcon,
   type LucideIcon,
   ReplyIcon,
   XIcon,
@@ -22,6 +22,11 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Field, FieldError } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -54,7 +59,7 @@ type Mode = 'reply' | 'note';
 const MODES: readonly Mode[] = ['reply', 'note'];
 const MODE_ICONS: Readonly<Record<Mode, LucideIcon>> = {
   reply: ReplyIcon,
-  note: LockIcon,
+  note: NotebookPenIcon,
 };
 // Each action's own colour, on its icon wherever it shows: what goes to the customer, what stays inside, what came in.
 const MODE_COLORS: Readonly<Record<Mode, string>> = {
@@ -130,6 +135,9 @@ export function Composer({
   onNotFound,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
+  // A reply reaches the customer through the portal. On a ticket it does not show, nothing can carry one: a note, which
+  // counts as the response there, is what is left.
+  const canReply = ticket.portalVisible;
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
@@ -146,7 +154,8 @@ export function Composer({
       expired: fresh.expired,
     };
   });
-  const [mode, setMode] = useState<Mode>(restored.mode);
+  const [chosenMode, setChosenMode] = useState<Mode>(restored.mode);
+  const mode: Mode = canReply ? chosenMode : 'note';
   // Files are written into the text: a draft's kept beside it, from before that, go at its end.
   const [text, setText] = useState(() => {
     const draft = readDraft(userId, ticket.id);
@@ -414,7 +423,7 @@ export function Composer({
   }
 
   function changeMode(next: Mode): void {
-    setMode(next);
+    setChosenMode(next);
     writeDraftExtras(userId, ticket.id, { mode: next });
     // A change of audience for files already added is said aloud too (design I-7).
     if (pending.items.length > 0 && (next === 'note') !== (mode === 'note'))
@@ -437,9 +446,7 @@ export function Composer({
   const effect =
     mode === 'note'
       ? t('tickets.composer.hint.note')
-      : ticket.portalVisible
-        ? t('tickets.composer.hint.replyPortal')
-        : t('tickets.composer.hint.replyManual');
+      : t('tickets.composer.hint.replyPortal');
 
   return (
     <section
@@ -654,12 +661,14 @@ export function Composer({
         {MODES.map((item) => {
           const Icon = MODE_ICONS[item];
           const selected = open && item === mode;
-          return (
+          const unavailable = item === 'reply' && !canReply;
+          const button = (
             <Button
               key={item}
               role='tab'
               aria-selected={selected}
               variant='outline'
+              disabled={unavailable}
               className='shadow-md shadow-foreground/5 aria-selected:bg-tint'
               onClick={() => {
                 changeMode(item);
@@ -674,6 +683,19 @@ export function Composer({
               <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
               {t(`tickets.composer.modes.${item}`)}
             </Button>
+          );
+          // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
+          return unavailable ? (
+            <Tooltip key={item}>
+              <TooltipTrigger render={<span tabIndex={0} />}>
+                {button}
+              </TooltipTrigger>
+              <TooltipContent className='max-w-64'>
+                {t('tickets.composer.replyUnavailable')}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            button
           );
         })}
       </div>

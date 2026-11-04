@@ -80,7 +80,12 @@ export function LongText({
       aria-expanded={foldable ? open : undefined}
       style={{ '--long-text-lines': lines } as CSSProperties}
       className={cn(
-        'leading-relaxed break-words whitespace-pre-line',
+        'leading-relaxed break-words',
+        // A string keeps its line breaks. Rendered content keeps them in its paragraphs only: Markdown leaves a line break
+        // between its blocks, which would show as blank lines between them.
+        typeof children === 'string'
+          ? 'whitespace-pre-line'
+          : 'whitespace-normal [&_p]:whitespace-pre-line',
         foldable && 'cursor-pointer',
         !open && CLAMP,
         !open && overflows && FADE,

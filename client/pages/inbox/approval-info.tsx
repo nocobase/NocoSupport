@@ -7,6 +7,7 @@ import { RecordLink } from '#components/record-link';
 import { ApproverValue } from '../support/approvals/detail/parts.js';
 import { useApprovalFormat } from '../support/approvals/format.js';
 import type { ApprovalDetail } from '../support/approvals/types.js';
+import { EmptyValue } from '../support/empty-value.js';
 import { usePropertyLabels } from '../support/use-property-labels.js';
 
 /**
@@ -32,7 +33,11 @@ export function ApprovalInfoCard({
       </PropertyRow>
       <PropertyRow label={t('approvals.fields.amount')}>
         <span className='tabular-nums'>
-          {approval.amount === null ? '—' : format.amount(approval.amount)}
+          {approval.amount === null ? (
+            <EmptyValue />
+          ) : (
+            format.amount(approval.amount)
+          )}
         </span>
       </PropertyRow>
       <PropertyRow label={t('approvals.fields.ticket')}>
@@ -55,11 +60,11 @@ export function ApprovalInfoCard({
             </span>
           )
         ) : (
-          '—'
+          <EmptyValue />
         )}
       </PropertyRow>
       <PropertyRow label={t('approvals.fields.applicant')}>
-        {approval.applicant?.name ?? '—'}
+        {approval.applicant?.name ?? <EmptyValue />}
       </PropertyRow>
       <PropertyRow label={t('approvals.fields.approver')}>
         <ApproverValue approval={approval} />
@@ -73,7 +78,7 @@ export function ApprovalInfoCard({
             {format.dateTime(approval.submittedAt)}
           </time>
         ) : (
-          '—'
+          <EmptyValue />
         )}
       </PropertyRow>
     </PropertyCard>

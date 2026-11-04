@@ -17,6 +17,9 @@ import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 
+import { CompanyLogo } from '../../companies/company-logo.js';
+import { EmptyValue } from '../../empty-value.js';
+
 import { PersonName } from '../../initial-avatar.js';
 import { ClaimButton } from './claim-button.js';
 import { PriorityBadge, ServiceTermBadge, TagBadge } from '../../badges.js';
@@ -186,10 +189,7 @@ export function PropertiesCard({
           value={ticket.priority}
           disabled={!handle}
           renderValue={(value) => (
-            <PriorityBadge
-              priority={value as TicketDetail['priority']}
-              size='sm'
-            />
+            <PriorityBadge priority={value as TicketDetail['priority']} />
           )}
           onChange={(value) => {
             if (value) void save('priority', value);
@@ -296,11 +296,8 @@ export function PropertiesCard({
             </span>
           </div>
         ) : (
-          <span
-            id={`${ID}-participants`}
-            className='block py-1 text-muted-foreground'
-          >
-            —
+          <span id={`${ID}-participants`} className='block py-1'>
+            <EmptyValue />
           </span>
         )}
         <RowError message={errors.participantIds} />
@@ -439,22 +436,28 @@ export function CustomerCard({
     >
       {/* One row: the short name the list reads by, the full name under it when there is one. */}
       <PropertyRow label={t('tickets.fields.company')}>
-        <span className='block py-1 break-words'>
-          {ticket.company && drawers && companiesView.can ? (
-            <Link
-              to={`companies/${encodeURIComponent(ticket.company.id)}`}
-              className='underline-offset-4 hover:underline'
-            >
-              {ticket.company.shortName || ticket.company.name}
-            </Link>
-          ) : (
-            ticket.company?.shortName || ticket.company?.name || '—'
-          )}
-          {ticket.company?.shortName ? (
-            <span className='block text-xs text-muted-foreground'>
-              {ticket.company.name}
-            </span>
+        <span className='flex items-start gap-1.5 py-1 break-words'>
+          {ticket.company ? (
+            <CompanyLogo company={ticket.company} size='sm' className='mt-px' />
           ) : null}
+          <span className='min-w-0'>
+            {ticket.company && drawers && companiesView.can ? (
+              <Link
+                to={`companies/${encodeURIComponent(ticket.company.id)}`}
+                className='underline-offset-4 hover:underline'
+              >
+                {ticket.company.shortName || ticket.company.name}
+              </Link>
+            ) : (
+              ticket.company?.shortName ||
+              ticket.company?.name || <EmptyValue />
+            )}
+            {ticket.company?.shortName ? (
+              <span className='block text-xs text-muted-foreground'>
+                {ticket.company.name}
+              </span>
+            ) : null}
+          </span>
         </span>
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.contact')}>
@@ -467,7 +470,7 @@ export function CustomerCard({
               {ticket.contact.name}
             </Link>
           ) : (
-            (ticket.contact?.name ?? '—')
+            (ticket.contact?.name ?? <EmptyValue />)
           )}
           {ticket.contact && !ticket.contact.employed ? (
             <Badge variant='secondary' data-size='sm'>
@@ -501,7 +504,7 @@ export function CustomerCard({
                 ) : null}
               </span>
             ) : (
-              <span className='text-muted-foreground'>—</span>
+              <EmptyValue />
             )
           }
           onChange={(value) => {

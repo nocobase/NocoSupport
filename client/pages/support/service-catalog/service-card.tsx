@@ -41,6 +41,8 @@ import {
   TableRow,
 } from '#components/ui/table';
 
+import { EmptyValue } from '../empty-value.js';
+
 import { ServiceEnabledBadge } from '../badges.js';
 import type { Service } from '../types.js';
 import { ServiceForm } from './service-form.js';
@@ -251,7 +253,7 @@ export function ServiceCard({
                   {service.name}
                 </Detail>
                 <Detail label={t('services.fields.description')}>
-                  {service.description || '—'}
+                  {service.description || <EmptyValue />}
                 </Detail>
                 <Detail label={t('services.fields.enabled')}>
                   {service.enabled

@@ -1027,3 +1027,118 @@ test('the seed gives agents and supervisors their ticket grants', async ({
     ]),
   );
 });
+
+test('an internal note can be corrected by its author, and nothing else in the timeline can', async ({
+  testApp,
+  request,
+}) => {
+  const { admin, agent, other, nobody, company, contact, lead } =
+    await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: 'Export fails',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const write = async (type: 'note' | 'reply', content: string) =>
+    (
+      await send(agent, 'POST', `/tickets/${id}/entries`, { type, content })
+    ).body.data.entries.find((entry: Body) => entry.type === type) as Body;
+  const note = await write('note', 'Looks like the certificate');
+  const reply = await write('reply', 'We are looking at it');
+  expect(note.editedAt).toBeNull();
+  const before = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  const path = `/tickets/${id}/entries/${note.id as string}`;
+
+  // Not signed in; no access to tickets; another agent's ticket; a colleague who may handle it but did not write it.
+  expect(
+    (
+      await request(path, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+          'idempotency-key': operationKey(),
+        },
+        body: JSON.stringify({ content: 'x' }),
+      })
+    ).status,
+  ).toBe(401);
+  expect((await send(nobody, 'PATCH', path, { content: 'x' })).status).toBe(
+    403,
+  );
+  expect((await send(other, 'PATCH', path, { content: 'x' })).status).toBe(403);
+  const byLead = await send(lead, 'PATCH', path, { content: 'x' });
+  expect(byLead.status).toBe(403);
+  expect(byLead.body.error.reason).toBe('NOTE_EDIT_DENIED');
+  expect(
+    (await send(admin, 'PATCH', path, { content: 'x' })).body.error.reason,
+  ).toBe('NOTE_EDIT_DENIED');
+
+  // A reply was said to the customer, and a missing entry is missing.
+  const onReply = await send(
+    agent,
+    'PATCH',
+    `/tickets/${id}/entries/${reply.id as string}`,
+    { content: 'x' },
+  );
+  expect(onReply.status).toBe(403);
+  expect(onReply.body.error.reason).toBe('NOTE_EDIT_DENIED');
+  const missing = await send(
+    agent,
+    'PATCH',
+    `/tickets/${id}/entries/${randomUUID()}`,
+    { content: 'x' },
+  );
+  expect(missing.status).toBe(404);
+  expect(missing.body.error.reason).toBe('ENTRY_NOT_FOUND');
+  // A note with no files cannot be emptied.
+  const empty = await send(agent, 'PATCH', path, { content: '   ' });
+  expect(empty.status).toBe(400);
+
+  const edited = await send(agent, 'PATCH', path, {
+    content: 'It was the certificate',
+  });
+  expect(edited.status).toBe(200);
+  expect(edited.body.data.content).toBe('It was the certificate');
+  expect(edited.body.data.editedAt).toEqual(expect.any(String));
+  // It keeps its place, and moves neither the ticket nor its timers.
+  expect(edited.body.data.at).toBe(note.at);
+  const after = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(after.updatedAt).toBe(before.updatedAt);
+  expect(after.version).toBe(before.version);
+  expect(after.sla).toEqual(before.sla);
+  const listed = (await send(agent, 'GET', `/tickets/${id}/entries`)).body.data;
+  expect(listed.find((entry: Body) => entry.id === note.id).content).toBe(
+    'It was the certificate',
+  );
+  expect(
+    listed.find((entry: Body) => entry.id === reply.id).editedAt,
+  ).toBeNull();
+});
+
+test('on a ticket the customer cannot see, a note is the response', async ({
+  testApp,
+}) => {
+  const { agent, company, contact } = await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: 'Printer offline',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const before = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(before.portalVisible).toBe(false);
+  expect(before.sla.timers.firstResponse.state).not.toBe('met');
+
+  await send(agent, 'POST', `/tickets/${id}/entries`, {
+    type: 'note',
+    content: 'Called them: on the way',
+  });
+  const after = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(after.sla.timers.firstResponse.state).toBe('met');
+});

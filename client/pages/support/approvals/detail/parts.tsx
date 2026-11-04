@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { LongText } from '#components/long-text';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { ApprovalStatusBadge } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
 import type { ApprovalDetail } from '../types.js';
@@ -53,7 +55,7 @@ export function ApproverValue({
     });
   return (
     <span className='flex flex-col gap-0.5'>
-      <span>{name ?? '—'}</span>
+      <span>{name ?? <EmptyValue />}</span>
       {hint ? (
         <span className='text-xs text-muted-foreground'>{hint}</span>
       ) : null}

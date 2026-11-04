@@ -1,7 +1,7 @@
 import type { ApprovalsOutletContext } from '../approvals/types.js';
 import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
-import type { Named } from '../types.js';
+import type { CompanyLogo, Named } from '../types.js';
 import type { Priority, ServiceTermStatus } from '../values.js';
 
 // The shapes the tickets endpoints answer (server/routes/support/ticket-schemas.ts). `version` is the ticket's
@@ -72,7 +72,12 @@ export interface TicketSummary {
   readonly substatus: SubstatusRef | null;
   readonly priority: Priority;
   readonly source: TicketSource;
-  readonly company: (Named & { readonly shortName?: string | null }) | null;
+  readonly company:
+    | (Named & {
+        readonly shortName?: string | null;
+        readonly logo?: CompanyLogo | null;
+      })
+    | null;
   readonly contact: Named | null;
   readonly serviceId: string;
   readonly ownerId: string | null;
@@ -150,6 +155,7 @@ export interface TicketDetail extends Omit<
     | (Named & {
         readonly status: 'active' | 'inactive';
         readonly shortName: string | null;
+        readonly logo?: CompanyLogo | null;
       })
     | null;
   readonly contact:
@@ -204,6 +210,8 @@ export interface Entry {
       }[]
     | null;
   readonly customerVisible: boolean;
+  /** When its author last corrected it; only an internal note can change. */
+  readonly editedAt?: string | null;
   /** Sent with the entry; entries are append-only, so are their files (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
 }

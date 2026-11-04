@@ -21,6 +21,7 @@ import {
   TaskStatusBadge,
   TicketStatusBadge,
 } from '../../support/badges.js';
+import { EmptyValue } from '../../support/empty-value.js';
 import { statusOf } from '../../support/errors.js';
 import { LoadError } from '../../support/load-error.js';
 import { DetailSkeleton } from '../../support/skeletons.js';
@@ -182,7 +183,7 @@ export function TicketBody({
               <Markdown>{own.content}</Markdown>
             ) : (
               <p className='whitespace-pre-wrap break-words'>
-                {excerpt ?? '—'}
+                {excerpt ?? <EmptyValue />}
               </p>
             )}
           </LongText>
@@ -202,13 +203,13 @@ export function TicketBody({
           />
         </PropertyRow>
         <PropertyRow label={t('tickets.fields.priority')}>
-          <PriorityBadge priority={detail.priority} size='sm' />
+          <PriorityBadge priority={detail.priority} />
         </PropertyRow>
         <PropertyRow label={t('tickets.fields.company')}>
-          {detail.company?.name ?? '—'}
+          {detail.company?.name ?? <EmptyValue />}
         </PropertyRow>
         <PropertyRow label={t('tickets.fields.owner')}>
-          {detail.owner?.name ?? '—'}
+          {detail.owner?.name ?? <EmptyValue />}
         </PropertyRow>
         <PropertyRow label={t('tickets.fields.sla')}>
           <SlaBadge status={detail.sla.status} size='sm' />
@@ -299,15 +300,15 @@ export function TaskBody({
               {ticketFormat.dateTime(detail.dueAt)}
             </time>
           ) : (
-            '—'
+            <EmptyValue />
           )}
         </PropertyRow>
         <PropertyRow label={t('tasks.fields.owner')}>
-          {detail.owner?.name ?? '—'}
+          {detail.owner?.name ?? <EmptyValue />}
         </PropertyRow>
         <PropertyRow label={t('tasks.fields.tickets')}>
           {detail.tickets.length === 0 ? (
-            '—'
+            <EmptyValue />
           ) : (
             <span className='flex flex-col gap-1'>
               {detail.tickets.map((ticket) => (
@@ -374,10 +375,10 @@ export function ServiceBody({
         labels={labels}
       >
         <PropertyRow label={t('companies.fields.name')}>
-          {nameAt(data, 'company') ?? '—'}
+          {nameAt(data, 'company') ?? <EmptyValue />}
         </PropertyRow>
         <PropertyRow label={t('companyServices.field.service')}>
-          {term.service?.name ?? nameAt(data, 'service') ?? '—'}
+          {term.service?.name ?? nameAt(data, 'service') ?? <EmptyValue />}
         </PropertyRow>
         <PropertyRow label={t('companyServices.field.startDate')}>
           {date(term.startDate)}

@@ -89,6 +89,8 @@ export interface PropertyFieldLabels {
   readonly edit?: string;
   /** A link's button in the form variant. */
   readonly open?: string;
+  /** What a field with nothing in it says. */
+  readonly empty?: string;
 }
 
 const defaultPropertyFieldLabels: PropertyFieldLabels = {
@@ -100,6 +102,7 @@ const defaultPropertyFieldLabels: PropertyFieldLabels = {
   copied: 'Copied',
   edit: 'Edit {label}',
   open: 'Open {label}',
+  empty: 'Not set',
 };
 
 function fill(text: string, values: Readonly<Record<string, string>>): string {
@@ -292,15 +295,16 @@ export function PropertyRow({
   );
 }
 
-/** A value's placeholder, or a dash: what an empty value shows, marked so a row does not offer to copy it. */
+/** A value's placeholder, or the card's word for empty: what an empty value shows, marked so a row does not offer to copy it. */
 function Empty({
   placeholder,
 }: {
   readonly placeholder?: string;
 }): ReactElement {
+  const { labels } = useCard();
   return (
     <span data-placeholder='' className='text-muted-foreground'>
-      {placeholder ?? '—'}
+      {placeholder ?? labels.empty}
     </span>
   );
 }
@@ -465,7 +469,7 @@ export interface PropertyOption {
 const NONE = '__none__';
 
 /**
- * A select over options; `noneLabel` adds an empty choice, shown as a dash. `renderValue` draws the chosen one, such as
+ * A select over options; `noneLabel` adds an empty choice, and names it when chosen. `renderValue` draws the chosen one, such as
  * a status badge.
  */
 export function PropertySelect({
@@ -502,7 +506,7 @@ export function PropertySelect({
     if (current === NONE)
       return (
         <span data-placeholder='' className='text-muted-foreground'>
-          —<span className='sr-only'>{noneLabel}</span>
+          {noneLabel}
         </span>
       );
     if (renderValue) return renderValue(current);
@@ -804,7 +808,7 @@ export function PropertyDate({
   /** The value's accessible name while an inline card shows it as text. */
   readonly 'aria-label'?: string;
 }): ReactElement {
-  const { variant } = useCard();
+  const { variant, labels } = useCard();
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const selected = fromDateOnly(value);
@@ -848,7 +852,11 @@ export function PropertyDate({
           }
         >
           <CalendarIcon data-icon='inline-start' />
-          {text ? <span className='truncate'>{text}</span> : <span>—</span>}
+          {text ? (
+            <span className='truncate'>{text}</span>
+          ) : (
+            <span>{labels.empty}</span>
+          )}
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>
           <Calendar

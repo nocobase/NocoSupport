@@ -1,10 +1,17 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon } from 'lucide-react';
+import { AlertCircleIcon, SearchXIcon } from 'lucide-react';
 import type { ReactElement, ReactNode, Ref } from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
 
 import { statusOf } from './errors.js';
 
@@ -41,8 +48,25 @@ export function LoadError({
   if (status === 403) {
     message = t('support.error.forbidden');
   } else if (status === 404) {
-    message = notFoundMessage ?? t('support.error.notFound');
-    action = notFoundAction ?? null;
+    // Nothing went wrong to fix or retry: it is simply not there, so it is said as an empty state, not an alarm.
+    return (
+      <Empty
+        ref={ref}
+        role='alert'
+        tabIndex={-1}
+        className='min-h-64 outline-none'
+      >
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <SearchXIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            {notFoundMessage ?? t('support.error.notFound')}
+          </EmptyTitle>
+        </EmptyHeader>
+        {notFoundAction ? <EmptyContent>{notFoundAction}</EmptyContent> : null}
+      </Empty>
+    );
   } else {
     message = t('support.error.requestFailed');
     action = (

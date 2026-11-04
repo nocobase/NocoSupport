@@ -19,6 +19,8 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { TicketStatusBadge } from '../../badges.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
@@ -174,7 +176,9 @@ export function TaskPropertiesCard({
         />
       </PropertyRow>
       <PropertyRow label={t('tasks.fields.createdBy')}>
-        <span className='block py-1'>{task.createdBy?.name ?? '—'}</span>
+        <span className='block py-1'>
+          {task.createdBy?.name ?? <EmptyValue />}
+        </span>
       </PropertyRow>
       <PropertyRow label={t('tasks.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(task.createdAt)}</span>

@@ -17,6 +17,8 @@ import {
   SelectValue,
 } from '#components/ui/select';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { RowError } from '../../inline-fields.js';
 import type { Company } from '../../types.js';
 import { CURRENCIES } from '../../values.js';
@@ -71,9 +73,7 @@ export function RevenueField({
   const amount = company.annualRevenue;
   const shown =
     amount === null ? (
-      <span data-placeholder='' className='text-muted-foreground'>
-        —
-      </span>
+      <EmptyValue />
     ) : (
       <span className='tabular-nums'>
         {company.currency

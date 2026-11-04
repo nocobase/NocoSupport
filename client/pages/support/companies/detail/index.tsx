@@ -526,7 +526,21 @@ function CompanyPageContent({
         className='sm:max-w-5xl'
         // The company's own page, on the tab shown here.
         pageTo={`/companies/${encodeURIComponent(companyId)}${currentTab ? `/${currentTab}` : ''}`}
-        title={shown?.name ?? t('companies.detail.title')}
+        title={
+          shown ? (
+            // The logo before the name, as on the page; who may edit the company changes it from here too.
+            <span className='flex items-center gap-2.5'>
+              <CompanyLogoControl
+                company={shown}
+                editable={shown.can.edit}
+                onChange={onLogoChange}
+              />
+              <span className='min-w-0'>{shown.name}</span>
+            </span>
+          ) : (
+            t('companies.detail.title')
+          )
+        }
         description={description}
         footer={
           canDelete ? (

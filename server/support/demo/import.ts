@@ -845,6 +845,20 @@ async function runStep(
         content: step.text,
         customerVisible: false,
       });
+      // As the entries route has it: a ticket the portal does not show has no reply, and a note is the response.
+      if (!who.portalUser) {
+        const row = await ticketRow(connection, ticketId);
+        const changes = slaOnReply(slaPolicyOfRow(row), slaRecordOf(row), at);
+        if (
+          !(await updateTicketIf(
+            connection,
+            ticketId,
+            Number(row.lifecycleVersion),
+            { ...(changes ? slaValues(changes) : {}), updatedAt: at },
+          ))
+        )
+          throw new Error('A demo ticket changed while a note was written.');
+      }
       return;
     case 'reply':
     case 'customer': {

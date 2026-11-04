@@ -9,8 +9,43 @@
  */
 
 const STORAGE_KEY = 'nocosupport:history-trail';
+const OVERLAYS_KEY = 'nocosupport:history-trail-overlays';
 
 let trail: (string | null)[] | null = null;
+let overlays: Set<string> | null = null;
+
+function loadOverlays(): Set<string> {
+  if (overlays) return overlays;
+  try {
+    const stored: unknown = JSON.parse(
+      sessionStorage.getItem(OVERLAYS_KEY) ?? '[]',
+    );
+    overlays = new Set(
+      Array.isArray(stored)
+        ? stored.filter((path): path is string => typeof path === 'string')
+        : [],
+    );
+  } catch {
+    overlays = new Set();
+  }
+  return overlays;
+}
+
+/**
+ * Says this path shows a dialog or drawer over the page beneath it. Going back never stops on one: it would show the
+ * overlay again over a page the person has already left, so it returns to the page that opened it.
+ */
+export function markOverlayPath(pathname: string): void {
+  const known = loadOverlays();
+  const path = pathname.replace(/\/+$/u, '') || '/';
+  if (known.has(path)) return;
+  known.add(path);
+  try {
+    sessionStorage.setItem(OVERLAYS_KEY, JSON.stringify([...known]));
+  } catch {
+    // Without storage the paths live as long as the page, as the trail does.
+  }
+}
 
 export function load(): (string | null)[] {
   if (trail) return trail;
@@ -46,7 +81,8 @@ export function currentHistoryIndex(): number | null {
 
 /**
  * How many steps back the nearest entry outside `pagePath` (the page itself, its tabs and its overlays) lies, or null
- * when it is unknown: the page was opened directly, or an earlier entry was never recorded.
+ * when it is unknown: the page was opened directly, or an earlier entry was never recorded. An overlay of another page
+ * is passed over too, for the page it opened on.
  */
 export function stepsBackOutOf(pagePath: string): number | null {
   const index = currentHistoryIndex();
@@ -56,7 +92,8 @@ export function stepsBackOutOf(pagePath: string): number | null {
   for (let position = index - 1; position >= 0; position -= 1) {
     const path = entries[position];
     if (path === null || path === undefined) return null;
-    if (path !== base && !path.startsWith(`${base}/`)) return position - index;
+    if (path === base || path.startsWith(`${base}/`)) continue;
+    if (!loadOverlays().has(path)) return position - index;
   }
   return null;
 }

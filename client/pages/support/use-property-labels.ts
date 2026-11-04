@@ -16,6 +16,7 @@ export function usePropertyLabels(): PropertyFieldLabels {
       copied: t('support.copied'),
       edit: t('support.property.edit'),
       open: t('support.property.open'),
+      empty: t('support.none'),
     }),
     [t],
   );

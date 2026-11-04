@@ -4,6 +4,7 @@ import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/se
 import {
   apiErrorResponse,
   apiErrorResponses,
+  ApiError,
   apiValidator,
   dataResponse,
   describeRoute,
@@ -34,6 +35,7 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
+  portalAudienceOf,
   ticketSummaries,
   updateTicketIf,
   type TicketDetailView,
@@ -45,7 +47,7 @@ import {
   type Priority,
 } from '../../support/values.js';
 import { ticketApprovalCount } from './approval-access.js';
-import { attachFiles } from '../../support/files.js';
+import { attachFiles, filesOf } from '../../support/files.js';
 import {
   availableTransitions,
   denied,
@@ -59,6 +61,8 @@ import { linkedTaskCount } from './task-access.js';
 import {
   CreatedEntries,
   CreateEntryInput,
+  Entry as EntrySchema,
+  EntryParams,
   CreateTicketInput,
   EntriesMeta,
   EntriesQuery,
@@ -70,9 +74,11 @@ import {
   TicketParams,
   TicketSummary,
   ClaimTicketInput,
+  UpdateNoteInput,
   UpdateTicketInput,
 } from './ticket-schemas.js';
 import {
+  SUPPORT_DOMAIN,
   allOf,
   fieldError,
   ListMeta,
@@ -1118,7 +1124,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       summary: 'Add to a ticket’s timeline',
       operationId: 'createTicketEntry',
       description:
-        'Requires `support.tickets` `handle` on this ticket. Records a reply (in the original channel for a manual ticket), an internal note or the customer’s message. A reply meets the first response or the pending next response; a customer message starts the next response, and resumes a paused ticket. `then` pauses the ticket in the same transaction; if the pause is refused nothing is written. Send an `Idempotency-Key`.',
+        'Requires `support.tickets` `handle` on this ticket. On a ticket the portal does not show, a note counts as the response. Records a reply (in the original channel for a manual ticket), an internal note or the customer’s message. A reply meets the first response or the pending next response; a customer message starts the next response, and resumes a paused ticket. `then` pauses the ticket in the same transaction; if the pause is refused nothing is written. Send an `Idempotency-Key`.',
       responses: {
         '201': dataResponse(
           CreatedEntries,
@@ -1183,10 +1189,14 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               fileIds: input.fileIds,
             });
             const policy = slaPolicyOfRow(row);
-            const changes =
-              input.type === 'reply'
-                ? slaOnReply(policy, slaRecordOf(row), now)
-                : null;
+            // A reply answers the customer. On a ticket the portal does not show nothing can reach them from here, so
+            // the note that says what was done is the response, or its timers could never stop.
+            const responds =
+              input.type === 'reply' ||
+              (await portalAudienceOf(transaction, row)) === null;
+            const changes = responds
+              ? slaOnReply(policy, slaRecordOf(row), now)
+              : null;
             if (
               !(await updateTicketIf(
                 transaction,
@@ -1251,6 +1261,120 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         { data: { entries, ticket: await detailFor(deps, authz, me, row!) } },
         201,
       );
+    },
+  );
+
+  routes.patch(
+    '/tickets/:ticketId/entries/:entryId',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    // Permission on the ticket the URL names, ahead of the declaration and the validators.
+    async (c, next) => {
+      const ticketId = c.req.param('ticketId') ?? '';
+      const authz = c.get('authz');
+      const viewPolicy = await ticketPolicy(authz, 'view');
+      const visible = viewPolicy
+        ? await database
+            .repository('tickets')
+            .withPolicy(viewPolicy)
+            .exists({ filter: { id: ticketId } })
+        : false;
+      if (!visible) throw ticketNotFound(ticketId);
+      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+        throw handleDenied();
+      return next();
+    },
+    describeRoute({
+      tags,
+      summary: 'Correct an internal note',
+      operationId: 'updateTicketNote',
+      description:
+        'Requires `support.tickets` `handle` on this ticket, and being the note’s author. Only an internal note can change: anything else in the timeline was said or has happened. Its text changes and its files stay; `editedAt` says it was edited. It does not move the ticket or its SLA, and tells nobody.',
+      responses: {
+        '200': dataResponse(EntrySchema, 'The note as it now reads.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The note would be left empty (`CONTENT_REQUIRED` under `content`).',
+        ),
+        '403': apiErrorResponse(
+          403,
+          'It is not a note this person wrote (`NOTE_EDIT_DENIED`), or the ticket cannot be handled (`TICKET_HANDLE_DENIED`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket or the entry does not exist (`TICKET_NOT_FOUND`, `ENTRY_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used with something else (`IDEMPOTENCY_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('param', EntryParams),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', UpdateNoteInput),
+    async (c) => {
+      const { ticketId, entryId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const me = userIdOf(c);
+      await executeIdempotentMutation({
+        connection: database.connection(),
+        key: c.req.valid('header')['idempotency-key'],
+        principal: principalOf(deps.appName, me),
+        operation: `tickets/${ticketId}/entries/${entryId}`,
+        input,
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: async (transaction) => {
+          const entries = transaction.repository('ticketEntries');
+          const entry = await entries.findOne({
+            filter: (f) =>
+              f.and([
+                f.string('id').eq(entryId),
+                f.string('ticketId').eq(ticketId),
+              ]),
+          });
+          if (!entry)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'ENTRY_NOT_FOUND',
+              domain: SUPPORT_DOMAIN,
+              message: `Entry "${entryId}" does not exist on this ticket.`,
+            });
+          if (
+            entry.type !== 'note' ||
+            entry.actorType !== 'person' ||
+            str(entry.actorId) !== me
+          )
+            throw denied(
+              'NOTE_EDIT_DENIED',
+              'Only the author of an internal note can edit it.',
+            );
+          if (input.content === '') {
+            const files = await filesOf(transaction, 'ticketEntry', [entryId]);
+            if (!files.get(entryId)?.length)
+              throw fieldError(
+                'content',
+                'CONTENT_REQUIRED',
+                'Write something, or keep what the note says.',
+              );
+          }
+          await entries.updateMany({
+            filter: { id: entryId },
+            values: { content: input.content || null, editedAt: new Date() },
+          });
+          return { entryId };
+        },
+      });
+      const row = await database
+        .repository('ticketEntries')
+        .findOne({ filter: { id: entryId } });
+      const { entries } = await entryViews(database.connection(), [row!]);
+      return c.json({ data: entries[0] });
     },
   );
 

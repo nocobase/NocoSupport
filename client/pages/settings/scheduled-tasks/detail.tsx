@@ -37,6 +37,7 @@ import {
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
 
+import { EmptyValue } from '../../support/empty-value.js';
 import { statusOf } from '../../support/errors.js';
 import { LoadError } from '../../support/load-error.js';
 import { DetailSkeleton } from '../../support/skeletons.js';
@@ -259,9 +260,11 @@ export default function ScheduledTaskPage(): ReactElement {
           {schedule.timezone}
         </PropertyRow>
         <PropertyRow label={t('scheduledTasks.columns.nextRunAt')}>
-          {schedule.nextRunAt && state === 'active'
-            ? words.dateTime(schedule.nextRunAt)
-            : '—'}
+          {schedule.nextRunAt && state === 'active' ? (
+            words.dateTime(schedule.nextRunAt)
+          ) : (
+            <EmptyValue />
+          )}
         </PropertyRow>
         <PropertyRow label={t('scheduledTasks.columns.lastRunAt')}>
           {schedule.lastRunAt

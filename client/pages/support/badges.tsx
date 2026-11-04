@@ -1,6 +1,12 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { TagIcon } from 'lucide-react';
+import {
+  SignalHighIcon,
+  SignalIcon,
+  SignalLowIcon,
+  SignalMediumIcon,
+  TagIcon,
+} from 'lucide-react';
 
 import { StatusBadge } from '#components/status-badge';
 import {
@@ -204,25 +210,53 @@ export function TicketStatusBadge({
   );
 }
 
-const PRIORITY_TONE = {
-  urgent: 'danger',
-  high: 'warning',
-  normal: 'neutral',
-  low: 'neutral',
-} as const satisfies Record<Priority, string>;
+// A priority reads by the bars filled and their colour, beside its name; not as another filled badge among the status's.
+const PRIORITY_ICON = {
+  urgent: { icon: SignalIcon, colour: 'text-destructive' },
+  high: { icon: SignalHighIcon, colour: 'text-(--status-warning)' },
+  normal: { icon: SignalMediumIcon, colour: 'text-muted-foreground' },
+  low: { icon: SignalLowIcon, colour: 'text-muted-foreground' },
+} as const satisfies Record<Priority, unknown>;
+
+/** A priority's bars alone, named for whoever cannot see them, where a column has no room for the word. */
+export function PriorityIcon({
+  priority,
+  className,
+}: {
+  readonly priority: Priority;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { icon: Icon, colour } = PRIORITY_ICON[priority];
+  const label = t('tickets.priorityLine', {
+    priority: t(`services.priority.${priority}`),
+  });
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className='flex shrink-0' />}>
+        <Icon
+          role='img'
+          aria-label={label}
+          className={cn('size-4', colour, className)}
+        />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function PriorityBadge({
   priority,
-  size,
 }: {
   readonly priority: Priority;
-  readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
+  const { icon: Icon, colour } = PRIORITY_ICON[priority];
   return (
-    <StatusBadge tone={PRIORITY_TONE[priority]} size={size}>
+    <span className='inline-flex items-center gap-1.5'>
+      <Icon aria-hidden='true' className={cn('size-4 shrink-0', colour)} />
       {t(`services.priority.${priority}`)}
-    </StatusBadge>
+    </span>
   );
 }
 

@@ -366,7 +366,7 @@ const content: DemoContent = {
       gender: 'female',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'zhenghao',
@@ -402,7 +402,7 @@ const content: DemoContent = {
       gender: 'female',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'zhaoxue',
@@ -450,7 +450,7 @@ const content: DemoContent = {
       gender: 'male',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'mali',
@@ -486,7 +486,7 @@ const content: DemoContent = {
       gender: 'female',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'gaofeng',
@@ -510,7 +510,7 @@ const content: DemoContent = {
       gender: 'female',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'luoting',
@@ -534,7 +534,7 @@ const content: DemoContent = {
       gender: 'male',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'handong',
@@ -546,7 +546,7 @@ const content: DemoContent = {
       gender: 'male',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'caizhiqiang',
@@ -853,8 +853,8 @@ const content: DemoContent = {
         },
         {
           at: 0.4,
-          kind: 'reply',
-          text: '吴老师您好，已收到。我们正在排查同步服务，初步看是 ERP 网关超时，30 分钟内给您进展。',
+          kind: 'note',
+          text: '已电话回复：吴老师您好，已收到。我们正在排查同步服务，初步看是 ERP 网关超时，30 分钟内给您进展。',
         },
         {
           at: 0.6,
@@ -868,8 +868,8 @@ const content: DemoContent = {
         },
         {
           at: 1.1,
-          kind: 'reply',
-          text: '吴老师，网关已恢复，新下达的工单可以正常同步了。之前积压的工单正在重放，大约一小时内完成。',
+          kind: 'note',
+          text: '已电话回复：吴老师，网关已恢复，新下达的工单可以正常同步了。之前积压的工单正在重放，大约一小时内完成。',
         },
         { at: 1.2, kind: 'substatus', substatus: 'inProgress' },
         {
@@ -879,8 +879,8 @@ const content: DemoContent = {
         },
         {
           at: 1.8,
-          kind: 'reply',
-          text: '来得及，重放按下达时间排序，两点前能处理完，有异常我马上告诉您。',
+          kind: 'note',
+          text: '已电话回复：来得及，重放按下达时间排序，两点前能处理完，有异常我马上告诉您。',
         },
         {
           at: 2.5,
@@ -950,12 +950,13 @@ const content: DemoContent = {
       description:
         '现有的许可已经用完了，新基地投产前要把账号开好。麻烦一起说明开通需要我们准备什么。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 30,
       steps: [
+        { at: 0.4, kind: 'assign', to: 'agentA' },
         {
           at: 0.8,
           kind: 'customer',
@@ -1000,8 +1001,8 @@ const content: DemoContent = {
       steps: [
         {
           at: 3,
-          kind: 'reply',
-          text: '郑工您好，已复现，是导出时的编码设置问题，我们会在下个补丁中修复，临时可以用 CSV 导入 Excel。',
+          kind: 'note',
+          text: '已电话回复：郑工您好，已复现，是导出时的编码设置问题，我们会在下个补丁中修复，临时可以用 CSV 导入 Excel。',
         },
         {
           at: 5,
@@ -1010,8 +1011,8 @@ const content: DemoContent = {
         },
         {
           at: 6,
-          kind: 'reply',
-          text: '可以在导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
+          kind: 'note',
+          text: '已电话回复：可以在导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
         },
         {
           at: 20,
@@ -1025,13 +1026,13 @@ const content: DemoContent = {
         },
         {
           at: 26,
-          kind: 'reply',
-          text: '周四上午 10 点前发布，不影响您交报表，发布后我会通知您。',
+          kind: 'note',
+          text: '已电话回复：周四上午 10 点前发布，不影响您交报表，发布后我会通知您。',
         },
         {
           at: 46,
-          kind: 'reply',
-          text: '补丁已发布，请刷新页面后再导出一次，如还有问题随时联系。',
+          kind: 'note',
+          text: '已电话回复：补丁已发布，请刷新页面后再导出一次，如还有问题随时联系。',
         },
         {
           at: 47,
@@ -1040,8 +1041,8 @@ const content: DemoContent = {
         },
         {
           at: 47.5,
-          kind: 'reply',
-          text: '不客气，这张工单我们先完成，再有问题随时联系。',
+          kind: 'note',
+          text: '已电话回复：不客气，这张工单我们先完成，再有问题随时联系。',
         },
         { at: 48, kind: 'complete' },
       ],
@@ -1054,12 +1055,13 @@ const content: DemoContent = {
       description:
         '这周开始越来越明显，其他页面打开都正常，只有调度看板一直转圈，刷新也没用。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: ['performance'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 26,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
         {
           at: 1,
           kind: 'reply',
@@ -1123,12 +1125,13 @@ const content: DemoContent = {
       description:
         '漂移时定位会偏出两三公里，司机人在仓库门口也签不上到，只能打电话找调度确认。开到地面之后基本就正常了。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: [],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 70,
       steps: [
+        { at: 1.5, kind: 'assign', to: 'agentB' },
         {
           at: 3,
           kind: 'reply',
@@ -1176,12 +1179,13 @@ const content: DemoContent = {
       description:
         '我们想在到期前定下来。请发一下两档服务的价格，以及响应时间和支持范围有什么不同。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 3.4,
       steps: [
+        { at: 0.75, kind: 'assign', to: 'agentB' },
         {
           at: 1.5,
           kind: 'customer',
@@ -1215,8 +1219,8 @@ const content: DemoContent = {
       steps: [
         {
           at: 1,
-          kind: 'reply',
-          text: '林主管您好，第 12 行的手机号带了空格，去掉后再导入即可。',
+          kind: 'note',
+          text: '已电话回复：林主管您好，第 12 行的手机号带了空格，去掉后再导入即可。',
         },
         {
           at: 2,
@@ -1225,8 +1229,8 @@ const content: DemoContent = {
         },
         {
           at: 2.5,
-          kind: 'reply',
-          text: '第 20 行是邮箱域名多了一个点，改掉就可以。也可以先用模板里的校验列检查一遍。',
+          kind: 'note',
+          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。也可以先用模板里的校验列检查一遍。',
         },
         {
           at: 3,
@@ -1240,13 +1244,13 @@ const content: DemoContent = {
         },
         {
           at: 4.5,
-          kind: 'reply',
-          text: '正在查短信发送记录，查到后马上告诉您。',
+          kind: 'note',
+          text: '已电话回复：正在查短信发送记录，查到后马上告诉您。',
         },
         {
           at: 5,
-          kind: 'reply',
-          text: '这几个号码在短信黑名单里，已帮您改为邮件发送，请他们查收邮箱。',
+          kind: 'note',
+          text: '已电话回复：这几个号码在短信黑名单里，已帮您改为邮件发送，请他们查收邮箱。',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         {
@@ -1361,12 +1365,13 @@ const content: DemoContent = {
       description:
         '这是服务协议约定的季度交付内容，我们要归档并提交给质量部门。麻烦告知大概什么时候能出。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: [],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 90,
       steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
           kind: 'reply',
@@ -1419,14 +1424,14 @@ const content: DemoContent = {
         },
         {
           at: 1,
-          kind: 'reply',
-          text: '孙工您好，已为您预约本周六上午的升级窗口，届时工程师远程操作，预计两小时。',
+          kind: 'note',
+          text: '已电话回复：孙工您好，已为您预约本周六上午的升级窗口，届时工程师远程操作，预计两小时。',
         },
         { at: 1.2, kind: 'customer', text: '升级前需要我们做备份吗？' },
         {
           at: 1.3,
-          kind: 'reply',
-          text: '不需要，工程师会先做配置备份。请周五下班前确认设备处于待机状态。',
+          kind: 'note',
+          text: '已电话回复：不需要，工程师会先做配置备份。请周五下班前确认设备处于待机状态。',
         },
         { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
         {
@@ -1444,12 +1449,13 @@ const content: DemoContent = {
       description:
         '昨晚总部下发了新价目表，今天开门后发现部分门店的小票还是旧价格。收银员现在只能手工改价，结账越来越慢。',
       priority: 'urgent',
-      source: 'manual',
+      source: 'portal',
       tags: ['sync', 'outage'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 48,
       steps: [
+        { at: 0.25, kind: 'assign', to: 'agentB' },
         {
           at: 0.5,
           kind: 'reply',
@@ -1545,8 +1551,8 @@ const content: DemoContent = {
         { at: 3, kind: 'customer', text: '还有，到期提醒的短信能不能改文案？' },
         {
           at: 5,
-          kind: 'reply',
-          text: '何经理您好，在“会员中心 → 积分规则”里可以修改有效期，修改后只对新产生的积分生效。需要我们远程协助吗？',
+          kind: 'note',
+          text: '已电话回复：何经理您好，在“会员中心 → 积分规则”里可以修改有效期，修改后只对新产生的积分生效。需要我们远程协助吗？',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 100, kind: 'note', text: '电话回访未接通，已留言。' },
@@ -1566,12 +1572,13 @@ const content: DemoContent = {
       description:
         '合同已经到期半个月，续约卡在我们财务走流程。这期间业务还在跑，想先确认哪些问题你们能继续支持，是否另外收费。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 6,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
         {
           at: 1,
           kind: 'reply',
@@ -1619,12 +1626,13 @@ const content: DemoContent = {
       description:
         '上午选课一开放，页面要么转很久，要么直接报超时，学生只能反复刷新。这一周是选课最集中的时候，等不到下周。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: ['performance'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 8,
       steps: [
+        { at: 0.4, kind: 'assign', to: 'agentA' },
         {
           at: 0.8,
           kind: 'reply',
@@ -1667,12 +1675,13 @@ const content: DemoContent = {
       description:
         '名单已按模板整理好，都是这学期重新分配账号的老师。希望开学前处理完，初始密码请直接发给老师本人。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['login'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 30,
       steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
           kind: 'reply',
@@ -1700,7 +1709,7 @@ const content: DemoContent = {
       description:
         '这次是临时停课，通知时效很重要。后台显示已经发送，但不少家长说没有及时看到，想知道是哪里慢了。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: [],
       owner: null,
       createdBy: 'supervisor',
@@ -1732,12 +1741,13 @@ const content: DemoContent = {
       description:
         '现在高峰时段已经开始返回 429，客户的部分调用被限流。想了解提升限额要走什么流程、费用怎么算。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 52,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
         {
           at: 1,
           kind: 'reply',
@@ -1787,12 +1797,13 @@ const content: DemoContent = {
       description:
         '从今天上午开始，所有调用沙箱的请求都报证书错误，我们这边没有做过任何改动。今天的联调现在完全进行不下去。',
       priority: 'urgent',
-      source: 'manual',
+      source: 'portal',
       tags: ['outage'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 75,
       steps: [
+        { at: 0.15, kind: 'assign', to: 'agentB' },
         {
           at: 0.3,
           kind: 'reply',
@@ -1826,12 +1837,13 @@ const content: DemoContent = {
       description:
         '我们的销售按行业和实施进度跟进客户，现在只能另外维护一张表，希望能直接在门户里填写和查看。',
       priority: 'low',
-      source: 'manual',
+      source: 'portal',
       tags: ['feature'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 100,
       steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
         { at: 2, kind: 'customer', text: '这个需求有排期吗？客户那边在等。' },
         {
           at: 6,
@@ -1869,12 +1881,13 @@ const content: DemoContent = {
       description:
         '大促开场后，仓储系统里待处理的订单越积越多，库存数字也跟不上，热门商品最明显。',
       priority: 'urgent',
-      source: 'manual',
+      source: 'portal',
       tags: ['sync', 'performance'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 30,
       steps: [
+        { at: 0.1, kind: 'assign', to: 'agentB' },
         {
           at: 0.2,
           kind: 'reply',
@@ -1936,18 +1949,20 @@ const content: DemoContent = {
       description:
         '客服说有时候买家发了消息，工作台上没有任何提示，已经有买家抱怨没人回复。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: [],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 4.4,
       steps: [
+        { at: 0.1, kind: 'assign', to: 'agentB' },
         { at: 0.2, kind: 'customer', text: '今天下午咨询量大的时候特别明显。' },
         {
           at: 0.5,
           kind: 'reply',
           text: '谢主管您好，请问是所有客服都有这个情况，还是个别人？方便的话提供一下浏览器版本。',
         },
+        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 0.7,
           kind: 'customer',
@@ -1970,6 +1985,7 @@ const content: DemoContent = {
         },
         { at: 3.2, kind: 'note', text: '疑似网关连接数限制，已请运维一起看。' },
         { at: 3.25, kind: 'participants', add: ['agentA'] },
+        { at: 3.3, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -1980,12 +1996,13 @@ const content: DemoContent = {
       description:
         '工商变更上个月已经办完，上月开给我们的发票还是旧名称，财务入账时被退了回来。麻烦告知需要提供哪些材料。',
       priority: 'low',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 26,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
         {
           at: 1,
           kind: 'customer',
@@ -2021,11 +2038,15 @@ const content: DemoContent = {
       steps: [
         {
           at: 2,
-          kind: 'reply',
-          text: '韩经理您好，增值模块可以按剩余月份退款，我们先为您提交申请。',
+          kind: 'note',
+          text: '已电话回复：韩经理您好，增值模块可以按剩余月份退款，我们先为您提交申请。',
         },
         { at: 2.5, kind: 'customer', text: '退款大概多久到账？' },
-        { at: 2.8, kind: 'reply', text: '审批通过后 5 个工作日内原路退回。' },
+        {
+          at: 2.8,
+          kind: 'note',
+          text: '已电话回复：审批通过后 5 个工作日内原路退回。',
+        },
         {
           at: 3,
           kind: 'note',
@@ -2038,8 +2059,8 @@ const content: DemoContent = {
         },
         {
           at: 5,
-          kind: 'reply',
-          text: '好的，退款申请已撤回，模块继续正常使用。',
+          kind: 'note',
+          text: '已电话回复：好的，退款申请已撤回，模块继续正常使用。',
         },
         { at: 6, kind: 'complete' },
       ],
@@ -2052,17 +2073,19 @@ const content: DemoContent = {
       description:
         '质量部门抽查时要能查到每条点检是谁做的，现在记录上只有姓名，重名的时候分不清。',
       priority: 'low',
-      source: 'manual',
+      source: 'portal',
       tags: ['feature'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 12,
       steps: [
+        { at: 2, kind: 'assign', to: 'agentA' },
         {
           at: 4,
           kind: 'reply',
           text: '吴老师您好，这个字段可以通过自定义字段配置实现，我们明天远程帮您配置。',
         },
+        { at: 4.1, kind: 'substatus', substatus: 'inProgress' },
         { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
         { at: 5.5, kind: 'reply', text: '可以设为必填，历史记录不受影响。' },
         { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
@@ -2138,12 +2161,13 @@ const content: DemoContent = {
       description:
         '我们按订单明细逐笔核对过，总额对不上。财务要据此付款，想弄清楚应该以哪边为准。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['billing'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 1.75,
       steps: [
+        { at: 0.25, kind: 'assign', to: 'agentB' },
         { at: 0.5, kind: 'customer', text: '差异的 3 笔单号已发到您的邮箱。' },
         {
           at: 0.8,
@@ -2161,7 +2185,7 @@ const content: DemoContent = {
       description:
         '今早上班发现工单全部同步不过去，我们这边没有改过配置。从时间上看，是你们昨晚变更之后开始的。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: ['sync', 'outage'],
       owner: null,
       createdBy: 'agentA',
@@ -2194,18 +2218,20 @@ const content: DemoContent = {
       description:
         '项目部的人都正常打了卡，考勤机上也能看到记录，但系统里有一部分人昨天的记录是空的。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['sync'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 8,
       steps: [
+        { at: 0.25, kind: 'assign', to: 'agentA' },
         { at: 0.5, kind: 'customer', text: '今天要核算工时，麻烦尽快。' },
         {
           at: 1,
           kind: 'reply',
           text: '宋经理您好，我们在排查考勤同步任务，麻烦提供一下缺失的人员名单。',
         },
+        { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -2231,6 +2257,7 @@ const content: DemoContent = {
           kind: 'note',
           text: '已补登设备编号，准备重新拉取昨天的记录。',
         },
+        { at: 7.1, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -2241,12 +2268,13 @@ const content: DemoContent = {
       description:
         '这批施工图单个文件都比较大，已经试过公司网络和手机热点，也换了两台电脑，都是传到快结束时失败。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['performance'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 7,
       steps: [
+        { at: 0.1, kind: 'assign', to: 'agentB' },
         {
           at: 0.2,
           kind: 'customer',
@@ -2257,6 +2285,7 @@ const content: DemoContent = {
           kind: 'reply',
           text: '您好，已收到，请问是所有项目都这样，还是只有某一个项目？',
         },
+        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1,
           kind: 'customer',
@@ -2288,17 +2317,19 @@ const content: DemoContent = {
       description:
         '两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
       priority: 'high',
-      source: 'manual',
+      source: 'portal',
       tags: ['login'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 20.5,
       steps: [
+        { at: 0.25, kind: 'assign', to: 'agentA' },
         {
           at: 0.5,
           kind: 'reply',
           text: '张总您好，我们已定位到是授权范围的配置问题，正在修复。',
         },
+        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -2340,10 +2371,11 @@ const content: DemoContent = {
       steps: [
         {
           at: 0.2,
-          kind: 'reply',
-          text: '张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
+          kind: 'note',
+          text: '已电话回复：张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
         },
         { at: 0.25, kind: 'participants', add: ['agentA', 'agentB'] },
+        { at: 0.3, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1,
           kind: 'customer',
@@ -2351,8 +2383,8 @@ const content: DemoContent = {
         },
         {
           at: 1.2,
-          kind: 'reply',
-          text: '初步看是数据库连接耗尽，正在扩容和限流。一小时内给您下一步进展。',
+          kind: 'note',
+          text: '已电话回复：初步看是数据库连接耗尽，正在扩容和限流。一小时内给您下一步进展。',
         },
         {
           at: 2,
@@ -2366,10 +2398,11 @@ const content: DemoContent = {
         },
         {
           at: 3.5,
-          kind: 'reply',
-          text: '慢查询已处理，连接数在回落。请再观察半小时。',
+          kind: 'note',
+          text: '已电话回复：慢查询已处理，连接数在回落。请再观察半小时。',
         },
         { at: 6, kind: 'note', text: '超时率还有 15%，继续排查缓存命中率。' },
+        { at: 6.1, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -2380,12 +2413,13 @@ const content: DemoContent = {
       description:
         '接口文档写的是失败后会按间隔重试，但我们的服务短暂重启之后，那段时间的回调就再也没有收到。想确认是配置问题还是重试没有生效。',
       priority: 'normal',
-      source: 'manual',
+      source: 'portal',
       tags: ['sync'],
-      owner: 'agentB',
+      owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 30,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
         { at: 1, kind: 'customer', text: '有人在看吗？这个问题影响我们对账。' },
         {
           at: 3,
@@ -2397,6 +2431,7 @@ const content: DemoContent = {
           kind: 'reply',
           text: '高总您好，抱歉回复晚了。我们确认是重试队列的配置问题，正在修复，漏掉的数据稍后帮您补发。',
         },
+        { at: 4.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 6,
           kind: 'customer',
@@ -2432,17 +2467,19 @@ const content: DemoContent = {
       description:
         '集团今年想统一会员权益，客人入住时希望能直接识别会员卡。想先了解有没有做过类似的对接，需要我们提供什么资料。',
       priority: 'low',
-      source: 'manual',
+      source: 'portal',
       tags: ['feature'],
-      owner: 'agentA',
+      owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 6,
       steps: [
+        { at: 0.5, kind: 'assign', to: 'agentA' },
         {
           at: 1,
           kind: 'reply',
           text: '魏总您好，可以对接。想确认一下，会员卡系统是集团自建的，还是第三方的？',
         },
+        { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',

@@ -851,7 +851,18 @@ const enUS = {
       resolved: 'Resolved',
       closed: 'Closed',
     },
+    noteEdit: {
+      action: 'Edit',
+      label: 'Note',
+      save: 'Save',
+      edited: 'Edited',
+      empty: 'A note cannot be empty',
+      denied: 'Only the author of a note can edit it',
+      gone: 'This note no longer exists',
+      failed: 'The note was not saved. Please try again',
+    },
     statusLine: '{{status}} · {{substatus}}',
+    priorityLine: 'Priority: {{priority}}',
     source: { manual: 'Entered by staff', portal: 'Customer portal' },
     impact: {
       self: 'Only me',
@@ -946,20 +957,20 @@ const enUS = {
     },
     timeline: {
       label: 'Timeline',
+      more: 'Message actions',
+      copyLink: 'Copy message link',
+      copyMessage: 'Copy message',
       older: 'Load earlier entries',
       olderFailed: 'Earlier entries could not be loaded.',
       description: 'Description',
       customerMessage: 'Customer message',
       recordedBy: 'Entered by {{name}}',
       reply: 'Reply',
-      replyManual: 'Replied in the original channel',
-      replyPortal: 'Visible to the customer',
+      replyManual: 'Logged reply',
       note: 'Internal note',
-      noteHint: 'Hidden from the customer',
       system: 'System',
       customer: 'Customer',
       someone: 'Someone',
-      customerSent: 'Sent from the portal',
     },
     activity: {
       created: '{{actor}} created the ticket',
@@ -1003,6 +1014,8 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
+      replyUnavailable:
+        'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
       label: 'Write a reply or note',
       close: 'Close',
       heading: {
@@ -1017,7 +1030,6 @@ const enUS = {
         note: 'Write an internal note…',
       },
       hint: {
-        replyManual: 'The customer won’t see this; it is only a record',
         replyPortal: 'The customer sees this',
         note: 'The customer won’t see this',
       },

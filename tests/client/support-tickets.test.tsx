@@ -106,6 +106,8 @@ const complete = {
 };
 const detail = {
   ...summary,
+  // Reaches the customer unless a test says not: that is what makes it a reply rather than a logged one.
+  portalVisible: true,
   description: 'The console is **blank** after signing in.',
   company: { id: 'c-1', name: 'Acme Robotics', status: 'active' },
   contact: {
@@ -572,6 +574,39 @@ describe('tickets list', () => {
     ).toBeInTheDocument();
   });
 
+  it('reads again every minute, and a read of its own that fails leaves the rows', async () => {
+    const setInterval = vi.spyOn(window, 'setInterval');
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: '#1024' });
+    const tick = () =>
+      act(() => {
+        const timers = setInterval.mock.calls.filter(
+          ([, delay]) => delay === 60_000,
+        );
+        (timers.at(-1)?.[0] as () => void)();
+      });
+
+    listAnswer = () => page([{ ...summary, number: 1025 }]);
+    tick();
+    expect(await screen.findByRole('link', { name: '#1025' })).toBeVisible();
+
+    const reads = () =>
+      api.mock.calls.filter(([call]) => call.path === 'tickets').length;
+    const before = reads();
+    listAnswer = () => apiError(500);
+    tick();
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('link', { name: '#1025' })).toBeVisible();
+
+    // Refresh, asked for, does say it failed.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.actions.refresh }),
+    );
+    expect(await screen.findByRole('alert')).toBeVisible();
+    setInterval.mockRestore();
+  });
+
   it('offers no New ticket without create', async () => {
     await render('/tickets/all', {
       'page:support.tickets': ['access'],
@@ -702,14 +737,13 @@ describe('ticket page', () => {
     const message = (await screen.findByText('Still broken.')).closest(
       'article',
     )!;
-    // Headed by who said it; the side and the words below say it is a customer's.
+    // Headed by who said it, its colour saying it is a customer's; where it came from is the ticket's Source.
     expect(message).toHaveAttribute(
       'aria-label',
       enUS.tickets.timeline.customerMessage,
     );
-    expect(
-      within(message).getByText(`· ${enUS.tickets.timeline.customerSent}`),
-    ).toBeInTheDocument();
+    expect(within(message).getByRole('banner')).toHaveTextContent(/^Li Lei/u);
+    expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
   const createdBy = (actorType: 'customer' | 'person') => ({
@@ -803,7 +837,14 @@ describe('ticket page', () => {
     listAnswer = () =>
       page([
         summary,
-        { ...summary, id: 't-2', number: 1025, title: 'Export times out' },
+        {
+          ...summary,
+          id: 't-2',
+          number: 1025,
+          title: 'Export times out',
+          ownerId: null,
+          owner: null,
+        },
       ]);
     await render('/tickets/all/t-1');
 
@@ -817,9 +858,13 @@ describe('ticket page', () => {
     // The number before the title, in its short form.
     expect(open).toHaveTextContent(`#1024${summary.title}`);
     expect(open).toHaveTextContent(summary.tags[0]!.name);
-    expect(
-      within(queue).getByRole('link', { name: /Export times out/u }),
-    ).toHaveAttribute('href', '/tickets/all/t-2');
+    // Every row says who owns it, or that nobody does.
+    expect(open).toHaveTextContent(summary.owner.name);
+    const unowned = within(queue).getByRole('link', {
+      name: /Export times out/u,
+    });
+    expect(unowned).toHaveTextContent(enUS.tickets.unassigned);
+    expect(unowned).toHaveAttribute('href', '/tickets/all/t-2');
   });
 
   it('shows a portal ticket’s impact, not sure included, and none on a ticket entered by staff', async () => {
@@ -1679,6 +1724,116 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  describe('editing an internal note', () => {
+    const note = (actorId: string) => ({
+      id: 'e-note',
+      ticketId: 't-1',
+      at: '2026-10-29T09:30:00.000Z',
+      type: 'note',
+      actorType: 'person',
+      actorId,
+      actor: { id: actorId, name: 'Agent One' },
+      content: 'Looks like the certificate',
+      action: null,
+      changes: null,
+      customerVisible: false,
+      editedAt: null,
+      files: [],
+    });
+
+    const openMenu = async (): Promise<void> => {
+      const message = (
+        await screen.findByText('Looks like the certificate')
+      ).closest('article')!;
+      await userEvent.click(
+        within(message).getByRole('button', {
+          name: enUS.tickets.timeline.more,
+        }),
+      );
+    };
+
+    it('lets its author correct it, and says it was edited', async () => {
+      entriesAnswer = () => ({ ...entries, data: [note(agent.id)] });
+      const patched = vi.fn();
+      const original = api.getMockImplementation()!;
+      api.mockImplementation((call: ApiCall) => {
+        if (
+          call.method === 'PATCH' &&
+          call.path === 'tickets/t-1/entries/e-note'
+        ) {
+          patched(call);
+          return {
+            data: {
+              ...note(agent.id),
+              content: 'It was the certificate',
+              editedAt: '2026-10-29T10:00:00.000Z',
+            },
+          };
+        }
+        return original(call);
+      });
+      try {
+        await render('/tickets/all/t-1');
+        await openMenu();
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: enUS.tickets.noteEdit.action,
+          }),
+        );
+        const box = await screen.findByRole('textbox', {
+          name: enUS.tickets.noteEdit.label,
+        });
+        await userEvent.clear(box);
+        await userEvent.type(box, 'It was the certificate');
+        await userEvent.click(
+          screen.getByRole('button', { name: enUS.tickets.noteEdit.save }),
+        );
+
+        expect(await screen.findByText('It was the certificate')).toBeVisible();
+        expect(screen.getByText(enUS.tickets.noteEdit.edited)).toBeVisible();
+        expect(patched).toHaveBeenCalledOnce();
+        expect(patched.mock.calls[0]?.[0].json).toEqual({
+          content: 'It was the certificate',
+        });
+      } finally {
+        api.mockImplementation(original);
+      }
+    });
+
+    it('offers a colleague’s note its link and words, not editing', async () => {
+      entriesAnswer = () => ({ ...entries, data: [note('someone-else')] });
+      await render('/tickets/all/t-1');
+      await openMenu();
+
+      expect(
+        await screen.findByRole('menuitem', {
+          name: enUS.tickets.timeline.copyLink,
+        }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('menuitem', {
+          name: enUS.tickets.timeline.copyMessage,
+        }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('menuitem', { name: enUS.tickets.noteEdit.action }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('goes to the message a link names', async () => {
+      entriesAnswer = () => ({ ...entries, data: [note(agent.id)] });
+      await render('/tickets/all/t-1#entry-e-note');
+      await screen.findByText('Looks like the certificate');
+
+      await waitFor(() =>
+        expect(document.activeElement).toHaveAttribute(
+          'data-entry-id',
+          'e-note',
+        ),
+      );
+    });
+  });
+
   it('says a ticket that is gone does not exist, without Retry', async () => {
     detailAnswer = () => apiError(404, 'TICKET_NOT_FOUND');
     await render('/tickets/all/t-1');
@@ -1686,6 +1841,10 @@ describe('ticket page', () => {
     expect(
       await screen.findByText(enUS.tickets.error.notFound),
     ).toBeInTheDocument();
+    // The list stays beside it, with another ticket a click away.
+    expect(
+      await screen.findByRole('navigation', { name: enUS.tickets.title }),
+    ).toHaveTextContent(summary.title);
     expect(
       screen.queryByRole('button', { name: 'Retry' }),
     ).not.toBeInTheDocument();
@@ -1793,6 +1952,29 @@ describe('ticket page', () => {
           timeStyle: 'medium',
         }).format(new Date(time.dateTime)),
       ),
+    ).toBeInTheDocument();
+  });
+
+  it('cannot reply on a ticket the portal does not show, and writes a note', async () => {
+    detailAnswer = () => ({ data: { ...detail, portalVisible: false } });
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    expect(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.reply,
+      }),
+    ).toBeDisabled();
+    await userEvent.click(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    );
+    expect(
+      await within(composer).findByRole('button', {
+        name: enUS.tickets.composer.send.note,
+      }),
     ).toBeInTheDocument();
   });
 

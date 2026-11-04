@@ -62,6 +62,8 @@ import {
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
+import { EmptyValue } from '../../empty-value.js';
+
 import { ApprovalStatusBadge } from '../../badges.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -443,9 +445,11 @@ function ApprovalPageContent({
             </PropertyRow>
             <PropertyRow label={t('approvals.fields.amount')}>
               <span className='tabular-nums'>
-                {approval.amount === null
-                  ? '—'
-                  : format.amount(approval.amount)}
+                {approval.amount === null ? (
+                  <EmptyValue />
+                ) : (
+                  format.amount(approval.amount)
+                )}
               </span>
             </PropertyRow>
             <PropertyRow label={t('approvals.fields.ticket')}>
@@ -468,11 +472,11 @@ function ApprovalPageContent({
                   </span>
                 )
               ) : (
-                '—'
+                <EmptyValue />
               )}
             </PropertyRow>
             <PropertyRow label={t('approvals.fields.applicant')}>
-              {approval.applicant?.name ?? '—'}
+              {approval.applicant?.name ?? <EmptyValue />}
             </PropertyRow>
             <PropertyRow label={t('approvals.fields.approver')}>
               <ApproverValue approval={approval} />
@@ -486,7 +490,7 @@ function ApprovalPageContent({
                   {format.dateTime(approval.submittedAt)}
                 </time>
               ) : (
-                '—'
+                <EmptyValue />
               )}
             </PropertyRow>
             <PropertyRow label={t('approvals.fields.decidedAt')}>
@@ -498,7 +502,7 @@ function ApprovalPageContent({
                   {format.dateTime(approval.decidedAt)}
                 </time>
               ) : (
-                '—'
+                <EmptyValue />
               )}
             </PropertyRow>
           </PropertyCard>
