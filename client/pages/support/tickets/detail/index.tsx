@@ -84,7 +84,7 @@ const MIDDLE =
 const CONVERSATION =
   'flex min-w-0 flex-col gap-4 lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pt-4 lg:[scrollbar-width:thin]';
 const ASIDE =
-  'flex min-w-0 flex-col gap-8 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-6 lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-6 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-6 lg:[scrollbar-width:thin]';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;

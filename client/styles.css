@@ -227,7 +227,7 @@
    aside) pads its cards by `p-6`, which the rule reaches past. */
 [data-framed='false'] + [data-framed='false'] {
   position: relative;
-  padding-top: calc(var(--spacing) * 8);
+  padding-top: calc(var(--spacing) * 6);
 }
 [data-framed='false'] + [data-framed='false']::before {
   content: '';

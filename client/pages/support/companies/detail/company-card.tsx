@@ -123,7 +123,7 @@ export function CompanyCard({
   ) => values.map((value) => ({ value, label: label(value) }));
 
   return (
-    <div className='flex flex-col gap-8'>
+    <div className='flex flex-col gap-6'>
       <PropertyCard
         title={t('companies.detail.card')}
         variant='inline'

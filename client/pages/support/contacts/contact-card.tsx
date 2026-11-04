@@ -143,7 +143,7 @@ export function ContactCard({
   ];
 
   return (
-    <div className='flex flex-col gap-8'>
+    <div className='flex flex-col gap-6'>
       <PropertyCard
         title={t('contacts.detail.card')}
         variant='inline'
