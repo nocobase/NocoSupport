@@ -894,10 +894,13 @@ const enUS = {
       noTargets: 'This service sets no SLA targets.',
     },
     duration: {
-      hm: '{{h}} h {{m}} min',
-      dh: '{{d}} d {{h}} h',
-      dhm: '{{d}} d {{h}} h {{m}} min',
-      dm: '{{d}} d {{m}} min',
+      d: '{{d}}d',
+      h: '{{h}}h',
+      m: '{{m}}m',
+      hm: '{{h}}h {{m}}m',
+      dh: '{{d}}d {{h}}h',
+      dhm: '{{d}}d {{h}}h {{m}}m',
+      dm: '{{d}}d {{m}}m',
     },
     create: {
       action: 'New ticket',

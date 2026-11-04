@@ -1036,7 +1036,7 @@ describe('ticket page', () => {
     });
   });
 
-  it('says how far overdue in minutes within the hour, where a clock would read as the countdown before it', async () => {
+  it('says how far overdue in days, hours and minutes, the minutes left out past a day', async () => {
     const overdue = (minutes: number) => () => ({
       data: {
         ...detail,
@@ -1060,7 +1060,7 @@ describe('ticket page', () => {
     const first = await render('/tickets/all/t-1');
     expect(
       await screen.findAllByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '47 minutes'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '47m'),
       ),
     ).not.toHaveLength(0);
     first.unmount();
@@ -1069,7 +1069,16 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
     expect(
       await screen.findAllByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '01:39'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '1h 39m'),
+      ),
+    ).not.toHaveLength(0);
+    cleanup();
+
+    detailAnswer = overdue(1500 + 7);
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findAllByText(
+        enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h'),
       ),
     ).not.toHaveLength(0);
   });
@@ -1232,7 +1241,7 @@ describe('ticket page', () => {
     });
     expect(
       await within(await header()).findByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '00:45'),
+        enUS.tickets.sla.remaining.replace('{{duration}}', '45m'),
       ),
     ).toBeInTheDocument();
     view.unmount();
@@ -1242,7 +1251,7 @@ describe('ticket page', () => {
     });
     expect(
       await within(await header()).findByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '2h'),
       ),
     ).toBeInTheDocument();
     view.unmount();
@@ -1340,7 +1349,7 @@ describe('ticket page', () => {
       await hoverTag(
         'breached',
         { firstResponse: met, resolution: running('breached', -120) },
-        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '2h'),
       ),
     ).toEqual([enUS.services.kind.resolution]);
     // Still running: the one that comes due first, not the later one.
@@ -1351,7 +1360,7 @@ describe('ticket page', () => {
           firstResponse: running('ok', 45),
           resolution: running('ok', 200),
         },
-        enUS.tickets.sla.remaining.replace('{{duration}}', '00:45'),
+        enUS.tickets.sla.remaining.replace('{{duration}}', '45m'),
       ),
     ).toEqual([enUS.services.kind.firstResponse]);
     // Two overdue: both.
@@ -1362,7 +1371,7 @@ describe('ticket page', () => {
           firstResponse: running('breached', -120),
           resolution: running('breached', -30),
         },
-        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '2h'),
       ),
     ).toEqual([
       enUS.services.kind.firstResponse,
@@ -1395,17 +1404,12 @@ describe('ticket page', () => {
       },
     });
     await render('/tickets/all/t-1');
-    // By the title and on the SLA card's tag as hh:mm, and in its row in words.
+    // By the title, on the SLA card's tag and in its row.
     expect(
       await screen.findAllByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '00:17'),
+        enUS.tickets.sla.remaining.replace('{{duration}}', '17m'),
       ),
-    ).toHaveLength(2);
-    expect(
-      screen.getByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '17 minutes'),
-      ),
-    ).toBeInTheDocument();
+    ).toHaveLength(3);
   });
 
   it('counts down at risk in the list beside a ticket, and turns to it without reading again', async () => {
@@ -1427,7 +1431,7 @@ describe('ticket page', () => {
           warnAt: inMinutes(-1),
           remainingMinutes: 4,
         }),
-        // Past an hour, the clock says the hours too.
+        // At risk with hours to go, in words: the seconds only count in the last hour.
         row('t-long', 15, {
           status: 'warning',
           dueAt: inMinutes(210),
@@ -1490,11 +1494,11 @@ describe('ticket page', () => {
       (await line('Ticket 11')).getByText(left('0[34]:[0-9]{2}')),
     ).toBeInTheDocument();
     expect(
-      (await line('Ticket 15')).getByText(left('03:(29:[0-9]{2}|30:0[01])')),
+      (await line('Ticket 15')).getByText(left('3h (30|31)m')),
     ).toBeInTheDocument();
     expect(
       (await line('Ticket 16')).getByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '1 day'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h'),
       ),
     ).toBeInTheDocument();
     expect(
@@ -1504,7 +1508,7 @@ describe('ticket page', () => {
       (await line('Ticket 12')).getByText(left('0[89]:[0-9]{2}')),
     ).toBeInTheDocument();
     expect(
-      (await line('Ticket 13')).getByText(left('00:30')),
+      (await line('Ticket 13')).getByText(left('30m')),
     ).toBeInTheDocument();
     expect(
       (await line('Ticket 14')).queryByText(left('.*')),
@@ -1667,9 +1671,9 @@ describe('ticket page', () => {
       ]);
     await render('/tickets/all/t-1');
 
-    // The tag has the time as hh:mm; its details in words.
+    // The tag and its details say the time in the same words.
     const left = new RegExp(
-      `^${enUS.tickets.sla.remaining.replace('{{duration}}', '01:3[01]')}$`,
+      `^${enUS.tickets.sla.remaining.replace('{{duration}}', '1h 3[01]m')}$`,
       'u',
     );
     const heading = await screen.findByRole('heading', { name: summary.title });
@@ -1683,7 +1687,7 @@ describe('ticket page', () => {
     // Either side of the minute, as the clock has moved on since the ticket was read.
     expect(details).toHaveTextContent(
       new RegExp(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '1 h 3[01] min'),
+        enUS.tickets.sla.remaining.replace('{{duration}}', '1h 3[01]m'),
         'u',
       ),
     );
@@ -1706,14 +1710,14 @@ describe('ticket page', () => {
     await userEvent.hover(
       within(
         await within(queue).findByRole('link', { name: /Another ticket/u }),
-      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '1 day')),
+      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h')),
     );
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent(enUS.services.kind.resolution),
     );
     // How far overdue to the minute, and when it was due, the tag saying only the days.
     expect(tooltip()).toHaveTextContent(
-      enUS.tickets.sla.overdue.replace('{{duration}}', '1 d 1 h 5 min'),
+      enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h 5m'),
     );
     expect(tooltip()).toHaveTextContent(/2026/u);
   });
@@ -1752,7 +1756,7 @@ describe('ticket page', () => {
       const view = await render('/tickets/all/t-1');
       const left = await (
         await header()
-      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '00:30'));
+      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '30m'));
       expect(left.className).toContain('success');
       view.unmount();
     }
@@ -1812,7 +1816,7 @@ describe('ticket page', () => {
         (await screen.findByRole('heading', { name: summary.title })).closest(
           'header',
         )!,
-      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '00:30')),
+      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '30m')),
     ).toBeInTheDocument();
   });
 

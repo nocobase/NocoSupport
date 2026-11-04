@@ -817,10 +817,13 @@ const zhCN: AppResource = {
       noTargets: '这个服务没有设置 SLA 时限。',
     },
     duration: {
-      hm: '{{h}} 小时 {{m}} 分钟',
-      dh: '{{d}} 天 {{h}} 小时',
-      dhm: '{{d}} 天 {{h}} 小时 {{m}} 分钟',
-      dm: '{{d}} 天 {{m}} 分钟',
+      d: '{{d}}d',
+      h: '{{h}}h',
+      m: '{{m}}m',
+      hm: '{{h}}h {{m}}m',
+      dh: '{{d}}d {{h}}h',
+      dhm: '{{d}}d {{h}}h {{m}}m',
+      dm: '{{d}}d {{m}}m',
     },
     create: {
       action: '新建工单',

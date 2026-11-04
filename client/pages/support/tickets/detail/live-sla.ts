@@ -73,31 +73,16 @@ export function liveSla(sla: Sla, readAt: number, now: number): LiveSla {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** How a whole number of days reads, in the current language. */
-export type DayLabel = (count: number) => string;
+const SECONDS_PER_HOUR = 3600;
 
-const withDays = (days: number, time: string, dayLabel: DayLabel): string =>
-  days > 0 ? `${dayLabel(days)} ${time}` : time;
-
-/** `47:12`, or `03:47:12` past an hour, as the time left counts down once a ticket is at risk. */
-export function secondsClock(seconds: number, dayLabel: DayLabel): string {
-  const hours = Math.floor(seconds / 3600);
-  const rest = `${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
-  return withDays(
-    Math.floor(hours / 24),
-    hours > 0 ? `${pad(hours % 24)}:${rest}` : rest,
-    dayLabel,
-  );
-}
-
-/** `01:39`, a time on a tag; `1 day 04:00` past a day, the days said only when there are some. */
-export function hoursMinutes(minutes: number, dayLabel: DayLabel): string {
-  const hours = Math.floor(minutes / 60);
-  return withDays(
-    Math.floor(hours / 24),
-    `${pad(hours % 24)}:${pad(minutes % 60)}`,
-    dayLabel,
-  );
+/**
+ * The time left as a clock, `47:12`, in the last hour of a timer at risk: only then do the seconds matter. Null earlier,
+ * or where the wall clock does not tell this timer's time, which is said in words instead.
+ */
+export function lastHourClock(seconds: number | null): string | null {
+  if (seconds === null || seconds >= SECONDS_PER_HOUR) return null;
+  const left = Math.max(0, seconds);
+  return `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
 }
 
 // One clock for the whole page: everything showing the SLA changes in the same instant.

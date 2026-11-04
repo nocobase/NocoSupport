@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 
 import { useTicketFormat } from '../format.js';
 import type { SlaKind } from '../types.js';
-import { type LiveTimer, secondsClock } from './live-sla.js';
+import { type LiveTimer, lastHourClock } from './live-sla.js';
 
 /** How one SLA timer stands, in words, its main line first: the SLA card's row and the SLA tag's details say the same. */
 export function useTimerLines(): (
@@ -61,13 +61,11 @@ export function useTimerLines(): (
           lines.push(
             timer.remainingMinutes >= 0
               ? t('tickets.sla.remaining', {
-                  // By the second once at risk, as the tag says it.
+                  // By the second in its last hour at risk, as the tag says it.
                   duration:
-                    timer.state === 'warning' && timer.secondsLeft !== null
-                      ? secondsClock(Math.max(0, timer.secondsLeft), (count) =>
-                          t('services.duration.days', { count }),
-                        )
-                      : format.duration(timer.remainingMinutes),
+                    (timer.state === 'warning'
+                      ? lastHourClock(timer.secondsLeft)
+                      : null) ?? format.duration(timer.remainingMinutes),
                 })
               : t('tickets.sla.overdue', {
                   duration: format.duration(-timer.remainingMinutes),

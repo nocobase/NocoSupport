@@ -459,15 +459,17 @@ label:has(> .sr-only:focus-visible),
   padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3.5);
 }
 /* The primitive places a row's count and its expand button for 8-unit rows;
-   both are 5 units high, so this centres them on the taller rows. */
+   both are 5 units high, so this centres them on the taller rows. By the row's
+   button, not its item: a row that expands is a Collapsible, whose slot
+   replaces the item's. */
 .app-navigation
-  [data-slot='sidebar-menu-item']
-  > :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
+  [data-slot='sidebar-menu-button']
+  ~ :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
   top: calc(var(--spacing) * 2.5);
 }
 .app-navigation
-  [data-slot='sidebar-menu-sub-item']
-  > [data-slot='sidebar-menu-action'] {
+  [data-slot='sidebar-menu-sub-button']
+  ~ [data-slot='sidebar-menu-action'] {
   top: calc(var(--spacing) * 1.75);
 }
 .app-navigation [data-slot='sidebar-menu-button'] > svg {

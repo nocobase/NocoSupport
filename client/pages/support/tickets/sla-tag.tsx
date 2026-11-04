@@ -9,17 +9,9 @@ import {
 } from '#components/ui/tooltip';
 
 import { SlaBadge } from '../badges.js';
-import {
-  type DayLabel,
-  hoursMinutes,
-  type LiveSummarySla,
-  secondsClock,
-} from './detail/live-sla.js';
+import { type LiveSummarySla, lastHourClock } from './detail/live-sla.js';
 import { useTicketFormat } from './format.js';
 import type { TicketSummary } from './types.js';
-
-const MINUTES_PER_HOUR = 60;
-const MINUTES_PER_DAY = 1440;
 
 /** One timer in a tag's details: which, and how it stands. */
 export interface SlaDetail {
@@ -61,8 +53,9 @@ export function SlaDetails({
 }
 
 /**
- * A ticket's SLA as a tag, the same wherever it is shown: the time left while it runs, by the second once at risk where
- * the wall clock tells it; how far overdue once past it; anything else as its status.
+ * A ticket's SLA as a tag, the same wherever it is shown: the time left while it runs in words (`2h 47m`), as a clock
+ * counting the seconds in its last hour at risk, where the wall clock tells it; how far overdue once past it; anything
+ * else as its status.
  */
 export function TicketSlaTag({
   sla,
@@ -72,20 +65,15 @@ export function TicketSlaTag({
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
-  const dayLabel: DayLabel = (count) => t('services.duration.days', { count });
+  const format = useTicketFormat();
   const left = sla.remainingMinutes;
   if (sla.status === 'breached' && left !== null && left < 0)
     return (
       <StatusBadge tone='danger' size={size} className='tabular-nums'>
         {t('tickets.sla.overdue', {
-          // Past a day the exact time no longer matters: the details on hover have it. Within the hour, in words:
-          // `00:47` is 47 seconds on the countdown just before it.
-          duration:
-            -left >= MINUTES_PER_DAY
-              ? dayLabel(Math.floor(-left / MINUTES_PER_DAY))
-              : -left < MINUTES_PER_HOUR
-                ? t('services.duration.minutes', { count: -left })
-                : hoursMinutes(-left, dayLabel),
+          // In words, not as a clock: `01:09` reads as seconds, as the countdown just before it did. Past a day the
+          // minutes no longer matter: the details on hover have them.
+          duration: format.duration(-left),
         })}
       </StatusBadge>
     );
@@ -100,9 +88,8 @@ export function TicketSlaTag({
     >
       {t('tickets.sla.remaining', {
         duration:
-          atRisk && sla.secondsLeft !== null
-            ? secondsClock(Math.max(0, sla.secondsLeft), dayLabel)
-            : hoursMinutes(Math.max(0, left), dayLabel),
+          (atRisk ? lastHourClock(sla.secondsLeft) : null) ??
+          format.duration(Math.max(0, left)),
       })}
     </StatusBadge>
   );
@@ -119,7 +106,6 @@ export function SummarySlaTag({
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
-  const dayLabel: DayLabel = (count) => t('services.duration.days', { count });
   const format = useTicketFormat();
   const left = sla.remainingMinutes;
   const lines: string[] = [];
@@ -128,9 +114,9 @@ export function SummarySlaTag({
       left >= 0
         ? t('tickets.sla.remaining', {
             duration:
-              sla.status === 'warning' && sla.secondsLeft !== null
-                ? secondsClock(Math.max(0, sla.secondsLeft), dayLabel)
-                : format.duration(left),
+              (sla.status === 'warning'
+                ? lastHourClock(sla.secondsLeft)
+                : null) ?? format.duration(left),
           })
         : t('tickets.sla.overdue', { duration: format.exactDuration(-left) }),
     );

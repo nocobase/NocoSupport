@@ -20,7 +20,7 @@ export interface TicketFormat {
   readonly fullDateTime: (iso: string) => string;
   /** A calendar date `YYYY-MM-DD` (or an instant), in the current language. */
   readonly date: (value: string) => string;
-  /** Business minutes as "2 h 15 min", "3 d 4 h" or "45 min". */
+  /** Business minutes as "2h 15m", "3d 4h" or "45m". */
   readonly duration: (minutes: number) => string;
   /** The same to the minute, however long: `duration` leaves the minutes out past a day. */
   readonly exactDuration: (minutes: number) => string;
@@ -58,19 +58,18 @@ export function useTicketFormat(): TicketFormat {
     };
     const duration = (input: number): string => {
       const minutes = Math.max(0, Math.round(Math.abs(input)));
-      if (minutes < 60)
-        return t('services.duration.minutes', { count: minutes });
+      if (minutes < 60) return t('tickets.duration.m', { m: minutes });
       const hours = Math.floor(minutes / 60);
       if (hours < 24)
         return minutes % 60
           ? t('tickets.duration.hm', { h: hours, m: minutes % 60 })
-          : t('services.duration.hours', { count: hours });
+          : t('tickets.duration.h', { h: hours });
       return hours % 24
         ? t('tickets.duration.dh', {
             d: Math.floor(hours / 24),
             h: hours % 24,
           })
-        : t('services.duration.days', { count: hours / 24 });
+        : t('tickets.duration.d', { d: hours / 24 });
     };
 
     return {
