@@ -127,7 +127,6 @@ export function useTicketColumns({
           <SlaCell
             sla={row.original.sla}
             paused={row.original.status === 'paused'}
-            duration={format.duration}
           />
         ),
       },

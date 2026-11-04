@@ -33,9 +33,10 @@ import {
   type TicketOptions,
   type TicketService,
 } from '../types.js';
-import { type LiveTimer, secondsClock, useLiveSla } from './live-sla.js';
+import { type LiveTimer, useLiveSla } from './live-sla.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusField } from './status-field.js';
+import { useTimerLines } from './timer-lines.js';
 
 const ID = 'ticket-card';
 
@@ -588,11 +589,7 @@ export function SlaCard({
               kind !== 'nextResponse' || sla.timers[kind].state !== 'none',
           ).map((kind) => (
             <PropertyRow key={kind} label={t(`services.kind.${kind}`)}>
-              <TimerValue
-                kind={kind}
-                timer={sla.timers[kind]}
-                format={format}
-              />
+              <TimerValue kind={kind} timer={sla.timers[kind]} />
             </PropertyRow>
           ))}
           <PropertyRow label={t('tickets.sla.pausedTotal')}>
@@ -622,67 +619,11 @@ export function SlaCard({
 function TimerValue({
   kind,
   timer,
-  format,
 }: {
   readonly kind: (typeof SLA_KINDS)[number];
   readonly timer: LiveTimer;
-  readonly format: ReturnType<typeof useTicketFormat>;
 }): ReactElement {
-  const { t } = useTranslation();
-  const lines: string[] = [];
-  switch (timer.state) {
-    case 'none':
-      lines.push(t('tickets.sla.none'));
-      break;
-    case 'paused':
-      lines.push(t('tickets.sla.paused'));
-      break;
-    case 'met':
-      lines.push(
-        timer.at
-          ? t('tickets.sla.metAt', { time: format.dateTime(timer.at) })
-          : t('tickets.sla.status.ok'),
-      );
-      break;
-    case 'breached':
-      lines.push(t('tickets.sla.status.breached'));
-      if (timer.at)
-        lines.push(
-          kind === 'resolution'
-            ? t('tickets.sla.completedLate', {
-                time: format.dateTime(timer.at),
-              })
-            : t('tickets.sla.respondedLate', {
-                time: format.dateTime(timer.at),
-              }),
-        );
-      else if (timer.remainingMinutes !== null)
-        lines.push(
-          t('tickets.sla.overdue', {
-            duration: format.duration(-timer.remainingMinutes),
-          }),
-        );
-      break;
-    default:
-      if (timer.remainingMinutes !== null)
-        lines.push(
-          timer.remainingMinutes >= 0
-            ? t('tickets.sla.remaining', {
-                // By the second once at risk, as the badge by the title says it.
-                duration:
-                  timer.state === 'warning' && timer.secondsLeft !== null
-                    ? secondsClock(Math.max(0, timer.secondsLeft))
-                    : format.duration(timer.remainingMinutes),
-              })
-            : t('tickets.sla.overdue', {
-                duration: format.duration(-timer.remainingMinutes),
-              }),
-        );
-      if (timer.dueAt)
-        lines.push(
-          t('tickets.sla.dueAt', { time: format.dateTime(timer.dueAt) }),
-        );
-  }
+  const lines = useTimerLines()(kind, timer);
   return (
     <span className='flex flex-col py-1'>
       {lines.map((line, index) => (

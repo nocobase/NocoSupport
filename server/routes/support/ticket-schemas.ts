@@ -335,6 +335,10 @@ export const TicketSummary = z
       warnAt: Instant.nullable().meta({
         description: 'When the first warning of a running timer starts.',
       }),
+      kind: z
+        .enum(['firstResponse', 'nextResponse', 'resolution'])
+        .nullable()
+        .meta({ description: 'Which timer `dueAt` is.' }),
       remainingMinutes: z.number().int().nullable().meta({
         description:
           'Business minutes until `dueAt`, negative once overdue, for telling whether the wall clock can count it down.',

@@ -923,7 +923,9 @@ describe('ticket page', () => {
       resolution: running('breached', -120),
     });
     expect(
-      await within(await header()).findByText(enUS.tickets.sla.status.breached),
+      await within(await header()).findByText(
+        enUS.tickets.sla.overdue.replace('{{duration}}', '2 hours'),
+      ),
     ).toBeInTheDocument();
     view.unmount();
 
@@ -1049,6 +1051,93 @@ describe('ticket page', () => {
     expect(
       (await line('Ticket 14')).queryByText(left('.*')),
     ).not.toBeInTheDocument();
+  });
+
+  it('says more when the SLA tag is hovered: every timer by the title, the next one in the list', async () => {
+    const dueAt = new Date(Date.now() + 90 * 60_000).toISOString();
+    const resolutionDue = new Date(Date.now() + 600 * 60_000).toISOString();
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        sla: {
+          ...detail.sla,
+          status: 'ok',
+          timers: {
+            firstResponse: {
+              state: 'ok',
+              target: 240,
+              dueAt,
+              at: null,
+              remainingMinutes: 90,
+              warnMinutes: 6,
+            },
+            nextResponse: { state: 'none', at: null, remainingMinutes: null },
+            resolution: {
+              state: 'ok',
+              target: 1440,
+              dueAt: resolutionDue,
+              at: null,
+              remainingMinutes: 600,
+              warnMinutes: null,
+            },
+          },
+        },
+      },
+    });
+    listAnswer = () =>
+      page([
+        summary,
+        {
+          ...summary,
+          id: 't-other',
+          title: 'Another ticket',
+          sla: {
+            status: 'breached',
+            dueAt: '2026-10-29T08:00:00.000Z',
+            warnAt: null,
+            kind: 'resolution',
+            remainingMinutes: -120,
+          },
+        },
+      ]);
+    await render('/tickets/all/t-1');
+
+    const left = enUS.tickets.sla.remaining.replace(
+      '{{duration}}',
+      '1 h 30 min',
+    );
+    const heading = await screen.findByRole('heading', { name: summary.title });
+    await userEvent.hover(
+      await within(heading.closest('header')!).findByText(left),
+    );
+    const tooltip = () =>
+      document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')!;
+    await waitFor(() => expect(tooltip()).toBeInTheDocument());
+    const details = tooltip();
+    expect(
+      within(details).getByText(enUS.services.kind.firstResponse),
+    ).toBeInTheDocument();
+    expect(
+      within(details).getByText(enUS.services.kind.resolution),
+    ).toBeInTheDocument();
+    expect(
+      within(details).queryByText(enUS.services.kind.nextResponse),
+    ).not.toBeInTheDocument();
+    await userEvent.unhover(
+      await within(heading.closest('header')!).findByText(left),
+    );
+
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    await userEvent.hover(
+      within(
+        await within(queue).findByRole('link', { name: /Another ticket/u }),
+      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '2 hours')),
+    );
+    await waitFor(() =>
+      expect(tooltip()).toHaveTextContent(enUS.services.kind.resolution),
+    );
   });
 
   it('counts down and turns to at risk only once the warning starts', async () => {

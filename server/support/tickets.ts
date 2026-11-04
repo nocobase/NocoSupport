@@ -770,6 +770,7 @@ export interface TicketSummaryView {
     status: SlaView['status'];
     dueAt: string | null;
     warnAt: string | null;
+    kind: 'firstResponse' | 'nextResponse' | 'resolution' | null;
     remainingMinutes: number | null;
   };
   createdAt: string;
@@ -852,6 +853,14 @@ function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {
     ),
     dueAt: iso(row.slaDueAt),
     warnAt: iso(row.slaWarnAt),
+    kind:
+      (
+        [
+          ['firstResponse', row.firstResponseDueAt],
+          ['nextResponse', row.nextResponseDueAt],
+          ['resolution', row.resolutionDueAt],
+        ] as const
+      ).find(([, at]) => toDate(at)?.getTime() === due?.getTime())?.[0] ?? null,
     remainingMinutes: policy && due ? remainingMinutes(now, due, policy) : null,
   };
 }

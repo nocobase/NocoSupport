@@ -83,6 +83,8 @@ export interface TicketSummary {
     readonly status: SlaStatus;
     readonly dueAt: string | null;
     readonly warnAt?: string | null;
+    /** Which timer `dueAt` is. */
+    readonly kind?: SlaKind | null;
     readonly remainingMinutes?: number | null;
   };
   readonly createdAt: string;

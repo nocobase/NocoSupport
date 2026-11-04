@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router';
 import { cn } from 'cn';
 
 import { relativeTime } from '../../list-row-styles.js';
-import { TicketSlaTag } from '../sla-tag.js';
+import { SummarySlaTag } from '../sla-tag.js';
 import type { TicketSummary } from '../types.js';
 import { useLiveSummarySla } from './live-sla.js';
 
@@ -104,7 +104,7 @@ function QueueSlaTag({
   if (sla.status !== 'warning' && sla.status !== 'breached') return null;
   return (
     <span className='ml-auto shrink-0'>
-      <TicketSlaTag sla={sla} size='sm' />
+      <SummarySlaTag read={read} sla={sla} size='sm' />
     </span>
   );
 }

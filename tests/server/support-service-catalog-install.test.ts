@@ -221,6 +221,7 @@ test("a ticket warns by its service's latest warning but keeps the time limit it
   const listed = (await send(lead, 'GET', '/tickets')).body!.data.find(
     (row: { id: string }) => row.id === ticket.body!.data.id,
   );
+  expect(listed.sla.kind).toBe('firstResponse');
   expect(listed.sla.remainingMinutes).toBeGreaterThanOrEqual(59);
   expect(
     (Date.parse(listed.sla.dueAt) - Date.parse(listed.sla.warnAt)) / 60_000,

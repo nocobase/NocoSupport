@@ -11,18 +11,16 @@ import {
 
 import { TagBadge } from '../badges.js';
 import { useLiveSummarySla } from './detail/live-sla.js';
-import { TicketSlaTag } from './sla-tag.js';
+import { SummarySlaTag } from './sla-tag.js';
 import type { TagRef, TicketSummary } from './types.js';
 
 export function SlaCell({
   sla: read,
   paused,
-  duration,
 }: {
   readonly sla: TicketSummary['sla'];
   /** Whether the ticket is paused: with no timer left running, that is where its SLA stands. */
   readonly paused: boolean;
-  readonly duration: (minutes: number) => string;
 }): ReactElement {
   const { t } = useTranslation();
   const sla = useLiveSummarySla(read);
@@ -32,16 +30,9 @@ export function SlaCell({
     return (
       <StatusBadge tone='neutral'>{t('tickets.sla.headerPaused')}</StatusBadge>
     );
-  const left = sla.remainingMinutes;
   return (
-    <div className='flex items-center gap-2 whitespace-nowrap'>
-      <TicketSlaTag sla={sla} />
-      {/* The tag says the time left; how far overdue it does not. */}
-      {sla.status === 'breached' && left !== null && left < 0 ? (
-        <span className='text-muted-foreground'>
-          {t('tickets.sla.overdue', { duration: duration(-left) })}
-        </span>
-      ) : null}
+    <div className='whitespace-nowrap'>
+      <SummarySlaTag read={read} sla={sla} />
     </div>
   );
 }

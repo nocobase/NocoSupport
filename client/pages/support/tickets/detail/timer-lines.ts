@@ -1,0 +1,74 @@
+import { useTranslation } from '@nocobase/i18n/client';
+
+import { useTicketFormat } from '../format.js';
+import type { SlaKind } from '../types.js';
+import { type LiveTimer, secondsClock } from './live-sla.js';
+
+/** How one SLA timer stands, in words, its main line first: the SLA card's row and the SLA tag's details say the same. */
+export function useTimerLines(): (
+  kind: SlaKind,
+  timer: LiveTimer,
+) => readonly string[] {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  return (kind, timer) => {
+    const lines: string[] = [];
+    switch (timer.state) {
+      case 'none':
+        lines.push(t('tickets.sla.none'));
+        break;
+      case 'paused':
+        lines.push(t('tickets.sla.paused'));
+        break;
+      case 'met':
+        lines.push(
+          timer.at
+            ? t('tickets.sla.metAt', { time: format.dateTime(timer.at) })
+            : t('tickets.sla.status.ok'),
+        );
+        break;
+      case 'breached':
+        // How far overdue says it is breached; only one already settled needs the word.
+        if (!timer.at && timer.remainingMinutes !== null) {
+          lines.push(
+            t('tickets.sla.overdue', {
+              duration: format.duration(-timer.remainingMinutes),
+            }),
+          );
+          break;
+        }
+        lines.push(t('tickets.sla.status.breached'));
+        if (timer.at)
+          lines.push(
+            kind === 'resolution'
+              ? t('tickets.sla.completedLate', {
+                  time: format.dateTime(timer.at),
+                })
+              : t('tickets.sla.respondedLate', {
+                  time: format.dateTime(timer.at),
+                }),
+          );
+        break;
+      default:
+        if (timer.remainingMinutes !== null)
+          lines.push(
+            timer.remainingMinutes >= 0
+              ? t('tickets.sla.remaining', {
+                  // By the second once at risk, as the tag says it.
+                  duration:
+                    timer.state === 'warning' && timer.secondsLeft !== null
+                      ? secondsClock(Math.max(0, timer.secondsLeft))
+                      : format.duration(timer.remainingMinutes),
+                })
+              : t('tickets.sla.overdue', {
+                  duration: format.duration(-timer.remainingMinutes),
+                }),
+          );
+        if (timer.dueAt)
+          lines.push(
+            t('tickets.sla.dueAt', { time: format.dateTime(timer.dueAt) }),
+          );
+    }
+    return lines;
+  };
+}

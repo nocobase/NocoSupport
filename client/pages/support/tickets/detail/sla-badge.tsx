@@ -3,9 +3,10 @@ import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 
-import { TicketSlaTag } from '../sla-tag.js';
+import { SlaDetails, TicketSlaTag } from '../sla-tag.js';
 import { SLA_KINDS, type Sla, type SlaKind } from '../types.js';
 import { type LiveSla, useLiveSla } from './live-sla.js';
+import { useTimerLines } from './timer-lines.js';
 
 interface NextTimer {
   readonly kind: SlaKind;
@@ -28,7 +29,7 @@ function nextTimer(sla: LiveSla): NextTimer | undefined {
 
 /**
  * The SLA tag of a ticket's page, by its title and on its SLA card: the same tag as in the lists, of the timer still
- * running that comes due first (which one on hover, and in the SLA card). With none running but one paused, it says so.
+ * running that comes due first, every timer's details on hover. With none running but one paused, it says so.
  */
 export function TicketSlaBadge({
   sla: read,
@@ -36,27 +37,33 @@ export function TicketSlaBadge({
   readonly sla: Sla;
 }): ReactElement {
   const { t } = useTranslation();
+  const timerLines = useTimerLines();
   const sla = useLiveSla(read);
   const next = nextTimer(sla);
-  if (
-    !next &&
-    sla.status !== 'breached' &&
-    SLA_KINDS.some((kind) => sla.timers[kind].state === 'paused')
-  )
-    return (
-      <StatusBadge tone='neutral' size='sm'>
-        {t('tickets.sla.headerPaused')}
-      </StatusBadge>
-    );
+  const details = SLA_KINDS.filter(
+    (kind) => sla.timers[kind].state !== 'none',
+  ).map((kind) => ({
+    label: t(`services.kind.${kind}`),
+    lines: timerLines(kind, sla.timers[kind]),
+  }));
   return (
-    <TicketSlaTag
-      sla={{
-        status: sla.status,
-        secondsLeft: next?.secondsLeft ?? null,
-        remainingMinutes: next?.remaining ?? null,
-      }}
-      size='sm'
-      title={next ? t(`services.kind.${next.kind}`) : undefined}
-    />
+    <SlaDetails details={details}>
+      {!next &&
+      sla.status !== 'breached' &&
+      SLA_KINDS.some((kind) => sla.timers[kind].state === 'paused') ? (
+        <StatusBadge tone='neutral' size='sm'>
+          {t('tickets.sla.headerPaused')}
+        </StatusBadge>
+      ) : (
+        <TicketSlaTag
+          sla={{
+            status: sla.status,
+            secondsLeft: next?.secondsLeft ?? null,
+            remainingMinutes: next?.remaining ?? null,
+          }}
+          size='sm'
+        />
+      )}
+    </SlaDetails>
   );
 }
