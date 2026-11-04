@@ -156,6 +156,10 @@ export default function WorkflowPresetsPage(): ReactElement {
 
   return (
     <div className='flex max-w-4xl flex-col gap-4'>
+      {/* A failed refresh keeps the values it could not refresh, so it has to say so. */}
+      {request.error && presets ? (
+        <LoadError error={request.error} onRetry={reload} />
+      ) : null}
       {content}
       {/* Edit reminder settings opens over the overview (design §6). */}
       <Outlet context={{ reload }} />

@@ -7,7 +7,6 @@ import { WorkflowDefinitionList } from '#extensions/nocobase-workflow-management
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
-import { TableSkeleton } from '../skeletons.js';
 import { useWorkflowTitle } from './labels.js';
 
 interface WorkflowSummary {
@@ -71,10 +70,9 @@ export default function WorkflowDefinitionsPage(): ReactElement {
       loaded={loaded}
       loading={request.loading}
       status={
+        // While it loads, the table says so itself.
         request.error ? (
           <LoadError error={request.error} onRetry={request.reload} />
-        ) : request.data === undefined ? (
-          <TableSkeleton rows={1} />
         ) : null
       }
       empty={t('workflows.empty')}

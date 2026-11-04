@@ -216,6 +216,10 @@ export default function ScheduledTaskPage(): ReactElement {
 
   return (
     <PageContainer>
+      {/* A failed refresh keeps what it could not refresh, so it has to say so. */}
+      {request.error ? (
+        <LoadError error={request.error} onRetry={request.reload} />
+      ) : null}
       <PageHeader
         title={
           <span className='flex flex-wrap items-center gap-2'>
@@ -296,6 +300,10 @@ export default function ScheduledTaskPage(): ReactElement {
         <h2 id='scheduled-task-runs' className='text-base font-semibold'>
           {t('scheduledTasks.history')}
         </h2>
+        {/* A failed refresh keeps the rows it could not refresh, so it has to say so. */}
+        {runs.error && firstPage ? (
+          <LoadError error={runs.error} onRetry={runs.reload} />
+        ) : null}
         {runs.error && !firstPage ? (
           <LoadError error={runs.error} onRetry={runs.reload} />
         ) : !firstPage ? (

@@ -107,6 +107,19 @@ export default function CompanyTicketsTab(): ReactElement {
   const { reload, loading, error } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
+  // A page past the end, after the last row of the last page left the result: back to the new last page. `DataTable`
+  // treats an empty page of a non-empty result as still loading, and hides the pager with it.
+  if (
+    !request.loading &&
+    !request.error &&
+    rows?.length === 0 &&
+    total &&
+    pagination.pageIndex > 0
+  )
+    setPagination({
+      ...pagination,
+      pageIndex: Math.max(0, Math.ceil(total / PAGE_SIZE) - 1),
+    });
 
   // A new ticket changes the tab's count, which the company's detail carries.
   const reloadAll = useCallback(() => {

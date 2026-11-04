@@ -1,8 +1,6 @@
-import { useTranslation } from '@nocobase/i18n/client';
 import { SquareCheckBigIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
-import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -33,22 +31,5 @@ export function TasksEmpty({
       </EmptyHeader>
       {action ? <EmptyContent>{action}</EmptyContent> : null}
     </Empty>
-  );
-}
-
-/** The table's "nothing matches" line with Clear filters (guideline S3). */
-export function TasksNoResults({
-  onClear,
-}: {
-  readonly onClear: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div className='flex flex-col items-center gap-2'>
-      <span>{t('tasks.noResults')}</span>
-      <Button variant='link' size='sm' onClick={onClear}>
-        {t('support.filters.clear')}
-      </Button>
-    </div>
   );
 }

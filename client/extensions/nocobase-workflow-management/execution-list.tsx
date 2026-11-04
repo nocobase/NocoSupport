@@ -1,3 +1,4 @@
+import type { ListState } from '@nocobase/app-client';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   CellContext,
@@ -24,7 +25,9 @@ export interface WorkflowExecutionListProps {
   loading: boolean;
   filters: ReactNode;
   status?: ReactNode;
-  empty: ReactNode;
+  listState?: ListState;
+  onClearFilters?: () => void;
+  empty?: ReactNode;
   labels: {
     refresh: string;
     record: string;
@@ -71,6 +74,8 @@ export function WorkflowExecutionList({
   onSort,
   onSortState,
   sortedBy = 'createdAt',
+  listState,
+  onClearFilters,
   onRefresh,
   pagination,
   previousDisabled,
@@ -91,74 +96,82 @@ export function WorkflowExecutionList({
         </Button>
       </div>
       {status}
-      <div className='bg-card'>
-        <DataTable
-          data={rows}
-          getRowId={(row) => row.id}
-          pagination={false}
-          manualSorting
-          sortingState={[{ id: sortedBy, desc: order === 'newest' }]}
-          loading={loading}
-          emptyMessage={
-            loaded ? (
-              <Empty>
-                <EmptyDescription>{empty}</EmptyDescription>
-              </Empty>
-            ) : (
-              ''
-            )
-          }
-          columns={[
-            {
-              id: 'record',
-              header: labels.record,
-              enableSorting: false,
-              cell: ExecutionRecordCell,
-            },
-            {
-              id: 'workflow',
-              header: labels.workflow,
-              enableSorting: false,
-              cell: ExecutionWorkflowCell,
-            },
-            // Application change: the state sorts when the page passes `onSortState`.
-            stateMeta
-              ? {
-                  id: 'state',
-                  accessorFn: () => null,
-                  enableSorting: true,
-                  meta: stateMeta,
-                  header: ExecutionStateHeader,
-                  cell: ExecutionStateCell,
-                }
-              : {
-                  id: 'state',
-                  header: labels.state,
-                  enableSorting: false,
-                  cell: ExecutionStateCell,
-                },
-            // Application addition (tasks design §3.10): who the record belongs to, as both workflows' rows carry it.
-            ...(labels.owner
-              ? [
-                  {
-                    id: 'owner',
-                    header: labels.owner,
+      {(listState !== undefined || loaded || loading) && (
+        <div className='bg-card'>
+          <DataTable
+            data={rows}
+            listState={
+              listState ??
+              (!loaded ? 'loading' : rows.length ? 'ready' : 'empty')
+            }
+            onRetry={onRefresh}
+            onClearFilters={onClearFilters}
+            getRowId={(row) => row.id}
+            pagination={false}
+            manualSorting
+            sortingState={[{ id: sortedBy, desc: order === 'newest' }]}
+            loading={loading}
+            emptyMessage={
+              loaded ? (
+                <Empty>
+                  <EmptyDescription>{empty}</EmptyDescription>
+                </Empty>
+              ) : (
+                ''
+              )
+            }
+            columns={[
+              {
+                id: 'record',
+                header: labels.record,
+                enableSorting: false,
+                cell: ExecutionRecordCell,
+              },
+              {
+                id: 'workflow',
+                header: labels.workflow,
+                enableSorting: false,
+                cell: ExecutionWorkflowCell,
+              },
+              // Application change: the state sorts when the page passes `onSortState`.
+              stateMeta
+                ? {
+                    id: 'state',
+                    accessorFn: () => null,
+                    enableSorting: true,
+                    meta: stateMeta,
+                    header: ExecutionStateHeader,
+                    cell: ExecutionStateCell,
+                  }
+                : {
+                    id: 'state',
+                    header: labels.state,
                     enableSorting: false,
-                    cell: ExecutionOwnerCell,
+                    cell: ExecutionStateCell,
                   },
-                ]
-              : []),
-            {
-              id: 'createdAt',
-              accessorFn: (row) => row.createdAt,
-              enableSorting: true,
-              meta: activityMeta,
-              header: ExecutionDateHeader,
-              cell: ExecutionCreatedAtCell,
-            },
-          ]}
-        />
-      </div>
+              // Application addition (tasks design §3.10): who the record belongs to, as both workflows' rows carry it.
+              ...(labels.owner
+                ? [
+                    {
+                      id: 'owner',
+                      header: labels.owner,
+                      enableSorting: false,
+                      cell: ExecutionOwnerCell,
+                    },
+                  ]
+                : []),
+              {
+                id: 'createdAt',
+                accessorFn: (row) => row.createdAt,
+                enableSorting: true,
+                meta: activityMeta,
+                header: ExecutionDateHeader,
+                cell: ExecutionCreatedAtCell,
+              },
+            ]}
+          />
+        </div>
+      )}
       <div className='flex flex-wrap items-center justify-between gap-3 text-sm'>
         <p>{pagination}</p>
         <div className='flex gap-2'>

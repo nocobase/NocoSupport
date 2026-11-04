@@ -59,9 +59,10 @@ function approvalPath(id: string): string {
 
 /**
  * Moves focus to a feed card once it can take it: after a decision, or back from the detail on a narrow screen, where
- * the list shows again only after the URL changed. Tries for a few frames.
+ * the list shows again only after the URL changed, and a closing dialog holds focus until it has gone. Tries for up to
+ * a second.
  */
-function focusCard(id: string, tries = 10): void {
+function focusCard(id: string, tries = 60): void {
   requestAnimationFrame(() => {
     const card = document.querySelector<HTMLElement>(
       `[data-inbox-feed-item="${CSS.escape(id)}"]`,

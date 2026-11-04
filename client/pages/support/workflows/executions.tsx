@@ -14,7 +14,6 @@ import {
   TicketStatusBadge,
 } from '../badges.js';
 import { LoadError } from '../load-error.js';
-import { TableSkeleton } from '../skeletons.js';
 import { FilterSelect } from '../tickets/filter-select.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { useTicketOptions } from '../tickets/options.js';
@@ -236,15 +235,26 @@ export default function WorkflowExecutionsPage(): ReactElement {
         </>
       }
       status={
+        // While it loads, the table says so itself.
         request.error ? (
           <LoadError error={request.error} onRetry={request.reload} />
-        ) : request.data === undefined ? (
-          <TableSkeleton />
         ) : null
+      }
+      // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
+      listState={
+        filtered && request.data !== undefined && rows.length === 0
+          ? 'no-results'
+          : undefined
+      }
+      onClearFilters={() =>
+        updateParams((params) => {
+          params.delete('status');
+          params.delete('page');
+        })
       }
       empty={
         filtered
-          ? t('workflows.executions.noResults')
+          ? undefined
           : `${t('workflows.executions.empty.title')} ${t('workflows.executions.empty.description')}`
       }
       labels={{

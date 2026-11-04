@@ -315,16 +315,11 @@ function ApprovalList({
         pageSizeOptions={PAGE_SIZES}
         showSelectedCount={false}
         loading={loading}
-        emptyMessage={
-          rowsFiltered ? (
-            <div className='flex flex-col items-center gap-2'>
-              <span>{t('approvals.noResults')}</span>
-              <Button variant='link' size='sm' onClick={clearFilters}>
-                {t('support.filters.clear')}
-              </Button>
-            </div>
-          ) : null
+        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
+        listState={
+          rowsFiltered && (rows ?? []).length === 0 ? 'no-results' : undefined
         }
+        onClearFilters={clearFilters}
       />
     );
   }

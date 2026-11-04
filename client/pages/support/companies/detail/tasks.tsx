@@ -17,7 +17,7 @@ import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
 import { useTaskColumns } from '../../tasks/columns.js';
-import { TasksEmpty, TasksNoResults } from '../../tasks/list-states.js';
+import { TasksEmpty } from '../../tasks/list-states.js';
 import { useAnyTask } from '../../tasks/list-data.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type { TaskSummary, TasksOutletContext } from '../../tasks/types.js';
@@ -74,6 +74,19 @@ export default function CompanyTasksTab(): ReactElement {
   const { loading } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
+  // A page past the end, after the last row of the last page left the result: back to the new last page. `DataTable`
+  // treats an empty page of a non-empty result as still loading, and hides the pager with it.
+  if (
+    !request.loading &&
+    !request.error &&
+    rows?.length === 0 &&
+    total &&
+    pagination.pageIndex > 0
+  )
+    setPagination({
+      ...pagination,
+      pageIndex: Math.max(0, Math.ceil(total / PAGE_SIZE) - 1),
+    });
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const filtered = Boolean(shownQuery.get('status'));
   const probe = useAnyTask({
@@ -176,9 +189,9 @@ export default function CompanyTasksTab(): ReactElement {
         pageSizeOptions={[PAGE_SIZE]}
         showSelectedCount={false}
         loading={loading}
-        emptyMessage={
-          filtered ? <TasksNoResults onClear={clearFilters} /> : null
-        }
+        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
+        listState={filtered && rows.length === 0 ? 'no-results' : undefined}
+        onClearFilters={clearFilters}
       />
     );
   }

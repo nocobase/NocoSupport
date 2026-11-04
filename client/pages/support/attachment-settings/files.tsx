@@ -382,14 +382,9 @@ export default function AttachmentFilesTab(): ReactElement {
         manualPagination
         rowCount={total ?? 0}
         manualSorting
-        emptyMessage={
-          <div className='flex flex-col items-center gap-2'>
-            <span>{t('attachmentSettings.files.noResults')}</span>
-            <Button variant='link' size='sm' onClick={clearFilters}>
-              {t('support.filters.clear')}
-            </Button>
-          </div>
-        }
+        // Only the filters can empty the list here: the standard "no results" line, with Clear beside the list.
+        listState={rows.length === 0 ? 'no-results' : undefined}
+        onClearFilters={clearFilters}
       />
     );
 
@@ -411,6 +406,8 @@ export default function AttachmentFilesTab(): ReactElement {
           onClear={clearFilters}
         />
       </div>
+      {/* A failed refresh keeps the rows it could not refresh, so it has to say so. */}
+      {error && rows ? <LoadError error={error} onRetry={reload} /> : null}
       {content}
       <DeleteDialog
         open={deletion.open}

@@ -11,3 +11,7 @@ Keep internal package directories, workspace patterns and `workspace:` dependenc
 ## Dev server file access
 
 `vite.config.ts` sets `server.fs.deny` so the dev server never serves `storage/` (the SQLite database, uploaded files, saved sign-in sessions), `config.yml` / `config.*.yml`, SQLite files or the `nocosolution/` clone. The template's Vite preset sets no deny list, and Vite otherwise serves any file under the app root to anyone who can reach the dev port. Keep this list when merging a newer template, and add to it when the app starts keeping other secrets under its root.
+
+## Tests skip the Foundation source scan
+
+`tests/setup/foundation-scan.ts` is an application change for this application's size. From `@nocobase/app-plugin-foundation` 0.1.0-beta.13 the first start of a database scans the whole source tree with the TypeScript parser on the main thread, and closing the application waits for it, which cost each test application about 70 seconds here. No option turns it off, so the setup file overrides the plugin's provider `start` in tests only. Recheck on upgrade whether a newer plugin makes it unnecessary. Outside tests the same scan freezes a source checkout's server for about a minute the first time a database starts on a NocoBase kernel version; a built deployment reads `dist/server/foundation-modules.json` instead.

@@ -40,7 +40,7 @@ import { RefreshButton } from '../tickets/refresh-button.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody, Named } from '../types.js';
 import { TASK_SORTABLE, useTaskColumns } from './columns.js';
-import { TasksEmpty, TasksNoResults } from './list-states.js';
+import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useAnyTask } from './list-data.js';
 import {
@@ -324,9 +324,11 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
         pageSizeOptions={PAGE_SIZES}
         showSelectedCount={false}
         loading={loading}
-        emptyMessage={
-          rowsFiltered ? <TasksNoResults onClear={clearFilters} /> : null
+        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
+        listState={
+          rowsFiltered && (rows ?? []).length === 0 ? 'no-results' : undefined
         }
+        onClearFilters={clearFilters}
       />
     );
   }

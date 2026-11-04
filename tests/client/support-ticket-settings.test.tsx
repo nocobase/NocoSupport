@@ -539,7 +539,7 @@ describe('workflow management', () => {
       ),
     );
     expect(
-      await screen.findByText(enUS.workflows.executions.noResults),
+      await screen.findByText(enUS.listFeedback.noResults),
     ).toBeInTheDocument();
     expect(
       api.mock.calls.some(([call]) => Reflect.has(call.query ?? {}, 'q')),

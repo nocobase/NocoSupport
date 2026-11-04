@@ -334,6 +334,10 @@ export default function CompanyAttachmentsTab(): ReactElement {
   return (
     <div className='flex flex-col gap-4'>
       {heading}
+      {/* A failed refresh keeps the files it could not refresh, so it has to say so. */}
+      {request.error ? (
+        <LoadError error={request.error} onRetry={reload} />
+      ) : null}
       {session ? <SessionExpiredAlert inline /> : null}
       {denied ? (
         <Alert>

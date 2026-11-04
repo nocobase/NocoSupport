@@ -402,9 +402,11 @@ describe('tasks list', () => {
     );
 
     await userEvent.keyboard('{Escape}');
-    expect(await screen.findByText(enUS.tasks.noResults)).toBeInTheDocument();
+    expect(
+      await screen.findByText(enUS.listFeedback.noResults),
+    ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.support.filters.clear }),
+      screen.getByRole('button', { name: enUS.listFeedback.clear }),
     );
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(

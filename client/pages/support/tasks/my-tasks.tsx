@@ -31,7 +31,7 @@ import type { ListBody } from '../types.js';
 import { TASK_SORTABLE, useTaskColumns } from './columns.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useAnyTask } from './list-data.js';
-import { TasksEmpty, TasksNoResults } from './list-states.js';
+import { TasksEmpty } from './list-states.js';
 import { MyWorkTabs } from './my-work-tabs.js';
 import { useMyTasksAllowed } from './permissions.js';
 import type { TaskSummary, TasksOutletContext } from './types.js';
@@ -200,9 +200,9 @@ export default function MyTasksTab(): ReactElement {
         pageSizeOptions={PAGE_SIZES}
         showSelectedCount={false}
         loading={loading}
-        emptyMessage={
-          rowsFiltered ? <TasksNoResults onClear={clearFilters} /> : null
-        }
+        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
+        listState={rowsFiltered && rows.length === 0 ? 'no-results' : undefined}
+        onClearFilters={clearFilters}
       />
     );
   }

@@ -312,6 +312,8 @@ describe('inbox: 待我决定', () => {
     toast.dataset.slot = 'toast';
     toast.dataset.testToast = 'true';
     document.body.append(toast);
+    // Notifications load once the realtime subscription is ready, which can be after the decision opens.
+    await screen.findAllByText(/Wang Fang assigned it to you/u);
     fireEvent.keyDown(document.body, { key: 'k' });
     expect(location()).toBe('/inbox?approval=a-1');
     fireEvent.keyDown(document.body, { key: 'Enter' });
@@ -381,8 +383,9 @@ describe('inbox: 待我决定', () => {
     expect(
       await screen.findByText("Couldn't load your decisions"),
     ).toBeVisible();
+    // Notifications load once the realtime subscription is ready, which can be after the decisions answer.
     expect(
-      screen.getAllByText(/Wang Fang assigned it to you/u)[0],
+      (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
     ).toBeVisible();
     decisionsAnswer = () => ({
       data: waiting,

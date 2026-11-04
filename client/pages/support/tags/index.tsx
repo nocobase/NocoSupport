@@ -516,14 +516,8 @@ export default function TagsPage(): ReactElement {
         pagination={false}
         showSelectedCount={false}
         loading={loading}
-        emptyMessage={
-          <div className='flex flex-col items-center gap-2'>
-            <span>{t('tags.empty.noResults')}</span>
-            <Button variant='link' size='sm' onClick={clearFilters}>
-              {t('support.filters.clear')}
-            </Button>
-          </div>
-        }
+        // Only a search can empty a list that has tags: the standard "no results" line; Clear is beside the search.
+        listState={rows.length === 0 ? 'no-results' : undefined}
       />
     );
   }

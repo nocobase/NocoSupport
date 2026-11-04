@@ -14,6 +14,8 @@ import { portalAccountGuard } from '../support/portal-guard.js';
  */
 const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
 
+// Use mailers for shared sending; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
+// Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.
 const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
   defaults: {
     plugins: [

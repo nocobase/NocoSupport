@@ -102,7 +102,6 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
               </div>
               <TooltipProvider>
                 <div className='flex shrink-0 items-center gap-2'>
-                  <ThemeSettings />
                   <PortalAccountMenu me={me} loading={!me && !request.error} />
                 </div>
               </TooltipProvider>
@@ -161,6 +160,7 @@ function PortalAccountMenu({
           {t('portal.account.menu')}
         </DropdownMenuItem>
         <LanguageSwitcher />
+        <ThemeSettings />
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={signOut.pending} onClick={signOut.run}>
           <LogOut />

@@ -148,6 +148,10 @@ export default function TicketStatusesPage(): ReactElement {
           </>
         }
       />
+      {/* A failed refresh keeps the rows it could not refresh, so it has to say so. */}
+      {request.error && rows ? (
+        <LoadError error={request.error} onRetry={reload} />
+      ) : null}
       {content}
       <Outlet context={outletContext} />
     </PageContainer>

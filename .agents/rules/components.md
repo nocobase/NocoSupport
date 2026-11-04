@@ -92,3 +92,7 @@ Attachment surfaces share `client/pages/support/attachments/` (`usePendingFiles`
 ### Flow diagram: a card's description and its route list
 
 `client/components/flow-diagram.tsx` is the installed UI Registry source with two application changes: `FlowDiagramStep` puts a card's `description` on a full-width row of up to two lines under the icon and label, because beside them, sharing a row with the actions, it had room for about two names. The ticket workflow lists its sub-statuses there. A node with a written description also includes it in its accessible name. `FlowDiagramTransitionNotes` wraps its labels at a narrower width, because the canvas cuts off whatever runs past it. Keep this when reconciling a newer registry copy.
+
+### List feedback in application lists
+
+`DataTable` shows the standard feedback (`client/components/list-feedback.tsx`). Application lists keep their own `LoadError`, skeleton and designed empty state. A list filtered in the URL passes `listState='no-results'` when it came back empty, and `onClearFilters` unless Clear already sits beside its search; `emptyMessage` would render under "No data yet". A list that keeps pagination in local state corrects a page past the end itself, because `DataTable` treats an empty page of a non-empty result as still loading. A list that keeps old data after a failed refresh shows `LoadError` above it.
