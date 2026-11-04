@@ -88,8 +88,17 @@ const COMPOSER_FOOT = cn(
   'lg:before:bg-linear-to-t lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
   'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
 );
+// `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pt-4 lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-20 lg:overflow-y-auto lg:[scrollbar-width:thin]';
+// The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
+// at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
+const CONVERSATION_HEAD = cn(
+  'lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
+  'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:-bottom-4 lg:before:-z-10',
+  'lg:before:bg-linear-to-b lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
+  'lg:before:[mask-image:linear-gradient(to_bottom,black_70%,transparent)]',
+);
 // The conversation scrolls, and its foot's glass reaches, the whole middle of the page: over the gaps to the columns
 // beside it, or the page's padding where there is none, with its contents kept in the column.
 const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
@@ -447,7 +456,7 @@ function TicketPageContent({
         ) : null}
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
-            {header}
+            <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
             <div
               role='status'
               aria-label={t('status.loading')}
@@ -475,7 +484,7 @@ function TicketPageContent({
         ) : null}
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
-            {header}
+            <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
             <Timeline ticket={ticket} timeline={timeline} />
             <div className={cn(COMPOSER_FOOT, edges)}>
               {ticket.can.handle ? (
