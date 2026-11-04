@@ -1,11 +1,19 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import MyTicketsPage from '../../client/pages/support/my-tickets.js';
+import TicketWithDrawers from '../../client/pages/support/tickets/detail/customer-drawers.js';
 import TicketPage from '../../client/pages/support/tickets/detail/index.js';
 import EditTicketPage from '../../client/pages/support/tickets/edit.js';
 import TicketsPage from '../../client/pages/support/tickets/index.js';
@@ -193,6 +201,7 @@ const handler: Grants = {
 
 let listAnswer: (call: ApiCall) => unknown;
 let detailAnswer: () => unknown;
+let serviceOptions: unknown[] = [];
 let entriesAnswer: () => unknown;
 let postEntry: (call: ApiCall) => unknown;
 let createTicket: (call: ApiCall) => unknown;
@@ -210,7 +219,7 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'POST' && call.path === 'tickets/t-1/entries')
     return postEntry(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1/serviceOptions')
-    return { data: [] };
+    return { data: serviceOptions };
   if (call.method === 'GET' && call.path === 'ticketOptions')
     return { data: options };
   if (call.method === 'GET' && call.path === 'ticketOptions/services')
@@ -261,12 +270,15 @@ function Pages() {
         path='/other'
         element={<Outlet context={{ reload: () => undefined }} />}
       />
+      <Route path='/with-drawers/:ticketId' element={<TicketWithDrawers />} />
     </Routes>
   );
 }
 
 /** The `Idempotency-Key` of every write, in order, by path. */
 let keys: { readonly path: string; readonly key: string | null }[] = [];
+const servicesAsked = (): boolean =>
+  api.mock.calls.some(([call]) => call.path === 'tickets/t-1/serviceOptions');
 function render(route: string, grants: Grants = handler) {
   return renderSupport(<Pages />, {
     route,
@@ -858,6 +870,86 @@ describe('ticket page', () => {
         expect.objectContaining({ title: 'Saved ticket NS-1024' }),
       ]),
     );
+  });
+
+  it('offers to change the service only when there is another of the company’s to follow', async () => {
+    const option = (id: string, companyServiceId: string | null) => ({
+      id,
+      name: id,
+      isDefault: companyServiceId === null,
+      companyServiceId,
+      startDate: null,
+      endDate: null,
+      termStatus: null,
+    });
+    const current = (
+      detail as unknown as { readonly service: { readonly id: string } }
+    ).service.id;
+    const changeable = async (): Promise<boolean> => {
+      await render('/tickets/all/t-1');
+      await screen.findByText(detail.company.name);
+      await waitFor(() => expect(servicesAsked()).toBe(true));
+      // The row turns editable once the options have answered.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const row = screen.queryByRole('button', {
+        name: enUS.tickets.fields.service,
+      });
+      cleanup();
+      api.mockClear();
+      return row !== null;
+    };
+
+    try {
+      // The one it holds, with the catalog default as the fallback: nothing to choose.
+      serviceOptions = [option(current, 'cs-1'), option('default', null)];
+      expect(await changeable()).toBe(false);
+      // Only the default.
+      serviceOptions = [option(current, null)];
+      expect(await changeable()).toBe(false);
+      // Several held.
+      serviceOptions = [option(current, 'cs-1'), option('other', 'cs-2')];
+      expect(await changeable()).toBe(true);
+      // One held, which the ticket is not on.
+      serviceOptions = [option('other', 'cs-2')];
+      expect(await changeable()).toBe(true);
+    } finally {
+      serviceOptions = [];
+    }
+  });
+
+  it('opens the company and the contact in drawers, for who may view them, from a ticket list only', async () => {
+    await render('/with-drawers/t-1', {
+      ...handler,
+      'composite:support.companies': ['view'],
+      'composite:support.contacts': ['view'],
+    });
+    expect(
+      await screen.findByRole('link', { name: detail.company.name }),
+    ).toHaveAttribute('href', '/with-drawers/t-1/companies/c-1');
+    expect(
+      screen.getByRole('link', { name: detail.contact.name }),
+    ).toHaveAttribute('href', '/with-drawers/t-1/contacts/p-1');
+    cleanup();
+
+    // No right to view them: their names as text.
+    await render('/with-drawers/t-1');
+    expect(await screen.findByText(detail.company.name)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: detail.company.name }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    // Under another page, no drawer is mounted to open.
+    await render('/tickets/all/t-1', {
+      ...handler,
+      'composite:support.companies': ['view'],
+    });
+    expect(await screen.findByText(detail.company.name)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: detail.company.name }),
+    ).not.toBeInTheDocument();
   });
 });
 

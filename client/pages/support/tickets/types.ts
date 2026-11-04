@@ -279,6 +279,8 @@ export interface TicketPageOutletContext
   /** The ticket is gone: the page shows its not-found state. */
   readonly onNotFound: () => void;
   readonly focusTitle: () => void;
+  /** What a company or contact drawer over the ticket calls once its record is deleted. */
+  readonly afterDelete: () => void;
 }
 
 export function isOneOfValues<T extends string>(

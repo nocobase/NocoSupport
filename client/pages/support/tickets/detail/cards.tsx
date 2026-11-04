@@ -1,8 +1,10 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleClient } from '@nocobase/lifecycle/react';
 import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   PeopleAvatars,
@@ -322,8 +324,20 @@ export function CustomerCard({
   ticket,
   onSaved,
   onNotFound,
-}: CardProps): ReactElement {
+  drawers = false,
+}: CardProps & {
+  /** The company's and the contact's names open them in drawers over the ticket, for who may view them. */
+  readonly drawers?: boolean;
+}): ReactElement {
   const { t } = useTranslation();
+  const companiesView = useCan({
+    resource: { type: 'composite', id: 'support.companies' },
+    action: 'view',
+  });
+  const contactsView = useCan({
+    resource: { type: 'composite', id: 'support.contacts' },
+    action: 'view',
+  });
   const api = useApiClient();
   const format = useTicketFormat();
   const labels = usePropertyLabels();
@@ -390,6 +404,17 @@ export function CustomerCard({
       label: serviceLabel(ticket.service),
     });
   const service = ticket.service;
+  // The Service row chooses which of the company's services this ticket follows, so it offers a change only when there
+  // is one to make: the company holds several, it holds one the ticket is not on, or the ticket is waiting for a choice.
+  // The catalog default it may also list is only a fallback, and does not count.
+  const held = (services.items ?? []).filter(
+    (option) => option.companyServiceId !== null,
+  );
+  const heldIds = new Set(held.map((option) => option.id));
+  const serviceChangeable =
+    ticket.serviceNeedsChoice ||
+    heldIds.size > 1 ||
+    (heldIds.size === 1 && !heldIds.has(service?.id ?? ''));
 
   return (
     <PropertyCard
@@ -399,14 +424,31 @@ export function CustomerCard({
       labels={labels}
     >
       <PropertyRow label={t('tickets.fields.company')}>
-        {/* Plain text: the company's page belongs to another module (design §3.4). */}
         <span className='block py-1 break-words'>
-          {ticket.company?.name ?? '—'}
+          {ticket.company && drawers && companiesView.can ? (
+            <Link
+              to={`companies/${encodeURIComponent(ticket.company.id)}`}
+              className='underline-offset-4 hover:underline'
+            >
+              {ticket.company.name}
+            </Link>
+          ) : (
+            (ticket.company?.name ?? '—')
+          )}
         </span>
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.contact')}>
         <span className='flex flex-wrap items-center gap-1.5 py-1 break-words'>
-          {ticket.contact?.name ?? '—'}
+          {ticket.contact && drawers && contactsView.can ? (
+            <Link
+              to={`contacts/${encodeURIComponent(ticket.contact.id)}`}
+              className='underline-offset-4 hover:underline'
+            >
+              {ticket.contact.name}
+            </Link>
+          ) : (
+            (ticket.contact?.name ?? '—')
+          )}
           {ticket.contact && !ticket.contact.employed ? (
             <Badge variant='outline' data-size='sm'>
               {t('tickets.customer.left')}
@@ -445,7 +487,9 @@ export function CustomerCard({
           aria-label={t('tickets.fields.service')}
           options={serviceOptions}
           value={service?.id ?? null}
-          disabled={!handle || services.items === undefined}
+          disabled={
+            !handle || services.items === undefined || !serviceChangeable
+          }
           renderValue={() =>
             service ? (
               <span className='flex min-w-0 flex-wrap items-center gap-1.5'>

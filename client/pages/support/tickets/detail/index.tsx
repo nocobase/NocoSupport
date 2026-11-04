@@ -94,17 +94,30 @@ const DETAIL_REFRESH_MS = 60_000;
  * contact's drawer): the ticket's own page, covering that view (design §3.4). It leaves by the back button, which
  * follows the parent it was opened from.
  */
-export default function TicketPage(): ReactElement {
+export default function TicketPage({
+  customerDrawers = false,
+}: {
+  /** The route has the company and contact drawers under it (`customer-drawers.tsx`), so the names open them. */
+  readonly customerDrawers?: boolean;
+}): ReactElement {
   const { ticketId = '' } = useParams();
   // A ticket's conversation and its details need the width.
   useCollapsedSidebarOnPage();
-  return <TicketPageContent key={ticketId} ticketId={ticketId} />;
+  return (
+    <TicketPageContent
+      key={ticketId}
+      ticketId={ticketId}
+      customerDrawers={customerDrawers}
+    />
+  );
 }
 
 function TicketPageContent({
   ticketId,
+  customerDrawers,
 }: {
   readonly ticketId: string;
+  readonly customerDrawers: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -247,6 +260,8 @@ function TicketPageContent({
             onNotFound,
             focusTitle,
             reload: tasksChanged,
+            // The company or contact drawer's record was deleted: back on the ticket's title.
+            afterDelete: focusTitle,
             focusAfterDelete: focusTasksTitle,
             nested: true,
             fromTicket: {
@@ -505,6 +520,7 @@ function TicketPageContent({
             ticket={ticket}
             onSaved={onSaved}
             onNotFound={onNotFound}
+            drawers={customerDrawers}
           />
           <TicketTasksCard
             ticketId={ticket.id}

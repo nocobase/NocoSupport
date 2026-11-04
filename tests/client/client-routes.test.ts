@@ -98,7 +98,7 @@ describe('app client routes', () => {
       { name: 'inbox', authorizedAs: null },
       { name: 'accountNotifications', authorizedAs: null },
       { name: 'myTickets', authorizedAs: 'support.myTickets' },
-      ...skipped(ticketPage('my-tickets')),
+      ...skipped(ticketPage('my-tickets', false, true)),
       ...skipped(['my-tickets-tasks', ...taskPage('my-tickets-tasks')]),
       // The customer portal: no page grants (customers hold none); the server authorizes by the contact link.
       ...skipped([
@@ -114,7 +114,7 @@ describe('app client routes', () => {
       ...skipped([
         'tickets-view',
         'tickets-view-new',
-        ...ticketPage('tickets-view'),
+        ...ticketPage('tickets-view', false, true),
       ]),
       { name: 'tasks', authorizedAs: 'support.tasks' },
       ...skipped(['tasks-view', 'tasks-view-new', ...taskPage('tasks-view')]),
@@ -332,9 +332,21 @@ function pageAuthorizations(
 }
 
 /** A ticket's page and what opens over it, as `ticketPageRoutes` names them; a nested one opens no task page. */
-function ticketPage(owner: string, nested = false): string[] {
+function ticketPage(
+  owner: string,
+  nested = false,
+  customerDrawers = false,
+): string[] {
   return [
     `${owner}-ticket`,
+    ...(customerDrawers
+      ? [
+          `${owner}-ticket-company`,
+          ...companyTabs(`${owner}-ticket-company`),
+          `${owner}-ticket-contact`,
+          ...contactTabs(`${owner}-ticket-contact`),
+        ]
+      : []),
     `${owner}-ticket-edit`,
     `${owner}-ticket-new-task`,
     `${owner}-ticket-link-task`,

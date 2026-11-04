@@ -41,13 +41,42 @@ type PageRoute = AppClientRoutePageDefinition & {
  * and ticket pages, so the routes do not recurse). The same modules, each route named after its owner so names
  * stay unique. The children inherit the parent's page check.
  */
-function ticketPageRoutes(owner: string, nested = false): PageRoute {
+function ticketPageRoutes(
+  owner: string,
+  nested = false,
+  customerDrawers = false,
+): PageRoute {
   return {
     name: `${owner}-ticket`,
     path: ':ticketId',
     authz: 'skip',
-    componentLoader: () => import('./pages/support/tickets/detail/index.js'),
+    componentLoader: customerDrawers
+      ? () => import('./pages/support/tickets/detail/customer-drawers.js')
+      : () => import('./pages/support/tickets/detail/index.js'),
     children: [
+      // The ticket's company and contact in drawers over it, showing what their pages show. Only a ticket opened from
+      // a ticket list has them: under a company's or a contact's page that record is already behind the ticket, and
+      // the routes would nest company, ticket and contact pages without end.
+      ...(customerDrawers
+        ? [
+            {
+              name: `${owner}-ticket-company`,
+              path: 'companies/:companyId',
+              authz: 'skip' as const,
+              componentLoader: () =>
+                import('./pages/support/contacts/company-drawer.js'),
+              children: companyTabRoutes(`${owner}-ticket-company`),
+            },
+            {
+              name: `${owner}-ticket-contact`,
+              path: 'contacts/:contactId',
+              authz: 'skip' as const,
+              componentLoader: () =>
+                import('./pages/support/contacts/contact-drawer.js'),
+              children: contactTabRoutes(`${owner}-ticket-contact`),
+            },
+          ]
+        : []),
       {
         name: `${owner}-ticket-edit`,
         path: 'edit',
@@ -360,7 +389,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.myTickets', icon: ListTodo },
     componentLoader: () => import('./pages/support/my-tickets.js'),
     children: [
-      ticketPageRoutes('my-tickets'),
+      ticketPageRoutes('my-tickets', false, true),
       {
         // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
         name: 'my-tickets-tasks',
@@ -496,7 +525,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                 authz: 'skip',
                 componentLoader: () => import('./pages/support/tickets/new.js'),
               },
-              ticketPageRoutes('tickets-view'),
+              ticketPageRoutes('tickets-view', false, true),
             ],
           },
         ],
