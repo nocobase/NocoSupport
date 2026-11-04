@@ -599,7 +599,7 @@ test('status changes go through the lifecycle with its rules', async ({
   ]);
 });
 
-test('the timeline records replies, notes and customer messages with their SLA effects', async ({
+test('the timeline records replies and notes with their SLA effects, and no customer message from staff', async ({
   testApp,
 }) => {
   const { agent, company, contact } = await world(testApp);
@@ -639,14 +639,15 @@ test('the timeline records replies, notes and customer messages with their SLA e
     sla: { timers: { firstResponse: { state: 'met' } } },
   });
 
-  const message = await send(agent, 'POST', `/tickets/${id}/entries`, {
-    type: 'customerMessage',
-    content: '昨天下午三点。',
-  });
-  expect(message.body.data.ticket).toMatchObject({
-    status: 'pending',
-    sla: { timers: { nextResponse: { state: 'ok' } } },
-  });
+  // A customer writes their own messages, in the portal: nobody records one for them.
+  expect(
+    (
+      await send(agent, 'POST', `/tickets/${id}/entries`, {
+        type: 'customerMessage',
+        content: 'Yesterday at three.',
+      })
+    ).status,
+  ).toBe(400);
   expect(
     (
       await send(agent, 'POST', `/tickets/${id}/entries`, {
@@ -660,7 +661,7 @@ test('the timeline records replies, notes and customer messages with their SLA e
   const first = await send(agent, 'GET', `/tickets/${id}/entries?limit=2`);
   expect(first.body.meta.hasMore).toBe(true);
   expect(first.body.data.map((e: Body) => e.type)).toEqual([
-    'customerMessage',
+    'reply',
     'activity',
   ]);
   const older = await send(
@@ -668,11 +669,7 @@ test('the timeline records replies, notes and customer messages with their SLA e
     'GET',
     `/tickets/${id}/entries?limit=10&before=${first.body.meta.cursor}`,
   );
-  expect(older.body.data.map((e: Body) => e.type)).toEqual([
-    'activity',
-    'reply',
-    'activity',
-  ]);
+  expect(older.body.data.map((e: Body) => e.type)).toEqual(['activity']);
   expect(older.body.meta.hasMore).toBe(false);
 
   // A reply can complete the ticket too, in the same transaction.

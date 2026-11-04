@@ -803,7 +803,12 @@ const zhCN: AppResource = {
       hours: '工作时间',
       noTargets: '这个服务没有设置 SLA 时限。',
     },
-    duration: { hm: '{{h}} 小时 {{m}} 分钟', dh: '{{d}} 天 {{h}} 小时' },
+    duration: {
+      hm: '{{h}} 小时 {{m}} 分钟',
+      dh: '{{d}} 天 {{h}} 小时',
+      dhm: '{{d}} 天 {{h}} 小时 {{m}} 分钟',
+      dm: '{{d}} 天 {{m}} 分钟',
+    },
     create: {
       action: '新建工单',
       title: '新建工单',
@@ -865,7 +870,7 @@ const zhCN: AppResource = {
       reply: '回复',
       replyManual: '已在原渠道回复',
       replyPortal: '客户可见',
-      note: '备注',
+      note: '内部备注',
       noteHint: '客户看不到',
       system: '系统',
       customer: '客户',
@@ -910,37 +915,30 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
-      label: '写回复或备注',
+      label: '写回复或内部备注',
       close: '收起',
       heading: {
         reply: '回复 {{name}}',
-        customerMessage: '记录 {{name}} 的消息',
       },
       modes: {
         reply: '回复',
-        note: '备注',
-        customerMessage: '记录客户消息',
+        note: '内部备注',
       },
       placeholder: {
         reply: '写给客户的回复…',
-        note: '写备注…',
-        customerMessage: '客户的原话…',
+        note: '写内部备注…',
       },
       hint: {
         replyManual: '客户看不到，只做记录',
         replyPortal: '客户能在工单中心看到',
         note: '客户看不到',
-        customerMessage: '算作客户发来的消息',
-        customerMessagePaused: '算作客户发来的消息，工单回到待处理',
-        customerMessageDone: '工单已完成，有新问题请先重新打开或新建工单',
       },
       send: {
         reply: '回复',
         replyAndPause: '回复 & {{name}}',
         replyAndComplete: '回复 & 完成',
         more: '更多回复方式',
-        note: '添加备注',
-        customerMessage: '记录消息',
+        note: '添加内部备注',
       },
       shortcut: '{{key}} Enter 发送',
       count: '{{count}}/{{max}}',
@@ -1242,13 +1240,17 @@ const zhCN: AppResource = {
     },
     ticket: {
       title: '工单',
-      meta: '{{number}} · {{name}} 提交于 {{time}}',
-      you: '你',
+      details: '详情',
+      submittedBy: '提交人',
+      submittedAt: '提交时间',
+      lastActivity: '最近更新',
       support: '客服 · {{name}}',
       notFound: '这张工单不存在，或你没有查看它的权限。',
       conversation: '沟通记录',
       resolvedNote:
         '这张工单已解决。你仍可以补充信息，但不会重新打开工单；如果问题再次出现，请新建工单。',
+      reopensOnReplyNote:
+        '这张工单已解决。如果问题还在，直接回复就会重新打开。',
       closedNote: '这张工单已关闭，不能再回复。',
       autoClosedNote:
         '因长时间未收到你的回复，工单已自动关闭，不能再回复。如仍需帮助，请新建工单。',
@@ -1259,8 +1261,6 @@ const zhCN: AppResource = {
     composer: {
       label: '写回复',
       placeholder: '写回复…',
-      hint: '客服会在这里看到你的回复。',
-      hintShared: '公司同事也能看到。',
       shortcut: '{{key}} Enter 发送',
       send: '发送',
       required: '请输入回复内容',

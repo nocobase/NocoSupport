@@ -543,7 +543,10 @@ export const EntriesMeta = z.object({
 
 export const CreateEntryInput = z
   .strictObject({
-    type: z.enum(['customerMessage', 'reply', 'note']),
+    type: z.enum(['reply', 'note']).meta({
+      description:
+        'A customer writes their own messages in the portal: nobody records one for them.',
+    }),
     content: z.string().trim().max(30000).default('').meta({
       description: 'May be empty when files are sent.',
     }),

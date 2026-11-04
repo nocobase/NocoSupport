@@ -71,12 +71,33 @@ export function liveSla(sla: Sla, readAt: number, now: number): LiveSla {
   return { ...sla, status, timers };
 }
 
-/** `47:12`, or `3:47:12` past an hour, as the time left counts down once a ticket is at risk. */
-export function secondsClock(seconds: number): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** How a whole number of days reads, in the current language. */
+export type DayLabel = (count: number) => string;
+
+const withDays = (days: number, time: string, dayLabel: DayLabel): string =>
+  days > 0 ? `${dayLabel(days)} ${time}` : time;
+
+/** `47:12`, or `03:47:12` past an hour, as the time left counts down once a ticket is at risk. */
+export function secondsClock(seconds: number, dayLabel: DayLabel): string {
   const hours = Math.floor(seconds / 3600);
   const rest = `${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
-  return hours > 0 ? `${hours}:${rest}` : rest;
+  return withDays(
+    Math.floor(hours / 24),
+    hours > 0 ? `${pad(hours % 24)}:${rest}` : rest,
+    dayLabel,
+  );
+}
+
+/** `01:39`, a time on a tag; `1 day 04:00` past a day, the days said only when there are some. */
+export function hoursMinutes(minutes: number, dayLabel: DayLabel): string {
+  const hours = Math.floor(minutes / 60);
+  return withDays(
+    Math.floor(hours / 24),
+    `${pad(hours % 24)}:${pad(minutes % 60)}`,
+    dayLabel,
+  );
 }
 
 // One clock for the whole page: everything showing the SLA changes in the same instant.

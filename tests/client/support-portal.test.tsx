@@ -33,21 +33,8 @@ import { apiError, renderSupport } from '../helpers/support-client.js';
 // A browser's editing does not run in jsdom: the description is typed into a stand-in for the rich text area.
 vi.mock('#components/rich-text-editor', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  RichTextEditor: ({
-    value,
-    onChange,
-    'aria-label': label,
-  }: {
-    readonly value: string;
-    readonly onChange: (markdown: string) => void;
-    readonly 'aria-label'?: string;
-  }): ReactElement => (
-    <textarea
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+  RichTextEditor: (await import('../helpers/rich-text-stand-in.js'))
+    .RichTextStandIn,
 }));
 
 const me: PortalMe = {
@@ -595,6 +582,67 @@ describe('new portal ticket, refused fields', () => {
 });
 
 describe('portal ticket page', () => {
+  it('says a reply reopens a resolved ticket, offering a new one only once it cannot', async () => {
+    ticketAnswer = () => ({
+      data: {
+        ...ticket,
+        customerStatus: 'resolved',
+        canResolve: false,
+        reopensOnReply: true,
+      },
+    });
+    const page = await render('/portal/tickets/mine/t-1');
+    expect(
+      await screen.findByText(enUS.portal.ticket.reopensOnReplyNote),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(enUS.portal.ticket.newTicket),
+    ).not.toBeInTheDocument();
+    page.unmount();
+
+    ticketAnswer = () => ({
+      data: {
+        ...ticket,
+        customerStatus: 'resolved',
+        canResolve: false,
+        reopensOnReply: false,
+      },
+    });
+    await render('/portal/tickets/mine/t-1');
+    expect(
+      await screen.findByText(enUS.portal.ticket.resolvedNote),
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.portal.ticket.newTicket)).toBeInTheDocument();
+  });
+
+  it('keeps the reply box open at the foot, with no action to open it', async () => {
+    await render('/portal/tickets/mine/t-1');
+    expect(
+      await screen.findByRole('textbox', { name: enUS.portal.composer.label }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.tickets.composer.close }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads as the staff page does: number and status by the title, particulars beside the conversation', async () => {
+    await render('/portal/tickets/mine/t-1');
+
+    const heading = await screen.findByRole('heading', { name: ticket.title });
+    const header = within(heading.closest('header')!);
+    expect(header.getByText('#1024')).toBeInTheDocument();
+    expect(
+      header.getByText(enUS.portal.status.waitingForYou),
+    ).toBeInTheDocument();
+
+    const details = within(await screen.findByRole('complementary'));
+    expect(details.getByText(enUS.portal.ticket.details)).toBeInTheDocument();
+    expect(
+      details.getByText(enUS.portal.ticket.submittedBy),
+    ).toBeInTheDocument();
+    expect(details.getByText('Li Lei')).toBeInTheDocument();
+  });
+
   it('shows the description first, support by name, and posts a reply that keeps focus', async () => {
     postMessage = (call) => ({
       data: {
@@ -619,7 +667,11 @@ describe('portal ticket page', () => {
         enUS.portal.ticket.support.replace('{{name}}', 'Agent One'),
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(enUS.portal.ticket.you)).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByText(/permission denied/u).closest('article')!,
+      ).getByText('Li Lei'),
+    ).toBeInTheDocument();
 
     const box = screen.getByRole('textbox', {
       name: enUS.portal.composer.label,
@@ -630,7 +682,7 @@ describe('portal ticket page', () => {
     );
     expect(await screen.findByText('Here it is.')).toBeInTheDocument();
     await waitFor(() => expect(box).toHaveValue(''));
-    expect(box).toHaveFocus();
+    await waitFor(() => expect(box).toHaveFocus());
     expect(
       screen.getAllByText(enUS.portal.status.inProgress).length,
     ).toBeGreaterThan(0);
@@ -769,19 +821,18 @@ describe('failures on a ticket already on screen', () => {
 });
 
 describe('whose message it is', () => {
-  it('reads the description by the ticket fromMe flag: a colleague of the same name is not 你', async () => {
-    ticketAnswer = () => ({ data: { ...ticket, fromMe: false } });
-    await render('/portal/tickets/company/t-1');
-    const description = (await screen.findByText(/permission denied/u)).closest(
-      'article',
+  it("shows a support reply's avatar by the person, not the word before their name", async () => {
+    await render('/portal/tickets/mine/t-1');
+    const name = await screen.findByText(
+      enUS.portal.ticket.support.replace('{{name}}', 'Agent One'),
     );
-    expect(within(description!).getByText('Li Lei')).toBeInTheDocument();
-    expect(
-      within(description!).queryByText(enUS.portal.ticket.you),
-    ).not.toBeInTheDocument();
+    // The bubble and the avatar beside it.
+    const row = name.closest('article')!.parentElement!;
+    expect(within(row).getByText('A')).toBeInTheDocument();
+    expect(within(row).queryByText('S')).not.toBeInTheDocument();
   });
 
-  it('reads 你 by the server fromMe flag, not by the name', async () => {
+  it("names the customer in their own messages, as in a colleague's", async () => {
     messagesAnswer = () => ({
       ...messages,
       data: [
@@ -790,8 +841,8 @@ describe('whose message it is', () => {
           at: '2026-10-29T09:30:00.000Z',
           kind: 'customer',
           fromMe: false,
-          author: { name: 'Li Lei' },
-          content: 'A colleague of the same name.',
+          author: { name: 'Han Meimei' },
+          content: 'From a colleague.',
         },
         {
           id: 'm-6',
@@ -804,12 +855,16 @@ describe('whose message it is', () => {
       ],
     });
     await render('/portal/tickets/mine/t-1');
-    const colleague = (
-      await screen.findByText('A colleague of the same name.')
-    ).closest('article');
+    const colleague = (await screen.findByText('From a colleague.')).closest(
+      'article',
+    );
     const mine = screen.getByText('Mine.').closest('article');
-    expect(within(colleague!).getByText('Li Lei')).toBeInTheDocument();
-    expect(within(mine!).getByText(enUS.portal.ticket.you)).toBeInTheDocument();
+    const description = screen
+      .getByText(/permission denied/u)
+      .closest('article');
+    expect(within(colleague!).getByText('Han Meimei')).toBeInTheDocument();
+    expect(within(mine!).getByText('Li Lei')).toBeInTheDocument();
+    expect(within(description!).getByText('Li Lei')).toBeInTheDocument();
   });
 });
 

@@ -880,7 +880,12 @@ const enUS = {
       hours: 'Business hours',
       noTargets: 'This service sets no SLA targets.',
     },
-    duration: { hm: '{{h}} h {{m}} min', dh: '{{d}} d {{h}} h' },
+    duration: {
+      hm: '{{h}} h {{m}} min',
+      dh: '{{d}} d {{h}} h',
+      dhm: '{{d}} d {{h}} h {{m}} min',
+      dm: '{{d}} d {{m}} min',
+    },
     create: {
       action: 'New ticket',
       title: 'New ticket',
@@ -948,7 +953,7 @@ const enUS = {
       reply: 'Reply',
       replyManual: 'Replied in the original channel',
       replyPortal: 'Visible to the customer',
-      note: 'Note',
+      note: 'Internal note',
       noteHint: 'Hidden from the customer',
       system: 'System',
       customer: 'Customer',
@@ -1001,35 +1006,26 @@ const enUS = {
       close: 'Close',
       heading: {
         reply: 'Reply to {{name}}',
-        customerMessage: 'Log a message from {{name}}',
       },
       modes: {
         reply: 'Reply',
-        note: 'Note',
-        customerMessage: 'Log customer message',
+        note: 'Internal note',
       },
       placeholder: {
         reply: 'Reply to the customer…',
-        note: 'Write a note…',
-        customerMessage: "The customer's words…",
+        note: 'Write an internal note…',
       },
       hint: {
         replyManual: 'The customer won’t see this; it is only a record',
         replyPortal: 'The customer sees this in the portal',
         note: 'The customer won’t see this',
-        customerMessage: 'Counts as a message from the customer',
-        customerMessagePaused:
-          'Counts as a message from the customer; the ticket goes back to pending',
-        customerMessageDone:
-          'The ticket is done; for a new problem, reopen it or create a new ticket',
       },
       send: {
         reply: 'Reply',
         replyAndPause: 'Reply & {{name}}',
         replyAndComplete: 'Reply & complete',
         more: 'More ways to reply',
-        note: 'Add note',
-        customerMessage: 'Log message',
+        note: 'Add internal note',
       },
       shortcut: '{{key}} Enter to send',
       count: '{{count}}/{{max}}',
@@ -1351,13 +1347,17 @@ const enUS = {
     },
     ticket: {
       title: 'Ticket',
-      meta: '{{number}} · submitted by {{name}} on {{time}}',
-      you: 'You',
+      details: 'Details',
+      submittedBy: 'Submitted by',
+      submittedAt: 'Submitted',
+      lastActivity: 'Last update',
       support: 'Support · {{name}}',
       notFound: 'This ticket does not exist, or you cannot view it.',
       conversation: 'Conversation',
       resolvedNote:
         'This ticket is resolved. You can still add information, but it will not reopen; if the problem comes back, create a new ticket.',
+      reopensOnReplyNote:
+        'This ticket is resolved. If the problem is still there, reply and it reopens.',
       closedNote: 'This ticket is closed; replies are off.',
       autoClosedNote:
         "This ticket was closed automatically because we didn't hear back from you; replies are off. If you still need help, open a new ticket.",
@@ -1368,8 +1368,6 @@ const enUS = {
     composer: {
       label: 'Write a reply',
       placeholder: 'Write a reply…',
-      hint: 'Support will see your reply here.',
-      hintShared: 'Your colleagues can see it too.',
       shortcut: '{{key}} Enter to send',
       send: 'Send',
       required: 'Enter a reply',

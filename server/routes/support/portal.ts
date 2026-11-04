@@ -16,7 +16,7 @@ import { LifecycleError, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { readSetting } from '../../support/settings.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
@@ -30,6 +30,7 @@ import {
 } from '../../support/ticket-rows.js';
 import {
   appendEntry,
+  reopenWithinDays,
   createTicket,
   customerContacts,
   updateTicketIf,
@@ -173,7 +174,11 @@ const PortalTicket = z
     description: z.string().nullable(),
     canReply: z.boolean().meta({
       description:
-        'True unless the ticket is closed: a message on a resolved ticket is recorded and does not reopen it.',
+        'True unless the ticket is closed: a message on a resolved ticket is recorded, and reopens it within the reopen period (`reopensOnReply`).',
+    }),
+    reopensOnReply: z.boolean().meta({
+      description:
+        'Whether a message now reopens the ticket: it is resolved, and within the reopen period.',
     }),
     canResolve: z
       .boolean()
@@ -420,6 +425,15 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }));
   };
 
+  /** Whether a finished ticket can still be reopened, as the lifecycle's `reopen` guard decides it. */
+  const withinReopenPeriod = async (row: Row, now: Date): Promise<boolean> => {
+    const until = reopenUntil(
+      row.completedAt,
+      await reopenWithinDays(deps.runtime(), row),
+    );
+    return until !== null && now <= until;
+  };
+
   const detail = async (caller: PortalCaller, row: Row) => {
     const [summary] = await summaries(caller, [row]);
     const { lastSupportReplyAt: _reply, ...core } = summary;
@@ -431,6 +445,9 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           : str(row.description),
       canReply: core.customerStatus !== 'closed',
       canResolve: row.status !== 'done',
+      reopensOnReply:
+        core.customerStatus === 'resolved' &&
+        (await withinReopenPeriod(row, new Date())),
       descriptionFiles:
         (await filesOf(root(), 'ticket', [str(row.id)])).get(str(row.id)) ?? [],
       closedReason:
@@ -866,7 +883,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       summary: 'Reply on a ticket',
       operationId: 'createPortalTicketMessage',
       description:
-        'A message from the customer. On a ticket waiting for them it resumes the ticket; on a resolved one it is recorded and does not reopen it; a closed one takes none. Send an `Idempotency-Key`.',
+        'A message from the customer. On a ticket waiting for them it resumes the ticket; on a resolved one it reopens the ticket within the reopen period, and is only recorded after it; a closed one takes none. Send an `Idempotency-Key`.',
       responses: {
         '201': dataResponse(
           z.object({ message: PortalMessage, ticket: PortalTicket }),
@@ -906,6 +923,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       const key = c.req.valid('header')['idempotency-key'];
       const userId = signedInUser(c);
       const runtime = deps.runtime();
+      // Read before the transaction: it reads on a connection of its own, and the transaction holds one.
+      const reopenDays = await reopenWithinDays(runtime, null);
       let result;
       try {
         result = await executeIdempotentMutation({
@@ -930,6 +949,10 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
                 throw stateChanged('The ticket is closed.');
             }
             const now = new Date();
+            // Writing again is how a customer says the problem is not solved.
+            const until = reopenUntil(row.completedAt, reopenDays);
+            const reopens =
+              row.status === 'done' && until !== null && now <= until;
             const entry = await appendEntry(transaction, {
               ticketId,
               at: now,
@@ -951,6 +974,14 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
                   transaction,
                 },
               );
+              row = (await tickets.findOne({ filter: { id: ticketId } }))!;
+            }
+            if (reopens) {
+              await runtime.fire(TICKET_LIFECYCLE, ticketId, 'reopen', {
+                actor: { id: userId },
+                requestId: `customerReopened:${key}`,
+                transaction,
+              });
               row = (await tickets.findOne({ filter: { id: ticketId } }))!;
             }
             const changes = slaOnCustomerMessage(

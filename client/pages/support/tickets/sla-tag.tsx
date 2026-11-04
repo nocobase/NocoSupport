@@ -9,9 +9,16 @@ import {
 } from '#components/ui/tooltip';
 
 import { SlaBadge } from '../badges.js';
-import { type LiveSummarySla, secondsClock } from './detail/live-sla.js';
+import {
+  type DayLabel,
+  hoursMinutes,
+  type LiveSummarySla,
+  secondsClock,
+} from './detail/live-sla.js';
 import { useTicketFormat } from './format.js';
 import type { TicketSummary } from './types.js';
+
+const MINUTES_PER_DAY = 1440;
 
 /** One timer in a tag's details: which, and how it stands. */
 export interface SlaDetail {
@@ -64,12 +71,18 @@ export function TicketSlaTag({
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
-  const format = useTicketFormat();
+  const dayLabel: DayLabel = (count) => t('services.duration.days', { count });
   const left = sla.remainingMinutes;
   if (sla.status === 'breached' && left !== null && left < 0)
     return (
       <StatusBadge tone='danger' size={size} className='tabular-nums'>
-        {t('tickets.sla.overdue', { duration: format.duration(-left) })}
+        {t('tickets.sla.overdue', {
+          // Past a day the exact time no longer matters: the details on hover have it.
+          duration:
+            -left >= MINUTES_PER_DAY
+              ? dayLabel(Math.floor(-left / MINUTES_PER_DAY))
+              : hoursMinutes(-left, dayLabel),
+        })}
       </StatusBadge>
     );
   if ((sla.status !== 'warning' && sla.status !== 'ok') || left === null)
@@ -84,8 +97,8 @@ export function TicketSlaTag({
       {t('tickets.sla.remaining', {
         duration:
           atRisk && sla.secondsLeft !== null
-            ? secondsClock(Math.max(0, sla.secondsLeft))
-            : format.duration(Math.max(0, left)),
+            ? secondsClock(Math.max(0, sla.secondsLeft), dayLabel)
+            : hoursMinutes(Math.max(0, left), dayLabel),
       })}
     </StatusBadge>
   );
@@ -102,6 +115,7 @@ export function SummarySlaTag({
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
+  const dayLabel: DayLabel = (count) => t('services.duration.days', { count });
   const format = useTicketFormat();
   const left = sla.remainingMinutes;
   const lines: string[] = [];
@@ -111,10 +125,10 @@ export function SummarySlaTag({
         ? t('tickets.sla.remaining', {
             duration:
               sla.status === 'warning' && sla.secondsLeft !== null
-                ? secondsClock(Math.max(0, sla.secondsLeft))
+                ? secondsClock(Math.max(0, sla.secondsLeft), dayLabel)
                 : format.duration(left),
           })
-        : t('tickets.sla.overdue', { duration: format.duration(-left) }),
+        : t('tickets.sla.overdue', { duration: format.exactDuration(-left) }),
     );
   if (read.dueAt)
     lines.push(t('tickets.sla.dueAt', { time: format.dateTime(read.dueAt) }));

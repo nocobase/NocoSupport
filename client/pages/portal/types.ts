@@ -32,6 +32,8 @@ export interface PortalTicket {
   readonly lastActivityAt: string;
   readonly canReply: boolean;
   readonly canResolve: boolean;
+  /** A reply now reopens it: resolved, and within the reopen period. */
+  readonly reopensOnReply?: boolean;
   /** `noReply`: closed automatically after the customer stopped replying (preset workflows design §8). */
   readonly closedReason?: 'noReply' | null;
   /** Submitted by the calling contact; a colleague of the same name is not. */

@@ -2039,6 +2039,64 @@ const content: DemoContent = {
         { at: 9, kind: 'reply', text: '可以，配置时加上 6 位数字的校验规则。' },
       ],
     },
+    // Overdue by days, on the 24×7 service: its tag says the days alone. Its latest reply keeps it near the top of a list.
+    {
+      key: 'dataMigration',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title: '历史工单数据迁移一直没完成',
+      description:
+        '上周提交的历史工单迁移还卡在 60%，我们的旧系统下个月就要下线。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['sync'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 120,
+      steps: [
+        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '蔡经理您好，已收到，我们先看一下迁移任务卡在哪一步。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '好的。旧系统下个月下线，这个月必须迁完。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '明白。目前卡在附件迁移，附件量比预估大很多，我们在调整分批策略。',
+        },
+        {
+          at: 30,
+          kind: 'note',
+          text: '分批策略调整后速度还是不够，需要研发加一台迁移机器。',
+        },
+        {
+          at: 70,
+          kind: 'customer',
+          text: '进度还是 60%，能给个明确的完成时间吗？',
+        },
+        {
+          at: 71,
+          kind: 'reply',
+          text: '抱歉让您久等。新机器已申请，到位后预计两天迁完，我们明天给您确切时间。',
+        },
+        {
+          at: 118,
+          kind: 'customer',
+          text: '已经超过约定时间了，今天能有结果吗？',
+        },
+        {
+          at: 119.5,
+          kind: 'reply',
+          text: '抱歉，机器今天才到位，已经开始迁移，今晚把进度发给您。',
+        },
+      ],
+    },
     // One for each way an SLA stands that the others leave to chance. On the 24×7 service (or none), so they read the same
     // whenever the dataset is imported.
     {

@@ -16,6 +16,7 @@ import { expect } from 'vitest';
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
+import { DEMO_LOGOS } from '../../server/support/demo/logos.js';
 
 // Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
 const test = createAppTest({
@@ -212,11 +213,23 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .execute();
   expect(linked).toHaveLength(zhCN.companies.filter((c) => c.linkedin).length);
   expect(linked.every((c) => c.currency === 'CNY')).toBe(true);
-  // Demo companies come without a logo; one uploaded to a demo company later goes with the dataset.
+  // Demo companies come with a logo of their own; one uploaded to a demo company later goes with the company too.
   const demoCompanies = (companies.body.data as Body[]).filter(
     (c) => c.name !== 'Real company',
   );
-  expect(demoCompanies.every((c) => c.logo === null)).toBe(true);
+  const withLogo = demoCompanies.filter((c) => c.logo !== null);
+  expect(new Set(withLogo.map((c) => c.logo.fileId)).size).toBe(
+    Object.keys(DEMO_LOGOS).length,
+  );
+  expect(withLogo.every((c) => c.logo.mimeType === 'image/png')).toBe(true);
+  // Not every company has one, as in a real installation.
+  expect(withLogo.length).toBeLessThan(demoCompanies.length);
+  // Its bytes are there, as a real logo's.
+  const served = await lead.fetch(
+    `http://localhost${String(withLogo[0]!.logo.contentUrl)}`,
+  );
+  expect(served.status).toBe(200);
+  expect(served.headers.get('content-type')).toContain('image/png');
   const logoId = randomUUID();
   await query()
     .insertInto('supportFiles')
@@ -335,6 +348,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     expect([key, timers[timer].at !== null]).toEqual([key, settled]);
   }
   expect((await timersOf('roomSystemQuestion')).status).toBe('none');
+  // Overdue by days: three, whenever it is imported.
+  expect((await timersOf('dataMigration')).resolution).toMatchObject({
+    state: 'breached',
+    remainingMinutes: expect.closeTo(-72 * 60, -1),
+  });
 
   // A real ticket now uses a demo tag: the tag stays when the dataset goes.
   const demoTag = await query()

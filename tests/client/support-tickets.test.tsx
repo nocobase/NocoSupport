@@ -938,7 +938,7 @@ describe('ticket page', () => {
     });
     expect(
       await within(await header()).findByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '45 minutes'),
+        enUS.tickets.sla.remaining.replace('{{duration}}', '00:45'),
       ),
     ).toBeInTheDocument();
     view.unmount();
@@ -948,7 +948,7 @@ describe('ticket page', () => {
     });
     expect(
       await within(await header()).findByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '2 hours'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '02:00'),
       ),
     ).toBeInTheDocument();
     view.unmount();
@@ -998,12 +998,17 @@ describe('ticket page', () => {
       },
     });
     await render('/tickets/all/t-1');
-    const left = enUS.tickets.sla.remaining.replace(
-      '{{duration}}',
-      '17 minutes',
-    );
-    // By the title, on the SLA card's tag and in its row.
-    expect(await screen.findAllByText(left)).toHaveLength(3);
+    // By the title and on the SLA card's tag as hh:mm, and in its row in words.
+    expect(
+      await screen.findAllByText(
+        enUS.tickets.sla.remaining.replace('{{duration}}', '00:17'),
+      ),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText(
+        enUS.tickets.sla.remaining.replace('{{duration}}', '17 minutes'),
+      ),
+    ).toBeInTheDocument();
   });
 
   it('counts down at risk in the list beside a ticket, and turns to it without reading again', async () => {
@@ -1031,6 +1036,20 @@ describe('ticket page', () => {
           dueAt: inMinutes(210),
           warnAt: inMinutes(-1),
           remainingMinutes: 210,
+        }),
+        // Overdue past a day, the days alone.
+        row('t-long-overdue', 16, {
+          status: 'breached',
+          dueAt: inMinutes(-1500),
+          warnAt: inMinutes(-1600),
+          remainingMinutes: -1500,
+        }),
+        // With a day and more left, the days and the time.
+        row('t-days-left', 17, {
+          status: 'ok',
+          dueAt: inMinutes(2000),
+          warnAt: inMinutes(1000),
+          remainingMinutes: 2000,
         }),
         // Read as all being well, its warning has already started.
         row('t-turned', 12, {
@@ -1074,13 +1093,21 @@ describe('ticket page', () => {
       (await line('Ticket 11')).getByText(left('0[34]:[0-9]{2}')),
     ).toBeInTheDocument();
     expect(
-      (await line('Ticket 15')).getByText(left('3:(29:[0-9]{2}|30:0[01])')),
+      (await line('Ticket 15')).getByText(left('03:(29:[0-9]{2}|30:0[01])')),
     ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 16')).getByText(
+        enUS.tickets.sla.overdue.replace('{{duration}}', '1 day'),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      (await line('Ticket 17')).queryByText(left('.*')),
+    ).not.toBeInTheDocument();
     expect(
       (await line('Ticket 12')).getByText(left('0[89]:[0-9]{2}')),
     ).toBeInTheDocument();
     expect(
-      (await line('Ticket 13')).getByText(left('30 minutes')),
+      (await line('Ticket 13')).getByText(left('00:30')),
     ).toBeInTheDocument();
     expect(
       (await line('Ticket 14')).queryByText(left('.*')),
@@ -1161,15 +1188,16 @@ describe('ticket page', () => {
             dueAt: '2026-10-29T08:00:00.000Z',
             warnAt: null,
             kind: 'resolution',
-            remainingMinutes: -120,
+            remainingMinutes: -1505,
           },
         },
       ]);
     await render('/tickets/all/t-1');
 
-    const left = enUS.tickets.sla.remaining.replace(
-      '{{duration}}',
-      '1 h 30 min',
+    // The tag has the time as hh:mm; its details in words.
+    const left = new RegExp(
+      `^${enUS.tickets.sla.remaining.replace('{{duration}}', '01:3[01]')}$`,
+      'u',
     );
     const heading = await screen.findByRole('heading', { name: summary.title });
     await userEvent.hover(
@@ -1179,6 +1207,13 @@ describe('ticket page', () => {
       document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')!;
     await waitFor(() => expect(tooltip()).toBeInTheDocument());
     const details = tooltip();
+    // Either side of the minute, as the clock has moved on since the ticket was read.
+    expect(details).toHaveTextContent(
+      new RegExp(
+        enUS.tickets.sla.remaining.replace('{{duration}}', '1 h 3[01] min'),
+        'u',
+      ),
+    );
     expect(
       within(details).getByText(enUS.services.kind.firstResponse),
     ).toBeInTheDocument();
@@ -1198,11 +1233,16 @@ describe('ticket page', () => {
     await userEvent.hover(
       within(
         await within(queue).findByRole('link', { name: /Another ticket/u }),
-      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '2 hours')),
+      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '1 day')),
     );
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent(enUS.services.kind.resolution),
     );
+    // How far overdue to the minute, and when it was due, the tag saying only the days.
+    expect(tooltip()).toHaveTextContent(
+      enUS.tickets.sla.overdue.replace('{{duration}}', '1 d 1 h 5 min'),
+    );
+    expect(tooltip()).toHaveTextContent(/2026/u);
   });
 
   it('counts down and turns to at risk only once the warning starts', async () => {
@@ -1239,9 +1279,7 @@ describe('ticket page', () => {
       const view = await render('/tickets/all/t-1');
       const left = await (
         await header()
-      ).findByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '30 minutes'),
-      );
+      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '00:30'));
       expect(left.className).toContain('success');
       view.unmount();
     }
@@ -1301,9 +1339,7 @@ describe('ticket page', () => {
         (await screen.findByRole('heading', { name: summary.title })).closest(
           'header',
         )!,
-      ).findByText(
-        enUS.tickets.sla.remaining.replace('{{duration}}', '30 minutes'),
-      ),
+      ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '00:30')),
     ).toBeInTheDocument();
   });
 
@@ -1453,17 +1489,18 @@ describe('ticket page', () => {
     );
   });
 
-  it('keeps its three actions, opening the box of the one chosen and switching it, words kept', async () => {
+  it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {
     await render('/tickets/all/t-1');
     const composer = await screen.findByRole('region', {
       name: enUS.tickets.composer.label,
     });
-    const tab = (mode: 'reply' | 'note' | 'customerMessage') =>
+    const tab = (mode: 'reply' | 'note') =>
       within(composer).getByRole('tab', {
         name: enUS.tickets.composer.modes[mode],
       });
     expect(tab('reply')).toBeInTheDocument();
-    expect(tab('customerMessage')).toBeInTheDocument();
+    // A customer writes their own messages: nobody records one for them.
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
 
     await userEvent.click(tab('note'));
@@ -1498,6 +1535,10 @@ describe('ticket page', () => {
     );
     expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
     await userEvent.click(tab('reply'));
+    // The box takes the caret in an effect: Escape is pressed in it, not before it has it.
+    await waitFor(() =>
+      expect(within(composer).getByRole('textbox')).toHaveFocus(),
+    );
     await userEvent.keyboard('{Escape}');
     expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
     await waitFor(() =>

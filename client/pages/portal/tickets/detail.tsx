@@ -8,7 +8,6 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PlusIcon } from 'lucide-react';
 import {
-  type KeyboardEvent,
   type ReactElement,
   useCallback,
   useEffect,
@@ -27,9 +26,9 @@ import {
 } from 'react-router';
 
 import { BackButton } from '#components/back-button';
-import { LongText } from '#components/long-text';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { PropertyCard, PropertyRow } from '#components/property-fields';
 import { RouteChildPage } from '#components/route-child-page';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -43,11 +42,9 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
-import { Field, FieldDescription, FieldError } from '#components/ui/field';
-import { Kbd } from '#components/ui/kbd';
+import { Field, FieldError } from '#components/ui/field';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
@@ -57,30 +54,33 @@ import {
   usePortal,
 } from '../../../layouts/portal-me.js';
 import { PortalStatusBadge } from '../../support/badges.js';
+import { AttachFilesField } from '../../support/attachments/attach-files-field.js';
 import {
-  AddFilesButton,
-  AttachFilesField,
-  DropHint,
-} from '../../support/attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../../support/attachments/drop.js';
-import { EntryFiles } from '../../support/attachments/entry-files.js';
-import { EntryMarkdown } from '../../support/attachments/entry-markdown.js';
-import {
-  filesOutsideText,
-  hasInlineFiles,
-} from '../../support/attachments/inline-files.js';
-import type { AttachedFile } from '../../support/attachments/types.js';
+  DescriptionEditor,
+  type DescriptionEditorHandle,
+} from '../../support/attachments/description-editor.js';
+import { sendBlockedReason } from '../../support/attachments/drop.js';
+import { inlineFileIds } from '../../support/attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
 } from '../../support/attachments/use-pending-files.js';
 import { reasonOf, statusOf, unattachableFiles } from '../../support/errors.js';
 import { useOlderEntries } from '../../support/tickets/detail/older-entries.js';
-import { OlderEntriesButton } from '../../support/tickets/detail/timeline.js';
+import {
+  ASIDE,
+  COLUMNS,
+  COMPOSER_FOOT,
+  CONVERSATION,
+  CONVERSATION_HEAD,
+  MIDDLE,
+  MIDDLE_EDGES,
+} from '../../support/tickets/detail/layout.js';
+import {
+  MessageCard,
+  OlderEntriesButton,
+} from '../../support/tickets/detail/timeline.js';
+import { usePropertyLabels } from '../../support/use-property-labels.js';
 import { UnknownOutcome } from '../../support/unknown-outcome.js';
 import {
   type OriginalAttempt,
@@ -99,7 +99,6 @@ import {
 } from '../../support/tickets/drafts.js';
 import {
   sendModifierKey,
-  type TicketFormat,
   useTicketFormat,
 } from '../../support/tickets/format.js';
 import { RefreshButton } from '../../support/tickets/refresh-button.js';
@@ -144,7 +143,7 @@ function PortalTicketContent({
   const navigate = useNavigate();
   const location = useLocation();
   const format = useTicketFormat();
-  const { me, accessEnded } = usePortal();
+  const { accessEnded } = usePortal();
   const parent = useOutletContext<Partial<PortalListContext> | undefined>();
   const reloadList = parent?.reload;
 
@@ -292,94 +291,198 @@ function PortalTicketContent({
     [reloadList],
   );
 
-  const shared = me?.company.shareTickets === true;
+  const propertyLabels = usePropertyLabels();
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      compact
+      // As on the staff's page: the number before the title, outside the heading so that reads as the title alone.
+      media={
+        ticket ? (
+          <span className='block py-1 font-heading text-xl leading-8 font-normal tracking-[-0.035em] whitespace-nowrap text-muted-foreground tabular-nums'>
+            {format.number(ticket.number)}
+          </span>
+        ) : undefined
+      }
+      title={
+        <span
+          ref={setTitleElement}
+          tabIndex={-1}
+          className='break-words outline-none'
+        >
+          {ticket ? (
+            ticket.title
+          ) : notFound || request.error ? (
+            t('portal.ticket.title')
+          ) : (
+            <Skeleton className='inline-block h-8 w-56 align-middle' />
+          )}
+        </span>
+      }
+      // Where it stands is what a customer comes to see, so by the title, as the staff's page has the SLA.
+      titleBadge={
+        ticket ? (
+          <span className='inline-flex translate-y-px'>
+            <PortalStatusBadge status={ticket.customerStatus} size='sm' />
+          </span>
+        ) : undefined
+      }
+      // Not on the title's line: a phone would leave the title no room beside them, so they go under it there.
+      actions={
+        ticket ? (
+          <>
+            {ticket.canResolve ? (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  setResolveError(undefined);
+                  setConfirming('open');
+                }}
+              >
+                {t('portal.resolve.action')}
+              </Button>
+            ) : null}
+            {/* Last of the header's actions (R4). */}
+            <RefreshButton loading={request.loading} onRefresh={refreshAll} />
+          </>
+        ) : undefined
+      }
+    />
+  );
+
   let body: ReactElement;
   if (notFound || (request.error && !ticket)) {
     body = (
-      <PortalLoadError
-        ref={notFoundRef}
-        error={notFound ? undefined : request.error}
-        notFound={notFound}
-        onRetry={reloadTicket}
-        notFoundAction={
-          <Button
-            variant='outline'
-            size='sm'
-            nativeButton={false}
-            render={
-              <Link
-                replace
-                to={{ pathname: '..', search: location.search }}
-                relative='route'
-              />
-            }
-          >
-            {t('portal.back')}
-          </Button>
-        }
-      />
-    );
-  } else if (!ticket) {
-    body = (
-      <div
-        role='status'
-        aria-label={t('status.loading')}
-        className='flex flex-col gap-3'
-      >
-        <Skeleton className='h-24 w-full' />
-        <Skeleton className='h-24 w-4/5 self-end' />
-        <Skeleton className='h-28 w-full' />
-      </div>
-    );
-  } else {
-    body = (
-      <div className='flex flex-col gap-4'>
-        {request.error &&
-        !isAccessDenied(request.error) &&
-        !isSharingOff(request.error) ? (
-          // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with Retry (S4).
-          <PortalLoadError error={request.error} onRetry={reloadTicket} />
-        ) : null}
-        <Conversation ticket={ticket} timeline={timeline} />
-        {ticket.customerStatus === 'resolved' ||
-        ticket.customerStatus === 'closed' ? (
-          // A note, not an alert: it informs and does not interrupt a screen reader (A8).
-          <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
-            <p>
-              {ticket.customerStatus === 'closed'
-                ? ticket.closedReason === 'noReply'
-                  ? t('portal.ticket.autoClosedNote')
-                  : t('portal.ticket.closedNote')
-                : t('portal.ticket.resolvedNote')}
-            </p>
+      <>
+        {header}
+        <PortalLoadError
+          ref={notFoundRef}
+          error={notFound ? undefined : request.error}
+          notFound={notFound}
+          onRetry={reloadTicket}
+          notFoundAction={
             <Button
               variant='outline'
               size='sm'
               nativeButton={false}
               render={
-                <Link to={{ pathname: 'new', search: location.search }} />
+                <Link
+                  replace
+                  to={{ pathname: '..', search: location.search }}
+                  relative='route'
+                />
               }
             >
-              <PlusIcon data-icon='inline-start' />
-              {t('portal.ticket.newTicket')}
+              {t('portal.back')}
             </Button>
+          }
+        />
+      </>
+    );
+  } else if (!ticket) {
+    body = (
+      <div className={COLUMNS}>
+        <div className={MIDDLE}>
+          <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+            <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>{header}</div>
+            <div
+              role='status'
+              aria-label={t('status.loading')}
+              className='flex flex-col gap-3'
+            >
+              <Skeleton className='h-24 w-full' />
+              <Skeleton className='h-24 w-4/5' />
+              <Skeleton className='h-28 w-full' />
+            </div>
           </div>
-        ) : null}
-        {unsent !== undefined && !ticket.canReply ? (
-          <UnsentReply content={unsent} />
-        ) : null}
-        {ticket.canReply ? (
-          <PortalComposer
-            ticket={ticket}
-            shared={shared}
-            onPosted={onPosted}
-            onStale={refreshAll}
-            onNotFound={onNotFound}
-            onAccessEnded={accessEnded}
-            onClosedMeanwhile={setUnsent}
-          />
-        ) : null}
-        <div ref={endRef} />
+        </div>
+        <div className={cn(ASIDE, 'lg:mr-0 lg:bg-transparent')}>
+          <Skeleton className='h-40 w-full' />
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      // The staff's page, with what a customer sees: the conversation scrolls under the title, over the reply box, and
+      // the ticket's particulars stand beside it.
+      <div className={COLUMNS}>
+        <div className={MIDDLE}>
+          <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+            <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>{header}</div>
+            {request.error &&
+            !isAccessDenied(request.error) &&
+            !isSharingOff(request.error) ? (
+              // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with Retry (S4).
+              <PortalLoadError error={request.error} onRetry={reloadTicket} />
+            ) : null}
+            <Conversation ticket={ticket} timeline={timeline} />
+            {ticket.customerStatus === 'resolved' ||
+            ticket.customerStatus === 'closed' ? (
+              // A note, not an alert: it informs and does not interrupt a screen reader (A8).
+              <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
+                <p>
+                  {ticket.customerStatus === 'closed'
+                    ? ticket.closedReason === 'noReply'
+                      ? t('portal.ticket.autoClosedNote')
+                      : t('portal.ticket.closedNote')
+                    : ticket.reopensOnReply
+                      ? t('portal.ticket.reopensOnReplyNote')
+                      : t('portal.ticket.resolvedNote')}
+                </p>
+                {/* A reply brings this one back: a new ticket is for when it no longer can. */}
+                {ticket.reopensOnReply ? null : (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    nativeButton={false}
+                    render={
+                      <Link to={{ pathname: 'new', search: location.search }} />
+                    }
+                  >
+                    <PlusIcon data-icon='inline-start' />
+                    {t('portal.ticket.newTicket')}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+            {unsent !== undefined && !ticket.canReply ? (
+              <UnsentReply content={unsent} />
+            ) : null}
+            {ticket.canReply ? (
+              <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
+                <PortalComposer
+                  ticket={ticket}
+                  onPosted={onPosted}
+                  onStale={refreshAll}
+                  onNotFound={onNotFound}
+                  onAccessEnded={accessEnded}
+                  onClosedMeanwhile={setUnsent}
+                />
+              </div>
+            ) : null}
+            <div ref={endRef} />
+          </div>
+        </div>
+        <aside className={cn(ASIDE, 'lg:mr-0 lg:bg-transparent')}>
+          <PropertyCard
+            title={t('portal.ticket.details')}
+            variant='inline'
+            framed={false}
+            labels={propertyLabels}
+          >
+            <DetailRow label={t('portal.ticket.submittedBy')}>
+              {ticket.contact.name}
+            </DetailRow>
+            <DetailRow label={t('portal.ticket.submittedAt')}>
+              {format.dateTime(ticket.createdAt)}
+            </DetailRow>
+            <DetailRow label={t('portal.ticket.lastActivity')}>
+              {format.dateTime(ticket.lastActivityAt)}
+            </DetailRow>
+          </PropertyCard>
+        </aside>
       </div>
     );
   }
@@ -387,62 +490,8 @@ function PortalTicketContent({
   return (
     <>
       <RouteChildPage>
-        <PageContainer className={cn(PORTAL_PAGE, 'max-w-3xl')}>
-          <PageHeader
-            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-            back={<BackButton />}
-            title={
-              <span
-                ref={setTitleElement}
-                tabIndex={-1}
-                className='break-words outline-none'
-              >
-                {ticket ? (
-                  ticket.title
-                ) : notFound || request.error ? (
-                  t('portal.ticket.title')
-                ) : (
-                  <Skeleton className='inline-block h-8 w-56 align-middle' />
-                )}
-              </span>
-            }
-            description={
-              ticket ? (
-                <span className='flex flex-wrap items-center gap-2'>
-                  <PortalStatusBadge status={ticket.customerStatus} size='sm' />
-                  <span>
-                    {t('portal.ticket.meta', {
-                      number: format.number(ticket.number),
-                      name: ticket.contact.name,
-                      time: format.dateTime(ticket.createdAt),
-                    })}
-                  </span>
-                </span>
-              ) : undefined
-            }
-            actions={
-              ticket ? (
-                <>
-                  {ticket.canResolve ? (
-                    <Button
-                      variant='outline'
-                      onClick={() => {
-                        setResolveError(undefined);
-                        setConfirming('open');
-                      }}
-                    >
-                      {t('portal.resolve.action')}
-                    </Button>
-                  ) : null}
-                  {/* Last of the header's actions (R4). */}
-                  <RefreshButton
-                    loading={request.loading}
-                    onRefresh={refreshAll}
-                  />
-                </>
-              ) : undefined
-            }
-          />
+        {/* Centred as the portal's home is, wider by the column of particulars beside the conversation. */}
+        <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
           {body}
         </PageContainer>
       </RouteChildPage>
@@ -503,9 +552,6 @@ function Conversation({
   const listRef = useRef<HTMLOListElement>(null);
   const firstRef = useRef<HTMLLIElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
-  // The server marks the signed-in contact's own messages; a colleague of the same name reads by name.
-  const customerName = (name: string, fromMe: boolean): string =>
-    fromMe ? t('portal.ticket.you') : name;
 
   return (
     <section
@@ -524,16 +570,26 @@ function Conversation({
       <ol ref={listRef} className='flex flex-col gap-3'>
         {!timeline.hasMore &&
         (ticket.description?.trim() || ticket.descriptionFiles?.length) ? (
-          <li ref={firstRef} tabIndex={-1} className='outline-none'>
-            <Message
-              side='customer'
-              author={customerName(ticket.contact.name, ticket.fromMe)}
+          <li
+            ref={firstRef}
+            tabIndex={-1}
+            className='flex flex-col outline-none'
+          >
+            <MessageCard
+              icon={null}
+              label={ticket.contact.name}
+              meta={[]}
               at={ticket.createdAt}
               format={format}
+              speaker={{
+                side: 'customer',
+                id: ticket.contact.name,
+                name: ticket.contact.name,
+              }}
               files={ticket.descriptionFiles}
             >
               {ticket.description ?? ''}
-            </Message>
+            </MessageCard>
           </li>
         ) : null}
         {timeline.error ? (
@@ -545,83 +601,57 @@ function Conversation({
             <Skeleton className='h-20 w-full' />
           </li>
         ) : (
-          timeline.entries.map((message, index) => (
-            <li
-              key={message.id}
-              ref={index === 0 && timeline.hasMore ? firstRef : undefined}
-              data-entry-id={message.id}
-              tabIndex={-1}
-              className='outline-none'
-            >
-              <Message
-                side={message.kind}
-                author={
-                  message.kind === 'support'
-                    ? t('portal.ticket.support', { name: message.author.name })
-                    : customerName(message.author.name, message.fromMe)
-                }
-                at={message.at}
-                format={format}
-                files={message.files}
+          timeline.entries.map((message, index) => {
+            const author =
+              message.kind === 'support'
+                ? t('portal.ticket.support', { name: message.author.name })
+                : message.author.name;
+            return (
+              <li
+                key={message.id}
+                ref={index === 0 && timeline.hasMore ? firstRef : undefined}
+                data-entry-id={message.id}
+                tabIndex={-1}
+                className='flex flex-col outline-none'
               >
-                {message.content}
-              </Message>
-            </li>
-          ))
+                <MessageCard
+                  icon={null}
+                  label={author}
+                  meta={[]}
+                  at={message.at}
+                  format={format}
+                  speaker={{
+                    side: message.kind === 'support' ? 'staff' : 'customer',
+                    // The name is all the portal is told of who wrote it, and it colours the avatar alike each time.
+                    id: message.author.name,
+                    name: author,
+                    avatarName: message.author.name,
+                  }}
+                  files={message.files}
+                >
+                  {message.content}
+                </MessageCard>
+              </li>
+            );
+          })
         )}
       </ol>
     </section>
   );
 }
 
-/** One message: who wrote it in words first; the side and the border only help (A2). F7: `sm:ml-12` / `sm:mr-12`. */
-function Message({
-  side,
-  author,
-  at,
-  format,
+/** One of the ticket's particulars, read only. */
+function DetailRow({
+  label,
   children,
-  files,
 }: {
-  readonly side: 'customer' | 'support';
-  readonly author: string;
-  readonly at: string;
-  readonly format: TicketFormat;
+  readonly label: string;
   readonly children: string;
-  readonly files?: readonly AttachedFile[];
 }): ReactElement {
   return (
-    <article
-      className={cn(
-        'flex flex-col gap-2 rounded-lg border p-4',
-        side === 'support'
-          ? 'border-primary/20 bg-card sm:ml-12'
-          : 'bg-muted sm:mr-12',
-      )}
-    >
-      <header className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm'>
-        <span className='font-medium'>{author}</span>
-        <time
-          dateTime={at}
-          title={format.fullDateTime(at)}
-          className='ml-auto text-xs text-muted-foreground'
-        >
-          {format.dateTime(at)}
-        </time>
-      </header>
-      {children.trim() ? (
-        // Files in the text are not cut off with it: it stands whole around them.
-        hasInlineFiles(children) ? (
-          <EntryMarkdown files={files}>{children}</EntryMarkdown>
-        ) : (
-          <LongText lines={5}>
-            <EntryMarkdown files={files}>{children}</EntryMarkdown>
-          </LongText>
-        )
-      ) : null}
-      {/* What the text shows is not listed again. */}
-      <EntryFiles files={filesOutsideText(files, children)} />
-    </article>
+    <PropertyRow label={label} copyable={false}>
+      <span className='block py-1 break-words'>{children}</span>
+    </PropertyRow>
   );
 }
 
@@ -673,7 +703,6 @@ function UnsentReply({ content }: { readonly content: string }): ReactElement {
 /** The reply box (§3.4): ⌘/Ctrl Enter, IME-safe, a draft per ticket kept while the app stays open. */
 function PortalComposer({
   ticket,
-  shared,
   onPosted,
   onStale,
   onNotFound,
@@ -681,7 +710,6 @@ function PortalComposer({
   onClosedMeanwhile,
 }: {
   readonly ticket: PortalTicket;
-  readonly shared: boolean;
   readonly onPosted: (message: PortalMessage, ticket: PortalTicket) => void;
   readonly onStale: () => void;
   /** A 409: the reply was not sent. The page keeps it, since the composer goes away if the ticket really closed. */
@@ -701,7 +729,14 @@ function PortalComposer({
   const [failure, setFailure] = useState<
     'failed' | 'closed' | 'sessionExpired'
   >();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<DescriptionEditorHandle>(null);
+  // Back in the box for the next words, once the send has ended: it is read-only until then.
+  const focusAfterSendRef = useRef(false);
+  useEffect(() => {
+    if (sending || !focusAfterSendRef.current) return;
+    focusAfterSendRef.current = false;
+    editorRef.current?.focus();
+  }, [sending]);
   // A resolve (by the customer or support) starts afresh: an earlier send's alert no longer applies (S11).
   const [seenStatus, setSeenStatus] = useState(ticket.customerStatus);
   if (seenStatus !== ticket.customerStatus) {
@@ -720,7 +755,6 @@ function PortalComposer({
     onSessionExpired: () => setFailure('sessionExpired'),
     onChange: (files) => writeDraftExtras(userId, draftKey, { files }),
   });
-  const drop = useFileDrop(pending);
   const { setLocked } = pending;
   useEffect(() => {
     setLocked(outcome.unknown);
@@ -731,7 +765,7 @@ function PortalComposer({
     fieldError === t('attachments.contentOrFiles') && pending.items.length > 0
       ? undefined
       : fieldError;
-  const addId = useId();
+  const editorId = useId();
 
   useEffect(() => {
     writeDraft(userId, draftKey, text);
@@ -755,15 +789,18 @@ function PortalComposer({
     if (invalid) {
       setChecking(true);
       setFieldError(invalid);
-      textareaRef.current?.focus();
+      editorRef.current?.focus();
       return;
     }
     setFieldError(undefined);
     setFailure(undefined);
     setSending(true);
+    // The files the text holds: one taken out of it does not go with the reply.
+    const inline = inlineFileIds(text);
+    const sentFiles = pending.ids.filter((id) => inline.has(id));
     const json: ReplyInput = again ?? {
       content: text.trim(),
-      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+      ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
     };
     try {
       const result = await outcome.run(json, (key) =>
@@ -787,7 +824,7 @@ function PortalComposer({
       writeDraftExtras(userId, draftKey, { files: [] });
       // The appended message is the result; no toast (design §12).
       onPosted(result.data.message, result.data.ticket);
-      textareaRef.current?.focus();
+      focusAfterSendRef.current = true;
     } catch (error: unknown) {
       const status = statusOf(error);
       if (reasonOf(error) === 'FILE_NOT_ATTACHABLE')
@@ -816,17 +853,6 @@ function PortalComposer({
       else setFailure('failed');
     } finally {
       setSending(false);
-    }
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (
-      event.key === 'Enter' &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      void send();
     }
   }
 
@@ -862,17 +888,16 @@ function PortalComposer({
   }
 
   return (
+    // Always there at the page's foot, a customer having only this to do here; one line until something is written.
     <section
       aria-label={t('portal.composer.label')}
-      data-dragging={drop.dragging ? true : undefined}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4 data-dragging:border-dashed data-dragging:border-primary sm:sticky sm:bottom-4'
-      {...drop.handlers}
+      className='flex shrink-0 flex-col gap-3 rounded-lg border bg-card p-3 shadow-md shadow-foreground/5 sm:max-lg:sticky sm:max-lg:bottom-4'
     >
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void send(input)}
         check={check}
-        onReleased={() => textareaRef.current?.focus()}
+        onReleased={() => editorRef.current?.focus()}
       />
       {failure === 'sessionExpired' ? (
         <SessionExpiredAlert inline />
@@ -886,57 +911,57 @@ function PortalComposer({
         </Alert>
       ) : null}
       <Field data-invalid={shownError ? true : undefined}>
-        <Textarea
-          ref={textareaRef}
-          value={text}
-          readOnly={sending}
-          aria-label={t('portal.composer.label')}
-          aria-invalid={shownError ? true : undefined}
+        <DescriptionEditor
+          ref={editorRef}
+          id={editorId}
+          label={t('portal.composer.label')}
           placeholder={t('portal.composer.placeholder')}
-          className='max-h-64 min-h-24'
-          onChange={(event) => {
-            setText(event.target.value);
-            if (checking) setFieldError(contentError(event.target.value));
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            if (checking) setFieldError(contentError(next));
             // A new edit is a new attempt: the last send's alert no longer applies (S11).
             if (failure === 'failed' || failure === 'closed')
               setFailure(undefined);
           }}
-          onKeyDown={onKeyDown}
-          onPaste={pasteFiles(pending)}
+          pending={pending}
+          invalid={Boolean(shownError)}
+          disabled={sending}
+          onSubmit={() => void send()}
+          compact
+          oneLine
         />
-        <FieldDescription>
-          {t('portal.composer.hint')}
-          {shared ? ` ${t('portal.composer.hintShared')}` : ''}
-        </FieldDescription>
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
-      <DropHint dragging={drop.dragging} />
       {restored.expired > 0 ? (
         <p className='text-sm text-muted-foreground'>
           {t('attachments.expiredDropped', { count: restored.expired })}
         </p>
       ) : null}
-      <AttachFilesField pending={pending} hideButton addButtonId={addId} />
-      {blockedReason ? (
-        <p className='text-sm text-muted-foreground'>{blockedReason}</p>
-      ) : null}
-      {/* Phone first: Attach files and Send share one row (attachments design §3.5). */}
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='flex items-center gap-2'>
-          <AddFilesButton id={addId} pending={pending} />
-          <span className='hidden text-xs text-muted-foreground sm:inline'>
-            <Kbd>
-              {t('portal.composer.shortcut', { key: sendModifierKey() })}
-            </Kbd>
-          </span>
-        </span>
+      <AttachFilesField
+        pending={pending}
+        hideButton
+        hideDone
+        showPolicy={false}
+      />
+      <div className='flex flex-wrap items-center justify-end gap-2'>
+        {blockedReason ? (
+          <span className='text-sm text-muted-foreground'>{blockedReason}</span>
+        ) : null}
         <Button
           disabled={sending || blockedReason !== null}
           focusableWhenDisabled
+          aria-label={t('portal.composer.send')}
           onClick={() => void send()}
         >
           {sending ? <Spinner data-icon='inline-start' /> : null}
           {t('portal.composer.send')}
+          <kbd
+            aria-hidden='true'
+            className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
+          >
+            {sendModifierKey()} ↵
+          </kbd>
         </Button>
       </div>
     </section>

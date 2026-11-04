@@ -56,6 +56,7 @@ const str = (value: unknown): string =>
 /** A disk as attachments need it: read the first bytes, delete an object. */
 export interface FilesDisk {
   getStream(key: string): Promise<Readable>;
+  put(key: string, contents: Uint8Array): Promise<void>;
   delete(key: string): Promise<void>;
   copy(source: string, destination: string): Promise<void>;
 }
@@ -454,6 +455,44 @@ export async function uploadRefusal(
  * Copies a record's files onto another as new files of their own (objects copied on the disk, new rows), so the two
  * never share one: what copying an approval into a new draft does.
  */
+/** Stores a logo the application made itself, as uploading one and setting it does: the company's until it is removed. */
+export async function storeCompanyLogo(
+  connection: DatabaseConnection,
+  company: { readonly id: string; readonly shortName: string },
+  png: Uint8Array,
+  actorId: string,
+  at: Date,
+): Promise<void> {
+  const disk = filesRuntime.current?.disk();
+  if (!disk) throw new Error('No disk is available to store a logo.');
+  const id = randomUUID();
+  const key = `objects/${id}.png`;
+  await disk.put(key, png);
+  await connection.query
+    .insertInto(FILES_COLLECTION)
+    .values({
+      id,
+      disk: FILES_DISK,
+      key,
+      filename: `${company.shortName}.png`,
+      ext: 'png',
+      mimeType: 'image/png',
+      size: png.length,
+      createdAt: at,
+      updatedAt: at,
+      uploadedById: actorId,
+      ownerType: 'companyLogo',
+      ownerId: company.id,
+      attachedAt: at,
+    })
+    .execute();
+  await connection.query
+    .updateTable('companies')
+    .set({ logoFileId: id })
+    .where('id', '=', company.id)
+    .execute();
+}
+
 export async function copyFiles(
   connection: DatabaseConnection,
   from: { ownerType: FileOwner; ownerId: string },

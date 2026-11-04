@@ -105,6 +105,7 @@ export function DescriptionEditor({
   onSubmit,
   onEscape,
   compact = false,
+  oneLine = false,
   ref,
 }: {
   readonly id: string;
@@ -122,6 +123,8 @@ export function DescriptionEditor({
   readonly onEscape?: () => void;
   /** Short and scrolling, for a box under a conversation. */
   readonly compact?: boolean;
+  /** With `compact`: one line while empty, growing as it is written. */
+  readonly oneLine?: boolean;
   readonly ref?: Ref<DescriptionEditorHandle>;
 }): ReactElement {
   const { t } = useTranslation();
@@ -245,7 +248,9 @@ export function DescriptionEditor({
         onEscape={onEscape}
         className={cn(invalid && 'border-destructive')}
         contentClassName={cn(
-          compact ? 'max-h-64 min-h-24 overflow-y-auto' : 'min-h-32',
+          compact
+            ? cn('max-h-64 overflow-y-auto', oneLine ? 'min-h-0' : 'min-h-24')
+            : 'min-h-32',
           '[&_img]:my-1 [&_img]:inline-block [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring',
         )}
         toolbar={() => (

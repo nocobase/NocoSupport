@@ -32,9 +32,13 @@ export function useTimerLines(): (
         if (!timer.at && timer.remainingMinutes !== null) {
           lines.push(
             t('tickets.sla.overdue', {
-              duration: format.duration(-timer.remainingMinutes),
+              duration: format.exactDuration(-timer.remainingMinutes),
             }),
           );
+          if (timer.dueAt)
+            lines.push(
+              t('tickets.sla.dueAt', { time: format.dateTime(timer.dueAt) }),
+            );
           break;
         }
         lines.push(t('tickets.sla.status.breached'));
@@ -57,7 +61,9 @@ export function useTimerLines(): (
                   // By the second once at risk, as the tag says it.
                   duration:
                     timer.state === 'warning' && timer.secondsLeft !== null
-                      ? secondsClock(Math.max(0, timer.secondsLeft))
+                      ? secondsClock(Math.max(0, timer.secondsLeft), (count) =>
+                          t('services.duration.days', { count }),
+                        )
                       : format.duration(timer.remainingMinutes),
                 })
               : t('tickets.sla.overdue', {

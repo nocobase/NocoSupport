@@ -320,6 +320,8 @@ export function MessageCard({
     readonly side: keyof typeof SIDES;
     readonly id: string;
     readonly name: string;
+    /** Whose initial the avatar shows, where the name above says more than the person's name. */
+    readonly avatarName?: string;
   };
   readonly children: string;
   /** Sent with it, under the text (attachments design §3.3). */
@@ -377,7 +379,11 @@ export function MessageCard({
         SIDES[speaker.side].row,
       )}
     >
-      <InitialAvatar id={speaker.id} name={speaker.name} className='shrink-0' />
+      <InitialAvatar
+        id={speaker.id}
+        name={speaker.avatarName ?? speaker.name}
+        className='shrink-0'
+      />
       {card}
     </div>
   );

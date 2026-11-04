@@ -61,51 +61,23 @@ import {
 } from '../../tasks/ticket-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
+import {
+  ASIDE,
+  COLUMNS,
+  COMPOSER_FOOT,
+  CONVERSATION,
+  CONVERSATION_HEAD,
+  MIDDLE,
+  MIDDLE_EDGES,
+  MIDDLE_EDGES_BESIDE_QUEUE,
+  QUEUE,
+  QUEUE_COLUMNS,
+} from './layout.js';
 import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
-
-// The page's columns. From lg up the page itself holds still: it is exactly as tall as the content area, the screen less
-// the header's h-16 in spacing units as a density preset scales it (the negative margins undo the page's padding), and
-// each column scrolls apart. The side column is white from the top of the page to
-// its bottom, against its right edge, as a company's page has it.
-const FIXED_PAGE =
-  'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
-const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
-// Opened from a list, the list's tickets come first from xl up, against the page's left edge.
-const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
-const QUEUE =
-  'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
-// The conversation's column, half the page's padding above its title: the conversation scrolls, and the composer stays
-// at the column's foot over it, through frosted glass, even under a short conversation.
-const MIDDLE =
-  '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4 lg:mt-0 lg:min-h-0 lg:gap-0';
-const COMPOSER_FOOT = cn(
-  'lg:sticky lg:bottom-0 lg:z-10 lg:mt-auto lg:pt-3 lg:pb-2',
-  // The glass, on a layer reaching above the foot that fades in: the conversation melts into it, with no edge.
-  'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:-top-8 lg:before:bottom-0 lg:before:-z-10',
-  'lg:before:bg-linear-to-t lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
-  'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
-);
-// `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
-const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-20 lg:overflow-y-auto lg:[scrollbar-width:thin]';
-// The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
-// at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
-const CONVERSATION_HEAD = cn(
-  'lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
-  'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:-bottom-4 lg:before:-z-10',
-  'lg:before:bg-linear-to-b lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
-  'lg:before:[mask-image:linear-gradient(to_bottom,black_70%,transparent)]',
-);
-// The conversation scrolls, and its foot's glass reaches, the whole middle of the page: over the gaps to the columns
-// beside it, or the page's padding where there is none, with its contents kept in the column.
-const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
-const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
-const ASIDE =
-  'flex min-w-0 flex-col gap-6 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-6 lg:[scrollbar-width:thin]';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;

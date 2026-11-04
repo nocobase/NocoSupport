@@ -15,6 +15,7 @@ import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
+import { storeCompanyLogo } from '../files.js';
 import { slaOnCustomerMessage, slaOnReply } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
@@ -27,6 +28,7 @@ import type {
   ServiceKey,
   StaffKey,
 } from './content/index.js';
+import { DEMO_LOGOS } from './logos.js';
 import { DEMO_EMAIL_DOMAIN, isDemoEmail, track } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -560,6 +562,16 @@ async function createCustomers(
     });
     await track(connection, 'companies', [str(record.id)]);
     companies.set(company.key, record);
+    // Removed with the company, as a logo uploaded to it is (`clear.ts`).
+    const logo = DEMO_LOGOS[company.key];
+    if (logo)
+      await storeCompanyLogo(
+        connection,
+        { id: str(record.id), shortName: company.shortName },
+        Buffer.from(logo, 'base64'),
+        owner(company.owner),
+        since,
+      );
   }
 
   const contacts = new Map<string, Row>();

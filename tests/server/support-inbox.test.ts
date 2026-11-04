@@ -317,32 +317,6 @@ test('a customer message tells the owner and participants, never who recorded it
   expect(shared.status).toBe(200);
   const ticket = shared.body.data;
 
-  // Recorded by the owner: the participant hears of it.
-  expect(
-    (
-      await send(agent, 'POST', `/tickets/${ticket.id}/entries`, {
-        type: 'customerMessage',
-        content: '电话里说：打印机\n还是报错',
-      })
-    ).status,
-  ).toBe(201);
-  await inbox.flush();
-  expect(await noticesOf(app, agent.user.id, 'ticketCustomerMessage')).toEqual(
-    [],
-  );
-  const [heard] = await noticesOf(app, other.user.id, 'ticketCustomerMessage');
-  expect(heard).toMatchObject({
-    status: 'sent',
-    targetPath: `/tickets/all/${ticket.id}`,
-  });
-  expect(parsed(heard!.data)).toMatchObject({
-    ticket: { id: ticket.id, number: ticket.number },
-    customer: { id: contact.id, name: '韩梅梅' },
-    excerpt: '电话里说：打印机 还是报错',
-    role: 'participant',
-    recordedBy: { id: agent.user.id },
-  });
-
   // Written in the portal: the owner and the participant hear of it; the customer receives nothing, ever.
   expect(
     (
@@ -359,9 +333,13 @@ test('a customer message tells the owner and participants, never who recorded it
     role: 'owner',
     recordedBy: null,
   });
-  expect(
-    await noticesOf(app, other.user.id, 'ticketCustomerMessage'),
-  ).toHaveLength(2);
+  const [heard] = await noticesOf(app, other.user.id, 'ticketCustomerMessage');
+  expect(parsed(heard!.data)).toMatchObject({
+    ticket: { id: ticket.id, number: ticket.number },
+    customer: { id: contact.id, name: '韩梅梅' },
+    role: 'participant',
+    recordedBy: null,
+  });
 
   const customerId = portal.body.data.portal.userId as string;
   const connection = (app as App).container

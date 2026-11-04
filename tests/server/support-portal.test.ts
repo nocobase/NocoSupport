@@ -548,6 +548,7 @@ test('the list holds every status by default, and can keep each status together,
 
 test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({
   testApp,
+  connection,
 }) => {
   const { lead, company, alice, bob, carol } = await world(testApp);
   const { session: customer } = await admit(testApp, lead, alice);
@@ -570,6 +571,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     [
       'canReply',
       'canResolve',
+      'reopensOnReply',
       'closedReason',
       'contact',
       'createdAt',
@@ -688,7 +690,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
   ).toMatchObject({ portalVisible: true, portalAudience: 'contact' });
 
-  // The customer confirms it is solved; a later message does not reopen it.
+  // The customer confirms it is solved; a later message reopens it, within the reopen period.
   const resolved = await send(
     customer,
     'POST',
@@ -698,17 +700,42 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     customerStatus: 'resolved',
     canResolve: false,
     canReply: true,
+    reopensOnReply: true,
   });
   expect(
     (await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`)).body
       .error.reason,
   ).toBe('STATE_CHANGED');
-  await send(customer, 'POST', `/portal/tickets/${ticket.id}/messages`, {
-    content: '谢谢！',
+  const reopened = await send(
+    customer,
+    'POST',
+    `/portal/tickets/${ticket.id}/messages`,
+    { content: 'It is back.' },
+  );
+  expect(reopened.body.data.ticket).toMatchObject({
+    customerStatus: 'inProgress',
+    canResolve: true,
+    reopensOnReply: false,
   });
   const staffAfter = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
     .data;
-  expect(staffAfter.status).toBe('done');
+  expect(staffAfter.status).toBe('pending');
+  // Resolved again, and past the period: the message is only recorded, as the ticket says beforehand.
+  await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
+  await connection.query
+    .updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 400 * 86_400_000) })
+    .where('id', '=', ticket.id)
+    .execute();
+  expect(
+    (await send(customer, 'GET', `/portal/tickets/${ticket.id}`)).body.data,
+  ).toMatchObject({ customerStatus: 'resolved', reopensOnReply: false });
+  await send(customer, 'POST', `/portal/tickets/${ticket.id}/messages`, {
+    content: '谢谢！',
+  });
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data.status,
+  ).toBe('done');
   // The message on the resolved ticket is in the conversation, and it may still be answered.
   const afterResolve = await send(
     customer,
@@ -779,7 +806,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   ).body.data as Body[];
   expect(
     seenByColleague.filter((m) => m.kind === 'customer').map((m) => m.fromMe),
-  ).toEqual([false, false]);
+  ).toEqual([false, false, false]);
   for (const message of seenByColleague)
     expect(Object.keys(message).sort()).toEqual(
       ['at', 'author', 'content', 'files', 'fromMe', 'id', 'kind'].sort(),

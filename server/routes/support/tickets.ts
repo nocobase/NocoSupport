@@ -18,12 +18,7 @@ import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
-import {
-  slaOnCustomerMessage,
-  slaOnReply,
-  slaSchedule,
-  startOfLocalDay,
-} from '../../support/sla.js';
+import { slaOnReply, slaSchedule, startOfLocalDay } from '../../support/sla.js';
 import {
   parseJson,
   slaPolicyOfRow,
@@ -1173,7 +1168,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           authorizeReplay: async () => undefined,
           execute: async (transaction) => {
             const tickets = transaction.repository('tickets');
-            let row = await tickets.findOne({ filter: { id: ticketId } });
+            const row = await tickets.findOne({ filter: { id: ticketId } });
             if (!row) throw ticketNotFound(ticketId);
             const now = new Date();
             await appendEntry(transaction, {
@@ -1187,26 +1182,11 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
               fileIds: input.fileIds,
             });
-            if (input.type === 'customerMessage' && row.status === 'paused') {
-              await runtime.fire(
-                TICKET_LIFECYCLE,
-                ticketId,
-                'customerReplied',
-                {
-                  actor: { id: me },
-                  requestId: `customerReplied:${key}`,
-                  transaction,
-                },
-              );
-              row = (await tickets.findOne({ filter: { id: ticketId } }))!;
-            }
             const policy = slaPolicyOfRow(row);
             const changes =
               input.type === 'reply'
                 ? slaOnReply(policy, slaRecordOf(row), now)
-                : input.type === 'customerMessage'
-                  ? slaOnCustomerMessage(policy, slaRecordOf(row), now)
-                  : null;
+                : null;
             if (
               !(await updateTicketIf(
                 transaction,

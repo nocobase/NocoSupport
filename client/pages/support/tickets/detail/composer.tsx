@@ -4,7 +4,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
   ChevronUpIcon,
-  InboxIcon,
   LockIcon,
   type LucideIcon,
   ReplyIcon,
@@ -51,18 +50,16 @@ import {
 import { sendModifierKey, useTicketFormat } from '../format.js';
 import type { Entry, OptionSubstatus, TicketDetail } from '../types.js';
 
-type Mode = 'reply' | 'note' | 'customerMessage';
-const MODES: readonly Mode[] = ['reply', 'note', 'customerMessage'];
+type Mode = 'reply' | 'note';
+const MODES: readonly Mode[] = ['reply', 'note'];
 const MODE_ICONS: Readonly<Record<Mode, LucideIcon>> = {
   reply: ReplyIcon,
   note: LockIcon,
-  customerMessage: InboxIcon,
 };
 // Each action's own colour, on its icon wherever it shows: what goes to the customer, what stays inside, what came in.
 const MODE_COLORS: Readonly<Record<Mode, string>> = {
   reply: 'text-primary',
   note: 'text-(--status-warning)',
-  customerMessage: 'text-(--status-success)',
 };
 const MAX = 30000;
 const COUNT_FROM = 29000;
@@ -410,7 +407,10 @@ export function Composer({
     if (mustStayOpen) return;
     setOpened(false);
     // To the row, not a button in it: keyboard use goes on from here without one lighting up.
-    requestAnimationFrame(() => restingRef.current?.focus());
+    // Unless it has been opened again by then: the caret is in the box.
+    requestAnimationFrame(() => {
+      if (!editorRef.current) restingRef.current?.focus();
+    });
   }
 
   function changeMode(next: Mode): void {
@@ -431,23 +431,15 @@ export function Composer({
   const heading =
     mode === 'reply' && contactName
       ? t('tickets.composer.heading.reply', { name: contactName })
-      : mode === 'customerMessage' && contactName
-        ? t('tickets.composer.heading.customerMessage', { name: contactName })
-        : t(`tickets.composer.modes.${mode}`);
+      : t(`tickets.composer.modes.${mode}`);
 
   // What this will do, beside what it is.
-  const effect = (() => {
-    if (mode === 'note') return t('tickets.composer.hint.note');
-    if (mode === 'reply')
-      return ticket.portalVisible
+  const effect =
+    mode === 'note'
+      ? t('tickets.composer.hint.note')
+      : ticket.portalVisible
         ? t('tickets.composer.hint.replyPortal')
         : t('tickets.composer.hint.replyManual');
-    if (ticket.status === 'paused')
-      return t('tickets.composer.hint.customerMessagePaused');
-    if (ticket.status === 'done')
-      return t('tickets.composer.hint.customerMessageDone');
-    return t('tickets.composer.hint.customerMessage');
-  })();
 
   return (
     <section

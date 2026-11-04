@@ -22,6 +22,8 @@ export interface TicketFormat {
   readonly date: (value: string) => string;
   /** Business minutes as "2 h 15 min", "3 d 4 h" or "45 min". */
   readonly duration: (minutes: number) => string;
+  /** The same to the minute, however long: `duration` leaves the minutes out past a day. */
+  readonly exactDuration: (minutes: number) => string;
 }
 
 const BUILT_IN_KEYS = new Set([
@@ -54,6 +56,23 @@ export function useTicketFormat(): TicketFormat {
         ? t(`tickets.substatus.${ref.key}`)
         : ref.key;
     };
+    const duration = (input: number): string => {
+      const minutes = Math.max(0, Math.round(Math.abs(input)));
+      if (minutes < 60)
+        return t('services.duration.minutes', { count: minutes });
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24)
+        return minutes % 60
+          ? t('tickets.duration.hm', { h: hours, m: minutes % 60 })
+          : t('services.duration.hours', { count: hours });
+      return hours % 24
+        ? t('tickets.duration.dh', {
+            d: Math.floor(hours / 24),
+            h: hours % 24,
+          })
+        : t('services.duration.days', { count: hours / 24 });
+    };
+
     return {
       substatusName,
       statusLine: (status, substatus) =>
@@ -73,21 +92,16 @@ export function useTicketFormat(): TicketFormat {
         const [y = 0, m = 1, d = 1] = value.split('-').map(Number);
         return day.format(new Date(y, m - 1, d));
       },
-      duration: (input) => {
+      duration,
+      exactDuration: (input) => {
         const minutes = Math.max(0, Math.round(Math.abs(input)));
-        if (minutes < 60)
-          return t('services.duration.minutes', { count: minutes });
-        const hours = Math.floor(minutes / 60);
-        if (hours < 24)
-          return minutes % 60
-            ? t('tickets.duration.hm', { h: hours, m: minutes % 60 })
-            : t('services.duration.hours', { count: hours });
-        return hours % 24
-          ? t('tickets.duration.dh', {
-              d: Math.floor(hours / 24),
-              h: hours % 24,
-            })
-          : t('services.duration.days', { count: hours / 24 });
+        const days = Math.floor(minutes / 1440);
+        const hours = Math.floor((minutes % 1440) / 60);
+        const rest = minutes % 60;
+        if (days === 0 || rest === 0) return duration(minutes);
+        return hours === 0
+          ? t('tickets.duration.dm', { d: days, m: rest })
+          : t('tickets.duration.dhm', { d: days, h: hours, m: rest });
       },
     };
   }, [locale, t]);
