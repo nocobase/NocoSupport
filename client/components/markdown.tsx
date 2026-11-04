@@ -1,5 +1,8 @@
-import type { ReactElement } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import { type ReactElement, type ReactNode, useMemo } from 'react';
+import ReactMarkdown, {
+  type Components,
+  defaultUrlTransform,
+} from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { cn } from 'cn';
@@ -61,13 +64,44 @@ const components: Components = {
   img: ({ node: _node, alt }) => <span>{alt}</span>,
 };
 
+/** How a text's own files show: the caller knows them, and every other image stays its text. */
+export interface MarkdownAttachments {
+  /** The file a URL names, if it names one. */
+  readonly urlOf: (url: string) => string | undefined;
+  readonly image: (id: string, alt: string | undefined) => ReactNode;
+  readonly link: (id: string, children: ReactNode) => ReactNode;
+}
+
 export function Markdown({
   children,
   className,
+  attachment,
 }: {
   readonly children: string;
   readonly className?: string;
+  readonly attachment?: MarkdownAttachments;
 }): ReactElement {
+  const shown = useMemo<Components>(
+    () =>
+      attachment
+        ? {
+            ...components,
+            img: ({ node: _node, src, alt }) => {
+              const id = src ? attachment.urlOf(src) : undefined;
+              return id ? attachment.image(id, alt) : <span>{alt}</span>;
+            },
+            a: ({ node: _node, ...props }) => {
+              const id = props.href ? attachment.urlOf(props.href) : undefined;
+              if (id) return attachment.link(id, props.children);
+              const Link = components.a as (
+                linkProps: typeof props,
+              ) => ReactElement;
+              return <Link {...props} />;
+            },
+          }
+        : components,
+    [attachment],
+  );
   return (
     <div
       className={cn(
@@ -75,7 +109,14 @@ export function Markdown({
         className,
       )}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={shown}
+        // A text's own files keep their address until they are found; everything else as the default cleans it.
+        urlTransform={(url) =>
+          attachment?.urlOf(url) ? url : defaultUrlTransform(url)
+        }
+      >
         {children}
       </ReactMarkdown>
     </div>

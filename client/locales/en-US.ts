@@ -1319,7 +1319,7 @@ const enUS = {
       impactNone: 'Not sure',
       impactHint: 'This helps us judge how urgent it is.',
       descriptionHint:
-        'Describe what happened, what you expected, and any error you saw. Markdown is supported.',
+        'Describe what happened, what you expected, and any error you saw. Paste or drop screenshots where they belong.',
       create: 'Create',
       creating: 'Creating…',
       titleRequired: 'Enter a title',
@@ -2295,6 +2295,18 @@ const enUS = {
     sessionExpired: 'Your session has expired. Sign in again.',
   },
   attachments: {
+    editor: {
+      toolbar: 'Formatting',
+      uploading: 'Uploading…',
+      bold: 'Bold',
+      italic: 'Italic',
+      strike: 'Strikethrough',
+      code: 'Code',
+      bulletList: 'Bulleted list',
+      orderedList: 'Numbered list',
+      quote: 'Quote',
+      insertFile: 'Insert an image or file here',
+    },
     add: 'Attach files',
     drop: 'Drop to attach',
     labels: {

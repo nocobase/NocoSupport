@@ -13,6 +13,7 @@ import { PropertyMultiSelect } from '#components/property-fields';
 import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
+import { DescriptionEditor } from '../attachments/description-editor.js';
 import {
   Field,
   FieldDescription,
@@ -30,19 +31,12 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 
-import {
-  AttachFilesField,
-  DropHint,
-} from '../attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../attachments/drop.js';
+import { AttachFilesField } from '../attachments/attach-files-field.js';
+import { sendBlockedReason } from '../attachments/drop.js';
+import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import {
   reasonOf,
@@ -186,7 +180,6 @@ function NewTicketForm({
     kind: 'staff',
     onSessionExpired: () => form.setError('root', { type: 'sessionExpired' }),
   });
-  const drop = useFileDrop(pending);
   const { setLocked } = pending;
   useEffect(() => {
     setLocked(outcome.unknown);
@@ -265,6 +258,9 @@ function NewTicketForm({
   );
 
   const validatedSubmit = form.handleSubmit(async (values) => {
+    // The files the text holds: one taken out of it does not go with the ticket.
+    const inline = inlineFileIds(values.description);
+    const fileIds = pending.ids.filter((id) => inline.has(id));
     await send({
       title: values.title,
       description: values.description.trim() ? values.description : null,
@@ -273,7 +269,7 @@ function NewTicketForm({
       priority: values.priority,
       tagIds: values.tagIds,
       ownerId: values.owner?.id ?? null,
-      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+      ...(fileIds.length > 0 ? { fileIds } : {}),
     });
   });
 
@@ -588,33 +584,28 @@ function NewTicketForm({
               <FieldLabel htmlFor={`${FORM_ID}-description`}>
                 {t('tickets.fields.description')}
               </FieldLabel>
-              <Textarea
-                {...field}
+              <DescriptionEditor
+                ref={field.ref}
                 id={`${FORM_ID}-description`}
-                rows={6}
-                aria-invalid={fieldState.invalid}
-                onPaste={pasteFiles(pending)}
+                label={t('tickets.fields.description')}
+                value={field.value}
+                onChange={field.onChange}
+                pending={pending}
+                invalid={fieldState.invalid}
               />
               <FieldDescription>
                 {t('tickets.create.descriptionHint')}
               </FieldDescription>
+              <AttachFilesField pending={pending} hideButton hideDone />
+              {sendBlockedReason(pending, t) ? (
+                <FieldDescription>
+                  {sendBlockedReason(pending, t)}
+                </FieldDescription>
+              ) : null}
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
         />
-        <Field
-          {...drop.handlers}
-          data-wide
-          data-dragging={drop.dragging ? true : undefined}
-          className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'
-        >
-          <FieldLabel>{t('attachments.labels.title')}</FieldLabel>
-          <AttachFilesField pending={pending} />
-          <DropHint dragging={drop.dragging} />
-          {sendBlockedReason(pending, t) ? (
-            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
-          ) : null}
-        </Field>
         <div className='grid gap-4 sm:grid-cols-2'>
           <Controller
             control={form.control}

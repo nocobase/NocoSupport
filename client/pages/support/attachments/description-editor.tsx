@@ -1,0 +1,269 @@
+import type { Editor, JSONContent } from '@tiptap/core';
+import { FileHandler } from '@tiptap/extension-file-handler';
+import { useTranslation } from '@nocobase/i18n/client';
+import { PaperclipIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import {
+  RichTextBlockTools,
+  RichTextEditor,
+  type RichTextHandle,
+  RichTextInlineTools,
+  type RichTextLabels,
+  RichTextToolbar,
+  RichTextToolbarButton,
+  RichTextToolbarSeparator,
+} from '#components/rich-text-editor';
+import { cn } from 'cn';
+
+import {
+  attachmentUrl,
+  inlineFileExtensions,
+  inlineFileIds,
+} from './inline-files.js';
+import { type AttachedFile, THUMBNAIL_TYPES } from './types.js';
+import type { PendingFiles } from './use-pending-files.js';
+
+const fileContent = (file: AttachedFile): JSONContent[] => [
+  THUMBNAIL_TYPES.has(file.mimeType)
+    ? {
+        type: 'image',
+        attrs: { src: attachmentUrl(file.id), alt: file.filename },
+      }
+    : {
+        type: 'text',
+        text: file.filename,
+        marks: [{ type: 'link', attrs: { href: attachmentUrl(file.id) } }],
+      },
+  { type: 'text', text: ' ' },
+];
+
+/** The file's references in a description, images and links alike, with the space inserted after them. */
+function withoutFile(markdown: string, id: string): string {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  return markdown.replace(
+    new RegExp(`!?\\[[^\\]]*\\]\\(attachment://${escaped}\\) ?`, 'gu'),
+    '',
+  );
+}
+
+/** What the editor's extensions, created once, read at the time they run. */
+class Live {
+  readonly #files = new Map<string, AttachedFile>();
+  #add: PendingFiles['addOne'] | undefined;
+  file(id: string): AttachedFile | undefined {
+    return this.#files.get(id);
+  }
+  know(files: readonly AttachedFile[]): void {
+    for (const file of files) this.#files.set(file.id, file);
+  }
+  setAdd(add: PendingFiles['addOne'] | undefined): void {
+    this.#add = add;
+  }
+  /** Uploads each file and puts it at the caret, or where it was dropped, once it has. */
+  insert(editor: Editor, files: readonly File[], at?: number): void {
+    for (const file of files)
+      void this.#add?.(file).then((record) => {
+        if (!record) return;
+        this.know([record]);
+        const chain = editor.chain().focus();
+        (at === undefined
+          ? chain.insertContent(fileContent(record))
+          : chain.insertContentAt(at, fileContent(record))
+        ).run();
+      });
+  }
+}
+
+export interface DescriptionEditorHandle {
+  readonly focus: () => void;
+}
+
+/**
+ * A ticket's description: rich text kept as Markdown, with files where they are written about. A pasted or dropped file,
+ * or one from the toolbar, uploads through `pending` and goes in at the caret once it has, an image shown and any other
+ * file as a link. The text is the list of files: what is taken out of it does not go with the form (`inlineFileIds`).
+ * Without `pending` (editing a ticket) no file is added and `files` draws the ones the text already holds. A file refused
+ * after it went in comes out of the text, its chip saying why.
+ */
+export function DescriptionEditor({
+  id,
+  value,
+  onChange,
+  pending,
+  files,
+  invalid = false,
+  label,
+  ref,
+}: {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (markdown: string) => void;
+  readonly pending?: PendingFiles;
+  readonly files?: readonly AttachedFile[];
+  readonly invalid?: boolean;
+  /** The editor's accessible name: its label does not reach a rich text area by itself. */
+  readonly label: string;
+  readonly ref?: Ref<DescriptionEditorHandle>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const editorRef = useRef<RichTextHandle>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The editor reads its extensions once; they reach the current files and form through this.
+  const held = [
+    ...(files ?? []),
+    ...(pending?.items ?? []).flatMap((item) =>
+      item.record ? [item.record] : [],
+    ),
+  ];
+  const [live] = useState(() => {
+    // Known before the editor first draws its value.
+    const created = new Live();
+    created.know(held);
+    return created;
+  });
+  const [extensions] = useState(() => [
+    ...inlineFileExtensions((fileId) => live.file(fileId)?.contentUrl),
+    FileHandler.configure({
+      onPaste: (editor, dropped) => live.insert(editor, dropped),
+      onDrop: (editor, dropped, at) => live.insert(editor, dropped, at),
+    }),
+  ]);
+
+  const valueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+  });
+
+  // Each add first lets go of uploads taken out of the text, which nothing lists any more and would hold the file limit.
+  const add = pending?.addOne;
+  const remove = pending?.remove;
+  const heldItemsRef = useRef(pending?.items ?? []);
+  useEffect(() => {
+    heldItemsRef.current = pending?.items ?? [];
+  });
+  useEffect(() => {
+    if (!add || !remove) {
+      live.setAdd(undefined);
+      return;
+    }
+    live.setAdd((file) => {
+      const inline = inlineFileIds(valueRef.current);
+      for (const item of heldItemsRef.current)
+        if (item.status === 'done' && !inline.has(item.record?.id ?? ''))
+          remove(item.key);
+      return add(file);
+    });
+  }, [live, add, remove]);
+
+  // Before the editor's effects read a new value, so what it draws can be found.
+  const heldFiles = held.map((file) => file.id).join(' ');
+  const heldRef = useRef(held);
+  useLayoutEffect(() => {
+    heldRef.current = held;
+  });
+  useLayoutEffect(() => {
+    live.know(heldRef.current);
+  }, [live, heldFiles]);
+
+  // A file no longer among the uploads (refused after it went in) comes out of the text.
+  const doneIds = (pending?.ids ?? []).join(' ');
+  const previousIdsRef = useRef(doneIds);
+  useEffect(() => {
+    const done = doneIds.split(' ');
+    const gone = previousIdsRef.current
+      .split(' ')
+      .filter((item) => item && !done.includes(item));
+    previousIdsRef.current = doneIds;
+    if (gone.length === 0) return;
+    const next = gone.reduce(withoutFile, valueRef.current);
+    if (next !== valueRef.current) onChangeRef.current(next);
+  }, [doneIds]);
+
+  // The label and the form's focus-on-error find the rich text area by its id, as they would an input.
+  useEffect(() => {
+    const dom = editorRef.current?.editor()?.view.dom;
+    if (!dom) return;
+    dom.id = id;
+    if (invalid) dom.setAttribute('aria-invalid', 'true');
+    else dom.removeAttribute('aria-invalid');
+  }, [id, invalid]);
+  useImperativeHandle(
+    ref,
+    () => ({ focus: () => editorRef.current?.focus() }),
+    [],
+  );
+
+  const labels: RichTextLabels = {
+    mentionList: t('attachments.editor.toolbar'),
+    noMatches: t('support.picker.empty'),
+    toolbar: t('attachments.editor.toolbar'),
+    uploading: t('attachments.editor.uploading'),
+    tools: {
+      bold: t('attachments.editor.bold'),
+      italic: t('attachments.editor.italic'),
+      strike: t('attachments.editor.strike'),
+      code: t('attachments.editor.code'),
+      bulletList: t('attachments.editor.bulletList'),
+      orderedList: t('attachments.editor.orderedList'),
+      quote: t('attachments.editor.quote'),
+    },
+  };
+
+  return (
+    <>
+      <RichTextEditor
+        ref={editorRef}
+        value={value}
+        onChange={onChange}
+        extensions={extensions}
+        labels={labels}
+        aria-label={label}
+        className={cn(invalid && 'border-destructive')}
+        contentClassName='min-h-32 [&_img]:my-1 [&_img]:inline-block [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring'
+        toolbar={() => (
+          <RichTextToolbar label={labels.toolbar}>
+            <RichTextInlineTools labels={labels} />
+            <RichTextBlockTools labels={labels} />
+            {pending ? (
+              <>
+                <RichTextToolbarSeparator />
+                <RichTextToolbarButton
+                  label={t('attachments.editor.insertFile')}
+                  icon={PaperclipIcon}
+                  run={() => inputRef.current?.click()}
+                />
+              </>
+            ) : null}
+          </RichTextToolbar>
+        )}
+      />
+      {pending ? (
+        <input
+          ref={inputRef}
+          type='file'
+          multiple
+          hidden
+          aria-hidden='true'
+          tabIndex={-1}
+          onChange={(event) => {
+            const editor = editorRef.current?.editor();
+            const chosen = Array.from(event.target.files ?? []);
+            event.target.value = '';
+            if (editor) live.insert(editor, chosen);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

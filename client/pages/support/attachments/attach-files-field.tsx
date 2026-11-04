@@ -24,6 +24,7 @@ export function AttachFilesField({
   pending,
   visibility,
   hideButton = false,
+  hideDone = false,
   showPolicy = true,
   draftFiles = false,
   addButtonId,
@@ -36,6 +37,8 @@ export function AttachFilesField({
   readonly visibility?: ReactNode;
   /** The surface shows Attach files itself (beside its send button). */
   readonly hideButton?: boolean;
+  /** Uploaded files show where they are used (a description's text): chips only while uploading or failed. */
+  readonly hideDone?: boolean;
   /** The surface states the limits itself (the company panel's hint). */
   readonly showPolicy?: boolean;
   /** The files can still be changed after saving (an approval draft): the line leaves out "can't be removed". */
@@ -49,7 +52,10 @@ export function AttachFilesField({
   const addId = addButtonId ?? `${id}-add`;
   const listRef = useRef<HTMLDivElement>(null);
 
-  const chips = pending.items.map((item): PendingAttachment => ({
+  const listed = hideDone
+    ? pending.items.filter((item) => item.status !== 'done')
+    : pending.items;
+  const chips = listed.map((item): PendingAttachment => ({
     key: item.key,
     name: item.name,
     size: item.size,
@@ -61,8 +67,8 @@ export function AttachFilesField({
 
   /** Removing moves focus to the next chip's ×, else the previous, else Attach files (A6). */
   const remove = (key: string): void => {
-    const index = pending.items.findIndex((item) => item.key === key);
-    const rest = pending.items.filter((item) => item.key !== key);
+    const index = listed.findIndex((item) => item.key === key);
+    const rest = listed.filter((item) => item.key !== key);
     const next = rest[index] ?? rest[index - 1];
     pending.remove(key);
     requestAnimationFrame(() => {

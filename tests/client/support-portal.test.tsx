@@ -30,6 +30,26 @@ import { apiError, renderSupport } from '../helpers/support-client.js';
 // The customer portal against its contract (server/routes/support/portal.ts): the shell guard, the list, the create
 // dialog and the ticket conversation, with `/portal/me` supplied as the portal layout supplies it.
 
+// A browser's editing does not run in jsdom: the description is typed into a stand-in for the rich text area.
+vi.mock('#components/rich-text-editor', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RichTextEditor: ({
+    value,
+    onChange,
+    'aria-label': label,
+  }: {
+    readonly value: string;
+    readonly onChange: (markdown: string) => void;
+    readonly 'aria-label'?: string;
+  }): ReactElement => (
+    <textarea
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}));
+
 const me: PortalMe = {
   contact: { id: 'p-1', name: 'Li Lei', email: 'lilei@acme.test' },
   company: { id: 'c-1', name: 'Acme Robotics', shareTickets: true },

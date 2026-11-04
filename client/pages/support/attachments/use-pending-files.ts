@@ -57,6 +57,8 @@ export interface PendingFiles {
   /** One line for the live region: the last upload's result, or a change of audience. */
   readonly announcement: string;
   readonly add: (files: readonly File[]) => void;
+  /** Adds one file and answers it once uploaded, to be used where it stands; nothing when refused or failed. */
+  readonly addOne: (file: File) => Promise<AttachedFile | undefined>;
   readonly retry: (key: string) => void;
   readonly remove: (key: string) => void;
   /** After a successful send: the files went with it. */
@@ -227,7 +229,7 @@ export function usePendingFiles({
   }, [doneRecords]);
 
   const upload = useCallback(
-    (key: string, file: File) => {
+    (key: string, file: File): Promise<AttachedFile | undefined> => {
       const controller = new AbortController();
       controllersRef.current.set(key, controller);
       const set = (patch: Partial<PendingFile>) =>
@@ -237,16 +239,15 @@ export function usePendingFiles({
           ),
         );
       set({ status: 'uploading', reason: undefined, retryable: undefined });
-      repository.uploadOne({ file }, { signal: controller.signal }).then(
+      return repository.uploadOne({ file }, { signal: controller.signal }).then(
         ({ record }) => {
           controllersRef.current.delete(key);
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) return undefined;
           const attached = record as unknown as AttachedFile;
-          set({
-            status: 'done',
-            record: { ...attached, size: Number(attached.size) },
-          });
+          const done = { ...attached, size: Number(attached.size) };
+          set({ status: 'done', record: done });
           setAnnouncement(t('attachments.uploaded', { name: file.name }));
+          return done;
         },
         (error: unknown) => {
           controllersRef.current.delete(key);
@@ -254,7 +255,7 @@ export function usePendingFiles({
             controller.signal.aborted ||
             (error instanceof Error && error.name === 'AbortError')
           )
-            return;
+            return undefined;
           const failure = uploadFailure(error, t, maxSize);
           if (failure.session) sessionRef.current?.();
           set({
@@ -263,15 +264,16 @@ export function usePendingFiles({
             retryable: failure.retryable,
           });
           setAnnouncement(t('attachments.uploadFailed', { name: file.name }));
+          return undefined;
         },
       );
     },
     [repository, t, maxSize],
   );
 
-  const add = useCallback(
-    (files: readonly File[]) => {
-      if (locked || files.length === 0) return;
+  const start = useCallback(
+    (files: readonly File[]): readonly Promise<AttachedFile | undefined>[] => {
+      if (locked || files.length === 0) return [];
       const refused: NotAdded[] = [];
       const accepted: File[] = [];
       for (const file of files) {
@@ -302,16 +304,28 @@ export function usePendingFiles({
         file,
       }));
       setItems((current) => [...current, ...added]);
-      for (const item of added) if (item.file) upload(item.key, item.file);
+      return added.flatMap((item) =>
+        item.file ? [upload(item.key, item.file)] : [],
+      );
     },
     [locked, policy, maxSize, t, upload],
+  );
+  const add = useCallback(
+    (files: readonly File[]) => {
+      void start(files);
+    },
+    [start],
+  );
+  const addOne = useCallback(
+    (file: File) => start([file])[0] ?? Promise.resolve(undefined),
+    [start],
   );
 
   const retry = useCallback(
     (key: string) => {
       const item = itemsRef.current.find((candidate) => candidate.key === key);
       if (!item?.file || locked) return;
-      upload(key, item.file);
+      void upload(key, item.file);
     },
     [locked, upload],
   );
@@ -338,6 +352,10 @@ export function usePendingFiles({
       const item = itemsRef.current.find((candidate) => candidate.key === key);
       if (!item) return;
       forget(item);
+      // At once: an add in the same event counts what is left.
+      itemsRef.current = itemsRef.current.filter(
+        (candidate) => candidate.key !== key,
+      );
       setItems((current) =>
         current.filter((candidate) => candidate.key !== key),
       );
@@ -415,6 +433,7 @@ export function usePendingFiles({
     locked,
     announcement,
     add,
+    addOne,
     retry,
     remove,
     clear,

@@ -28,7 +28,6 @@ import {
 
 import { BackButton } from '#components/back-button';
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
@@ -69,6 +68,11 @@ import {
   useFileDrop,
 } from '../../support/attachments/drop.js';
 import { EntryFiles } from '../../support/attachments/entry-files.js';
+import { EntryMarkdown } from '../../support/attachments/entry-markdown.js';
+import {
+  filesOutsideText,
+  hasInlineFiles,
+} from '../../support/attachments/inline-files.js';
 import type { AttachedFile } from '../../support/attachments/types.js';
 import {
   freshFiles,
@@ -606,11 +610,17 @@ function Message({
         </time>
       </header>
       {children.trim() ? (
-        <LongText lines={5}>
-          <Markdown>{children}</Markdown>
-        </LongText>
+        // Files in the text are not cut off with it: it stands whole around them.
+        hasInlineFiles(children) ? (
+          <EntryMarkdown files={files}>{children}</EntryMarkdown>
+        ) : (
+          <LongText lines={5}>
+            <EntryMarkdown files={files}>{children}</EntryMarkdown>
+          </LongText>
+        )
       ) : null}
-      <EntryFiles files={files} />
+      {/* What the text shows is not listed again. */}
+      <EntryFiles files={filesOutsideText(files, children)} />
     </article>
   );
 }

@@ -9,7 +9,6 @@ import {
 import { type ReactElement, type ReactNode, useRef } from 'react';
 
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -17,6 +16,11 @@ import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { EntryFiles } from '../../attachments/entry-files.js';
+import { EntryMarkdown } from '../../attachments/entry-markdown.js';
+import {
+  filesOutsideText,
+  hasInlineFiles,
+} from '../../attachments/inline-files.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import { RelativeTime } from '../../relative-time.js';
 import type { AttachedFile } from '../../attachments/types.js';
@@ -342,11 +346,17 @@ export function MessageCard({
         />
       </header>
       {children.trim() ? (
-        <LongText lines={5}>
-          <Markdown>{children}</Markdown>
-        </LongText>
+        // Files in the text are not cut off with it: it stands whole around them.
+        hasInlineFiles(children) ? (
+          <EntryMarkdown files={files}>{children}</EntryMarkdown>
+        ) : (
+          <LongText lines={5}>
+            <EntryMarkdown files={files}>{children}</EntryMarkdown>
+          </LongText>
+        )
       ) : null}
-      <EntryFiles files={files} />
+      {/* What the text shows is not listed again. */}
+      <EntryFiles files={filesOutsideText(files, children)} />
     </article>
   );
   if (!speaker) return card;

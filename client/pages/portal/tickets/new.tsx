@@ -2,6 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { DescriptionEditor } from '../../support/attachments/description-editor.js';
 import {
   useLocation,
   useNavigate,
@@ -40,19 +41,12 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
 
 import { isAccessDenied, usePortal } from '../../../layouts/portal-me.js';
-import {
-  AttachFilesField,
-  DropHint,
-} from '../../support/attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../../support/attachments/drop.js';
+import { AttachFilesField } from '../../support/attachments/attach-files-field.js';
+import { sendBlockedReason } from '../../support/attachments/drop.js';
+import { inlineFileIds } from '../../support/attachments/inline-files.js';
 import { usePendingFiles } from '../../support/attachments/use-pending-files.js';
 import {
   reasonOf,
@@ -224,7 +218,6 @@ function NewTicketForm({
     kind: 'portal',
     onSessionExpired: () => setFailure('sessionExpired'),
   });
-  const drop = useFileDrop(pending);
   const { setLocked } = pending;
   useEffect(() => {
     setLocked(outcome.unknown);
@@ -290,10 +283,13 @@ function NewTicketForm({
       return;
     }
     setFilesError(undefined);
+    // The files the text holds: one taken out of it does not go with the ticket.
+    const inline = inlineFileIds(description);
+    const fileIds = pending.ids.filter((id) => inline.has(id));
     const json: NewTicketInput = again ?? {
       title: title.trim(),
       description,
-      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+      ...(fileIds.length > 0 ? { fileIds } : {}),
       ...(impact === IMPACT_NONE ? {} : { impact }),
     };
     entryRef.current = true;
@@ -453,17 +449,13 @@ function NewTicketForm({
             {t('portal.new.fieldDescription')}
             <RequiredMark />
           </FieldLabel>
-          <Textarea
+          <DescriptionEditor
             id={`${FORM_ID}-description`}
-            rows={6}
-            // The textarea sizes to its content; six rows' worth from the spacing scale (§3.3).
-            className='min-h-32'
+            label={t('portal.new.fieldDescription')}
             value={description}
-            onPaste={pasteFiles(pending)}
-            aria-required='true'
-            aria-invalid={errors.description ? true : undefined}
-            onChange={(event) => {
-              const next = event.target.value;
+            pending={pending}
+            invalid={Boolean(errors.description)}
+            onChange={(next) => {
               setDescription(next);
               if (checking)
                 setErrors((current) => ({
@@ -473,6 +465,11 @@ function NewTicketForm({
             }}
           />
           <FieldDescription>{t('portal.new.descriptionHint')}</FieldDescription>
+          <AttachFilesField pending={pending} hideButton hideDone />
+          {sendBlockedReason(pending, t) ? (
+            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
+          ) : null}
+          {filesError ? <FieldError>{filesError}</FieldError> : null}
           {errors.description ? (
             <FieldError>{errors.description}</FieldError>
           ) : null}
@@ -502,20 +499,6 @@ function NewTicketForm({
             </SelectContent>
           </Select>
           <FieldDescription>{t('portal.new.impactHint')}</FieldDescription>
-        </Field>
-        <Field
-          {...drop.handlers}
-          data-invalid={filesError ? true : undefined}
-          data-dragging={drop.dragging ? true : undefined}
-          className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'
-        >
-          <FieldLabel>{t('attachments.labels.title')}</FieldLabel>
-          <AttachFilesField pending={pending} />
-          <DropHint dragging={drop.dragging} />
-          {sendBlockedReason(pending, t) ? (
-            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
-          ) : null}
-          {filesError ? <FieldError>{filesError}</FieldError> : null}
         </Field>
       </FieldGroup>
     </form>

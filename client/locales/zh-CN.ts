@@ -1210,7 +1210,7 @@ const zhCN: AppResource = {
       impactNone: '不确定',
       impactHint: '帮助我们判断紧急程度。',
       descriptionHint:
-        '写下发生了什么、你期望的结果，以及出错时看到的提示。支持 Markdown。',
+        '写下发生了什么、你期望的结果，以及出错时看到的提示。截图可以直接粘贴或拖到文字中。',
       create: '创建',
       creating: '正在创建…',
       titleRequired: '请输入标题',
@@ -2148,6 +2148,18 @@ const zhCN: AppResource = {
     sessionExpired: '登录已过期，请重新登录。',
   },
   attachments: {
+    editor: {
+      toolbar: '格式',
+      uploading: '正在上传…',
+      bold: '加粗',
+      italic: '斜体',
+      strike: '删除线',
+      code: '代码',
+      bulletList: '无序列表',
+      orderedList: '有序列表',
+      quote: '引用',
+      insertFile: '在此处插入图片或文件',
+    },
     add: '添加附件',
     drop: '松开以添加附件',
     labels: {
