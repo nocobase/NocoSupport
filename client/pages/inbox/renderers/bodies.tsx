@@ -27,6 +27,7 @@ import { DetailSkeleton } from '../../support/skeletons.js';
 import { Result, Section } from '../../support/approvals/detail/parts.js';
 import type { ApprovalDetail } from '../../support/approvals/types.js';
 import type { TaskDetail } from '../../support/tasks/types.js';
+import { withFileNames } from '../../support/attachments/inline-files.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
 import { activitySentences } from '../../support/tickets/detail/timeline-data.js';
 import type {
@@ -224,7 +225,7 @@ export function TicketBody({
                   : [
                       t('supportInbox.body.said', {
                         actor,
-                        text: (item.content ?? '').slice(0, 140),
+                        text: withFileNames(item.content ?? '').slice(0, 140),
                       }),
                     ];
               return (

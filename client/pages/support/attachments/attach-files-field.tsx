@@ -93,24 +93,37 @@ export function AttachFilesField({
         ? t('attachments.policyUnknown')
         : null;
 
+  const showsVisibility = pending.items.length > 0 && Boolean(visibility);
+  const showsRefusals = notAdded.length > 0 || pending.overflow > 0;
+  const showsTools = !hideButton || policyLine !== null;
   return (
-    <div className='flex min-w-0 flex-col gap-2' data-slot='attach-files'>
-      {pending.items.length > 0 && visibility ? (
+    <div
+      // With nothing to show it takes no room, its live region only heard: no gap left in the form around it.
+      className={
+        showsVisibility || chips.length > 0 || showsRefusals || showsTools
+          ? 'flex min-w-0 flex-col gap-2'
+          : 'contents'
+      }
+      data-slot='attach-files'
+    >
+      {showsVisibility ? (
         <p className='flex items-center gap-1.5 text-sm text-foreground [&_svg]:size-4'>
           {visibility}
         </p>
       ) : null}
-      <div ref={listRef}>
-        <PendingAttachments
-          files={chips}
-          onRemove={remove}
-          onRetry={pending.retry}
-          disabled={disabled || pending.locked}
-          locale={locale}
-          labels={labels}
-        />
-      </div>
-      {notAdded.length > 0 || pending.overflow > 0 ? (
+      {chips.length > 0 ? (
+        <div ref={listRef}>
+          <PendingAttachments
+            files={chips}
+            onRemove={remove}
+            onRetry={pending.retry}
+            disabled={disabled || pending.locked}
+            locale={locale}
+            labels={labels}
+          />
+        </div>
+      ) : null}
+      {showsRefusals ? (
         <div
           role='alert'
           className='flex flex-col gap-0.5 text-sm text-destructive'
@@ -140,14 +153,16 @@ export function AttachFilesField({
           ) : null}
         </div>
       ) : null}
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-        {hideButton ? null : (
-          <AddFilesButton id={addId} pending={pending} disabled={disabled} />
-        )}
-        {policyLine ? (
-          <span className='text-xs text-muted-foreground'>{policyLine}</span>
-        ) : null}
-      </div>
+      {showsTools ? (
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          {hideButton ? null : (
+            <AddFilesButton id={addId} pending={pending} disabled={disabled} />
+          )}
+          {policyLine ? (
+            <span className='text-xs text-muted-foreground'>{policyLine}</span>
+          ) : null}
+        </div>
+      ) : null}
       <p className='sr-only' aria-live='polite'>
         {pending.announcement}
       </p>

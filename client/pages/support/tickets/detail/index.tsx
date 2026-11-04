@@ -23,6 +23,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { Button } from '#components/ui/button';
+import { cn } from 'cn';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,13 +77,23 @@ const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIX
 const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 const QUEUE =
   'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
-// The conversation's column, half the page's padding above its title: the conversation scrolls, and under it the
-// composer stays where it is, half the page's padding above the bottom.
+// The conversation's column, half the page's padding above its title: the conversation scrolls, and the composer stays
+// at the column's foot over it, through frosted glass, even under a short conversation.
 const MIDDLE =
-  '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4 lg:mt-0 lg:min-h-0 lg:pb-4';
-// The small side padding keeps the focus rings of what is inside from being cut off by the scrolling.
+  '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4 lg:mt-0 lg:min-h-0 lg:gap-0';
+const COMPOSER_FOOT = cn(
+  'lg:sticky lg:bottom-0 lg:z-10 lg:mt-auto lg:pt-3 lg:pb-2',
+  // The glass, on a layer reaching above the foot that fades in: the conversation melts into it, with no edge.
+  'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:-top-8 lg:before:bottom-0 lg:before:-z-10',
+  'lg:before:bg-linear-to-t lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
+  'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
+);
 const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pt-4 lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pt-4 lg:[scrollbar-width:thin]';
+// The conversation scrolls, and its foot's glass reaches, the whole middle of the page: over the gaps to the columns
+// beside it, or the page's padding where there is none, with its contents kept in the column.
+const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
+const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
 const ASIDE =
   'flex min-w-0 flex-col gap-6 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-6 lg:[scrollbar-width:thin]';
 
@@ -397,6 +408,7 @@ function TicketPageContent({
     />
   );
 
+  const edges = queue ? MIDDLE_EDGES_BESIDE_QUEUE : MIDDLE_EDGES;
   let body: ReactElement;
   if (notFound || (request.error && !ticket)) {
     body = (
@@ -434,7 +446,7 @@ function TicketPageContent({
           </div>
         ) : null}
         <div className={MIDDLE}>
-          <div className={CONVERSATION}>
+          <div className={cn(CONVERSATION, edges)}>
             {header}
             <div
               role='status'
@@ -462,25 +474,28 @@ function TicketPageContent({
           </div>
         ) : null}
         <div className={MIDDLE}>
-          <div className={CONVERSATION}>
+          <div className={cn(CONVERSATION, edges)}>
             {header}
             <Timeline ticket={ticket} timeline={timeline} />
-            <div ref={conversationEndRef} />
+            <div className={cn(COMPOSER_FOOT, edges)}>
+              {ticket.can.handle ? (
+                <Composer
+                  ticket={ticket}
+                  pausedDefault={pausedDefault}
+                  onPosted={onPosted}
+                  onStale={refreshAll}
+                  onForbidden={reloadTicket}
+                  onNotFound={onNotFound}
+                />
+              ) : (
+                <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
+                  {t('tickets.detail.readOnly')}
+                </p>
+              )}
+            </div>
+            {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}
+            <div ref={conversationEndRef} className='lg:-mt-4' />
           </div>
-          {ticket.can.handle ? (
-            <Composer
-              ticket={ticket}
-              pausedDefault={pausedDefault}
-              onPosted={onPosted}
-              onStale={refreshAll}
-              onForbidden={reloadTicket}
-              onNotFound={onNotFound}
-            />
-          ) : (
-            <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
-              {t('tickets.detail.readOnly')}
-            </p>
-          )}
           {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
           <div ref={endRef} />
         </div>

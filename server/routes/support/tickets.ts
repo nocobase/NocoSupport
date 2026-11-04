@@ -1082,7 +1082,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         throw fieldError(
           'then',
           'THEN_REPLY_ONLY',
-          'Only a reply can pause the ticket.',
+          'Only a reply can change the ticket.',
         );
 
       const runtime = deps.runtime();
@@ -1145,20 +1145,25 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             )
               throw recordChanged(null);
             if (input.then)
-              await runtime.fire(TICKET_LIFECYCLE, ticketId, 'pause', {
-                actor: { id: me },
-                manual: true,
-                requestId: `pause:${key}`,
-                input: {
-                  ...(input.then.substatusId
-                    ? { substatusId: input.then.substatusId }
-                    : {}),
-                  ...(input.then.pausedUntil
-                    ? { pausedUntil: input.then.pausedUntil }
-                    : {}),
+              await runtime.fire(
+                TICKET_LIFECYCLE,
+                ticketId,
+                input.then.transition,
+                {
+                  actor: { id: me },
+                  manual: true,
+                  requestId: `${input.then.transition}:${key}`,
+                  input: {
+                    ...(input.then.substatusId
+                      ? { substatusId: input.then.substatusId }
+                      : {}),
+                    ...(input.then.pausedUntil
+                      ? { pausedUntil: input.then.pausedUntil }
+                      : {}),
+                  },
+                  transaction,
                 },
-                transaction,
-              });
+              );
             const written = await transaction
               .repository('ticketEntries')
               .findMany({

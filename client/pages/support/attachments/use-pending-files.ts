@@ -57,8 +57,10 @@ export interface PendingFiles {
   /** One line for the live region: the last upload's result, or a change of audience. */
   readonly announcement: string;
   readonly add: (files: readonly File[]) => void;
-  /** Adds one file and answers it once uploaded, to be used where it stands; nothing when refused or failed. */
-  readonly addOne: (file: File) => Promise<AttachedFile | undefined>;
+  /** Adds files as `add` does, answering each it took once uploaded, to be used where it stands; nothing when it failed. */
+  readonly addAll: (
+    files: readonly File[],
+  ) => readonly Promise<AttachedFile | undefined>[];
   readonly retry: (key: string) => void;
   readonly remove: (key: string) => void;
   /** After a successful send: the files went with it. */
@@ -316,10 +318,6 @@ export function usePendingFiles({
     },
     [start],
   );
-  const addOne = useCallback(
-    (file: File) => start([file])[0] ?? Promise.resolve(undefined),
-    [start],
-  );
 
   const retry = useCallback(
     (key: string) => {
@@ -433,7 +431,7 @@ export function usePendingFiles({
     locked,
     announcement,
     add,
-    addOne,
+    addAll: start,
     retry,
     remove,
     clear,

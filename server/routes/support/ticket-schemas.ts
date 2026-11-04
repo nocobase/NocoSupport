@@ -540,14 +540,14 @@ export const CreateEntryInput = z
     fileIds: FileIds,
     then: z
       .strictObject({
-        transition: z.literal('pause'),
+        transition: z.enum(['pause', 'complete']),
         substatusId: Id.optional(),
         pausedUntil: z.iso.datetime({ offset: true }).optional(),
       })
       .optional()
       .meta({
         description:
-          'With a reply: pause the ticket in the same transaction. Refused, nothing is written.',
+          'With a reply: pause or complete the ticket in the same transaction. Refused, nothing is written.',
       }),
   })
   .refine((input) => input.content !== '' || Boolean(input.fileIds?.length), {

@@ -24,11 +24,9 @@ import {
 } from '#components/rich-text-editor';
 import { cn } from 'cn';
 
-import {
-  attachmentUrl,
-  inlineFileExtensions,
-  inlineFileIds,
-} from './inline-files.js';
+import { EmojiButton } from './emoji-button.js';
+import { inlineFileExtensions } from './inline-file-extensions.js';
+import { attachmentUrl, inlineFileIds } from './inline-files.js';
 import { type AttachedFile, THUMBNAIL_TYPES } from './types.js';
 import type { PendingFiles } from './use-pending-files.js';
 
@@ -58,20 +56,20 @@ function withoutFile(markdown: string, id: string): string {
 /** What the editor's extensions, created once, read at the time they run. */
 class Live {
   readonly #files = new Map<string, AttachedFile>();
-  #add: PendingFiles['addOne'] | undefined;
+  #add: PendingFiles['addAll'] | undefined;
   file(id: string): AttachedFile | undefined {
     return this.#files.get(id);
   }
   know(files: readonly AttachedFile[]): void {
     for (const file of files) this.#files.set(file.id, file);
   }
-  setAdd(add: PendingFiles['addOne'] | undefined): void {
+  setAdd(add: PendingFiles['addAll'] | undefined): void {
     this.#add = add;
   }
   /** Uploads each file and puts it at the caret, or where it was dropped, once it has. */
   insert(editor: Editor, files: readonly File[], at?: number): void {
-    for (const file of files)
-      void this.#add?.(file).then((record) => {
+    for (const upload of this.#add?.(files) ?? [])
+      void upload.then((record) => {
         if (!record) return;
         this.know([record]);
         const chain = editor.chain().focus();
@@ -102,6 +100,11 @@ export function DescriptionEditor({
   files,
   invalid = false,
   label,
+  placeholder,
+  disabled = false,
+  onSubmit,
+  onEscape,
+  compact = false,
   ref,
 }: {
   readonly id: string;
@@ -112,6 +115,13 @@ export function DescriptionEditor({
   readonly invalid?: boolean;
   /** The editor's accessible name: its label does not reach a rich text area by itself. */
   readonly label: string;
+  readonly placeholder?: string;
+  readonly disabled?: boolean;
+  /** ⌘/Ctrl + Enter. */
+  readonly onSubmit?: () => void;
+  readonly onEscape?: () => void;
+  /** Short and scrolling, for a box under a conversation. */
+  readonly compact?: boolean;
   readonly ref?: Ref<DescriptionEditorHandle>;
 }): ReactElement {
   const { t } = useTranslation();
@@ -146,7 +156,7 @@ export function DescriptionEditor({
   });
 
   // Each add first lets go of uploads taken out of the text, which nothing lists any more and would hold the file limit.
-  const add = pending?.addOne;
+  const add = pending?.addAll;
   const remove = pending?.remove;
   const heldItemsRef = useRef(pending?.items ?? []);
   useEffect(() => {
@@ -157,12 +167,12 @@ export function DescriptionEditor({
       live.setAdd(undefined);
       return;
     }
-    live.setAdd((file) => {
+    live.setAdd((files) => {
       const inline = inlineFileIds(valueRef.current);
       for (const item of heldItemsRef.current)
         if (item.status === 'done' && !inline.has(item.record?.id ?? ''))
           remove(item.key);
-      return add(file);
+      return add(files);
     });
   }, [live, add, remove]);
 
@@ -229,15 +239,33 @@ export function DescriptionEditor({
         extensions={extensions}
         labels={labels}
         aria-label={label}
+        placeholder={placeholder}
+        disabled={disabled}
+        onSubmit={onSubmit}
+        onEscape={onEscape}
         className={cn(invalid && 'border-destructive')}
-        contentClassName='min-h-32 [&_img]:my-1 [&_img]:inline-block [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring'
+        contentClassName={cn(
+          compact ? 'max-h-64 min-h-24 overflow-y-auto' : 'min-h-32',
+          '[&_img]:my-1 [&_img]:inline-block [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring',
+        )}
         toolbar={() => (
           <RichTextToolbar label={labels.toolbar}>
             <RichTextInlineTools labels={labels} />
             <RichTextBlockTools labels={labels} />
+            <RichTextToolbarSeparator />
+            <EmojiButton
+              disabled={disabled}
+              onPick={(emoji) =>
+                editorRef.current
+                  ?.editor()
+                  ?.chain()
+                  .focus()
+                  .insertContent(emoji)
+                  .run()
+              }
+            />
             {pending ? (
               <>
-                <RichTextToolbarSeparator />
                 <RichTextToolbarButton
                   label={t('attachments.editor.insertFile')}
                   icon={PaperclipIcon}
@@ -256,6 +284,7 @@ export function DescriptionEditor({
           hidden
           aria-hidden='true'
           tabIndex={-1}
+          data-testid='attach-files-input'
           onChange={(event) => {
             const editor = editorRef.current?.editor();
             const chosen = Array.from(event.target.files ?? []);

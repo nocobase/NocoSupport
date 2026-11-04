@@ -19,6 +19,13 @@ import {
 
 // Attachments (attachments design): the composer's files, the timeline's files, and Settings → Attachments.
 
+// A browser's editing does not run in jsdom: the composer is typed into a stand-in for the rich text area.
+vi.mock('#components/rich-text-editor', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RichTextEditor: (await import('../helpers/rich-text-stand-in.js'))
+    .RichTextStandIn,
+}));
+
 const policy = {
   maxFileSize: 20 * 1024 * 1024,
   maxFiles: 3,
@@ -63,11 +70,11 @@ const pausable = {
   available: [{ name: 'pause', to: ['paused'], allowed: true, blockers: [] }],
 } as unknown as TicketDetail;
 
-function renderComposer(
+async function renderComposer(
   files?: ReturnType<typeof fakeFileRepositories>,
   withPause = false,
 ) {
-  return renderSupport(
+  const view = await renderSupport(
     <Routes>
       <Route
         path='/tickets/all/t-1'
@@ -90,12 +97,40 @@ function renderComposer(
       files,
     },
   );
+  // It rests as its actions until one is chosen.
+  await userEvent.click(
+    await screen.findByRole('tab', {
+      name: enUS.tickets.composer.modes.reply,
+    }),
+  );
+  return view;
 }
 
 const input = () =>
   screen.getByTestId('attach-files-input') as HTMLInputElement;
 
+/** A file goes in the text once uploaded. */
+const textHolds = (name: string) =>
+  waitFor(() =>
+    expect(
+      (screen.getByRole('textbox') as HTMLTextAreaElement).value,
+    ).toContain(`[${name}](attachment://`),
+  );
+
+/** Chooses what the send button does, answering the button. */
+async function chooseReplyAndPause(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<HTMLElement> {
+  await user.click(
+    screen.getByRole('button', { name: enUS.tickets.composer.send.more }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: /^Reply & /u }));
+  return screen.findByRole('button', { name: /^Reply & /u });
+}
+
 beforeEach(() => {
+  for (const key of Object.keys(localStorage))
+    if (key.endsWith(':support:reply-action')) localStorage.removeItem(key);
   invalidateUploadPolicy();
   api.mockClear();
   posted = [];
@@ -122,24 +157,23 @@ beforeEach(() => {
 });
 
 describe('composer files', () => {
-  it('uploads a file, says who sees it, and sends it with the reply even without text', async () => {
+  it('uploads a file into the text, says who sees it, and sends it with the note even without words', async () => {
     const user = userEvent.setup();
     await renderComposer();
     await user.upload(input(), file('screen.png', 10, 'image/png'));
-    expect(await screen.findByText('screen.png')).toBeVisible();
-    expect(screen.getByText(enUS.attachments.visible.reply)).toBeVisible();
-    // The note tab says the files stay internal.
+    await textHolds('screen.png');
+    // As a note, it says they stay internal.
     await user.click(
       screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
     );
-    expect(screen.getByText(enUS.attachments.visible.note)).toBeVisible();
+    expect(screen.getByText(enUS.tickets.composer.hint.note)).toBeVisible();
     await user.click(
       screen.getByRole('button', { name: enUS.tickets.composer.send.note }),
     );
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.json).toMatchObject({
       type: 'note',
-      content: '',
+      content: expect.stringContaining('[screen.png](attachment://'),
       fileIds: [expect.stringMatching(/^upload-/u)],
     });
   });
@@ -171,7 +205,10 @@ describe('composer files', () => {
       '"setup.exe" wasn\'t attached: This type of file isn\'t allowed.',
     );
     expect(alert).toHaveTextContent("Up to 3 files; 1 more wasn't attached.");
-    expect(screen.queryByText('d.txt')).toBeNull();
+    await textHolds('c.txt');
+    expect(
+      (screen.getByRole('textbox') as HTMLTextAreaElement).value,
+    ).not.toContain('d.txt');
   });
 
   it('shows a failed upload with its reason and a retry, and holds the send', async () => {
@@ -199,7 +236,7 @@ describe('composer files', () => {
     await renderComposer();
     await user.type(screen.getByRole('textbox'), 'See attached');
     await user.upload(input(), file('log.txt'));
-    await screen.findByText('log.txt');
+    await textHolds('log.txt');
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
@@ -223,10 +260,8 @@ describe('reply and pause with files', () => {
     await renderComposer(undefined, true);
     await user.type(screen.getByRole('textbox'), 'With a log');
     await user.upload(input(), file('log.txt'));
-    await screen.findByText('log.txt');
-    const pause = await screen.findByRole('button', {
-      name: /^Reply and set to/u,
-    });
+    await textHolds('log.txt');
+    const pause = await chooseReplyAndPause(user);
     await waitFor(() =>
       expect(pause).not.toHaveAttribute('aria-disabled', 'true'),
     );
@@ -247,10 +282,8 @@ describe('reply and pause with files', () => {
     entryAnswer = () => apiError(400, 'TOO_MANY_ATTACHMENTS');
     await renderComposer(undefined, true);
     await user.upload(input(), file('a.txt'));
-    await screen.findByText('a.txt');
-    const pause = await screen.findByRole('button', {
-      name: /^Reply and set to/u,
-    });
+    await textHolds('a.txt');
+    const pause = await chooseReplyAndPause(user);
     await waitFor(() =>
       expect(pause).not.toHaveAttribute('aria-disabled', 'true'),
     );

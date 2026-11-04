@@ -6,13 +6,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { roundTripMarkdown } from '../../client/components/rich-text-markdown.js';
 import { DescriptionEditor } from '../../client/pages/support/attachments/description-editor.js';
 import { EntryMarkdown } from '../../client/pages/support/attachments/entry-markdown.js';
+import { inlineFileExtensions } from '../../client/pages/support/attachments/inline-file-extensions.js';
 import {
   filesOutsideText,
-  inlineFileExtensions,
   inlineFileIds,
+  withFileNames,
 } from '../../client/pages/support/attachments/inline-files.js';
 import type { AttachedFile } from '../../client/pages/support/attachments/types.js';
 import type { PendingFiles } from '../../client/pages/support/attachments/use-pending-files.js';
+import enUS from '../../client/locales/en-US.js';
 import { renderSupport } from '../helpers/support-client.js';
 
 // Files written into a ticket's description: they keep their place through the editor's Markdown, show from the record's
@@ -72,6 +74,74 @@ describe('the description editor', () => {
     );
   });
 
+  it('types an emoji from its toolbar at the caret', async () => {
+    const onChange = vi.fn();
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='Thanks'
+        onChange={onChange}
+      />,
+      options,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.attachments.editor.emoji,
+      }),
+    );
+    // The first is its place among the common ones; it is in the full set too.
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: 'folded hands' }))[0]!,
+    );
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(expect.stringContaining('🙏')),
+    );
+  });
+
+  it('finds any emoji by name, picks the first with Enter, and keeps it as recent', async () => {
+    localStorage.removeItem('nocosupport:recent-emoji');
+    const onChange = vi.fn();
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='Thanks'
+        onChange={onChange}
+      />,
+      options,
+    );
+    const open = async () =>
+      userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.attachments.editor.emoji,
+        }),
+      );
+    await open();
+    // Beyond the common ones: from the whole set.
+    expect(
+      await screen.findByRole('button', { name: 'pineapple' }),
+    ).toBeInTheDocument();
+    const search = screen.getByRole('textbox', {
+      name: enUS.attachments.editor.emojiSearch,
+    });
+    await userEvent.type(search, 'no such emoji');
+    expect(
+      await screen.findByText(enUS.attachments.editor.emojiEmpty),
+    ).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'pineapple{Enter}');
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(expect.stringContaining('🍍')),
+    );
+
+    await open();
+    expect(
+      await screen.findByText(enUS.attachments.editor.emojiGroups.recent),
+    ).toBeInTheDocument();
+    localStorage.removeItem('nocosupport:recent-emoji');
+  });
+
   it('takes a file out of the text when it is no longer among the uploads', async () => {
     const pendingWith = (ids: readonly string[]): PendingFiles =>
       ({ ids, items: [], addOne: vi.fn() }) as unknown as PendingFiles;
@@ -112,6 +182,9 @@ describe('a description with files in it', () => {
       'Look ![screen.png](attachment://f-1), [far](https://example.test/f-2)';
     expect([...inlineFileIds(text)]).toEqual(['f-1']);
     expect(filesOutsideText([image, report], text)).toEqual([report]);
+    expect(withFileNames(text)).toBe(
+      'Look screen.png, [far](https://example.test/f-2)',
+    );
   });
 
   it('shows its own files where they stand, and nothing from elsewhere', async () => {

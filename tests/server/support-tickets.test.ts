@@ -609,6 +609,15 @@ test('the timeline records replies, notes and customer messages with their SLA e
     'activity',
   ]);
   expect(older.body.meta.hasMore).toBe(false);
+
+  // A reply can complete the ticket too, in the same transaction.
+  const completed = await send(agent, 'POST', `/tickets/${id}/entries`, {
+    type: 'reply',
+    content: '已修复。',
+    then: { transition: 'complete' },
+  });
+  expect(completed.status).toBe(201);
+  expect(completed.body.data.ticket).toMatchObject({ status: 'done' });
 });
 
 test('a ticket takes the company’s service, or asks for one when it has several', async ({

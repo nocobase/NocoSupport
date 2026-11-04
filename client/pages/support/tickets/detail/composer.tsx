@@ -1,36 +1,36 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { EyeIcon, LockIcon, MessageSquareIcon } from 'lucide-react';
 import {
-  type KeyboardEvent,
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+  CheckIcon,
+  ChevronUpIcon,
+  InboxIcon,
+  LockIcon,
+  type LucideIcon,
+  ReplyIcon,
+  XIcon,
+} from 'lucide-react';
+import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Field, FieldDescription, FieldError } from '#components/ui/field';
-import { Kbd } from '#components/ui/kbd';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Field, FieldError } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { Textarea } from '#components/ui/textarea';
 
+import { AttachFilesField } from '../../attachments/attach-files-field.js';
+import { sendBlockedReason } from '../../attachments/drop.js';
 import {
-  AddFilesButton,
-  AttachFilesField,
-  DropHint,
-} from '../../attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../../attachments/drop.js';
+  DescriptionEditor,
+  type DescriptionEditorHandle,
+} from '../../attachments/description-editor.js';
+import { fileMarkdown, inlineFileIds } from '../../attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
@@ -53,25 +53,63 @@ import type { Entry, OptionSubstatus, TicketDetail } from '../types.js';
 
 type Mode = 'reply' | 'note' | 'customerMessage';
 const MODES: readonly Mode[] = ['reply', 'note', 'customerMessage'];
+const MODE_ICONS: Readonly<Record<Mode, LucideIcon>> = {
+  reply: ReplyIcon,
+  note: LockIcon,
+  customerMessage: InboxIcon,
+};
+// Each action's own colour, on its icon wherever it shows: what goes to the customer, what stays inside, what came in.
+const MODE_COLORS: Readonly<Record<Mode, string>> = {
+  reply: 'text-primary',
+  note: 'text-(--status-warning)',
+  customerMessage: 'text-(--status-success)',
+};
 const MAX = 30000;
 const COUNT_FROM = 29000;
 /** The server keeps an unsent upload this long (`unattachedRetentionHours`); a restored draft drops older files. */
 const RETENTION_HOURS = 24;
+
+/** What a reply does besides replying. The one last chosen is the send button's, on this browser. */
+type ReplyAction = 'reply' | 'wait' | 'done';
+const REPLY_ACTIONS: readonly ReplyAction[] = ['reply', 'wait', 'done'];
+const REPLY_ACTION_ICON: Readonly<Record<ReplyAction, string>> = {
+  reply: 'text-primary',
+  wait: 'text-(--status-warning)',
+  done: 'text-(--status-success)',
+};
+
+function readReplyAction(userId: string | undefined): ReplyAction {
+  try {
+    const stored = localStorage.getItem(`${userId}:support:reply-action`);
+    return REPLY_ACTIONS.find((item) => item === stored) ?? 'reply';
+  } catch {
+    return 'reply';
+  }
+}
+function writeReplyAction(
+  userId: string | undefined,
+  action: ReplyAction,
+): void {
+  try {
+    localStorage.setItem(`${userId}:support:reply-action`, action);
+  } catch {
+    // The choice just lasts for this page.
+  }
+}
 
 interface EntryInput {
   readonly type: Mode;
   readonly content: string;
   /** The uploads sent with it (attachments design I-6); the server attaches only the caller's own unattached ones. */
   readonly fileIds?: readonly string[];
-  readonly then?: {
-    readonly transition: 'pause';
-    readonly substatusId: string;
-  };
+  readonly then?:
+    | { readonly transition: 'pause'; readonly substatusId: string }
+    | { readonly transition: 'complete' };
 }
 
 export interface ComposerProps {
   readonly ticket: TicketDetail;
-  /** The paused default, which "Reply and set to …" pauses with; it never needs a time (DEFAULT_NEEDS_TIME). */
+  /** The paused default, which "Reply & …" pauses with; it never needs a time (DEFAULT_NEEDS_TIME). */
   readonly pausedDefault: OptionSubstatus | undefined;
   readonly onPosted: (entries: readonly Entry[], ticket: TicketDetail) => void;
   /** The ticket moved on under the composer: read it again. */
@@ -80,7 +118,12 @@ export interface ComposerProps {
   readonly onNotFound: () => void;
 }
 
-/** Writes a reply, an internal note or the customer's words to the timeline (design §3.4, I-5). */
+/**
+ * Writes a reply, an internal note or the customer's words to the timeline (design §3.4, I-5). Those three actions are
+ * always at the foot, leaving the height to the conversation: choosing one opens its box above them, choosing another
+ * switches it with the words kept, and sending or closing shuts it, what was written kept. Only a send still to settle
+ * keeps it open.
+ */
 export function Composer({
   ticket,
   pausedDefault,
@@ -107,15 +150,36 @@ export function Composer({
     };
   });
   const [mode, setMode] = useState<Mode>(restored.mode);
-  const [text, setText] = useState(() => readDraft(userId, ticket.id));
-  const [sending, setSending] = useState<'send' | 'sendAndPause' | null>(null);
+  // Files are written into the text: a draft's kept beside it, from before that, go at its end.
+  const [text, setText] = useState(() => {
+    const draft = readDraft(userId, ticket.id);
+    const inline = inlineFileIds(draft);
+    return [
+      draft,
+      ...restored.files
+        .filter((file) => !inline.has(file.id))
+        .map(fileMarkdown),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  });
+  const [sending, setSending] = useState<boolean>(false);
+  const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
+    readReplyAction(userId),
+  );
   const [fieldError, setFieldError] = useState<string>();
   // Set by a failed send and cleared by a successful one; while set the text is checked as it changes (T3.3).
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<
     'failed' | 'stateChanged' | 'sessionExpired'
   >();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // A draft from an earlier visit opens as it was left.
+  const [opened, setOpened] = useState(
+    () => text.trim() !== '' || restored.files.length > 0,
+  );
+  const focusOnOpenRef = useRef(false);
+  const restingRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<DescriptionEditorHandle>(null);
   const outcome = usePendingOutcome<EntryInput>(
     `${userId}:support:ticket-entry:${ticket.id}`,
   );
@@ -126,7 +190,6 @@ export function Composer({
     onSessionExpired: () => setFailure('sessionExpired'),
     onChange: (files) => writeDraftExtras(userId, ticket.id, { files }),
   });
-  const drop = useFileDrop(pending);
   const { setLocked } = pending;
   // While a send's outcome is unknown its files stay as they were sent (design I-9).
   useEffect(() => {
@@ -158,20 +221,51 @@ export function Composer({
     ) &&
     pausedDefault !== undefined &&
     !pausedDefault.needsPausedUntil;
+  const canComplete = ticket.available.some(
+    (transition) => transition.name === 'complete' && transition.allowed,
+  );
+  const replyActions = REPLY_ACTIONS.filter(
+    (item) =>
+      item === 'reply' ||
+      (item === 'wait' && canPause) ||
+      (item === 'done' && canComplete),
+  );
+  // What was chosen last, when this ticket can do it now.
+  const action = replyActions.includes(chosenAction) ? chosenAction : 'reply';
+  const actionLabel = (item: ReplyAction): string =>
+    item === 'wait' && pausedDefault
+      ? t('tickets.composer.send.replyAndPause', {
+          name: format.substatusName(pausedDefault),
+        })
+      : item === 'done'
+        ? t('tickets.composer.send.replyAndComplete')
+        : t('tickets.composer.send.reply');
 
-  function contentError(
-    value: string,
-    withFiles = pending.items.length > 0,
-  ): string | undefined {
-    // Files alone are a message (attachments design Q1); with neither, say both ways.
-    if (!value.trim())
-      return withFiles ? undefined : t('attachments.contentOrFiles');
+  function contentError(value: string): string | undefined {
+    if (!value.trim()) return t('attachments.contentOrFiles');
     if (value.length > MAX) return t('tickets.form.tooLong', { max: MAX });
     return undefined;
   }
 
+  /** The caret in the box, if it is open. */
+  function focusBox(): boolean {
+    const box = editorRef.current;
+    box?.focus();
+    return box !== null;
+  }
+
+  function changeText(next: string): void {
+    setText(next);
+    // After a failed send the text is checked again as it changes (guideline T3.3).
+    if (checking) setFieldError(contentError(next));
+  }
+
   /** `again` repeats an attempt whose result is unknown, exactly as it was sent (same operation key). */
-  async function send(andPause: boolean, again?: EntryInput): Promise<void> {
+  async function send(
+    replyAction: ReplyAction,
+    again?: EntryInput,
+  ): Promise<void> {
+    const andThen = replyAction !== 'reply';
     if (sending) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
     if (!again && pending.blocking) return;
@@ -180,19 +274,24 @@ export function Composer({
     if (invalid) {
       setChecking(true);
       setFieldError(invalid);
-      textareaRef.current?.focus();
+      focusBox();
       return;
     }
     setFieldError(undefined);
     setFailure(undefined);
-    setSending(andPause ? 'sendAndPause' : 'send');
+    setSending(true);
+    const inline = inlineFileIds(text);
+    const sentFiles = pending.ids.filter((id) => inline.has(id));
     const json: EntryInput = again ?? {
       type: mode,
       content,
-      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
-      ...(andPause && pausedDefault
+      // The files the text holds: one taken out of it does not go with the entry.
+      ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
+      ...(replyAction === 'wait' && pausedDefault
         ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
-        : {}),
+        : replyAction === 'done'
+          ? { then: { transition: 'complete' } }
+          : {}),
     };
     try {
       const result = await outcome.run(json, (key) =>
@@ -214,21 +313,31 @@ export function Composer({
       pending.clear();
       writeDraftExtras(userId, ticket.id, { files: [] });
       onPosted(result.data.entries, result.data.ticket);
-      if (andPause && pausedDefault)
+      if (replyAction === 'done')
+        toaster.show({
+          type: 'success',
+          title: t('tickets.composer.repliedAndCompleted'),
+        });
+      if (replyAction === 'wait' && pausedDefault)
         toaster.show({
           type: 'success',
           title: t('tickets.composer.repliedAndPaused', {
             name: format.substatusName(pausedDefault),
           }),
         });
-      textareaRef.current?.focus();
+      // Back to the three actions, unless words written meanwhile keep the box open.
+      if (!again || text.trim() === json.content) setOpened(false);
+      focusOnOpenRef.current = false;
+      requestAnimationFrame(() => {
+        if (!focusBox()) restingRef.current?.focus();
+      });
     } catch (error: unknown) {
       const status = statusOf(error);
       if (status === 401) setFailure('sessionExpired');
       else if (status === 403) onForbidden();
       else if (status === 404 && reasonOf(error) === 'TICKET_NOT_FOUND')
         onNotFound();
-      // File refusals first: on Reply and set to… they are 400s too, and they are about the files, not the ticket (B2).
+      // File refusals first: on Reply & … they are 400s too, and they are about the files, not the ticket (B2).
       else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE') {
         // Files that can no longer go with it (expired, not the caller's): marked, the rest kept (design §5).
         pending.markNotAttachable(unattachableFiles(error));
@@ -240,7 +349,7 @@ export function Composer({
         );
       } else if (
         status === 409 ||
-        (andPause && status !== undefined && status >= 400 && status < 500)
+        (andThen && status !== undefined && status >= 400 && status < 500)
       ) {
         // The ticket moved on, or its pause was refused: nothing was written and the text stays (C-10).
         setFailure('stateChanged');
@@ -250,7 +359,7 @@ export function Composer({
         setFieldError(contentError(text) ?? t('tickets.form.contentRequired'));
       } else setFailure('failed');
     } finally {
-      setSending(null);
+      setSending(false);
     }
   }
 
@@ -286,185 +395,295 @@ export function Composer({
     return found ? 'found' : 'notFound';
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (
-      event.key === 'Enter' &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      void send(false);
-    }
+  const blockedReason = sendBlockedReason(pending, t);
+  const mustStayOpen = outcome.unknown || failure !== undefined;
+  const open = opened || mustStayOpen;
+  // A box opened by choosing an action takes the caret; one opened by a restored draft leaves the page's focus alone.
+  useEffect(() => {
+    if (!open || !focusOnOpenRef.current) return;
+    focusOnOpenRef.current = false;
+    focusBox();
+  }, [open]);
+
+  /** Shuts the box, what was written kept, unless a send is still to settle. */
+  function closeBox(): void {
+    if (mustStayOpen) return;
+    setOpened(false);
+    // To the row, not a button in it: keyboard use goes on from here without one lighting up.
+    requestAnimationFrame(() => restingRef.current?.focus());
   }
 
-  const visibility: ReactNode =
-    mode === 'note' ? (
-      <>
-        <LockIcon aria-hidden='true' />
-        {t('attachments.visible.note')}
-      </>
-    ) : mode === 'customerMessage' ? (
-      <>
-        <MessageSquareIcon aria-hidden='true' />
-        {t('attachments.visible.customerMessage')}
-      </>
-    ) : (
-      <>
-        <EyeIcon aria-hidden='true' />
-        {ticket.portalVisible
-          ? t('attachments.visible.reply')
-          : t('attachments.visible.replyManual')}
-      </>
-    );
-  const blockedReason = sendBlockedReason(pending, t);
-  // "Write something or attach a file" goes once a file is added (the files are the message then).
-  const shownError =
-    fieldError === t('attachments.contentOrFiles') && pending.items.length > 0
-      ? undefined
-      : fieldError;
+  function changeMode(next: Mode): void {
+    setMode(next);
+    writeDraftExtras(userId, ticket.id, { mode: next });
+    // A change of audience for files already added is said aloud too (design I-7).
+    if (pending.items.length > 0 && (next === 'note') !== (mode === 'note'))
+      pending.announce(
+        next === 'note'
+          ? t('attachments.visibleNow.internal')
+          : t('attachments.visibleNow.customer'),
+      );
+  }
+  const shownError = fieldError;
 
-  const hint = (() => {
-    if (mode === 'reply')
-      // Keyed on what the portal shows, not on the source (portal design §3.8).
-      return ticket.portalVisible
-        ? ticket.portalAudience === 'company'
-          ? t('tickets.composer.hint.replyPortalCompany')
-          : t('tickets.composer.hint.replyPortal')
-        : t('tickets.composer.hint.replyManual');
+  const ModeIcon = MODE_ICONS[mode];
+  const contactName = ticket.contact?.name;
+  const heading =
+    mode === 'reply' && contactName
+      ? t('tickets.composer.heading.reply', { name: contactName })
+      : mode === 'customerMessage' && contactName
+        ? t('tickets.composer.heading.customerMessage', { name: contactName })
+        : t(`tickets.composer.modes.${mode}`);
+
+  // What this will do, beside what it is.
+  const effect = (() => {
     if (mode === 'note') return t('tickets.composer.hint.note');
-    const base = t('tickets.composer.hint.customerMessage');
+    if (mode === 'reply')
+      return ticket.portalVisible
+        ? t('tickets.composer.hint.replyPortal')
+        : t('tickets.composer.hint.replyManual');
     if (ticket.status === 'paused')
-      return `${base} ${t('tickets.composer.hint.customerMessagePaused')}`;
+      return t('tickets.composer.hint.customerMessagePaused');
     if (ticket.status === 'done')
-      return `${base} ${t('tickets.composer.hint.customerMessageDone')}`;
-    return base;
+      return t('tickets.composer.hint.customerMessageDone');
+    return t('tickets.composer.hint.customerMessage');
   })();
 
   return (
     <section
       aria-label={t('tickets.composer.label')}
-      data-dragging={drop.dragging ? true : undefined}
-      // Under the conversation, which scrolls: it does not give up height to it.
-      className='flex shrink-0 flex-col gap-3 rounded-lg border bg-card p-4 data-dragging:border-dashed data-dragging:border-primary'
-      {...drop.handlers}
+      className='flex shrink-0 flex-col gap-3'
+      // ⌘⇧↵ replies and completes, whatever the button says; caught first, as the editor takes ⌘↵ with Shift too.
+      onKeyDownCapture={(event) => {
+        if (
+          open &&
+          mode === 'reply' &&
+          canComplete &&
+          event.key === 'Enter' &&
+          event.shiftKey &&
+          (event.metaKey || event.ctrlKey) &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          void send('done');
+        }
+      }}
     >
-      <Tabs
-        value={mode}
-        onValueChange={(value) => {
-          const next = value as Mode;
-          setMode(next);
-          writeDraftExtras(userId, ticket.id, { mode: next });
-          // A change of audience for files already added is said aloud too (design I-7).
-          if (
-            pending.items.length > 0 &&
-            (next === 'note') !== (mode === 'note')
-          )
-            pending.announce(
-              next === 'note'
-                ? t('attachments.visibleNow.internal')
-                : t('attachments.visibleNow.customer'),
-            );
-        }}
-      >
-        <TabsList>
-          {MODES.map((item) => (
-            <TabsTrigger key={item} value={item}>
-              {t(`tickets.composer.modes.${item}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <UnknownOutcome
-        outcome={outcome}
-        onResend={(input) => void send(input.then !== undefined, input)}
-        check={check}
-        onReleased={() => textareaRef.current?.focus()}
-      />
-      {failure === 'sessionExpired' ? (
-        <SessionExpiredAlert inline />
-      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {failure === 'stateChanged'
-              ? t('tickets.composer.stateChanged')
-              : t('tickets.composer.failed')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <Field data-invalid={shownError ? true : undefined}>
-        <Textarea
-          ref={textareaRef}
-          value={text}
-          readOnly={sending !== null}
-          aria-label={t(`tickets.composer.modes.${mode}`)}
-          aria-invalid={shownError ? true : undefined}
-          placeholder={t(`tickets.composer.placeholder.${mode}`)}
-          className='max-h-64 min-h-24'
-          onChange={(event) => {
-            setText(event.target.value);
-            // After a failed send the text is checked again as it changes (guideline T3.3).
-            if (checking) setFieldError(contentError(event.target.value));
-          }}
-          onKeyDown={onKeyDown}
-          onPaste={pasteFiles(pending)}
-        />
-        <FieldDescription>{hint}</FieldDescription>
-        {shownError ? <FieldError>{shownError}</FieldError> : null}
-      </Field>
-      <DropHint dragging={drop.dragging} />
-      {restored.expired > 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('attachments.expiredDropped', { count: restored.expired })}
-        </p>
-      ) : null}
-      <AttachFilesField
-        pending={pending}
-        visibility={visibility}
-        hideButton
-        addButtonId={addId}
-      />
-      <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-        <span className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
-          <Kbd>
-            {t('tickets.composer.shortcut', { key: sendModifierKey() })}
-          </Kbd>
-          <AddFilesButton id={addId} pending={pending} size='sm' />
-          {text.length >= COUNT_FROM ? (
-            <span className='tabular-nums'>
-              {t('tickets.composer.count', { count: text.length, max: MAX })}
-            </span>
+      {open ? (
+        <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'>
+          <div className='flex items-center justify-between gap-2'>
+            {/* What is being written, and to whom. */}
+            <p className='flex max-w-full min-w-0 items-center gap-1.5 text-sm font-medium'>
+              <ModeIcon
+                aria-hidden='true'
+                className={`size-4 shrink-0 ${MODE_COLORS[mode]}`}
+              />
+              <span className='shrink-0'>{heading}</span>
+              <span
+                className='min-w-0 truncate text-xs font-normal text-muted-foreground'
+                title={effect}
+              >
+                {effect}
+              </span>
+            </p>
+            {/* Nothing is lost by closing: what was written waits for the next action chosen. */}
+            {mustStayOpen ? null : (
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-label={t('tickets.composer.close')}
+                title={t('tickets.composer.close')}
+                onClick={closeBox}
+              >
+                <XIcon />
+              </Button>
+            )}
+          </div>
+          <UnknownOutcome
+            outcome={outcome}
+            onResend={(input) =>
+              void send(
+                input.then?.transition === 'complete'
+                  ? 'done'
+                  : input.then
+                    ? 'wait'
+                    : 'reply',
+                input,
+              )
+            }
+            check={check}
+            onReleased={() => focusBox()}
+          />
+          {failure === 'sessionExpired' ? (
+            <SessionExpiredAlert inline />
+          ) : failure && !(failure === 'failed' && outcome.unknown) ? (
+            <Alert variant='destructive'>
+              <AlertDescription>
+                {failure === 'stateChanged'
+                  ? t('tickets.composer.stateChanged')
+                  : t('tickets.composer.failed')}
+              </AlertDescription>
+            </Alert>
           ) : null}
-        </span>
-        <div className='flex flex-col-reverse gap-2 sm:flex-row sm:items-center'>
-          {blockedReason ? (
-            <span className='text-sm text-muted-foreground'>
-              {blockedReason}
-            </span>
+          <Field data-invalid={shownError ? true : undefined}>
+            <DescriptionEditor
+              ref={editorRef}
+              id={`${addId}-text`}
+              label={t(`tickets.composer.modes.${mode}`)}
+              placeholder={t(`tickets.composer.placeholder.${mode}`)}
+              value={text}
+              onChange={changeText}
+              pending={pending}
+              invalid={Boolean(shownError)}
+              disabled={sending}
+              onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
+              onEscape={closeBox}
+              compact
+            />
+            {shownError ? <FieldError>{shownError}</FieldError> : null}
+          </Field>
+          {restored.expired > 0 ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('attachments.expiredDropped', { count: restored.expired })}
+            </p>
           ) : null}
-          {mode === 'reply' && canPause && pausedDefault ? (
-            <Button
-              variant='outline'
-              disabled={sending !== null || blockedReason !== null}
-              focusableWhenDisabled
-              onClick={() => void send(true)}
-            >
-              {sending === 'sendAndPause' ? (
-                <Spinner data-icon='inline-start' />
+          <AttachFilesField
+            pending={pending}
+            hideButton
+            hideDone
+            showPolicy={false}
+          />
+          <div className='flex flex-wrap items-center justify-end gap-2'>
+            {text.length >= COUNT_FROM ? (
+              <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
+                {t('tickets.composer.count', { count: text.length, max: MAX })}
+              </span>
+            ) : null}
+            {blockedReason ? (
+              <span className='text-sm text-muted-foreground'>
+                {blockedReason}
+              </span>
+            ) : null}
+            <div className='flex items-stretch'>
+              <Button
+                disabled={sending || blockedReason !== null}
+                focusableWhenDisabled
+                aria-label={
+                  mode === 'reply'
+                    ? actionLabel(action)
+                    : t(`tickets.composer.send.${mode}`)
+                }
+                className={
+                  mode === 'reply' && replyActions.length > 1
+                    ? 'rounded-r-none border-r-0'
+                    : undefined
+                }
+                onClick={() => void send(mode === 'reply' ? action : 'reply')}
+              >
+                {sending ? <Spinner data-icon='inline-start' /> : null}
+                {mode === 'reply'
+                  ? actionLabel(action)
+                  : t(`tickets.composer.send.${mode}`)}
+                <kbd
+                  aria-hidden='true'
+                  className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
+                >
+                  {sendModifierKey()} ↵
+                </kbd>
+              </Button>
+              {mode === 'reply' && replyActions.length > 1 ? (
+                <DropdownMenu>
+                  {/* A hair between the two, as one button with two ends. */}
+                  <span
+                    aria-hidden='true'
+                    className='my-px w-px bg-primary/70'
+                  />
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        size='icon'
+                        disabled={sending}
+                        aria-label={t('tickets.composer.send.more')}
+                        title={t('tickets.composer.send.more')}
+                        className='rounded-l-none border-l-0'
+                      />
+                    }
+                  >
+                    <ChevronUpIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side='top'
+                    align='end'
+                    className='w-auto'
+                  >
+                    {replyActions.map((item) => (
+                      <DropdownMenuItem
+                        key={item}
+                        // Chooses what the button does; the send stays a click of its own.
+                        onClick={() => {
+                          setChosenAction(item);
+                          writeReplyAction(userId, item);
+                          requestAnimationFrame(() => focusBox());
+                        }}
+                      >
+                        <ReplyIcon
+                          aria-hidden='true'
+                          className={REPLY_ACTION_ICON[item]}
+                        />
+                        {actionLabel(item)}
+                        {item === action ? (
+                          <CheckIcon
+                            aria-hidden='true'
+                            className='ml-auto size-4 pl-1'
+                          />
+                        ) : item === 'done' ? (
+                          <span className='ml-auto pl-3 text-xs text-muted-foreground'>
+                            {sendModifierKey()} ⇧ ↵
+                          </span>
+                        ) : null}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
-              {t('tickets.composer.send.replyAndPause', {
-                name: format.substatusName(pausedDefault),
-              })}
-            </Button>
-          ) : null}
-          <Button
-            disabled={sending !== null || blockedReason !== null}
-            focusableWhenDisabled
-            onClick={() => void send(false)}
-          >
-            {sending === 'send' ? <Spinner data-icon='inline-start' /> : null}
-            {t(`tickets.composer.send.${mode}`)}
-          </Button>
+            </div>
+          </div>
         </div>
+      ) : null}
+      {/* What to write: always here, so one can change it. The one open is marked. */}
+      <div
+        ref={restingRef}
+        role='tablist'
+        tabIndex={-1}
+        aria-label={t('tickets.composer.label')}
+        className='flex flex-wrap items-center justify-center gap-2 outline-none'
+      >
+        {MODES.map((item) => {
+          const Icon = MODE_ICONS[item];
+          const selected = open && item === mode;
+          return (
+            <Button
+              key={item}
+              role='tab'
+              aria-selected={selected}
+              variant='outline'
+              className='shadow-md shadow-foreground/5 aria-selected:bg-tint'
+              onClick={() => {
+                changeMode(item);
+                if (open) {
+                  requestAnimationFrame(() => focusBox());
+                  return;
+                }
+                focusOnOpenRef.current = true;
+                setOpened(true);
+              }}
+            >
+              <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
+              {t(`tickets.composer.modes.${item}`)}
+            </Button>
+          );
+        })}
       </div>
     </section>
   );

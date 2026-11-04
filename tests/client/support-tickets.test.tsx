@@ -30,6 +30,13 @@ import {
 // declares them: the views as tabs, the create dialog and the ticket page over a view, and the edit dialog over the
 // ticket page.
 
+// A browser's editing does not run in jsdom: the composer is typed into a stand-in for the rich text area.
+vi.mock('#components/rich-text-editor', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RichTextEditor: (await import('../helpers/rich-text-stand-in.js'))
+    .RichTextStandIn,
+}));
+
 const substatus = (
   id: string,
   key: string,
@@ -294,6 +301,8 @@ function render(route: string, grants: Grants = handler) {
 }
 
 beforeEach(() => {
+  for (const key of Object.keys(localStorage))
+    if (key.endsWith(':support:reply-action')) localStorage.removeItem(key);
   api.mockClear();
   keys = [];
   listAnswer = () => page([summary]);
@@ -303,6 +312,19 @@ beforeEach(() => {
   createTicket = () => apiError(500);
   patchTicket = () => apiError(500);
 });
+
+/** The composer rests as its actions: chooses Reply, answering its region. */
+async function openComposer(): Promise<HTMLElement> {
+  const composer = await screen.findByRole('region', {
+    name: enUS.tickets.composer.label,
+  });
+  await userEvent.click(
+    within(composer).getByRole('tab', {
+      name: enUS.tickets.composer.modes.reply,
+    }),
+  );
+  return composer;
+}
 
 describe('tickets list', () => {
   it('opens on All, keeping the query, and lists the tickets with their header action', async () => {
@@ -644,7 +666,7 @@ describe('new ticket', () => {
 });
 
 describe('ticket page', () => {
-  it("says a reply reaches the customer and their colleagues on a ticket the company's portal shows, and marks customer messages", async () => {
+  it("marks customer messages on a ticket the company's portal shows", async () => {
     detailAnswer = () => ({
       data: {
         ...detail,
@@ -674,9 +696,6 @@ describe('ticket page', () => {
     });
     await render('/tickets/all/t-1');
 
-    expect(
-      await screen.findByText(enUS.tickets.composer.hint.replyPortalCompany),
-    ).toBeInTheDocument();
     const message = (await screen.findByText('Still broken.')).closest(
       'article',
     )!;
@@ -741,17 +760,6 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the original-channel wording on a ticket the portal does not show', async () => {
-    detailAnswer = () => ({
-      data: { ...detail, portalVisible: false, portalAudience: null },
-    });
-    await render('/tickets/all/t-1');
-
-    expect(
-      await screen.findByText(enUS.tickets.composer.hint.replyManual),
-    ).toBeInTheDocument();
-  });
-
   it('shows the ticket, its translated history and its status actions', async () => {
     await render('/tickets/all/t-1');
 
@@ -797,7 +805,7 @@ describe('ticket page', () => {
       current: 'page',
     });
     expect(open).toHaveTextContent(summary.title);
-    // The number before the title.
+    // The number before the title, in its short form.
     expect(open).toHaveTextContent(`#1024${summary.title}`);
     expect(open).toHaveTextContent(summary.tags[0]!.name);
     expect(
@@ -1321,16 +1329,25 @@ describe('ticket page', () => {
     }));
     const view = await render('/tickets/all/t-1');
 
-    const composer = await screen.findByRole('region', {
-      name: enUS.tickets.composer.label,
-    });
+    const composer = await openComposer();
     await userEvent.type(
       within(composer).getByRole('textbox'),
       'Please send us a screenshot.',
     );
+    // The send button does what was chosen from its menu, and goes on doing it.
     await userEvent.click(
       within(composer).getByRole('button', {
-        name: 'Reply and set to "Waiting on customer"',
+        name: enUS.tickets.composer.send.more,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'Reply & Waiting on customer',
+      }),
+    );
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: 'Reply & Waiting on customer',
       }),
     );
 
@@ -1348,7 +1365,15 @@ describe('ticket page', () => {
     expect(
       await screen.findByText('Please send us a screenshot.'),
     ).toBeInTheDocument();
-    expect(within(composer).getByRole('textbox')).toHaveValue('');
+    // Sent, the box closes, leaving the actions.
+    await waitFor(() =>
+      expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument(),
+    );
+    expect(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    ).toBeInTheDocument();
     expect(view.toasts()).toEqual([
       expect.objectContaining({
         type: 'success',
@@ -1357,11 +1382,96 @@ describe('ticket page', () => {
     ]);
   });
 
-  it('keeps the text and refuses an empty reply', async () => {
+  it('replies and completes in one request, by the menu or by ⌘⇧↵', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        available: [
+          ...detail.available,
+          { name: 'complete', to: ['done'], allowed: true, blockers: [] },
+        ],
+      },
+    });
+    postEntry = vi.fn(() => ({
+      data: { entries: [], ticket: { ...detail, version: 5 } },
+    }));
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
+    const box = within(composer).getByRole('textbox');
+    await userEvent.type(box, 'Fixed.');
+    await userEvent.keyboard('{Meta>}{Shift>}{Enter}{/Shift}{/Meta}');
+    await waitFor(() =>
+      expect(postEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: {
+            type: 'reply',
+            content: 'Fixed.',
+            then: { transition: 'complete' },
+          },
+        }),
+      ),
+    );
+  });
+
+  it('keeps its three actions, opening the box of the one chosen and switching it, words kept', async () => {
     await render('/tickets/all/t-1');
     const composer = await screen.findByRole('region', {
       name: enUS.tickets.composer.label,
     });
+    const tab = (mode: 'reply' | 'note' | 'customerMessage') =>
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes[mode],
+      });
+    expect(tab('reply')).toBeInTheDocument();
+    expect(tab('customerMessage')).toBeInTheDocument();
+    expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
+
+    await userEvent.click(tab('note'));
+    const box = within(composer).getByRole('textbox', {
+      name: enUS.tickets.composer.modes.note,
+    });
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(tab('note')).toHaveAttribute('aria-selected', 'true');
+
+    // Switching keeps the words, and replying says to whom.
+    await userEvent.type(box, 'Called back');
+    await userEvent.click(tab('reply'));
+    const again = within(composer).getByRole('textbox', {
+      name: enUS.tickets.composer.modes.reply,
+    });
+    expect(again).toHaveValue('Called back');
+    expect(tab('reply')).toHaveAttribute('aria-selected', 'true');
+    expect(
+      within(composer).getByText(
+        enUS.tickets.composer.heading.reply.replace(
+          '{{name}}',
+          detail.contact.name,
+        ),
+      ),
+    ).toBeInTheDocument();
+
+    // Closing keeps them too, by its button or by Escape, focus going to the row of actions and no one of them.
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.close,
+      }),
+    );
+    expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(tab('reply'));
+    await userEvent.keyboard('{Escape}');
+    expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(composer).getByRole('tablist')).toHaveFocus(),
+    );
+    await userEvent.click(tab('reply'));
+    expect(within(composer).getByRole('textbox')).toHaveValue('Called back');
+    // Drafts outlive the page: not left for the next test.
+    await userEvent.clear(within(composer).getByRole('textbox'));
+  });
+
+  it('keeps the text and refuses an empty reply', async () => {
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
     await userEvent.click(
       within(composer).getByRole('button', {
         name: enUS.tickets.composer.send.reply,
@@ -1699,9 +1809,7 @@ describe('an unknown result (5xx) in the ticket composer', () => {
       return { data: { entries: [entry], ticket: detail } };
     };
     await render('/tickets/all/t-1');
-    const composer = await screen.findByRole('region', {
-      name: enUS.tickets.composer.label,
-    });
+    const composer = await openComposer();
     const box = within(composer).getByRole('textbox');
     await userEvent.clear(box);
     await userEvent.type(box, 'We are on it.');
@@ -1727,22 +1835,19 @@ describe('an unknown result (5xx) in the ticket composer', () => {
       }),
     );
     expect(await screen.findByText('We are on it.')).toBeInTheDocument();
-    await waitFor(() => expect(box).toHaveValue(''));
+    await waitFor(() => expect(box).not.toBeInTheDocument());
     expect(entryKeys()).toHaveLength(2);
     expect(entryKeys()[1]?.key).toBe(entryKeys()[0]?.key);
   });
 
   it('explains a changed entry, then finds the first one sent and lets the change go', async () => {
     const { composer, box, saved } = await failOnce();
-    // Another mode is another request: refused while the first is unknown, and said so.
-    await userEvent.click(
-      within(composer).getByRole('tab', {
-        name: enUS.tickets.composer.modes.note,
-      }),
-    );
+    // Other words are another request: refused while the first is unknown, and said so.
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Customer called back.');
     await userEvent.click(
       within(composer).getByRole('button', {
-        name: enUS.tickets.composer.send.note,
+        name: enUS.tickets.composer.send.reply,
       }),
     );
     expect(
@@ -1766,11 +1871,11 @@ describe('an unknown result (5xx) in the ticket composer', () => {
         ),
       ).not.toBeInTheDocument(),
     );
-    expect(box).toHaveValue('');
-    await userEvent.type(box, 'Customer called back.');
+    // The changed words stay for their own send.
+    expect(box).toHaveValue('Customer called back.');
     await userEvent.click(
       within(composer).getByRole('button', {
-        name: enUS.tickets.composer.send.note,
+        name: enUS.tickets.composer.send.reply,
       }),
     );
     expect(
