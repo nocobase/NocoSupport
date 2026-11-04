@@ -657,6 +657,26 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("lists the list's tickets beside the ticket, the open one marked, each opening in its place", async () => {
+    listAnswer = () =>
+      page([
+        summary,
+        { ...summary, id: 't-2', number: 1025, title: 'Export times out' },
+      ]);
+    await render('/tickets/all/t-1');
+
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const open = await within(queue).findByRole('link', {
+      current: 'page',
+    });
+    expect(open).toHaveTextContent(summary.title);
+    expect(
+      within(queue).getByRole('link', { name: /Export times out/u }),
+    ).toHaveAttribute('href', '/tickets/all/t-2');
+  });
+
   it('disables Reopen past the reopen period and says why', async () => {
     detailAnswer = () => ({
       data: {

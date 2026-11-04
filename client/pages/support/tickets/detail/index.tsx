@@ -60,8 +60,20 @@ import {
 } from '../../tasks/ticket-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { Composer } from './composer.js';
+import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
+
+// The page's two columns and its side column, as a company's page lays them out: the side column is white from the
+// top of the page to its bottom, against its right edge (the negative margins undo the page's padding).
+const COLUMNS = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]';
+// Opened from a list, the list's tickets come first from xl up, against the page's left edge and scrolling apart.
+const QUEUE_COLUMNS =
+  'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[17rem_minmax(0,1fr)_19rem]';
+const QUEUE =
+  'hidden xl:sticky xl:top-0 xl:-my-8 xl:-ml-8 xl:block xl:h-[calc(100svh-4rem)] xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
+const ASIDE =
+  'flex min-w-0 flex-col gap-8 lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -90,6 +102,7 @@ function TicketPageContent({
   const reloadList = parent?.reload;
   // Opened over a task page: its Tasks card's titles read as plain text (one level of nesting, tasks design §3.1).
   const nested = parent?.nested === true;
+  const queue = parent?.queue;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
@@ -246,6 +259,129 @@ function TicketPageContent({
     (item) => item.isDefault,
   );
 
+  const description = ticket ? (
+    <span className='flex flex-col gap-2'>
+      <span className='flex flex-wrap items-center gap-2'>
+        <TicketStatusBadge
+          status={ticket.status}
+          substatus={ticket.substatus}
+          size='sm'
+        />
+        <PriorityBadge priority={ticket.priority} size='sm' />
+        {ticket.sla.status === 'none' ? null : (
+          <SlaBadge status={ticket.sla.status} size='sm' withPrefix />
+        )}
+      </span>
+      <span>
+        {ticket.createdBy
+          ? t('tickets.detail.createdLine', {
+              source: t(`tickets.source.${ticket.source}`),
+              name: ticket.createdBy.name,
+              time: format.dateTime(ticket.createdAt),
+            })
+          : t('tickets.detail.createdLineNoName', {
+              source: t(`tickets.source.${ticket.source}`),
+              time: format.dateTime(ticket.createdAt),
+            })}
+      </span>
+    </span>
+  ) : undefined;
+
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      compact
+      // The ticket's number before its title, outside the heading so that reads as the title alone.
+      media={
+        ticket ? (
+          <span className='block py-1 font-heading text-xl leading-8 font-normal tracking-[-0.035em] whitespace-nowrap text-muted-foreground tabular-nums'>
+            {format.number(ticket.number)}
+          </span>
+        ) : undefined
+      }
+      title={
+        <span
+          ref={setTitleElement}
+          tabIndex={-1}
+          className='break-words outline-none'
+        >
+          {ticket ? (
+            ticket.title
+          ) : notFound || request.error ? (
+            t('tickets.detail.title')
+          ) : (
+            // While the ticket loads its title is a skeleton, not a placeholder word (S1).
+            <Skeleton className='inline-block h-8 w-64 align-middle' />
+          )}
+        </span>
+      }
+      description={description}
+      // Beside the title, as on a company's page: refreshing the ticket, and its own menu.
+      titleActions={
+        ticket ? (
+          <>
+            <RefreshButton
+              loading={request.loading}
+              onRefresh={refreshAll}
+              variant='ghost'
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('support.actions.moreActions')}
+                  />
+                }
+              >
+                <MoreHorizontalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-40'>
+                <DropdownMenuGroup>
+                  {ticket.can.handle ? (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void navigate({
+                          pathname: 'edit',
+                          search: location.search,
+                        })
+                      }
+                    >
+                      <PencilIcon />
+                      {t('support.actions.edit')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem
+                    onClick={() => {
+                      void copyText(window.location.href).then((copied) =>
+                        toaster.show(
+                          copied
+                            ? {
+                                type: 'success',
+                                title: t('tickets.detail.linkCopied'),
+                              }
+                            : {
+                                type: 'error',
+                                title: t('support.copyFailed'),
+                              },
+                        ),
+                      );
+                    }}
+                  >
+                    <LinkIcon />
+                    {t('tickets.detail.copyLink')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ) : undefined
+      }
+    />
+  );
+
   let body: ReactElement;
   if (notFound || (request.error && !ticket)) {
     body = (
@@ -275,25 +411,41 @@ function TicketPageContent({
     );
   } else if (!ticket) {
     body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div
-          role='status'
-          aria-label={t('status.loading')}
-          className='flex flex-col gap-3'
-        >
-          <Skeleton className='h-24 w-full' />
-          <Skeleton className='h-5 w-2/3' />
-          <Skeleton className='h-24 w-full' />
+      // The list stays beside it while another of its tickets loads.
+      <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
+        {queue ? (
+          <div className={QUEUE}>
+            <TicketQueue tickets={queue} currentId={ticketId} />
+          </div>
+        ) : null}
+        <div className='flex min-w-0 flex-col gap-4'>
+          {header}
+          <div
+            role='status'
+            aria-label={t('status.loading')}
+            className='flex flex-col gap-3'
+          >
+            <Skeleton className='h-24 w-full' />
+            <Skeleton className='h-5 w-2/3' />
+            <Skeleton className='h-24 w-full' />
+          </div>
         </div>
-        <div className='rounded-lg border p-4'>
+        <div className={ASIDE}>
           <DetailSkeleton />
         </div>
       </div>
     );
   } else {
     body = (
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+      // As a company's page: the header heads the left column, so the side column starts at the top of the page.
+      <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
+        {queue ? (
+          <div className={QUEUE}>
+            <TicketQueue tickets={queue} currentId={ticket.id} />
+          </div>
+        ) : null}
         <div className='flex min-w-0 flex-col gap-4'>
+          {header}
           <Timeline ticket={ticket} timeline={timeline} />
           {ticket.can.handle ? (
             <Composer
@@ -312,8 +464,9 @@ function TicketPageContent({
           {/* After the composer: scrolling it into view puts the newest entry right above the sticky composer. */}
           <div ref={endRef} />
         </div>
-        {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
-        <div className='flex min-w-0 flex-col gap-4'>
+        {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4): there a white column from
+            the top of the page to its bottom, against its right edge, as a company's page has. */}
+        <aside className={ASIDE}>
           <PropertiesCard
             ticket={ticket}
             onSaved={onSaved}
@@ -348,129 +501,17 @@ function TicketPageContent({
             onFocused={clearFocusApproval}
           />
           <SlaCard ticket={ticket} />
-        </div>
+        </aside>
       </div>
     );
   }
-
-  const description = ticket ? (
-    <span className='flex flex-col gap-2'>
-      <span className='flex flex-wrap items-center gap-2'>
-        <TicketStatusBadge
-          status={ticket.status}
-          substatus={ticket.substatus}
-          size='sm'
-        />
-        <PriorityBadge priority={ticket.priority} size='sm' />
-        {ticket.sla.status === 'none' ? null : (
-          <SlaBadge status={ticket.sla.status} size='sm' withPrefix />
-        )}
-      </span>
-      <span>
-        {ticket.createdBy
-          ? t('tickets.detail.createdLine', {
-              number: format.number(ticket.number),
-              source: t(`tickets.source.${ticket.source}`),
-              name: ticket.createdBy.name,
-              time: format.dateTime(ticket.createdAt),
-            })
-          : t('tickets.detail.createdLineNoName', {
-              number: format.number(ticket.number),
-              source: t(`tickets.source.${ticket.source}`),
-              time: format.dateTime(ticket.createdAt),
-            })}
-      </span>
-    </span>
-  ) : undefined;
 
   return (
     <>
       <RouteChildPage>
         <PageContainer>
-          <PageHeader
-            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-            back={<BackButton />}
-            title={
-              <span
-                ref={setTitleElement}
-                tabIndex={-1}
-                className='break-words outline-none'
-              >
-                {ticket ? (
-                  ticket.title
-                ) : notFound || request.error ? (
-                  t('tickets.detail.title')
-                ) : (
-                  // While the ticket loads its title is a skeleton, not a placeholder word (S1).
-                  <Skeleton className='inline-block h-8 w-64 align-middle' />
-                )}
-              </span>
-            }
-            description={description}
-            actions={
-              ticket ? (
-                <>
-                  <RefreshButton
-                    loading={request.loading}
-                    onRefresh={refreshAll}
-                  />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant='outline'
-                          size='icon'
-                          aria-label={t('support.actions.moreActions')}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align='end'
-                      className='w-auto min-w-40'
-                    >
-                      <DropdownMenuGroup>
-                        {ticket.can.handle ? (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void navigate({
-                                pathname: 'edit',
-                                search: location.search,
-                              })
-                            }
-                          >
-                            <PencilIcon />
-                            {t('support.actions.edit')}
-                          </DropdownMenuItem>
-                        ) : null}
-                        <DropdownMenuItem
-                          onClick={() => {
-                            void copyText(window.location.href).then((copied) =>
-                              toaster.show(
-                                copied
-                                  ? {
-                                      type: 'success',
-                                      title: t('tickets.detail.linkCopied'),
-                                    }
-                                  : {
-                                      type: 'error',
-                                      title: t('support.copyFailed'),
-                                    },
-                              ),
-                            );
-                          }}
-                        >
-                          <LinkIcon />
-                          {t('tickets.detail.copyLink')}
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
-              ) : undefined
-            }
-          />
+          {/* When the ticket fails, the header stands alone above the error; loading, it heads the middle column. */}
+          {ticket || !(notFound || request.error) ? null : header}
           {body}
         </PageContainer>
       </RouteChildPage>

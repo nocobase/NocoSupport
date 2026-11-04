@@ -287,6 +287,8 @@ export function TicketTasksCard({
   return (
     <SideCard
       title={t('tickets.tasks.title')}
+      // On the ticket's side column, which frames nothing (as a company's does).
+      framed={false}
       titleId={TICKET_TASKS_TITLE_ID}
       actions={actions}
     >

@@ -18,9 +18,12 @@ import { cn } from 'cn';
 export function RefreshButton({
   loading,
   onRefresh,
+  variant = 'outline',
 }: {
   readonly loading: boolean;
   readonly onRefresh: () => void;
+  /** Ghost beside a record's title, as its More menu is there. */
+  readonly variant?: 'outline' | 'ghost';
 }): ReactElement {
   const { t } = useTranslation();
   // Spins only for the refresh this button started (guideline R4): requested on the click, running once the block
@@ -33,8 +36,8 @@ export function RefreshButton({
       <TooltipTrigger
         render={
           <Button
-            variant='outline'
-            size='icon'
+            variant={variant}
+            size={variant === 'ghost' ? 'icon-sm' : 'icon'}
             aria-label={t('actions.refresh')}
             onClick={() => {
               setPhase('requested');

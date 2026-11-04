@@ -150,6 +150,7 @@ export function PropertiesCard({
     <PropertyCard
       title={t('tickets.cards.properties')}
       variant='inline'
+      framed={false}
       labels={labels}
     >
       <PropertyRow
@@ -387,6 +388,7 @@ export function CustomerCard({
     <PropertyCard
       title={t('tickets.cards.customer')}
       variant='inline'
+      framed={false}
       labels={labels}
     >
       <PropertyRow label={t('tickets.fields.company')}>
@@ -532,6 +534,7 @@ export function SlaCard({
     <PropertyCard
       title={t('tickets.sla.title')}
       variant='inline'
+      framed={false}
       labels={labels}
     >
       {sla.status === 'none' ? (

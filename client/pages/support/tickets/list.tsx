@@ -269,8 +269,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
+  // Read under a ticket's page too, which lists these rows beside the ticket: opened by a link, it has them as well.
   const request = useListData<ListBody<TicketSummary>>(`tickets?${remote}`, {
-    active,
     keepPreviousData: true,
   });
   const tableState = useTableUrlState({
@@ -359,9 +359,10 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           ?.name ?? (ticketOptions.options ? unknown : undefined))
       : undefined;
 
+  // The rows on screen go to the ticket page too, which lists them beside the ticket.
   const outletContext = useMemo<TicketsOutletContext>(
-    () => ({ reload }),
-    [reload],
+    () => ({ reload, queue: rows }),
+    [reload, rows],
   );
   // Back from a ticket's page: focus its row again, or the current view's tab when the row is gone (A6).
   useFocusOnReturn(!active, focusView);

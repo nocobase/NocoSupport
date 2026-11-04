@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
+import { cn } from 'cn';
+
 export interface PageHeaderProps {
   readonly title: ReactNode;
   /**
@@ -23,6 +25,8 @@ export interface PageHeaderProps {
    * addition): kept out of the `h1`.
    */
   readonly titleBadge?: ReactNode;
+  /** A smaller title on the same line height, for a page whose title is a record's long text (application addition). */
+  readonly compact?: boolean;
   /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
   readonly actions?: ReactNode;
 }
@@ -31,6 +35,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   actions,
   back,
+  compact = false,
   description,
   media,
   title,
@@ -38,7 +43,12 @@ export function PageHeader({
   titleBadge,
 }: PageHeaderProps): ReactElement {
   const h1 = (
-    <h1 className='min-w-0 font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
+    <h1
+      className={cn(
+        'min-w-0 font-heading font-semibold tracking-[-0.035em] break-words',
+        compact ? 'text-xl leading-8' : 'text-2xl',
+      )}
+    >
       {title}
     </h1>
   );

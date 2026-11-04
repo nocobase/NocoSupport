@@ -826,8 +826,8 @@ const zhCN: AppResource = {
     },
     detail: {
       title: '工单详情',
-      createdLine: '{{number}} · {{source}} · {{name}} 创建于 {{time}}',
-      createdLineNoName: '{{number}} · {{source}} · 创建于 {{time}}',
+      createdLine: '{{source}} · {{name}} 创建于 {{time}}',
+      createdLineNoName: '{{source}} · 创建于 {{time}}',
       copyLink: '复制链接',
       linkCopied: '已复制链接',
       readOnly: '你不是这张工单的负责人或参与人，只能查看。',

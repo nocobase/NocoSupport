@@ -908,8 +908,8 @@ const enUS = {
     },
     detail: {
       title: 'Ticket',
-      createdLine: '{{number}} · {{source}} · created by {{name}} {{time}}',
-      createdLineNoName: '{{number}} · {{source}} · created {{time}}',
+      createdLine: '{{source}} · created by {{name}} {{time}}',
+      createdLineNoName: '{{source}} · created {{time}}',
       copyLink: 'Copy link',
       linkCopied: 'Link copied',
       readOnly:

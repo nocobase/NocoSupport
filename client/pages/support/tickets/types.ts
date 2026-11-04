@@ -259,6 +259,8 @@ export interface TicketsOutletContext {
   readonly fixedContact?: Named;
   /** Set by a task page: the ticket opened from it is nested, so its tasks read as plain text (tasks design §3.1). */
   readonly nested?: boolean;
+  /** Set by a list of tickets: its rows on screen, which the ticket page lists beside the ticket to move between. */
+  readonly queue?: readonly TicketSummary[];
 }
 
 /**
