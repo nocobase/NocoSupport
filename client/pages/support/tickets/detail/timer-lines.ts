@@ -26,11 +26,9 @@ export function useTimerLines(): (
         lines.push(t('tickets.sla.paused'));
         break;
       case 'met':
-        lines.push(
-          timer.at
-            ? t('tickets.sla.metAt', { time: format.dateTime(timer.at) })
-            : t('tickets.sla.status.ok'),
-        );
+        // As the rows around it: where it stands, then the time in the smaller line.
+        lines.push(t('tickets.sla.met'));
+        if (timer.at) lines.push(format.dateTime(timer.at));
         break;
       case 'breached':
         // How far overdue says it is breached; only one already settled needs the word.

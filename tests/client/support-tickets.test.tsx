@@ -851,6 +851,26 @@ describe('ticket page', () => {
     expect(impactRow()).not.toBeInTheDocument();
   });
 
+  it('shows each channel with its own icon', async () => {
+    const icon = (name: string) =>
+      screen.getByText(name).querySelector('svg')?.getAttribute('class');
+    detailAnswer = () => ({ data: { ...detail, source: 'portal' } });
+    const first = await render('/tickets/all/t-1');
+    await screen.findByText(enUS.tickets.source.portal);
+    const portal = icon(enUS.tickets.source.portal);
+    expect(portal).toBeTruthy();
+    first.unmount();
+
+    detailAnswer = () => ({ data: { ...detail, source: 'manual' } });
+    await render('/tickets/all/t-1');
+    await screen.findByText(enUS.tickets.source.manual);
+    const manual = icon(enUS.tickets.source.manual);
+    expect(manual).toBeTruthy();
+    // Lucide names its icons in the class; the portal's is the brand mark instead.
+    expect(manual).toContain('lucide');
+    expect(portal).not.toContain('lucide');
+  });
+
   it('marks the tickets in the list beside it that need someone soon, and no others', async () => {
     const row = (
       id: string,
@@ -1184,6 +1204,8 @@ describe('ticket page', () => {
 
     let page = await show({});
     expect(await screen.findByText(waiting)).toBeInTheDocument();
+    // The card's rows state how it stands: nothing there is worth copying.
+    expect(screen.getByText(waiting).closest('[data-copyable]')).toBeNull();
     page.unmount();
 
     // Before the first reply, on a finished ticket, or with no such target: nothing to say.

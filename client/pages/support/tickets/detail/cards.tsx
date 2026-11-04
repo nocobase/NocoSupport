@@ -1,6 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { CircleCheckIcon } from 'lucide-react';
 import type { LifecycleClient } from '@nocobase/lifecycle/react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -26,6 +27,7 @@ import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { PRIORITIES } from '../../values.js';
+import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import {
   SLA_KINDS,
@@ -304,9 +306,7 @@ export function PropertiesCard({
         <RowError message={errors.participantIds} />
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.source')}>
-        <span className='block py-1'>
-          {t(`tickets.source.${ticket.source}`)}
-        </span>
+        <TicketChannel source={ticket.source} />
       </PropertyRow>
       {/* What the customer said submitting it in the portal, not sure included; other tickets were not asked. */}
       {ticket.source === 'portal' ? (
@@ -600,17 +600,21 @@ export function SlaCard({
                 (sla.timers.firstResponse.at !== null ||
                   sla.timers.firstResponse.target === null)),
           ).map((kind) => (
-            <PropertyRow key={kind} label={t(`services.kind.${kind}`)}>
+            <PropertyRow
+              key={kind}
+              label={t(`services.kind.${kind}`)}
+              copyable={false}
+            >
               <TimerValue kind={kind} timer={sla.timers[kind]} />
             </PropertyRow>
           ))}
-          <PropertyRow label={t('tickets.sla.pausedTotal')}>
+          <PropertyRow label={t('tickets.sla.pausedTotal')} copyable={false}>
             <span className='block py-1'>
               {format.duration(sla.pausedMinutes)}
             </span>
           </PropertyRow>
           {sla.hours ? (
-            <PropertyRow label={t('tickets.sla.hours')}>
+            <PropertyRow label={t('tickets.sla.hours')} copyable={false}>
               <span className='block py-1 break-words'>
                 {serviceFormat.hours({
                   hoursMode: sla.hours.mode,
@@ -642,9 +646,16 @@ function TimerValue({
         <span
           key={line}
           className={
-            index === 0 ? 'tabular-nums' : 'text-xs text-muted-foreground'
+            index > 0
+              ? 'text-xs text-muted-foreground'
+              : timer.state === 'met'
+                ? 'inline-flex items-center gap-1 font-medium text-(--status-success)'
+                : 'tabular-nums'
           }
         >
+          {index === 0 && timer.state === 'met' ? (
+            <CircleCheckIcon aria-hidden='true' className='size-4 shrink-0' />
+          ) : null}
           {line}
         </span>
       ))}

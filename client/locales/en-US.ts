@@ -824,7 +824,7 @@ const enUS = {
       company: 'Company',
       contact: 'Contact',
       service: 'Service',
-      source: 'Source',
+      source: 'Channel',
       impact: 'Impact',
       priority: 'Priority',
       status: 'Status',
@@ -871,7 +871,7 @@ const enUS = {
       remaining: '{{duration}} left',
       overdue: '{{duration}} overdue',
       dueAt: 'Due {{time}}',
-      metAt: 'Met {{time}}',
+      met: 'Met',
       respondedLate: 'Responded late {{time}}',
       completedLate: 'Done late {{time}}',
       paused: 'Paused',
@@ -1018,7 +1018,7 @@ const enUS = {
       },
       hint: {
         replyManual: 'The customer won’t see this; it is only a record',
-        replyPortal: 'The customer sees this in the portal',
+        replyPortal: 'The customer sees this',
         note: 'The customer won’t see this',
       },
       send: {
@@ -2624,7 +2624,7 @@ const enUS = {
     cond: {
       service: 'Service: {{names}}',
       tags: 'Tags: {{names}}',
-      source: 'Source: {{names}}',
+      source: 'Channel: {{names}}',
       priority: 'Priority: {{names}}',
       window: '{{days}} {{from}}–{{to}} ({{zone}})',
     },
@@ -2662,7 +2662,7 @@ const enUS = {
       optionsFailed: "The options didn't load. Try again later.",
       optionsChanged:
         'A chosen service or tag is no longer available. Choose again.',
-      source: 'Source',
+      source: 'Channel',
       priority: 'Priority',
       window: 'Only at these times',
       weekdays: 'Days',
