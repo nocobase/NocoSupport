@@ -47,7 +47,8 @@ export function EntryMarkdown({
             <img
               src={file.contentUrl}
               alt={alt ?? file.filename}
-              className='max-h-80 max-w-full rounded-md border object-contain'
+              // A thumbnail, whatever its size, so a large image does not make the message long; a click shows it whole.
+              className='max-h-48 max-w-full rounded-md border object-contain'
             />
           </button>
         );
