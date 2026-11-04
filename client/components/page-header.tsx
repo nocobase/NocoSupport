@@ -25,7 +25,10 @@ export interface PageHeaderProps {
    * addition): kept out of the `h1`.
    */
   readonly titleBadge?: ReactNode;
-  /** A smaller title on the same line height, for a page whose title is a record's long text (application addition). */
+  /**
+   * A smaller title on the same line height, for a page whose title is a record's long text; the description starts
+   * under `media` rather than under the title (application addition).
+   */
   readonly compact?: boolean;
   /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
   readonly actions?: ReactNode;
@@ -52,6 +55,11 @@ export function PageHeader({
       {title}
     </h1>
   );
+  const describedBy = description ? (
+    <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
+      {description}
+    </p>
+  ) : null;
   const titled = (
     // The heading takes the header's width, so title actions reach its right end.
     <div className='min-w-0 flex-1'>
@@ -71,20 +79,24 @@ export function PageHeader({
       ) : (
         h1
       )}
-      {description ? (
-        <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
-          {description}
-        </p>
-      ) : null}
+      {compact ? null : describedBy}
     </div>
   );
-  const heading = media ? (
+  const titledWithMedia = media ? (
     <div className='flex min-w-0 items-start gap-3 sm:flex-1'>
       <div className='-my-1 flex shrink-0 items-center'>{media}</div>
       {titled}
     </div>
   ) : (
     titled
+  );
+  const heading = compact ? (
+    <div className='min-w-0 flex-1'>
+      {titledWithMedia}
+      {describedBy}
+    </div>
+  ) : (
+    titledWithMedia
   );
   return (
     <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>

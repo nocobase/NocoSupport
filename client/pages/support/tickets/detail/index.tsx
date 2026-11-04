@@ -73,6 +73,8 @@ const QUEUE_COLUMNS =
   'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[17rem_minmax(0,1fr)_19rem]';
 const QUEUE =
   'hidden xl:sticky xl:top-0 xl:-my-8 xl:-ml-8 xl:block xl:h-[calc(100svh-4rem)] xl:overflow-y-auto xl:border-r xl:[scrollbar-width:thin]';
+// The conversation's column, half the page's padding above its title.
+const MIDDLE = '-mt-3 flex min-w-0 flex-col gap-4 md:-mt-4';
 const ASIDE =
   'flex min-w-0 flex-col gap-8 lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6';
 
@@ -292,8 +294,13 @@ function TicketPageContent({
 
   const header = (
     <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
+      // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
+      back={
+        <span className={queue ? 'xl:hidden' : undefined}>
+          <BackButton />
+        </span>
+      }
       compact
       // The ticket's number before its title, outside the heading so that reads as the title alone.
       media={
@@ -421,7 +428,7 @@ function TicketPageContent({
             <TicketQueue tickets={queue} currentId={ticketId} />
           </div>
         ) : null}
-        <div className='flex min-w-0 flex-col gap-4'>
+        <div className={MIDDLE}>
           {header}
           <div
             role='status'
@@ -447,7 +454,7 @@ function TicketPageContent({
             <TicketQueue tickets={queue} currentId={ticket.id} />
           </div>
         ) : null}
-        <div className='flex min-w-0 flex-col gap-4'>
+        <div className={MIDDLE}>
           {header}
           <Timeline ticket={ticket} timeline={timeline} />
           {ticket.can.handle ? (
