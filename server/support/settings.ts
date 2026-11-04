@@ -29,8 +29,12 @@ export const AssignmentSettings = z.strictObject({
 export type AssignmentSettings = z.infer<typeof AssignmentSettings>;
 
 const ImpactPriority = z.enum(PRIORITIES);
-/** The priority a ticket submitted in the portal starts with, by the impact the customer chose. */
+/**
+ * The priority a ticket submitted in the portal starts with, by the impact the customer chose; `unsure` when they
+ * chose none.
+ */
 export const PortalImpactSettings = z.strictObject({
+  unsure: ImpactPriority,
   self: ImpactPriority,
   team: ImpactPriority,
   business: ImpactPriority,
@@ -98,6 +102,7 @@ export const SETTINGS = {
   portalImpact: {
     schema: PortalImpactSettings,
     defaults: {
+      unsure: 'normal',
       self: 'normal',
       team: 'high',
       business: 'urgent',

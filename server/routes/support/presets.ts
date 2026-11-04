@@ -833,7 +833,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`self\`, \`team\`, \`business\`) requires \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) requires \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(

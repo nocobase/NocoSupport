@@ -80,7 +80,8 @@ export function PortalImpactCard({
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col divide-y'>
-        {TICKET_IMPACTS.map((impact) => {
+        {/* Not sure first, as the customer's form lists it. */}
+        {(['unsure', ...TICKET_IMPACTS] as const).map((impact) => {
           const labelId = `${id}-${impact}`;
           return (
             <div
@@ -88,7 +89,9 @@ export function PortalImpactCard({
               className='flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0'
             >
               <span id={labelId} className='text-sm'>
-                {t(`tickets.impact.${impact}`)}
+                {impact === 'unsure'
+                  ? t('portal.new.impactNone')
+                  : t(`tickets.impact.${impact}`)}
               </span>
               <Select
                 items={items}

@@ -249,7 +249,7 @@ const CreateTicketInput = z.strictObject({
   fileIds: PortalFileIds,
   impact: z.enum(TICKET_IMPACTS).optional().meta({
     description:
-      'How far the problem reaches. Sets the priority the ticket starts with, as configured; without it, normal.',
+      'How far the problem reaches; leave it out when unsure. Sets the priority the ticket starts with, as configured.',
   }),
 });
 const CreateMessageInput = z.strictObject({
@@ -736,12 +736,11 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
               description: input.description,
               companyId: str(company.id),
               contactId: str(contact.id),
-              // The customer says how far it reaches; what that means for the queue is the administrators' call.
-              priority: input.impact
-                ? (await readSetting(transaction, 'portalImpact')).values[
-                    input.impact
-                  ]
-                : 'normal',
+              // The customer says how far it reaches, or that they are not sure; what that means for the queue is the
+              // administrators' call.
+              priority: (await readSetting(transaction, 'portalImpact')).values[
+                input.impact ?? 'unsure'
+              ],
               tagIds: [],
               ownerId: null,
               source: 'portal',

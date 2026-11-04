@@ -2484,7 +2484,7 @@ const enUS = {
     portalImpact: {
       title: 'Priority from the customer portal',
       description:
-        'Customers choose an impact when submitting a ticket in the portal, and the ticket starts with the priority set here; without one it is Normal. Staff can change it afterwards.',
+        'Customers choose an impact when submitting a ticket in the portal, and the ticket starts with the priority set here. Staff can change it afterwards.',
       changed:
         'Someone just changed this setting. The latest is shown; choose again.',
       failed: "Couldn't save. Try again in a moment.",

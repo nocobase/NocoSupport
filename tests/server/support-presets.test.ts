@@ -834,7 +834,12 @@ test('the presets overview answers every preset in one read', async ({
       kind: 'setting',
       key: 'portalImpact',
       version: 0,
-      values: { self: 'normal', team: 'high', business: 'urgent' },
+      values: {
+        unsure: 'normal',
+        self: 'normal',
+        team: 'high',
+        business: 'urgent',
+      },
     },
     can: { update: true },
   });

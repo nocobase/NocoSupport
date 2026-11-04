@@ -885,7 +885,7 @@ test('the impact a customer chooses sets the priority the administrators gave it
   const staffView = async (id: string) =>
     (await send(lead, 'GET', `/tickets/${id}`)).body.data;
 
-  // Saying nothing is normal, and says nothing.
+  // Not sure starts at the priority set for it (normal as shipped), and records no impact.
   const quiet = await staffView((await submit()).body.data.id);
   expect(quiet).toMatchObject({ priority: 'normal', impact: null });
   // The defaults as shipped.
@@ -922,6 +922,18 @@ test('the impact a customer chooses sets the priority the administrators gave it
   ).toBe(200);
   const after = await staffView((await submit('business')).body.data.id);
   expect(after).toMatchObject({ priority: 'high', impact: 'business' });
+  const changed = (await send(lead, 'GET', '/supportSettings/portalImpact'))
+    .body.data;
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/portalImpact', {
+        version: changed.version,
+        values: { ...changed.values, unsure: 'low' },
+      })
+    ).status,
+  ).toBe(200);
+  const unsure = await staffView((await submit()).body.data.id);
+  expect(unsure).toMatchObject({ priority: 'low', impact: null });
   // What was already submitted keeps the priority it started with.
   expect((await staffView(stopped.id)).priority).toBe('urgent');
 });
