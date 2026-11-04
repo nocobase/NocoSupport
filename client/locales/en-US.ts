@@ -1064,13 +1064,11 @@ const enUS = {
       pauseConfirm: 'Pause',
     },
     customer: {
-      companyFullName: 'Company full name',
       left: 'Left',
       defaultService: 'Default service',
-      expiresOn: 'Ends {{date}}',
       chooseService: 'Choose service',
-      needsChoice:
-        'This company has several active services; choose the one this ticket uses.',
+      changeService: 'Change',
+      needsChoice: 'Several active services',
       expired:
         'The service ended on {{date}}. SLA still uses it; change the service if the customer renewed.',
       serviceOption: '{{name}} · ends {{date}}',

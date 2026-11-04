@@ -56,3 +56,27 @@ export function InitialAvatar({
     </Avatar>
   );
 }
+
+/**
+ * A person as a property's value: their name beside their initial, a step below the small avatar and close to the name,
+ * so the initial marks them without outweighing the name beside it.
+ */
+export function PersonName({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string;
+}): ReactElement {
+  return (
+    <span className='flex min-w-0 items-center gap-1.5'>
+      <InitialAvatar
+        id={id}
+        name={name}
+        size='sm'
+        className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+      />
+      <span className='truncate'>{name}</span>
+    </span>
+  );
+}

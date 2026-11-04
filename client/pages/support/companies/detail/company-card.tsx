@@ -28,7 +28,7 @@ import {
   INDUSTRIES,
   isOneOf,
 } from '../../values.js';
-import { InitialAvatar } from '../../initial-avatar.js';
+import { PersonName } from '../../initial-avatar.js';
 import { NameCounter } from '../../name-input.js';
 import {
   nameLimit,
@@ -192,24 +192,15 @@ export function CompanyCard({
             options={ownerOptions}
             value={company.ownerId}
             // The owner beside their initial, as people show across the application.
-            renderValue={(value) => {
-              const name =
-                ownerOptions.find((option) => option.value === value)?.label ??
-                value;
-              return (
-                // A step below the small avatar, close to the name, so the initial marks the person without
-                // outweighing the name beside it.
-                <span className='flex min-w-0 items-center gap-1.5'>
-                  <InitialAvatar
-                    id={value}
-                    name={name}
-                    size='sm'
-                    className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
-                  />
-                  <span className='truncate'>{name}</span>
-                </span>
-              );
-            }}
+            renderValue={(value) => (
+              <PersonName
+                id={value}
+                name={
+                  ownerOptions.find((option) => option.value === value)
+                    ?.label ?? value
+                }
+              />
+            )}
             disabled={!editable}
             onChange={(value) => {
               if (value) void save('ownerId', value);

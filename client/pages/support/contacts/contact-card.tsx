@@ -10,6 +10,7 @@ import {
   PropertyText,
 } from '#components/property-fields';
 
+import { PersonName } from '../initial-avatar.js';
 import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
@@ -320,6 +321,15 @@ export function ContactCard({
             aria-label={t('contacts.fields.owner')}
             options={ownerOptions}
             value={contact.ownerId}
+            renderValue={(value) => (
+              <PersonName
+                id={value}
+                name={
+                  ownerOptions.find((option) => option.value === value)
+                    ?.label ?? value
+                }
+              />
+            )}
             disabled={!editable}
             onChange={(value) => {
               if (value) void save('ownerId', value);

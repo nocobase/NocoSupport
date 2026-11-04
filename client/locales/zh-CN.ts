@@ -973,12 +973,11 @@ const zhCN: AppResource = {
       pauseConfirm: '暂停',
     },
     customer: {
-      companyFullName: '公司全称',
       left: '已离职',
       defaultService: '默认服务',
-      expiresOn: '{{date}} 到期',
       chooseService: '选择服务',
-      needsChoice: '这家公司有多份生效中的服务，请选择这张工单使用的服务。',
+      changeService: '修改',
+      needsChoice: '有多份生效中的服务',
       expired:
         '服务已于 {{date}} 到期。SLA 仍按它计算；客户已续约时请更换服务。',
       serviceOption: '{{name}} · {{date}} 到期',

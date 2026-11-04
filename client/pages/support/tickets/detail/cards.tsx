@@ -2,7 +2,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleClient } from '@nocobase/lifecycle/react';
-import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -16,8 +15,8 @@ import {
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
 
+import { PersonName } from '../../initial-avatar.js';
 import { PriorityBadge, ServiceTermBadge, TagBadge } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
@@ -113,7 +112,16 @@ export function PropertiesCard({
   const handle = ticket.can.handle && !denied;
   const assign = ticket.can.assign && !denied;
   const ownerOptions = useAssigneeOptions(assign, ticket.owner);
-  const people = usePeopleOptions(handle, ticket.participants);
+  // The owner is on the ticket already: not offered, nor listed, as a participant too.
+  const people = usePeopleOptions(handle, ticket.participants)
+    .filter((person) => person.value !== ticket.ownerId)
+    .map((person) => ({
+      ...person,
+      render: <PersonName id={person.value} name={person.label} />,
+    }));
+  const participantIds = ticket.participants
+    .map((person) => person.id)
+    .filter((id) => id !== ticket.ownerId);
   const tagOptions = [
     ...(options?.tags ?? []).map((tag) => ({
       value: tag.id,
@@ -227,6 +235,15 @@ export function PropertiesCard({
           options={ownerOptions}
           noneLabel={t('tickets.unassigned')}
           value={ticket.ownerId}
+          renderValue={(value) => (
+            <PersonName
+              id={value}
+              name={
+                ownerOptions.find((option) => option.value === value)?.label ??
+                value
+              }
+            />
+          )}
           disabled={!assign}
           onChange={(value) => void save('ownerId', value)}
         />
@@ -246,7 +263,8 @@ export function PropertiesCard({
             aria-label={t('tickets.fields.participants')}
             labels={labels}
             options={people}
-            value={ticket.participants.map((person) => person.id)}
+            plain
+            value={participantIds}
             onChange={(value) => void save('participantIds', value)}
           />
         ) : ticket.participants.length ? (
@@ -410,27 +428,26 @@ export function CustomerCard({
       framed={false}
       labels={labels}
     >
-      <PropertyRow label={t('tickets.customer.companyFullName')}>
+      {/* One row: the short name the list reads by, the full name under it when there is one. */}
+      <PropertyRow label={t('tickets.fields.company')}>
         <span className='block py-1 break-words'>
           {ticket.company && drawers && companiesView.can ? (
             <Link
               to={`companies/${encodeURIComponent(ticket.company.id)}`}
               className='underline-offset-4 hover:underline'
             >
-              {ticket.company.name}
+              {ticket.company.shortName || ticket.company.name}
             </Link>
           ) : (
-            (ticket.company?.name ?? '—')
+            ticket.company?.shortName || ticket.company?.name || '—'
           )}
+          {ticket.company?.shortName ? (
+            <span className='block text-xs text-muted-foreground'>
+              {ticket.company.name}
+            </span>
+          ) : null}
         </span>
       </PropertyRow>
-      {ticket.company?.shortName ? (
-        <PropertyRow label={t('companies.fields.shortName')}>
-          <span className='block py-1 break-words'>
-            {ticket.company.shortName}
-          </span>
-        </PropertyRow>
-      ) : null}
       <PropertyRow label={t('tickets.fields.contact')}>
         <span className='flex flex-wrap items-center gap-1.5 py-1 break-words'>
           {ticket.contact && drawers && contactsView.can ? (
@@ -482,13 +499,6 @@ export function CustomerCard({
             if (value) void save('serviceId', value);
           }}
         />
-        {service?.endDate ? (
-          <p className='text-xs text-muted-foreground'>
-            {t('tickets.customer.expiresOn', {
-              date: format.date(service.endDate),
-            })}
-          </p>
-        ) : null}
         {service?.isDefault ? (
           <p className='text-xs text-muted-foreground'>
             {t('tickets.customer.defaultService')}
@@ -506,18 +516,14 @@ export function CustomerCard({
             </Button>
           </div>
         ) : null}
-        <RowError message={errors.serviceId} />
-      </PropertyRow>
-      {ticket.serviceNeedsChoice && handle ? (
-        <Alert>
-          <InfoIcon />
-          <AlertDescription className='flex flex-col gap-2'>
+        {ticket.serviceNeedsChoice && handle ? (
+          <p className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
             <span>{t('tickets.customer.needsChoice')}</span>
             {/* Opens the Service row's own editor, the one place a service is chosen (design §3.4). */}
             <Button
-              variant='outline'
-              size='sm'
-              className='w-fit'
+              variant='link'
+              size='xs'
+              className='h-auto p-0 text-xs font-normal text-foreground'
               disabled={services.items === undefined}
               onClick={() =>
                 document
@@ -525,14 +531,14 @@ export function CustomerCard({
                   ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
               }
             >
-              {services.items === undefined ? (
-                <Spinner data-icon='inline-start' />
-              ) : null}
-              {t('tickets.customer.chooseService')}
+              {service
+                ? t('tickets.customer.changeService')
+                : t('tickets.customer.chooseService')}
             </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+          </p>
+        ) : null}
+        <RowError message={errors.serviceId} />
+      </PropertyRow>
       {service?.termStatus === 'expired' && service.endDate ? (
         <Alert variant='destructive'>
           <AlertDescription>
