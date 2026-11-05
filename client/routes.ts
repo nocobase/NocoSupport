@@ -962,6 +962,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         breadcrumb: { title: 'apiClients.newTitle' },
         componentLoader: () => import('./pages/support/api-clients/new.js'),
       },
+      {
+        name: 'supportApiClientWebhook',
+        path: ':clientId/webhook',
+        authz: {
+          resource: { type: 'settings', id: 'support.apiClients' },
+          action: 'read',
+        },
+        breadcrumb: { title: 'apiClients.webhook.menu' },
+        componentLoader: () => import('./pages/support/api-clients/webhook.js'),
+      },
     ],
   },
   {

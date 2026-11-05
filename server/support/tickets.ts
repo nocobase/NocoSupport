@@ -43,6 +43,7 @@ import {
   sortableId,
   toDate,
 } from './ticket-rows.js';
+import { emitTicketWebhooks } from './webhook-events.js';
 import {
   localDate,
   SCHEDULED_SUBSTATUS,
@@ -595,6 +596,15 @@ export async function appendEntry(
   await noticeSafely(connection, 'ticketEntry', (savepoint) =>
     ticketEntryNotices(savepoint, { ...entry, id: str(record.id), fileCount }),
   );
+  await emitTicketWebhooks(connection, {
+    ticketId: entry.ticketId,
+    at: entry.at,
+    type: entry.type,
+    entryId: str(record.id),
+    action: entry.action ?? null,
+    changes: entry.changes ?? null,
+    customerVisible: entry.customerVisible ?? false,
+  });
   // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
   if (entry.customerVisible)
     await connection.repository('tickets').updateMany({

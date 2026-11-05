@@ -617,7 +617,21 @@ export function companyRoutes(
             'COMPANY_IN_USE',
             'The company still has contacts, services, tickets or API access.',
           );
-        // Revoked access is only a record of the company: it goes with it.
+        // Revoked access is only a record of the company: it goes with it, and its delivery log first.
+        const revoked = await connection.query
+          .selectFrom('supportApiClients')
+          .select('id')
+          .where('companyId', '=', companyId)
+          .execute();
+        if (revoked.length)
+          await connection.query
+            .deleteFrom('supportWebhookDeliveries')
+            .where(
+              'clientId',
+              'in',
+              revoked.map(({ id }) => String(id)),
+            )
+            .execute();
         await connection.query
           .deleteFrom('supportApiClients')
           .where('companyId', '=', companyId)

@@ -29,6 +29,7 @@ import {
   approvalLifecycle,
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
+import { emitTicketWebhooks } from '../support/webhook-events.js';
 import { ruleApprover } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
@@ -140,6 +141,13 @@ export function ticketLifecycleServices(
           .set({ updatedAt: at })
           .where('id', '=', ticketId)
           .execute();
+        await emitTicketWebhooks(connection, {
+          ticketId,
+          at,
+          type: 'activity',
+          action,
+          changes,
+        });
       },
     },
   };

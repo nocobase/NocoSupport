@@ -22,6 +22,14 @@ Responses list every field by name, as the portal's do. Do not spread a row into
 
 A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel: the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
 
+## Webhooks
+
+`emitTicketWebhooks` in `server/support/webhook-events.ts` writes the owed notices in the transaction of the change. It is called from the two places a ticket's timeline is written: `appendEntry` and the lifecycle provider's `timeline.activity`. A new way of writing a ticket's timeline must call it too. `SupportWebhookService` drains them on a five-second schedule; claims are conditional updates, so several processes can run it.
+
+Notices carry references and the customer's status words, never content: keep it that way, so a revoked key stops the content too and the log holds no customer text. A new event belongs in `WEBHOOK_EVENTS` on the server and in `client/pages/support/api-clients/types.ts`, with its name in `EVENT_NAMES` in `webhook.tsx`.
+
+Every outbound request goes through `SupportWebhookService.send`, which applies `targetProblem` and `guardedLookup`. Do not call a configured URL any other way: this is what keeps a webhook from reaching what only the server can reach. `allowPrivateTargets` is for development and tests.
+
 ## Deleting
 
-A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows go with it. Demo removal revokes the keys and deletes the rows of demo companies in `server/support/demo/clear.ts`.
+A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows and their delivery logs go with it. Demo removal revokes the keys and deletes the rows and delivery logs of demo companies in `server/support/demo/clear.ts`.

@@ -1,10 +1,10 @@
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CopyIcon, PlusIcon } from 'lucide-react';
+import { MoreHorizontalIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
@@ -29,12 +29,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
-import { Input } from '#components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { SecretField } from './secret-field.js';
 import type {
   ApiClient,
   ApiClientsOutletContext,
@@ -55,6 +62,7 @@ export default function ApiClientsPage(): ReactElement {
   const api = useApiClient();
   const toaster = useToaster();
   const location = useLocation();
+  const navigate = useNavigate();
   const format = useTicketFormat();
   const can = useCan({
     resource: { type: 'settings', id: 'support.apiClients' },
@@ -135,44 +143,101 @@ export default function ApiClientsPage(): ReactElement {
         </Badge>
       ),
     },
-    ...(can.can
-      ? [
-          {
-            id: 'actions',
-            header: () => (
-              <span className='sr-only'>{t('apiClients.fields.actions')}</span>
-            ),
-            cell: ({ row }) =>
-              row.original.revokedAt ? null : (
-                <div className='flex justify-end gap-2'>
+    {
+      id: 'webhook',
+      header: t('apiClients.webhookColumn'),
+      cell: ({ row }) => {
+        const { webhook } = row.original;
+        if (!webhook) return t('apiClients.webhookNone');
+        if (!webhook.enabled) return t('apiClients.webhookOff');
+        return (
+          <Badge
+            variant={
+              webhook.lastDelivery?.state === 'failed'
+                ? 'destructive'
+                : 'outline'
+            }
+          >
+            {t(
+              webhook.lastDelivery?.state === 'failed'
+                ? 'apiClients.webhookFailing'
+                : 'apiClients.webhookOn',
+            )}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: 'actions',
+      header: () => (
+        <span className='sr-only'>{t('apiClients.fields.actions')}</span>
+      ),
+      cell: ({ row }) =>
+        row.original.revokedAt ? null : (
+          <div className='flex justify-end'>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
                   <Button
-                    variant='outline'
-                    size='sm'
+                    variant='ghost'
+                    size='icon'
+                    aria-label={t('apiClients.actionsMenu', {
+                      name: row.original.name,
+                    })}
+                  />
+                }
+              >
+                <MoreHorizontalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
                     onClick={() =>
-                      setConfirming({ kind: 'rotate', client: row.original })
+                      void navigate({
+                        pathname: `${row.original.id}/webhook`,
+                        search: location.search,
+                      })
                     }
                   >
-                    {t('apiClients.rotate')}
-                  </Button>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() =>
-                      setConfirming({ kind: 'revoke', client: row.original })
-                    }
-                  >
-                    {t('apiClients.revoke')}
-                  </Button>
-                </div>
-              ),
-          } satisfies ColumnDef<ApiClient>,
-        ]
-      : []),
+                    {t('apiClients.webhook.menu')}
+                  </DropdownMenuItem>
+                  {can.can ? (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setConfirming({
+                            kind: 'rotate',
+                            client: row.original,
+                          })
+                        }
+                      >
+                        {t('apiClients.rotate')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant='destructive'
+                        onClick={() =>
+                          setConfirming({
+                            kind: 'revoke',
+                            client: row.original,
+                          })
+                        }
+                      >
+                        {t('apiClients.revoke')}
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ),
+    },
   ];
 
   const context: ApiClientsOutletContext = {
     reload: request.reload,
     showSecret: setIssued,
+    clients: request.data?.data,
   };
   return (
     <>
@@ -262,7 +327,6 @@ function SecretDialog({
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const toaster = useToaster();
   const secret = issued?.secret ?? null;
   return (
     <Dialog
@@ -281,33 +345,7 @@ function SecretDialog({
           </DialogDescription>
         </DialogHeader>
         {secret ? (
-          <div className='flex gap-2'>
-            <Input
-              readOnly
-              value={secret}
-              aria-label={t('apiClients.fields.key')}
-              className='font-mono text-xs'
-              onFocus={(event) => event.target.select()}
-            />
-            <Button
-              variant='outline'
-              onClick={() => {
-                void copyText(secret).then((success) => {
-                  toaster.show({
-                    type: success ? 'success' : 'error',
-                    title: t(
-                      success
-                        ? 'apiClients.secret.copied'
-                        : 'apiClients.secret.copyFailed',
-                    ),
-                  });
-                });
-              }}
-            >
-              <CopyIcon data-icon='inline-start' />
-              {t('apiClients.secret.copy')}
-            </Button>
-          </div>
+          <SecretField value={secret} label={t('apiClients.fields.key')} />
         ) : null}
         <DialogFooter>
           <Button onClick={onClose}>{t('apiClients.secret.done')}</Button>

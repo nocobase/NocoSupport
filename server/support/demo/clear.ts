@@ -302,6 +302,22 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       : [];
     for (const { serviceUserId } of apiClients)
       await removeUserApiKeys(connection, String(serviceUserId), ['default']);
+    const demoClients = companies.length
+      ? await connection.query
+          .selectFrom('supportApiClients')
+          .select('id')
+          .where('companyId', 'in', companies)
+          .execute()
+      : [];
+    if (demoClients.length)
+      await connection.query
+        .deleteFrom('supportWebhookDeliveries')
+        .where(
+          'clientId',
+          'in',
+          demoClients.map(({ id }) => String(id)),
+        )
+        .execute();
     await deleteWhere(connection, 'supportApiClients', 'companyId', companies);
     await deleteWhere(connection, 'contacts', 'id', contacts);
     await deleteWhere(connection, 'companies', 'id', companies);

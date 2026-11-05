@@ -28,7 +28,7 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 - A message behaves like one from the portal: it resumes a paused ticket, reopens a finished one within the reopen period, is refused with `STATE_CHANGED` after it, and moves the SLA timers the same way. Messages are always recorded as the ticket's contact.
 - `status` is what the customer is told (`inProgress`, `waitingForYou`, `resolved`, `closed`). Only customer messages and support replies are answered: internal notes, owners, SLA data and tasks never leave.
 - Files are not transferred. A message lists the names and sizes of its attachments so a caller can tell they exist.
-- Until webhooks exist, a caller polls: `updatedAfter` with the last `updatedAt` seen for tickets, and `afterId` with the last message id seen for a conversation.
+- A caller that cannot receive webhooks polls: `updatedAfter` with the last `updatedAt` seen for tickets, and `afterId` with the last message id seen for a conversation.
 - A company that is no longer active gets 403 `API_ACCESS_DENIED`. A company with access that still stands cannot be deleted; revoked access goes with the company.
 
 ## Example
@@ -40,3 +40,44 @@ curl -X POST "$APP/api/integration/tickets" \
   -H 'content-type: application/json' \
   -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","externalId":"ERP-2001"}'
 ```
+
+## Webhooks
+
+An access can also be told when something changes. Configure it from the access's menu in Settings → API access: a receiving address, the events to send, and an on switch. The first save shows the signing secret once; regenerate it if it is lost.
+
+| Event                  | Sent when                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `ticket.created`       | An API ticket of the company is created                                         |
+| `ticket.statusChanged` | What the customer is told about the status changes (`status.from`, `status.to`) |
+| `message.created`      | A customer message or support reply is written (`message.id`, `message.kind`)   |
+| `ping`                 | Someone sends a test from settings                                              |
+
+```json
+{
+  "id": "2f0a2a3e-6d1f-4a58-9f0b-1f6f5d7c8a10",
+  "type": "message.created",
+  "occurredAt": "2026-11-06T08:00:00.000Z",
+  "ticket": {
+    "id": "8c77c0dd-0e8f-491d-99c2-1e16130d9277",
+    "number": 1627,
+    "externalId": "ERP-2001"
+  },
+  "message": { "id": "0mw3n53li00000vmbuxtym1", "kind": "support" }
+}
+```
+
+A notice carries references, never the conversation: read the content with `GET /api/integration/tickets/:id/messages`. It also sends a message written through the API back to the access that wrote it, so a receiver filters by `message.kind` or by the ids it knows. A ticket merged into another reads `closed` and carries `mergedIntoId`.
+
+**Verify every notice.** Recompute the HMAC-SHA256 of `<X-NocoSupport-Timestamp>.<raw body>` with the signing secret, compare it in constant time with the hex value after `v1=` in `X-NocoSupport-Signature`, and refuse an old timestamp:
+
+```js
+const expected = createHmac('sha256', secret)
+  .update(`${timestamp}.${rawBody}`)
+  .digest('hex');
+```
+
+`X-NocoSupport-Event` names the event and `X-NocoSupport-Delivery` repeats the notice's `id`.
+
+**Delivery.** Answer any 2xx within 10 seconds; redirects are not followed and count as failures. A failed notice is tried again after 1, 5 and 15 minutes and then 1, 3, 6 and 12 hours, eight tries in all, and then stays failed until someone sends it again from the delivery log. Delivery is at least once and in no guaranteed order, so drop what you have seen by `id` and read the ticket for its current state. A notice for an access that was revoked, turned off or whose company is no longer active is dropped. The log keeps finished deliveries for 30 days.
+
+**Addresses.** Only `https` addresses that resolve to public IP addresses are called; the check runs when the connection is made, so a name changed later cannot reach a private address. `SUPPORT_WEBHOOKS_ALLOW_PRIVATE_TARGETS=true` lifts this for local development only. Signing secrets are encrypted with the application's master keys (`secrets`), which must be configured, and `pnpm nocobase secrets rotate` reseals them.

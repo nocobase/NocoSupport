@@ -1,5 +1,37 @@
 // The shapes the API access endpoints answer (server/routes/support/api-clients.ts).
 
+export const WEBHOOK_EVENTS = [
+  'ticket.created',
+  'ticket.statusChanged',
+  'message.created',
+] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+
+export interface ApiClientWebhook {
+  readonly url: string;
+  readonly events: readonly WebhookEvent[];
+  readonly enabled: boolean;
+  readonly lastDelivery: {
+    readonly state: string;
+    readonly at: string;
+    readonly error: string | null;
+  } | null;
+}
+
+export interface WebhookDelivery {
+  readonly id: string;
+  readonly event: string;
+  readonly state:
+    'pending' | 'delivering' | 'delivered' | 'failed' | 'cancelled';
+  readonly ticketId: string | null;
+  readonly attempts: number;
+  readonly nextAttemptAt: string | null;
+  readonly statusCode: number | null;
+  readonly error: string | null;
+  readonly createdAt: string;
+  readonly deliveredAt: string | null;
+}
+
 export interface ApiClient {
   readonly id: string;
   readonly name: string;
@@ -8,6 +40,7 @@ export interface ApiClient {
   readonly lastUsedAt: string | null;
   readonly createdAt: string;
   readonly revokedAt: string | null;
+  readonly webhook: ApiClientWebhook | null;
 }
 
 export interface IssuedApiClient {
@@ -21,4 +54,6 @@ export interface ApiClientsOutletContext {
   readonly reload: () => void;
   /** Shows a key just issued, the one time it can be read. */
   readonly showSecret: (issued: IssuedApiClient) => void;
+  /** The list as last read, for the page over it; undefined until it has loaded. */
+  readonly clients: readonly ApiClient[] | undefined;
 }

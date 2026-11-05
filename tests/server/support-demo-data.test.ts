@@ -538,12 +538,29 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const viaKey = () =>
     request('/integration/tickets', { headers: { 'x-api-key': apiKey } });
   expect((await viaKey()).status).toBe(200);
+  // Its delivery log goes too, or the foreign key would stop the removal.
+  await query()
+    .insertInto('supportWebhookDeliveries')
+    .values({
+      id: randomUUID(),
+      clientId: access.body.data.client.id as string,
+      event: 'ping',
+      ticketId: null,
+      payload: { type: 'ping' },
+      state: 'delivered',
+      attempts: 1,
+      createdAt: new Date(),
+    })
+    .execute();
 
   const clearing = await send(lead, 'POST', '/demoData/clear', {});
   expect(clearing.status).toBe(202);
   await demo.idle();
   expect(
     await query().selectFrom('supportApiClients').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('supportWebhookDeliveries').select('id').execute(),
   ).toEqual([]);
   expect((await viaKey()).status).toBeGreaterThanOrEqual(401);
   const cleared = (await send(lead, 'GET', '/demoData')).body.data;

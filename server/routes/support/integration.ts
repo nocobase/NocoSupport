@@ -16,6 +16,10 @@ import { z } from 'zod';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
+import {
+  CUSTOMER_STATUSES,
+  customerStatus,
+} from '../../support/customer-status.js';
 import { filesOf } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import { toDate } from '../../support/ticket-rows.js';
@@ -29,7 +33,6 @@ import { TICKET_IMPACTS } from '../../support/values.js';
 import { str, SUPPORT_DOMAIN } from './shared.js';
 import { lifecycleApiError } from './ticket-access.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
-import { CUSTOMER_STATUSES, customerStatus } from './portal.js';
 
 // The API channel: a company's own system creating tickets, writing as the customer and reading the support replies, with
 // an `x-api-key` from Settings → API access. The key is a service account's, and the company that account was given

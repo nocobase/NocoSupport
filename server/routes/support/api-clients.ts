@@ -14,14 +14,25 @@ import {
   describeRoute,
   emptyResponse,
   executeIdempotentMutation,
+  listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { API_CLIENTS_SETTINGS } from '../../support/resources.js';
-import { toDate } from '../../support/ticket-rows.js';
 import {
+  newWebhookSecret,
+  nextAttemptOf,
+  type SupportWebhookService,
+} from '../../providers/support-webhooks/service.js';
+import { targetProblem } from '../../providers/support-webhooks/target.js';
+import { API_CLIENTS_SETTINGS } from '../../support/resources.js';
+import { WEBHOOK_EVENTS } from '../../support/webhook-events.js';
+import { parseJson, toDate } from '../../support/ticket-rows.js';
+import {
+  ListMeta,
+  Page,
+  PageSize,
   requireSettings,
   Search,
   str,
@@ -46,6 +57,21 @@ const CreateInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   companyId: z.string().min(1).max(64),
 });
+const WebhookView = z
+  .strictObject({
+    url: z.string(),
+    events: z.array(z.enum(WEBHOOK_EVENTS)),
+    enabled: z.boolean(),
+    lastDelivery: z
+      .object({
+        state: z.string(),
+        at: z.string(),
+        error: z.string().nullable(),
+      })
+      .nullable()
+      .meta({ description: 'The latest finished or scheduled delivery.' }),
+  })
+  .meta({ ref: 'SupportApiClientWebhook' });
 const ApiClient = z
   .strictObject({
     id: z.string(),
@@ -57,8 +83,55 @@ const ApiClient = z
     lastUsedAt: z.string().nullable(),
     createdAt: z.string(),
     revokedAt: z.string().nullable(),
+    webhook: WebhookView.nullable(),
   })
   .meta({ ref: 'SupportApiClient' });
+const WebhookParams = z.object({
+  clientId: z.string().min(1).max(64),
+  deliveryId: z.string().min(1).max(64),
+});
+const WebhookInput = z.strictObject({
+  url: z.string().trim().min(1).max(2048),
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
+  enabled: z.boolean(),
+});
+const WebhookSaved = z
+  .strictObject({
+    client: ApiClient,
+    secret: z.string().nullable().meta({
+      description:
+        'The signing secret, shown this once: when the webhook is first saved, or when it is replaced. Null otherwise.',
+    }),
+  })
+  .meta({ ref: 'SupportApiClientWebhookSaved' });
+const AttemptResult = z
+  .strictObject({
+    delivered: z.boolean(),
+    statusCode: z.number().int().nullable(),
+    error: z.string().nullable(),
+  })
+  .meta({ ref: 'SupportWebhookAttemptResult' });
+const Delivery = z
+  .strictObject({
+    id: z.string(),
+    event: z.string(),
+    state: z.enum([
+      'pending',
+      'delivering',
+      'delivered',
+      'failed',
+      'cancelled',
+    ]),
+    ticketId: z.string().nullable(),
+    attempts: z.number().int(),
+    nextAttemptAt: z.string().nullable(),
+    statusCode: z.number().int().nullable(),
+    error: z.string().nullable(),
+    createdAt: z.string(),
+    deliveredAt: z.string().nullable(),
+  })
+  .meta({ ref: 'SupportWebhookDelivery' });
+const DeliveriesQuery = z.object({ page: Page, pageSize: PageSize });
 const IssuedClient = z
   .strictObject({
     client: ApiClient,
@@ -85,15 +158,44 @@ export interface ApiClientRouteDeps {
   accounts: UserAdministrationService;
   /** Resolved on first use: the service of the API keys plugin. */
   keys: () => ScopedApiKeys;
+  webhooks: () => SupportWebhookService;
 }
 
 export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, keys } = deps;
+  const { database, authenticate, authorization, accounts, keys, webhooks } =
+    deps;
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<SupportEnv>();
 
+  const webhookView = async (row: Row) => {
+    if (!row.webhookUrl) return null;
+    const last = await root()
+      .query.selectFrom('supportWebhookDeliveries')
+      .select(['state', 'createdAt', 'lastError'])
+      .where('clientId', '=', str(row.id))
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const events = parseJson<unknown>(row.webhookEvents);
+    return {
+      url: str(row.webhookUrl),
+      events: (Array.isArray(events)
+        ? events
+        : []) as (typeof WEBHOOK_EVENTS)[number][],
+      enabled: Boolean(row.webhookEnabled),
+      lastDelivery: last
+        ? {
+            state: str(last.state),
+            at: iso(last.createdAt) ?? '',
+            error: last.lastError ? str(last.lastError) : null,
+          }
+        : null,
+    };
+  };
+
   const view = async (row: Row) => {
-    const [company, key] = await Promise.all([
+    const [company, key, webhook] = await Promise.all([
       root()
         .query.selectFrom('companies')
         .select(['id', 'name'])
@@ -107,6 +209,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
               throw error;
             })
         : null,
+      webhookView(row),
     ]);
     return {
       id: str(row.id),
@@ -116,6 +219,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
       lastUsedAt: key?.lastUsedAt ?? null,
       createdAt: iso(row.createdAt) ?? '',
       revokedAt: iso(row.revokedAt),
+      webhook,
     };
   };
 
@@ -127,6 +231,32 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
       .executeTakeFirst();
     if (!row) throw notFound();
     return row;
+  };
+
+  /** The access a webhook belongs to, which must not have been revoked. */
+  const standing = async (clientId: string): Promise<Row> => {
+    const row = await read(clientId);
+    if (row.revokedAt)
+      throw new ApiError({
+        status: 'FAILED_PRECONDITION',
+        reason: 'API_CLIENT_REVOKED',
+        domain: SUPPORT_DOMAIN,
+        message: 'The API access was revoked.',
+      });
+    return row;
+  };
+
+  /** Keeps a new signing secret for an access, which only its seal can read, and answers it. */
+  const secretFor = (clientId: string) => {
+    if (!webhooks().canSeal)
+      throw new ApiError({
+        status: 'FAILED_PRECONDITION',
+        reason: 'WEBHOOK_SECRETS_NOT_CONFIGURED',
+        domain: SUPPORT_DOMAIN,
+        message: 'The application has no master keys to keep the secret with.',
+      });
+    const secret = newWebhookSecret();
+    return { secret, sealed: webhooks().seal(clientId, secret) };
   };
 
   /** Issues the client's key, or a new value for the one it has: the old value stops at once. */
@@ -319,14 +449,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
     apiValidator('param', Params),
     async (c) => {
       const { clientId } = c.req.valid('param');
-      const row = await read(clientId);
-      if (row.revokedAt)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'API_CLIENT_REVOKED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The API access was revoked.',
-        });
+      const row = await standing(clientId);
       const secret = await issue(row, userIdOf(c));
       return c.json({
         data: { client: await view(await read(clientId)), secret },
@@ -364,6 +487,285 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         .where('id', '=', str(row.id))
         .execute();
       await accounts.disable(str(row.serviceUserId));
+      await webhooks().cancelPending(str(row.id));
+      return c.body(null, 204);
+    },
+  );
+
+  routes.put(
+    '/supportApiClients/:clientId/webhook',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Set where an access is told about changes',
+      operationId: 'setSupportApiClientWebhook',
+      description:
+        'The first save answers the signing secret, once. Turning it off or narrowing the events drops what was still owed for them. Requires `support.apiClients` `update`.',
+      responses: {
+        '200': dataResponse(WebhookSaved),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '400': apiErrorResponse(
+          400,
+          'The URL is not one to send to (`WEBHOOK_URL_INVALID`), the access was revoked (`API_CLIENT_REVOKED`), or the application has no master keys (`WEBHOOK_SECRETS_NOT_CONFIGURED`).',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    apiValidator('json', WebhookInput),
+    async (c) => {
+      const { clientId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const row = await standing(clientId);
+      const problem = targetProblem(input.url, webhooks().allowPrivateTargets);
+      if (problem)
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'WEBHOOK_URL_INVALID',
+          domain: SUPPORT_DOMAIN,
+          message: 'This URL cannot receive webhooks.',
+          metadata: { problem },
+          fieldViolations: [
+            {
+              field: 'url',
+              reason: problem,
+              description: 'This URL cannot receive webhooks.',
+            },
+          ],
+        });
+      const issued = row.webhookSecret ? null : secretFor(clientId);
+      await root()
+        .query.updateTable('supportApiClients')
+        .set({
+          webhookUrl: input.url,
+          webhookEvents: input.events,
+          webhookEnabled: input.enabled,
+          ...(issued ? { webhookSecret: issued.sealed } : {}),
+          updatedAt: new Date(),
+        })
+        .where('id', '=', clientId)
+        .execute();
+      if (!input.enabled) await webhooks().cancelPending(clientId);
+      return c.json({
+        data: {
+          client: await view(await read(clientId)),
+          secret: issued?.secret ?? null,
+        },
+      });
+    },
+  );
+
+  routes.delete(
+    '/supportApiClients/:clientId/webhook',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Remove an access’s webhook',
+      operationId: 'removeSupportApiClientWebhook',
+      description:
+        'The URL and secret go, and what was still owed is dropped; the delivery log stays. Repeating it changes nothing. Requires `support.apiClients` `update`.',
+      responses: {
+        '204': emptyResponse('The webhook is removed.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { clientId } = c.req.valid('param');
+      await read(clientId);
+      await root()
+        .query.updateTable('supportApiClients')
+        .set({
+          webhookUrl: null,
+          webhookSecret: null,
+          webhookEvents: null,
+          webhookEnabled: false,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', clientId)
+        .execute();
+      await webhooks().cancelPending(clientId);
+      return c.body(null, 204);
+    },
+  );
+
+  routes.post(
+    '/supportApiClients/:clientId/webhook/rotateSecret',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Replace a webhook’s signing secret',
+      operationId: 'rotateSupportApiClientWebhookSecret',
+      description:
+        'Answers the new secret, once; deliveries are signed with it from now on. Requires `support.apiClients` `update`.',
+      responses: {
+        '200': dataResponse(WebhookSaved),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '400': apiErrorResponse(
+          400,
+          'No webhook is set (`WEBHOOK_NOT_SET`), or the access was revoked.',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { clientId } = c.req.valid('param');
+      const row = await standing(clientId);
+      if (!row.webhookUrl)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'WEBHOOK_NOT_SET',
+          domain: SUPPORT_DOMAIN,
+          message: 'This access has no webhook.',
+        });
+      const { secret, sealed } = secretFor(clientId);
+      await root()
+        .query.updateTable('supportApiClients')
+        .set({ webhookSecret: sealed, updatedAt: new Date() })
+        .where('id', '=', clientId)
+        .execute();
+      return c.json({
+        data: { client: await view(await read(clientId)), secret },
+      });
+    },
+  );
+
+  routes.post(
+    '/supportApiClients/:clientId/webhook/test',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Send a test notice',
+      operationId: 'testSupportApiClientWebhook',
+      description:
+        'Sends a `ping` now and answers how it went; it appears in the log and is not retried. Requires `support.apiClients` `update`.',
+      responses: {
+        '200': dataResponse(AttemptResult),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '400': apiErrorResponse(
+          400,
+          'No webhook is set (`WEBHOOK_NOT_SET`), or the access was revoked.',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { clientId } = c.req.valid('param');
+      const row = await standing(clientId);
+      if (!row.webhookUrl)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'WEBHOOK_NOT_SET',
+          domain: SUPPORT_DOMAIN,
+          message: 'This access has no webhook.',
+        });
+      return c.json({ data: await webhooks().sendTest(clientId) });
+    },
+  );
+
+  routes.get(
+    '/supportApiClients/:clientId/webhookDeliveries',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'read'),
+    describeRoute({
+      tags,
+      summary: 'List an access’s webhook deliveries',
+      operationId: 'listSupportWebhookDeliveries',
+      description:
+        'Newest first. Requires `support.apiClients` `read`. Finished deliveries are kept for 30 days.',
+      responses: {
+        '200': listResponse(Delivery, ListMeta),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', Params),
+    apiValidator('query', DeliveriesQuery),
+    async (c) => {
+      const { clientId } = c.req.valid('param');
+      const { page, pageSize } = c.req.valid('query');
+      await read(clientId);
+      const base = () =>
+        root()
+          .query.selectFrom('supportWebhookDeliveries')
+          .where('clientId', '=', clientId);
+      const [rows, counted] = await Promise.all([
+        base()
+          .selectAll()
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(pageSize)
+          .offset((page - 1) * pageSize)
+          .execute(),
+        base()
+          .select((eb) => [eb.fn.countAll<number>().as('total')])
+          .executeTakeFirst(),
+      ]);
+      return c.json({
+        data: rows.map((row) => ({
+          id: str(row.id),
+          event: str(row.event),
+          state: str(row.state) as z.infer<typeof Delivery>['state'],
+          ticketId: row.ticketId ? str(row.ticketId) : null,
+          attempts: Number(row.attempts),
+          nextAttemptAt: nextAttemptOf(row),
+          statusCode:
+            row.lastStatusCode === null || row.lastStatusCode === undefined
+              ? null
+              : Number(row.lastStatusCode),
+          error: row.lastError ? str(row.lastError) : null,
+          createdAt: iso(row.createdAt) ?? '',
+          deliveredAt: iso(row.deliveredAt),
+        })),
+        meta: { page, pageSize, total: Number(counted?.total ?? 0) },
+      });
+    },
+  );
+
+  routes.post(
+    '/supportApiClients/:clientId/webhookDeliveries/:deliveryId/retry',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Send a failed delivery again',
+      operationId: 'retrySupportWebhookDelivery',
+      description:
+        'It goes round again from the first attempt. Requires `support.apiClients` `update`.',
+      responses: {
+        '204': emptyResponse('It is queued again.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '409': apiErrorResponse(
+          409,
+          'It has not failed (`WEBHOOK_DELIVERY_NOT_FAILED`).',
+        ),
+      },
+    }),
+    apiValidator('param', WebhookParams),
+    async (c) => {
+      const { clientId, deliveryId } = c.req.valid('param');
+      await standing(clientId);
+      if (!(await webhooks().retry(clientId, deliveryId)))
+        throw new ApiError({
+          status: 'ABORTED',
+          reason: 'WEBHOOK_DELIVERY_NOT_FAILED',
+          domain: SUPPORT_DOMAIN,
+          message: 'Only a failed delivery can be sent again.',
+        });
       return c.body(null, 204);
     },
   );

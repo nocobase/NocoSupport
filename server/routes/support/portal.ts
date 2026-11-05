@@ -22,6 +22,11 @@ import { TICKET_IMPACTS } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
 import { portalContactOf } from '../../support/portal.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
+import {
+  CUSTOMER_STATUSES,
+  customerStatus,
+  type CustomerStatus,
+} from '../../support/customer-status.js';
 import { toDate } from '../../support/ticket-rows.js';
 import {
   reopenWithinDays,
@@ -61,13 +66,6 @@ const str = (value: unknown): string =>
       : '';
 const iso = (value: unknown): string => toDate(value)?.toISOString() ?? '';
 
-export const CUSTOMER_STATUSES = [
-  'inProgress',
-  'waitingForYou',
-  'resolved',
-  'closed',
-] as const;
-type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
 /** The order a list grouped by status follows: what waits for the customer first, what has ended last. */
 const CUSTOMER_STATUS_GROUPS: readonly CustomerStatus[] = [
   'waitingForYou',
@@ -75,18 +73,6 @@ const CUSTOMER_STATUS_GROUPS: readonly CustomerStatus[] = [
   'resolved',
   'closed',
 ];
-
-/** What the customer is told about where the ticket stands. */
-export function customerStatus(
-  status: unknown,
-  substatusKey: string | undefined,
-): CustomerStatus {
-  if (status === 'done')
-    return substatusKey === 'closed' ? 'closed' : 'resolved';
-  if (status === 'paused' && substatusKey === 'waitingCustomer')
-    return 'waitingForYou';
-  return 'inProgress';
-}
 
 // Schemas
 

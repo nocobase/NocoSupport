@@ -4,6 +4,7 @@ import InboxProvider from './inbox.js';
 import LifecycleProvider from './lifecycles.js';
 import SubmissionProvider from './submission.js';
 import SupportMailProvider from './support-mail.js';
+import SupportWebhooksProvider from './support-webhooks.js';
 import SupportProvider from './support.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
@@ -14,6 +15,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   InboxProvider,
   FilesProvider,
   SupportMailProvider,
+  SupportWebhooksProvider,
   DemoProvider,
 ];
 

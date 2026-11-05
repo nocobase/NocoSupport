@@ -24,6 +24,7 @@ import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
+import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
 import { ticketOptionRoutes } from './ticket-options.js';
@@ -122,6 +123,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         keys: () => app.container.resolve(scopedApiKeysToken),
+        webhooks: () => app.container.resolve(supportWebhooksToken),
       }),
     );
     router.route(
