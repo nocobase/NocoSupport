@@ -91,6 +91,11 @@ const zhCN: AppResource = {
       approvalsApplied: '自己发起的审批',
     },
     actions: {
+      connect: '连接邮箱',
+      claim: '认领邮件',
+      ignore: '忽略邮件',
+      retry: '重试发送',
+      merge: '合并工单',
       view: '查看',
       create: '新建',
       edit: '编辑',
@@ -102,6 +107,9 @@ const zhCN: AppResource = {
       decide: '审批',
     },
     settings: {
+      mailboxes: '客服邮箱',
+      pendingMail: '待认领邮件',
+      mailOperations: '工单邮件操作',
       services: '服务目录',
       tags: '标签',
       approvalItems: '审批事项',
@@ -800,7 +808,7 @@ const zhCN: AppResource = {
       failed: '没有保存成功，请重试',
     },
     priorityLine: '优先级：{{priority}}',
-    source: { manual: '手动录入', portal: '客户工单中心' },
+    source: { email: '邮件', manual: '手动录入', portal: '客户工单中心' },
     sourceHint: '渠道：{{name}}',
     impact: {
       self: '只影响我',
@@ -2460,7 +2468,7 @@ const zhCN: AppResource = {
       priority: '优先级：{{names}}',
       window: '{{days}} {{from}}–{{to}}（{{zone}}）',
     },
-    source: { manual: '人工录入', portal: '客户工单中心' },
+    source: { email: '邮件', manual: '人工录入', portal: '客户工单中心' },
     strategy: {
       fixed: '指定：{{name}}',
       roundRobin: '轮流：{{names}}',

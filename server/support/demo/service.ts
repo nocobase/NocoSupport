@@ -19,12 +19,7 @@ import {
   type DemoLanguage,
 } from './content/index.js';
 import { demoPasswordOf, importDemo, type DemoAccount } from './import.js';
-import {
-  chunks,
-  DEMO_COLLECTIONS,
-  trackedIds,
-  type DemoCollection,
-} from './records.js';
+import { chunks, trackedIds } from './records.js';
 
 const STATE_ID = 'demo';
 /** A run that has not moved its heartbeat for this long is taken as interrupted. */
@@ -34,8 +29,7 @@ export type DemoState =
   'none' | 'importing' | 'present' | 'removing' | 'failed';
 
 /** What the status counts: the business records still there, and the demo accounts. */
-export type DemoCountKey =
-  Exclude<DemoCollection, 'user' | 'supervisorRole'> | 'accounts';
+export type DemoCountKey = keyof typeof TABLES | 'accounts';
 
 export interface DemoStatus {
   readonly status: DemoState;
@@ -107,10 +101,7 @@ function parseAccounts(value: unknown): DemoAccount[] {
 const isLanguage = (value: unknown): value is DemoLanguage =>
   (DEMO_LANGUAGES as readonly unknown[]).includes(value);
 
-const TABLES: Record<
-  Exclude<DemoCollection, 'user' | 'supervisorRole'>,
-  string
-> = {
+const TABLES = {
   services: 'services',
   tags: 'tags',
   companies: 'companies',
@@ -171,8 +162,7 @@ export class SupportDemo {
     const state = this.stateOf(row);
     const tracked = await trackedIds(connection);
     const counts = {} as Record<DemoCountKey, number>;
-    for (const collection of DEMO_COLLECTIONS) {
-      if (collection === 'user' || collection === 'supervisorRole') continue;
+    for (const collection of Object.keys(TABLES) as (keyof typeof TABLES)[]) {
       let count = 0;
       for (const part of chunks(tracked[collection]))
         count += (

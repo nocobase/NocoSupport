@@ -116,7 +116,7 @@ export interface DemoTicket {
   readonly description: string;
   readonly priority: Priority;
   /** `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. */
-  readonly source: 'manual' | 'portal';
+  readonly source: 'manual' | 'portal' | 'email';
   readonly tags: readonly string[];
   /** The owner it is created with; a portal ticket starts without one. */
   readonly owner: StaffKey | null;

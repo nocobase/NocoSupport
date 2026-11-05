@@ -191,6 +191,15 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     approvals: zhCN.approvals.length,
     accounts: zhCN.staff.length + zhCN.contacts.filter((c) => c.portal).length,
   });
+  const emailTickets = await send(
+    lead,
+    'GET',
+    '/tickets?source=email&pageSize=100',
+  );
+  expect(emailTickets.body.data).toHaveLength(
+    zhCN.tickets.filter((ticket) => ticket.source === 'email').length,
+  );
+  expect(emailTickets.body.data.length).toBeGreaterThan(0);
   // Every demo company comes with its short name.
   const companies = await send(lead, 'GET', '/companies?pageSize=100');
   expect(
@@ -603,7 +612,39 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .where('disabledAt', 'is', null)
     .execute();
   expect(active).toHaveLength(3);
+});
 
+test('reimport enables the same demo accounts after removal', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(
+    testApp,
+    admin,
+    `reimport${randomUUID().slice(0, 8)}`,
+    ['support-supervisor'],
+  );
+  const demo = app.container.resolve(supportDemoToken);
+  const query = () =>
+    app.container.resolve(databaseManagerToken).connection().query;
+  expect(
+    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
+      .status,
+  ).toBe(202);
+  await demo.idle();
+  const initial = (await send(lead, 'GET', '/demoData')).body.data;
+  expect(initial.error).toBeNull();
+  expect(initial.status).toBe('present');
+  expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.idle();
+  const demoUsers = await query()
+    .selectFrom('user')
+    .select(['id', 'disabledAt'])
+    .where('email', 'like', '%demo.example')
+    .execute();
+  expect(demoUsers).toHaveLength(initial.accounts.length);
+  expect(demoUsers.every((u) => u.disabledAt)).toBe(true);
   // Importing again enables the same accounts.
   expect(
     (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))

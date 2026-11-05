@@ -544,7 +544,7 @@ export interface NewTicket {
   tagIds: readonly string[];
   ownerId: string | null;
   /** `portal` when the customer submitted it; `manual` by default. */
-  source?: 'manual' | 'portal';
+  source?: 'manual' | 'portal' | 'email';
   /** How far the problem reaches, as the customer said in the portal. */
   impact?: TicketImpact | null;
 }
@@ -608,6 +608,8 @@ export interface CreateTicketOptions {
   readonly now?: Date;
   /** Whether the assignment rules may give an ownerless ticket an owner; true by default. */
   readonly autoAssign?: boolean;
+  /** The configured service of a support mailbox; otherwise use the company's matching service. */
+  readonly serviceId?: string | null;
 }
 
 /** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
@@ -620,7 +622,15 @@ export async function createTicket(
 ): Promise<{ id: string; number: number }> {
   const now = options.now ?? new Date();
   const [service, initial, number] = [
-    await matchService(connection, input.companyId),
+    options.serviceId
+      ? await connection
+          .repository('services')
+          .findOne({ filter: { id: options.serviceId, enabled: true } })
+          .then((service) => {
+            if (!service) throw new Error('MAIL_SERVICE_UNAVAILABLE');
+            return service;
+          })
+      : await matchService(connection, input.companyId),
     await connection
       .repository('ticketSubstatuses')
       .findOne({ filter: { status: 'open', isDefault: true } }),
@@ -771,7 +781,7 @@ export interface TicketSummaryView {
   status: TicketState;
   substatus: SubstatusView | null;
   priority: Priority;
-  source: 'manual' | 'portal';
+  source: 'manual' | 'portal' | 'email';
   company: CompanyRef | null;
   contact: Named | null;
   serviceId: string;
@@ -840,7 +850,12 @@ export async function ticketSummaries(
       status: str(row.status) as TicketState,
       substatus: substatuses.get(str(row.substatusId)) ?? null,
       priority: str(row.priority) as Priority,
-      source: row.source === 'portal' ? 'portal' : 'manual',
+      source:
+        row.source === 'email'
+          ? 'email'
+          : row.source === 'portal'
+            ? 'portal'
+            : 'manual',
       company: companyRef(companies.get(str(row.companyId)), logos),
       contact: named(contacts, row.contactId),
       serviceId: str(row.serviceId),

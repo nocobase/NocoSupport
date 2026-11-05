@@ -126,6 +126,11 @@ const enUS = {
       approvalsApplied: 'Approvals they started',
     },
     actions: {
+      connect: 'Connect mailbox',
+      claim: 'Claim mail',
+      ignore: 'Ignore mail',
+      retry: 'Retry delivery',
+      merge: 'Merge tickets',
       view: 'View',
       create: 'Create',
       edit: 'Edit',
@@ -137,6 +142,9 @@ const enUS = {
       decide: 'Decide',
     },
     settings: {
+      mailboxes: 'Support mailboxes',
+      pendingMail: 'Pending mail',
+      mailOperations: 'Ticket mail operations',
       services: 'Service catalog',
       tags: 'Tags',
       approvalItems: 'Approval items',
@@ -880,7 +888,11 @@ const enUS = {
       failed: 'The note was not saved. Please try again',
     },
     priorityLine: 'Priority: {{priority}}',
-    source: { manual: 'Entered by staff', portal: 'Customer portal' },
+    source: {
+      email: 'Email',
+      manual: 'Entered by staff',
+      portal: 'Customer portal',
+    },
     sourceHint: 'Channel: {{name}}',
     impact: {
       self: 'Only me',
@@ -2629,7 +2641,11 @@ const enUS = {
       priority: 'Priority: {{names}}',
       window: '{{days}} {{from}}–{{to}} ({{zone}})',
     },
-    source: { manual: 'Entered by staff', portal: 'Customer portal' },
+    source: {
+      email: 'Email',
+      manual: 'Entered by staff',
+      portal: 'Customer portal',
+    },
     strategy: {
       fixed: 'Fixed: {{name}}',
       roundRobin: 'Round robin: {{names}}',

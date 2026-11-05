@@ -793,6 +793,9 @@ export function contactRoutes(
           if (account && !account.disabledAt)
             await scoped.disable(str(row.userId));
         }
+        await connection
+          .repository('supportMailFollowers')
+          .deleteMany({ filter: { contactId } });
         await contacts.deleteOne({ filter: { id: contactId } });
       });
       return c.body(null, 204);

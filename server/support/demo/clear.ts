@@ -246,6 +246,34 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     'userId',
   );
   await database.transaction(async (connection) => {
+    for (const table of [
+      'supportMailDeliveries',
+      'supportMailFollowers',
+      'supportMailThreads',
+      'supportMailMessages',
+    ] as const) {
+      await deleteWhere(connection, table, 'ticketId', tickets);
+      await deleteWhere(connection, table, 'id', tracked[table]);
+      if (table !== 'supportMailFollowers')
+        await deleteWhere(
+          connection,
+          table,
+          'mailboxId',
+          tracked.supportMailboxes,
+        );
+    }
+    await deleteWhere(
+      connection,
+      'supportMailFollowers',
+      'contactId',
+      contacts,
+    );
+    await deleteWhere(
+      connection,
+      'supportMailboxes',
+      'id',
+      tracked.supportMailboxes,
+    );
     await deleteWhere(connection, 'approvals', 'id', approvals);
     for (const table of [
       'ticketEntries',

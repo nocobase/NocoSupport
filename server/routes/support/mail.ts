@@ -1,0 +1,711 @@
+import type { Application } from '@nocobase/app-server/application';
+import type { AppApiRouteContribution } from '@nocobase/app-server/router';
+import { randomUUID } from 'node:crypto';
+import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { databaseManagerToken } from '@nocobase/db';
+import {
+  defineApiRoutes,
+  describeRoute,
+  apiValidator,
+  apiErrorResponses,
+  apiErrorResponse,
+  dataResponse,
+  listResponse,
+  executeIdempotentMutation,
+} from '@nocobase/app-server/router';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import { supportMailToken } from '../../providers/support-mail.js';
+import {
+  mailError,
+  type MailboxInput,
+} from '../../providers/support-mail/service.js';
+import {
+  MAILBOX_SETTINGS,
+  PENDING_MAIL_SETTINGS,
+  MAIL_OPERATIONS,
+} from '../../providers/support-mail/contracts.js';
+import {
+  requireSettings,
+  str,
+  userIdOf,
+  type SupportEnv,
+  Page,
+  PageSize,
+  type Condition,
+} from './shared.js';
+import { IdempotencyHeader } from './ticket-schemas.js';
+import {
+  reachesTicket,
+  denied,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+import { PRIORITIES } from '../../support/values.js';
+
+const Id = z.string().min(1).max(255);
+const Params = z.object({ id: Id });
+const TicketParams = z.object({ ticketId: Id });
+const DeliveryParams = z.object({ ticketId: Id, deliveryId: Id });
+const Mailbox = z.object({
+  serviceUserId: Id,
+  accountId: Id,
+  identityId: Id,
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/^[^\r\n]+$/),
+  enabled: z.boolean().default(false),
+  serviceId: Id.nullable().default(null),
+  priority: z.enum(PRIORITIES).default('normal'),
+  tagIds: z.array(Id).max(100).default([]),
+  acknowledge: z.boolean().default(false),
+  ackEn: z
+    .string()
+    .min(1)
+    .max(10000)
+    .default('We received your message. Your ticket number is #{{number}}.'),
+  ackZh: z
+    .string()
+    .min(1)
+    .max(10000)
+    .default('已收到您的邮件，工单编号 #{{number}}。'),
+  locale: z.enum(['en-US', 'zh-CN']).default('en-US'),
+});
+const MailboxView = Mailbox.extend({
+  id: Id,
+  address: z.string(),
+  cursor: z.string().nullable(),
+  enabledAt: z.unknown(),
+  syncError: z.string().nullable(),
+  createdAt: z.unknown(),
+  updatedAt: z.unknown(),
+});
+const PendingView = z.object({
+  id: Id,
+  mailboxId: Id,
+  state: z.string(),
+  reason: z.string().nullable(),
+  snapshot: z.unknown(),
+  ticketId: Id.nullable(),
+  entryId: Id.nullable(),
+  createdAt: z.unknown(),
+});
+const PendingSummary = PendingView.omit({ snapshot: true }).extend({
+  subject: z.string(),
+  from: z.unknown(),
+  preview: z.string(),
+  hasAttachments: z.boolean(),
+});
+const DeliveryView = z.object({
+  id: Id,
+  mailboxId: Id,
+  ticketId: Id,
+  entryId: Id.nullable(),
+  submissionId: Id.nullable(),
+  status: z.string(),
+  error: z.string().nullable(),
+  createdAt: z.unknown(),
+  deliveryError: z.unknown().optional(),
+  canRetry: z.boolean().optional(),
+  refreshUnavailable: z.boolean().optional(),
+});
+const claimInput = z
+  .object({
+    contactId: Id.optional(),
+    companyId: Id.optional(),
+    name: z.string().trim().min(1).max(64).optional(),
+  })
+  .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
+const tags = ['Support mail'];
+const permission =
+  (id: string, action: string): MiddlewareHandler<SupportEnv> =>
+  async (c, next) => {
+    await c
+      .get('authz')
+      .require({ resource: { type: 'settings', id }, action });
+    return next();
+  };
+const readDelivery = (r: Record<string, unknown>) =>
+  Object.fromEntries(
+    [
+      'id',
+      'mailboxId',
+      'ticketId',
+      'entryId',
+      'submissionId',
+      'status',
+      'error',
+      'createdAt',
+      'deliveryError',
+      'canRetry',
+      'refreshUnavailable',
+    ].map((k) => [k, r[k] ?? null]),
+  );
+
+export const supportMailRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const routes = new Hono<SupportEnv>();
+    const database = app.container.resolve(databaseManagerToken);
+    const service = () => app.container.resolve(supportMailToken);
+    const auth = app.container.resolve(authenticationToken).required();
+    const authz = app.container.resolve(authorizationToken).middleware();
+    const root = () => database.connection();
+    for (const path of [
+      '/supportMailboxes',
+      '/supportMailboxes/*',
+      '/pendingMail',
+      '/pendingMail/*',
+      '/tickets/:ticketId/mail',
+      '/tickets/:ticketId/mail/*',
+      '/tickets/:ticketId/merge',
+    ])
+      routes.use(path, auth, authz);
+    const ticketAccess =
+      (action: 'view' | 'handle'): MiddlewareHandler<SupportEnv> =>
+      async (c, next) => {
+        if (!(await ticketPolicy(c.get('authz'), action)))
+          throw denied(
+            'TICKET_MAIL_DENIED',
+            'Access to ticket mail is not allowed.',
+          );
+        if (
+          !(await reachesTicket(
+            database,
+            c.get('authz'),
+            action,
+            c.req.param('ticketId') ?? '',
+          ))
+        )
+          throw ticketNotFound(c.req.param('ticketId') ?? '');
+        return next();
+      };
+    routes.get(
+      '/supportMailboxes',
+      requireSettings(MAILBOX_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List support mailboxes',
+        operationId: 'listSupportMailboxes',
+        responses: { '200': listResponse(MailboxView), ...apiErrorResponses },
+      }),
+      async (c) => {
+        const rows = await root()
+          .repository('supportMailboxes')
+          .findMany({ limit: 100 });
+        return c.json({ data: rows, meta: { total: rows.length } });
+      },
+    );
+    const accountOwner = z.object({ serviceUserId: Id });
+    routes.get(
+      '/supportMailboxes/accounts',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'List accounts of a configured service identity',
+        operationId: 'listSupportMailboxAccounts',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              accounts: z.array(z.unknown()),
+              identities: z.array(z.unknown()),
+              providers: z.array(z.unknown()),
+            }),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', accountOwner),
+      async (c) => {
+        const actorId = await service().serviceActor(
+          c.req.valid('query').serviceUserId,
+        );
+        const mail = app.container.resolve(mailServiceToken);
+        const accounts = await mail.listAccounts({ actorId });
+        const identities = [];
+        for (const account of accounts)
+          identities.push(
+            ...(await mail.listIdentities({ actorId }, account.id)),
+          );
+        return c.json({
+          data: { accounts, identities, providers: await mail.listProviders() },
+        });
+      },
+    );
+    const Provider = z.object({
+      type: z.enum(['gmail', 'microsoft', 'imap-smtp']),
+      name: Id,
+    });
+    routes.post(
+      '/supportMailboxes/connect',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'Connect a service mailbox through Mail',
+        operationId: 'connectSupportMailbox',
+        responses: {
+          '200': dataResponse(z.unknown()),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator(
+        'json',
+        accountOwner.extend({
+          provider: Provider,
+          address: z.email(),
+          displayName: z.string().max(255).optional(),
+          username: z.string().max(255).optional(),
+          password: z.string().min(1).max(4096),
+        }),
+      ),
+      async (c) => {
+        const { serviceUserId, ...input } = c.req.valid('json');
+        const actorId = await service().serviceActor(serviceUserId);
+        const intent = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: 'supportMailboxes:connect',
+          input: { serviceUserId, ...input },
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({
+            initialSyncReceivedAfter: new Date().toISOString(),
+          }),
+        });
+        // Credentials are hashed with the input, never stored in the receipt. Mail owns account uniqueness/vault writes.
+        const mail = app.container.resolve(mailServiceToken);
+        const existing = (await mail.listAccounts({ actorId })).find(
+          (account) =>
+            account.provider.type === input.provider.type &&
+            account.provider.name === input.provider.name &&
+            account.address.toLowerCase() === input.address.toLowerCase(),
+        );
+        const account =
+          existing ??
+          (await mail.connectAccount(
+            { actorId },
+            {
+              ...input,
+              initialSyncReceivedAfter: intent.data.initialSyncReceivedAfter,
+            },
+          ));
+        return c.json({ data: account });
+      },
+    );
+    routes.post(
+      '/supportMailboxes/authorize',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'Authorize a service mailbox through Mail OAuth',
+        operationId: 'authorizeSupportMailbox',
+        responses: {
+          '200': dataResponse(z.unknown()),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+        },
+      }),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', accountOwner.extend({ provider: Provider })),
+      async (c) => {
+        const { serviceUserId, provider } = c.req.valid('json');
+        const actorId = await service().serviceActor(serviceUserId);
+        const intent = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: 'supportMailboxes:authorize',
+          input: { serviceUserId, provider },
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({
+            initialSyncReceivedAfter: new Date().toISOString(),
+          }),
+        });
+        const callback =
+          app.config.get<string>('mail.oauthCallbackUrl') ??
+          '/mail/oauth/callback';
+        const redirectUri = /^https?:\/\//.test(callback)
+          ? callback
+          : new URL(
+              `${app.publicBasePath}${callback.startsWith('/') ? callback : `/${callback}`}`,
+              app.config.get<string>('app.publicOrigin') ??
+                new URL(c.req.url).origin,
+            ).href;
+        return c.json({
+          data: await app.container
+            .resolve(mailServiceToken)
+            .startAuthorization(
+              { actorId },
+              {
+                provider,
+                redirectUri,
+                initialSyncReceivedAfter: intent.data.initialSyncReceivedAfter,
+              },
+            ),
+        });
+      },
+    );
+    for (const method of ['post', 'put'] as const) {
+      const path =
+        method === 'post' ? '/supportMailboxes' : '/supportMailboxes/:id';
+      routes[method](
+        path,
+        permission(MAILBOX_SETTINGS, 'update'),
+        describeRoute({
+          tags,
+          summary: 'Save a support mailbox',
+          operationId:
+            method === 'post' ? 'createSupportMailbox' : 'updateSupportMailbox',
+          responses: {
+            '200': dataResponse(MailboxView),
+            ...apiErrorResponses,
+            '400': apiErrorResponse(400),
+            '404': apiErrorResponse(404),
+            '409': apiErrorResponse(409),
+          },
+        }),
+        apiValidator('param', z.object({ id: Id.optional() })),
+        apiValidator('header', IdempotencyHeader),
+        apiValidator('json', Mailbox),
+        async (c) => {
+          const input: MailboxInput = c.req.valid('json');
+          const id = c.req.valid('param').id;
+          // External identity/boundary work is preparatory and idempotent; the persisted configuration joins the receipt.
+          const values = await service().prepareMailbox(input, id);
+          const result = await executeIdempotentMutation({
+            connection: root(),
+            key: c.req.valid('header')['idempotency-key'],
+            principal: `${app.appName}:${userIdOf(c)}`,
+            operation: `supportMailboxes:${id ?? 'create'}`,
+            input,
+            authorize: () => undefined,
+            authorizeReplay: async () => undefined,
+            execute: async (transaction) => {
+              const repository = transaction.repository('supportMailboxes');
+              const saved = id
+                ? await repository.updateOne({ filter: { id }, values })
+                : await repository.createOne({
+                    values: {
+                      ...values,
+                      id: randomUUID(),
+                      createdAt: new Date(),
+                    },
+                  });
+              return saved.record;
+            },
+          });
+          return c.json({ data: result.data });
+        },
+      );
+    }
+    routes.get(
+      '/pendingMail',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List mail awaiting a decision',
+        operationId: 'listPendingSupportMail',
+        responses: {
+          '200': listResponse(PendingSummary),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+      async (c) => {
+        const { page, pageSize } = c.req.valid('query');
+        const repository = root().repository('supportMailMessages');
+        const filter: Condition = (f) =>
+          f.or([
+            f.string('state').eq('pending'),
+            f.string('state').eq('retry'),
+          ]);
+        const total = await repository.count({ filter });
+        const rows = await repository.findMany({
+          filter,
+          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        });
+        return c.json({
+          data: rows.map((r) => {
+            const item: unknown =
+              typeof r.snapshot === 'string'
+                ? JSON.parse(r.snapshot)
+                : r.snapshot;
+            const message = (
+              item as {
+                message: {
+                  subject: string;
+                  from?: unknown;
+                  preview?: string;
+                  text?: string;
+                  hasAttachments: boolean;
+                };
+              }
+            ).message;
+            return {
+              id: r.id,
+              mailboxId: r.mailboxId,
+              state: r.state,
+              reason: r.reason ?? null,
+              ticketId: r.ticketId ?? null,
+              entryId: r.entryId ?? null,
+              createdAt: r.createdAt,
+              subject: message.subject,
+              from: message.from ?? null,
+              preview: (message.preview ?? message.text ?? '').slice(0, 500),
+              hasAttachments: message.hasAttachments,
+            };
+          }),
+          meta: { total, page, pageSize },
+        });
+      },
+    );
+    routes.get(
+      '/pendingMail/:id',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'Read one pending mail',
+        operationId: 'getPendingSupportMail',
+        responses: {
+          '200': dataResponse(PendingView),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const row = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { id: c.req.valid('param').id } });
+        if (!row || !['pending', 'retry'].includes(str(row.state)))
+          throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+        return c.json({
+          data: Object.fromEntries(
+            [
+              'id',
+              'mailboxId',
+              'state',
+              'reason',
+              'snapshot',
+              'ticketId',
+              'entryId',
+              'createdAt',
+            ].map((k) => [k, row[k] ?? null]),
+          ),
+        });
+      },
+    );
+    for (const action of ['claim', 'ignore'] as const) {
+      routes.post(
+        `/pendingMail/:id/${action}`,
+        permission(PENDING_MAIL_SETTINGS, action),
+        describeRoute({
+          tags,
+          summary: `${action} pending mail`,
+          operationId: `${action}SupportMail`,
+          responses: {
+            '200': dataResponse(z.object({ id: Id })),
+            ...apiErrorResponses,
+            '400': apiErrorResponse(400),
+            '404': apiErrorResponse(404),
+            '409': apiErrorResponse(409),
+          },
+        }),
+        apiValidator('param', Params),
+        apiValidator('header', IdempotencyHeader),
+        apiValidator('json', action === 'claim' ? claimInput : z.object({})),
+        async (c) => {
+          const { id } = c.req.valid('param');
+          const input = c.req.valid('json');
+          const result = await executeIdempotentMutation({
+            connection: root(),
+            key: c.req.valid('header')['idempotency-key'],
+            principal: `${app.appName}:${userIdOf(c)}`,
+            operation: `pendingMail:${id}:${action}`,
+            input,
+            authorize: () => undefined,
+            authorizeReplay: async () => undefined,
+            execute: async (connection) => {
+              if (action === 'claim')
+                return service().claim(connection, id, input);
+              const row = await connection
+                .repository('supportMailMessages')
+                .findOne({ filter: { id } });
+              if (!row || !['pending', 'retry'].includes(str(row.state)))
+                throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+              const ignored = await connection
+                .repository('supportMailMessages')
+                .updateMany({
+                  filter: (f) =>
+                    f.and([
+                      f.string('id').eq(id),
+                      f.or([
+                        f.string('state').eq('pending'),
+                        f.string('state').eq('retry'),
+                      ]),
+                    ]),
+                  values: { state: 'ignored', reason: 'MAIL_IGNORED' },
+                });
+              if (!ignored.updatedCount)
+                throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+              return { id };
+            },
+          });
+          const row = await root()
+            .repository('supportMailMessages')
+            .findOne({ filter: { id } });
+          if (action === 'claim' && row?.ticketId)
+            await service().submitTicket(str(row.ticketId));
+          return c.json({ data: result.data });
+        },
+      );
+    }
+    routes.get(
+      '/tickets/:ticketId/mail',
+      ticketAccess('view'),
+      describeRoute({
+        tags,
+        summary: 'Read ticket mail associations and sending results',
+        operationId: 'getTicketMail',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              deliveries: z.array(DeliveryView),
+              followers: z.array(z.object({ id: Id, contactId: Id })),
+              mergedIntoId: Id.nullable(),
+            }),
+          ),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', TicketParams),
+      async (c) => {
+        const { ticketId } = c.req.valid('param');
+        const deliveries = await service().deliveryStatuses(ticketId);
+        const followers = await root()
+          .repository('supportMailFollowers')
+          .findMany({
+            filter: { ticketId },
+            select: (s) => s.fields('id', 'contactId'),
+          });
+        const ticket = await root()
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        return c.json({
+          data: {
+            deliveries: deliveries.map(readDelivery),
+            followers,
+            mergedIntoId: ticket?.mergedIntoId ?? null,
+          },
+        });
+      },
+    );
+    routes.post(
+      '/tickets/:ticketId/mail/:deliveryId/retry',
+      permission(MAIL_OPERATIONS, 'retry'),
+      ticketAccess('handle'),
+      describeRoute({
+        tags,
+        summary: 'Retry an eligible Mail submission',
+        operationId: 'retryTicketMail',
+        responses: {
+          '200': dataResponse(DeliveryView),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('param', DeliveryParams),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { ticketId, deliveryId } = c.req.valid('param');
+        if (
+          !(await root()
+            .repository('supportMailDeliveries')
+            .exists({ filter: { id: deliveryId, ticketId } }))
+        )
+          throw mailError('MAIL_DELIVERY_NOT_FOUND', 'NOT_FOUND');
+        const receipt = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: `tickets:${ticketId}:mail:${deliveryId}:retry`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({ deliveryId }),
+        });
+        // Mail owns sending. A replay cannot start a second native retry after a later delivery failure.
+        if (!receipt.replayed) await service().retry(deliveryId);
+        else await service().submit(deliveryId); // Recovers only an unsubmitted compose with its stable Mail key.
+        c.header('Idempotency-Replayed', String(receipt.replayed));
+        return c.json({
+          data: readDelivery(
+            (await root()
+              .repository('supportMailDeliveries')
+              .findOne({ filter: { id: deliveryId } }))!,
+          ),
+        });
+      },
+    );
+    routes.post(
+      '/tickets/:ticketId/merge',
+      permission(MAIL_OPERATIONS, 'merge'),
+      ticketAccess('handle'),
+      describeRoute({
+        tags,
+        summary: 'Merge a ticket into another of the same customer',
+        operationId: 'mergeSupportTicket',
+        responses: {
+          '200': dataResponse(z.object({ sourceId: Id, targetId: Id })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('param', TicketParams),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({ targetId: Id })),
+      async (c) => {
+        const { ticketId } = c.req.valid('param');
+        const { targetId } = c.req.valid('json');
+        if (
+          !(await reachesTicket(database, c.get('authz'), 'handle', targetId))
+        )
+          throw denied(
+            'TICKET_MERGE_DENIED',
+            'Both tickets require handling permission.',
+          );
+        const result = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: `tickets:${ticketId}:merge`,
+          input: { targetId },
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: (connection) =>
+            service().merge(connection, ticketId, targetId, userIdOf(c)),
+        });
+        return c.json({ data: result.data });
+      },
+    );
+    const router = new Hono();
+    router.route('/', routes);
+    return router;
+  });
