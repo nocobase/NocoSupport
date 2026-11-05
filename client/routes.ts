@@ -6,7 +6,6 @@ import {
   FileClock,
   Home,
   Inbox,
-  ListTodo,
   ListTree,
   Paperclip,
   Route,
@@ -14,8 +13,9 @@ import {
   SquareCheckBig,
   Stamp,
   Tags,
-  Ticket,
+  Tickets,
   Timer,
+  UserRoundCheck,
   Workflow,
 } from 'lucide-react';
 import {
@@ -492,7 +492,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           resource: { type: 'page', id: 'support.myTickets' },
           action: 'access',
         },
-        navigation: { title: 'navigation.myTickets', icon: ListTodo },
+        navigation: { title: 'navigation.myTickets', icon: UserRoundCheck },
         componentLoader: () => import('./pages/support/my-tickets.js'),
         children: [
           {
@@ -522,7 +522,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           resource: { type: 'page', id: 'support.tickets' },
           action: 'access',
         },
-        navigation: { title: 'navigation.tickets', icon: Ticket },
+        navigation: { title: 'navigation.tickets', icon: Tickets },
         componentLoader: () => import('./pages/support/tickets/index.js'),
         children: [
           {
