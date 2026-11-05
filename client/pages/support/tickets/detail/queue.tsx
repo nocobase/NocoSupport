@@ -12,6 +12,7 @@ import { cn } from 'cn';
 
 import { PriorityIcon, TagBadge } from '../../badges.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
+import { TicketChannel } from '../channel.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
@@ -84,8 +85,11 @@ export function TicketQueue({
                 )}
               >
                 <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
-                  <span className='mr-1 shrink-0 tabular-nums'>
+                  <span className='shrink-0 tabular-nums'>
                     {t('tickets.number', { number: ticket.number })}
+                  </span>
+                  <span className='mr-1 ml-0.5 inline-flex shrink-0'>
+                    <TicketChannel source={ticket.source} inLink />
                   </span>
                   {ticket.company ? (
                     <>

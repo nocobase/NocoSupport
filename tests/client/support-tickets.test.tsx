@@ -1176,30 +1176,40 @@ describe('ticket page', () => {
     }
   });
 
-  it('shows each channel with its own icon after the number, not among the properties', async () => {
-    const icon = (name: string) =>
-      screen.getByText(name).querySelector('svg')?.getAttribute('class');
+  it('shows each channel by its icon alone after the number, saying which on hover', async () => {
+    const named = (source: 'portal' | 'manual') =>
+      enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source]);
+    const header = async () =>
+      within(
+        (await screen.findByRole('heading', { name: summary.title })).closest(
+          'header',
+        )!,
+      );
+    const icon = async (name: string) =>
+      (await header())
+        .getByRole('img', { name })
+        .querySelector('svg')
+        ?.getAttribute('class');
     detailAnswer = () => ({ data: { ...detail, source: 'portal' } });
     const first = await render('/tickets/all/t-1');
-    const channel = await screen.findByText(enUS.tickets.source.portal);
-    const portal = icon(enUS.tickets.source.portal);
+    const channel = await (
+      await header()
+    ).findByRole('img', { name: named('portal') });
+    const portal = await icon(named('portal'));
     expect(portal).toBeTruthy();
-    expect(channel.parentElement?.previousElementSibling).toHaveClass(
-      'tabular-nums',
-    );
+    expect(channel.previousElementSibling).toHaveClass('tabular-nums');
     expect(screen.queryByText(enUS.tickets.fields.source)).toBeNull();
-    // Nothing on the line names it, so hovering it says what it is.
+    // Only its icon stands there: its name comes on hover.
+    expect(screen.queryByText(enUS.tickets.source.portal)).toBeNull();
     await userEvent.hover(channel);
-    expect(
-      await screen.findByText(enUS.tickets.sourceHint),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(named('portal'))).toBeInTheDocument();
     await userEvent.unhover(channel);
     first.unmount();
 
     detailAnswer = () => ({ data: { ...detail, source: 'manual' } });
     await render('/tickets/all/t-1');
-    await screen.findByText(enUS.tickets.source.manual);
-    const manual = icon(enUS.tickets.source.manual);
+    await (await header()).findByRole('img', { name: named('manual') });
+    const manual = await icon(named('manual'));
     expect(manual).toBeTruthy();
     // Lucide names its icons in the class; the portal's is the brand mark instead.
     expect(manual).toContain('lucide');
@@ -1242,6 +1252,14 @@ describe('ticket page', () => {
     expect(await link(/Fine/u)).not.toHaveTextContent(
       enUS.tickets.sla.status.ok,
     );
+    // Each says its channel by its icon, the link keeping the one tab stop.
+    const channel = within(await link(/Soon/u)).getByRole('img', {
+      name: enUS.tickets.sourceHint.replace(
+        '{{name}}',
+        enUS.tickets.source.manual,
+      ),
+    });
+    expect(channel).not.toHaveAttribute('tabindex');
     // A ticket that is over says its result, of the SLA by name.
     expect(await link(/Over/u)).toHaveTextContent(
       enUS.tickets.sla.headerMissed,

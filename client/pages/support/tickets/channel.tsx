@@ -7,7 +7,6 @@ import {
   BRAND_MARK_TRANSLATE,
   BRAND_MARK_VIEW_BOX,
 } from '#components/brand-mark-geometry';
-import { Badge } from '#components/ui/badge';
 import {
   Tooltip,
   TooltipContent,
@@ -46,26 +45,38 @@ const CHANNEL_ICONS: Readonly<
 };
 
 /**
- * The channel a ticket came through: its icon and its name, outlined because it is a fact about the ticket, where the
- * filled labels beside it are states. Nothing on the line names it, so hovering or focusing it says what it is.
+ * The channel a ticket came through: its icon alone, a fact about the ticket beside the labels of its states. Hovering
+ * or focusing it says which, and a screen reader reads the same words. In a row that is a link, the link keeps the one
+ * tab stop.
  */
 export function TicketChannel({
   source,
+  inLink,
 }: {
   readonly source: TicketSource;
+  readonly inLink?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const Icon = CHANNEL_ICONS[source];
+  const name = t('tickets.sourceHint', {
+    name: t(`tickets.source.${source}`),
+  });
   return (
     <Tooltip>
-      {/* Around the badge, not rendered as it: the trigger's own slot would replace the one the small size styles by. */}
-      <TooltipTrigger render={<span className='inline-flex' tabIndex={0} />}>
-        <Badge variant='outline' data-size='sm' data-channel={source}>
-          <Icon aria-hidden='true' className='shrink-0' />
-          {t(`tickets.source.${source}`)}
-        </Badge>
+      <TooltipTrigger
+        render={
+          <span
+            className='inline-flex text-muted-foreground'
+            role='img'
+            aria-label={name}
+            tabIndex={inLink ? undefined : 0}
+            data-channel={source}
+          />
+        }
+      >
+        <Icon aria-hidden='true' className='size-3.5 shrink-0' />
       </TooltipTrigger>
-      <TooltipContent>{t('tickets.sourceHint')}</TooltipContent>
+      <TooltipContent>{name}</TooltipContent>
     </Tooltip>
   );
 }
