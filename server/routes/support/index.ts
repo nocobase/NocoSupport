@@ -21,6 +21,7 @@ import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
 import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
+import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -83,6 +84,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       ticketRoutes({
+        mail: () => app.container.resolve(supportMailToken),
         database,
         runtime,
         appName: app.appName,

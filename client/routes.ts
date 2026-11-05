@@ -7,6 +7,7 @@ import {
   Home,
   Inbox,
   ListTree,
+  Mail,
   Paperclip,
   Route,
   Shuffle,
@@ -83,6 +84,13 @@ function ticketPageRoutes(
             },
           ]
         : []),
+      {
+        name: `${owner}-ticket-merge`,
+        path: 'merge',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/mail/merge.js'),
+        children: [],
+      },
       {
         name: `${owner}-ticket-edit`,
         path: 'edit',
@@ -927,6 +935,60 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         breadcrumb: { title: 'attachmentSettings.tabs.files' },
         componentLoader: () =>
           import('./pages/support/attachment-settings/files.js'),
+      },
+    ],
+  },
+  {
+    parent: 'settings',
+    name: 'supportMailboxes',
+    path: '/support-mailboxes',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.mailboxes' },
+      action: 'read',
+    },
+    navigation: { title: 'mail.mailboxes', icon: Mail },
+    componentLoader: () => import('./pages/support/mail/mailboxes.js'),
+    children: [
+      {
+        name: 'supportMailboxNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.mailboxes' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'mail.addMailbox' },
+        componentLoader: () => import('./pages/support/mail/mailbox-editor.js'),
+      },
+      {
+        name: 'supportMailboxEdit',
+        path: ':mailboxId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.mailboxes' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'mail.editMailbox' },
+        componentLoader: () => import('./pages/support/mail/mailbox-editor.js'),
+      },
+    ],
+  },
+  {
+    parent: 'support',
+    name: 'pendingMail',
+    path: '/pending-mail',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.pendingMail' },
+      action: 'read',
+    },
+    navigation: { title: 'mail.pending', icon: Mail },
+    componentLoader: () => import('./pages/support/mail/pending.js'),
+    children: [
+      {
+        name: 'pendingMailDetail',
+        path: ':id',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/mail/pending-detail.js'),
       },
     ],
   },

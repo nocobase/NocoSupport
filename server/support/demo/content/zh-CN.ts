@@ -839,7 +839,7 @@ const content: DemoContent = {
       description:
         '今天上午开始，接口日志里有大量 504，下达的工单都停在“待同步”。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
       priority: 'urgent',
-      source: 'manual',
+      source: 'email',
       tags: ['sync', 'outage'],
       owner: 'agentA',
       createdBy: 'agentA',
@@ -991,7 +991,7 @@ const content: DemoContent = {
       description:
         '页面上显示都正常，下载下来用 Excel 打开才乱。换了两台电脑、两个 Excel 版本，结果都一样。',
       priority: 'low',
-      source: 'manual',
+      source: 'email',
       tags: [],
       owner: 'agentA',
       createdBy: 'agentA',
@@ -1208,7 +1208,7 @@ const content: DemoContent = {
       description:
         '用的是官方模板，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
       priority: 'normal',
-      source: 'manual',
+      source: 'email',
       tags: ['login'],
       owner: 'agentB',
       createdBy: 'agentB',

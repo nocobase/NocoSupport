@@ -24,7 +24,7 @@ export const ASSIGNMENT_STRATEGIES = [
   'leastLoad',
 ] as const;
 export type AssignmentStrategy = (typeof ASSIGNMENT_STRATEGIES)[number];
-export const TICKET_SOURCES = ['manual', 'portal'] as const;
+export const TICKET_SOURCES = ['manual', 'portal', 'email'] as const;
 
 export interface AssignmentRule {
   readonly id: string;

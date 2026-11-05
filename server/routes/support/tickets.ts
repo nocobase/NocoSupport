@@ -1,3 +1,4 @@
+import type { SupportMailService } from '../../providers/support-mail/service.js';
 import { randomUUID } from 'node:crypto';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -37,6 +38,7 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
+  hasMailThread,
   portalAudienceOf,
   ticketSummaries,
   updateTicketIf,
@@ -165,6 +167,7 @@ async function pageBuckets(
 export interface TicketRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
+  mail?: () => SupportMailService;
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -1246,7 +1249,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             const row = await tickets.findOne({ filter: { id: ticketId } });
             if (!row) throw ticketNotFound(ticketId);
             const now = new Date();
-            await appendEntry(transaction, {
+            if (row.mergedIntoId && input.type !== 'note')
+              throw precondition(
+                'TICKET_MERGED',
+                'Reply on the merged ticket instead.',
+              );
+            const entry = await appendEntry(transaction, {
               ticketId,
               at: now,
               type: input.type,
@@ -1257,12 +1265,21 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
               fileIds: input.fileIds,
             });
+            if (input.type === 'reply')
+              await deps
+                .mail?.()
+                .recordReply(
+                  transaction,
+                  ticketId,
+                  str(entry.id),
+                  input.content || '',
+                );
             const policy = slaPolicyOfRow(row);
-            // A reply answers the customer. On a ticket the portal does not show nothing can reach them from here, so
-            // the note that says what was done is the response, or its timers could never stop.
+            // Notes record a response only when neither the portal nor an email thread can carry a public reply.
             const responds =
               input.type === 'reply' ||
-              (await portalAudienceOf(transaction, row)) === null;
+              (!(await hasMailThread(transaction, ticketId)) &&
+                (await portalAudienceOf(transaction, row)) === null);
             const changes = responds
               ? slaOnReply(policy, slaRecordOf(row), now)
               : null;
@@ -1315,6 +1332,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       } catch (error) {
         throw lifecycleApiError(error, 'then');
       }
+      await deps.mail?.().submitTicket(ticketId);
       c.header('Idempotency-Replayed', String(result.replayed));
       const rows = result.data.entryIds.length
         ? await database.repository('ticketEntries').findMany({

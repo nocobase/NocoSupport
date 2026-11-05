@@ -11,7 +11,7 @@ import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
 
 export const TICKET_STATES = ['open', 'paused', 'done'] as const;
-export const TICKET_SOURCES = ['manual', 'portal'] as const;
+export const TICKET_SOURCES = ['manual', 'portal', 'email'] as const;
 export const TICKET_VIEWS = [
   'mine',
   'all',
@@ -160,6 +160,7 @@ export interface TicketDetail extends Omit<
   TicketSummary,
   'company' | 'contact'
 > {
+  readonly mergedIntoId?: string | null;
   readonly description: string | null;
   /** The files sent with the ticket when it was created (attachments design §3.3). */
   readonly descriptionFiles?: readonly AttachedFile[];
@@ -197,6 +198,8 @@ export interface TicketDetail extends Omit<
     /** Entered by hand, and this person may delete tickets. */
     readonly delete?: boolean;
   };
+  /** An associated email thread carries public replies, regardless of the ticket's original source. */
+  readonly hasMailThread: boolean;
   /** The customer portal shows this ticket (portal design §2.3): replies reach the customer there. */
   readonly portalVisible?: boolean;
   /** Who reads it in the portal: the contact, or their whole company when it shares tickets. */

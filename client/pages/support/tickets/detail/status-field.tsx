@@ -256,7 +256,9 @@ export function TicketStatusField({
           </Button>
         </div>
       ) : null}
-      {ticket.status === 'done' && ticket.reopenUntil ? (
+      {ticket.status === 'done' &&
+      !ticket.mergedIntoId &&
+      ticket.reopenUntil ? (
         <p className='text-xs text-muted-foreground'>
           {t('tickets.lifecycle.reopenUntil', {
             time: format.dateTime(ticket.reopenUntil),

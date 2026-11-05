@@ -144,9 +144,9 @@ export function Composer({
   onNotFound,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
-  // A reply reaches the customer through the portal. On a ticket it does not show, nothing can carry one: a note, which
-  // counts as the response there, is what is left.
-  const canReply = ticket.portalVisible;
+  // Public replies reach the customer through the portal or email. A merged source keeps internal notes only.
+  const canReply =
+    (ticket.portalVisible || ticket.hasMailThread) && !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();

@@ -110,6 +110,7 @@ const complete = {
 const detail = {
   ...summary,
   // Reaches the customer unless a test says not: that is what makes it a reply rather than a logged one.
+  hasMailThread: false,
   portalVisible: true,
   description: 'The console is **blank** after signing in.',
   company: { id: 'c-1', name: 'Acme Robotics', status: 'active' },
@@ -222,6 +223,8 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'tickets') return listAnswer(call);
   if (call.method === 'POST' && call.path === 'tickets')
     return createTicket(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1/mail')
+    return { data: { deliveries: [], followers: [], mergedIntoId: null } };
   if (call.method === 'GET' && call.path === 'tickets/t-1')
     return detailAnswer();
   if (call.method === 'DELETE' && call.path === 'tickets/t-1')
@@ -663,7 +666,7 @@ describe('tickets list', () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
     );
-    for (const source of ['manual', 'portal'] as const) {
+    for (const source of ['manual', 'portal', 'email'] as const) {
       const option = await screen.findByRole('menuitemradio', {
         name: enUS.tickets.source[source],
       });
@@ -2468,6 +2471,12 @@ describe('ticket page', () => {
         name: enUS.tickets.composer.modes.note,
       }),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(([call]) => call.path === 'tickets/t-1/mail')
+          .length,
+      ).toBeGreaterThan(1),
+    );
     expect(view.toasts()).toEqual([
       expect.objectContaining({
         type: 'success',
@@ -2735,42 +2744,56 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('can show only the messages with the customer', async () => {
-    const entry = (id: string, type: string, content: string) => ({
-      ...entries.data[0],
-      id,
-      type,
-      content,
-      action: null,
-      changes: null,
-    });
-    entriesAnswer = () => ({
-      ...entries,
-      data: [
-        ...entries.data,
-        entry('e-reply', 'reply', 'We are on it'),
-        entry('e-note', 'note', 'Looks like the certificate'),
-      ],
-    });
-    await render('/tickets/all/t-1');
-    await screen.findByText('Looks like the certificate');
-    const toggle = screen.getByRole('button', {
-      name: enUS.tickets.timeline.customerOnly,
-    });
+  it.each([false, true])(
+    'can show only customer messages with mail association %s',
+    async (hasMailThread) => {
+      if (hasMailThread)
+        detailAnswer = () => ({
+          data: {
+            ...detail,
+            source: 'manual',
+            portalVisible: false,
+            hasMailThread: true,
+          },
+        });
+      const entry = (id: string, type: string, content: string) => ({
+        ...entries.data[0],
+        id,
+        type,
+        content,
+        action: null,
+        changes: null,
+      });
+      entriesAnswer = () => ({
+        ...entries,
+        data: [
+          ...entries.data,
+          entry('e-reply', 'reply', 'We are on it'),
+          entry('e-note', 'note', 'Looks like the certificate'),
+        ],
+      });
+      await render('/tickets/all/t-1');
+      await screen.findByText('Looks like the certificate');
+      const toggle = screen.getByRole('button', {
+        name: enUS.tickets.timeline.customerOnly,
+      });
 
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('We are on it')).toBeInTheDocument();
-    expect(screen.queryByText('Looks like the certificate')).toBeNull();
-    expect(
-      within(
-        screen.getByRole('region', { name: enUS.tickets.timeline.label }),
-      ).queryByText(/Agent One changed/u),
-    ).toBeNull();
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('We are on it')).toBeInTheDocument();
+      expect(screen.queryByText('Looks like the certificate')).toBeNull();
+      expect(
+        within(
+          screen.getByRole('region', { name: enUS.tickets.timeline.label }),
+        ).queryByText(/Agent One changed/u),
+      ).toBeNull();
 
-    await userEvent.click(toggle);
-    expect(screen.getByText('Looks like the certificate')).toBeInTheDocument();
-  });
+      await userEvent.click(toggle);
+      expect(
+        screen.getByText('Looks like the certificate'),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('reads the ticket and its messages again every minute, with no Refresh', async () => {
     const setInterval = vi.spyOn(window, 'setInterval');
@@ -3037,6 +3060,51 @@ describe('ticket page', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it.each([null, 'destination-1'])(
+    'enables email replies only on an unmerged ticket (%s)',
+    async (mergedIntoId) => {
+      detailAnswer = () => ({
+        data: {
+          ...detail,
+          source: 'email',
+          hasMailThread: true,
+          portalVisible: false,
+          mergedIntoId,
+        },
+      });
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const reply = within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.reply,
+      });
+      if (mergedIntoId) expect(reply).toBeDisabled();
+      else expect(reply).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['manual', true],
+    ['email', false],
+  ] as const)(
+    'uses the actual mail association for %s source replies',
+    async (source, hasMailThread) => {
+      detailAnswer = () => ({
+        data: { ...detail, source, portalVisible: false, hasMailThread },
+      });
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const reply = within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.reply,
+      });
+      if (hasMailThread) expect(reply).toBeEnabled();
+      else expect(reply).toBeDisabled();
+    },
+  );
 
   it('cannot reply on a ticket the portal does not show, and writes a note', async () => {
     detailAnswer = () => ({ data: { ...detail, portalVisible: false } });

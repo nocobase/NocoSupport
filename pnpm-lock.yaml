@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      html-to-text:
+        specifier: 10.0.1
+        version: 10.0.1
       '@nocobase/app-cli':
         specifier: ^1.0.0-beta.32
         version: 1.0.0-beta.32(2f1fbc9746cfbd53a1c6deb6b17a3335)
@@ -129,6 +132,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
+      '@types/html-to-text':
+        specifier: ^9.0.4
+        version: 9.0.4
       '@ai-sdk/react':
         specifier: 4.0.131
         version: 4.0.131(react@19.3.1)(zod@4.6.7)
@@ -377,6 +383,9 @@ importers:
         version: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.3(@noble/hashes@2.3.0))(vite@6.4.5(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
+
+  '@types/html-to-text@9.0.4':
+    resolution: {integrity: sha512-pUY3cKH/Nm2yYrEmDlPR1mR7yszjGx4DrwPjQ702C4/D5CwHuZTgZdIdwPkRbcuhs7BAh2L5rg3CL5cbRiGTCQ==}
 
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
@@ -7253,6 +7262,8 @@ ignoredOptionalDependencies:
   - msgpackr-extract
 
 snapshots:
+
+  '@types/html-to-text@9.0.4': {}
 
   '@adobe/css-tools@4.5.0': {}
 

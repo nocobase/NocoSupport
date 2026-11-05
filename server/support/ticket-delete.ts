@@ -1,3 +1,4 @@
+import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
 import { parameterIdentity } from '@nocobase/lifecycle';
 
@@ -19,6 +20,18 @@ export async function deleteTicket(
   actorId: string,
 ): Promise<void> {
   const id = String(ticket.id);
+  if (
+    await connection
+      .repository('tickets')
+      .exists({ filter: { mergedIntoId: id } })
+  )
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      reason: 'TICKET_HAS_MERGED_TICKETS',
+      domain: 'support',
+      message:
+        'This ticket is the destination of a merge and must remain traceable.',
+    });
   const { query } = connection;
   const now = new Date();
 
@@ -40,6 +53,22 @@ export async function deleteTicket(
     await detachFiles(connection, 'ticketEntry', String(entry.id), []);
   await detachFiles(connection, 'ticket', id, []);
 
+  // Preserve deduplication tombstones after ticket deletion.
+  await connection.repository('supportMailMessages').updateMany({
+    filter: { ticketId: id },
+    values: {
+      ticketId: null,
+      entryId: null,
+      state: 'ignored',
+      reason: 'MAIL_TICKET_DELETED',
+    },
+  });
+  for (const table of [
+    'supportMailDeliveries',
+    'supportMailFollowers',
+    'supportMailThreads',
+  ])
+    await connection.repository(table).deleteMany({ filter: { ticketId: id } });
   for (const table of [
     'ticketEntries',
     'ticketNextResponses',

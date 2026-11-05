@@ -1,0 +1,85 @@
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken } from '@nocobase/db';
+import {
+  ServiceProvider,
+  createServiceToken,
+} from '@nocobase/service-provider';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import type { ScheduleExecutor } from '@nocobase/jobs';
+import { lifecycleRuntimeToken } from './lifecycles.js';
+import { supportTitle } from '../support/resources.js';
+import { SupportMailService } from './support-mail/service.js';
+import {
+  MAILBOX_SETTINGS,
+  PENDING_MAIL_SETTINGS,
+  MAIL_OPERATIONS,
+} from './support-mail/contracts.js';
+
+export const supportMailToken =
+  createServiceToken<SupportMailService>('app/support-mail');
+
+export default class SupportMailProvider extends ServiceProvider<Application> {
+  readonly name = 'app/support-mail';
+  private schedule?: ScheduleExecutor;
+  override register(): void {
+    this.app.container.singleton(
+      supportMailToken,
+      () =>
+        new SupportMailService(
+          this.app.container.resolve(databaseManagerToken),
+          () => this.app.container.resolve(lifecycleRuntimeToken),
+          this.app.container.resolve(mailServiceToken),
+          this.app.container.resolve(serverFileRepositoryManagerToken),
+        ),
+    );
+  }
+  override boot(): Promise<void> {
+    const authz = this.app.container.resolve(authorizationToken);
+    for (const [id, label, actions] of [
+      [MAILBOX_SETTINGS, 'mailboxes', ['read', 'update', 'connect']],
+      [PENDING_MAIL_SETTINGS, 'pendingMail', ['read', 'claim', 'ignore']],
+      [MAIL_OPERATIONS, 'mailOperations', ['retry', 'merge']],
+    ] as const) {
+      authz.settings.add({
+        id,
+        title: supportTitle(`settings.${label}`),
+        actions: actions.map((name) => ({
+          name,
+          title: supportTitle(`actions.${name}`),
+        })),
+      });
+      authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
+    }
+    return Promise.resolve();
+  }
+  override async start(): Promise<void> {
+    const poll = async (accountId?: string) => {
+      try {
+        await this.app.container.resolve(supportMailToken).poll(accountId);
+      } catch {
+        this.app.container
+          .resolve(loggingToken)
+          .getLogger('support-mail')
+          .warn('Support mail consumption failed; inspect mailbox syncError.');
+      }
+    };
+    this.schedule = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('app.support-mail');
+    await this.schedule.addJob({
+      name: 'consume',
+      options: { every: 60_000 },
+      payload: {},
+      execute: () => poll(),
+    });
+    await this.schedule.setup();
+  }
+  override async shutdown(): Promise<void> {
+    await this.schedule?.shutdown();
+    await this.app.container.resolve(supportMailToken).drain();
+  }
+}

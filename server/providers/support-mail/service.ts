@@ -1,0 +1,1383 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import type { MailService } from '@nocobase/app-plugin-mail/server';
+import type { MailComposeInput, MailMessage } from '@nocobase/app-plugin-mail';
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import { ApiError } from '@nocobase/app-server/router';
+import {
+  appendEntry,
+  createTicket,
+  updateTicketIf,
+} from '../../support/tickets.js';
+import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { slaOnCustomerMessage } from '../../support/sla.js';
+import {
+  slaPolicyOfRow,
+  slaRecordOf,
+  slaValues,
+} from '../../support/ticket-rows.js';
+import {
+  FILES_ACCESS_PATH,
+  FILES_COLLECTION,
+  FILES_DISK,
+  filesRuntime,
+  uploadRefusal,
+} from '../../support/files.js';
+import { readSetting } from '../../support/settings.js';
+import type { Priority } from '../../support/values.js';
+import {
+  mailSubject,
+  mailBody,
+  normalizeMessageId,
+  type IncomingMail,
+  automaticMail,
+} from './contracts.js';
+
+type Row = Record<string, unknown>;
+const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : value instanceof Date
+        ? value.toISOString()
+        : '';
+const address = (value: string) => value.trim().toLowerCase();
+export function json<T>(value: unknown): T {
+  return (typeof value === 'string' ? JSON.parse(value) : value) as T;
+}
+export function mailError(
+  reason: string,
+  status:
+    | 'FAILED_PRECONDITION'
+    | 'NOT_FOUND'
+    | 'INVALID_ARGUMENT' = 'FAILED_PRECONDITION',
+): ApiError {
+  return new ApiError({ status, domain: 'support', reason, message: reason });
+}
+export interface MailboxInput {
+  serviceUserId: string;
+  accountId: string;
+  identityId: string;
+  displayName: string;
+  enabled: boolean;
+  serviceId: string | null;
+  priority: Priority;
+  tagIds: string[];
+  acknowledge: boolean;
+  ackEn: string;
+  ackZh: string;
+  locale: 'en-US' | 'zh-CN';
+}
+
+/** The application stores business associations only. Mail owns credentials, synchronization and its sending outbox. */
+export class SupportMailService {
+  constructor(
+    readonly database: DatabaseManager,
+    readonly runtime: () => LifecycleRuntime,
+    readonly mail: MailService,
+    readonly files: ServerFileRepositoryManager,
+  ) {}
+  async drain(): Promise<void> {
+    await Promise.allSettled([
+      ...this.consuming.values(),
+      ...this.submitting.values(),
+    ]);
+  }
+  private root() {
+    return this.database.connection();
+  }
+  async mailbox(id: string, connection = this.root()): Promise<Row> {
+    const row = await connection
+      .repository('supportMailboxes')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAILBOX_NOT_FOUND', 'NOT_FOUND');
+    return row;
+  }
+  async serviceActor(userId: string): Promise<string> {
+    const user = await this.root()
+      .repository('user')
+      .findOne({ filter: { id: userId } });
+    if (!user || user.kind !== 'service' || user.disabledAt || user.deletedAt)
+      throw mailError('MAIL_SERVICE_USER_REQUIRED', 'INVALID_ARGUMENT');
+    return str(user.id);
+  }
+  async prepareMailbox(input: MailboxInput, id?: string) {
+    const previous = id ? await this.mailbox(id) : undefined;
+    if (
+      previous &&
+      (previous.accountId !== input.accountId ||
+        previous.serviceUserId !== input.serviceUserId)
+    )
+      throw mailError('MAIL_ACCOUNT_IMMUTABLE');
+    // An administrator must still be able to disable an unavailable account or a disabled service identity.
+    if (previous && !input.enabled)
+      return {
+        ...input,
+        address: str(previous.address),
+        cursor: str(previous.cursor) || null,
+        enabledAt: previous.enabledAt
+          ? new Date(str(previous.enabledAt))
+          : null,
+        updatedAt: new Date(),
+        syncError: str(previous.syncError) || null,
+      };
+
+    await this.serviceActor(input.serviceUserId);
+    const ctx = { actorId: input.serviceUserId };
+    const account = (await this.mail.listAccounts(ctx)).find(
+      (a) => a.id === input.accountId,
+    );
+    const identity = (
+      await this.mail.listIdentities(ctx, input.accountId)
+    ).find((i) => i.id === input.identityId && i.canSend);
+    if (
+      !account ||
+      account.userId !== input.serviceUserId ||
+      !identity ||
+      address(identity.address) !== address(account.address)
+    )
+      throw mailError('MAIL_ACCOUNT_INVALID', 'INVALID_ARGUMENT');
+    if (input.enabled && account.status !== 'active')
+      throw mailError('MAIL_ACCOUNT_INACTIVE');
+    if (
+      input.serviceId &&
+      !(await this.root()
+        .repository('services')
+        .exists({ filter: { id: input.serviceId, enabled: true } }))
+    )
+      throw mailError('MAIL_SERVICE_INVALID', 'INVALID_ARGUMENT');
+    for (const tagId of input.tagIds)
+      if (
+        !(await this.root()
+          .repository('tags')
+          .exists({ filter: { id: tagId, enabled: true } }))
+      )
+        throw mailError('MAIL_TAG_INVALID', 'INVALID_ARGUMENT');
+    let cursor = previous?.cursor ? str(previous.cursor) : null;
+    let enabledAt = previous?.enabledAt
+      ? new Date(str(previous.enabledAt))
+      : null;
+    if (input.enabled && !previous?.enabled) {
+      cursor = null;
+      enabledAt = new Date();
+    }
+    return {
+      ...input,
+      address: address(account.address),
+      cursor,
+      enabledAt,
+      updatedAt: new Date(),
+      syncError: null,
+    };
+  }
+
+  async syncMailboxIdentity(id: string): Promise<void> {
+    const row = await this.mailbox(id);
+    await this.mail.updateIdentity(
+      { actorId: str(row.serviceUserId) },
+      {
+        accountId: str(row.accountId),
+        identityId: str(row.identityId),
+        displayName: str(row.displayName),
+      },
+    );
+  }
+
+  /** One public keyset page per enabled mailbox each minute; completed scans restart at the newest message. */
+  private readonly submitting = new Map<string, Promise<void>>();
+  private readonly consuming = new Map<string, Promise<void>>();
+  async poll(accountId?: string): Promise<void> {
+    const rows = await this.root()
+      .repository('supportMailboxes')
+      .findMany({
+        filter: { enabled: true, ...(accountId ? { accountId } : {}) },
+      });
+    let failure: unknown;
+    for (const row of rows) {
+      const id = str(row.id);
+      let running = this.consuming.get(id);
+      if (!running) {
+        running = this.consume(row).finally(() => {
+          this.consuming.delete(id);
+        });
+        this.consuming.set(id, running);
+      }
+      try {
+        await running;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    if (failure)
+      throw failure instanceof Error
+        ? failure
+        : new Error('Mail consumption failed.', { cause: failure });
+  }
+  private async consume(mailbox: Row): Promise<void> {
+    try {
+      const ctx = { actorId: str(mailbox.serviceUserId) };
+      const accountId = str(mailbox.accountId);
+      // Mail owns provider synchronization and coalesces requests with its active run.
+      await this.mail.startSync(ctx, { accountId, mode: 'incremental' });
+      const page = await this.mail.listMessages(ctx, {
+        accountIds: [accountId],
+        cursor: str(mailbox.cursor) || undefined,
+        limit: 100,
+      });
+      const boundary = new Date(str(mailbox.enabledAt)).getTime();
+      const deliveries = await this.root()
+        .repository('supportMailDeliveries')
+        .findMany({
+          filter: { mailboxId: str(mailbox.id), submissionId: null },
+          limit: 100,
+        });
+      for (const row of deliveries) await this.submit(str(row.id));
+      const known = page.items.length
+        ? await this.root()
+            .repository('supportMailMessages')
+            .findMany({
+              filter: (f) =>
+                f.and([
+                  f.string('mailboxId').eq(str(mailbox.id)),
+                  f.or(
+                    page.items.map((m) => f.string('dedupKey').eq(this.key(m))),
+                  ),
+                ]),
+            })
+        : [];
+      const completed = new Set(
+        known
+          .filter(
+            (r) => r.state !== 'retry' && r.reason !== 'MAIL_THREAD_NOT_FOUND',
+          )
+          .map((r) => str(r.dedupKey)),
+      );
+      // Public lists sort newest first. Process each page oldest first so header-linked replies
+      // on that page can find their original message. Cross-page unresolved threads remain pending.
+      for (const summary of [...page.items].reverse()) {
+        const at = Date.parse(summary.receivedAt ?? summary.sentAt ?? '');
+        // beta.21 exposes provider dates, not local insertion order: pre-enable and undated mail is excluded.
+        if (
+          !Number.isFinite(at) ||
+          at < boundary ||
+          summary.draft ||
+          completed.has(this.key(summary))
+        )
+          continue;
+        try {
+          const message = await this.mail.getMessage(
+            ctx,
+            accountId,
+            summary.id,
+          );
+          if (!message) continue;
+          await this.ingest(mailbox, {
+            message,
+            ready:
+              !message.contentStatus || message.contentStatus === 'complete',
+          });
+        } catch (error) {
+          // One bad message must not prevent its neighbours from being consumed. Retain a durable,
+          // individually reachable retry even when public detail loading failed before ingest.
+          const message = {
+            ...summary,
+            references: [],
+            replyTo: [],
+            attachments: [],
+          };
+          const reason =
+            error instanceof ApiError ? error.reason : 'MAIL_PROCESSING_FAILED';
+          await this.root()
+            .repository('supportMailMessages')
+            .upsertOne({
+              filter: {
+                mailboxId: str(mailbox.id),
+                dedupKey: this.key(summary),
+              },
+              create: {
+                id: randomUUID(),
+                mailboxId: str(mailbox.id),
+                dedupKey: this.key(summary),
+                messageId: summary.id,
+                internetMessageId:
+                  normalizeMessageId(summary.internetMessageId) || null,
+                state: 'retry',
+                reason,
+                snapshot: { message, ready: false },
+                createdAt: new Date(),
+              },
+              update: { reason },
+            });
+        }
+      }
+      const last = page.items.at(-1);
+      const oldest = Date.parse(last?.receivedAt ?? last?.sentAt ?? '');
+      // Restart the date-bounded scan instead of treating a page cursor as an append-only feed.
+      // This also revisits late-synced eligible mail and deferred bodies on subsequent cycles.
+      const nextCursor = oldest < boundary ? null : (page.nextCursor ?? null);
+      if (nextCursor !== mailbox.cursor || mailbox.syncError)
+        await this.root()
+          .repository('supportMailboxes')
+          .updateOne({
+            filter: (f) =>
+              f.and([
+                f.string('id').eq(str(mailbox.id)),
+                f.date('enabledAt').notBefore(new Date(str(mailbox.enabledAt))),
+                f.date('enabledAt').notAfter(new Date(str(mailbox.enabledAt))),
+              ]),
+            values: { cursor: nextCursor, syncError: null },
+          });
+    } catch (error) {
+      const reason =
+        error instanceof ApiError ? error.reason : 'MAIL_SYNC_FAILED';
+      if (mailbox.syncError !== reason)
+        await this.root()
+          .repository('supportMailboxes')
+          .updateOne({
+            filter: { id: str(mailbox.id) },
+            values: { syncError: reason },
+          });
+      throw error;
+    }
+  }
+  private key(
+    message: Pick<MailMessage, 'internetMessageId' | 'providerMessageId'>,
+  ) {
+    const internet = normalizeMessageId(message.internetMessageId);
+    return createHash('sha256')
+      .update(
+        internet ? `mid:${internet}` : `provider:${message.providerMessageId}`,
+      )
+      .digest('hex');
+  }
+  private async contact(
+    email: string,
+    connection: DatabaseConnection,
+  ): Promise<Row | undefined> {
+    // SQL lower(), rather than walking the contact table; duplicate addresses deliberately require a person to choose.
+    const rows = await connection.query
+      .selectFrom('contacts')
+      .selectAll()
+      .where((eb) => eb(eb.fn.lower('email'), '=', address(email)))
+      .limit(2)
+      .execute();
+    return rows.length === 1 ? rows[0] : undefined;
+  }
+  private async canonical(
+    connection: DatabaseConnection,
+    id: string,
+  ): Promise<Row | undefined> {
+    const visited = new Set<string>();
+    while (!visited.has(id)) {
+      visited.add(id);
+      const ticket = await connection
+        .repository('tickets')
+        .findOne({ filter: { id } });
+      if (!ticket || !ticket.mergedIntoId) return ticket;
+      id = str(ticket.mergedIntoId);
+    }
+    throw mailError('MAIL_MERGE_CYCLE');
+  }
+  private async target(
+    connection: DatabaseConnection,
+    mailbox: Row,
+    message: MailMessage,
+    contact: Row,
+  ): Promise<{ ticket?: Row; reason?: string }> {
+    const candidates = new Set<string>();
+    const refs = [
+      ...message.references,
+      ...(message.inReplyTo ? [message.inReplyTo] : []),
+    ]
+      .map(normalizeMessageId)
+      .filter(Boolean);
+    if (refs.length) {
+      const links = await connection
+        .repository('supportMailMessages')
+        .findMany({
+          filter: (f) =>
+            f.and([
+              f.string('mailboxId').eq(str(mailbox.id)),
+              f.or(
+                refs.map((ref) =>
+                  f
+                    .string('dedupKey')
+                    .eq(
+                      createHash('sha256').update(`mid:${ref}`).digest('hex'),
+                    ),
+                ),
+              ),
+            ]),
+        });
+      for (const link of links)
+        if (link.ticketId) candidates.add(str(link.ticketId));
+    }
+    const number = message.subject.match(/\[#(\d+)\]/)?.[1];
+    if (number) {
+      const ticket = await connection
+        .repository('tickets')
+        .findOne({ filter: { number: Number(number) } });
+      if (ticket) candidates.add(str(ticket.id));
+      else return { reason: 'MAIL_THREAD_NOT_FOUND' };
+    }
+    const resolved = new Map<string, Row>();
+    for (const id of candidates) {
+      const ticket = await this.canonical(connection, id);
+      if (ticket) resolved.set(str(ticket.id), ticket);
+    }
+    if (resolved.size > 1) return { reason: 'MAIL_THREAD_CONFLICT' };
+    const ticket = [...resolved.values()][0];
+    if (!ticket) return refs.length ? { reason: 'MAIL_THREAD_NOT_FOUND' } : {};
+    const belongs =
+      ticket.contactId === contact.id ||
+      (await connection.repository('supportMailFollowers').exists({
+        filter: { ticketId: str(ticket.id), contactId: str(contact.id) },
+      }));
+    const hasMailbox = await connection
+      .repository('supportMailThreads')
+      .exists({
+        filter: { ticketId: str(ticket.id), mailboxId: str(mailbox.id) },
+      });
+    return belongs && hasMailbox
+      ? { ticket }
+      : { reason: 'MAIL_THREAD_FORBIDDEN' };
+  }
+  private async ingest(mailbox: Row, item: IncomingMail): Promise<void> {
+    const { message } = item;
+    if (message.accountId !== mailbox.accountId)
+      throw mailError('MAIL_ACCOUNT_MISMATCH');
+    const dedupKey = this.key(message);
+    const previous = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { mailboxId: str(mailbox.id), dedupKey } });
+    if (
+      previous?.state === 'pending' &&
+      previous.reason === 'MAIL_THREAD_NOT_FOUND'
+    ) {
+      await this.root()
+        .repository('supportMailMessages')
+        .updateOne({
+          filter: { id: str(previous.id) },
+          values: { state: 'retry' },
+        });
+      previous.state = 'retry';
+    }
+    if (previous && previous.state !== 'retry') {
+      if (previous.ticketId) await this.submitTicket(str(previous.ticketId));
+      return;
+    }
+    const own = await this.root()
+      .repository('supportMailboxes')
+      .findMany({ select: (s) => s.fields('address') });
+    const sender = address(message.from?.address ?? '');
+    // Outgoing changes fill Message-ID mappings for replies to the actual provider-generated header.
+    let delivery = await this.root()
+      .repository('supportMailDeliveries')
+      .findOne({
+        filter: {
+          mailboxId: str(mailbox.id),
+          providerMessageId: message.providerMessageId,
+        },
+      });
+    if (!delivery && own.some((row) => address(str(row.address)) === sender)) {
+      // Queued submissions acquire provider IDs after sendMessage returns. Resolve the public history before
+      // filtering our sent copy, so a header-only customer reply can find its ticket without the subject marker.
+      for (let offset = 0; offset < 1000 && !delivery; offset += 100) {
+        const page = await this.mail.listSubmissionsPage(
+          { actorId: str(mailbox.serviceUserId) },
+          false,
+          offset,
+          false,
+          100,
+        );
+        const submitted = page.items.find(
+          (entry) => entry.providerMessageId === message.providerMessageId,
+        );
+        if (submitted)
+          delivery = await this.root()
+            .repository('supportMailDeliveries')
+            .findOne({
+              filter: {
+                mailboxId: str(mailbox.id),
+                submissionId: submitted.id,
+              },
+            });
+        if (offset + 100 >= page.total) break;
+      }
+    }
+    const filtered =
+      own.some((row) => address(str(row.address)) === sender) ||
+      automaticMail(message);
+    const id = previous ? str(previous.id) : randomUUID();
+    if (!previous)
+      await this.root()
+        .repository('supportMailMessages')
+        .createOne({
+          values: {
+            id,
+            mailboxId: str(mailbox.id),
+            dedupKey,
+            messageId: message.id,
+            internetMessageId:
+              normalizeMessageId(message.internetMessageId) || null,
+            state: delivery ? 'processed' : filtered ? 'ignored' : 'retry',
+            reason: filtered ? 'MAIL_FILTERED' : null,
+            snapshot: { ...item },
+            ticketId: delivery?.ticketId ?? null,
+            entryId: delivery?.entryId ?? null,
+            createdAt: new Date(),
+          },
+        });
+    if (previous && (delivery || filtered)) {
+      await this.root()
+        .repository('supportMailMessages')
+        .updateOne({
+          filter: { id },
+          values: {
+            state: delivery ? 'processed' : 'ignored',
+            reason: filtered ? 'MAIL_FILTERED' : null,
+            snapshot: { ...item },
+          },
+        });
+      return;
+    }
+    if (!item.ready && !filtered && !delivery) {
+      await this.root()
+        .repository('supportMailMessages')
+        .updateOne({
+          filter: { id },
+          values: {
+            state: 'retry',
+            reason: 'MAIL_CONTENT_INCOMPLETE',
+            snapshot: { ...item },
+          },
+        });
+      return;
+    }
+    try {
+      const files =
+        delivery || filtered
+          ? []
+          : await this.downloadIncoming(mailbox, message);
+      await this.database.transaction(async (connection) => {
+        const currentMailbox = await this.mailbox(str(mailbox.id), connection);
+        if (!currentMailbox.enabled) throw mailError('MAILBOX_DISABLED');
+        const claimed = await connection
+          .repository('supportMailMessages')
+          .updateMany({
+            filter: { id, state: 'retry' },
+            values: { state: 'processing' },
+          });
+        if (!claimed.updatedCount) return;
+        if (previous)
+          await connection
+            .repository('supportMailMessages')
+            .updateOne({ filter: { id }, values: { snapshot: { ...item } } });
+        if (delivery || filtered) return;
+        const contact = sender
+          ? await this.contact(sender, connection)
+          : undefined;
+        if (!contact) {
+          await connection.repository('supportMailMessages').updateOne({
+            filter: { id },
+            values: { state: 'pending', reason: 'MAIL_SENDER_UNKNOWN' },
+          });
+          return;
+        }
+        const target = await this.target(connection, mailbox, message, contact);
+        if (target.reason) {
+          await connection.repository('supportMailMessages').updateOne({
+            filter: { id },
+            values: { state: 'pending', reason: target.reason },
+          });
+          return;
+        }
+        await this.convert(
+          connection,
+          mailbox,
+          id,
+          item,
+          contact,
+          target.ticket,
+          files,
+        );
+      });
+    } catch (error) {
+      await this.root()
+        .repository('supportMailMessages')
+        .updateOne({
+          filter: { id },
+          values: {
+            reason:
+              error instanceof ApiError
+                ? error.reason
+                : 'MAIL_PROCESSING_FAILED',
+          },
+        });
+      throw error;
+    }
+    const recorded = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (recorded?.ticketId) await this.submitTicket(str(recorded.ticketId));
+  }
+  private async followers(
+    connection: DatabaseConnection,
+    ticketId: string,
+    message: MailMessage,
+  ) {
+    const own = await connection
+      .repository('supportMailboxes')
+      .findMany({ select: (s) => s.fields('address') });
+    for (const cc of message.cc) {
+      if (own.some((row) => address(str(row.address)) === address(cc.address)))
+        continue;
+      const contact = await this.contact(cc.address, connection);
+      if (!contact || !contact.employed) continue;
+      if (
+        !(await connection
+          .repository('supportMailFollowers')
+          .exists({ filter: { ticketId, contactId: str(contact.id) } }))
+      )
+        await connection.repository('supportMailFollowers').createOne({
+          values: { id: randomUUID(), ticketId, contactId: str(contact.id) },
+        });
+    }
+  }
+  private async downloadIncoming(
+    mailbox: Row,
+    message: MailMessage,
+  ): Promise<File[]> {
+    const policy = (await readSetting(this.root(), 'uploads')).values;
+    if (message.attachments.length > policy.maxFiles)
+      throw mailError('MAIL_TOO_MANY_ATTACHMENTS');
+    const result: File[] = [];
+    for (const attachment of message.attachments) {
+      const content = await this.mail.getAttachment(
+        { actorId: str(mailbox.serviceUserId) },
+        str(mailbox.accountId),
+        message.id,
+        attachment.id,
+      );
+      const cap = policy.maxFileSizeMb * 1024 * 1024;
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      const reader = content.stream.getReader();
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > cap) throw mailError('FILE_TOO_LARGE');
+          chunks.push(part.value);
+        }
+      } finally {
+        await reader.cancel();
+        reader.releaseLock();
+      }
+      result.push(
+        new File([Buffer.concat(chunks)], content.fileName, {
+          type: content.contentType,
+        }),
+      );
+    }
+    return result;
+  }
+  private async incomingFiles(
+    connection: DatabaseConnection,
+    mailbox: Row,
+    files: readonly File[],
+    entryId: string,
+  ) {
+    const policy = (await readSetting(connection, 'uploads')).values;
+    for (const file of files) {
+      const repository = this.files.repository(FILES_COLLECTION, {
+        transaction: connection,
+        disk: FILES_DISK,
+        accessPath: FILES_ACCESS_PATH,
+        policy: {
+          read: true,
+          create: {
+            scope: true,
+            defaults: { uploadedById: str(mailbox.serviceUserId) },
+          },
+          update: false,
+          delete: false,
+        },
+      });
+      const { record } = await repository.uploadOne({
+        file,
+      });
+      const refusal = await uploadRefusal(record as unknown as Row, policy);
+      if (refusal) throw mailError(refusal.reason);
+      await connection.repository(FILES_COLLECTION).updateOne({
+        filter: { id: record.id },
+        values: {
+          ownerType: 'ticketEntry',
+          ownerId: entryId,
+          attachedAt: new Date(),
+        },
+      });
+    }
+  }
+  private async convert(
+    connection: DatabaseConnection,
+    mailbox: Row,
+    id: string,
+    item: IncomingMail,
+    contact: Row,
+    existing?: Row,
+    incomingFiles: readonly File[] = [],
+  ) {
+    const company = await connection
+      .repository('companies')
+      .findOne({ filter: { id: str(contact.companyId), status: 'active' } });
+    if (!company || !contact.employed) {
+      await connection.repository('supportMailMessages').updateOne({
+        filter: { id },
+        values: { state: 'pending', reason: 'MAIL_CONTACT_INACTIVE' },
+      });
+      return;
+    }
+    const now = new Date();
+    const actorId = str(mailbox.serviceUserId);
+    const runtime = this.runtime();
+    let ticket = existing;
+    if (ticket?.status === 'done') {
+      const substatus = await connection
+        .repository('ticketSubstatuses')
+        .findOne({ filter: { id: str(ticket.substatusId) } });
+      const parameters = (await runtime.resolveParameters(TICKET_LIFECYCLE, {
+        record: ticket as never,
+        transactionHandle: connection,
+        purpose: 'preview',
+      })) as { reopenWithinDays: number };
+      const until = reopenUntil(
+        ticket.completedAt,
+        parameters.reopenWithinDays,
+      );
+      if (substatus?.key === 'closed' || !until || now > until) {
+        await connection.repository('supportMailMessages').updateOne({
+          filter: { id },
+          values: {
+            state: 'pending',
+            reason: 'MAIL_TICKET_CLOSED',
+            ticketId: str(ticket.id),
+          },
+        });
+        return;
+      }
+    }
+    const created = !ticket;
+    if (!ticket) {
+      const result = await createTicket(
+        connection,
+        runtime,
+        {
+          title: (
+            item.message.subject ||
+            item.message.from?.address ||
+            str(mailbox.address)
+          ).slice(0, 255),
+          description: mailBody(item.message),
+          companyId: str(contact.companyId),
+          contactId: str(contact.id),
+          source: 'email',
+          priority: mailbox.priority as Priority,
+          tagIds: json<string[]>(mailbox.tagIds),
+          ownerId: null,
+        },
+        actorId,
+        { serviceId: str(mailbox.serviceId) || null },
+      );
+      ticket = (await connection
+        .repository('tickets')
+        .findOne({ filter: { id: result.id } }))!;
+    }
+    const ticketId = str(ticket.id);
+    const entry = await appendEntry(connection, {
+      ticketId,
+      at: now,
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: str(contact.userId) || null,
+      content: mailBody(item.message),
+      customerVisible: true,
+    });
+    await this.incomingFiles(connection, mailbox, incomingFiles, str(entry.id));
+    if (ticket.status === 'paused' || ticket.status === 'done') {
+      await runtime.fire(
+        TICKET_LIFECYCLE,
+        ticketId,
+        ticket.status === 'done' ? 'reopen' : 'customerReplied',
+        {
+          actor: { id: actorId },
+          requestId: `email:${id}`,
+          transaction: connection,
+        },
+      );
+      ticket = (await connection
+        .repository('tickets')
+        .findOne({ filter: { id: ticketId } }))!;
+    }
+    const sla = slaOnCustomerMessage(
+      slaPolicyOfRow(ticket),
+      slaRecordOf(ticket),
+      now,
+    );
+    if (
+      !(await updateTicketIf(
+        connection,
+        ticketId,
+        Number(ticket.lifecycleVersion),
+        { ...(sla ? slaValues(sla) : {}), updatedAt: now },
+      ))
+    )
+      throw mailError('RECORD_CHANGED');
+    await connection.repository('supportMailThreads').upsertOne({
+      filter: { ticketId, mailboxId: str(mailbox.id) },
+      create: {
+        id: randomUUID(),
+        ticketId,
+        mailboxId: str(mailbox.id),
+        subject: item.message.subject,
+        replyMessageId: item.message.id,
+      },
+      update: { replyMessageId: item.message.id },
+    });
+    await this.followers(connection, ticketId, item.message);
+    await connection.repository('supportMailMessages').updateOne({
+      filter: { id },
+      values: {
+        state: 'processed',
+        reason: null,
+        ticketId,
+        entryId: str(entry.id),
+      },
+    });
+    if (created && mailbox.acknowledge) {
+      const template = str(
+        mailbox.locale === 'zh-CN' ? mailbox.ackZh : mailbox.ackEn,
+      );
+      await this.recordDelivery(
+        connection,
+        ticketId,
+        mailbox,
+        null,
+        `ack:${id}`,
+        template.replaceAll('{{number}}', str(ticket.number)),
+      );
+    }
+  }
+  async retryIncoming(id: string): Promise<void> {
+    const row = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    if (row.state === 'processed' || row.state === 'ignored') return;
+    if (row.state !== 'retry') throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const message = await this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      str(row.messageId),
+    );
+    if (!message) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    await this.ingest(mailbox, {
+      message,
+      ready: !message.contentStatus || message.contentStatus === 'complete',
+    });
+  }
+
+  async prepareClaim(
+    id: string,
+  ): Promise<{ item: IncomingMail; files: File[] }> {
+    const row = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    // A settled receipt can replay after Mail has removed the original message. No native read is needed then.
+    if (row.state !== 'pending' && row.state !== 'retry')
+      return { item: json<IncomingMail>(row.snapshot), files: [] };
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    const fresh = await this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      str(row.messageId),
+    );
+    const item = fresh
+      ? {
+          message: fresh,
+          ready: !fresh.contentStatus || fresh.contentStatus === 'complete',
+        }
+      : json<IncomingMail>(row.snapshot);
+    if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
+    return { item, files: await this.downloadIncoming(mailbox, item.message) };
+  }
+
+  async claim(
+    connection: DatabaseConnection,
+    id: string,
+    input: { contactId?: string; companyId?: string; name?: string },
+    prepared: { item: IncomingMail; files: File[] },
+  ) {
+    const row = await connection.repository('supportMailMessages').findOne({
+      filter: (f) =>
+        f.and([
+          f.string('id').eq(id),
+          f.or([
+            f.string('state').eq('pending'),
+            f.string('state').eq('retry'),
+          ]),
+        ]),
+    });
+    if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    const claimed = await connection
+      .repository('supportMailMessages')
+      .updateMany({
+        filter: (f) =>
+          f.and([
+            f.string('id').eq(id),
+            f.or([
+              f.string('state').eq('pending'),
+              f.string('state').eq('retry'),
+            ]),
+          ]),
+        values: { state: 'processing' },
+      });
+    if (!claimed.updatedCount) throw mailError('MAIL_ALREADY_CLAIMED');
+    const mailbox = await this.mailbox(str(row.mailboxId), connection);
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const { item, files } = prepared;
+    if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
+    let contact = input.contactId
+      ? await connection
+          .repository('contacts')
+          .findOne({ filter: { id: input.contactId } })
+      : undefined;
+    if (!contact && input.companyId && input.name) {
+      const company = await connection
+        .repository('companies')
+        .findOne({ filter: { id: input.companyId, status: 'active' } });
+      if (!company || !item.message.from?.address)
+        throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
+      const { record } = await connection.repository('contacts').createOne({
+        values: {
+          id: randomUUID(),
+          name: input.name,
+          companyId: input.companyId,
+          email: address(item.message.from.address),
+          employed: true,
+          primary: false,
+          portalAccess: false,
+          ownerId: str(company.ownerId),
+          createdById: str(company.ownerId),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+      contact = record;
+    }
+    if (
+      !contact ||
+      address(str(contact.email)) !== address(item.message.from?.address ?? '')
+    )
+      throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
+    const target = await this.target(
+      connection,
+      mailbox,
+      item.message,
+      contact,
+    );
+    if (target.reason) throw mailError(target.reason);
+    await this.convert(
+      connection,
+      mailbox,
+      id,
+      item,
+      contact,
+      target.ticket,
+      files,
+    );
+    const converted = await connection
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (converted?.state !== 'processed')
+      throw mailError(str(converted?.reason) || 'MAIL_PROCESSING_FAILED');
+    return { id };
+  }
+  private async recordDelivery(
+    connection: DatabaseConnection,
+    ticketId: string,
+    mailbox: Row,
+    entryId: string | null,
+    operationKey: string,
+    text: string,
+  ) {
+    if (
+      !(await connection
+        .repository('supportMailDeliveries')
+        .exists({ filter: { operationKey } }))
+    )
+      await connection.repository('supportMailDeliveries').createOne({
+        values: {
+          id: randomUUID(),
+          ticketId,
+          mailboxId: str(mailbox.id),
+          entryId,
+          operationKey,
+          text,
+          status: 'unsubmitted',
+          createdAt: new Date(),
+        },
+      });
+  }
+  async recordReply(
+    connection: DatabaseConnection,
+    ticketId: string,
+    entryId: string,
+    text: string,
+  ) {
+    const thread = await connection
+      .repository('supportMailThreads')
+      .findOne({ filter: { ticketId }, sort: (s) => [s.field('id').asc()] });
+    if (!thread) return;
+    await this.recordDelivery(
+      connection,
+      ticketId,
+      await this.mailbox(str(thread.mailboxId), connection),
+      entryId,
+      `entry:${entryId}`,
+      text,
+    );
+  }
+  async submitTicket(ticketId: string): Promise<void> {
+    const deliveries = await this.root()
+      .repository('supportMailDeliveries')
+      .findMany({ filter: { ticketId, submissionId: null }, limit: 100 });
+    for (const row of deliveries) await this.submit(str(row.id));
+  }
+  async submit(id: string): Promise<void> {
+    const current = this.submitting.get(id);
+    if (current) return current;
+    const running = this.performSubmit(id).finally(() => {
+      this.submitting.delete(id);
+    });
+    this.submitting.set(id, running);
+    return running;
+  }
+  private async performSubmit(id: string): Promise<void> {
+    const row = await this.root()
+      .repository('supportMailDeliveries')
+      .findOne({ filter: { id } });
+    if (!row || row.submissionId) return;
+    try {
+      const mailbox = await this.mailbox(str(row.mailboxId));
+      if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+      const ctx = { actorId: str(mailbox.serviceUserId) };
+      let compose = row.compose
+        ? json<MailComposeInput>(row.compose)
+        : undefined;
+      if (!compose) {
+        const ticket = await this.root()
+          .repository('tickets')
+          .findOne({ filter: { id: str(row.ticketId) } });
+        if (!ticket) throw mailError('TICKET_NOT_FOUND');
+        const contact = await this.root()
+          .repository('contacts')
+          .findOne({ filter: { id: str(ticket.contactId), employed: true } });
+        if (!contact?.email) throw mailError('MAIL_RECIPIENT_UNAVAILABLE');
+        const followers = await this.root()
+          .query.selectFrom('supportMailFollowers')
+          .innerJoin(
+            'contacts',
+            'contacts.id',
+            'supportMailFollowers.contactId',
+          )
+          .select(['contacts.email'])
+          .where('supportMailFollowers.ticketId', '=', str(row.ticketId))
+          .where('contacts.employed', '=', true)
+          .execute();
+        const own = await this.root()
+          .repository('supportMailboxes')
+          .findMany({ select: (s) => s.fields('address') });
+        const excluded = new Set([
+          address(str(contact.email)),
+          ...own.map((m) => address(str(m.address))),
+        ]);
+        const cc = [
+          ...new Set(
+            followers
+              .map((f) => address(str(f.email)))
+              .filter((email) => email && !excluded.has(email)),
+          ),
+        ];
+        const thread = await this.root()
+          .repository('supportMailThreads')
+          .findOne({
+            filter: {
+              ticketId: str(row.ticketId),
+              mailboxId: str(row.mailboxId),
+            },
+          });
+        const attachmentIds: string[] = [];
+        if (row.entryId) {
+          const attachments = await this.root()
+            .repository(FILES_COLLECTION)
+            .findMany({
+              filter: { ownerType: 'ticketEntry', ownerId: str(row.entryId) },
+            });
+          for (const file of attachments) {
+            const disk = filesRuntime.current?.disk();
+            if (!disk) throw mailError('MAIL_FILES_UNAVAILABLE');
+            const uploaded = await this.mail.uploadAttachment(ctx, {
+              fileName: str(file.filename),
+              contentType: str(file.mimeType),
+              size: Number(file.size),
+              stream: Readable.toWeb(
+                await disk.getStream(str(file.key)),
+              ) as ReadableStream<Uint8Array>,
+            });
+            attachmentIds.push(uploaded.id);
+          }
+        }
+        compose = {
+          accountId: str(mailbox.accountId),
+          identityId: str(mailbox.identityId),
+          signatureId: null,
+          to: [{ address: str(contact.email) }],
+          cc: cc.map((email) => ({ address: email })),
+          subject: mailSubject(
+            Number(ticket.number),
+            str(thread?.subject ?? ticket.title),
+          ),
+          text: str(row.text),
+          attachmentIds,
+          inReplyToMessageId: str(thread?.replyMessageId) || undefined,
+          idempotencyKey: str(row.operationKey),
+        };
+        await this.root()
+          .repository('supportMailDeliveries')
+          .updateOne({ filter: { id }, values: { compose: { ...compose } } });
+      }
+      await this.mail.updateIdentity(ctx, {
+        accountId: str(mailbox.accountId),
+        identityId: str(mailbox.identityId),
+        displayName: str(mailbox.displayName),
+      });
+      const submission = await this.mail.sendMessage(ctx, compose);
+      await this.root()
+        .repository('supportMailDeliveries')
+        .updateOne({
+          filter: { id },
+          values: {
+            submissionId: submission.id,
+            providerMessageId: submission.providerMessageId ?? null,
+            status: submission.status,
+            error: submission.error?.code ?? null,
+          },
+        });
+    } catch (error) {
+      await this.root()
+        .repository('supportMailDeliveries')
+        .updateOne({
+          filter: { id },
+          values: {
+            error:
+              error instanceof ApiError
+                ? error.reason
+                : 'MAIL_SUBMIT_UNCERTAIN',
+          },
+        });
+    }
+  }
+  async deliveryStatuses(ticketId: string): Promise<Row[]> {
+    const rows = await this.root()
+      .repository('supportMailDeliveries')
+      .findMany({
+        filter: { ticketId },
+        limit: 100,
+        sort: (s) => [s.field('createdAt').desc()],
+      });
+    const results = new Map<string, Row>();
+    for (const mailboxId of new Set(rows.map((r) => str(r.mailboxId)))) {
+      const mailbox = await this.mailbox(mailboxId);
+      const wanted = new Set(
+        rows
+          .filter((r) => r.mailboxId === mailboxId && r.submissionId)
+          .map((r) => str(r.submissionId)),
+      );
+      for (let offset = 0; wanted.size && offset < 1000; offset += 100) {
+        const page = await this.mail.listSubmissionsPage(
+          { actorId: str(mailbox.serviceUserId) },
+          false,
+          offset,
+          false,
+          100,
+        );
+        for (const item of page.items)
+          if (wanted.delete(item.id)) results.set(item.id, { ...item });
+        if (offset + 100 >= page.total) break;
+      }
+    }
+    return rows.map((r) => {
+      const live = results.get(str(r.submissionId));
+      return {
+        ...r,
+        ...(live
+          ? {
+              status: live.status,
+              error:
+                (live.error as { code?: string } | undefined)?.code ?? null,
+              deliveryError: live.error ?? null,
+              canRetry: Boolean(live.canRetry),
+            }
+          : {
+              canRetry: !r.submissionId,
+              refreshUnavailable: Boolean(r.submissionId),
+            }),
+      };
+    });
+  }
+  async retry(id: string): Promise<void> {
+    const row = await this.root()
+      .repository('supportMailDeliveries')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAIL_DELIVERY_NOT_FOUND', 'NOT_FOUND');
+    if (!row.submissionId) return this.submit(id); // Same persisted compose and stable Mail key, including response loss.
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const live = (await this.deliveryStatuses(str(row.ticketId))).find(
+      (entry) => entry.id === id,
+    );
+    if (live?.status !== 'failed' || !live.canRetry)
+      throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
+    const result = await this.mail.retrySubmission(
+      { actorId: str(mailbox.serviceUserId) },
+      str(row.submissionId),
+    );
+    await this.root()
+      .repository('supportMailDeliveries')
+      .updateOne({
+        filter: { id },
+        values: {
+          status: result.status,
+          providerMessageId: result.providerMessageId ?? null,
+          error: result.error?.code ?? null,
+        },
+      });
+  }
+  async merge(
+    connection: DatabaseConnection,
+    sourceId: string,
+    targetId: string,
+    actorId: string,
+  ) {
+    if (sourceId === targetId)
+      throw mailError('MAIL_MERGE_SELF', 'INVALID_ARGUMENT');
+    const source = await connection
+      .repository('tickets')
+      .findOne({ filter: { id: sourceId } });
+    const target = await connection
+      .repository('tickets')
+      .findOne({ filter: { id: targetId } });
+    if (!source || !target) throw mailError('TICKET_NOT_FOUND', 'NOT_FOUND');
+    if (source.mergedIntoId || target.mergedIntoId)
+      throw mailError('MAIL_ALREADY_MERGED');
+    if (
+      source.companyId !== target.companyId ||
+      source.contactId !== target.contactId
+    )
+      throw mailError('MAIL_MERGE_CUSTOMER_MISMATCH');
+    // Updating both versioned records in ID order serializes opposite merges through the existing ticket CAS.
+    for (const row of [source, target].sort((a, b) =>
+      str(a.id).localeCompare(str(b.id)),
+    ))
+      if (
+        !(await updateTicketIf(
+          connection,
+          str(row.id),
+          Number(row.lifecycleVersion),
+          {
+            ...(row.id === source.id ? { mergedIntoId: targetId } : {}),
+            updatedAt: new Date(),
+          },
+        ))
+      )
+        throw mailError('RECORD_CHANGED');
+    // Move the complete conversation, preserving each entry's identity and therefore its attachment ownership.
+    for (const table of [
+      'ticketEntries',
+      'supportMailMessages',
+      'supportMailDeliveries',
+    ])
+      await connection.repository(table).updateMany({
+        filter: { ticketId: sourceId },
+        values: { ticketId: targetId },
+      });
+    for (const [table, field] of [
+      ['supportMailFollowers', 'contactId'],
+      ['supportMailThreads', 'mailboxId'],
+      ['ticketParticipants', 'userId'],
+      ['ticketTags', 'tagId'],
+    ] as const) {
+      const rows = await connection
+        .repository(table)
+        .findMany({ filter: { ticketId: sourceId } });
+      for (const row of rows) {
+        if (
+          await connection.repository(table).exists({
+            filter: { ticketId: targetId, [field]: str(row[field]) },
+          })
+        )
+          await connection
+            .repository(table)
+            .deleteOne({ filter: { id: str(row.id) } });
+        else
+          await connection.repository(table).updateOne({
+            filter: { id: str(row.id) },
+            values: { ticketId: targetId },
+          });
+      }
+    }
+    await connection.repository(FILES_COLLECTION).updateMany({
+      filter: { ownerType: 'ticket', ownerId: sourceId },
+      values: { ownerId: targetId },
+    });
+    if (source.status !== 'done')
+      await this.runtime().fire(TICKET_LIFECYCLE, sourceId, 'complete', {
+        actor: { id: actorId },
+        requestId: `merge:${sourceId}`,
+        transaction: connection,
+      });
+    const closed = await connection
+      .repository('ticketSubstatuses')
+      .findOne({ filter: { key: 'closed', status: 'done' } });
+    await connection.repository('tickets').updateOne({
+      filter: { id: sourceId },
+      values: {
+        mergedIntoId: targetId,
+        ...(closed ? { substatusId: closed.id } : {}),
+      },
+    });
+    const now = new Date();
+    for (const [ticketId, other] of [
+      [sourceId, targetId],
+      [targetId, sourceId],
+    ])
+      await appendEntry(connection, {
+        ticketId,
+        at: now,
+        type: 'activity',
+        actorType: 'person',
+        actorId,
+        action: 'merged',
+        changes: [{ field: 'mergedIntoId', from: sourceId, to: other }],
+      });
+    return { sourceId, targetId };
+  }
+}

@@ -6,11 +6,13 @@ import {
   fileGuardRoutes,
   fileRepositoryRoutes,
 } from './files.js';
+import { supportMailRoutes } from './support/mail.js';
 import { supportRoutes } from './support/index.js';
 
 // The file guards come before the File Repository's routes: they authenticate and authorize the same paths first.
 const routes: readonly AppRouteContribution<Application>[] = [
   supportRoutes,
+  supportMailRoutes,
   fileGuardRoutes,
   fileContentGuardRoutes,
   ...(fileRepositoryRoutes as readonly AppRouteContribution<Application>[]),

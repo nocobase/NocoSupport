@@ -33,6 +33,11 @@ export const DEMO_COLLECTIONS = [
   'contacts',
   'companyServices',
   'tickets',
+  'supportMailboxes',
+  'supportMailMessages',
+  'supportMailThreads',
+  'supportMailFollowers',
+  'supportMailDeliveries',
   'tasks',
   'approvals',
 ] as const;

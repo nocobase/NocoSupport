@@ -793,7 +793,8 @@ async function createDemoTicket(
       priority: ticket.priority,
       tagIds: ticket.tags.map((key) => tags.get(key)!).filter(Boolean),
       ownerId: ticket.owner ? userOf(ticket.owner) : null,
-      source: portalUser ? 'portal' : 'manual',
+      source:
+        ticket.source === 'email' ? 'email' : portalUser ? 'portal' : 'manual',
     },
     portalUser ?? userOf(ticket.createdBy),
     // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.

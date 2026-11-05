@@ -142,6 +142,8 @@ describe('app client routes', () => {
         ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
+      { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
+      ...skipped(['pendingMailDetail']),
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
@@ -176,6 +178,9 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
+      ...['supportMailboxes', 'supportMailboxNew', 'supportMailboxEdit'].map(
+        (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
+      ),
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
@@ -345,6 +350,7 @@ function ticketPage(
           `${owner}-ticket-new-ticket`,
         ]
       : []),
+    `${owner}-ticket-merge`,
     `${owner}-ticket-edit`,
     `${owner}-ticket-new-task`,
     `${owner}-ticket-link-task`,

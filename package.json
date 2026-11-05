@@ -94,7 +94,8 @@
     "@nocobase/drive": "^0.1.0-beta.7",
     "@nocobase/logging": "^0.1.0-beta.7",
     "@nocobase/session": "^0.1.0-beta.3",
-    "@types/iso-3166-2": "^1.0.4"
+    "@types/iso-3166-2": "^1.0.4",
+    "@types/html-to-text": "^9.0.4"
   },
   "files": [
     ".prettierignore",
@@ -181,7 +182,8 @@
     "@nocobase/realtime": "^1.0.0-beta.0",
     "iso-3166-2": "^1.0.0",
     "@nocobase/concurrency": "^0.1.0-beta.1",
-    "@nocobase/app-plugin-concurrency": "^0.1.0-beta.2"
+    "@nocobase/app-plugin-concurrency": "^0.1.0-beta.2",
+    "html-to-text": "10.0.1"
   },
   "imports": {
     "#components/*": "./client/components/*.js",

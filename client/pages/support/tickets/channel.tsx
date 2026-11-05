@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { UserPenIcon } from 'lucide-react';
+import { MailIcon, UserPenIcon } from 'lucide-react';
 import type { ComponentType, ReactElement } from 'react';
 
 import {
@@ -41,6 +41,7 @@ const CHANNEL_ICONS: Readonly<
   Record<TicketSource, ComponentType<ChannelIconProps>>
 > = {
   manual: UserPenIcon,
+  email: MailIcon,
   portal: PortalIcon,
 };
 
