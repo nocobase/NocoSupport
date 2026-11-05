@@ -429,6 +429,10 @@ export const TicketDetail = TicketSummary.extend({
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
   mergedIntoId: z.string().nullable().optional(),
+  hasMailThread: z.boolean().meta({
+    description:
+      'Whether an email thread is associated with this ticket, independently of its original source.',
+  }),
   portalVisible: z.boolean().meta({
     description:
       'Whether the customer portal shows this ticket and its replies: a portal ticket someone there may see.',

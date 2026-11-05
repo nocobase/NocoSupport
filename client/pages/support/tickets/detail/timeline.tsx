@@ -121,11 +121,11 @@ export function Timeline({
   // the description reads as the customer's, so that line is the only one saying who wrote it down.
   const isCreated = (entry: Entry) =>
     entry.type === 'activity' && entry.action === 'created';
-  // On a ticket the portal does not show, a note is what records what was said to the customer.
+  // Without a portal audience or email thread, a note records what was said to the customer.
   const withCustomer = (entry: Entry) =>
     entry.type === 'customerMessage' ||
     entry.type === 'reply' ||
-    (entry.type === 'note' && !ticket.portalVisible);
+    (entry.type === 'note' && !ticket.portalVisible && !ticket.hasMailThread);
   const shown = (
     opensWithDescription
       ? entries.filter(
@@ -300,7 +300,7 @@ function EntryItem({
         label={t('tickets.timeline.reply')}
         // A reply reaches the customer unless it says otherwise.
         meta={
-          ticket.portalVisible || ticket.source === 'email'
+          ticket.portalVisible || ticket.hasMailThread
             ? []
             : [t('tickets.timeline.replyManual')]
         }

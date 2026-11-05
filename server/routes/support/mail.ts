@@ -511,7 +511,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               return saved.record;
             },
           });
-          if (!result.replayed)
+          if (!result.replayed && result.data.enabled)
             await service().syncMailboxIdentity(str(result.data.id));
           return c.json({ data: result.data });
         },

@@ -198,6 +198,8 @@ export interface TicketDetail extends Omit<
     /** Entered by hand, and this person may delete tickets. */
     readonly delete?: boolean;
   };
+  /** An associated email thread carries public replies, regardless of the ticket's original source. */
+  readonly hasMailThread: boolean;
   /** The customer portal shows this ticket (portal design §2.3): replies reach the customer there. */
   readonly portalVisible?: boolean;
   /** Who reads it in the portal: the contact, or their whole company when it shares tickets. */

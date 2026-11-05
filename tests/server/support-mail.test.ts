@@ -1346,3 +1346,109 @@ test('mailbox connection derives a service actor, and ticket mail operations res
   expect(view.status).toBe(200);
   expect(view.body.data.deliveries).toHaveLength(1);
 });
+
+test('email merged into a manual ticket preserves source and carries replies while notes leave email SLA untouched', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const created = await send(w.admin, 'POST', '/tickets', {
+    title: 'Manual investigation',
+    companyId: w.company.id,
+    contactId: w.contact.id,
+    priority: 'normal',
+  });
+  expect(created.status).toBe(201);
+  const targetId = String(created.body.data.id);
+  const before = (await send(w.admin, 'GET', `/tickets/${targetId}`)).body.data;
+  expect(before).toMatchObject({
+    source: 'manual',
+    portalVisible: false,
+    hasMailThread: false,
+  });
+  const original = w.message();
+  await w.poll();
+  const [link] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${link!.ticketId}/merge`, {
+        targetId,
+      })
+    ).status,
+  ).toBe(200);
+  const target = (await send(w.admin, 'GET', `/tickets/${targetId}`)).body.data;
+  expect(target).toMatchObject({
+    source: 'manual',
+    portalVisible: false,
+    hasMailThread: true,
+  });
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${targetId}/entries`, {
+        type: 'note',
+        content: 'Private diagnosis',
+      })
+    ).status,
+  ).toBe(201);
+  expect(w.sent).toHaveLength(0);
+  expect(
+    (await w.rows('tickets', { id: targetId }))[0]!.firstRespondedAt,
+  ).toBeNull();
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${targetId}/entries`, {
+        type: 'reply',
+        content: 'An email response from the manual target',
+      })
+    ).status,
+  ).toBe(201);
+  expect(w.sent).toHaveLength(1);
+  expect(w.sent[0]).toMatchObject({
+    to: [{ address: w.contact.email }],
+    text: 'An email response from the manual target',
+  });
+  expect(
+    await w.rows('supportMailDeliveries', { ticketId: targetId }),
+  ).toHaveLength(1);
+  expect(
+    (await w.rows('tickets', { id: targetId }))[0]!.firstRespondedAt,
+  ).not.toBeNull();
+  w.message({ inReplyTo: original.message.internetMessageId });
+  await w.poll();
+  const waiting = (await w.rows('tickets', { id: targetId }))[0]!;
+  expect(waiting.nextResponseStartedAt).not.toBeNull();
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${targetId}/entries`, {
+        type: 'note',
+        content: 'Still private',
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    (await w.rows('tickets', { id: targetId }))[0]!.nextResponseStartedAt,
+  ).toEqual(waiting.nextResponseStartedAt);
+  expect(w.sent).toHaveLength(1);
+});
+
+test('disabling a mailbox succeeds without updating an unavailable native identity', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  vi.mocked(w.mock.updateIdentity)
+    .mockClear()
+    .mockRejectedValue(new Error('Native identity unavailable'));
+  const result = await send(
+    w.admin,
+    'PUT',
+    `/supportMailboxes/${w.mailbox.id}`,
+    { ...w.config, enabled: false },
+  );
+  expect(result.status).toBe(200);
+  expect(result.body.data.enabled).toBe(false);
+  expect(w.mock.updateIdentity).not.toHaveBeenCalled();
+  expect(
+    (await w.rows('supportMailboxes', { id: w.mailbox.id }))[0]!.enabled,
+  ).toBe(false);
+});

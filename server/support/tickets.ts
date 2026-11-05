@@ -936,6 +936,16 @@ export interface TicketDetailExtras {
   reopenWithinDays: number;
 }
 
+/** Reply transport follows the current thread association, including threads moved by a merge. */
+export async function hasMailThread(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  return connection
+    .repository('supportMailThreads')
+    .exists({ filter: { ticketId } });
+}
+
 export async function ticketDetail(
   connection: DatabaseConnection,
   row: Row,
@@ -943,7 +953,7 @@ export async function ticketDetail(
   now: Date = new Date(),
 ) {
   const [summary] = await ticketSummaries(connection, [row], now);
-  const [company, contact, service, people] = await Promise.all([
+  const [company, contact, service, people, mailLinked] = await Promise.all([
     byIds(
       connection,
       'companies',
@@ -958,6 +968,7 @@ export async function ticketDetail(
     ),
     serviceOfTicket(connection, row, localDate(now)),
     userNames(connection, [...summary.participantIds, row.createdById]),
+    hasMailThread(connection, str(row.id)),
   ]);
   const companyRow = company.get(str(row.companyId));
   const contactRow = contact.get(str(row.contactId));
@@ -966,6 +977,7 @@ export async function ticketDetail(
   const portalAudience = await portalAudienceOf(connection, row);
   return {
     portalVisible: portalAudience !== null,
+    hasMailThread: mailLinked,
     mergedIntoId: text(row.mergedIntoId),
     portalAudience,
     ...summary,

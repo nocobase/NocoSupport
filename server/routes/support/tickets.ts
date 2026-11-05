@@ -38,6 +38,7 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
+  hasMailThread,
   portalAudienceOf,
   ticketSummaries,
   updateTicketIf,
@@ -1274,11 +1275,10 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                   input.content || '',
                 );
             const policy = slaPolicyOfRow(row);
-            // A reply answers the customer. On a ticket the portal does not show nothing can reach them from here, so
-            // the note that says what was done is the response, or its timers could never stop.
+            // Notes record a response only when neither the portal nor an email thread can carry a public reply.
             const responds =
               input.type === 'reply' ||
-              (row.source !== 'email' &&
+              (!(await hasMailThread(transaction, ticketId)) &&
                 (await portalAudienceOf(transaction, row)) === null);
             const changes = responds
               ? slaOnReply(policy, slaRecordOf(row), now)

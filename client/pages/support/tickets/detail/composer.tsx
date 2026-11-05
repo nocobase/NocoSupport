@@ -146,7 +146,7 @@ export function Composer({
   const { t } = useTranslation();
   // Public replies reach the customer through the portal or email. A merged source keeps internal notes only.
   const canReply =
-    (ticket.portalVisible || ticket.source === 'email') && !ticket.mergedIntoId;
+    (ticket.portalVisible || ticket.hasMailThread) && !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
