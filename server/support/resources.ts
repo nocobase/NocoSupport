@@ -28,7 +28,6 @@ export const SERVICES_SETTINGS = 'support.services';
 /** The tag dictionary settings item. */
 export const TAGS_SETTINGS = 'support.tags';
 /** The ticket sub-status dictionary settings item. */
-export const TICKET_STATUSES_SETTINGS = 'support.ticketStatuses';
 /** The approval item dictionary settings item. */
 export const APPROVAL_ITEMS_SETTINGS = 'support.approvalItems';
 /** The approval rules settings item: who approves what. */

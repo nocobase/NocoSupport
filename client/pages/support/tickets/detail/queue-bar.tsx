@@ -8,20 +8,36 @@ import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import {
+  SubstatusIcon,
+  TICKET_STATUSES,
+  type TicketStatusKey,
+} from '../substatus-icon.js';
+import {
   QUEUE_SORTS,
-  TICKET_VIEWS,
   type QueueMore,
   type QueueTools,
   type TicketView,
 } from '../types.js';
+
+/** The views All tickets and its sub-menu open in the sidebar (`client/lib/navigation-transform.ts`). */
+const MENU_VIEWS: readonly TicketView[] = [
+  'everything',
+  'unassigned',
+  'awaitingReply',
+];
+const MENU_SLA_VIEWS: readonly TicketView[] = ['breached', 'warning'];
+const STATUS_PREFIX = 'status:';
 
 /** What the queue shows and in what order: the list's own view, filters and sort, which its URL holds. */
 export function QueueBar({
@@ -37,6 +53,11 @@ export function QueueBar({
   const { dimensions, keyword, onClearFilters } = tools;
   const anyApplied =
     Boolean(keyword.applied) || dimensions.some((item) => item.value);
+  // The sidebar's list, its tags left out: a status is every ticket in it.
+  const shownStatus = TICKET_STATUSES.find(
+    ({ key }) =>
+      tools.view === 'everything' && tools.substatusId === `substatus-${key}`,
+  )?.key;
   return (
     <div className='sticky top-0 z-10 border-b bg-background px-2 py-2'>
       <div className='flex min-w-0 items-center gap-1'>
@@ -51,7 +72,11 @@ export function QueueBar({
               />
             }
           >
-            <span className='truncate'>{t(`tickets.views.${tools.view}`)}</span>
+            <span className='truncate'>
+              {shownStatus
+                ? t(`tickets.substatus.${shownStatus}`)
+                : t(`tickets.views.${tools.view}`)}
+            </span>
             {tools.total !== undefined ? (
               <span className='font-normal text-muted-foreground tabular-nums'>
                 {tools.total}
@@ -61,9 +86,15 @@ export function QueueBar({
           </DropdownMenuTrigger>
           <DropdownMenuContent align='start' className='w-auto min-w-36'>
             <DropdownMenuRadioGroup
-              value={tools.view}
+              value={
+                shownStatus ? `${STATUS_PREFIX}${shownStatus}` : tools.view
+              }
               onValueChange={(value: string) => {
-                const target = tools.viewTarget(value as TicketView);
+                const target = value.startsWith(STATUS_PREFIX)
+                  ? tools.statusTarget(
+                      value.slice(STATUS_PREFIX.length) as TicketStatusKey,
+                    )
+                  : tools.viewTarget(value as TicketView);
                 // The open ticket stays, whichever list stands beside it, and Back does not return to the other view.
                 void navigate(
                   {
@@ -77,11 +108,38 @@ export function QueueBar({
                 );
               }}
             >
-              {TICKET_VIEWS.map((view) => (
+              {MENU_VIEWS.map((view) => (
                 <DropdownMenuRadioItem key={view} value={view} closeOnClick>
                   {t(`tickets.views.${view}`)}
                 </DropdownMenuRadioItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {t('navigation.ticketViews.sla')}
+                </DropdownMenuLabel>
+                {MENU_SLA_VIEWS.map((view) => (
+                  <DropdownMenuRadioItem key={view} value={view} closeOnClick>
+                    {t(`tickets.views.${view}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {t('navigation.ticketViews.status')}
+                </DropdownMenuLabel>
+                {TICKET_STATUSES.map(({ key, state }) => (
+                  <DropdownMenuRadioItem
+                    key={key}
+                    value={`${STATUS_PREFIX}${key}`}
+                    closeOnClick
+                  >
+                    <SubstatusIcon status={state} substatusKey={key} />
+                    {t(`tickets.substatus.${key}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuGroup>
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -100,7 +158,7 @@ export function QueueBar({
                   size='icon-sm'
                   className={cn(
                     'hover:bg-tint aria-expanded:bg-tint',
-                    tools.sort !== QUEUE_SORTS[0] && 'text-primary',
+                    tools.sort !== tools.defaultSort && 'text-primary',
                   )}
                   aria-label={t('tickets.queue.sort')}
                   title={t('tickets.queue.sort')}

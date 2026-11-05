@@ -870,7 +870,6 @@ const content: DemoContent = {
           kind: 'note',
           text: '已电话回复：吴老师，网关已恢复，新下达的工单可以正常同步了。之前积压的工单正在重放，大约一小时内完成。',
         },
-        { at: 1.2, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1.6,
           kind: 'customer',
@@ -1076,7 +1075,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '收到，我们会重点看这个时间段的数据。',
         },
-        { at: 2, kind: 'substatus', substatus: 'waitingInternal' },
         {
           at: 3,
           kind: 'note',
@@ -1332,7 +1330,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '好的，导出文件生成后会在这里回复您。',
         },
-        { at: 22.1, kind: 'substatus', substatus: 'inProgress' },
         { at: 23, kind: 'customer', text: '大概多久能导出来？' },
         {
           at: 24,
@@ -1466,7 +1463,6 @@ const content: DemoContent = {
           kind: 'note',
           text: '队列里有一批消息因门店网络中断积压，已手动重推。',
         },
-        { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -1511,7 +1507,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '抱歉给您带来不便，我们重新开启了这张工单，正在排查这两家门店的同步记录。',
         },
-        { at: 31.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 33,
           kind: 'customer',
@@ -1602,7 +1597,6 @@ const content: DemoContent = {
           text: '已提交超范围支持审批，等待主管意见。',
         },
         { at: 1.55, kind: 'participants', add: ['supervisor'] },
-        { at: 1.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 3,
           kind: 'customer',
@@ -1640,7 +1634,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '刘老师您好，我们已临时调高了服务器配额，同时评估扩容方案，今晚 8 点前给您结论。',
         },
-        { at: 1, kind: 'substatus', substatus: 'waitingInternal' },
         {
           at: 2,
           kind: 'customer',
@@ -1771,7 +1764,6 @@ const content: DemoContent = {
           text: '合作伙伴折扣需主管审批，已提交。',
         },
         { at: 6.05, kind: 'participants', add: ['supervisor'] },
-        { at: 6.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 7,
           kind: 'customer',
@@ -1895,7 +1887,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '罗总您好，已收到，正在紧急处理。',
         },
-        { at: 0.3, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1,
           kind: 'customer',
@@ -1964,7 +1955,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '谢主管您好，请问是所有客服都有这个情况，还是个别人？方便的话提供一下浏览器版本。',
         },
-        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 0.7,
           kind: 'customer',
@@ -1987,7 +1977,6 @@ const content: DemoContent = {
         },
         { at: 3.2, kind: 'note', text: '疑似网关连接数限制，已请运维一起看。' },
         { at: 3.25, kind: 'participants', add: ['agentA'] },
-        { at: 3.3, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -2087,7 +2076,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '吴老师您好，这个字段可以通过自定义字段配置实现，我们明天远程帮您配置。',
         },
-        { at: 4.1, kind: 'substatus', substatus: 'inProgress' },
         { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
         { at: 5.5, kind: 'reply', text: '可以设为必填，历史记录不受影响。' },
         { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
@@ -2233,7 +2221,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '宋经理您好，我们在排查考勤同步任务，麻烦提供一下缺失的人员名单。',
         },
-        { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -2259,7 +2246,6 @@ const content: DemoContent = {
           kind: 'note',
           text: '已补登设备编号，准备重新拉取昨天的记录。',
         },
-        { at: 7.1, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -2287,7 +2273,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '您好，已收到，请问是所有项目都这样，还是只有某一个项目？',
         },
-        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1,
           kind: 'customer',
@@ -2331,7 +2316,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '张总您好，我们已定位到是授权范围的配置问题，正在修复。',
         },
-        { at: 0.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -2377,7 +2361,6 @@ const content: DemoContent = {
           text: '已电话回复：张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
         },
         { at: 0.25, kind: 'participants', add: ['agentA', 'agentB'] },
-        { at: 0.3, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 1,
           kind: 'customer',
@@ -2404,7 +2387,6 @@ const content: DemoContent = {
           text: '已电话回复：慢查询已处理，连接数在回落。请再观察半小时。',
         },
         { at: 6, kind: 'note', text: '超时率还有 15%，继续排查缓存命中率。' },
-        { at: 6.1, kind: 'substatus', substatus: 'waitingInternal' },
       ],
     },
     {
@@ -2433,7 +2415,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '高总您好，抱歉回复晚了。我们确认是重试队列的配置问题，正在修复，漏掉的数据稍后帮您补发。',
         },
-        { at: 4.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 6,
           kind: 'customer',
@@ -2541,7 +2522,6 @@ const content: DemoContent = {
       createdHoursAgo: 40,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
-        { at: 1.5, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 3,
           kind: 'reply',
@@ -2552,7 +2532,6 @@ const content: DemoContent = {
           kind: 'note',
           text: '分页的排序字段不唯一，同一时间写入的记录顺序不固定。已提给研发，修复要等下个版本排期。',
         },
-        { at: 6.1, kind: 'substatus', substatus: 'waitingInternal' },
         {
           at: 7,
           kind: 'reply',
@@ -2719,7 +2698,6 @@ const content: DemoContent = {
       createdHoursAgo: 72,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
-        { at: 2, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 8,
           kind: 'reply',
@@ -2733,7 +2711,6 @@ const content: DemoContent = {
           text: '今天带时区的日期又报同样的错，问题没有完全解决。',
         },
         { at: 50.1, kind: 'reopen' },
-        { at: 50.2, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 52,
           kind: 'reply',
@@ -2761,7 +2738,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '魏总您好，可以对接。想确认一下，会员卡系统是集团自建的，还是第三方的？',
         },
-        { at: 1.1, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 2,
           kind: 'customer',
@@ -2802,7 +2778,6 @@ const content: DemoContent = {
           kind: 'reply',
           text: '肖经理您好，账号建议分批开通，先开总部和两家试点门店。资料清单稍后发您。',
         },
-        { at: 1.6, kind: 'substatus', substatus: 'inProgress' },
         {
           at: 5,
           kind: 'customer',

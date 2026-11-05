@@ -605,12 +605,13 @@ describe('portal ticket page', () => {
         ...ticket,
         customerStatus: 'resolved',
         canResolve: false,
+        canReply: false,
         reopensOnReply: false,
       },
     });
     await render('/portal/tickets/mine/t-1');
     expect(
-      await screen.findByText(enUS.portal.ticket.resolvedNote),
+      await screen.findByText(enUS.portal.ticket.closedNote),
     ).toBeInTheDocument();
     expect(screen.getByText(enUS.portal.ticket.newTicket)).toBeInTheDocument();
   });
@@ -737,7 +738,7 @@ describe('portal ticket page', () => {
       ),
     );
     expect(
-      await screen.findByText(enUS.portal.ticket.resolvedNote),
+      await screen.findByText(enUS.portal.ticket.closedNote),
     ).toBeInTheDocument();
   });
 

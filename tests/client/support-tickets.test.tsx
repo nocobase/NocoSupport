@@ -61,7 +61,10 @@ const options = {
       substatus('s-wait', 'waitingCustomer', 'paused', true),
       substatus('s-sched', 'scheduled', 'paused'),
     ],
-    done: [substatus('s-resolved', 'resolved', 'done', true)],
+    done: [
+      substatus('s-resolved', 'resolved', 'done', true),
+      substatus('s-closed', 'closed', 'done'),
+    ],
   },
 };
 const timer = (state: string) => ({
@@ -355,14 +358,14 @@ describe('tickets list', () => {
         query: expect.objectContaining({
           view: 'all',
           priority: 'urgent',
-          sort: 'updatedAt',
+          sort: 'attention',
           order: 'desc',
         }),
       }),
     );
   });
 
-  it('drops the owner filter when moving to Mine, and keeps it for another view', async () => {
+  it('drops the owner filter when moving to Unassigned, and keeps it for another view', async () => {
     const moveTo = async (name: string) => {
       await userEvent.click(
         await screen.findByRole('button', { name: enUS.tickets.queue.view }),
@@ -376,10 +379,10 @@ describe('tickets list', () => {
         '/tickets/warning?ownerId=agent-9&priority=high',
       ),
     );
-    await moveTo(enUS.tickets.views.mine);
+    await moveTo(enUS.tickets.views.unassigned);
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/tickets/mine?priority=high',
+        '/tickets/unassigned?priority=high',
       ),
     );
   });
@@ -507,8 +510,56 @@ describe('tickets list', () => {
     api.mockClear();
 
     listAnswer = () => page([summary]);
-    await render('/tickets/all?status=done');
-    await waitFor(() => asked({ view: 'all', status: 'done' }));
+    // One status shows only it, what moved last first.
+    await render('/tickets/all?substatusId=s-resolved');
+    await waitFor(() =>
+      asked({ view: 'all', substatusId: 's-resolved', sort: 'updatedAt' }),
+    );
+  });
+
+  it('marks a row the customer is waiting on, or the team is working on', async () => {
+    listAnswer = () =>
+      page([{ ...summary, awaitingReply: true, hasOpenWork: true }]);
+    await render('/tickets/everything');
+    expect(
+      await screen.findByText(enUS.tickets.marks.awaitingReply),
+    ).toBeInTheDocument();
+    expect(screen.getByText(enUS.tickets.marks.openWork)).toBeInTheDocument();
+  });
+
+  it('offers what the sidebar offers in the view menu, and opens a status from it', async () => {
+    await render('/tickets/everything?priority=urgent');
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.queue.view }),
+    );
+    const names = (await screen.findAllByRole('menuitemradio')).map(
+      (item) => item.textContent,
+    );
+    expect(names).toEqual([
+      enUS.tickets.views.everything,
+      enUS.tickets.views.unassigned,
+      enUS.tickets.views.awaitingReply,
+      enUS.tickets.views.breached,
+      enUS.tickets.views.warning,
+      enUS.tickets.substatus.pending,
+      enUS.tickets.substatus.waitingCustomer,
+      enUS.tickets.substatus.scheduled,
+      enUS.tickets.substatus.resolved,
+      enUS.tickets.substatus.closed,
+    ]);
+    await userEvent.click(
+      screen.getByRole('menuitemradio', {
+        name: enUS.tickets.substatus.closed,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/everything?priority=urgent&substatusId=substatus-closed',
+      ),
+    );
+    expect(
+      screen.getByRole('button', { name: enUS.tickets.queue.view }),
+    ).toHaveTextContent(enUS.tickets.substatus.closed);
   });
 
   it('keeps the header action on an empty view other than All', async () => {
@@ -527,7 +578,7 @@ describe('tickets list', () => {
     );
     expect(
       await screen.findByRole('menuitem', {
-        name: enUS.tickets.fields.statusGroup,
+        name: enUS.tickets.fields.status,
       }),
     ).toBeInTheDocument();
     expect(
@@ -1016,10 +1067,10 @@ describe('ticket page', () => {
       );
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: enUS.tickets.views.mine,
+          name: enUS.tickets.views.unassigned,
         }),
       );
-      await waitFor(() => expect(lastQuery().view).toBe('mine'));
+      await waitFor(() => expect(lastQuery().view).toBe('unassigned'));
       expect(
         screen.getByRole('heading', { name: summary.title }),
       ).toBeInTheDocument();
@@ -2049,7 +2100,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('disables Reopen past the reopen period and says why', async () => {
+  it('disables a status a person may not move the ticket to, and says why', async () => {
     detailAnswer = () => ({
       data: {
         ...detail,
@@ -2066,7 +2117,7 @@ describe('ticket page', () => {
               {
                 source: 'guard',
                 kind: 'precondition',
-                code: 'REOPEN_WINDOW_PASSED',
+                code: 'TICKET_HANDLE_DENIED',
                 message: 'x',
               },
             ],
@@ -2087,7 +2138,7 @@ describe('ticket page', () => {
     expect(
       (
         await screen.findAllByText(
-          enUS.tickets.lifecycle.blockers.REOPEN_WINDOW_PASSED,
+          enUS.tickets.lifecycle.blockers.TICKET_HANDLE_DENIED,
         )
       )[0],
     ).toBeInTheDocument();
@@ -2198,6 +2249,90 @@ describe('ticket page', () => {
         }),
       ),
     );
+  });
+
+  it('replies and closes in one request, from the send menu', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        available: [
+          ...detail.available,
+          { name: 'complete', to: ['done'], allowed: true, blockers: [] },
+        ],
+      },
+    });
+    postEntry = vi.fn(() => ({
+      data: { entries: [], ticket: { ...detail, version: 5 } },
+    }));
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
+    await userEvent.type(within(composer).getByRole('textbox'), 'Duplicate.');
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.more,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.composer.send.replyAndClose,
+      }),
+    );
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.replyAndClose,
+      }),
+    );
+    await waitFor(() =>
+      expect(postEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: {
+            type: 'reply',
+            content: 'Duplicate.',
+            then: { transition: 'complete', substatusId: 's-closed' },
+          },
+        }),
+      ),
+    );
+  });
+
+  it('asks when and why a ticket is postponed, the reason optional', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        available: [
+          ...detail.available,
+          { name: 'pause', to: ['paused'], allowed: true, blockers: [] },
+        ],
+      },
+    });
+    await render('/tickets/all/t-1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: enUS.tickets.substatus.scheduled,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.lifecycle.pausedUntilTitle,
+    });
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: enUS.tickets.lifecycle.pausedReason,
+      }),
+    ).toBeInTheDocument();
+    // The time is required; the reason is not.
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: enUS.tickets.lifecycle.pauseConfirm,
+      }),
+    );
+    expect(
+      await within(dialog).findByText(
+        enUS.tickets.lifecycle.pausedUntilRequired,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {

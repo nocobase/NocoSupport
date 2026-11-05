@@ -21,6 +21,10 @@ export interface RouteNavigationItem {
   /** With `activePath`: the query it stands for as well, ahead of an entry of the same URL without one. */
   readonly activeSearch?: Readonly<Record<string, string>>;
   readonly section?: boolean;
+  /** Application addition (`.agents/rules/shell.md`): a section that opens at a click, and stays as it was left. */
+  readonly foldedByDefault?: boolean;
+  /** Application addition (`.agents/rules/shell.md`): a sub-menu open from the start, which can still be closed. */
+  readonly openByDefault?: boolean;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];
 }

@@ -11,7 +11,7 @@ import { EMPTY_ARRAY } from '#lib/constants';
 import { AppLayout } from '../layouts/app-layout.js';
 import { InboxNavigationBadges } from '../pages/inbox/badge.js';
 import { DemoDataBannerProvider } from '../pages/support/demo-data/banner.js';
-import { TicketMenuSubstatuses } from '../pages/support/tickets/menu-substatuses.js';
+import { TicketMenuTags } from '../pages/support/tickets/menu-tags.js';
 import { PortalLayout } from '../layouts/portal-layout.js';
 import {
   PortalIdentityProvider,
@@ -71,8 +71,8 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
             <Route element={<InboxNavigationBadges />}>
               {/* Application change (`.agents/rules/demo-data.md`): the demo-data banner above every staff page. */}
               <Route element={<DemoDataBannerProvider />}>
-                {/* Application change (`.agents/rules/shell.md`): the sub-statuses in All tickets' menu. */}
-                <Route element={<TicketMenuSubstatuses />}>
+                {/* Application change (`.agents/rules/shell.md`): the tags in All tickets' menu. */}
+                <Route element={<TicketMenuTags />}>
                   <Route element={<AppLayout routes={routeGroups.required} />}>
                     {renderRouteTree(routeGroups.required)}
                   </Route>

@@ -327,6 +327,13 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           f.or([f.date('slaWarnAt').empty(), f.date('slaWarnAt').after(now)]),
         ]);
 
+      // The customer is waiting for a reply, whether or not an SLA times it.
+      const awaitingReply: Condition = (f) =>
+        f.or([
+          f.date('firstRespondedAt').empty(),
+          f.date('nextResponseStartedAt').notEmpty(),
+        ]);
+
       const owner: Condition = (f) => f.string('ownerId').eq(me);
       const participant: Condition = (f) =>
         f
@@ -344,7 +351,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         statusFilter ??
         ((query.view === 'mine' && query.includeDone !== 'true') ||
         query.view === 'warning' ||
-        query.view === 'breached'
+        query.view === 'breached' ||
+        query.view === 'awaitingReply'
           ? open
           : undefined);
 
@@ -378,6 +386,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         query.view === 'warning' &&
           ((f) => f.and([warning(f), notBreached(f)])),
         query.view === 'breached' && breached,
+        query.view === 'awaitingReply' && awaitingReply,
         query.substatusId &&
           ((f) => f.string('substatusId').eq(query.substatusId!)),
         query.priority && ((f) => f.string('priority').eq(query.priority!)),
@@ -417,13 +426,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
 
       let buckets: Bucket[];
       if (query.sort === 'attention') {
-        const fresh = await database
-          .connection()
-          .query.selectFrom('ticketSubstatuses')
-          .select('id')
-          .where('key', '=', 'new')
-          .executeTakeFirst();
-        const newId = fresh ? str(fresh.id) : '';
         const byDue: Sort = (s) => [
           s.field('slaDueAt').asc().nullsLast(),
           s.field('createdAt').asc(),
@@ -434,23 +436,26 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           s.field('id').asc(),
         ];
         const pending: Condition = (f) => f.string('status').eq('pending');
+        const answered: Condition = (f) =>
+          f.date('firstRespondedAt').notEmpty();
+        const unanswered: Condition = (f) => f.date('firstRespondedAt').empty();
+        const replyOwed: Condition = (f) =>
+          f.date('nextResponseStartedAt').notEmpty();
+        const noReplyOwed: Condition = (f) =>
+          f.date('nextResponseStartedAt').empty();
         buckets = [
           { where: within([open, breached]), sort: byDue },
           { where: within([open, notBreached, warning]), sort: byDue },
           {
-            where: within([
-              pending,
-              quiet,
-              (f) => f.string('substatusId').eq(newId),
-            ]),
+            where: within([pending, quiet, unanswered]),
             sort: oldest,
           },
           {
-            where: within([
-              pending,
-              quiet,
-              (f) => f.string('substatusId').ne(newId),
-            ]),
+            where: within([pending, quiet, answered, replyOwed]),
+            sort: oldest,
+          },
+          {
+            where: within([pending, quiet, answered, noReplyOwed]),
             sort: oldest,
           },
           {

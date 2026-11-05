@@ -172,7 +172,7 @@ describe('the tickets lifecycle', () => {
     );
     expect(woken).toMatchObject({
       status: 'pending',
-      substatusId: 'substatus-inProgress',
+      substatusId: 'substatus-new',
       pausedUntil: null,
       pausedAt: null,
       pausedMinutes: 180,
@@ -183,7 +183,7 @@ describe('the tickets lifecycle', () => {
     );
   });
 
-  it('completes and reopens within the window, which a parameter sets', async () => {
+  it('completes, and a person reopens at any time', async () => {
     const { kit, ticket } = setup();
     await kit.fire(
       ticket,
@@ -198,60 +198,63 @@ describe('the tickets lifecycle', () => {
     expect(new Date(String(kit.get(ticket).completedAt))).toEqual(
       new Date('2026-10-30T00:00:00.000Z'),
     );
+    // The period limits a customer's reply, in the portal's route; a person may still reopen it.
     kit.advance({ days: 8 });
-    const check = await kit.can(ticket, 'reopen', 'lisa');
-    expect(check.allowed).toBe(false);
-    expect(check.blockers[0]).toMatchObject({
-      code: 'REOPEN_WINDOW_PASSED',
-      kind: 'precondition',
-    });
+    expect((await kit.can(ticket, 'reopen', 'lisa')).allowed).toBe(true);
 
-    const wider = createLifecycleTestKit(ticketLifecycle, {
-      services: services(),
-      parameters: { reopenWithinDays: 30 },
-      now: '2026-10-30T00:00:00.000Z',
-    });
-    const other = wider.create({
-      substatusId: 'substatus-new',
-      slaPolicy: policy,
-      createdAt: '2026-10-30T00:00:00.000Z',
-      pausedMinutes: 0,
-    });
-    await wider.fire(other, 'complete', {}, lisa);
-    wider.advance({ days: 8 });
-    const reopened = await wider.fire(other, 'reopen', {}, lisa);
+    const reopened = await kit.fire(ticket, 'reopen', {}, lisa);
     expect(reopened).toMatchObject({
       status: 'pending',
-      substatusId: 'substatus-inProgress',
+      substatusId: 'substatus-new',
       completedAt: null,
       pausedMinutes: 8 * 1440,
     });
   });
 
-  it('goes back to in progress unless a person picks another status, or it is disabled', async () => {
+  it('moves a done ticket straight to waiting, its time done left out', async () => {
     const { kit, ticket } = setup();
+    await kit.fire(ticket, 'complete', {}, lisa);
+    kit.advance({ days: 30 });
     await kit.fire(ticket, 'pause', {}, lisa);
+    const paused = kit.get(ticket);
+    expect(paused).toMatchObject({
+      status: 'paused',
+      substatusId: 'substatus-waitingCustomer',
+      completedAt: null,
+    });
+    expect(paused.pausedAt).not.toBeNull();
+    expect(paused.pausedMinutes).toBe(30 * 1440);
+  });
+
+  it('says why a ticket was postponed on its timeline, not on the ticket', async () => {
+    const { kit, ticket, log } = setup();
     await kit.fire(
       ticket,
-      'customerReplied',
-      {},
-      { actor: { id: 'system', system: true } },
+      'pause',
+      {
+        substatusId: 'substatus-scheduled',
+        pausedUntil: '2026-11-02T00:00:00.000Z',
+        pausedReason: ' 客户下周才上线 ',
+      },
+      lisa,
     );
-    expect(kit.get(ticket).substatusId).toBe('substatus-inProgress');
-
-    await kit.fire(ticket, 'pause', {}, lisa);
-    await kit.fire(ticket, 'resume', { substatusId: 'substatus-new' }, lisa);
-    expect(kit.get(ticket).substatusId).toBe('substatus-new');
-
-    const inProgress = substatuses.find((s) => s.key === 'inProgress')!;
-    Object.assign(inProgress, { enabled: false });
-    try {
-      await kit.fire(ticket, 'pause', {}, lisa);
-      await kit.fire(ticket, 'resume', {}, lisa);
-      expect(kit.get(ticket).substatusId).toBe('substatus-new');
-    } finally {
-      Object.assign(inProgress, { enabled: true });
-    }
+    expect(log.at(-1)?.changes).toContainEqual({
+      field: 'pausedReason',
+      from: null,
+      to: '客户下周才上线',
+    });
+    await expect(
+      kit.fire(
+        ticket,
+        'changePausedSubstatus',
+        {
+          substatusId: 'substatus-scheduled',
+          pausedUntil: '2026-11-03T00:00:00.000Z',
+          pausedReason: 'x'.repeat(501),
+        },
+        lisa,
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
   });
 
   it('refuses system-only transitions to people and keeps a history', async () => {

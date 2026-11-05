@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from 'react';
 import { Link } from 'react-router';
+import { cn } from 'cn';
 
 import {
   Collapsible,
@@ -178,6 +179,15 @@ function NavigationSection({
   inPopover = false,
 }: ItemProps): ReactElement {
   const label = useItemLabel(item);
+  if (item.foldedByDefault && !inPopover)
+    return (
+      <FoldedSection
+        item={item}
+        label={label}
+        selectedKey={selectedKey}
+        onNavigate={onNavigate}
+      />
+    );
   return (
     <SidebarMenuItem className='not-first:mt-1.5'>
       <SidebarGroup role='group' aria-label={label} className='p-0'>
@@ -204,6 +214,89 @@ function NavigationSection({
         </SidebarGroupContent>
       </SidebarGroup>
     </SidebarMenuItem>
+  );
+}
+
+const foldStorageKey = (item: RouteNavigationItem): string =>
+  `nocobase:sidebar:section:${item.route.name}`;
+
+function readFold(item: RouteNavigationItem): boolean {
+  try {
+    return localStorage.getItem(foldStorageKey(item)) === 'open';
+  } catch {
+    return false;
+  }
+}
+
+function writeFold(item: RouteNavigationItem, open: boolean): void {
+  try {
+    localStorage.setItem(foldStorageKey(item), open ? 'open' : 'closed');
+  } catch {
+    // The choice just lasts until the page is left.
+  }
+}
+
+/**
+ * Application addition (`.agents/rules/shell.md`): a section folded until opened, as this browser last left it, which
+ * opens by itself on holding the page shown.
+ */
+function FoldedSection({
+  item,
+  label,
+  selectedKey,
+  onNavigate,
+}: {
+  readonly item: RouteNavigationItem;
+  readonly label: string;
+  readonly selectedKey: string | undefined;
+  readonly onNavigate?: () => void;
+}): ReactElement {
+  const selected = containsSelection(item, selectedKey);
+  const [fold, setFold] = useState(() => ({
+    key: selectedKey,
+    open: selected || readFold(item),
+  }));
+  if (fold.key !== selectedKey)
+    setFold({ key: selectedKey, open: selected || fold.open });
+  return (
+    <Collapsible
+      open={fold.open}
+      onOpenChange={(open) => {
+        writeFold(item, open);
+        setFold({ key: selectedKey, open });
+      }}
+      render={<SidebarMenuItem className='not-first:mt-1.5' />}
+    >
+      <SidebarGroup role='group' aria-label={label} className='p-0'>
+        <SidebarGroupLabel
+          render={<CollapsibleTrigger />}
+          className='w-full cursor-pointer text-sidebar-foreground/50 hover:text-sidebar-foreground'
+        >
+          <span>{label}</span>
+          <ChevronRight
+            aria-hidden='true'
+            className={cn(
+              'ml-auto size-3.5 transition-transform',
+              fold.open && 'rotate-90',
+            )}
+          />
+        </SidebarGroupLabel>
+        <CollapsibleContent>
+          <SidebarGroupContent>
+            <SidebarMenu className='gap-0.5'>
+              {item.children.map((child) => (
+                <NavigationSubItem
+                  key={routeKey(child.route)}
+                  item={child}
+                  selectedKey={selectedKey}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
   );
 }
 
@@ -503,7 +596,7 @@ function useDisclosure(
   const selected = containsSelection(item, selectedKey);
   const [disclosure, setDisclosure] = useState({
     key: selectedKey,
-    expanded: selected,
+    expanded: selected || item.openByDefault === true,
   });
   if (disclosure.key !== selectedKey)
     setDisclosure({

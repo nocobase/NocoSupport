@@ -95,15 +95,17 @@ Attachment surfaces share `client/pages/support/attachments/` (`usePendingFiles`
 
 ### The ticket flow diagram
 
-The ticket workflow departs from the default `LifecycleDiagram`, at the user's request; tasks and approvals keep it. A lifecycle state here is a status group, while the changes people need to see are between statuses, which the lifecycle treats as self-transitions and the description cannot show. So `client/pages/support/workflows/ticket-flow-diagram.tsx` draws the groups as frames with their statuses inside, on a fixed plan rather than ELK, and only the lines no person makes; choosing a status by hand allows 38 changes between the seven built-in statuses, so one sentence under the diagram says that instead.
+The ticket workflow departs from the default `LifecycleDiagram`, at the user's request; tasks and approvals keep it. The lifecycle has three states, while people read five statuses and the changes they need to see are between those, which the lifecycle treats as self-transitions and its description cannot show. So `client/pages/support/workflows/ticket-flow-diagram.tsx` draws the five statuses on a fixed plan rather than ELK, and only the lines no person makes; choosing a status by hand allows every change, so one sentence under the diagram says that instead.
 
-`client/pages/support/workflows/ticket-flow.ts` restates by hand what `server/lifecycles/tickets.ts` and the portal's reply route do at the level of statuses. Change it with them. `tests/client/support-ticket-settings.test.tsx` fails when a transition only server code fires is missing from it. A line follows the live values: a status that is disabled leaves with its lines, a switched-off preset drops its line, and the days on a line are the configured ones. A rule for a whole group starts at its frame, so a status someone adds is covered.
+`client/pages/support/workflows/ticket-flow.ts` restates by hand what `server/lifecycles/tickets.ts` and the portal's reply route do at the level of statuses. Change it with them. `tests/client/support-ticket-settings.test.tsx` fails when a transition only server code fires is missing from it. A switched-off preset drops its line, and the days on a line are the configured ones.
 
-### A ticket's status field
+### A ticket's statuses
 
-People read one layer of statuses in one layer of groups: what the code calls a sub-status (`substatusId`) reads as a status, and what it calls a status (`pending`, `paused`, `done`) reads as a status group, which decides how the ticket behaves. Never write "sub-status" in user-visible text; the code and API keep their names.
+A status says whose turn it is. There are five, fixed, and no settings page: pending, waiting for the customer, postponed (the key `scheduled`), resolved and closed. In code they are the sub-statuses (`substatusId`, seeded by `database/main/seeds/202611050002_support_fixed_ticket_statuses.ts`) under three lifecycle states, which the SLA and the portal depend on: pending, paused and done. Never show a person the state or write "sub-status" in anything they read. The earlier sub-statuses stay as disabled rows so that old timeline entries still name them.
 
-A ticket's status changes in one list of every sub-status (`client/pages/support/tickets/detail/status-field.tsx`), each with its icon (`client/pages/support/tickets/substatus-icon.tsx`) coloured by its status, and opens at one click through `PropertySelect`'s `openOnClick`. There are no separate Pause or Complete buttons: picking a sub-status under another status fires that transition with it, and one the lifecycle cannot reach now is disabled and says why.
+Everything else about a ticket is not a status: it is a view or a mark on its row, worked out from the facts. Awaiting reply means the customer is waiting for a first or next reply, with or without an SLA; With the team means a linked task or approval is open. Business categories are tags.
+
+A status changes in one list of them all (`client/pages/support/tickets/detail/status-field.tsx`), each with its icon (`client/pages/support/tickets/substatus-icon.tsx`), at one click. Postponing asks for a time and an optional reason, which goes on the internal timeline only. A person may move between any two; the reopening period limits customers only, in the portal's reply route, and past it the portal takes no reply.
 
 ### List feedback in application lists
 

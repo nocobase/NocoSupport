@@ -25,8 +25,6 @@ import {
   type ParameterGroup,
 } from './parameter-specs.js';
 import { ParameterGroupCard } from './parameter-cards.js';
-import type { TicketState } from '../tickets/types.js';
-import type { FlowStatus } from './ticket-flow.js';
 import { TicketFlowDiagram } from './ticket-flow-diagram.js';
 
 interface WorkflowDetail {
@@ -34,17 +32,11 @@ interface WorkflowDetail {
   readonly title: string;
   readonly description: { readonly description: LifecycleDescription };
   readonly parameterGroups: readonly ParameterGroup[];
-  /** The tickets workflow: its enabled sub-statuses. */
-  readonly substatuses?: readonly FlowStatus[];
   readonly can: { readonly update: boolean };
 }
 
-/** The parameter group each frame of the ticket flow diagram links to. */
-const TICKET_GROUP_PARAMETERS: Readonly<Record<TicketState, string>> = {
-  pending: 'taskReturn',
-  paused: 'waitingCustomer',
-  done: 'reopening',
-};
+/** The parameter groups the ticket flow diagram links to under it. */
+const TICKET_LINKED_GROUPS = ['waitingCustomer', 'taskReturn', 'reopening'];
 
 /**
  * Route `definitions/:lifecycle`: a workflow's diagram beside its parameters (Lifecycle UI). The ticket workflow has
@@ -188,39 +180,38 @@ export default function WorkflowDefinitionPage(): ReactElement {
         diagram={
           workflow.name === 'tickets' ? (
             <TicketFlowDiagram
-              statuses={workflow.substatuses ?? []}
               parameters={parameterValues}
               ariaLabel={t('workflows.diagramLabel')}
-              groupLabel={(group) => labels.state(group)}
               onConfigure={canUpdate ? focusGroup : undefined}
-              groupFooter={(group) => {
-                const parameters = TICKET_GROUP_PARAMETERS[group];
-                return (
-                  <>
-                    {/* Who gets a new ticket comes from the assignment rules, an app-owned editor (preset workflows design §4.2). */}
-                    {group === 'pending' && assignmentRulesRead.can ? (
-                      <Button
-                        variant='link'
-                        className='h-auto p-0 text-xs'
-                        nativeButton={false}
-                        render={<Link to='/settings/assignment-rules' />}
-                      >
-                        {t('workflows.params.rulesLink')}
-                      </Button>
-                    ) : null}
-                    {canUpdate &&
-                    groups.some((item) => item.key === parameters) ? (
-                      <Button
-                        variant='link'
-                        className='h-auto p-0 text-xs'
-                        onClick={() => focusGroup(parameters)}
-                      >
-                        {t(`workflows.params.nodeLinks.${parameters}`)}
-                      </Button>
-                    ) : null}
-                  </>
-                );
-              }}
+              links={
+                <>
+                  {/* Who gets a new ticket comes from the assignment rules, an app-owned editor (preset workflows design §4.2). */}
+                  {assignmentRulesRead.can ? (
+                    <Button
+                      variant='link'
+                      className='h-auto p-0 text-xs'
+                      nativeButton={false}
+                      render={<Link to='/settings/assignment-rules' />}
+                    >
+                      {t('workflows.params.rulesLink')}
+                    </Button>
+                  ) : null}
+                  {canUpdate
+                    ? TICKET_LINKED_GROUPS.filter((key) =>
+                        groups.some((item) => item.key === key),
+                      ).map((key) => (
+                        <Button
+                          key={key}
+                          variant='link'
+                          className='h-auto p-0 text-xs'
+                          onClick={() => focusGroup(key)}
+                        >
+                          {t(`workflows.params.nodeLinks.${key}`)}
+                        </Button>
+                      ))
+                    : null}
+                </>
+              }
             />
           ) : (
             <LifecycleDiagram

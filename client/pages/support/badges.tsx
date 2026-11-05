@@ -191,7 +191,7 @@ export function TicketStatusBadge({
   readonly status: TicketState;
   readonly substatus?: Pick<SubstatusRef, 'key' | 'name'> | null;
   readonly size?: 'sm';
-  /** Lets a long "Paused · Waiting on customer" wrap inside a narrow column instead of overflowing it. */
+  /** Lets a long status wrap inside a narrow column instead of overflowing it. */
   readonly wrap?: boolean;
 }): ReactElement {
   const format = useTicketFormat();

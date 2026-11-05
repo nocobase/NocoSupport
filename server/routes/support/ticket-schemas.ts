@@ -269,7 +269,7 @@ const DateOrInstant = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
 export const ListTicketsQuery = z.object({
   view: z
-    .enum(['all', 'mine', 'unassigned', 'warning', 'breached'])
+    .enum(['all', 'mine', 'unassigned', 'awaitingReply', 'warning', 'breached'])
     .default('all'),
   status: z.enum([...TICKET_STATES, 'open']).optional(),
   substatusId: Id.optional(),
@@ -340,6 +340,13 @@ export const TicketSummary = z
     owner: Named.nullable(),
     participantIds: z.array(z.string()),
     tags: TagRef.array(),
+    awaitingReply: z.boolean().meta({
+      description:
+        'Unfinished, and the customer is waiting for a first or next reply, whether or not an SLA times it.',
+    }),
+    hasOpenWork: z.boolean().meta({
+      description: 'Unfinished, with a linked task or approval still open.',
+    }),
     sla: z.object({
       status: SlaStatus,
       dueAt: Instant.nullable(),

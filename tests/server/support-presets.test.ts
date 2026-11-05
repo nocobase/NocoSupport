@@ -608,17 +608,12 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
   });
 });
 
-test('a completed task brings its open tickets back: only one waiting internally moves, the others are told', async ({
+test("a completed task tells its open tickets' owners and leaves their status", async ({
   app,
   testApp,
 }) => {
   const w = await world(testApp, app);
   const { agent, lead } = w;
-  const waitingInternal = await substatusId(app, 'waitingInternal');
-  const waitingTicket = await ticketFor(lead, w, { ownerId: agent.user.id });
-  await fire(agent, 'tickets', waitingTicket.id, 'changePendingSubstatus', {
-    substatusId: waitingInternal,
-  });
   const working = await ticketFor(lead, w, { ownerId: agent.user.id });
   const finished = await ticketFor(lead, w, { ownerId: agent.user.id });
   await fire(agent, 'tickets', finished.id, 'complete');
@@ -626,7 +621,7 @@ test('a completed task brings its open tickets back: only one waiting internally
     await send(lead, 'POST', '/tasks', {
       title: '寄出备件',
       ownerId: lead.user.id,
-      ticketIds: [waitingTicket.id, working.id, finished.id],
+      ticketIds: [working.id, finished.id],
     })
   ).body.data;
   expect((await fire(lead, 'tasks', task.id, 'complete')).status).toBe(200);
@@ -634,28 +629,19 @@ test('a completed task brings its open tickets back: only one waiting internally
 
   const now = async (id: string) =>
     (await send(lead, 'GET', `/tickets/${id}`)).body.data;
-  expect((await now(waitingTicket.id)).substatus?.id).toBe(
-    await substatusId(app, 'inProgress'),
-  );
-  expect(await actions(lead, waitingTicket.id)).toContain('taskReturned');
-  expect((await now(working.id)).substatus?.id).not.toBe(waitingInternal);
-  expect(await actions(lead, working.id)).not.toContain('taskReturned');
+  expect(await now(working.id)).toMatchObject({
+    status: 'pending',
+    substatus: { key: 'pending' },
+  });
   expect((await now(finished.id)).status).toBe('done');
   const told = await noticesOf(app, agent.user.id, 'ticketTaskCompleted');
-  // Recorded in the same instant: compare without their order.
-  expect(told).toHaveLength(2);
-  expect(told.map((row) => [row.subjectId, parsed(row.data).resumed])).toEqual(
-    expect.arrayContaining([
-      [waitingTicket.id, true],
-      [working.id, false],
-    ]),
-  );
+  expect(told.map((row) => row.subjectId)).toEqual([working.id]);
   expect(parsed(told[0]!.data)).toMatchObject({
     task: { id: task.id, title: '寄出备件' },
     actor: { id: lead.user.id },
   });
 
-  // Switched off: nothing moves, nobody is told.
+  // Switched off: nobody is told.
   const group = (
     await send(lead, 'GET', '/workflows/tickets')
   ).body.data.parameterGroups.find((g: Body) => g.key === 'taskReturn');
@@ -669,9 +655,6 @@ test('a completed task brings its open tickets back: only one waiting internally
     ).status,
   ).toBe(200);
   const again = await ticketFor(lead, w, { ownerId: agent.user.id });
-  await fire(agent, 'tickets', again.id, 'changePendingSubstatus', {
-    substatusId: waitingInternal,
-  });
   const second = (
     await send(lead, 'POST', '/tasks', {
       title: '再寄一次',
@@ -681,7 +664,6 @@ test('a completed task brings its open tickets back: only one waiting internally
   ).body.data;
   await fire(lead, 'tasks', second.id, 'complete');
   await inbox(app).flush();
-  expect((await now(again.id)).substatus?.id).toBe(waitingInternal);
   expect(
     (await noticesOf(app, agent.user.id, 'ticketTaskCompleted')).filter(
       (row) => row.subjectId === again.id,
@@ -809,44 +791,6 @@ test('the reminder settings: one versioned record read by the sweep and by every
   expect(history[1]!.previous).toMatchObject({ serviceExpiringDays: 10 });
 });
 
-test('the ticket workflow brings its enabled sub-statuses for the diagram, and only it', async ({
-  app,
-  testApp,
-}) => {
-  const w = await world(testApp, app);
-  const { agent, lead } = w;
-  expect((await send(agent, 'GET', '/workflows/tickets')).status).toBe(403);
-  const { substatuses } = (await send(lead, 'GET', '/workflows/tickets')).body
-    .data as { substatuses: Body[] };
-  const keysOf = (status: string) =>
-    substatuses.filter((row) => row.status === status).map((row) => row.key);
-  expect(keysOf('paused')).toEqual(['waitingCustomer', 'scheduled']);
-  expect(keysOf('pending')).toEqual(
-    expect.arrayContaining(['new', 'inProgress', 'waitingInternal']),
-  );
-  // The flow diagram draws its lines to each group's default status.
-  expect(
-    substatuses.filter((row) => row.isDefault).map((row) => row.key),
-  ).toEqual(expect.arrayContaining(['new', 'waitingCustomer', 'resolved']));
-
-  await db(app)
-    .query.updateTable('ticketSubstatuses')
-    .set({ enabled: false })
-    .where('key', '=', 'scheduled')
-    .execute();
-  const after = (await send(lead, 'GET', '/workflows/tickets')).body.data as {
-    substatuses: Body[];
-  };
-  expect(
-    after.substatuses
-      .filter((row) => row.status === 'paused')
-      .map((row) => row.key),
-  ).toEqual(['waitingCustomer']);
-
-  const tasks = (await send(lead, 'GET', '/workflows/tasks')).body.data as Body;
-  expect(tasks).not.toHaveProperty('substatuses');
-});
-
 test('the presets overview answers every preset in one read', async ({
   app,
   testApp,
@@ -959,4 +903,27 @@ test('the rule editor reads tags and services with the rules settings item alone
   );
   for (const path of ['/ticketOptions', '/ticketOptions/services'])
     expect((await send(nobody, 'GET', path)).status).toBe(403);
+});
+
+test('tickets have the five fixed statuses, moved to from what they were', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  const { lead } = w;
+  const options = (await send(lead, 'GET', '/ticketOptions')).body.data
+    .substatuses as Record<string, Body[]>;
+  const keys = (status: string) => options[status]!.map((row) => row.key);
+  expect(keys('pending')).toEqual(['pending']);
+  expect(keys('paused')).toEqual(['waitingCustomer', 'scheduled']);
+  expect(keys('done')).toEqual(['resolved', 'closed']);
+  // The earlier ones stay, disabled, for a timeline to name them.
+  expect(
+    await db(app)
+      .query.selectFrom('ticketSubstatuses')
+      .select('enabled')
+      .where('key', '=', 'waitingInternal')
+      .executeTakeFirst(),
+  ).toMatchObject({ enabled: false });
+  await expect(substatusId(app, 'pending')).resolves.toBe('substatus-pending');
 });

@@ -140,7 +140,6 @@ test('declares every route and asks for a session', async ({
     '/ticketOptions',
     '/ticketOptions/companies',
     '/tags',
-    '/ticketSubstatuses',
     '/workflows',
     '/lifecycles/tickets/lifecycle',
     '/lifecycles/tickets/x',
@@ -172,7 +171,7 @@ test('creating a ticket checks its customer, owner and operation key', async ({
   expect(created.body.data).toMatchObject({
     number: 1001,
     status: 'pending',
-    substatus: { key: 'new' },
+    substatus: { key: 'pending' },
     priority: 'normal',
     source: 'manual',
     ownerId: agent.user.id,
@@ -485,27 +484,15 @@ test('status changes go through the lifecycle with its rules', async ({
   const woken = await send(agent, 'GET', `/tickets/${id}`);
   expect(woken.body.data).toMatchObject({
     status: 'pending',
-    substatus: { key: 'inProgress' },
+    substatus: { key: 'pending' },
     pausedUntil: null,
   });
 
   expect((await fire(agent, id, 'complete')).status).toBe(200);
   const done = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
   expect(done.reopenUntil).not.toBeNull();
-  // Ten days after completion the window of seven has closed.
-  await connection.query
-    .updateTable('tickets')
-    .set({ completedAt: new Date(Date.now() - 10 * 86_400_000) })
-    .where('id', '=', id)
-    .execute();
-  const late = await fire(agent, id, 'reopen');
-  expect(late.status).toBe(400);
-  expect(late.body.error).toMatchObject({ status: 'FAILED_PRECONDITION' });
-  expect(late.body.error.metadata.blockers[0].code).toBe(
-    'REOPEN_WINDOW_PASSED',
-  );
-
-  // A supervisor widens the window in workflow management; it applies at once.
+  // The period limits a customer's reply; a person may reopen it at any time, tried below.
+  // A supervisor widens the period in workflow management; it applies at once.
   expect((await send(agent, 'GET', '/workflows')).status).toBe(403);
   const workflows = await send(lead, 'GET', '/workflows');
   expect(workflows.body.data).toMatchObject([
@@ -923,7 +910,7 @@ test('lists sort by the ticket number and by status rank, and refuse other field
   expect(title.status).toBe(400);
 });
 
-test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
+test('tags are a settings dictionary', async ({ testApp }) => {
   const { agent, lead, company, contact } = await world(testApp);
   expect((await send(agent, 'GET', '/tags')).status).toBe(403);
   expect((await send(agent, 'GET', '/ticketOptions')).status).toBe(200);
@@ -952,47 +939,6 @@ test('tags and sub-statuses are settings dictionaries', async ({ testApp }) => {
     (await send(lead, 'DELETE', `/tags/${vip.body.data.id}`)).body.error.reason,
   ).toBe('TAG_IN_USE');
   expect((await send(lead, 'GET', '/tags')).body.data[0].ticketCount).toBe(1);
-
-  const statuses = await send(lead, 'GET', '/ticketSubstatuses');
-  expect(statuses.body.meta.total).toBe(7);
-  const scheduled = statuses.body.data.find((s: Body) => s.key === 'scheduled');
-  expect(scheduled.needsPausedUntil).toBe(true);
-  expect(
-    (
-      await send(lead, 'PATCH', `/ticketSubstatuses/${scheduled.id}`, {
-        version: scheduled.version,
-        isDefault: true,
-      })
-    ).body.error.reason,
-  ).toBe('DEFAULT_NEEDS_TIME');
-  expect(
-    (await send(lead, 'DELETE', '/ticketSubstatuses/substatus-closed')).body
-      .error.reason,
-  ).toBe('SUBSTATUS_BUILT_IN');
-  const custom = await send(lead, 'POST', '/ticketSubstatuses', {
-    status: 'pending',
-    name: '等待备件',
-    isDefault: true,
-  });
-  expect(custom.body.data).toMatchObject({ isDefault: true, builtIn: false });
-  // A sub-status's name is at most ten characters' width, a letter counting a half.
-  for (const name of ['一二三四五六七八九十一', 'x'.repeat(21)])
-    expect(
-      (
-        await send(lead, 'POST', '/ticketSubstatuses', {
-          status: 'pending',
-          name,
-        })
-      ).status,
-    ).toBe(400);
-  const after = (await send(lead, 'GET', '/ticketSubstatuses')).body.data;
-  expect(
-    after.filter((s: Body) => s.status === 'pending' && s.isDefault),
-  ).toHaveLength(1);
-  expect(
-    (await send(lead, 'DELETE', `/ticketSubstatuses/${custom.body.data.id}`))
-      .body.error.reason,
-  ).toBe('DEFAULT_REQUIRED');
 });
 
 test('tags take a colour of their own and are reordered all at once', async ({

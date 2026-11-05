@@ -34,7 +34,6 @@ import {
   approvalsResource,
   tasksInvolved,
   tasksResource,
-  TICKET_STATUSES_SETTINGS,
   ticketsInvolved,
   ticketsResource,
   WORKFLOWS_SETTINGS,
@@ -288,7 +287,6 @@ export default class SupportProvider extends ServiceProvider<Application> {
     for (const [id, key] of [
       [SERVICES_SETTINGS, 'services'],
       [TAGS_SETTINGS, 'tags'],
-      [TICKET_STATUSES_SETTINGS, 'ticketStatuses'],
       [APPROVAL_ITEMS_SETTINGS, 'approvalItems'],
       [APPROVAL_RULES_SETTINGS, 'approvalRules'],
       [ASSIGNMENT_RULES_SETTINGS, 'assignmentRules'],

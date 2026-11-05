@@ -149,9 +149,6 @@ describe('app client routes', () => {
         authorizedAs: 'settings:support.tags',
       })),
       ...systemSettingsAuthorizations,
-      ...['ticketStatuses', 'ticketStatusesNew', 'ticketStatusesEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.ticketStatuses' }),
-      ),
       ...['approvalItems', 'approvalItemsNew', 'approvalItemsEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.approvalItems' }),
       ),
@@ -200,7 +197,6 @@ describe('app client routes', () => {
         '/settings/default-access',
         '/settings/services',
         '/settings/tags',
-        '/settings/ticket-statuses',
         '/settings/approval-items',
         '/settings/approval-rules',
         '/settings/assignment-rules',

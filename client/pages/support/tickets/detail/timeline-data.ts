@@ -249,6 +249,14 @@ export function activitySentences(
     };
   };
 
+  /** Why it was postponed, if someone said. */
+  const reasonLine = (): string[] => {
+    const reason = change('pausedReason')?.to;
+    return typeof reason === 'string' && reason
+      ? [t('tickets.activity.pausedReason', { reason })]
+      : [];
+  };
+
   switch (entry.action) {
     case 'created':
       return [t('tickets.activity.created', { actor })];
@@ -261,6 +269,7 @@ export function activitySentences(
           from: state(status?.from, sub?.from),
           to: state(status?.to, sub?.to),
         }),
+        ...reasonLine(),
       ];
     }
     case 'substatusChanged': {
@@ -271,6 +280,7 @@ export function activitySentences(
           from: substatus(sub?.from) ?? t('tickets.activity.none'),
           to: substatus(sub?.to) ?? t('tickets.activity.none'),
         }),
+        ...reasonLine(),
       ];
     }
     case 'priorityChanged': {

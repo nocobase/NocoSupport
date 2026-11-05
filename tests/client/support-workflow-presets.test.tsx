@@ -393,7 +393,7 @@ describe('预置流程 overview', () => {
     await render('/settings/workflows/presets');
     await user.click(
       await screen.findByRole('switch', {
-        name: 'Back to the owner when a task is done',
+        name: 'Tell the owner when a task is done',
       }),
     );
     await user.click(
@@ -402,14 +402,14 @@ describe('预置流程 overview', () => {
       }),
     );
     const line = await screen.findAllByText(
-      'Couldn\'t confirm that "Back to the owner when a task is done" was changed.',
+      'Couldn\'t confirm that "Tell the owner when a task is done" was changed.',
     );
     expect(line.length).toBeGreaterThan(0);
     putAnswer = (call) => ({
       data: { revision: 1, values: (call.json as { values: unknown }).values },
     });
     const card = screen
-      .getByRole('heading', { name: 'Back to the owner when a task is done' })
+      .getByRole('heading', { name: 'Tell the owner when a task is done' })
       .closest('[data-preset]') as HTMLElement;
     await user.click(within(card).getByRole('button', { name: 'Retry' }));
     await waitFor(() => {

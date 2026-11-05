@@ -779,6 +779,8 @@ export interface TicketSummaryView {
   owner: Named | null;
   participantIds: string[];
   tags: TagRef[];
+  awaitingReply: boolean;
+  hasOpenWork: boolean;
   sla: {
     status: SlaView['status'];
     dueAt: string | null;
@@ -797,7 +799,7 @@ export async function ticketSummaries(
   now: Date = new Date(),
 ): Promise<TicketSummaryView[]> {
   const ids = rows.map((row) => str(row.id));
-  const [companies, contacts, substatuses, tags, participants, owners] =
+  const [companies, contacts, substatuses, tags, participants, owners, work] =
     await Promise.all([
       byIds(
         connection,
@@ -821,6 +823,7 @@ export async function ticketSummaries(
         connection,
         rows.map((r) => r.ownerId),
       ),
+      ticketsWithOpenWork(connection, ids),
     ]);
   const named = (map: Map<string, Row>, id: unknown): Named | null => {
     const row = map.get(str(id));
@@ -845,11 +848,39 @@ export async function ticketSummaries(
       owner: ownerId ? (owners.get(ownerId) ?? null) : null,
       participantIds: participants.get(id) ?? [],
       tags: tags.get(id) ?? [],
+      awaitingReply:
+        row.status !== 'done' &&
+        (!row.firstRespondedAt || Boolean(row.nextResponseStartedAt)),
+      hasOpenWork: row.status !== 'done' && work.has(id),
       sla: summarySla(row, now),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
     };
   });
+}
+
+/** Which of these tickets have a linked task to do or an approval being decided. */
+async function ticketsWithOpenWork(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const [tasks, approvals] = await Promise.all([
+    connection.query
+      .selectFrom('ticketTaskLinks')
+      .innerJoin('tasks', 'tasks.id', 'ticketTaskLinks.taskId')
+      .select('ticketTaskLinks.ticketId as ticketId')
+      .where('ticketTaskLinks.ticketId', 'in', [...ids])
+      .where('tasks.status', '=', 'todo')
+      .execute(),
+    connection.query
+      .selectFrom('approvals')
+      .select('ticketId')
+      .where('ticketId', 'in', [...ids])
+      .where('status', '=', 'pending')
+      .execute(),
+  ]);
+  return new Set([...tasks, ...approvals].map((row) => str(row.ticketId)));
 }
 
 function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {

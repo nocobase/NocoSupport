@@ -200,9 +200,9 @@ export function taskLifecycleServices(
       },
     },
     tickets: {
-      taskCompleted: async ({ taskId, title, actorId, entryId, tx }) => {
+      taskCompleted: async ({ taskId, title, actorId, entryId }) => {
         try {
-          await returnTicketsForTask(connection, tx, {
+          await returnTicketsForTask(connection, {
             taskId,
             title,
             actorId,
@@ -210,7 +210,7 @@ export function taskLifecycleServices(
           });
         } catch (error) {
           inboxRuntime.current?.warn(
-            'Bringing tickets back after a task failed.',
+            "Telling tickets' owners about a task failed.",
             {
               taskId,
               error: error instanceof Error ? error.message : String(error),

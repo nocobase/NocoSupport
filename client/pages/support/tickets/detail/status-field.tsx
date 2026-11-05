@@ -29,6 +29,7 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
+import { Textarea } from '#components/ui/textarea';
 
 import { RowError } from '../../inline-fields.js';
 import { RequiredMark } from '../../required-mark.js';
@@ -49,7 +50,7 @@ type FireResult =
   | { readonly problems: readonly { field?: string; message: string }[] }
   | { readonly message: string };
 
-/** The transitions people move a ticket to another status with, in button order. */
+/** The transitions people move a ticket to another lifecycle state with. */
 const STATE_CHANGES = ['pause', 'resume', 'complete', 'reopen'] as const;
 
 function isSelf(transition: AvailableTransition, state: TicketState): boolean {
@@ -76,7 +77,7 @@ function useBlockerText(): (blockers: readonly Blocker[]) => string {
   const { t } = useTranslation();
   return (blockers) => {
     const code = blockers[0]?.code;
-    return code === 'REOPEN_WINDOW_PASSED' || code === 'TICKET_HANDLE_DENIED'
+    return code === 'TICKET_HANDLE_DENIED'
       ? t(`tickets.lifecycle.blockers.${code}`)
       : t('tickets.lifecycle.blockers.fallback');
   };
@@ -264,12 +265,15 @@ export function TicketStatusField({
       ) : null}
       {scheduling ? (
         <PauseUntilDialog
-          substatusName={format.substatusName(scheduling.substatus)}
           onCancel={() => setScheduling(null)}
-          onConfirm={async (until) => {
+          onConfirm={async (until, reason) => {
             const result = await fire(
               scheduling.transition,
-              { substatusId: scheduling.substatus.id, pausedUntil: until },
+              {
+                substatusId: scheduling.substatus.id,
+                pausedUntil: until,
+                ...(reason ? { pausedReason: reason } : {}),
+              },
               scheduling.substatus.status,
               true,
             );
@@ -282,20 +286,19 @@ export function TicketStatusField({
   );
 }
 
-/** Asks when a ticket paused until a time wakes (design §3.4): a future date and time, both required. */
+/** Asks when a postponed ticket comes back, a future date and time, both required, and why, if anyone cares to say. */
 function PauseUntilDialog({
-  substatusName,
   onCancel,
   onConfirm,
 }: {
-  readonly substatusName: string;
   readonly onCancel: () => void;
-  readonly onConfirm: (until: string) => Promise<FireResult>;
+  readonly onConfirm: (until: string, reason: string) => Promise<FireResult>;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState('09:00');
+  const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -317,7 +320,7 @@ function PauseUntilDialog({
     setFailure(undefined);
     setSubmitting(true);
     try {
-      const result = await onConfirm(until.toISOString());
+      const result = await onConfirm(until.toISOString(), reason.trim());
       if ('problems' in result) {
         // The server names the field it refused; anything else is the date and time not being acceptable.
         const field = result.problems[0]?.field ?? '';
@@ -339,9 +342,7 @@ function PauseUntilDialog({
     >
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
-          <DialogTitle>
-            {t('tickets.lifecycle.pausedUntilTitle')} · {substatusName}
-          </DialogTitle>
+          <DialogTitle>{t('tickets.lifecycle.pausedUntilTitle')}</DialogTitle>
         </DialogHeader>
         <form
           id='ticket-pause-until'
@@ -386,6 +387,19 @@ function PauseUntilDialog({
               </Field>
             </div>
             {error ? <FieldError>{error}</FieldError> : null}
+            <Field>
+              <FieldLabel htmlFor='ticket-pause-until-reason'>
+                {t('tickets.lifecycle.pausedReason')}
+              </FieldLabel>
+              <Textarea
+                id='ticket-pause-until-reason'
+                value={reason}
+                maxLength={500}
+                rows={2}
+                placeholder={t('tickets.lifecycle.pausedReasonHint')}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </Field>
           </FieldGroup>
         </form>
         <DialogFooter>

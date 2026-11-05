@@ -72,12 +72,18 @@ const COUNT_FROM = 29000;
 const RETENTION_HOURS = 24;
 
 /** What a reply does besides replying. The one last chosen is the send button's, on this browser. */
-type ReplyAction = 'reply' | 'wait' | 'done';
-const REPLY_ACTIONS: readonly ReplyAction[] = ['reply', 'wait', 'done'];
+type ReplyAction = 'reply' | 'wait' | 'done' | 'close';
+const REPLY_ACTIONS: readonly ReplyAction[] = [
+  'reply',
+  'wait',
+  'done',
+  'close',
+];
 const REPLY_ACTION_ICON: Readonly<Record<ReplyAction, string>> = {
   reply: 'text-primary',
   wait: 'text-(--status-warning)',
   done: 'text-(--status-success)',
+  close: 'text-muted-foreground',
 };
 
 function readReplyAction(userId: string | undefined): ReplyAction {
@@ -106,13 +112,15 @@ interface EntryInput {
   readonly fileIds?: readonly string[];
   readonly then?:
     | { readonly transition: 'pause'; readonly substatusId: string }
-    | { readonly transition: 'complete' };
+    | { readonly transition: 'complete'; readonly substatusId?: string };
 }
 
 export interface ComposerProps {
   readonly ticket: TicketDetail;
   /** The paused default, which "Reply & …" pauses with; it never needs a time (DEFAULT_NEEDS_TIME). */
   readonly pausedDefault: OptionSubstatus | undefined;
+  /** The closed status, which "Reply & close" ends the ticket with. */
+  readonly closedStatus: OptionSubstatus | undefined;
   readonly onPosted: (entries: readonly Entry[], ticket: TicketDetail) => void;
   /** The ticket moved on under the composer: read it again. */
   readonly onStale: () => void;
@@ -129,6 +137,7 @@ export interface ComposerProps {
 export function Composer({
   ticket,
   pausedDefault,
+  closedStatus,
   onPosted,
   onStale,
   onForbidden,
@@ -221,7 +230,6 @@ export function Composer({
   }, [hasDraft]);
 
   const canPause =
-    ticket.status === 'pending' &&
     ticket.available.some(
       (transition) => transition.name === 'pause' && transition.allowed,
     ) &&
@@ -234,7 +242,8 @@ export function Composer({
     (item) =>
       item === 'reply' ||
       (item === 'wait' && canPause) ||
-      (item === 'done' && canComplete),
+      (item === 'done' && canComplete) ||
+      (item === 'close' && canComplete && closedStatus !== undefined),
   );
   // What was chosen last, when this ticket can do it now.
   const action = replyActions.includes(chosenAction) ? chosenAction : 'reply';
@@ -245,7 +254,9 @@ export function Composer({
         })
       : item === 'done'
         ? t('tickets.composer.send.replyAndComplete')
-        : t('tickets.composer.send.reply');
+        : item === 'close'
+          ? t('tickets.composer.send.replyAndClose')
+          : t('tickets.composer.send.reply');
 
   function contentError(value: string): string | undefined {
     if (!value.trim()) return t('attachments.contentOrFiles');
@@ -297,7 +308,14 @@ export function Composer({
         ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
         : replyAction === 'done'
           ? { then: { transition: 'complete' } }
-          : {}),
+          : replyAction === 'close' && closedStatus
+            ? {
+                then: {
+                  transition: 'complete',
+                  substatusId: closedStatus.id,
+                },
+              }
+            : {}),
     };
     try {
       const result = await outcome.run(json, (key) =>
@@ -319,10 +337,14 @@ export function Composer({
       pending.clear();
       writeDraftExtras(userId, ticket.id, { files: [] });
       onPosted(result.data.entries, result.data.ticket);
-      if (replyAction === 'done')
+      if (replyAction === 'done' || replyAction === 'close')
         toaster.show({
           type: 'success',
-          title: t('tickets.composer.repliedAndCompleted'),
+          title: t(
+            replyAction === 'done'
+              ? 'tickets.composer.repliedAndCompleted'
+              : 'tickets.composer.repliedAndClosed',
+          ),
         });
       if (replyAction === 'wait' && pausedDefault)
         toaster.show({
@@ -504,7 +526,9 @@ export function Composer({
             onResend={(input) =>
               void send(
                 input.then?.transition === 'complete'
-                  ? 'done'
+                  ? input.then.substatusId
+                    ? 'close'
+                    : 'done'
                   : input.then
                     ? 'wait'
                     : 'reply',

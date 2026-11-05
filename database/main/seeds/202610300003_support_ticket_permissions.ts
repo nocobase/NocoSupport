@@ -43,7 +43,6 @@ const additions: Record<string, unknown[]> = {
     ...pages,
     tickets({ view: all, create: all, handle: all, assign: all }),
     settings('support.tags'),
-    settings('support.ticketStatuses'),
     settings('support.workflows'),
   ],
 };

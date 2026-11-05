@@ -45,8 +45,8 @@ export interface TaskLifecycleServices {
   };
   readonly tickets: {
     /**
-     * The tickets workflow's `taskReturn` preset, in this transaction: the task's open tickets are told, and one
-     * waiting internally resumes. Never fails the completion.
+     * The tickets workflow's `taskReturn` preset, in this transaction: the owners of the task's open tickets are
+     * told. Never fails the completion.
      */
     taskCompleted(input: {
       readonly taskId: string;

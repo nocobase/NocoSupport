@@ -1,21 +1,15 @@
 // The preset workflows' server logic that sits outside a single lifecycle transition: reading the tickets
-// lifecycle's live parameters where no transition is running (the reminder sweep), and bringing a completed task's
-// tickets back to their owners.
+// lifecycle's live parameters where no transition is running (the reminder sweep), and telling tickets' owners that a
+// linked task is complete.
 
 import type { DatabaseConnection } from '@nocobase/db';
-import {
-  SYSTEM_ACTOR,
-  type JsonObject,
-  type LifecycleTransaction,
-} from '@nocobase/lifecycle';
+import type { JsonObject } from '@nocobase/lifecycle';
 
 import {
-  TICKET_LIFECYCLE,
   TICKET_PARAMETER_DEFAULTS,
-  WAITING_INTERNAL_SUBSTATUS,
   type TicketParameters,
 } from '../lifecycles/tickets.js';
-import { inboxRuntime, nameOf, recordNotices, ticketLabel } from './inbox.js';
+import { nameOf, recordNotices, ticketLabel } from './inbox.js';
 
 const str = (value: unknown): string =>
   typeof value === 'string'
@@ -67,14 +61,11 @@ export interface CompletedTask {
 }
 
 /**
- * The `taskReturn` preset: each ticket the completed task is linked to that is still open is told to its owner
- * (`ticketTaskCompleted`, unless the owner completed the task), and one waiting internally goes back to "in progress"
- * through the system transition `taskReturned`, in the task's transaction. A refused or failing ticket transition is
- * logged and leaves the task's completion alone.
+ * The `taskReturn` preset: the owner of each ticket the completed task is linked to that is still open is told
+ * (`ticketTaskCompleted`, unless the owner completed the task). The ticket's status stays as it is.
  */
 export async function returnTicketsForTask(
   connection: DatabaseConnection,
-  tx: LifecycleTransaction,
   task: CompletedTask,
 ): Promise<void> {
   const parameters = await ticketParameters(connection);
@@ -87,7 +78,7 @@ export async function returnTicketsForTask(
   if (!links.length) return;
   const tickets = await connection.query
     .selectFrom('tickets')
-    .select(['id', 'number', 'title', 'status', 'ownerId', 'substatusId'])
+    .select(['id', 'number', 'title', 'status', 'ownerId'])
     .where(
       'id',
       'in',
@@ -96,37 +87,9 @@ export async function returnTicketsForTask(
     .where('status', '!=', 'done')
     .execute();
   if (!tickets.length) return;
-  const substatuses = await connection.query
-    .selectFrom('ticketSubstatuses')
-    .select(['id', 'key'])
-    .where(
-      'id',
-      'in',
-      tickets.map((ticket) => str(ticket.substatusId)),
-    )
-    .execute();
-  const keyOf = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
   const actor = await nameOf(connection, task.actorId);
   for (const ticket of tickets) {
     const id = str(ticket.id);
-    let resumed = false;
-    if (
-      ticket.status === 'pending' &&
-      keyOf.get(str(ticket.substatusId)) === WAITING_INTERNAL_SUBSTATUS
-    )
-      try {
-        await tx.fire(TICKET_LIFECYCLE, id, 'taskReturned', {
-          actor: SYSTEM_ACTOR,
-          input: { taskId: task.taskId, taskTitle: task.title },
-        });
-        resumed = true;
-      } catch (error) {
-        inboxRuntime.current?.warn('A ticket did not resume after its task.', {
-          ticketId: id,
-          taskId: task.taskId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
     if (!ticket.ownerId) continue;
     const label = ticketLabel(ticket.number);
     await recordNotices(
@@ -145,7 +108,6 @@ export async function returnTicketsForTask(
             },
             task: { id: task.taskId, title: task.title },
             actor: actor ? { id: actor.id, name: actor.name } : null,
-            resumed,
           },
           targetPath: `/my-tickets/${id}`,
           params: {

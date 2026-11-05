@@ -56,9 +56,8 @@ const enUS = {
     services: 'Service catalog',
     myTickets: 'My tickets',
     tickets: 'All tickets',
-    ticketViews: { sla: 'SLA', status: 'Status' },
+    ticketViews: { sla: 'SLA risk', status: 'Status', tags: 'Tags' },
     tags: 'Tags',
-    ticketStatuses: 'Ticket statuses',
     workflows: 'Workflow management',
     tasks: 'Tasks',
     approvals: 'Approvals',
@@ -140,7 +139,6 @@ const enUS = {
     settings: {
       services: 'Service catalog',
       tags: 'Tags',
-      ticketStatuses: 'Ticket statuses',
       approvalItems: 'Approval items',
       approvalRules: 'Approval rules',
       workflows: 'Workflow management',
@@ -798,11 +796,12 @@ const enUS = {
     description: 'Every ticket customers submitted or you entered.',
     views: {
       all: 'Not done',
-      mine: 'Mine',
+      mine: 'My tickets',
       unassigned: 'Unassigned',
+      awaitingReply: 'Awaiting reply',
       warning: 'At risk',
       breached: 'Breached',
-      everything: 'All',
+      everything: 'All tickets',
     },
     search: {
       label: 'Search tickets',
@@ -831,7 +830,6 @@ const enUS = {
       impact: 'Impact',
       priority: 'Priority',
       status: 'Status',
-      statusGroup: 'Status group',
       substatus: 'Status',
       tags: 'Tags',
       owner: 'Owner',
@@ -846,12 +844,18 @@ const enUS = {
     participantsCount: '{{count}} people',
     pausedUntilShort: 'until {{time}}',
     status: { pending: 'Open', paused: 'Paused', done: 'Done' },
+    marks: {
+      awaitingReply: 'Awaiting reply',
+      openWork: 'With the team',
+      openWorkHint: 'A linked task or approval is still open',
+    },
     substatus: {
+      pending: 'Open',
       new: 'New',
       inProgress: 'In progress',
       waitingInternal: 'Waiting on team',
       waitingCustomer: 'Waiting on customer',
-      scheduled: 'Scheduled',
+      scheduled: 'Postponed',
       resolved: 'Resolved',
       closed: 'Closed',
     },
@@ -865,7 +869,6 @@ const enUS = {
       gone: 'This note no longer exists',
       failed: 'The note was not saved. Please try again',
     },
-    statusLine: '{{status}} · {{substatus}}',
     priorityLine: 'Priority: {{priority}}',
     source: { manual: 'Entered by staff', portal: 'Customer portal' },
     sourceHint: 'Channel: {{name}}',
@@ -968,6 +971,7 @@ const enUS = {
       view: 'Choose a view',
       sort: 'Sort',
       sorts: {
+        'attention:desc': 'Needs attention first',
         'updatedAt:desc': 'Recently updated',
         'createdAt:desc': 'Newest first',
         'priority:desc': 'Highest priority first',
@@ -1003,6 +1007,7 @@ const enUS = {
       someone: 'Someone',
     },
     activity: {
+      pausedReason: 'Reason: {{reason}}',
       created: '{{actor}} created the ticket',
       statusChanged: '{{actor}} changed the status from {{from}} to {{to}}',
       substatusChanged: '{{actor}} changed the status from {{from}} to {{to}}',
@@ -1065,7 +1070,8 @@ const enUS = {
       send: {
         reply: 'Reply',
         replyAndPause: 'Reply & {{name}}',
-        replyAndComplete: 'Reply & complete',
+        replyAndComplete: 'Reply & resolve',
+        replyAndClose: 'Reply & close',
         more: 'More ways to reply',
         note: 'Add internal note',
       },
@@ -1074,7 +1080,8 @@ const enUS = {
       failed: 'Not sent. Your text is kept; try again.',
       stateChanged: "The ticket's status just changed, so nothing was sent.",
       repliedAndPaused: 'Replied; ticket set to "{{name}}"',
-      repliedAndCompleted: 'Replied; ticket completed',
+      repliedAndCompleted: 'Replied; ticket resolved',
+      repliedAndClosed: 'Replied; ticket closed',
     },
     transitions: {
       pause: 'Pause',
@@ -1095,19 +1102,19 @@ const enUS = {
       created: 'Created',
       moved: 'Ticket set to "{{status}}"',
       blockers: {
-        REOPEN_WINDOW_PASSED:
-          'The reopen period has passed; create a new ticket instead.',
         TICKET_HANDLE_DENIED:
           "You are not this ticket's owner or a participant.",
         fallback: "This can't be done right now.",
       },
-      reopenUntil: 'Can be reopened until {{time}}',
-      pausedUntilTitle: 'Pause until',
+      reopenUntil: 'A customer reply reopens it until {{time}}',
+      pausedUntilTitle: 'Postpone until',
+      pausedReason: 'Reason',
+      pausedReasonHint: 'Optional; only your team can see it',
       pausedUntilDate: 'Date',
       pausedUntilTime: 'Time',
       pausedUntilRequired: 'Choose the date and time to pause until',
       pausedUntilPast: 'Choose a time in the future',
-      pauseConfirm: 'Pause',
+      pauseConfirm: 'Postpone',
     },
     customer: {
       left: 'Left',
@@ -1378,11 +1385,10 @@ const enUS = {
       support: 'Support · {{name}}',
       notFound: 'This ticket does not exist, or you cannot view it.',
       conversation: 'Conversation',
-      resolvedNote:
-        'This ticket is resolved. You can still add information, but it will not reopen; if the problem comes back, create a new ticket.',
       reopensOnReplyNote:
-        'This ticket is resolved. If the problem is still there, reply and it reopens.',
-      closedNote: 'This ticket is closed; replies are off.',
+        'This ticket has ended. If the problem is still there, reply and it reopens.',
+      closedNote:
+        'This ticket has ended and can no longer be replied to. If you still need help, open a new ticket.',
       autoClosedNote:
         "This ticket was closed automatically because we didn't hear back from you; replies are off. If you still need help, open a new ticket.",
       newTicket: 'New ticket',
@@ -1872,58 +1878,6 @@ const enUS = {
     },
   },
 
-  ticketStatuses: {
-    title: 'Ticket statuses',
-    description:
-      'Ticket statuses, in three groups. Choose one while handling a ticket.',
-    viewFlow: 'View the flow diagram',
-    readOnly: 'You can only view this; ask an administrator to change it.',
-    cards: {
-      pending: 'Open',
-      paused: 'Paused',
-      done: 'Done',
-      pendingDescription:
-        'Tickets your team still has to work on. A customer reply, a scheduled time or reopening brings a ticket back here.',
-      pausedDescription:
-        'Waiting on the customer or a set time; the resolution clock stops. A customer reply or that time brings it back by itself, and one waiting too long on the customer closes by itself.',
-      doneDescription:
-        'Finished tickets, which can be reopened for a while. Within that time, a customer reply reopens a resolved one.',
-    },
-    add: 'Add status',
-    newTitle: 'Add status',
-    editTitle: 'Edit status',
-    builtIn: 'Built-in',
-    default: 'Default',
-    setDefault: 'Set as default',
-    moveUp: 'Move up',
-    moveDown: 'Move down',
-    defaultLocked: 'The default status cannot be disabled',
-    defaultNoDelete:
-      'The default status cannot be deleted; make another one the default first.',
-    scheduledHint: 'Needs a pause-until time; the ticket returns to Open then.',
-    builtInNameHint: 'Leave empty to use the system name.',
-    fields: { name: 'Name', ticketCount: 'Tickets', enabled: 'Enabled' },
-    created: 'Added status "{{name}}"',
-    saved: 'Saved status "{{name}}"',
-    enabledToast: 'Enabled status "{{name}}"',
-    disabledToast: 'Disabled status "{{name}}"',
-    defaultSet: '"{{name}}" is now the default',
-    defaultNeedsTime: "A status that needs a time can't be the default.",
-    reorderFailed: "Couldn't reorder. Try again later.",
-    delete: {
-      title: 'Delete status "{{name}}"?',
-      description: 'This cannot be undone.',
-      success: 'Deleted status "{{name}}"',
-      inUse: 'Tickets use this status; disable it instead.',
-      builtIn: "Built-in statuses can't be deleted; disable it instead.",
-    },
-    form: {
-      nameRequired: 'Enter a name',
-      nameTaken: 'This group already has a status with this name',
-      defaultRequired: 'Each group needs one default status',
-    },
-  },
-
   workflows: {
     title: 'Workflow management',
     description: 'Business processes and their runs.',
@@ -1941,7 +1895,6 @@ const enUS = {
         wake: "Time's up",
         autoClose_one: 'After {{count}} day',
         autoClose_other: 'After {{count}} days',
-        taskReturned: 'Task done',
         reopen_one: 'Customer replies within {{count}} day',
         reopen_other: 'Customer replies within {{count}} days',
         customerResolved: 'Customer confirms resolved',
@@ -1951,8 +1904,7 @@ const enUS = {
         legend: {
           customer: 'By the customer',
           automatic: 'Automatic',
-          manual:
-            'People can choose any status, but a finished ticket can only be reopened within the period, not paused.',
+          manual: 'People can choose any status; postponing asks for a time.',
         },
       },
     },
@@ -2043,7 +1995,7 @@ const enUS = {
       effective: 'Applies at once to every done ticket.',
       groups: {
         waitingCustomer: 'Waiting for the customer',
-        taskReturn: 'Back to the owner after a task',
+        taskReturn: 'Tell the owner when a task is done',
         reopening: 'Reopening',
       },
       enabled: 'Enabled',
@@ -2060,7 +2012,7 @@ const enUS = {
       waitingTiming:
         'Calendar days from when the ticket started waiting for the customer; changing the status and back starts again. Applies from the next check; closed tickets are not reopened.',
       taskReturnExplain:
-        'When a task is done, each of its open linked tickets goes back to In progress if it was Waiting on team, gets a timeline entry, and its owner is notified.',
+        'Task done: owners of its linked open tickets are told in their inbox, unless they completed it. The status stays.',
       invalidValues: "These values aren't accepted. Check them and try again.",
       savedGroup: 'Saved the "{{group}}" parameters',
       conflict:
@@ -2564,13 +2516,11 @@ const enUS = {
         'Owners are no longer reminded and waiting tickets are no longer closed. Closed tickets are not reopened.',
     },
     taskReturn: {
-      title: 'Back to the owner when a task is done',
+      title: 'Tell the owner when a task is done',
       description:
-        'When a task is done, its linked tickets go back to in progress and their owners are told.',
-      summary:
-        'Tickets waiting on the team go back to in progress; owners are notified',
-      offConfirm:
-        "Tickets keep their status when a task is done, and owners aren't told.",
+        "When a task is done, the owners of its linked tickets are told. The tickets' status stays.",
+      summary: 'Owners of linked tickets are notified',
+      offConfirm: "Owners aren't told when a task is done.",
     },
     portalImpact: {
       title: 'Priority from the customer portal',

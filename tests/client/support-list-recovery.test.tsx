@@ -6,7 +6,6 @@ import { expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import CompanyTicketsTab from '../../client/pages/support/companies/detail/tickets.js';
-import TicketStatusesPage from '../../client/pages/support/ticket-statuses/index.js';
 import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
 import { NotificationLogsView } from '../../client/extensions/nocobase-notification-logs-ui/page.js';
 import { agent, apiError, renderSupport } from '../helpers/support-client.js';
@@ -99,56 +98,6 @@ it('moves back from a page the last row left, rather than loading forever withou
   );
   expect(await screen.findByText(ticket.title)).toBeInTheDocument();
   expect(screen.queryByText(enUS.listFeedback.loading)).not.toBeInTheDocument();
-});
-
-it('says so when a refresh fails, above the rows it could not refresh', async () => {
-  const row = {
-    id: 's-progress',
-    key: 'inProgress',
-    name: null,
-    status: 'pending',
-    enabled: true,
-    isDefault: false,
-    builtIn: true,
-    needsPausedUntil: false,
-    sort: 1,
-    version: 1,
-    ticketCount: 2,
-  };
-  let refreshFails = false;
-  const api = vi.fn((call: ApiCall) => {
-    if (call.method === 'GET' && call.path === 'ticketSubstatuses')
-      return refreshFails ? apiError(500) : { data: [row] };
-    if (call.method === 'PATCH' && call.path === `ticketSubstatuses/${row.id}`)
-      return { data: { ...row, enabled: false, version: 2 } };
-    return apiError(404, 'NOT_HANDLED');
-  });
-  renderSupport(
-    <Routes>
-      <Route
-        path='/settings/ticket-statuses'
-        element={<TicketStatusesPage />}
-      />
-    </Routes>,
-    {
-      route: '/settings/ticket-statuses',
-      grants: { 'settings:support.ticketStatuses': ['read', 'update'] },
-      api,
-    },
-  );
-  const toggle = await screen.findByRole('switch', {
-    name: enUS.ticketStatuses.fields.enabled,
-  });
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-  refreshFails = true;
-  await userEvent.click(toggle);
-
-  expect(
-    await screen.findByText(enUS.support.error.requestFailed),
-  ).toBeInTheDocument();
-  expect(screen.getByRole('switch')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
 });
 
 const execution = {

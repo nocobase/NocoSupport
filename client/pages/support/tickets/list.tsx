@@ -60,11 +60,13 @@ import {
   type TicketSummary,
   type TicketView,
 } from './types.js';
+import type { TicketStatusKey } from './substatus-icon.js';
 
 const PAGE_SIZE = 20;
 // What the list can be ordered by; the title, company, owner and tags cannot: the database does not order Chinese by
 // pinyin, and the names live in other tables (design §12, T1.8). Ids are the server's `sort` values.
 const SORTABLE = [
+  'attention',
   'number',
   'status',
   'priority',
@@ -72,13 +74,11 @@ const SORTABLE = [
   'updatedAt',
   'createdAt',
 ] as const;
-const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
-const TABLE_OPTIONS = {
-  defaultPageSize: PAGE_SIZE,
-  pageSizeOptions: [PAGE_SIZE],
-  sortColumns: SORTABLE,
-  defaultSorting: [DEFAULT_SORT],
-};
+/** A view of work puts what needs doing first; one status or one tag is browsed by what moved last. */
+const ATTENTION_SORT: ColumnSort = { id: 'attention', desc: true };
+const RECENT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+const queueSortOf = (sort: ColumnSort): string =>
+  `${sort.id}:${sort.desc ? 'desc' : 'asc'}`;
 /** The list's filters as the URL holds them: what "Clear filters" removes. */
 const FILTERS = [
   'status',
@@ -109,7 +109,11 @@ const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
 /** The views the list itself narrows to unresolved tickets; the server does it for the others (design §3.2). */
 const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
 /** The views of work still to be done, on the server too, where every status would mean nothing. */
-const OPEN_ONLY_VIEWS: readonly TicketView[] = ['warning', 'breached'];
+const OPEN_ONLY_VIEWS: readonly TicketView[] = [
+  'awaitingReply',
+  'warning',
+  'breached',
+];
 const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const LIST_REFRESH_MS = 60_000;
 /** What the server knows as `all`, narrowed here to what is still to be done unless it is `everything`. */
@@ -179,19 +183,14 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       resetParams: ['page'],
     });
   const read = (name: string) => searchParams.get(name) || undefined;
-  const statusParam = read('status');
-  // `all` asks for every status; without a choice these views show what is still to be done (`DEFAULT_OPEN_VIEWS`).
-  const status =
-    statusParam === 'all' || isOneOfValues(TICKET_STATES, statusParam)
-      ? statusParam
-      : undefined;
-  const chosenState = status === 'all' ? undefined : status;
+  // One status, or `status=all` for every one; without a choice these views show what is still to be done
+  // (`DEFAULT_OPEN_VIEWS`).
+  const substatusId = read('substatusId');
+  const everyStatus = !substatusId && read('status') === 'all';
   const requestStatus =
-    chosenState ??
-    (status !== 'all' && DEFAULT_OPEN_VIEWS.includes(view)
+    !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'open'
-      : undefined);
-  const substatusId = chosenState ? read('substatusId') : undefined;
+      : undefined;
   const priorityParam = read('priority');
   const priority = isOneOfValues(PRIORITIES, priorityParam)
     ? priorityParam
@@ -210,8 +209,14 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const created = isOneOfValues(CREATED_PRESETS, createdParam)
     ? createdParam
     : undefined;
-  const { sortingState } = readTableUrlState(searchParams, TABLE_OPTIONS);
-  const sort = sortingState[0] ?? DEFAULT_SORT;
+  const defaultSort = substatusId || tagId ? RECENT_SORT : ATTENTION_SORT;
+  const { sortingState } = readTableUrlState(searchParams, {
+    defaultPageSize: PAGE_SIZE,
+    pageSizeOptions: [PAGE_SIZE],
+    sortColumns: SORTABLE,
+    defaultSorting: [defaultSort],
+  });
+  const sort = sortingState[0] ?? defaultSort;
 
   function changeParams(values: Record<string, string | null>): void {
     updateParams((params) => {
@@ -234,7 +239,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : view,
     ...(requestStatus ? { status: requestStatus } : {}),
     // Mine leaves done tickets out unless told otherwise.
-    ...(view === 'mine' && status === 'all' ? { includeDone: 'true' } : {}),
+    ...(view === 'mine' && (everyStatus || substatusId)
+      ? { includeDone: 'true' }
+      : {}),
     ...(substatusId ? { substatusId } : {}),
     ...(priority ? { priority } : {}),
     ...(ownerId ? { ownerId } : {}),
@@ -361,12 +368,27 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     revision,
   });
 
-  // Another view keeps the filters and the order; the views that pick the owner drop its filter.
-  const tabTarget = (tab: TicketView) => {
+  // Another view keeps the filters and the order, but for the status, which is an entry of that same menu; the views
+  // that pick the owner drop its filter.
+  const otherListParams = () => {
     const params = new URLSearchParams(location.search);
     params.delete('page');
+    params.delete('status');
+    params.delete('substatusId');
+    return params;
+  };
+  const tabTarget = (tab: TicketView) => {
+    const params = otherListParams();
     if (OWN_OWNER_VIEWS.includes(tab)) params.delete('ownerId');
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
+  };
+  const statusTarget = (key: TicketStatusKey) => {
+    const params = otherListParams();
+    params.set('substatusId', `substatus-${key}`);
+    return {
+      pathname: `${listsPath}/everything`,
+      search: params.toString(),
+    };
   };
 
   const createButton = (
@@ -387,51 +409,33 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     !rowsFiltered &&
     shownView === 'all';
 
-  const substatusOptions = (() => {
-    const options = ticketOptions.options?.substatuses;
-    if (!options || !chosenState) return [];
-    const states = [chosenState];
-    return states.flatMap((state) =>
-      options[state].map((item) => ({
-        value: item.id,
-        label: format.substatusName(item),
-      })),
-    );
-  })();
+  const substatusOptions = TICKET_STATES.flatMap((state) =>
+    (ticketOptions.options?.substatuses[state] ?? []).map((item) => ({
+      value: item.id,
+      label: format.substatusName(item),
+    })),
+  );
 
   // The filters, a menu in the header, as on the company and contact lists (the keyword in its search box at the top).
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
-      label: t('tickets.fields.statusGroup'),
+      label: t('tickets.fields.status'),
       options: [
         // On Every ticket that is what no choice already means.
         ...(OPEN_ONLY_VIEWS.includes(view) || view === 'everything'
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
-        ...TICKET_STATES.map((value) => ({
-          value,
-          label: t(`tickets.status.${value}`),
-        })),
+        ...substatusOptions,
       ],
-      value: status ?? null,
-      onChange: (value) => changeParams({ status: value, substatusId: null }),
+      value: substatusId ?? (everyStatus ? 'all' : null),
+      valueLabel: substatusId && ticketOptions.options ? unknown : undefined,
+      onChange: (value) =>
+        changeParams({
+          status: value === 'all' ? 'all' : null,
+          substatusId: value === 'all' ? null : value,
+        }),
     },
-    // The sub-statuses belong to the chosen status, so they are offered once a status is.
-    ...(chosenState
-      ? [
-          {
-            key: 'substatusId',
-            label: t('tickets.fields.substatus'),
-            options: substatusOptions,
-            value: substatusId ?? null,
-            valueLabel:
-              substatusId && ticketOptions.options ? unknown : undefined,
-            onChange: (value: string | null) =>
-              changeParams({ substatusId: value }),
-          },
-        ]
-      : []),
     {
       key: 'priority',
       label: t('tickets.fields.priority'),
@@ -540,18 +544,21 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       view,
       total,
       viewTarget: tabTarget,
+      statusTarget,
+      substatusId,
       dimensions: filterDimensions,
       keyword,
       onClearFilters: clearFilters,
       newTicket: canCreate
         ? { pathname: `${ownPath}/new`, search: location.search }
         : undefined,
-      sort: `${sort.id}:${sort.desc ? 'desc' : 'asc'}`,
+      sort: queueSortOf(sort),
+      defaultSort: queueSortOf(defaultSort) as QueueSort,
       onSort: (next: QueueSort) => {
         const [id = '', order = ''] = next.split(':');
         // The default is no parameter at all.
         changeParams(
-          next === QUEUE_SORTS[0]
+          next === queueSortOf(defaultSort)
             ? { sort: null, order: null }
             : { sort: id, order },
         );

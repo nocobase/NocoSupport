@@ -27,9 +27,9 @@ import {
 } from '../support/ticket-rows.js';
 import { SCHEDULED_SUBSTATUS, type TicketState } from '../support/values.js';
 
-// A ticket's status. Pending tickets are worked on, paused ones wait (for the customer, or until a scheduled time),
-// done ones are finished but may be reopened for a while. Each status has sub-statuses, a settings dictionary:
-// changing the sub-status within a status is a self-transition, so it is logged and versioned like any other change.
+// A ticket's lifecycle state. People read five fixed statuses, the settings dictionary's sub-statuses: pending is the
+// one pending state; waiting for the customer and postponed (`scheduled`) are paused; resolved and closed are done.
+// Moving between two of one state is a self-transition, so it is logged and versioned like any other change.
 // The lifecycle, transition and state names are stored in the log: never rename them.
 
 export const TICKET_LIFECYCLE = 'tickets';
@@ -101,8 +101,6 @@ export interface TicketTypes {
 export const REOPEN_WINDOW_DEFAULT = 7;
 
 export const WAITING_CUSTOMER_SUBSTATUS = 'waitingCustomer';
-export const WAITING_INTERNAL_SUBSTATUS = 'waitingInternal';
-export const IN_PROGRESS_SUBSTATUS = 'inProgress';
 export const CLOSED_SUBSTATUS = 'closed';
 
 export const TICKET_PARAMETER_DEFAULTS: TicketParameters = {
@@ -177,18 +175,17 @@ const waitingCustomer: ParameterGroup = {
   },
 };
 
-// When a task is completed, each linked ticket still open is told (an inbox notice to its owner) and, if it was
-// waiting internally, goes back to "in progress" through `taskReturned`.
+// When a task is completed, the owner of each linked ticket still open is told in their inbox. The status stays.
 const taskReturn: ParameterGroup = {
   key: 'taskReturn',
-  title: 'Back to the owner when a task is done',
+  title: 'Tell the owner when a task is done',
   schemaVersion: 1,
   fields: {
     taskReturnEnabled: {
       type: 'boolean',
-      title: 'Bring tickets back when their task is done',
+      title: 'Tell owners when their task is done',
       readMode: 'live',
-      bindings: [{ transition: 'taskReturned' }],
+      bindings: [{ state: 'pending' }],
       parse: (value) => z.boolean().parse(value),
     },
   },
@@ -202,11 +199,14 @@ function invalid(field: string, message: string): never {
   });
 }
 
+/** The longest reason a person may give for postponing a ticket. */
+const MAX_PAUSED_REASON = 500;
+
 /** Checks the shape of the inputs every transition may take; whether they refer to anything is checked in `set`. */
 function inputShape(required: boolean) {
   return (input: JsonObject) => {
     const problems: { field: string; message: string }[] = [];
-    const { substatusId, pausedUntil } = input;
+    const { substatusId, pausedUntil, pausedReason } = input;
     if (substatusId === undefined || substatusId === null) {
       if (required)
         problems.push({
@@ -227,6 +227,16 @@ function inputShape(required: boolean) {
       problems.push({
         field: 'pausedUntil',
         message: 'Enter a date and time.',
+      });
+    if (
+      pausedReason !== undefined &&
+      pausedReason !== null &&
+      (typeof pausedReason !== 'string' ||
+        pausedReason.length > MAX_PAUSED_REASON)
+    )
+      problems.push({
+        field: 'pausedReason',
+        message: `Enter a reason of at most ${MAX_PAUSED_REASON} characters.`,
       });
     return problems;
   };
@@ -277,18 +287,29 @@ function sla(
 }
 
 /**
- * Back to pending: resumed by a person, woken by the schedule, or by a customer's message. The status a person picked,
- * otherwise in progress, as someone has already been on the ticket, otherwise the default if that one is disabled.
+ * The SLA of a ticket going to paused. From done it is reopened first, so the time it was done does not count, and its
+ * completion is undone.
  */
+function slaToPaused(record: Ticket, now: Date): Record<string, unknown> {
+  const policy = slaPolicyOfRow(record);
+  const current = slaRecordOf(record);
+  const reopened =
+    record.status === 'done' ? slaOnResume(policy, current, now) : null;
+  const paused = slaOnPause(
+    policy,
+    reopened ? { ...current, ...reopened } : current,
+    now,
+  );
+  return slaValues({ ...reopened, ...paused });
+}
+
+/** Back to pending: resumed by a person, woken by the schedule, or by a customer's message. */
 function toPending(useInput: boolean) {
   return async (context: SetContext<TicketTypes>) => {
-    const picked = useInput && typeof context.input.substatusId === 'string';
-    const substatus = picked
-      ? await substatusFor(context, 'pending')
-      : ((await context.services.substatuses.byKey(
-          'pending',
-          IN_PROGRESS_SUBSTATUS,
-        )) ?? (await substatusFor({ ...context, input: {} }, 'pending')));
+    const substatus = await substatusFor(
+      useInput ? context : { ...context, input: {} },
+      'pending',
+    );
     return {
       substatusId: substatus.id,
       pausedUntil: null,
@@ -313,6 +334,7 @@ async function recordActivity({
   from,
   to,
   actor,
+  input,
   services,
   now,
 }: TransitionHookContext<TicketTypes>): Promise<void> {
@@ -328,6 +350,12 @@ async function recordActivity({
   const after = toDate(record.pausedUntil)?.toISOString() ?? null;
   if (before !== after)
     changes.push({ field: 'pausedUntil', from: before, to: after });
+  // Why it was postponed: not a field of the ticket, only what the timeline says.
+  const reason =
+    after && typeof input.pausedReason === 'string'
+      ? input.pausedReason.trim()
+      : '';
+  if (reason) changes.push({ field: 'pausedReason', from: null, to: reason });
   await services.timeline.activity({
     ticketId: String(record.id),
     at: now,
@@ -387,7 +415,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
     transitions: {
       pause: {
         title: 'Pause',
-        from: 'pending',
+        from: ['pending', 'done'],
         to: 'paused',
         validate: inputShape(false),
         set: async (context) => {
@@ -395,7 +423,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
           return {
             substatusId: substatus.id,
             pausedUntil: pausedUntilFor(context, substatus),
-            ...sla(context.record, context.now, slaOnPause),
+            ...slaToPaused(context.record, context.now),
             updatedAt: context.now,
           };
         },
@@ -477,20 +505,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
         title: 'Reopen',
         from: 'done',
         to: 'pending',
-        guard: ({ record, parameters, now }) => {
-          const until = reopenUntil(
-            record.completedAt,
-            parameters.reopenWithinDays,
-          );
-          return (
-            (until !== null && now <= until) || {
-              code: 'REOPEN_WINDOW_PASSED',
-              message: `A ticket can be reopened within ${parameters.reopenWithinDays} days of completion; open a new ticket instead.`,
-              kind: 'precondition',
-            }
-          );
-        },
-        // The sub-status a person picked; a customer's reply names none.
+        // The reopening period limits a customer's reply, which the portal's route checks; a person is not limited.
         validate: inputShape(false),
         set: toPending(true),
         onTransition: recordActivity,
@@ -565,65 +580,6 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
                 from: null,
                 to: context.parameters.closeAfterDays,
               },
-            ],
-          });
-        },
-      },
-      // Fired when a linked task is completed: a ticket waiting internally goes back to "in progress", as the system.
-      taskReturned: {
-        title: 'Resume after the task is done',
-        from: 'pending',
-        to: 'pending',
-        manual: false,
-        guard: async ({ record, parameters, services }) => {
-          if (!parameters.taskReturnEnabled)
-            return {
-              code: 'TASK_RETURN_OFF',
-              message: 'Bringing tickets back after a task is turned off.',
-              kind: 'precondition',
-            };
-          const substatus = await services.substatuses.find(
-            String(record.substatusId),
-          );
-          return (
-            substatus?.key === WAITING_INTERNAL_SUBSTATUS || {
-              code: 'NOT_WAITING_INTERNAL',
-              message: 'The ticket is not waiting internally.',
-              kind: 'precondition',
-            }
-          );
-        },
-        set: async (context) => {
-          const target =
-            (await context.services.substatuses.byKey(
-              'pending',
-              IN_PROGRESS_SUBSTATUS,
-            )) ?? (await context.services.substatuses.defaultOf('pending'));
-          if (!target) invalid('substatusId', 'No pending sub-status exists.');
-          return { substatusId: target.id, updatedAt: context.now };
-        },
-        onTransition: async (context) => {
-          const taskId =
-            typeof context.input.taskId === 'string'
-              ? context.input.taskId
-              : null;
-          const taskTitle =
-            typeof context.input.taskTitle === 'string'
-              ? context.input.taskTitle
-              : null;
-          await context.services.timeline.activity({
-            ticketId: String(context.record.id),
-            at: context.now,
-            actor: context.actor,
-            action: 'taskReturned',
-            changes: [
-              {
-                field: 'substatusId',
-                from: context.previous.substatusId,
-                to: context.record.substatusId,
-              },
-              { field: 'taskId', from: taskId, to: taskId },
-              { field: 'taskTitle', from: taskTitle, to: taskTitle },
             ],
           });
         },

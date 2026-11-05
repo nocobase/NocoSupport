@@ -1,8 +1,10 @@
 import { groupFoundationNavigation } from '@nocobase/app-plugin-foundation/client';
-import type {
-  TicketState,
-  TicketView,
-} from '../pages/support/tickets/types.js';
+import {
+  TICKET_STATUS_ICONS,
+  TICKET_STATUSES,
+  type TicketStatusKey,
+} from '../pages/support/tickets/substatus-icon.js';
+import type { TicketView } from '../pages/support/tickets/types.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /** Application-owned navigation customization, applied after permission filtering. */
@@ -14,14 +16,12 @@ export function transformNavigation(
   );
 }
 
-/** All tickets' sub-menu: views as `/tickets/:view` knows them, then more of them and every ticket in one status, under headings. */
-const TICKET_MENU_VIEWS: readonly TicketView[] = ['unassigned', 'all'];
-const TICKET_MENU_SLA_VIEWS: readonly TicketView[] = ['warning', 'breached'];
-const TICKET_MENU_STATES: readonly TicketState[] = [
-  'pending',
-  'paused',
-  'done',
+/** All tickets' sub-menu: views as `/tickets/:view` knows them, then the SLA's and every ticket in one status, under headings. */
+const TICKET_MENU_VIEWS: readonly TicketView[] = [
+  'unassigned',
+  'awaitingReply',
 ];
+const TICKET_MENU_SLA_VIEWS: readonly TicketView[] = ['breached', 'warning'];
 
 /**
  * All tickets as a collapsible menu of its views. They are one route with a parameter, so that moving between them keeps
@@ -49,18 +49,24 @@ export function ticketViewNavigation(
         children: [],
       };
     };
-    const stateEntry = (state: TicketState): RouteNavigationItem => ({
-      activePath: everything,
-      activeSearch: { status: state },
-      route: {
-        ...route,
-        name: `tickets-status-${state}`,
-        // The menu links to a route's path as it stands, its query with it.
-        path: `${everything}?status=${state}`,
-        navigation: { title: `tickets.status.${state}` },
-      },
-      children: [],
-    });
+    const statusEntry = (key: TicketStatusKey): RouteNavigationItem => {
+      const id = `substatus-${key}`;
+      return {
+        activePath: everything,
+        activeSearch: { substatusId: id },
+        route: {
+          ...route,
+          name: `tickets-status-${key}`,
+          // The menu links to a route's path as it stands, its query with it.
+          path: `${everything}?substatusId=${id}`,
+          navigation: {
+            title: `tickets.substatus.${key}`,
+            icon: TICKET_STATUS_ICONS[key],
+          },
+        },
+        children: [],
+      };
+    };
     const section = (
       key: string,
       children: readonly RouteNavigationItem[],
@@ -78,54 +84,70 @@ export function ticketViewNavigation(
     return {
       ...item,
       activePath: everything,
+      openByDefault: true,
       route: { ...route, path: everything },
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),
         section('sla', TICKET_MENU_SLA_VIEWS.map(viewEntry)),
-        section('status', TICKET_MENU_STATES.map(stateEntry)),
+        section(
+          'status',
+          TICKET_STATUSES.map(({ key }) => statusEntry(key)),
+        ),
       ],
     };
   });
 }
 
 /**
- * All tickets' Status group as the sub-statuses there are, each every ticket in it, in place of the statuses it shows
- * until they have been read.
+ * All tickets' Tags group: every enabled tag, each every ticket carrying it. Folded until someone opens it, as there may
+ * be many; none, and there is no group.
  */
-export function ticketSubstatusNavigation(
+export function ticketTagNavigation(
   items: readonly RouteNavigationItem[],
-  substatuses: readonly {
+  tags: readonly {
     readonly id: string;
-    readonly status: TicketState;
-    readonly label: string;
+    readonly name: string;
     readonly icon?: NonNullable<
       RouteNavigationItem['route']['navigation']
     >['icon'];
   }[],
 ): RouteNavigationItem[] {
   return items.map((item) => {
-    if (item.route.name !== 'tickets-group-status')
+    if (item.route.name !== 'tickets')
       return {
         ...item,
-        children: ticketSubstatusNavigation(item.children, substatuses),
+        children: ticketTagNavigation(item.children, tags),
       };
-    if (substatuses.length === 0)
-      return { ...item, children: [...item.children] };
-    const everything = item.route.path.replace(/#.*$/u, '/everything');
+    if (tags.length === 0) return item;
+    const { route } = item;
+    const everything = route.path;
     return {
       ...item,
-      children: substatuses.map(({ id, status, label, icon }) => ({
-        activePath: everything,
-        activeSearch: { substatusId: id },
-        route: {
-          ...item.route,
-          name: `tickets-substatus-${id}`,
-          componentLoader: item.children[0]?.route.componentLoader,
-          path: `${everything}?status=${status}&substatusId=${encodeURIComponent(id)}`,
-          navigation: { title: label, ...(icon ? { icon } : {}) },
+      children: [
+        ...item.children,
+        {
+          section: true,
+          foldedByDefault: true,
+          route: {
+            ...route,
+            name: 'tickets-group-tags',
+            path: `${route.path}#tags`,
+            componentLoader: undefined,
+            navigation: { title: 'navigation.ticketViews.tags' },
+          },
+          children: tags.map(({ id, name, icon }) => ({
+            activePath: everything,
+            activeSearch: { tagId: id },
+            route: {
+              ...route,
+              name: `tickets-tag-${id}`,
+              path: `${everything}?tagId=${encodeURIComponent(id)}`,
+              navigation: { title: name, ...(icon ? { icon } : {}) },
+            },
+            children: [],
+          })),
         },
-        children: [],
-      })),
+      ],
     };
   });
 }

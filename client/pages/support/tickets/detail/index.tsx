@@ -312,6 +312,9 @@ function TicketPageContent({
   const pausedDefault = ticketOptions.options?.substatuses.paused.find(
     (item) => item.isDefault,
   );
+  const closedStatus = ticketOptions.options?.substatuses.done.find(
+    (item) => item.key === 'closed',
+  );
 
   const header = (
     <PageHeader
@@ -492,6 +495,7 @@ function TicketPageContent({
                 <Composer
                   ticket={ticket}
                   pausedDefault={pausedDefault}
+                  closedStatus={closedStatus}
                   onPosted={onPosted}
                   onStale={refreshAll}
                   onForbidden={reloadTicket}

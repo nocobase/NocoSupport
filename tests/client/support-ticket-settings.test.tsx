@@ -8,17 +8,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import TagsPage from '../../client/pages/support/tags/index.js';
 import NewTagPage from '../../client/pages/support/tags/new.js';
-import SubstatusDialogPage from '../../client/pages/support/ticket-statuses/dialog.js';
-import TicketStatusesPage from '../../client/pages/support/ticket-statuses/index.js';
 import WorkflowDefinitionPage from '../../client/pages/support/workflows/definition.js';
 import WorkflowDefinitionsPage from '../../client/pages/support/workflows/definitions.js';
 import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
 import WorkflowsPage from '../../client/pages/support/workflows/index.js';
 import {
   FLOW_TONES,
-  ticketFlowColumns,
   ticketFlowRoutes,
-  type FlowStatus,
 } from '../../client/pages/support/workflows/ticket-flow.js';
 import { ticketLifecycle } from '../../server/lifecycles/tickets.js';
 import {
@@ -71,7 +67,6 @@ const substatuses = [
 ];
 const admin: Grants = {
   'settings:support.tags': ['read', 'update'],
-  'settings:support.ticketStatuses': ['read', 'update'],
   'settings:support.workflows': ['read', 'update'],
   'settings:support.assignmentRules': ['read'],
 };
@@ -164,30 +159,6 @@ const api = vi.fn((call: ApiCall) => {
             values: { reopenWithinDays: 1 },
           },
         ],
-        substatuses: [
-          { status: 'pending', key: 'new', name: null, isDefault: true },
-          {
-            status: 'pending',
-            key: 'inProgress',
-            name: null,
-            isDefault: false,
-          },
-          {
-            status: 'pending',
-            key: 'waitingInternal',
-            name: null,
-            isDefault: false,
-          },
-          {
-            status: 'paused',
-            key: 'waitingCustomer',
-            name: 'With the client',
-            isDefault: true,
-          },
-          { status: 'paused', key: 'scheduled', name: null, isDefault: false },
-          { status: 'done', key: 'resolved', name: null, isDefault: true },
-          { status: 'done', key: 'closed', name: null, isDefault: false },
-        ],
         can: { update: false },
       },
     };
@@ -205,10 +176,6 @@ function Pages() {
     <Routes>
       <Route path='/settings/tags' element={<TagsPage />}>
         <Route path='new' element={<NewTagPage />} />
-      </Route>
-      <Route path='/settings/ticket-statuses' element={<TicketStatusesPage />}>
-        <Route path=':status/new' element={<SubstatusDialogPage />} />
-        <Route path=':substatusId/edit' element={<SubstatusDialogPage />} />
       </Route>
       <Route
         path='/settings/workflows/definitions/:lifecycle'
@@ -448,83 +415,26 @@ describe('tags', () => {
 });
 
 describe('the ticket flow diagram', () => {
-  const statuses: readonly FlowStatus[] = [
-    { status: 'pending', key: 'new', name: null, isDefault: true },
-    { status: 'pending', key: 'inProgress', name: null, isDefault: false },
-    { status: 'pending', key: 'waitingInternal', name: null, isDefault: false },
-    { status: 'pending', key: 'ownPending', name: 'Own', isDefault: false },
-    { status: 'paused', key: 'waitingCustomer', name: null, isDefault: true },
-    { status: 'paused', key: 'scheduled', name: null, isDefault: false },
-    { status: 'done', key: 'resolved', name: null, isDefault: true },
-    { status: 'done', key: 'closed', name: null, isDefault: false },
-    { status: 'done', key: 'ownDone', name: 'Own done', isDefault: false },
-  ];
-  const lines = (
-    list: readonly FlowStatus[],
-    parameters: Readonly<Record<string, unknown>> = {},
-  ) =>
+  const lines = (parameters: Readonly<Record<string, unknown>> = {}) =>
     Object.fromEntries(
-      ticketFlowRoutes(list, parameters).map((route) => [
+      ticketFlowRoutes(parameters).map((route) => [
         route.transition,
-        [
-          ...route.fromGroups,
-          ...route.fromStatuses.map((status) => status.key),
-        ].join('+') + `>${route.to.key}`,
+        `${route.from.join('+')}>${route.to}`,
       ]),
     );
 
   it('joins the statuses each automatic change really joins', () => {
-    expect(lines(statuses)).toEqual({
-      customerReplied: 'paused>inProgress',
-      wake: 'scheduled>inProgress',
-      taskReturned: 'waitingInternal>inProgress',
-      // Any finished status but closed: the portal takes no message on a closed ticket.
-      reopen: 'ownDone+resolved>inProgress',
+    expect(lines()).toEqual({
+      customerReplied: 'waitingCustomer+scheduled>pending',
+      wake: 'scheduled>pending',
+      reopen: 'resolved+closed>pending',
       autoClose: 'waitingCustomer>closed',
-      customerResolved: 'pending+paused>resolved',
+      customerResolved: 'pending+waitingCustomer+scheduled>resolved',
     });
   });
 
-  it('follows the default statuses, disabled statuses and switched-off presets', () => {
-    const without = (...keys: string[]) =>
-      statuses.filter((status) => !keys.includes(status.key));
-    expect(lines(without('inProgress')).customerReplied).toBe('paused>new');
-    expect(lines(without('closed')).autoClose).toBe('waitingCustomer>resolved');
-    expect(lines(without('inProgress')).taskReturned).toBe(
-      'waitingInternal>new',
-    );
-    expect(lines(without('scheduled')).wake).toBeUndefined();
-
-    const off = lines(statuses, {
-      waitingCustomerEnabled: false,
-      taskReturnEnabled: false,
-    });
-    expect(off.autoClose).toBeUndefined();
-    expect(off.taskReturned).toBeUndefined();
-    expect(off.customerReplied).toBe('paused>inProgress');
-  });
-
-  it('places the statuses the lines arrive at where no other status is in the way', () => {
-    const columns = ticketFlowColumns([
-      ...statuses,
-      { status: 'paused', key: 'ownPaused', name: 'Own', isDefault: false },
-    ]);
-    expect(columns.pending.map((status) => status.key)).toEqual([
-      'new',
-      'inProgress',
-      'waitingInternal',
-      'ownPending',
-    ]);
-    expect(columns.paused.map((status) => status.key)).toEqual([
-      'waitingCustomer',
-      'ownPaused',
-      'scheduled',
-    ]);
-    expect(columns.done.map((status) => status.key)).toEqual([
-      'closed',
-      'ownDone',
-      'resolved',
-    ]);
+  it('drops the line of a preset switched off', () => {
+    expect(lines({ waitingCustomerEnabled: false }).autoClose).toBeUndefined();
   });
 
   it('draws every transition only server code fires', () => {
@@ -546,100 +456,30 @@ describe('the ticket flow diagram', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      `${enUS.tickets.status.paused} to ${substatus.inProgress}: ${flow.customerReplied}`,
-      `${substatus.scheduled} to ${substatus.inProgress}: ${flow.wake}`,
-      `${substatus.waitingInternal} to ${substatus.inProgress}: ${flow.taskReturned}`,
-      `${substatus.resolved} to ${substatus.inProgress}: Customer replies within 1 day`,
-      `With the client to ${substatus.closed}: After 9 days`,
-      `${enUS.tickets.status.pending}, ${enUS.tickets.status.paused} to ${substatus.resolved}: ${flow.customerResolved}`,
+      `${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.pending}: ${flow.customerReplied}`,
+      `${substatus.scheduled} to ${substatus.pending}: ${flow.wake}`,
+      `${substatus.resolved}, ${substatus.closed} to ${substatus.pending}: Customer replies within 1 day`,
+      `${substatus.waitingCustomer} to ${substatus.closed}: After 9 days`,
+      `${substatus.pending}, ${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.resolved}: ${flow.customerResolved}`,
     ]);
     const diagram = screen.getByRole('group', {
       name: enUS.workflows.diagramLabel,
     });
-    expect(within(diagram).getByText('With the client')).toBeInTheDocument();
     expect(within(diagram).getByText(substatus.closed)).toBeInTheDocument();
     expect(screen.getByText(flow.legend.manual)).toBeInTheDocument();
     expect(
-      await within(diagram).findByRole('button', {
+      await screen.findByRole('button', {
         name: enUS.workflows.params.rulesLink,
       }),
     ).toHaveAttribute('href', '/settings/assignment-rules');
-    // This fixture's reader may not update, so a chip is words and no frame links to parameters.
+    // This fixture's reader may not update, so a chip is words and nothing links to parameters.
     expect(
-      within(diagram).queryByRole('button', {
+      screen.queryByRole('button', {
         name: enUS.workflows.params.nodeLinks.reopening,
       }),
     ).not.toBeInTheDocument();
     expect(
-      within(diagram).queryByRole('button', {
-        name: /After 9 days/u,
-      }),
-    ).not.toBeInTheDocument();
-  });
-});
-
-describe('ticket statuses', () => {
-  it('links to the flow diagram only for who may open it', async () => {
-    const view = await render('/settings/ticket-statuses');
-    const link = await screen.findByRole('link', {
-      name: enUS.ticketStatuses.viewFlow,
-    });
-    expect(link.getAttribute('href')).toContain(
-      '/settings/workflows/definitions/tickets',
-    );
-    view.unmount();
-
-    const { 'settings:support.workflows': _workflows, ...withoutFlow } = admin;
-    await render('/settings/ticket-statuses', withoutFlow);
-    await screen.findByText(enUS.ticketStatuses.cards.pending);
-    expect(
-      screen.queryByRole('link', { name: enUS.ticketStatuses.viewFlow }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows one card per status, the default switch locked', async () => {
-    await render('/settings/ticket-statuses');
-
-    for (const title of [
-      enUS.ticketStatuses.cards.pending,
-      enUS.ticketStatuses.cards.paused,
-      enUS.ticketStatuses.cards.done,
-    ])
-      expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.getAllByText(enUS.tickets.substatus.new).length).toBe(1);
-    const switches = screen.getAllByRole('switch', {
-      name: enUS.ticketStatuses.fields.enabled,
-    });
-    // New, Waiting on customer and Resolved are defaults: their switches cannot be turned off.
-    expect(
-      switches.filter((item) => item.hasAttribute('data-disabled')),
-    ).toHaveLength(3);
-  });
-
-  it('offers no Move up on the first row, and no Set as default for a timed sub-status', async () => {
-    await render('/settings/ticket-statuses');
-
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Actions for New' }),
-    );
-    expect(
-      await screen.findByRole('menuitem', {
-        name: enUS.ticketStatuses.moveDown,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('menuitem', { name: enUS.ticketStatuses.moveUp }),
-    ).not.toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Actions for Scheduled' }),
-    );
-    expect(
-      await screen.findByRole('menuitem', { name: enUS.ticketStatuses.moveUp }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('menuitem', { name: enUS.ticketStatuses.setDefault }),
+      within(diagram).queryByRole('button', { name: /After 9 days/u }),
     ).not.toBeInTheDocument();
   });
 });

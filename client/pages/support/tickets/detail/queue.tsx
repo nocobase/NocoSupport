@@ -3,6 +3,7 @@ import { type ReactElement, useLayoutEffect, useRef, useState } from 'react';
 import { UserRoundIcon } from 'lucide-react';
 import { Link, useLocation, useOutletContext } from 'react-router';
 
+import { StatusBadge } from '#components/status-badge';
 import {
   Tooltip,
   TooltipContent,
@@ -124,12 +125,25 @@ export function TicketQueue({
                     priority={ticket.priority}
                     className='size-3.5'
                   />
-                  {/* The list is mostly one status: its sub-status says who moves next. */}
                   <span className='truncate'>
                     {ticket.substatus
                       ? format.substatusName(ticket.substatus)
                       : t(`tickets.status.${ticket.status}`)}
                   </span>
+                  {ticket.awaitingReply ? (
+                    <StatusBadge tone='info' size='sm' className='shrink-0'>
+                      {t('tickets.marks.awaitingReply')}
+                    </StatusBadge>
+                  ) : null}
+                  {ticket.hasOpenWork ? (
+                    <StatusBadge
+                      size='sm'
+                      className='shrink-0'
+                      title={t('tickets.marks.openWorkHint')}
+                    >
+                      {t('tickets.marks.openWork')}
+                    </StatusBadge>
+                  ) : null}
                   <span className='ml-auto flex shrink-0 items-center gap-1.5'>
                     {ticket.status !== 'done' ? (
                       <QueueSlaTag sla={ticket.sla} />

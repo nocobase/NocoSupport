@@ -995,17 +995,6 @@ async function runStep(
       );
       return;
     }
-    case 'substatus': {
-      const substatus = await substatusId(
-        connection,
-        'pending',
-        step.substatus,
-      );
-      const row = await ticketRow(connection, ticketId);
-      if (substatus && substatus !== str(row.substatusId))
-        await fire('changePendingSubstatus', { substatusId: substatus });
-      return;
-    }
     case 'complete': {
       const substatus = step.substatus
         ? await substatusId(connection, 'done', step.substatus)

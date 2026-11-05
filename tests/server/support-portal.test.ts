@@ -226,7 +226,6 @@ test('turning access on issues an account with a password shown once; customers 
     '/taskOptions',
     '/supportAssignees',
     '/tags',
-    '/ticketSubstatuses',
     '/services',
     '/workflows',
     '/workflows/tickets/executions',
@@ -720,7 +719,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   const staffAfter = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
     .data;
   expect(staffAfter.status).toBe('pending');
-  // Resolved again, and past the period: the message is only recorded, as the ticket says beforehand.
+  // Resolved again, and past the period: it takes no more messages.
   await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
   await connection.query
     .updateTable('tickets')
@@ -729,14 +728,23 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     .execute();
   expect(
     (await send(customer, 'GET', `/portal/tickets/${ticket.id}`)).body.data,
-  ).toMatchObject({ customerStatus: 'resolved', reopensOnReply: false });
-  await send(customer, 'POST', `/portal/tickets/${ticket.id}/messages`, {
-    content: '谢谢！',
+  ).toMatchObject({
+    customerStatus: 'resolved',
+    reopensOnReply: false,
+    canReply: false,
   });
+  const tooLate = await send(
+    customer,
+    'POST',
+    `/portal/tickets/${ticket.id}/messages`,
+    { content: '谢谢！' },
+  );
+  expect(tooLate.status).toBe(409);
+  expect(tooLate.body.error.reason).toBe('STATE_CHANGED');
   expect(
     (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data.status,
   ).toBe('done');
-  // The message on the resolved ticket is in the conversation, and it may still be answered.
+  // The refused message is not in the conversation.
   const afterResolve = await send(
     customer,
     'GET',
@@ -745,11 +753,8 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   expect(afterResolve.body.data.at(-1)).toMatchObject({
     kind: 'customer',
     fromMe: true,
-    content: '谢谢！',
+    content: 'It is back.',
   });
-  expect(
-    (await send(customer, 'GET', `/portal/tickets/${ticket.id}`)).body.data,
-  ).toMatchObject({ customerStatus: 'resolved', canReply: true });
   const staffEntries = (
     await send(lead, 'GET', `/tickets/${ticket.id}/entries`)
   ).body.data as Body[];
@@ -806,7 +811,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   ).body.data as Body[];
   expect(
     seenByColleague.filter((m) => m.kind === 'customer').map((m) => m.fromMe),
-  ).toEqual([false, false, false]);
+  ).toEqual([false, false]);
   for (const message of seenByColleague)
     expect(Object.keys(message).sort()).toEqual(
       ['at', 'author', 'content', 'files', 'fromMe', 'id', 'kind'].sort(),
@@ -840,7 +845,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
   ).toMatchObject({ portalVisible: false, portalAudience: null });
 
-  // A closed ticket takes no more messages.
+  // A closed ticket past the period takes no more messages.
   const done = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data;
   expect(
     (

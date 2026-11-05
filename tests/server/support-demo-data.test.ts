@@ -330,8 +330,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     { status: 'waitingForYou', reopens: false, reason: null },
     { status: 'resolved', reopens: true, reason: null },
     { status: 'resolved', reopens: false, reason: null },
-    { status: 'closed', reopens: false, reason: null },
-    { status: 'closed', reopens: false, reason: 'noReply' },
+    { status: 'closed', reopens: true, reason: null },
+    { status: 'closed', reopens: true, reason: 'noReply' },
   ])
     expect(seen).toContainEqual(expected);
   // Dated relative to the import, the SLA timers are alive: some on time, some close, some late.

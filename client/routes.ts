@@ -6,7 +6,6 @@ import {
   FileClock,
   Home,
   Inbox,
-  ListChecks,
   ListTodo,
   ListTree,
   Paperclip,
@@ -489,6 +488,13 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.myTickets', icon: ListTodo },
         componentLoader: () => import('./pages/support/my-tickets.js'),
         children: [
+          {
+            // …/new: the create dialog, over the list.
+            name: 'my-tickets-new',
+            path: 'new',
+            authz: 'skip',
+            componentLoader: () => import('./pages/support/tickets/new.js'),
+          },
           ticketPageRoutes('my-tickets', false, true),
           {
             // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
@@ -703,41 +709,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           action: 'update',
         },
         componentLoader: () => import('./pages/support/tags/new.js'),
-      },
-    ],
-  },
-  {
-    // The sub-statuses of each ticket status: /settings/ticket-statuses.
-    parent: 'settings',
-    name: 'ticketStatuses',
-    path: '/ticket-statuses',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.ticketStatuses' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.ticketStatuses', icon: ListChecks },
-    componentLoader: () => import('./pages/support/ticket-statuses/index.js'),
-    children: [
-      {
-        name: 'ticketStatusesNew',
-        path: ':status/new',
-        authz: {
-          resource: { type: 'settings', id: 'support.ticketStatuses' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/ticket-statuses/dialog.js'),
-      },
-      {
-        name: 'ticketStatusesEdit',
-        path: ':substatusId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.ticketStatuses' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/ticket-statuses/dialog.js'),
       },
     ],
   },

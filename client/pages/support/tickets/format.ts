@@ -8,7 +8,7 @@ export interface TicketFormat {
   readonly substatusName: (
     ref: Pick<SubstatusRef, 'key' | 'name'> | null | undefined,
   ) => string;
-  /** "Open · New". */
+  /** The status people read; the lifecycle state only when there is none, as for an entry whose status is gone. */
   readonly statusLine: (
     status: TicketState,
     substatus: Pick<SubstatusRef, 'key' | 'name'> | null | undefined,
@@ -25,6 +25,7 @@ export interface TicketFormat {
 }
 
 const BUILT_IN_KEYS = new Set([
+  'pending',
   'new',
   'inProgress',
   'waitingInternal',
@@ -73,12 +74,7 @@ export function useTicketFormat(): TicketFormat {
     return {
       substatusName,
       statusLine: (status, substatus) =>
-        substatus
-          ? t('tickets.statusLine', {
-              status: t(`tickets.status.${status}`),
-              substatus: substatusName(substatus),
-            })
-          : t(`tickets.status.${status}`),
+        substatus ? substatusName(substatus) : t(`tickets.status.${status}`),
       number: (number) => t('tickets.number', { number }),
       dateTime: (iso) => short.format(new Date(iso)),
       fullDateTime: (iso) => full.format(new Date(iso)),

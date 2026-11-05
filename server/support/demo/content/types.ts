@@ -96,10 +96,6 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       /** For `scheduled`: hours from the import when it wakes. */
       readonly untilHours?: number;
     }
-  | {
-      readonly kind: 'substatus';
-      readonly substatus: 'inProgress' | 'waitingInternal';
-    }
   | { readonly kind: 'complete'; readonly substatus?: 'resolved' | 'closed' }
   | { readonly kind: 'customerResolved' }
   /** Closed by the system for no reply; it must have waited for the customer as long as the installation asks. */

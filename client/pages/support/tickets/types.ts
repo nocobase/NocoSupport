@@ -5,6 +5,7 @@ import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
 import type { CompanyLogo, Named } from '../types.js';
 import type { Priority, ServiceTermStatus } from '../values.js';
+import type { TicketStatusKey } from './substatus-icon.js';
 
 // The shapes the tickets endpoints answer (server/routes/support/ticket-schemas.ts). `version` is the ticket's
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
@@ -15,6 +16,7 @@ export const TICKET_VIEWS = [
   'mine',
   'all',
   'unassigned',
+  'awaitingReply',
   'warning',
   'breached',
   // Every ticket, done ones too; `all` is the tickets still to be done, by its older name.
@@ -88,6 +90,10 @@ export interface TicketSummary {
   readonly owner: Named | null;
   readonly participantIds: readonly string[];
   readonly tags: readonly TagRef[];
+  /** Unfinished, and the customer is waiting for a reply, whether or not an SLA times it. */
+  readonly awaitingReply: boolean;
+  /** Unfinished, with a linked task or approval still open. */
+  readonly hasOpenWork: boolean;
   readonly sla: {
     readonly status: SlaStatus;
     readonly dueAt: string | null;
@@ -282,8 +288,9 @@ export interface Substatus extends SubstatusRef {
 }
 
 /** What a view that lists tickets passes to the overlays it opens: the create dialog and the ticket page. */
-/** The orders the queue beside a ticket offers, as `sort:order`; the first is the list's default. */
+/** The orders the queue beside a ticket offers, as `sort:order`. */
 export const QUEUE_SORTS = [
+  'attention:desc',
   'updatedAt:desc',
   'createdAt:desc',
   'priority:desc',
@@ -299,11 +306,20 @@ export interface QueueTools {
     readonly pathname: string;
     readonly search: string;
   };
+  /** Where every ticket in one status is, as the sidebar opens it. */
+  readonly statusTarget: (key: TicketStatusKey) => {
+    readonly pathname: string;
+    readonly search: string;
+  };
+  /** The one status the list is narrowed to, if it is. */
+  readonly substatusId: string | undefined;
   readonly dimensions: readonly FilterDimension[];
   readonly keyword: FilterKeyword;
   readonly onClearFilters: () => void;
   /** The order in effect: not one of `QUEUE_SORTS` when the address asks for another. */
   readonly sort: string;
+  /** The order with no choice made, which this view has by itself. */
+  readonly defaultSort: QueueSort;
   readonly onSort: (sort: QueueSort) => void;
   /** Where New ticket opens, for whoever may create one. */
   readonly newTicket?: { readonly pathname: string; readonly search: string };

@@ -421,13 +421,11 @@ function PortalTicketContent({
               // A note, not an alert: it informs and does not interrupt a screen reader (A8).
               <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
                 <p>
-                  {ticket.customerStatus === 'closed'
-                    ? ticket.closedReason === 'noReply'
+                  {ticket.reopensOnReply
+                    ? t('portal.ticket.reopensOnReplyNote')
+                    : ticket.closedReason === 'noReply'
                       ? t('portal.ticket.autoClosedNote')
-                      : t('portal.ticket.closedNote')
-                    : ticket.reopensOnReply
-                      ? t('portal.ticket.reopensOnReplyNote')
-                      : t('portal.ticket.resolvedNote')}
+                      : t('portal.ticket.closedNote')}
                 </p>
                 {/* A reply brings this one back: a new ticket is for when it no longer can. */}
                 {ticket.reopensOnReply ? null : (

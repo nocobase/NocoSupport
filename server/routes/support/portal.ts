@@ -174,11 +174,11 @@ const PortalTicket = z
     description: z.string().nullable(),
     canReply: z.boolean().meta({
       description:
-        'True unless the ticket is closed: a message on a resolved ticket is recorded, and reopens it within the reopen period (`reopensOnReply`).',
+        'True unless the ticket is finished and past the reopen period: within it, a message reopens the ticket (`reopensOnReply`).',
     }),
     reopensOnReply: z.boolean().meta({
       description:
-        'Whether a message now reopens the ticket: it is resolved, and within the reopen period.',
+        'Whether a message now reopens the ticket: it is finished, and within the reopen period.',
     }),
     canResolve: z
       .boolean()
@@ -425,7 +425,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }));
   };
 
-  /** Whether a finished ticket can still be reopened, as the lifecycle's `reopen` guard decides it. */
+  /** Whether a customer's message can still reopen a finished ticket. */
   const withinReopenPeriod = async (row: Row, now: Date): Promise<boolean> => {
     const until = reopenUntil(
       row.completedAt,
@@ -437,17 +437,17 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
   const detail = async (caller: PortalCaller, row: Row) => {
     const [summary] = await summaries(caller, [row]);
     const { lastSupportReplyAt: _reply, ...core } = summary;
+    const reopens =
+      row.status === 'done' && (await withinReopenPeriod(row, new Date()));
     return {
       ...core,
       description:
         row.description === null || row.description === undefined
           ? null
           : str(row.description),
-      canReply: core.customerStatus !== 'closed',
+      canReply: reopens || row.status !== 'done',
       canResolve: row.status !== 'done',
-      reopensOnReply:
-        core.customerStatus === 'resolved' &&
-        (await withinReopenPeriod(row, new Date())),
+      reopensOnReply: reopens,
       descriptionFiles:
         (await filesOf(root(), 'ticket', [str(row.id)])).get(str(row.id)) ?? [],
       closedReason:
@@ -883,7 +883,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       summary: 'Reply on a ticket',
       operationId: 'createPortalTicketMessage',
       description:
-        'A message from the customer. On a ticket waiting for them it resumes the ticket; on a resolved one it reopens the ticket within the reopen period, and is only recorded after it; a closed one takes none. Send an `Idempotency-Key`.',
+        'A message from the customer. On a paused ticket it resumes the ticket; on a finished one it reopens the ticket within the reopen period, and past it is refused. Send an `Idempotency-Key`.',
       responses: {
         '201': dataResponse(
           z.object({ message: PortalMessage, ticket: PortalTicket }),
@@ -939,20 +939,13 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
             const tickets = transaction.repository('tickets');
             let row = await tickets.findOne({ filter: { id: ticketId } });
             if (!row) throw ticketNotFound();
-            if (row.status === 'done') {
-              const substatus = await transaction.query
-                .selectFrom('ticketSubstatuses')
-                .select('key')
-                .where('id', '=', str(row.substatusId))
-                .executeTakeFirst();
-              if (substatus?.key === 'closed')
-                throw stateChanged('The ticket is closed.');
-            }
             const now = new Date();
-            // Writing again is how a customer says the problem is not solved.
+            // Writing again is how a customer says the problem is not solved; past the period it takes a new ticket.
             const until = reopenUntil(row.completedAt, reopenDays);
             const reopens =
               row.status === 'done' && until !== null && now <= until;
+            if (row.status === 'done' && !reopens)
+              throw stateChanged('The ticket can no longer be replied to.');
             const entry = await appendEntry(transaction, {
               ticketId,
               at: now,
