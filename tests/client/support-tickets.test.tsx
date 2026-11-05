@@ -527,7 +527,9 @@ describe('tickets list', () => {
       screen.getByRole('button', { name: enUS.listToolbar.filters }),
     );
     expect(
-      await screen.findByRole('menuitem', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.fields.statusGroup,
+      }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('menuitem', { name: enUS.tickets.fields.owner }),
@@ -868,16 +870,38 @@ describe('ticket page', () => {
         name: enUS.tickets.timeline.description,
       }).length,
     ).toBeGreaterThan(0);
-    // The state changes the ticket offers now.
+    // The status changes in its one list: no button changes it at a click.
+    for (const name of ['pause', 'complete', 'reopen'] as const)
+      expect(
+        screen.queryByRole('button', { name: enUS.tickets.transitions[name] }),
+      ).not.toBeInTheDocument();
+  });
+
+  it('moves a ticket by picking a sub-status from one list of them all', async () => {
+    await render('/tickets/all/t-1');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+    );
+    const option = (name: string) => screen.findByRole('option', { name });
+    expect(await option(enUS.tickets.substatus.new)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: enUS.tickets.transitions.pause }),
-    ).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: enUS.tickets.transitions.complete }),
-    ).toBeEnabled();
-    expect(
-      screen.queryByRole('button', { name: enUS.tickets.transitions.reopen }),
+      screen.queryByText(enUS.tickets.status.paused),
     ).not.toBeInTheDocument();
+    await userEvent.click(await option(enUS.tickets.substatus.waitingCustomer));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'lifecycles/tickets/t-1/fire',
+          json: expect.objectContaining({
+            transition: 'pause',
+            input: { substatusId: 's-wait' },
+          }),
+        }),
+      ),
+    );
   });
 
   it("lists the list's tickets beside the ticket, the open one marked, each opening in its place", async () => {
@@ -2013,15 +2037,20 @@ describe('ticket page', () => {
     });
     await render('/tickets/all/t-1');
 
-    const reopen = await screen.findByRole('button', {
-      name: enUS.tickets.transitions.reopen,
-    });
-    expect(reopen).toBeDisabled();
-    await userEvent.hover(reopen.parentElement!);
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+    );
     expect(
-      await screen.findByText(
-        enUS.tickets.lifecycle.blockers.REOPEN_WINDOW_PASSED,
-      ),
+      await screen.findByRole('option', {
+        name: new RegExp(enUS.tickets.substatus.new, 'u'),
+      }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      (
+        await screen.findAllByText(
+          enUS.tickets.lifecycle.blockers.REOPEN_WINDOW_PASSED,
+        )
+      )[0],
     ).toBeInTheDocument();
   });
 

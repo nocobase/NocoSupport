@@ -2,8 +2,7 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleDescription } from '@nocobase/lifecycle';
-import { ShuffleIcon } from 'lucide-react';
-import { type ReactElement, useEffect, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation, useParams, useResolvedPath } from 'react-router';
 
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
@@ -12,11 +11,6 @@ import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { Empty, EmptyDescription } from '#components/ui/empty';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { WorkflowDefinitionDetail } from '#extensions/nocobase-workflow-management/layout';
 import { useListData } from '#hooks/use-list-data';
 
@@ -31,7 +25,9 @@ import {
   type ParameterGroup,
 } from './parameter-specs.js';
 import { ParameterGroupCard } from './parameter-cards.js';
-import { useTicketFormat } from '../tickets/format.js';
+import type { TicketState } from '../tickets/types.js';
+import type { FlowStatus } from './ticket-flow.js';
+import { TicketFlowDiagram } from './ticket-flow-diagram.js';
 
 interface WorkflowDetail {
   readonly name: string;
@@ -39,23 +35,16 @@ interface WorkflowDetail {
   readonly description: { readonly description: LifecycleDescription };
   readonly parameterGroups: readonly ParameterGroup[];
   /** The tickets workflow: its enabled sub-statuses. */
-  readonly substatuses?: readonly {
-    readonly status: string;
-    readonly key: string;
-    readonly name: string | null;
-  }[];
+  readonly substatuses?: readonly FlowStatus[];
   readonly can: { readonly update: boolean };
 }
 
-/**
- * The automatic ticket transitions that only a certain sub-status can take, which the diagram's three states cannot
- * show. Keyed by the transition's stored name.
- */
-const SUBSTATUS_OF_AUTOMATIC = {
-  autoClose: 'waitingCustomer',
-  wake: 'scheduled',
-  taskReturned: 'waitingInternal',
-} as const;
+/** The parameter group each frame of the ticket flow diagram links to. */
+const TICKET_GROUP_PARAMETERS: Readonly<Record<TicketState, string>> = {
+  pending: 'taskReturn',
+  paused: 'waitingCustomer',
+  done: 'reopening',
+};
 
 /**
  * Route `definitions/:lifecycle`: a workflow's diagram beside its parameters (Lifecycle UI). The ticket workflow has
@@ -66,7 +55,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
   const { lifecycle = '' } = useParams();
   const title = useWorkflowTitle();
   const labels = useLifecycleLabels(lifecycle);
-  const format = useTicketFormat();
   const rulesRead = useCan({
     resource: { type: 'settings', id: 'support.approvalRules' },
     action: 'read',
@@ -84,6 +72,15 @@ export default function WorkflowDefinitionPage(): ReactElement {
     `workflows/${encodeURIComponent(lifecycle)}`,
   );
   const workflow = request.data?.data;
+  // Every group's values by field: the ticket flow diagram says what they are on its lines.
+  const parameterValues = useMemo(
+    () =>
+      Object.assign(
+        {},
+        ...(workflow?.parameterGroups ?? []).map((group) => group.values),
+      ) as Readonly<Record<string, unknown>>,
+    [workflow?.parameterGroups],
+  );
   // The trail names the workflow under the tab it was opened from (Presets or Definitions) instead of a generic title.
   const tabPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const rootPath = useResolvedPath('../..', { relative: 'path' }).pathname;
@@ -160,6 +157,15 @@ export default function WorkflowDefinitionPage(): ReactElement {
   const groups = GROUP_ORDER.map((key) =>
     workflow.parameterGroups.find((item) => item.key === key),
   ).filter((item): item is ParameterGroup => item !== undefined);
+  // A bound state or transition focuses its group's field in the parameter Cards beside the diagram.
+  const focusParameters = (group: string, field: string | undefined): void => {
+    if (!field) return;
+    const target = document.getElementById(parameterFieldId(group, field));
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus();
+  };
+  const focusGroup = (group: string): void =>
+    focusParameters(group, GROUP_SPECS[group]?.fields[0]?.key);
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
@@ -180,120 +186,99 @@ export default function WorkflowDefinitionPage(): ReactElement {
         diagramTitle={t('workflows.diagram')}
         parametersTitle={t('workflows.parameters')}
         diagram={
-          <LifecycleDiagram
-            description={workflow.description.description}
-            ariaLabel={
-              workflow.name === 'tasks'
-                ? t('workflows.tasks.diagramLabel')
-                : workflow.name === 'approvals'
-                  ? t('workflows.approvals.diagramLabel')
-                  : t('workflows.diagramLabel')
-            }
-            // The approver comes from the approval rules, an app-owned editor rather than a lifecycle parameter:
-            // the Pending node links there for who may read them (approvals design §3.11, Lifecycle UI stateActions).
-            stateActions={
-              workflow.name === 'approvals' && rulesRead.can
-                ? (state) =>
-                    state.name === 'pending' ? (
+          workflow.name === 'tickets' ? (
+            <TicketFlowDiagram
+              statuses={workflow.substatuses ?? []}
+              parameters={parameterValues}
+              ariaLabel={t('workflows.diagramLabel')}
+              groupLabel={(group) => labels.state(group)}
+              onConfigure={canUpdate ? focusGroup : undefined}
+              groupFooter={(group) => {
+                const parameters = TICKET_GROUP_PARAMETERS[group];
+                return (
+                  <>
+                    {/* Who gets a new ticket comes from the assignment rules, an app-owned editor (preset workflows design §4.2). */}
+                    {group === 'pending' && assignmentRulesRead.can ? (
                       <Button
-                        variant='outline'
-                        size='sm'
+                        variant='link'
+                        className='h-auto p-0 text-xs'
                         nativeButton={false}
-                        render={<Link to='/settings/approval-rules' />}
+                        render={<Link to='/settings/assignment-rules' />}
                       >
-                        {t('workflows.approvals.rulesLink')}
+                        {t('workflows.params.rulesLink')}
                       </Button>
-                    ) : null
-                : // Who gets a new ticket comes from the assignment rules, an app-owned editor: the Open node links
-                  // there for who may read them (preset workflows design §4.2).
-                  workflow.name === 'tickets' && assignmentRulesRead.can
+                    ) : null}
+                    {canUpdate &&
+                    groups.some((item) => item.key === parameters) ? (
+                      <Button
+                        variant='link'
+                        className='h-auto p-0 text-xs'
+                        onClick={() => focusGroup(parameters)}
+                      >
+                        {t(`workflows.params.nodeLinks.${parameters}`)}
+                      </Button>
+                    ) : null}
+                  </>
+                );
+              }}
+            />
+          ) : (
+            <LifecycleDiagram
+              description={workflow.description.description}
+              ariaLabel={
+                workflow.name === 'tasks'
+                  ? t('workflows.tasks.diagramLabel')
+                  : workflow.name === 'approvals'
+                    ? t('workflows.approvals.diagramLabel')
+                    : t('workflows.diagramLabel')
+              }
+              // The approver comes from the approval rules, an app-owned editor rather than a lifecycle parameter:
+              // the Pending node links there for who may read them (approvals design §3.11, Lifecycle UI stateActions).
+              stateActions={
+                workflow.name === 'approvals' && rulesRead.can
                   ? (state) =>
-                      // An icon button with its name in a tooltip: a text button took the node's width and clipped
-                      // the state's own label in English ("Open" → "O…").
                       state.name === 'pending' ? (
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <Button
-                                variant='outline'
-                                size='icon-sm'
-                                aria-label={t('workflows.params.rulesLink')}
-                                nativeButton={false}
-                                render={
-                                  <Link to='/settings/assignment-rules' />
-                                }
-                              />
-                            }
-                          >
-                            <ShuffleIcon />
-                          </TooltipTrigger>
-                          <TooltipContent side='top'>
-                            {t('workflows.params.rulesLink')}
-                          </TooltipContent>
-                        </Tooltip>
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          nativeButton={false}
+                          render={<Link to='/settings/approval-rules' />}
+                        >
+                          {t('workflows.approvals.rulesLink')}
+                        </Button>
                       ) : null
                   : undefined
-            }
-            presentation='process'
-            stateKind={() => 'work'}
-            stateLabel={(state) => labels.state(state.name)}
-            transitionLabel={(transition) => {
-              const key =
-                workflow.name === 'tickets'
-                  ? SUBSTATUS_OF_AUTOMATIC[
-                      transition.name as keyof typeof SUBSTATUS_OF_AUTOMATIC
-                    ]
-                  : undefined;
-              return key
-                ? t(
-                    `workflows.tickets.automatic.${transition.name as keyof typeof SUBSTATUS_OF_AUTOMATIC}`,
-                    {
-                      substatus: format.substatusName(
-                        workflow.substatuses?.find(
-                          (item) => item.key === key,
-                        ) ?? { key, name: null },
-                      ),
-                    },
-                  )
-                : labels.transition(transition.name);
-            }}
-            nodeDescription={
-              workflow.substatuses
-                ? (node) =>
-                    workflow
-                      .substatuses!.filter((item) => item.status === node.id)
-                      .map((item) => format.substatusName(item))
-                      .join(' · ') || undefined
-                : undefined
-            }
-            // A bound state or transition focuses its group's field in the parameter Cards beside the diagram.
-            configuration={
-              groups.length > 0
-                ? {
-                    label: (target) =>
-                      t('workflows.params.configureLabel', {
-                        label:
-                          target.kind === 'state'
-                            ? labels.state(target.name)
-                            : labels.transition(target.name),
-                      }),
-                    canConfigure: () => canUpdate,
-                    onConfigure: (selection) => {
-                      const group = selection.groups[0];
-                      const field = group
-                        ? Object.keys(group.fields)[0]
-                        : undefined;
-                      if (!group || !field) return;
-                      const target = document.getElementById(
-                        parameterFieldId(group.key, field),
-                      );
-                      target?.scrollIntoView({ block: 'center' });
-                      target?.focus();
-                    },
-                  }
-                : undefined
-            }
-          />
+              }
+              presentation='process'
+              stateKind={() => 'work'}
+              stateLabel={(state) => labels.state(state.name)}
+              transitionLabel={(transition) =>
+                labels.transition(transition.name)
+              }
+              configuration={
+                groups.length > 0
+                  ? {
+                      label: (target) =>
+                        t('workflows.params.configureLabel', {
+                          label:
+                            target.kind === 'state'
+                              ? labels.state(target.name)
+                              : labels.transition(target.name),
+                        }),
+                      canConfigure: () => canUpdate,
+                      onConfigure: (selection) => {
+                        const group = selection.groups[0];
+                        if (group)
+                          focusParameters(
+                            group.key,
+                            Object.keys(group.fields)[0],
+                          );
+                      },
+                    }
+                  : undefined
+              }
+            />
+          )
         }
         parametersLayout={groups.length > 0 ? 'stack' : 'card'}
         parameters={

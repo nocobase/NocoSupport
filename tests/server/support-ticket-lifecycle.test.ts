@@ -172,7 +172,7 @@ describe('the tickets lifecycle', () => {
     );
     expect(woken).toMatchObject({
       status: 'pending',
-      substatusId: 'substatus-new',
+      substatusId: 'substatus-inProgress',
       pausedUntil: null,
       pausedAt: null,
       pausedMinutes: 180,
@@ -222,10 +222,36 @@ describe('the tickets lifecycle', () => {
     const reopened = await wider.fire(other, 'reopen', {}, lisa);
     expect(reopened).toMatchObject({
       status: 'pending',
-      substatusId: 'substatus-new',
+      substatusId: 'substatus-inProgress',
       completedAt: null,
       pausedMinutes: 8 * 1440,
     });
+  });
+
+  it('goes back to in progress unless a person picks another status, or it is disabled', async () => {
+    const { kit, ticket } = setup();
+    await kit.fire(ticket, 'pause', {}, lisa);
+    await kit.fire(
+      ticket,
+      'customerReplied',
+      {},
+      { actor: { id: 'system', system: true } },
+    );
+    expect(kit.get(ticket).substatusId).toBe('substatus-inProgress');
+
+    await kit.fire(ticket, 'pause', {}, lisa);
+    await kit.fire(ticket, 'resume', { substatusId: 'substatus-new' }, lisa);
+    expect(kit.get(ticket).substatusId).toBe('substatus-new');
+
+    const inProgress = substatuses.find((s) => s.key === 'inProgress')!;
+    Object.assign(inProgress, { enabled: false });
+    try {
+      await kit.fire(ticket, 'pause', {}, lisa);
+      await kit.fire(ticket, 'resume', {}, lisa);
+      expect(kit.get(ticket).substatusId).toBe('substatus-new');
+    } finally {
+      Object.assign(inProgress, { enabled: true });
+    }
   });
 
   it('refuses system-only transitions to people and keeps a history', async () => {

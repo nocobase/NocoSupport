@@ -824,6 +824,10 @@ test('the ticket workflow brings its enabled sub-statuses for the diagram, and o
   expect(keysOf('pending')).toEqual(
     expect.arrayContaining(['new', 'inProgress', 'waitingInternal']),
   );
+  // The flow diagram draws its lines to each group's default status.
+  expect(
+    substatuses.filter((row) => row.isDefault).map((row) => row.key),
+  ).toEqual(expect.arrayContaining(['new', 'waitingCustomer', 'resolved']));
 
   await db(app)
     .query.updateTable('ticketSubstatuses')

@@ -91,7 +91,19 @@ Attachment surfaces share `client/pages/support/attachments/` (`usePendingFiles`
 
 ### Flow diagram: a card's description and its route list
 
-`client/components/flow-diagram.tsx` is the installed UI Registry source with two application changes: `FlowDiagramStep` puts a card's `description` on a full-width row of up to two lines under the icon and label, because beside them, sharing a row with the actions, it had room for about two names. The ticket workflow lists its sub-statuses there. A node with a written description also includes it in its accessible name. `FlowDiagramTransitionNotes` wraps its labels at a narrower width, because the canvas cuts off whatever runs past it. Keep this when reconciling a newer registry copy.
+`client/components/flow-diagram.tsx` is the installed UI Registry source with two application changes: `FlowDiagramStep` puts a card's `description` on a full-width row of up to two lines under the icon and label, because beside them, sharing a row with the actions, it had room for about two names. A node with a written description also includes it in its accessible name. `FlowDiagramTransitionNotes` wraps its labels at a narrower width, because the canvas cuts off whatever runs past it. Keep this when reconciling a newer registry copy.
+
+### The ticket flow diagram
+
+The ticket workflow departs from the default `LifecycleDiagram`, at the user's request; tasks and approvals keep it. A lifecycle state here is a status group, while the changes people need to see are between statuses, which the lifecycle treats as self-transitions and the description cannot show. So `client/pages/support/workflows/ticket-flow-diagram.tsx` draws the groups as frames with their statuses inside, on a fixed plan rather than ELK, and only the lines no person makes; choosing a status by hand allows 38 changes between the seven built-in statuses, so one sentence under the diagram says that instead.
+
+`client/pages/support/workflows/ticket-flow.ts` restates by hand what `server/lifecycles/tickets.ts` and the portal's reply route do at the level of statuses. Change it with them. `tests/client/support-ticket-settings.test.tsx` fails when a transition only server code fires is missing from it. A line follows the live values: a status that is disabled leaves with its lines, a switched-off preset drops its line, and the days on a line are the configured ones. A rule for a whole group starts at its frame, so a status someone adds is covered.
+
+### A ticket's status field
+
+People read one layer of statuses in one layer of groups: what the code calls a sub-status (`substatusId`) reads as a status, and what it calls a status (`pending`, `paused`, `done`) reads as a status group, which decides how the ticket behaves. Never write "sub-status" in user-visible text; the code and API keep their names.
+
+A ticket's status changes in one list of every sub-status (`client/pages/support/tickets/detail/status-field.tsx`), each with its icon (`client/pages/support/tickets/substatus-icon.tsx`) coloured by its status, and opens at one click through `PropertySelect`'s `openOnClick`. There are no separate Pause or Complete buttons: picking a sub-status under another status fires that transition with it, and one the lifecycle cannot reach now is disabled and says why.
 
 ### List feedback in application lists
 

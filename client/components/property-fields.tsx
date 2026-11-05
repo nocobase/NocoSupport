@@ -317,6 +317,7 @@ function InlineValue({
   id,
   label,
   editable,
+  editOnClick = false,
   onEdit,
   noCopy = false,
   className,
@@ -325,6 +326,8 @@ function InlineValue({
   readonly id?: string;
   readonly label?: string;
   readonly editable: boolean;
+  /** Application addition: opens at one click, for a value people change as often as they read it, with no words to select. */
+  readonly editOnClick?: boolean;
   readonly onEdit: () => void;
   /** A value its row does not offer to copy, such as an option's label (application addition). */
   readonly noCopy?: boolean;
@@ -344,11 +347,13 @@ function InlineValue({
         className={cn(
           '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
           // Shaded with its whole row, so the row's pencil and copy buttons sit on the same shade.
-          editable && 'cursor-text transition-colors group-hover/row:bg-hover',
+          editable && 'transition-colors group-hover/row:bg-hover',
+          editable && (editOnClick ? 'cursor-pointer' : 'cursor-text'),
           className,
         )}
+        onClick={editable && editOnClick ? onEdit : undefined}
         onDoubleClick={
-          editable
+          editable && !editOnClick
             ? () => {
                 // The double-click also selected a word; left alone, it would stay selected over the editor.
                 window.getSelection()?.removeAllRanges();
@@ -480,6 +485,7 @@ export function PropertySelect({
   disabled,
   renderValue,
   onChange,
+  openOnClick = false,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
@@ -489,6 +495,8 @@ export function PropertySelect({
   readonly disabled?: boolean;
   readonly renderValue?: (value: string) => ReactNode;
   readonly onChange: (value: string | null) => void;
+  /** Application addition: inline, opens the list at one click rather than two. */
+  readonly openOnClick?: boolean;
   /** The value's accessible name while an inline card shows it as text. */
   readonly 'aria-label'?: string;
 }): ReactElement {
@@ -524,6 +532,7 @@ export function PropertySelect({
         id={id}
         label={ariaLabel}
         editable={!disabled}
+        editOnClick={openOnClick}
         onEdit={() => setEditing(true)}
         noCopy
         // A badge is taller than a line of text: less padding keeps the row as tall as a text row, so its label lines

@@ -142,12 +142,13 @@ const WorkflowDetail = z
         status: z.string(),
         key: z.string(),
         name: z.string().nullable(),
+        isDefault: z.boolean(),
       })
       .array()
       .optional()
       .meta({
         description:
-          'The tickets workflow only: the enabled sub-statuses in their order, to show under each state.',
+          'The tickets workflow only: the enabled sub-statuses in their order, to draw in each state.',
       }),
     can: z.object({ update: z.boolean() }),
   })
@@ -378,7 +379,7 @@ export function workflowRoutes(
           ? database
               .connection()
               .query.selectFrom('ticketSubstatuses')
-              .select(['status', 'key', 'name'])
+              .select(['status', 'key', 'name', 'isDefault'])
               .where('enabled', '=', true)
               .orderBy('sort', 'asc')
               .orderBy('id', 'asc')
@@ -402,6 +403,7 @@ export function workflowRoutes(
                   key: String(row.key),
                   name:
                     typeof row.name === 'string' && row.name ? row.name : null,
+                  isDefault: Boolean(row.isDefault),
                 })),
               }
             : {}),

@@ -403,7 +403,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
-      label: t('tickets.fields.status'),
+      label: t('tickets.fields.statusGroup'),
       options: [
         // On Every ticket that is what no choice already means.
         ...(OPEN_ONLY_VIEWS.includes(view) || view === 'everything'

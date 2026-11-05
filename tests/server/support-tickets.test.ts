@@ -486,7 +486,7 @@ test('status changes go through the lifecycle with its rules', async ({
   const woken = await send(agent, 'GET', `/tickets/${id}`);
   expect(woken.body.data).toMatchObject({
     status: 'pending',
-    substatus: { key: 'new' },
+    substatus: { key: 'inProgress' },
     pausedUntil: null,
   });
 

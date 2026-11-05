@@ -29,16 +29,11 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 
-import { TicketStatusBadge } from '../../badges.js';
 import { RowError } from '../../inline-fields.js';
 import { RequiredMark } from '../../required-mark.js';
 import { useTicketFormat } from '../format.js';
+import { SubstatusIcon } from '../substatus-icon.js';
 import { TICKET_LIFECYCLE } from '../options.js';
 import type {
   AvailableTransition,
@@ -88,9 +83,9 @@ function useBlockerText(): (blockers: readonly Blocker[]) => string {
 }
 
 /**
- * The status row of the ticket's particulars (design §3.4): the status and sub-status, edited in place among the
- * sub-statuses the lifecycle can reach now, and under it the state changes the ticket offers, each with its target's
- * default sub-status. Picking a sub-status that waits until a time asks for that time first.
+ * The status row of the ticket's particulars: its sub-status, edited in place among one list of every sub-status, each
+ * with its icon. Those the lifecycle cannot reach now are disabled and say why. Picking one under another status moves
+ * the ticket there, and a sub-status that waits until a time asks for that time first.
  */
 export function TicketStatusField({
   ticket,
@@ -191,7 +186,7 @@ export function TicketStatusField({
     return {
       value: item.id,
       label: format.substatusName(item),
-      group: t(`tickets.status.${item.status}`),
+      icon: <SubstatusIcon status={item.status} substatusKey={item.key} />,
       disabled: !reachable,
       note:
         transition && !transition.allowed
@@ -204,29 +199,31 @@ export function TicketStatusField({
     selectOptions.unshift({
       value: current.id,
       label: format.substatusName(current),
-      group: t(`tickets.status.${ticket.status}`),
+      icon: <SubstatusIcon status={ticket.status} substatusKey={current.key} />,
     });
-
-  const stateChanges = STATE_CHANGES.flatMap((name) => {
-    const transition = ticket.available.find((item) => item.name === name);
-    return transition && !isSelf(transition, ticket.status) ? [transition] : [];
-  });
 
   return (
     <div className='flex flex-col gap-2'>
       <PropertySelect
         id='ticket-status'
+        openOnClick
         aria-label={t('tickets.fields.status')}
         options={selectOptions}
         value={current?.id ?? null}
         disabled={!editable || busy || !options}
         renderValue={() => (
           <span className='flex min-w-0 flex-wrap items-center gap-1.5'>
-            <TicketStatusBadge
-              status={ticket.status}
-              substatus={current}
-              wrap
-            />
+            <span className='flex min-w-0 items-center gap-1.5'>
+              <SubstatusIcon
+                status={ticket.status}
+                substatusKey={current?.key}
+              />
+              <span className='truncate'>
+                {current
+                  ? format.substatusName(current)
+                  : t(`tickets.status.${ticket.status}`)}
+              </span>
+            </span>
             {ticket.pausedUntil ? (
               <span className='text-xs text-muted-foreground'>
                 {t('tickets.pausedUntilShort', {
@@ -256,42 +253,6 @@ export function TicketStatusField({
           <Button variant='outline' size='sm' onClick={onRetryOptions}>
             {t('status.retry')}
           </Button>
-        </div>
-      ) : null}
-      {editable && stateChanges.length > 0 ? (
-        <div className='flex flex-wrap gap-2'>
-          {stateChanges.map((transition) => {
-            const target = (transition.to[0] ?? ticket.status) as TicketState;
-            const button = (
-              <Button
-                variant='outline'
-                size='sm'
-                // Busy keeps the pressed button focusable (aria-disabled), so focus does not fall to the page.
-                disabled={!transition.allowed}
-                aria-disabled={busy || undefined}
-                onClick={() => {
-                  if (!busy) void fire(transition, {}, target);
-                }}
-              >
-                {t(`tickets.transitions.${transition.name}`)}
-              </Button>
-            );
-            return transition.allowed ? (
-              <span key={transition.name}>{button}</span>
-            ) : (
-              <Tooltip key={transition.name}>
-                <TooltipTrigger render={<span tabIndex={0} />}>
-                  {button}
-                </TooltipTrigger>
-                <TooltipContent>
-                  {blockerText(transition.blockers)}
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
-          {busy ? (
-            <Spinner className='self-center text-muted-foreground' />
-          ) : null}
         </div>
       ) : null}
       {ticket.status === 'done' && ticket.reopenUntil ? (

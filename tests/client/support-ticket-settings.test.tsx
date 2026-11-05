@@ -1,4 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
+import { describeLifecycle } from '@nocobase/lifecycle';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -13,6 +14,13 @@ import WorkflowDefinitionPage from '../../client/pages/support/workflows/definit
 import WorkflowDefinitionsPage from '../../client/pages/support/workflows/definitions.js';
 import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
 import WorkflowsPage from '../../client/pages/support/workflows/index.js';
+import {
+  FLOW_TONES,
+  ticketFlowColumns,
+  ticketFlowRoutes,
+  type FlowStatus,
+} from '../../client/pages/support/workflows/ticket-flow.js';
+import { ticketLifecycle } from '../../server/lifecycles/tickets.js';
 import {
   apiError,
   renderSupport,
@@ -65,6 +73,7 @@ const admin: Grants = {
   'settings:support.tags': ['read', 'update'],
   'settings:support.ticketStatuses': ['read', 'update'],
   'settings:support.workflows': ['read', 'update'],
+  'settings:support.assignmentRules': ['read'],
 };
 
 const second = {
@@ -106,11 +115,78 @@ const api = vi.fn((call: ApiCall) => {
       data: {
         name: 'tickets',
         title: 'Ticket handling',
-        description: { description: { stateInfo: [], transitions: [] } },
-        parameterGroups: [],
+        description: {
+          description: {
+            stateInfo: [],
+            transitions: [
+              { name: 'pause', from: ['pending'], to: ['paused'] },
+              { name: 'resume', from: ['paused'], to: ['pending'] },
+              { name: 'wake', from: ['paused'], to: ['pending'] },
+              { name: 'customerReplied', from: ['paused'], to: ['pending'] },
+              { name: 'complete', from: ['pending', 'paused'], to: ['done'] },
+              {
+                name: 'customerResolved',
+                from: ['pending', 'paused'],
+                to: ['done'],
+              },
+              { name: 'reopen', from: ['done'], to: ['pending'] },
+              { name: 'autoClose', from: ['paused'], to: ['done'] },
+              { name: 'taskReturned', from: ['pending'], to: ['pending'] },
+              {
+                name: 'changePausedSubstatus',
+                from: ['paused'],
+                to: ['paused'],
+              },
+            ],
+          },
+        },
+        parameterGroups: [
+          {
+            key: 'waitingCustomer',
+            title: 'Waiting for the customer',
+            revision: 1,
+            values: {
+              waitingCustomerEnabled: true,
+              remindAfterDays: 3,
+              closeAfterDays: 9,
+            },
+          },
+          {
+            key: 'taskReturn',
+            title: 'Back to the owner',
+            revision: 1,
+            values: { taskReturnEnabled: true },
+          },
+          {
+            key: 'reopening',
+            title: 'Reopening',
+            revision: 1,
+            values: { reopenWithinDays: 1 },
+          },
+        ],
         substatuses: [
-          { status: 'paused', key: 'waitingCustomer', name: 'With the client' },
-          { status: 'paused', key: 'scheduled', name: null },
+          { status: 'pending', key: 'new', name: null, isDefault: true },
+          {
+            status: 'pending',
+            key: 'inProgress',
+            name: null,
+            isDefault: false,
+          },
+          {
+            status: 'pending',
+            key: 'waitingInternal',
+            name: null,
+            isDefault: false,
+          },
+          {
+            status: 'paused',
+            key: 'waitingCustomer',
+            name: 'With the client',
+            isDefault: true,
+          },
+          { status: 'paused', key: 'scheduled', name: null, isDefault: false },
+          { status: 'done', key: 'resolved', name: null, isDefault: true },
+          { status: 'done', key: 'closed', name: null, isDefault: false },
         ],
         can: { update: false },
       },
@@ -123,30 +199,6 @@ const api = vi.fn((call: ApiCall) => {
     };
   return apiError(404, 'NOT_HANDLED');
 });
-
-// The real diagram needs a browser's layout; this draws what the page tells it to show about each state and transition.
-vi.mock('#components/lifecycle-diagram', () => ({
-  LifecycleDiagram: ({
-    nodeDescription,
-    transitionLabel,
-  }: {
-    nodeDescription: (node: { id: string }) => string | undefined;
-    transitionLabel: (transition: { name: string }) => string;
-  }) => (
-    <>
-      {['paused', 'done'].map((id) => (
-        <div key={id} data-testid={`node-${id}`}>
-          {nodeDescription({ id })}
-        </div>
-      ))}
-      {['autoClose', 'wake', 'taskReturned'].map((name) => (
-        <div key={name} data-testid={`edge-${name}`}>
-          {transitionLabel({ name })}
-        </div>
-      ))}
-    </>
-  ),
-}));
 
 function Pages() {
   return (
@@ -396,23 +448,133 @@ describe('tags', () => {
 });
 
 describe('the ticket flow diagram', () => {
-  it('lists each state’s sub-statuses and names the one an automatic transition needs', async () => {
-    await render('/settings/workflows/definitions/tickets');
+  const statuses: readonly FlowStatus[] = [
+    { status: 'pending', key: 'new', name: null, isDefault: true },
+    { status: 'pending', key: 'inProgress', name: null, isDefault: false },
+    { status: 'pending', key: 'waitingInternal', name: null, isDefault: false },
+    { status: 'pending', key: 'ownPending', name: 'Own', isDefault: false },
+    { status: 'paused', key: 'waitingCustomer', name: null, isDefault: true },
+    { status: 'paused', key: 'scheduled', name: null, isDefault: false },
+    { status: 'done', key: 'resolved', name: null, isDefault: true },
+    { status: 'done', key: 'closed', name: null, isDefault: false },
+    { status: 'done', key: 'ownDone', name: 'Own done', isDefault: false },
+  ];
+  const lines = (
+    list: readonly FlowStatus[],
+    parameters: Readonly<Record<string, unknown>> = {},
+  ) =>
+    Object.fromEntries(
+      ticketFlowRoutes(list, parameters).map((route) => [
+        route.transition,
+        [
+          ...route.fromGroups,
+          ...route.fromStatuses.map((status) => status.key),
+        ].join('+') + `>${route.to.key}`,
+      ]),
+    );
 
-    expect(await screen.findByTestId('node-paused')).toHaveTextContent(
-      `With the client · ${enUS.tickets.substatus.scheduled}`,
+  it('joins the statuses each automatic change really joins', () => {
+    expect(lines(statuses)).toEqual({
+      customerReplied: 'paused>inProgress',
+      wake: 'scheduled>inProgress',
+      taskReturned: 'waitingInternal>inProgress',
+      // Any finished status but closed: the portal takes no message on a closed ticket.
+      reopen: 'ownDone+resolved>inProgress',
+      autoClose: 'waitingCustomer>closed',
+      customerResolved: 'pending+paused>resolved',
+    });
+  });
+
+  it('follows the default statuses, disabled statuses and switched-off presets', () => {
+    const without = (...keys: string[]) =>
+      statuses.filter((status) => !keys.includes(status.key));
+    expect(lines(without('inProgress')).customerReplied).toBe('paused>new');
+    expect(lines(without('closed')).autoClose).toBe('waitingCustomer>resolved');
+    expect(lines(without('inProgress')).taskReturned).toBe(
+      'waitingInternal>new',
     );
-    expect(screen.getByTestId('node-done')).toBeEmptyDOMElement();
-    expect(screen.getByTestId('edge-autoClose')).toHaveTextContent(
-      'Automatic (With the client): closed after no reply',
-    );
-    expect(screen.getByTestId('edge-wake')).toHaveTextContent(
-      `Automatic (${enUS.tickets.substatus.scheduled}): resume when due`,
-    );
-    // A built-in one left out of the list (disabled) keeps its system name.
-    expect(screen.getByTestId('edge-taskReturned')).toHaveTextContent(
-      `Automatic (${enUS.tickets.substatus.waitingInternal}): resume when the task is done`,
-    );
+    expect(lines(without('scheduled')).wake).toBeUndefined();
+
+    const off = lines(statuses, {
+      waitingCustomerEnabled: false,
+      taskReturnEnabled: false,
+    });
+    expect(off.autoClose).toBeUndefined();
+    expect(off.taskReturned).toBeUndefined();
+    expect(off.customerReplied).toBe('paused>inProgress');
+  });
+
+  it('places the statuses the lines arrive at where no other status is in the way', () => {
+    const columns = ticketFlowColumns([
+      ...statuses,
+      { status: 'paused', key: 'ownPaused', name: 'Own', isDefault: false },
+    ]);
+    expect(columns.pending.map((status) => status.key)).toEqual([
+      'new',
+      'inProgress',
+      'waitingInternal',
+      'ownPending',
+    ]);
+    expect(columns.paused.map((status) => status.key)).toEqual([
+      'waitingCustomer',
+      'ownPaused',
+      'scheduled',
+    ]);
+    expect(columns.done.map((status) => status.key)).toEqual([
+      'closed',
+      'ownDone',
+      'resolved',
+    ]);
+  });
+
+  it('draws every transition only server code fires', () => {
+    const drawn = Object.keys(FLOW_TONES);
+    for (const transition of describeLifecycle(ticketLifecycle).transitions) {
+      if (!transition.manual) expect(drawn).toContain(transition.name);
+    }
+    // The one a person fires too: a customer's reply fires it as well (`server/routes/support/portal.ts`).
+    expect(drawn).toContain('reopen');
+  });
+
+  it('shows the statuses by their names, the lines with the live days, and how to reach their settings', async () => {
+    await render('/settings/workflows/definitions/tickets');
+    const { flow } = enUS.workflows.tickets;
+    const { substatus } = enUS.tickets;
+    const list = await screen.findByRole('list', { name: flow.routesLabel });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      `${enUS.tickets.status.paused} to ${substatus.inProgress}: ${flow.customerReplied}`,
+      `${substatus.scheduled} to ${substatus.inProgress}: ${flow.wake}`,
+      `${substatus.waitingInternal} to ${substatus.inProgress}: ${flow.taskReturned}`,
+      `${substatus.resolved} to ${substatus.inProgress}: Customer replies within 1 day`,
+      `With the client to ${substatus.closed}: After 9 days`,
+      `${enUS.tickets.status.pending}, ${enUS.tickets.status.paused} to ${substatus.resolved}: ${flow.customerResolved}`,
+    ]);
+    const diagram = screen.getByRole('group', {
+      name: enUS.workflows.diagramLabel,
+    });
+    expect(within(diagram).getByText('With the client')).toBeInTheDocument();
+    expect(within(diagram).getByText(substatus.closed)).toBeInTheDocument();
+    expect(screen.getByText(flow.legend.manual)).toBeInTheDocument();
+    expect(
+      await within(diagram).findByRole('button', {
+        name: enUS.workflows.params.rulesLink,
+      }),
+    ).toHaveAttribute('href', '/settings/assignment-rules');
+    // This fixture's reader may not update, so a chip is words and no frame links to parameters.
+    expect(
+      within(diagram).queryByRole('button', {
+        name: enUS.workflows.params.nodeLinks.reopening,
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(diagram).queryByRole('button', {
+        name: /After 9 days/u,
+      }),
+    ).not.toBeInTheDocument();
   });
 });
 

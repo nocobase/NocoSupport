@@ -276,13 +276,19 @@ function sla(
   return slaValues(changes);
 }
 
-/** Back to pending — resumed by a person, woken by the schedule, or by a customer's message. */
+/**
+ * Back to pending: resumed by a person, woken by the schedule, or by a customer's message. The status a person picked,
+ * otherwise in progress, as someone has already been on the ticket, otherwise the default if that one is disabled.
+ */
 function toPending(useInput: boolean) {
   return async (context: SetContext<TicketTypes>) => {
-    const substatus = await substatusFor(
-      useInput ? context : { ...context, input: {} },
-      'pending',
-    );
+    const picked = useInput && typeof context.input.substatusId === 'string';
+    const substatus = picked
+      ? await substatusFor(context, 'pending')
+      : ((await context.services.substatuses.byKey(
+          'pending',
+          IN_PROGRESS_SUBSTATUS,
+        )) ?? (await substatusFor({ ...context, input: {} }, 'pending')));
     return {
       substatusId: substatus.id,
       pausedUntil: null,
@@ -484,7 +490,9 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
             }
           );
         },
-        set: toPending(false),
+        // The sub-status a person picked; a customer's reply names none.
+        validate: inputShape(false),
+        set: toPending(true),
         onTransition: recordActivity,
       },
       // Fired by the `closeSilent` trigger: a ticket waiting for the customer for `closeAfterDays` closes, as the
