@@ -83,7 +83,6 @@ export function ticketViewNavigation(
     return {
       ...item,
       activePath: everything,
-      openByDefault: true,
       route: { ...route, path: everything },
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),

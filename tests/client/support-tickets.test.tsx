@@ -3247,7 +3247,13 @@ describe('my tickets', () => {
     const items = (await screen.findAllByRole('menuitemradio')).map(
       (item) => item.textContent,
     );
-    expect(items).toContain(enUS.tickets.views.mine);
+    expect(items.slice(0, 4)).toEqual([
+      enUS.myTickets.scopes.unfinished,
+      enUS.tickets.views.awaitingReply,
+      enUS.myTickets.scopes.done,
+      enUS.myTickets.scopes.all,
+    ]);
+    expect(items).not.toContain(enUS.tickets.views.mine);
     expect(items).not.toContain(enUS.tickets.views.everything);
     expect(items).not.toContain(enUS.tickets.views.unassigned);
 
@@ -3293,6 +3299,55 @@ describe('my tickets', () => {
         }),
       ),
     );
+  });
+
+  it('shows the unfinished, the done or all of its tickets from the menu', async () => {
+    const lastQuery = () =>
+      (
+        api.mock.calls
+          .map(([call]) => call)
+          .filter((call) => call.path === 'tickets')
+          .at(-1) as { query: Record<string, unknown> }
+      ).query;
+    await render('/my-tickets');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const menu = await within(queue).findByRole('button', {
+      name: enUS.tickets.queue.view,
+    });
+    expect(menu).toHaveTextContent(enUS.myTickets.scopes.unfinished);
+    expect(lastQuery().view).toBe('mine');
+    expect(lastQuery()).not.toHaveProperty('includeDone');
+    expect(lastQuery()).not.toHaveProperty('status');
+
+    const choose = async (name: string) => {
+      await userEvent.click(menu);
+      await userEvent.click(await screen.findByRole('menuitemradio', { name }));
+    };
+    await choose(enUS.myTickets.scopes.done);
+    await waitFor(() => expect(lastQuery().status).toBe('done'));
+    expect(lastQuery().view).toBe('mine');
+    expect(lastQuery().sort).toBe('updatedAt');
+    expect(menu).toHaveTextContent(enUS.myTickets.scopes.done);
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/my-tickets?status=done',
+    );
+
+    await choose(enUS.myTickets.scopes.all);
+    await waitFor(() => expect(lastQuery().includeDone).toBe('true'));
+    expect(lastQuery()).not.toHaveProperty('status');
+    expect(menu).toHaveTextContent(enUS.myTickets.scopes.all);
+    // How much to show is the menu's: no filter says it too.
+    expect(
+      within(queue).queryByRole('button', {
+        name: new RegExp(enUS.tickets.filters.allStatuses, 'u'),
+      }),
+    ).not.toBeInTheDocument();
+
+    await choose(enUS.myTickets.scopes.unfinished);
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('includeDone'));
+    expect(screen.getByTestId('location')).toHaveTextContent(/\/my-tickets$/u);
   });
 
   it('filters by role through the header menu, with no text search', async () => {

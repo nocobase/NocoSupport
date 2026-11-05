@@ -21,6 +21,8 @@ import { cn } from 'cn';
 import { SubstatusIcon } from '../substatus-icon.js';
 import { TICKET_STATUSES, type TicketStatusSlug } from '../ticket-statuses.js';
 import {
+  OWN_SCOPES,
+  type OwnScope,
   QUEUE_SORTS,
   type QueueMore,
   type QueueTools,
@@ -34,7 +36,13 @@ const MENU_VIEWS: readonly TicketView[] = [
   'awaitingReply',
 ];
 /** What narrows the viewer's own tickets: nobody's, or everybody's, are not among them. */
-const OWN_MENU_VIEWS: readonly TicketView[] = ['mine', 'awaitingReply'];
+const OWN_MENU: readonly (OwnScope | TicketView)[] = [
+  'unfinished',
+  'awaitingReply',
+  'done',
+  'all',
+];
+const SCOPE_PREFIX = 'scope:';
 const MENU_SLA_VIEWS: readonly TicketView[] = ['breached', 'warning'];
 const STATUS_PREFIX = 'status:';
 
@@ -75,7 +83,9 @@ export function QueueBar({
             <span className='truncate'>
               {shownStatus
                 ? t(`tickets.substatus.${shownStatus.key}`)
-                : t(`tickets.views.${tools.view}`)}
+                : tools.ownScope
+                  ? t(`myTickets.scopes.${tools.ownScope}`)
+                  : t(`tickets.views.${tools.view}`)}
             </span>
             {tools.total !== undefined ? (
               <span className='font-normal text-muted-foreground tabular-nums'>
@@ -87,14 +97,22 @@ export function QueueBar({
           <DropdownMenuContent align='start' className='w-auto min-w-36'>
             <DropdownMenuRadioGroup
               value={
-                shownStatus ? `${STATUS_PREFIX}${shownStatus.slug}` : tools.view
+                shownStatus
+                  ? `${STATUS_PREFIX}${shownStatus.slug}`
+                  : tools.ownScope
+                    ? `${SCOPE_PREFIX}${tools.ownScope}`
+                    : tools.view
               }
               onValueChange={(value: string) => {
                 const target = value.startsWith(STATUS_PREFIX)
                   ? tools.statusTarget(
                       value.slice(STATUS_PREFIX.length) as TicketStatusSlug,
                     )
-                  : tools.viewTarget(value as TicketView);
+                  : value.startsWith(SCOPE_PREFIX)
+                    ? tools.scopeTarget!(
+                        value.slice(SCOPE_PREFIX.length) as OwnScope,
+                      )
+                    : tools.viewTarget(value as TicketView);
                 // The open ticket stays, whichever list stands beside it, and Back does not return to the other view.
                 void navigate(
                   {
@@ -108,11 +126,20 @@ export function QueueBar({
                 );
               }}
             >
-              {(tools.ownOnly ? OWN_MENU_VIEWS : MENU_VIEWS).map((view) => (
-                <DropdownMenuRadioItem key={view} value={view} closeOnClick>
-                  {t(`tickets.views.${view}`)}
-                </DropdownMenuRadioItem>
-              ))}
+              {(tools.ownOnly ? OWN_MENU : MENU_VIEWS).map((entry) => {
+                const scope = OWN_SCOPES.find((item) => item === entry);
+                return (
+                  <DropdownMenuRadioItem
+                    key={entry}
+                    value={scope ? `${SCOPE_PREFIX}${scope}` : entry}
+                    closeOnClick
+                  >
+                    {scope
+                      ? t(`myTickets.scopes.${scope}`)
+                      : t(`tickets.views.${entry as TicketView}`)}
+                  </DropdownMenuRadioItem>
+                );
+              })}
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuLabel>

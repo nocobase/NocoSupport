@@ -596,7 +596,7 @@ function useDisclosure(
   const selected = containsSelection(item, selectedKey);
   const [disclosure, setDisclosure] = useState({
     key: selectedKey,
-    expanded: selected || item.openByDefault === true,
+    expanded: selected,
   });
   if (disclosure.key !== selectedKey)
     setDisclosure({

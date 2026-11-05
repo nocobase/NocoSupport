@@ -62,6 +62,7 @@ import {
   TICKET_VIEWS,
   type TicketsOutletContext,
   type TicketSummary,
+  type OwnScope,
   type TicketView,
 } from './types.js';
 import { SubstatusIcon } from './substatus-icon.js';
@@ -219,6 +220,15 @@ export function TicketList({
   const shownStatus = TICKET_STATUSES.find(({ slug }) => slug === statusParam);
   const substatusId = shownStatus ? `substatus-${shownStatus.key}` : undefined;
   const everyStatus = statusParam === 'all';
+  const onlyDone = ownOnly && !ownView && statusParam === 'done';
+  const ownScope: OwnScope | undefined =
+    !ownOnly || ownView || shownStatus
+      ? undefined
+      : onlyDone
+        ? 'done'
+        : everyStatus
+          ? 'all'
+          : 'unfinished';
   const requestStatus =
     !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'unfinished'
@@ -245,7 +255,8 @@ export function TicketList({
   const created = isOneOfValues(CREATED_PRESETS, createdParam)
     ? createdParam
     : undefined;
-  const defaultSort = substatusId || tagId ? RECENT_SORT : ATTENTION_SORT;
+  const defaultSort =
+    substatusId || tagId || onlyDone ? RECENT_SORT : ATTENTION_SORT;
   const { sortingState } = readTableUrlState(searchParams, {
     defaultPageSize: PAGE_SIZE,
     pageSizeOptions: [PAGE_SIZE],
@@ -267,6 +278,8 @@ export function TicketList({
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
+      // How much of My tickets to show is its menu's, not a filter.
+      if (ownScope && ownScope !== 'unfinished') params.set('status', ownScope);
     });
   }
 
@@ -275,8 +288,9 @@ export function TicketList({
     view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : (ownView ?? view),
     ...(ownView ? { mine: 'true' } : {}),
     ...(requestStatus ? { status: requestStatus } : {}),
+    ...(onlyDone ? { status: 'done' } : {}),
     // Mine leaves done tickets out unless told otherwise.
-    ...(view === 'mine' && !ownView && (everyStatus || substatusId)
+    ...(view === 'mine' && !ownView && !onlyDone && (everyStatus || substatusId)
       ? { includeDone: 'true' }
       : {}),
     ...(substatusId ? { substatusId } : {}),
@@ -429,6 +443,11 @@ export function TicketList({
     }
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
+  const scopeTarget = (scope: OwnScope) => {
+    const params = otherListParams();
+    if (scope !== 'unfinished') params.set('status', scope);
+    return { pathname: ownPath, search: params.toString() };
+  };
   const statusTarget = (slug: TicketStatusSlug) => {
     const params = otherListParams();
     params.set('status', slug);
@@ -478,12 +497,15 @@ export function TicketList({
       label: t('tickets.fields.status'),
       options: [
         // On Every ticket that is what no choice already means.
-        ...(OPEN_ONLY_VIEWS.includes(ownView ?? view) || view === 'everything'
+        // On My tickets its menu offers that, as how much of them to show.
+        ...(OPEN_ONLY_VIEWS.includes(ownView ?? view) ||
+        view === 'everything' ||
+        ownOnly
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
         ...statusOptions,
       ],
-      value: shownStatus?.slug ?? (everyStatus ? 'all' : null),
+      value: shownStatus?.slug ?? (everyStatus && !ownOnly ? 'all' : null),
       onChange: (value) => changeParams({ status: value }),
     },
     {
@@ -625,6 +647,8 @@ export function TicketList({
     queueTools: {
       view: ownView ?? view,
       ownOnly,
+      ownScope,
+      scopeTarget,
       total,
       viewTarget: tabTarget,
       statusTarget,

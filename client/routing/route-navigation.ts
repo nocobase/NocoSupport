@@ -23,8 +23,6 @@ export interface RouteNavigationItem {
   readonly section?: boolean;
   /** Application addition (`.agents/rules/shell.md`): a section that opens at a click, and stays as it was left. */
   readonly foldedByDefault?: boolean;
-  /** Application addition (`.agents/rules/shell.md`): a sub-menu open from the start, which can still be closed. */
-  readonly openByDefault?: boolean;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];
 }

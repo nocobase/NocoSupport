@@ -1458,6 +1458,7 @@ const enUS = {
   myTickets: {
     title: 'My tickets',
     description: 'Tickets you own or take part in, and tasks assigned to you.',
+    scopes: { unfinished: 'Not done', done: 'Done', all: 'All' },
     role: {
       owner: 'Owner',
       participant: 'Participant',

@@ -122,7 +122,7 @@ export function TicketQueue({
                 {ticket.tags.length > 0 ? (
                   <QueueTags tags={ticket.tags} />
                 ) : null}
-                <span className='flex min-h-5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+                <span className='flex min-h-5.5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
                   <PriorityIcon
                     priority={ticket.priority}
                     className='size-3.5'
@@ -166,8 +166,9 @@ export function TicketQueue({
                 </span>
               </Link>
               {onOwnerChanged && assign.can ? (
-                // The row's padding, and the link's bottom border.
-                <span className='absolute right-4 bottom-[calc(var(--spacing)*3+1px)] flex'>
+                // Up from the row's foot by its padding and the link's bottom border, then centred as what it lies over: the
+                // line is as tall as a small badge (`min-h-5.5`), a quarter of a unit more each way than the avatar's `size-5`.
+                <span className='absolute right-4 bottom-[calc(var(--spacing)*3.25+1px)] flex'>
                   <QueueOwnerPicker
                     ticket={ticket}
                     onChanged={onOwnerChanged}

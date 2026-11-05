@@ -298,10 +298,20 @@ export const QUEUE_SORTS = [
 ] as const;
 export type QueueSort = (typeof QUEUE_SORTS)[number];
 
+/** How much of the viewer's own tickets My tickets shows, its menu's first choices. */
+export const OWN_SCOPES = ['unfinished', 'done', 'all'] as const;
+export type OwnScope = (typeof OWN_SCOPES)[number];
+
 export interface QueueTools {
   readonly view: TicketView;
   /** The list is the viewer's own, and its menu narrows only that: My tickets. */
   readonly ownOnly?: boolean;
+  /** With `ownOnly`: how much of them, unless a view of work or a status narrows them further. */
+  readonly ownScope?: OwnScope;
+  readonly scopeTarget?: (scope: OwnScope) => {
+    readonly pathname: string;
+    readonly search: string;
+  };
   readonly total: number | undefined;
   /** Where another view of the list is, with the filters and the order it keeps. */
   readonly viewTarget: (view: TicketView) => {

@@ -1352,6 +1352,7 @@ const zhCN: AppResource = {
   myTickets: {
     title: '我的工单',
     description: '你负责和参与的工单，以及分给你的任务。',
+    scopes: { unfinished: '未完成', done: '已完成', all: '全部' },
     role: {
       owner: '负责人',
       participant: '参与人',
