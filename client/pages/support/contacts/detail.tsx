@@ -201,7 +201,7 @@ function ContactPageContent({
   );
   const openTicketCount = useListTotal(
     ticketsView.can
-      ? `tickets?contactId=${encoded}&status=open&page=1&pageSize=1`
+      ? `tickets?contactId=${encoded}&status=unfinished&page=1&pageSize=1`
       : null,
     reloadCount,
   );

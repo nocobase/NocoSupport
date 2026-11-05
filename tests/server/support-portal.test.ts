@@ -684,7 +684,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   });
   expect(
     (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data.status,
-  ).toBe('pending');
+  ).toBe('open');
   expect(
     (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data,
   ).toMatchObject({ portalVisible: true, portalAudience: 'contact' });
@@ -718,7 +718,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   });
   const staffAfter = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
     .data;
-  expect(staffAfter.status).toBe('pending');
+  expect(staffAfter.status).toBe('open');
   // Resolved again, and past the period: it takes no more messages.
   await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
   await connection.query

@@ -10,8 +10,8 @@ import {
 import type { TicketState } from '../../server/support/values.js';
 
 const substatuses: SubstatusRef[] = [
-  ['new', 'pending', true],
-  ['inProgress', 'pending', false],
+  ['new', 'open', true],
+  ['inProgress', 'open', false],
   ['waitingCustomer', 'paused', true],
   ['scheduled', 'paused', false],
   ['resolved', 'done', true],
@@ -26,7 +26,7 @@ const substatuses: SubstatusRef[] = [
 substatuses.push({
   id: 'substatus-off',
   key: 'off',
-  status: 'pending',
+  status: 'open',
   isDefault: false,
   enabled: false,
 });
@@ -96,7 +96,7 @@ describe('the tickets lifecycle', () => {
     expect(log[0]).toMatchObject({
       action: 'statusChanged',
       changes: [
-        { field: 'status', from: 'pending', to: 'paused' },
+        { field: 'status', from: 'open', to: 'paused' },
         {
           field: 'substatusId',
           from: 'substatus-new',
@@ -128,7 +128,7 @@ describe('the tickets lifecycle', () => {
     await expect(
       kit.fire(
         ticket,
-        'changePendingSubstatus',
+        'changeOpenSubstatus',
         { substatusId: 'substatus-off' },
         lisa,
       ),
@@ -139,7 +139,7 @@ describe('the tickets lifecycle', () => {
     await expect(
       kit.fire(
         ticket,
-        'changePendingSubstatus',
+        'changeOpenSubstatus',
         { substatusId: 'substatus-resolved' },
         lisa,
       ),
@@ -171,7 +171,7 @@ describe('the tickets lifecycle', () => {
       { actor: { id: 'system', system: true } },
     );
     expect(woken).toMatchObject({
-      status: 'pending',
+      status: 'open',
       substatusId: 'substatus-new',
       pausedUntil: null,
       pausedAt: null,
@@ -204,7 +204,7 @@ describe('the tickets lifecycle', () => {
 
     const reopened = await kit.fire(ticket, 'reopen', {}, lisa);
     expect(reopened).toMatchObject({
-      status: 'pending',
+      status: 'open',
       substatusId: 'substatus-new',
       completedAt: null,
       pausedMinutes: 8 * 1440,
@@ -276,7 +276,7 @@ describe('the tickets lifecycle', () => {
     );
     await kit.fire(
       ticket,
-      'changePendingSubstatus',
+      'changeOpenSubstatus',
       {
         substatusId: 'substatus-inProgress',
       },
@@ -285,7 +285,7 @@ describe('the tickets lifecycle', () => {
     expect(await kit.history(ticket)).toEqual([
       'pause',
       'customerReplied',
-      'changePendingSubstatus',
+      'changeOpenSubstatus',
     ]);
   });
 });

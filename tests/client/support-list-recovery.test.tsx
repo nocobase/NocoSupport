@@ -14,12 +14,12 @@ const ticket = {
   id: 't-1',
   number: 1024,
   title: 'Console shows a blank page',
-  status: 'pending',
+  status: 'open',
   substatus: {
     id: 's-new',
     key: 'new',
     name: null,
-    status: 'pending',
+    status: 'open',
     needsPausedUntil: false,
     isDefault: true,
     enabled: true,
@@ -104,7 +104,7 @@ const execution = {
   recordId: 't-1',
   number: 1024,
   title: 'Console shows a blank page',
-  state: 'pending',
+  state: 'open',
   substatusId: null,
   ownerId: null,
   owner: null,
@@ -141,7 +141,7 @@ it('leaves another workflow’s rows behind as soon as the workflow changes', as
     if (call.path === 'workflows/tasks/executions') return never;
     if (call.path === 'ticketOptions')
       return {
-        data: { tags: [], substatuses: { pending: [], paused: [], done: [] } },
+        data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
       };
     return apiError(404, 'NOT_HANDLED');
   }, '/settings/workflows/executions');
@@ -166,7 +166,7 @@ it('moves back from an execution page past the end', async () => {
     }
     if (call.path === 'ticketOptions')
       return {
-        data: { tags: [], substatuses: { pending: [], paused: [], done: [] } },
+        data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
       };
     return apiError(404, 'NOT_HANDLED');
   }, '/settings/workflows/executions?page=5');

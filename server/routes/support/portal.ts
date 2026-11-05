@@ -626,7 +626,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           scope,
         )(root().query.selectFrom('tickets').selectAll());
         if (status === 'open')
-          query = query.where('status', 'in', ['pending', 'paused']);
+          query = query.where('status', 'in', ['open', 'paused']);
         if (status === 'done') query = query.where('status', '=', 'done');
         if (q)
           query = query.where((eb) =>

@@ -95,7 +95,7 @@ export function useTicketColumns({
           />
         ),
       },
-      // By state (pending, paused, done), not by the sub-status name beside it.
+      // By state (open, paused, done), not by the sub-status name beside it.
       status: {
         id: 'status',
         accessorKey: 'status',

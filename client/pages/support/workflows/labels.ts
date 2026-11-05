@@ -1,13 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo } from 'react';
 
-const TICKET_STATES = new Set(['pending', 'paused', 'done']);
+const TICKET_STATES = new Set(['open', 'paused', 'done']);
 const TICKET_TRANSITIONS = new Set([
   'pause',
   'resume',
   'complete',
   'reopen',
-  'changePendingSubstatus',
+  'changeOpenSubstatus',
   'changePausedSubstatus',
   'changeDoneSubstatus',
   // Fired from the customer portal when the customer confirms the problem is solved.

@@ -59,8 +59,8 @@ const substatus = (
   ...extra,
 });
 const substatuses = [
-  substatus('s-new', 'new', 'pending', 0, { isDefault: true }),
-  substatus('s-progress', 'inProgress', 'pending', 1),
+  substatus('s-new', 'new', 'open', 0, { isDefault: true }),
+  substatus('s-progress', 'inProgress', 'open', 1),
   substatus('s-wait', 'waitingCustomer', 'paused', 0, { isDefault: true }),
   substatus('s-sched', 'scheduled', 'paused', 1, { needsPausedUntil: true }),
   substatus('s-resolved', 'resolved', 'done', 0, { isDefault: true }),
@@ -114,19 +114,19 @@ const api = vi.fn((call: ApiCall) => {
           description: {
             stateInfo: [],
             transitions: [
-              { name: 'pause', from: ['pending'], to: ['paused'] },
-              { name: 'resume', from: ['paused'], to: ['pending'] },
-              { name: 'wake', from: ['paused'], to: ['pending'] },
-              { name: 'customerReplied', from: ['paused'], to: ['pending'] },
-              { name: 'complete', from: ['pending', 'paused'], to: ['done'] },
+              { name: 'pause', from: ['open'], to: ['paused'] },
+              { name: 'resume', from: ['paused'], to: ['open'] },
+              { name: 'wake', from: ['paused'], to: ['open'] },
+              { name: 'customerReplied', from: ['paused'], to: ['open'] },
+              { name: 'complete', from: ['open', 'paused'], to: ['done'] },
               {
                 name: 'customerResolved',
-                from: ['pending', 'paused'],
+                from: ['open', 'paused'],
                 to: ['done'],
               },
-              { name: 'reopen', from: ['done'], to: ['pending'] },
+              { name: 'reopen', from: ['done'], to: ['open'] },
               { name: 'autoClose', from: ['paused'], to: ['done'] },
-              { name: 'taskReturned', from: ['pending'], to: ['pending'] },
+              { name: 'taskReturned', from: ['open'], to: ['open'] },
               {
                 name: 'changePausedSubstatus',
                 from: ['paused'],
@@ -166,7 +166,7 @@ const api = vi.fn((call: ApiCall) => {
     return { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
   if (call.method === 'GET' && call.path === 'ticketOptions')
     return {
-      data: { tags: [], substatuses: { pending: [], paused: [], done: [] } },
+      data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
     };
   return apiError(404, 'NOT_HANDLED');
 });
@@ -425,11 +425,11 @@ describe('the ticket flow diagram', () => {
 
   it('joins the statuses each automatic change really joins', () => {
     expect(lines()).toEqual({
-      customerReplied: 'waitingCustomer+scheduled>pending',
-      wake: 'scheduled>pending',
-      reopen: 'resolved+closed>pending',
+      customerReplied: 'waitingCustomer+scheduled>open',
+      wake: 'scheduled>open',
+      reopen: 'resolved+closed>open',
       autoClose: 'waitingCustomer>closed',
-      customerResolved: 'pending+waitingCustomer+scheduled>resolved',
+      customerResolved: 'open+waitingCustomer+scheduled>resolved',
     });
   });
 
@@ -456,11 +456,11 @@ describe('the ticket flow diagram', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      `${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.pending}: ${flow.customerReplied}`,
-      `${substatus.scheduled} to ${substatus.pending}: ${flow.wake}`,
-      `${substatus.resolved}, ${substatus.closed} to ${substatus.pending}: Customer replies within 1 day`,
+      `${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.open}: ${flow.customerReplied}`,
+      `${substatus.scheduled} to ${substatus.open}: ${flow.wake}`,
+      `${substatus.resolved}, ${substatus.closed} to ${substatus.open}: Customer replies within 1 day`,
       `${substatus.waitingCustomer} to ${substatus.closed}: After 9 days`,
-      `${substatus.pending}, ${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.resolved}: ${flow.customerResolved}`,
+      `${substatus.open}, ${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.resolved}: ${flow.customerResolved}`,
     ]);
     const diagram = screen.getByRole('group', {
       name: enUS.workflows.diagramLabel,

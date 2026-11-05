@@ -40,7 +40,7 @@ vi.mock('#components/rich-text-editor', async (importOriginal) => ({
 const substatus = (
   id: string,
   key: string,
-  status: 'pending' | 'paused' | 'done',
+  status: 'open' | 'paused' | 'done',
   isDefault = false,
 ) => ({
   id,
@@ -53,9 +53,9 @@ const substatus = (
 const options = {
   tags: [{ id: 'tag-1', name: 'Outage', color: 'red', description: null }],
   substatuses: {
-    pending: [
-      substatus('s-new', 'new', 'pending', true),
-      substatus('s-progress', 'inProgress', 'pending'),
+    open: [
+      substatus('s-new', 'new', 'open', true),
+      substatus('s-progress', 'inProgress', 'open'),
     ],
     paused: [
       substatus('s-wait', 'waitingCustomer', 'paused', true),
@@ -78,8 +78,8 @@ const summary = {
   id: 't-1',
   number: 1024,
   title: 'Console shows a blank page',
-  status: 'pending',
-  substatus: substatus('s-new', 'new', 'pending'),
+  status: 'open',
+  substatus: substatus('s-new', 'new', 'open'),
   priority: 'urgent',
   source: 'manual',
   company: { id: 'c-1', name: 'Acme Robotics', shortName: 'Acme' },
@@ -162,9 +162,9 @@ const detail = {
     pause,
     complete,
     {
-      name: 'changePendingSubstatus',
+      name: 'changeOpenSubstatus',
       title: 'Change sub-status',
-      to: ['pending'],
+      to: ['open'],
       allowed: true,
       blockers: [],
     },
@@ -184,7 +184,7 @@ const entries = {
       content: null,
       action: 'statusChanged',
       changes: [
-        { field: 'status', from: 'paused', to: 'pending' },
+        { field: 'status', from: 'paused', to: 'open' },
         { field: 'substatusId', from: 's-wait', to: 's-new' },
       ],
       customerVisible: false,
@@ -198,7 +198,7 @@ const entries = {
       tags: {},
       substatuses: {
         's-wait': { key: 'waitingCustomer', name: null, status: 'paused' },
-        's-new': { key: 'new', name: null, status: 'pending' },
+        's-new': { key: 'new', name: null, status: 'open' },
       },
       services: {},
     },
@@ -247,7 +247,7 @@ const api = vi.fn((call: ApiCall) => {
     return {
       data: {
         record: {},
-        state: 'pending',
+        state: 'open',
         version: 3,
         available: [],
         history: { transitions: [], effectRuns: [] },
@@ -504,7 +504,7 @@ describe('tickets list', () => {
         }),
       );
     await render('/tickets/all');
-    await waitFor(() => asked({ view: 'all', status: 'open' }));
+    await waitFor(() => asked({ view: 'all', status: 'unfinished' }));
     // The default is no filter the person chose: nothing to clear.
     expect(
       await screen.findByRole('button', { name: enUS.listToolbar.filters }),
@@ -575,7 +575,7 @@ describe('tickets list', () => {
       enUS.tickets.views.awaitingReply,
       enUS.tickets.views.breached,
       enUS.tickets.views.warning,
-      enUS.tickets.substatus.pending,
+      enUS.tickets.substatus.open,
       enUS.tickets.substatus.waitingCustomer,
       enUS.tickets.substatus.scheduled,
       enUS.tickets.substatus.resolved,
@@ -618,6 +618,36 @@ describe('tickets list', () => {
     expect(
       screen.queryByRole('menuitem', { name: enUS.tickets.fields.owner }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers the same filters on My tickets and All tickets, with the owner and the role', async () => {
+    const offered = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: enUS.listToolbar.filters }),
+      );
+      const items = (await screen.findAllByRole('menuitem')).map(
+        (item) => item.textContent,
+      );
+      await userEvent.keyboard('{Escape}');
+      return items;
+    };
+    const all = await render('/tickets/everything');
+    const ofAll = await offered();
+    expect(ofAll).toEqual(
+      expect.arrayContaining([
+        enUS.tickets.fields.owner,
+        enUS.myTickets.column.me,
+      ]),
+    );
+    all.unmount();
+    const mine = await render('/my-tickets');
+    expect(await offered()).toEqual(ofAll);
+    mine.unmount();
+    // Nobody owns these, so neither would mean anything.
+    await render('/tickets/unassigned');
+    const ofNobody = await offered();
+    expect(ofNobody).not.toContain(enUS.tickets.fields.owner);
+    expect(ofNobody).not.toContain(enUS.myTickets.column.me);
   });
 
   it('marks each channel in the filter menu with its icon', async () => {
@@ -1416,7 +1446,7 @@ describe('ticket page', () => {
     const open = await render('/tickets/all');
     await screen.findByRole('link', { name: /#1024/u });
     expect(lastQuery().view).toBe('all');
-    expect(lastQuery().status).toBe('open');
+    expect(lastQuery().status).toBe('unfinished');
     open.unmount();
 
     await render('/tickets/everything');
@@ -1503,9 +1533,9 @@ describe('ticket page', () => {
     });
     listAnswer = () =>
       page([
-        row('t-2', 'Soon', 'pending', 'warning'),
+        row('t-2', 'Soon', 'open', 'warning'),
         row('t-3', 'Late', 'paused', 'breached'),
-        row('t-4', 'Fine', 'pending', 'ok'),
+        row('t-4', 'Fine', 'open', 'ok'),
         row('t-5', 'Over', 'done', 'breached'),
       ]);
     await render('/tickets/all/t-1');
@@ -2333,7 +2363,7 @@ describe('ticket page', () => {
           {
             name: 'reopen',
             title: 'Reopen',
-            to: ['pending'],
+            to: ['open'],
             allowed: false,
             blockers: [
               {

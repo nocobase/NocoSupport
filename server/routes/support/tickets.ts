@@ -280,7 +280,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       summary: 'List tickets',
       operationId: 'listTickets',
       description:
-        'Requires `support.tickets` `view`. `view=mine` lists tickets the caller owns or takes part in; `sort=attention` orders open tickets breached, at risk, new, other pending, paused, then done.',
+        'Requires `support.tickets` `view`. `view=mine` lists tickets the caller owns or takes part in; `sort=attention` orders unfinished tickets breached, at risk, awaiting a first reply, awaiting a next reply, other open, paused, then done.',
       responses: {
         '200': listResponse(TicketSummary, ListMeta),
         ...apiErrorResponses,
@@ -295,12 +295,9 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         .repository('tickets')
         .withPolicy(policyOf(c, 'tickets')) as unknown as PagedReader;
 
-      const open: Condition = (f) =>
-        f.or([
-          f.string('status').eq('pending'),
-          f.string('status').eq('paused'),
-        ]);
-      // As `storedSlaStatus` says it: an open ticket by what is still overdue, a reply given late being over; a done one
+      const unfinished: Condition = (f) =>
+        f.or([f.string('status').eq('open'), f.string('status').eq('paused')]);
+      // As `storedSlaStatus` says it: an unfinished ticket by what is still overdue, a reply given late being over; a done one
       // by whether it kept to its targets.
       const breached: Condition = (f) =>
         f.or([
@@ -313,7 +310,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             f.date('slaDueAt').notAfter(now),
           ]),
         ]);
-      // Only ever asked of open tickets: a done one has no due time, and nothing to warn of.
+      // Only ever asked of unfinished tickets: a done one has no due time, and nothing to warn of.
       const notBreached: Condition = (f) =>
         f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]);
       const warning: Condition = (f) =>
@@ -341,8 +338,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           .some((link) => link.string('userId').eq(me));
 
       const statusFilter: Condition | undefined =
-        query.status === 'open'
-          ? open
+        query.status === 'unfinished'
+          ? unfinished
           : query.status
             ? (f) => f.string('status').eq(query.status!)
             : undefined;
@@ -353,7 +350,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         query.view === 'warning' ||
         query.view === 'breached' ||
         query.view === 'awaitingReply'
-          ? open
+          ? unfinished
           : undefined);
 
       const number = query.q
@@ -376,7 +373,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
 
       const base: (Condition | false | undefined | null | '')[] = [
         defaultStatus,
-        (query.view === 'mine' || query.mine === 'true') &&
+        (query.view === 'mine' || query.mine === 'true' || query.role) &&
           (query.role === 'owner'
             ? owner
             : query.role === 'participant'
@@ -391,8 +388,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           ((f) => f.string('substatusId').eq(query.substatusId!)),
         query.priority && ((f) => f.string('priority').eq(query.priority!)),
         query.ownerId &&
-          query.view !== 'mine' &&
-          query.mine !== 'true' &&
           query.view !== 'unassigned' &&
           ((f) =>
             query.ownerId === 'none'
@@ -436,7 +431,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           s.field('createdAt').asc(),
           s.field('id').asc(),
         ];
-        const pending: Condition = (f) => f.string('status').eq('pending');
+        const inOpen: Condition = (f) => f.string('status').eq('open');
         const answered: Condition = (f) =>
           f.date('firstRespondedAt').notEmpty();
         const unanswered: Condition = (f) => f.date('firstRespondedAt').empty();
@@ -445,18 +440,18 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         const noReplyOwed: Condition = (f) =>
           f.date('nextResponseStartedAt').empty();
         buckets = [
-          { where: within([open, breached]), sort: byDue },
-          { where: within([open, notBreached, warning]), sort: byDue },
+          { where: within([unfinished, breached]), sort: byDue },
+          { where: within([unfinished, notBreached, warning]), sort: byDue },
           {
-            where: within([pending, quiet, unanswered]),
+            where: within([inOpen, quiet, unanswered]),
             sort: oldest,
           },
           {
-            where: within([pending, quiet, answered, replyOwed]),
+            where: within([inOpen, quiet, answered, replyOwed]),
             sort: oldest,
           },
           {
-            where: within([pending, quiet, answered, noReplyOwed]),
+            where: within([inOpen, quiet, answered, noReplyOwed]),
             sort: oldest,
           },
           {

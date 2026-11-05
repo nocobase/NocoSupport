@@ -12,6 +12,7 @@ import {
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
+import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { ticketsResource } from '../../server/support/resources.js';
@@ -170,8 +171,8 @@ test('creating a ticket checks its customer, owner and operation key', async ({
   expect(created.status).toBe(201);
   expect(created.body.data).toMatchObject({
     number: 1001,
-    status: 'pending',
-    substatus: { key: 'pending' },
+    status: 'open',
+    substatus: { key: 'open' },
     priority: 'normal',
     source: 'manual',
     ownerId: agent.user.id,
@@ -181,7 +182,7 @@ test('creating a ticket checks its customer, owner and operation key', async ({
     sla: { status: 'ok' },
   });
   expect(created.body.data.available.map((t: Body) => t.name).sort()).toEqual([
-    'changePendingSubstatus',
+    'changeOpenSubstatus',
     'complete',
     'pause',
   ]);
@@ -347,6 +348,20 @@ test('agents handle their own tickets and those they take part in; supervisors h
       .meta.total,
   ).toBe(0);
 
+  // The role narrows any view, and on one's own tickets the owner does too.
+  expect(
+    (
+      await send(other, 'GET', '/tickets?view=all&role=participant')
+    ).body.data.map((t: Body) => t.id),
+  ).toEqual([id]);
+  expect(
+    (await send(other, 'GET', '/tickets?view=all&role=owner')).body.meta.total,
+  ).toBe(0);
+  expect(
+    (await send(other, 'GET', `/tickets?view=mine&ownerId=${other.user.id}`))
+      .body.meta.total,
+  ).toBe(0);
+
   // A stale version is refused with the ticket as it is now.
   const stale = await send(agent, 'PATCH', `/tickets/${id}`, {
     version: ticket.version,
@@ -490,8 +505,8 @@ test('status changes go through the lifecycle with its rules', async ({
   await testApp.application.container.resolve(lifecycleSweepToken).sweep();
   const woken = await send(agent, 'GET', `/tickets/${id}`);
   expect(woken.body.data).toMatchObject({
-    status: 'pending',
-    substatus: { key: 'pending' },
+    status: 'open',
+    substatus: { key: 'open' },
     pausedUntil: null,
   });
 
@@ -543,7 +558,7 @@ test('status changes go through the lifecycle with its rules', async ({
   const conflict = await save(0, 14);
   expect(conflict.status).toBe(409);
   expect(conflict.body.error.metadata.current.revision).toBe(1);
-  expect((await fire(agent, id, 'reopen')).body.data.state).toBe('pending');
+  expect((await fire(agent, id, 'reopen')).body.data.state).toBe('open');
 
   const executions = await send(
     lead,
@@ -553,7 +568,7 @@ test('status changes go through the lifecycle with its rules', async ({
   expect(executions.body.data).toMatchObject([
     {
       recordId: id,
-      state: 'pending',
+      state: 'open',
       ownerId: agent.user.id,
       owner: { id: agent.user.id, name: agent.user.name },
     },
@@ -856,7 +871,7 @@ test('a ticket takes the service the company holds, and someone may change it', 
       await send(
         lead,
         'GET',
-        `/tickets?sort=attention&status=open&companyId=${company.id}`,
+        `/tickets?sort=attention&status=unfinished&companyId=${company.id}`,
       )
     ).body.meta.total,
   ).toBe(2);
@@ -915,6 +930,56 @@ test('lists sort by the ticket number and by status rank, and refuse other field
   // Chinese text does not order by pinyin in the database: the title is not a sort.
   const title = await send(lead, 'GET', '/tickets?sort=title');
   expect(title.status).toBe(400);
+});
+
+test('renaming the open state keeps the history it rewrites as it was stored', async ({
+  connection,
+  testApp,
+}) => {
+  const { agent, company, contact } = await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: '历史记录',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const history = async () => {
+    const rows = await connection.query
+      .selectFrom('ticketEntries')
+      .select('changes')
+      .where('ticketId', '=', id)
+      .where('changes', 'is not', null)
+      .execute();
+    // The query decodes a JSON column once: text here would mean it was written encoded twice.
+    return rows.map(({ changes }) => changes) as unknown as {
+      field: string;
+      to: unknown;
+    }[][];
+  };
+  const status = async () =>
+    (await history()).flat().filter((change) => change.field === 'status');
+  const { query } = connection;
+  const run = (step: 'up' | 'down') =>
+    (
+      renameMigration[step] as unknown as (context: {
+        query: typeof query;
+      }) => Promise<void>
+    )({ query });
+
+  await run('down');
+  for (const changes of await history())
+    expect(Array.isArray(changes)).toBe(true);
+  expect(await status()).toEqual([expect.objectContaining({ to: 'pending' })]);
+  await run('up');
+  for (const changes of await history())
+    expect(Array.isArray(changes)).toBe(true);
+  expect(await status()).toEqual([expect.objectContaining({ to: 'open' })]);
+  expect((await send(agent, 'GET', `/tickets/${id}`)).body.data).toMatchObject({
+    status: 'open',
+    substatus: { key: 'open' },
+  });
 });
 
 test('tags are a settings dictionary', async ({ testApp }) => {

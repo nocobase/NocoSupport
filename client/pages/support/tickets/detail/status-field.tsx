@@ -120,7 +120,7 @@ export function TicketStatusField({
   const substatuses = useMemo(
     () =>
       options
-        ? (['pending', 'paused', 'done'] as const).flatMap(
+        ? (['open', 'paused', 'done'] as const).flatMap(
             (state) => options.substatuses[state],
           )
         : [],

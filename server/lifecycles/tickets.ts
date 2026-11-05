@@ -27,8 +27,8 @@ import {
 } from '../support/ticket-rows.js';
 import { SCHEDULED_SUBSTATUS, type TicketState } from '../support/values.js';
 
-// A ticket's lifecycle state. People read five fixed statuses, the settings dictionary's sub-statuses: pending is the
-// one pending state; waiting for the customer and postponed (`scheduled`) are paused; resolved and closed are done.
+// A ticket's lifecycle state. People read five fixed statuses, the settings dictionary's sub-statuses: open is the
+// one open state; waiting for the customer and postponed (`scheduled`) are paused; resolved and closed are done.
 // Moving between two of one state is a self-transition, so it is logged and versioned like any other change.
 // The lifecycle, transition and state names are stored in the log: never rename them.
 
@@ -185,7 +185,7 @@ const taskReturn: ParameterGroup = {
       type: 'boolean',
       title: 'Tell owners when their task is done',
       readMode: 'live',
-      bindings: [{ state: 'pending' }],
+      bindings: [{ state: 'open' }],
       parse: (value) => z.boolean().parse(value),
     },
   },
@@ -303,12 +303,12 @@ function slaToPaused(record: Ticket, now: Date): Record<string, unknown> {
   return slaValues({ ...reopened, ...paused });
 }
 
-/** Back to pending: resumed by a person, woken by the schedule, or by a customer's message. */
+/** Back to open: resumed by a person, woken by the schedule, or by a customer's message. */
 function toPending(useInput: boolean) {
   return async (context: SetContext<TicketTypes>) => {
     const substatus = await substatusFor(
       useInput ? context : { ...context, input: {} },
-      'pending',
+      'open',
     );
     return {
       substatusId: substatus.id,
@@ -405,8 +405,8 @@ export function reopenUntil(
 export const ticketLifecycle: Lifecycle<TicketTypes> =
   defineLifecycle<TicketTypes>({
     name: TICKET_LIFECYCLE,
-    initial: 'pending',
-    states: ['pending', 'paused', 'done'],
+    initial: 'open',
+    states: ['open', 'paused', 'done'],
     parameters: TICKET_PARAMETER_DEFAULTS,
     parameterConfiguration: {
       readMode: 'live',
@@ -415,7 +415,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
     transitions: {
       pause: {
         title: 'Pause',
-        from: ['pending', 'done'],
+        from: ['open', 'done'],
         to: 'paused',
         validate: inputShape(false),
         set: async (context) => {
@@ -432,7 +432,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       resume: {
         title: 'Resume',
         from: 'paused',
-        to: 'pending',
+        to: 'open',
         validate: inputShape(false),
         set: toPending(true),
         onTransition: recordActivity,
@@ -441,7 +441,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       wake: {
         title: 'Wake up',
         from: 'paused',
-        to: 'pending',
+        to: 'open',
         manual: false,
         guard: ({ record, now }) => {
           const until = toDate(record.pausedUntil);
@@ -460,14 +460,14 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       customerReplied: {
         title: 'Customer replied',
         from: 'paused',
-        to: 'pending',
+        to: 'open',
         manual: false,
         set: toPending(false),
         onTransition: recordActivity,
       },
       complete: {
         title: 'Complete',
-        from: ['pending', 'paused'],
+        from: ['open', 'paused'],
         to: 'done',
         validate: inputShape(false),
         set: async (context) => {
@@ -484,7 +484,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       // The customer confirms in the portal that the problem is solved: the done default sub-status, as the customer.
       customerResolved: {
         title: 'Customer resolved',
-        from: ['pending', 'paused'],
+        from: ['open', 'paused'],
         to: 'done',
         manual: false,
         set: async (context) => {
@@ -504,7 +504,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       reopen: {
         title: 'Reopen',
         from: 'done',
-        to: 'pending',
+        to: 'open',
         // The reopening period limits a customer's reply, which the portal's route checks; a person is not limited.
         validate: inputShape(false),
         set: toPending(true),
@@ -584,7 +584,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
           });
         },
       },
-      changePendingSubstatus: changeSubstatus('pending', 'Change sub-status'),
+      changeOpenSubstatus: changeSubstatus('open', 'Change sub-status'),
       changePausedSubstatus: changeSubstatus('paused', 'Change sub-status'),
       changeDoneSubstatus: changeSubstatus('done', 'Change sub-status'),
     },

@@ -267,7 +267,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .where('id', '!=', realTicket.body.data.id)
     .execute();
   expect(new Set(tickets.map((t) => t.status))).toEqual(
-    new Set(['pending', 'paused', 'done']),
+    new Set(['open', 'paused', 'done']),
   );
   const approvals = await query()
     .selectFrom('approvals')

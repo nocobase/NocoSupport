@@ -905,7 +905,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             id: str(row.id),
             number: Number(row.number),
             title: str(row.title),
-            status: str(row.status) as 'pending' | 'paused' | 'done',
+            status: str(row.status) as 'open' | 'paused' | 'done',
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,

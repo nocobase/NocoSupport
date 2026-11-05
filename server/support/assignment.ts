@@ -225,7 +225,7 @@ export async function chooseOwner(
       .selectFrom('tickets')
       .select((eb) => ['ownerId', eb.fn.countAll<number>().as('count')])
       .where('ownerId', 'in', candidates)
-      .where('status', 'in', ['pending', 'paused'])
+      .where('status', 'in', ['open', 'paused'])
       .groupBy('ownerId')
       .execute();
     const load = new Map(

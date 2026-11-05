@@ -98,7 +98,7 @@ test('each company carries its open-ticket counts and its service, and orders by
     of: { id: string; contactId: string },
     {
       priority = 'normal',
-      status = 'pending',
+      status = 'open',
       sla = 'quiet',
     }: { priority?: string; status?: string; sla?: Sla } = {},
   ) {

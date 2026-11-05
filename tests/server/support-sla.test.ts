@@ -140,7 +140,7 @@ const policy: SlaPolicy = {
 };
 
 const fresh = (createdAt: string): SlaRecord => ({
-  status: 'pending',
+  status: 'open',
   createdAt: at(createdAt),
   firstRespondedAt: null,
   nextResponseStartedAt: null,

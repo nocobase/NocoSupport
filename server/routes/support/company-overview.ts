@@ -47,7 +47,7 @@ const companyIn =
 /** The ticket states the list counts at `now`, by the same rules as the ticket list's views. */
 function ticketConditions(now: Date) {
   const open: Condition = (f) =>
-    f.or([f.string('status').eq('pending'), f.string('status').eq('paused')]);
+    f.or([f.string('status').eq('open'), f.string('status').eq('paused')]);
   // Only ever asked of open tickets, which stand by what is still overdue: a reply given late is over.
   const breached: Condition = (f) =>
     f.and([f.date('slaDueAt').notEmpty(), f.date('slaDueAt').notAfter(now)]);

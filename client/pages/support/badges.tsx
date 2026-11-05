@@ -176,7 +176,7 @@ export function ServiceEnabledBadge({
 // Tickets.
 
 const TICKET_STATE_TONE = {
-  pending: 'info',
+  open: 'info',
   paused: 'neutral',
   done: 'success',
 } as const satisfies Record<TicketState, string>;

@@ -235,7 +235,7 @@ export function activitySentences(
   // The sub-status says it all; its status is for an entry whose sub-status is gone.
   const state = (value: unknown, substatusId: unknown) =>
     substatus(substatusId) ??
-    (typeof value === 'string' && ['pending', 'paused', 'done'].includes(value)
+    (typeof value === 'string' && ['open', 'paused', 'done'].includes(value)
       ? t(`tickets.status.${value as TicketState}`)
       : t('tickets.activity.none'));
   const names = (ids: string[], of: (id: string) => string) =>

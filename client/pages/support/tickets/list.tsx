@@ -110,9 +110,9 @@ const REQUEST_FILTERS = [
   'source',
   'createdFrom',
 ] as const;
-/** The views that choose their own owner, where an owner filter would contradict them (design I-1). */
-const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
-/** How the viewer is on a ticket of Mine: what narrows that view instead of an owner. */
+/** The views of tickets nobody owns, where an owner or the viewer's role on one would contradict them (design I-1). */
+const NOBODYS_VIEWS: readonly TicketView[] = ['unassigned'];
+/** How the viewer is on a ticket, which any view with owners can be narrowed to. */
 const MY_ROLES = ['owner', 'participant'] as const;
 /** The views the list itself narrows to unresolved tickets; the server does it for the others (design §3.2). */
 const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
@@ -221,16 +221,17 @@ export function TicketList({
   const everyStatus = statusParam === 'all';
   const requestStatus =
     !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
-      ? 'open'
+      ? 'unfinished'
       : undefined;
   const roleParam = read('role');
-  const role =
-    view === 'mine' ? MY_ROLES.find((item) => item === roleParam) : undefined;
+  const role = NOBODYS_VIEWS.includes(view)
+    ? undefined
+    : MY_ROLES.find((item) => item === roleParam);
   const priorityParam = read('priority');
   const priority = isOneOfValues(PRIORITIES, priorityParam)
     ? priorityParam
     : undefined;
-  const ownFilter = !OWN_OWNER_VIEWS.includes(view);
+  const ownFilter = !NOBODYS_VIEWS.includes(view);
   const ownerId = ownFilter ? read('ownerId') : undefined;
   const companyId = read('companyId');
   const serviceId = read('serviceId');
@@ -317,13 +318,13 @@ export function TicketList({
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const shownView = shownQuery.get('view');
-  // The default `status=open` is not a filter the person chose.
+  // The default `status=unfinished` is not a filter the person chose.
   const rowsFiltered = REQUEST_FILTERS.some((name) =>
     name === 'status'
-      ? shownQuery.get(name) !== null && shownQuery.get(name) !== 'open'
+      ? shownQuery.get(name) !== null && shownQuery.get(name) !== 'unfinished'
       : shownQuery.get(name),
   );
-  const onlyOpenShown = shownQuery.get('status') === 'open';
+  const onlyOpenShown = shownQuery.get('status') === 'unfinished';
 
   const ticketOptions = useTicketOptions();
   const services = useListData<{ data: (Named & { enabled: boolean })[] }>(
@@ -422,15 +423,16 @@ export function TicketList({
       if (tab !== view) params.set('view', tab);
       return { pathname: ownPath, search: params.toString() };
     }
-    params.delete('role');
-    if (OWN_OWNER_VIEWS.includes(tab)) params.delete('ownerId');
+    if (NOBODYS_VIEWS.includes(tab)) {
+      params.delete('ownerId');
+      params.delete('role');
+    }
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
   const statusTarget = (slug: TicketStatusSlug) => {
     const params = otherListParams();
     params.set('status', slug);
     if (ownOnly) return { pathname: ownPath, search: params.toString() };
-    params.delete('role');
     return {
       pathname: `${listsPath}/everything`,
       search: params.toString(),
@@ -495,7 +497,7 @@ export function TicketList({
       value: priority ?? null,
       onChange: (value) => changeParams({ priority: value }),
     },
-    ...(view === 'mine'
+    ...(ownFilter
       ? [
           {
             key: 'role',

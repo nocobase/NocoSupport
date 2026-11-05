@@ -8,7 +8,7 @@ import type { TicketState } from './types.js';
  * which reads as people read it: the keys and the ids as the seed gives them (`substatus-<key>`) stay in the code.
  */
 export const TICKET_STATUSES = [
-  { key: 'pending', slug: 'open', state: 'pending' },
+  { key: 'open', slug: 'open', state: 'open' },
   { key: 'waitingCustomer', slug: 'waiting', state: 'paused' },
   { key: 'scheduled', slug: 'postponed', state: 'paused' },
   { key: 'resolved', slug: 'resolved', state: 'done' },

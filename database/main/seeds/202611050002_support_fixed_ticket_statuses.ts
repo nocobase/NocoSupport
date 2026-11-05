@@ -5,13 +5,13 @@ import { defineSeed } from '@nocobase/db';
 // the tickets in them move to the status that means the same.
 
 const statuses = [
-  { key: 'pending', status: 'pending', sort: 10 },
+  { key: 'open', status: 'open', sort: 10 },
   { key: 'waitingCustomer', status: 'paused', sort: 20 },
   { key: 'scheduled', status: 'paused', sort: 30 },
   { key: 'resolved', status: 'done', sort: 40 },
   { key: 'closed', status: 'done', sort: 50 },
 ];
-const DEFAULTS = new Set(['pending', 'waitingCustomer', 'resolved']);
+const DEFAULTS = new Set(['open', 'waitingCustomer', 'resolved']);
 const idOf = (key: string) => `substatus-${key}`;
 
 export default defineSeed({
@@ -66,8 +66,8 @@ export default defineSeed({
       String(rows.find((row) => row.key === key)?.id);
     await context.query
       .updateTable('tickets')
-      .set({ substatusId: id('pending') })
-      .where('status', '=', 'pending')
+      .set({ substatusId: id('open') })
+      .where('status', '=', 'open')
       .execute();
     await context.query
       .updateTable('tickets')

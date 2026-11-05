@@ -239,7 +239,7 @@ function CompanyPageContent({
   ];
   const openTicketCount = useListTotal(
     ticketsView.can
-      ? `tickets?companyId=${encodeURIComponent(companyId)}&status=open&page=1&pageSize=1`
+      ? `tickets?companyId=${encodeURIComponent(companyId)}&status=unfinished&page=1&pageSize=1`
       : null,
     reloadCount,
   );

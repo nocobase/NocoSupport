@@ -39,10 +39,10 @@ export function ticketFlowRoutes(
     {
       transition: 'customerReplied',
       from: ['waitingCustomer', 'scheduled'],
-      to: 'pending',
+      to: 'open',
     },
-    { transition: 'wake', from: ['scheduled'], to: 'pending' },
-    { transition: 'reopen', from: ['resolved', 'closed'], to: 'pending' },
+    { transition: 'wake', from: ['scheduled'], to: 'open' },
+    { transition: 'reopen', from: ['resolved', 'closed'], to: 'open' },
     ...(parameters.waitingCustomerEnabled === false
       ? []
       : [
@@ -54,7 +54,7 @@ export function ticketFlowRoutes(
         ]),
     {
       transition: 'customerResolved',
-      from: ['pending', 'waitingCustomer', 'scheduled'],
+      from: ['open', 'waitingCustomer', 'scheduled'],
       to: 'resolved',
     },
   ];

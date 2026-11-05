@@ -61,7 +61,7 @@ const detail = {
       id: 't-1',
       number: 1024,
       title: 'Console shows a blank page',
-      status: 'pending',
+      status: 'open',
       substatus: null,
       ownerId: agent.id,
       company: { id: 'c-1', name: 'Acme Robotics' },

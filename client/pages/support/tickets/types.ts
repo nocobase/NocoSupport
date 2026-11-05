@@ -10,7 +10,7 @@ import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 // The shapes the tickets endpoints answer (server/routes/support/ticket-schemas.ts). `version` is the ticket's
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
 
-export const TICKET_STATES = ['pending', 'paused', 'done'] as const;
+export const TICKET_STATES = ['open', 'paused', 'done'] as const;
 export const TICKET_SOURCES = ['manual', 'portal'] as const;
 export const TICKET_VIEWS = [
   'mine',

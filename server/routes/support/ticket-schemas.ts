@@ -176,7 +176,7 @@ export const TagRef = z
 export const TicketOptions = z.object({
   tags: TagRef.extend({ description: z.string().nullable() }).array(),
   substatuses: z.object({
-    pending: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
+    open: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
     paused: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
     done: SubstatusRef.extend({ isDefault: z.boolean() }).array(),
   }),
@@ -271,12 +271,11 @@ export const ListTicketsQuery = z.object({
   view: z
     .enum(['all', 'mine', 'unassigned', 'awaitingReply', 'warning', 'breached'])
     .default('all'),
-  status: z.enum([...TICKET_STATES, 'open']).optional(),
+  status: z.enum([...TICKET_STATES, 'unfinished']).optional(),
   substatusId: Id.optional(),
   priority: Priority.optional(),
   ownerId: Id.optional().meta({
-    description:
-      '`none` for unassigned. Ignored with `view=mine`, `mine=true` and `view=unassigned`.',
+    description: '`none` for unassigned. Ignored with `view=unassigned`.',
   }),
   companyId: Id.optional(),
   contactId: Id.optional(),
@@ -297,7 +296,7 @@ export const ListTicketsQuery = z.object({
   }),
   role: z.enum(['owner', 'participant']).optional().meta({
     description:
-      'With `view=mine` or `mine=true`: only owned, or only participating.',
+      'Only the tickets the caller owns, or only those the caller takes part in.',
   }),
   includeDone: z.enum(['true', 'false']).optional().meta({
     description:

@@ -136,12 +136,6 @@ const fire = (
     requestId: randomUUID(),
   });
 
-const actions = async (session: Session, ticketId: string) =>
-  (
-    (await send(session, 'GET', `/tickets/${ticketId}/entries`)).body
-      .data as Body[]
-  ).map((entry) => entry.action);
-
 let worlds = 0;
 
 async function world(testApp: TestApp, app: unknown) {
@@ -335,7 +329,7 @@ test('auto-assignment: the first matching rule chooses among eligible colleagues
           .query.selectFrom('tickets')
           .select((eb: any) => [eb.fn.countAll().as('n')])
           .where('ownerId', '=', id)
-          .where('status', 'in', ['pending', 'paused'])
+          .where('status', 'in', ['open', 'paused'])
           .executeTakeFirst()
       ).n,
     );
@@ -630,8 +624,8 @@ test("a completed task tells its open tickets' owners and leaves their status", 
   const now = async (id: string) =>
     (await send(lead, 'GET', `/tickets/${id}`)).body.data;
   expect(await now(working.id)).toMatchObject({
-    status: 'pending',
-    substatus: { key: 'pending' },
+    status: 'open',
+    substatus: { key: 'open' },
   });
   expect((await now(finished.id)).status).toBe('done');
   const told = await noticesOf(app, agent.user.id, 'ticketTaskCompleted');
@@ -914,7 +908,7 @@ test('tickets have the five fixed statuses, moved to from what they were', async
   const options = (await send(lead, 'GET', '/ticketOptions')).body.data
     .substatuses as Record<string, Body[]>;
   const keys = (status: string) => options[status]!.map((row) => row.key);
-  expect(keys('pending')).toEqual(['pending']);
+  expect(keys('open')).toEqual(['open']);
   expect(keys('paused')).toEqual(['waitingCustomer', 'scheduled']);
   expect(keys('done')).toEqual(['resolved', 'closed']);
   // The earlier ones stay, disabled, for a timeline to name them.
@@ -925,5 +919,5 @@ test('tickets have the five fixed statuses, moved to from what they were', async
       .where('key', '=', 'waitingInternal')
       .executeTakeFirst(),
   ).toMatchObject({ enabled: false });
-  await expect(substatusId(app, 'pending')).resolves.toBe('substatus-pending');
+  await expect(substatusId(app, 'open')).resolves.toBe('substatus-open');
 });

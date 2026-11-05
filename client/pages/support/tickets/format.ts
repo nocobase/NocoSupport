@@ -25,7 +25,7 @@ export interface TicketFormat {
 }
 
 const BUILT_IN_KEYS = new Set([
-  'pending',
+  'open',
   'new',
   'inProgress',
   'waitingInternal',

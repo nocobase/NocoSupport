@@ -6,9 +6,9 @@ import { defineSeed } from '@nocobase/db';
 // built-in label of the key.
 
 const substatuses = [
-  { key: 'new', status: 'pending', isDefault: true, sort: 10 },
-  { key: 'inProgress', status: 'pending', isDefault: false, sort: 20 },
-  { key: 'waitingInternal', status: 'pending', isDefault: false, sort: 30 },
+  { key: 'new', status: 'open', isDefault: true, sort: 10 },
+  { key: 'inProgress', status: 'open', isDefault: false, sort: 20 },
+  { key: 'waitingInternal', status: 'open', isDefault: false, sort: 30 },
   { key: 'waitingCustomer', status: 'paused', isDefault: true, sort: 10 },
   { key: 'scheduled', status: 'paused', isDefault: false, sort: 20 },
   { key: 'resolved', status: 'done', isDefault: true, sort: 10 },

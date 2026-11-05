@@ -384,7 +384,7 @@ export function slaSchedule(
     if (timers.nextResponse)
       open.push([timers.nextResponse, nextResponseDueAt!]);
   }
-  if (record.status === 'pending' && timers.resolution)
+  if (record.status === 'open' && timers.resolution)
     open.push([timers.resolution, resolutionDueAt!]);
   return {
     firstResponseDueAt,
@@ -478,7 +478,7 @@ export function slaOnResume(
 ): SlaChanges {
   const next: SlaRecord = {
     ...record,
-    status: 'pending',
+    status: 'open',
     pausedMinutes: excluded(policy, record, now),
     pausedAt: null,
     completedAt: null,

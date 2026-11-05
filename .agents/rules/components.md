@@ -101,7 +101,7 @@ The ticket workflow departs from the default `LifecycleDiagram`, at the user's r
 
 ### A ticket's statuses
 
-A status says whose turn it is. There are five, fixed, and no settings page: pending, waiting for the customer, postponed (the key `scheduled`), resolved and closed. In code they are the sub-statuses (`substatusId`, seeded by `database/main/seeds/202611050002_support_fixed_ticket_statuses.ts`) under three lifecycle states, which the SLA and the portal depend on: pending, paused and done. Never show a person the state or write "sub-status" in anything they read. The earlier sub-statuses stay as disabled rows so that old timeline entries still name them.
+A status says whose turn it is. There are five, fixed, and no settings page: open, waiting for the customer, postponed (the key `scheduled`), resolved and closed. In code they are the sub-statuses (`substatusId`, seeded by `database/main/seeds/202611050002_support_fixed_ticket_statuses.ts`) under three lifecycle states, which the SLA and the portal depend on: open, paused and done. A ticket list's `status=unfinished` asks for the first two. Never show a person the state or write "sub-status" in anything they read. The earlier sub-statuses stay as disabled rows so that old timeline entries still name them.
 
 Everything else about a ticket is not a status: it is a view or a mark on its row, worked out from the facts. Awaiting reply means the customer is waiting for a first or next reply, with or without an SLA; With the team means a linked task or approval is open. Business categories are tags.
 

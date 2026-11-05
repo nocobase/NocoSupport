@@ -24,7 +24,7 @@ const NODE_HEIGHT = 40;
 const TIP = 2;
 
 const NODE_AT: Readonly<Record<TicketStatusKey, Point>> = {
-  pending: { x: 12, y: 95 },
+  open: { x: 12, y: 95 },
   waitingCustomer: { x: 260, y: 40 },
   scheduled: { x: 260, y: 150 },
   closed: { x: 508, y: 40 },
@@ -50,11 +50,11 @@ interface Drawn {
 
 /** A fixed plan: three lines come back to Pending, on its right side, and the rest run around the statuses. */
 function draw(route: FlowRoute): Drawn {
-  const into = right('pending') + TIP;
+  const into = right('open') + TIP;
   switch (route.transition) {
     case 'customerReplied': {
-      const fromWaiting = middle('pending') - 12;
-      const fromScheduled = middle('pending');
+      const fromWaiting = middle('open') - 12;
+      const fromScheduled = middle('open');
       return {
         paths: [
           [
@@ -74,7 +74,7 @@ function draw(route: FlowRoute): Drawn {
       };
     }
     case 'wake': {
-      const arrive = middle('pending') + 12;
+      const arrive = middle('open') + 12;
       const leave = middle('scheduled') + 6;
       return {
         paths: [
@@ -91,14 +91,14 @@ function draw(route: FlowRoute): Drawn {
     case 'reopen': {
       const channel = 684;
       const arch = 12;
-      const arrive = right('pending') - 24;
+      const arrive = right('open') - 24;
       return {
         paths: route.from.map((key) => [
           { x: right(key), y: middle(key) },
           { x: channel, y: middle(key) },
           { x: channel, y: arch },
           { x: arrive, y: arch },
-          { x: arrive, y: top('pending') - TIP },
+          { x: arrive, y: top('open') - TIP },
         ]),
         chip: { x: left('waitingCustomer') + NODE_WIDTH / 2, y: arch },
       };
@@ -129,8 +129,8 @@ function draw(route: FlowRoute): Drawn {
             { x: lane, y: middle('resolved') },
           ],
           [
-            { x: left('pending') + NODE_WIDTH / 2, y: bottom('pending') },
-            { x: left('pending') + NODE_WIDTH / 2, y: bus },
+            { x: left('open') + NODE_WIDTH / 2, y: bottom('open') },
+            { x: left('open') + NODE_WIDTH / 2, y: bus },
             { x: arrive, y: bus },
             { x: arrive, y: bottom('resolved') + TIP },
           ],

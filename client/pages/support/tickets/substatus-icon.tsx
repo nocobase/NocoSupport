@@ -17,7 +17,7 @@ import { cn } from 'cn';
 import type { TicketState } from './types.js';
 
 const BUILT_IN: Readonly<Record<string, LucideIcon>> = {
-  pending: CircleDotIcon,
+  open: CircleDotIcon,
   new: CirclePlusIcon,
   inProgress: CircleDashedIcon,
   waitingInternal: UsersIcon,
@@ -29,14 +29,14 @@ const BUILT_IN: Readonly<Record<string, LucideIcon>> = {
 
 /** A status no longer offered, read back from an old ticket's timeline, takes its lifecycle state's icon. */
 const OF_STATUS: Readonly<Record<TicketState, LucideIcon>> = {
-  pending: CircleDotIcon,
+  open: CircleDotIcon,
   paused: CirclePauseIcon,
   done: CircleCheckIcon,
 };
 
 /** In the colours of the status badges, so the status shows where its name does not. */
 const STATUS_COLOR: Readonly<Record<TicketState, string>> = {
-  pending: 'text-primary',
+  open: 'text-primary',
   paused: 'text-muted-foreground',
   done: 'text-(--status-success)',
 };

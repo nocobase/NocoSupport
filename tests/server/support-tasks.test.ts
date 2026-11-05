@@ -208,7 +208,7 @@ test('a task is created from a ticket, and handled by its owner and creator only
     createdById: agent.user.id,
     overdue: false,
     ticketCount: 1,
-    tickets: [{ id: ticket.id, number: ticket.number, status: 'pending' }],
+    tickets: [{ id: ticket.id, number: ticket.number, status: 'open' }],
     version: 1,
     can: { handle: true, delete: false },
   });

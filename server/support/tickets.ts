@@ -623,14 +623,14 @@ export async function createTicket(
     await matchService(connection, input.companyId),
     await connection
       .repository('ticketSubstatuses')
-      .findOne({ filter: { status: 'pending', isDefault: true } }),
+      .findOne({ filter: { status: 'open', isDefault: true } }),
     await allocateTicketNumber(connection),
   ];
   if (!initial) throw new Error('No default pending sub-status exists.');
   const policy = slaPolicyFor(service, input.priority);
   const id = randomUUID();
   const schedule = slaSchedule(policy, {
-    status: 'pending',
+    status: 'open',
     createdAt: now,
     firstRespondedAt: null,
     nextResponseStartedAt: null,
@@ -678,7 +678,7 @@ export async function createTicket(
     actorId,
     action: 'created',
     changes: [
-      { field: 'status', from: null, to: 'pending' },
+      { field: 'status', from: null, to: 'open' },
       { field: 'substatusId', from: null, to: str(initial.id) },
       ...(input.ownerId
         ? [{ field: 'ownerId', from: null, to: input.ownerId }]
@@ -877,7 +877,7 @@ async function ticketsWithOpenWork(
       .selectFrom('approvals')
       .select('ticketId')
       .where('ticketId', 'in', [...ids])
-      .where('status', '=', 'pending')
+      .where('status', '=', 'open')
       .execute(),
   ]);
   return new Set([...tasks, ...approvals].map((row) => str(row.ticketId)));
