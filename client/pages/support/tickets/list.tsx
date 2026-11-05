@@ -1,9 +1,10 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { PlusIcon, TicketIcon } from 'lucide-react';
+import { ListTodoIcon, PlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
+  type ReactNode,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -83,6 +84,7 @@ const queueSortOf = (sort: ColumnSort): string =>
 const FILTERS = [
   'status',
   'substatusId',
+  'role',
   'priority',
   'ownerId',
   'companyId',
@@ -96,6 +98,7 @@ const REQUEST_FILTERS = [
   'q',
   'status',
   'substatusId',
+  'role',
   'priority',
   'ownerId',
   'companyId',
@@ -106,6 +109,8 @@ const REQUEST_FILTERS = [
 ] as const;
 /** The views that choose their own owner, where an owner filter would contradict them (design I-1). */
 const OWN_OWNER_VIEWS: readonly TicketView[] = ['mine', 'unassigned'];
+/** How the viewer is on a ticket of Mine: what narrows that view instead of an owner. */
+const MY_ROLES = ['owner', 'participant'] as const;
 /** The views the list itself narrows to unresolved tickets; the server does it for the others (design §3.2). */
 const DEFAULT_OPEN_VIEWS: readonly TicketView[] = ['all', 'unassigned'];
 /** The views of work still to be done, on the server too, where every status would mean nothing. */
@@ -158,7 +163,22 @@ function UnknownView(): ReactElement {
   );
 }
 
-function TicketList({ view }: { readonly view: TicketView }): ReactElement {
+/**
+ * A view of the tickets. `/tickets/:view` is the usual place of one; My tickets, a page of its own, says what differs.
+ */
+export function TicketList({
+  view,
+  ownOnly = false,
+  title,
+  tabs,
+}: {
+  readonly view: TicketView;
+  /** Every choice in its menu narrows this list, staying here: `?view=` holds a view of work among its tickets. */
+  readonly ownOnly?: boolean;
+  readonly title?: string;
+  /** Under the title, where the list is the page. */
+  readonly tabs?: ReactNode;
+}): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const format = useTicketFormat();
@@ -183,6 +203,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       resetParams: ['page'],
     });
   const read = (name: string) => searchParams.get(name) || undefined;
+  const ownView = ownOnly
+    ? OPEN_ONLY_VIEWS.find((item) => item === read('view'))
+    : undefined;
   // One status, or `status=all` for every one; without a choice these views show what is still to be done
   // (`DEFAULT_OPEN_VIEWS`).
   const substatusId = read('substatusId');
@@ -191,6 +214,9 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'open'
       : undefined;
+  const roleParam = read('role');
+  const role =
+    view === 'mine' ? MY_ROLES.find((item) => item === roleParam) : undefined;
   const priorityParam = read('priority');
   const priority = isOneOfValues(PRIORITIES, priorityParam)
     ? priorityParam
@@ -236,13 +262,15 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
 
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
-    view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : view,
+    view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : (ownView ?? view),
+    ...(ownView ? { mine: 'true' } : {}),
     ...(requestStatus ? { status: requestStatus } : {}),
     // Mine leaves done tickets out unless told otherwise.
-    ...(view === 'mine' && (everyStatus || substatusId)
+    ...(view === 'mine' && !ownView && (everyStatus || substatusId)
       ? { includeDone: 'true' }
       : {}),
     ...(substatusId ? { substatusId } : {}),
+    ...(role ? { role } : {}),
     ...(priority ? { priority } : {}),
     ...(ownerId ? { ownerId } : {}),
     ...(companyId ? { companyId } : {}),
@@ -375,16 +403,24 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     params.delete('page');
     params.delete('status');
     params.delete('substatusId');
+    params.delete('view');
     return params;
   };
   const tabTarget = (tab: TicketView) => {
     const params = otherListParams();
+    if (ownOnly) {
+      if (tab !== view) params.set('view', tab);
+      return { pathname: ownPath, search: params.toString() };
+    }
+    params.delete('role');
     if (OWN_OWNER_VIEWS.includes(tab)) params.delete('ownerId');
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
   const statusTarget = (key: TicketStatusKey) => {
     const params = otherListParams();
     params.set('substatusId', `substatus-${key}`);
+    if (ownOnly) return { pathname: ownPath, search: params.toString() };
+    params.delete('role');
     return {
       pathname: `${listsPath}/everything`,
       search: params.toString(),
@@ -408,6 +444,12 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     total === 0 &&
     !rowsFiltered &&
     shownView === 'all';
+  const nothingOfMine =
+    rows !== undefined &&
+    !error &&
+    total === 0 &&
+    !rowsFiltered &&
+    shownView === 'mine';
 
   const substatusOptions = TICKET_STATES.flatMap((state) =>
     (ticketOptions.options?.substatuses[state] ?? []).map((item) => ({
@@ -423,7 +465,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       label: t('tickets.fields.status'),
       options: [
         // On Every ticket that is what no choice already means.
-        ...(OPEN_ONLY_VIEWS.includes(view) || view === 'everything'
+        ...(OPEN_ONLY_VIEWS.includes(ownView ?? view) || view === 'everything'
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
         ...substatusOptions,
@@ -446,6 +488,20 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
       value: priority ?? null,
       onChange: (value) => changeParams({ priority: value }),
     },
+    ...(view === 'mine'
+      ? [
+          {
+            key: 'role',
+            label: t('myTickets.column.me'),
+            options: MY_ROLES.map((value) => ({
+              value,
+              label: t(`myTickets.role.${value}`),
+            })),
+            value: role ?? null,
+            onChange: (value: string | null) => changeParams({ role: value }),
+          },
+        ]
+      : []),
     // The views that choose their own owner offer no owner filter (design I-1).
     ...(ownFilter
       ? [
@@ -541,7 +597,8 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     queue,
     queueMore,
     queueTools: {
-      view,
+      view: ownView ?? view,
+      ownOnly,
       total,
       viewTarget: tabTarget,
       statusTarget,
@@ -616,6 +673,20 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
         ) : null}
       </Empty>
     );
+  } else if (nothingOfMine) {
+    content = (
+      <Empty className='min-h-48 border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <ListTodoIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t('myTickets.empty.title')}</EmptyTitle>
+          <EmptyDescription>
+            {t('myTickets.empty.description')}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   } else if (wide && active && !loading && rows.length > 0) {
     // In place of this address: Back leaves for where the person came from.
     const ticket = rows.find((row) => row.id === lastOpen) ?? rows[0];
@@ -644,7 +715,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
     <PageContainer>
       {ticketOpen ? null : (
         <PageHeader
-          title={t('tickets.title')}
+          title={title ?? t('tickets.title')}
           actions={
             <>
               {loading && rows !== undefined ? (
@@ -658,6 +729,7 @@ function TicketList({ view }: { readonly view: TicketView }): ReactElement {
           }
         />
       )}
+      {ticketOpen ? null : tabs}
       {content}
       <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}

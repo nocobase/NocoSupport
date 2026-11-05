@@ -36,6 +36,8 @@ const MENU_VIEWS: readonly TicketView[] = [
   'unassigned',
   'awaitingReply',
 ];
+/** What narrows the viewer's own tickets: nobody's, or everybody's, are not among them. */
+const OWN_MENU_VIEWS: readonly TicketView[] = ['mine', 'awaitingReply'];
 const MENU_SLA_VIEWS: readonly TicketView[] = ['breached', 'warning'];
 const STATUS_PREFIX = 'status:';
 
@@ -56,7 +58,8 @@ export function QueueBar({
   // The sidebar's list, its tags left out: a status is every ticket in it.
   const shownStatus = TICKET_STATUSES.find(
     ({ key }) =>
-      tools.view === 'everything' && tools.substatusId === `substatus-${key}`,
+      tools.view === (tools.ownOnly ? 'mine' : 'everything') &&
+      tools.substatusId === `substatus-${key}`,
   )?.key;
   return (
     <div className='sticky top-0 z-10 border-b bg-background px-2 py-2'>
@@ -108,7 +111,7 @@ export function QueueBar({
                 );
               }}
             >
-              {MENU_VIEWS.map((view) => (
+              {(tools.ownOnly ? OWN_MENU_VIEWS : MENU_VIEWS).map((view) => (
                 <DropdownMenuRadioItem key={view} value={view} closeOnClick>
                   {t(`tickets.views.${view}`)}
                 </DropdownMenuRadioItem>

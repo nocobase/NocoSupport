@@ -339,6 +339,13 @@ test('agents handle their own tickets and those they take part in; supervisors h
   expect(
     (await send(other, 'GET', '/tickets?view=mine&role=owner')).body.meta.total,
   ).toBe(0);
+  // Another view, narrowed to the caller's own, and to how the caller is on them.
+  const ownOfAll = await send(other, 'GET', '/tickets?view=all&mine=true');
+  expect(ownOfAll.body.data.map((t: Body) => t.id)).toEqual([id]);
+  expect(
+    (await send(other, 'GET', '/tickets?view=all&mine=true&role=owner')).body
+      .meta.total,
+  ).toBe(0);
 
   // A stale version is refused with the ticket as it is now.
   const stale = await send(agent, 'PATCH', `/tickets/${id}`, {

@@ -97,9 +97,6 @@ describe('app client routes', () => {
       // Inbox and Notification settings: every signed-in colleague's own (inbox design §3, §8).
       { name: 'inbox', authorizedAs: null },
       { name: 'accountNotifications', authorizedAs: null },
-      { name: 'myTickets', authorizedAs: 'support.myTickets' },
-      ...skipped(ticketPage('my-tickets', false, true)),
-      ...skipped(['my-tickets-tasks', ...taskPage('my-tickets-tasks')]),
       // The customer portal: no page grants (customers hold none); the server authorizes by the contact link.
       ...skipped([
         'portal',
@@ -110,6 +107,10 @@ describe('app client routes', () => {
         'portal-ticket-new',
         'portal-account',
       ]),
+      { name: 'myTickets', authorizedAs: 'support.myTickets' },
+      ...skipped(['my-tickets-new']),
+      ...skipped(ticketPage('my-tickets', false, true)),
+      ...skipped(['my-tickets-tasks', ...taskPage('my-tickets-tasks')]),
       { name: 'tickets', authorizedAs: 'support.tickets' },
       ...skipped([
         'tickets-view',

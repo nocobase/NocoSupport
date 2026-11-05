@@ -376,7 +376,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
 
       const base: (Condition | false | undefined | null | '')[] = [
         defaultStatus,
-        query.view === 'mine' &&
+        (query.view === 'mine' || query.mine === 'true') &&
           (query.role === 'owner'
             ? owner
             : query.role === 'participant'
@@ -392,6 +392,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         query.priority && ((f) => f.string('priority').eq(query.priority!)),
         query.ownerId &&
           query.view !== 'mine' &&
+          query.mine !== 'true' &&
           query.view !== 'unassigned' &&
           ((f) =>
             query.ownerId === 'none'

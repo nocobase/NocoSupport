@@ -908,10 +908,10 @@ describe('ticket page', () => {
     expect(
       await screen.findByRole('heading', { name: summary.title }),
     ).toBeInTheDocument();
-    // The activity reads in words: who moved it from where to where.
+    // The activity reads in words: who moved it, and an arrow from where to where.
     expect(
       await screen.findByText(
-        /Agent One changed the status from Waiting on customer to New/u,
+        /Agent One changed the status: Waiting on customer → New/u,
       ),
     ).toBeInTheDocument();
     // The description comes first, labelled as such.
@@ -2953,16 +2953,75 @@ describe('my tickets', () => {
     );
   });
 
-  it('shows the viewer’s role on each ticket', async () => {
+  it('lists the tickets as any view does, under its own title', async () => {
     await render('/my-tickets');
     expect(
-      await screen.findByText(enUS.myTickets.me.owner),
+      await screen.findByRole('heading', { name: enUS.myTickets.title }),
     ).toBeInTheDocument();
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    expect(
+      await within(queue).findByRole('link', { name: /#1024/u }),
+    ).toHaveAttribute('href', '/my-tickets/t-1');
+  });
+
+  it('opens the first ticket beside them where they fit', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      await render('/my-tickets');
+      await screen.findByRole('heading', { name: summary.title });
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/my-tickets/t-1',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('narrows only its own tickets from the menu, staying on the page', async () => {
+    await render('/my-tickets');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    const menu = await within(queue).findByRole('button', {
+      name: enUS.tickets.queue.view,
+    });
+    await userEvent.click(menu);
+    const items = (await screen.findAllByRole('menuitemradio')).map(
+      (item) => item.textContent,
+    );
+    expect(items).toContain(enUS.tickets.views.mine);
+    expect(items).not.toContain(enUS.tickets.views.everything);
+    expect(items).not.toContain(enUS.tickets.views.unassigned);
+
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.views.breached,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/my-tickets?view=breached',
+      ),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({ view: 'breached', mine: 'true' }),
+        }),
+      ),
+    );
   });
 
   it('filters by role through the header menu, with no text search', async () => {
     await render('/my-tickets');
-    await screen.findByText(enUS.myTickets.me.owner);
+    await screen.findByRole('link', { name: /#1024/u });
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     await userEvent.click(

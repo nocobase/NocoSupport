@@ -276,7 +276,7 @@ export const ListTicketsQuery = z.object({
   priority: Priority.optional(),
   ownerId: Id.optional().meta({
     description:
-      '`none` for unassigned. Ignored with `view=mine` and `view=unassigned`.',
+      '`none` for unassigned. Ignored with `view=mine`, `mine=true` and `view=unassigned`.',
   }),
   companyId: Id.optional(),
   contactId: Id.optional(),
@@ -291,8 +291,13 @@ export const ListTicketsQuery = z.object({
     description: 'Inclusive: a calendar date includes that whole day.',
   }),
   timezone: z.string().max(64).optional(),
+  mine: z.enum(['true', 'false']).optional().meta({
+    description:
+      'With another view: only the tickets of it the caller owns or takes part in, as `view=mine` lists.',
+  }),
   role: z.enum(['owner', 'participant']).optional().meta({
-    description: 'With `view=mine`: only owned, or only participating.',
+    description:
+      'With `view=mine` or `mine=true`: only owned, or only participating.',
   }),
   includeDone: z.enum(['true', 'false']).optional().meta({
     description:

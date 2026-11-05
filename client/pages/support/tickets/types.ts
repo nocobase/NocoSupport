@@ -300,6 +300,8 @@ export type QueueSort = (typeof QUEUE_SORTS)[number];
 
 export interface QueueTools {
   readonly view: TicketView;
+  /** The list is the viewer's own, and its menu narrows only that: My tickets. */
+  readonly ownOnly?: boolean;
   readonly total: number | undefined;
   /** Where another view of the list is, with the filters and the order it keeps. */
   readonly viewTarget: (view: TicketView) => {
