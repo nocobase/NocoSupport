@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { PlusIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect } from 'react';
 import { Link, useLocation, useResolvedPath } from 'react-router';
@@ -9,6 +10,7 @@ import { Skeleton } from '#components/ui/skeleton';
 
 import { LoadMoreRows, useBatchedList } from '../use-batched-list.js';
 import { ApprovalStatusBadge } from '../badges.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import { RowError } from '../inline-fields.js';
 import { SideCard } from '../tasks/side-card.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
@@ -122,21 +124,31 @@ export function TicketApprovalsCard({
       </p>
     );
   } else {
+    // Less the rows' hover padding at its foot, as a ticket's tasks do: the two lists read as one kind of row.
     content = (
-      <div className='flex flex-col gap-3'>
-        <ul className='flex flex-col gap-3'>
+      <div className='-mb-1.5 flex flex-col gap-1'>
+        <ul className='flex flex-col gap-0.5'>
           {approvals.map((approval) => {
             const label = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
+            const openable = approval.canOpen && !nested;
             return (
-              <li key={approval.id} className='flex flex-col gap-1 text-sm'>
-                {approval.canOpen && !nested ? (
+              <li
+                key={approval.id}
+                className={cn(
+                  'relative -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                  openable && 'transition-colors hover:bg-hover',
+                )}
+              >
+                {openable ? (
                   <RecordLink
                     data-ticket-approval={approval.id}
                     to={{
                       pathname: `approvals/${encodeURIComponent(approval.id)}`,
                       search: location.search,
                     }}
-                    className='break-words'
+                    title={label}
+                    // The whole row opens it, and answers the pointer with its background rather than an underline.
+                    className='min-w-0 truncate after:absolute after:inset-0 hover:no-underline'
                   >
                     {label}
                   </RecordLink>
@@ -144,23 +156,37 @@ export function TicketApprovalsCard({
                   <span
                     data-ticket-approval={approval.id}
                     tabIndex={-1}
-                    className='break-words outline-none'
+                    title={label}
+                    className='min-w-0 truncate outline-none'
                   >
                     {label}
                   </span>
                 )}
-                <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
+                {approval.amount !== null ? (
+                  <span className='shrink-0 text-xs text-muted-foreground tabular-nums'>
+                    {format.amount(approval.amount)}
+                  </span>
+                ) : null}
+                <span className='ml-auto flex shrink-0 items-center gap-2'>
                   <ApprovalStatusBadge status={approval.status} size='sm' />
-                  {approval.amount !== null ? (
-                    <span className='tabular-nums'>
-                      {format.amount(approval.amount)}
-                    </span>
-                  ) : null}
                   {approval.approver ? (
-                    <span>
-                      {t('approvals.card.approverLine', {
+                    <span
+                      className='relative z-10 flex'
+                      title={t('approvals.card.approverLine', {
                         name: approval.approver.name,
                       })}
+                    >
+                      <span className='sr-only'>
+                        {t('approvals.card.approverLine', {
+                          name: approval.approver.name,
+                        })}
+                      </span>
+                      <InitialAvatar
+                        id={approval.approver.id}
+                        name={approval.approver.name}
+                        size='sm'
+                        className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                      />
                     </span>
                   ) : null}
                 </span>
