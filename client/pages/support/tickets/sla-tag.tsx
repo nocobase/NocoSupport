@@ -11,7 +11,7 @@ import {
 import { SlaBadge } from '../badges.js';
 import { type LiveSummarySla, lastHourClock } from './detail/live-sla.js';
 import { useTicketFormat } from './format.js';
-import type { TicketSummary } from './types.js';
+import type { SlaStatus, TicketSummary } from './types.js';
 
 /** One timer in a tag's details: which, and how it stands. */
 export interface SlaDetail {
@@ -71,8 +71,7 @@ export function TicketSlaTag({
     return (
       <StatusBadge tone='danger' size={size} className='tabular-nums'>
         {t('tickets.sla.overdue', {
-          // In words, not as a clock: `01:09` reads as seconds, as the countdown just before it did. Past a day the
-          // minutes no longer matter: the details on hover have them.
+          // In words, not as a clock: `01:09` reads as seconds, as the countdown just before it did.
           duration: format.duration(-left),
         })}
       </StatusBadge>
@@ -91,6 +90,30 @@ export function TicketSlaTag({
           (atRisk ? lastHourClock(sla.secondsLeft) : null) ??
           format.duration(Math.max(0, left)),
       })}
+    </StatusBadge>
+  );
+}
+
+/**
+ * A done ticket's SLA result, the same wherever it is shown. `named` says it is the SLA's, where no heading or column
+ * around it does.
+ */
+export function SlaResultTag({
+  status,
+  named,
+  size,
+}: {
+  readonly status: SlaStatus;
+  readonly named?: boolean;
+  readonly size?: 'sm';
+}): ReactElement {
+  const { t } = useTranslation();
+  const missed = status === 'breached';
+  return (
+    <StatusBadge tone={missed ? 'danger' : 'success'} size={size}>
+      {missed
+        ? t(named ? 'tickets.sla.headerMissed' : 'tickets.sla.result.missed')
+        : t(named ? 'tickets.sla.headerMet' : 'tickets.sla.result.met')}
     </StatusBadge>
   );
 }
@@ -118,7 +141,7 @@ export function SummarySlaTag({
                 ? lastHourClock(sla.secondsLeft)
                 : null) ?? format.duration(left),
           })
-        : t('tickets.sla.overdue', { duration: format.exactDuration(-left) }),
+        : t('tickets.sla.overdue', { duration: format.duration(-left) }),
     );
   if (read.dueAt)
     lines.push(t('tickets.sla.dueAt', { time: format.dateTime(read.dueAt) }));

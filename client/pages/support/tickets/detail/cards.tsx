@@ -38,7 +38,7 @@ import {
   type TicketService,
 } from '../types.js';
 import { type LiveTimer, useLiveSla } from './live-sla.js';
-import { TicketSlaBadge } from './sla-badge.js';
+import { TicketSlaResult } from './sla-badge.js';
 import { TicketStatusField } from './status-field.js';
 import { useTimerLines } from './timer-lines.js';
 
@@ -588,7 +588,9 @@ export function SlaCard({
     <PropertyCard
       title={t('tickets.sla.title')}
       titleBadge={
-        sla.status === 'none' ? undefined : <TicketSlaBadge sla={ticket.sla} />
+        ticket.status === 'done' && sla.status !== 'none' ? (
+          <TicketSlaResult sla={ticket.sla} />
+        ) : undefined
       }
       variant='inline'
       framed={false}

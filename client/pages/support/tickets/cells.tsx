@@ -11,21 +11,25 @@ import {
 
 import { TagBadge } from '../badges.js';
 import { useLiveSummarySla } from './detail/live-sla.js';
-import { SummarySlaTag } from './sla-tag.js';
+import { SlaResultTag, SummarySlaTag } from './sla-tag.js';
 import type { TagRef, TicketSummary } from './types.js';
 
 export function SlaCell({
   sla: read,
   paused,
+  done,
 }: {
   readonly sla: TicketSummary['sla'];
   /** Whether the ticket is paused: with no timer left running, that is where its SLA stands. */
   readonly paused: boolean;
+  /** Whether the ticket is done: its SLA then has a result. */
+  readonly done: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const sla = useLiveSummarySla(read);
   if (sla.status === 'none')
     return <span className='text-muted-foreground'>—</span>;
+  if (done) return <SlaResultTag status={sla.status} />;
   if (paused && sla.status !== 'breached' && sla.remainingMinutes === null)
     return (
       <StatusBadge tone='neutral'>{t('tickets.sla.headerPaused')}</StatusBadge>

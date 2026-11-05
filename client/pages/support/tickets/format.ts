@@ -22,8 +22,6 @@ export interface TicketFormat {
   readonly date: (value: string) => string;
   /** Business minutes as "2h 15m", "3d 4h" or "45m". */
   readonly duration: (minutes: number) => string;
-  /** The same to the minute, however long: `duration` leaves the minutes out past a day. */
-  readonly exactDuration: (minutes: number) => string;
 }
 
 const BUILT_IN_KEYS = new Set([
@@ -92,16 +90,6 @@ export function useTicketFormat(): TicketFormat {
         return day.format(new Date(y, m - 1, d));
       },
       duration,
-      exactDuration: (input) => {
-        const minutes = Math.max(0, Math.round(Math.abs(input)));
-        const days = Math.floor(minutes / 1440);
-        const hours = Math.floor((minutes % 1440) / 60);
-        const rest = minutes % 60;
-        if (days === 0 || rest === 0) return duration(minutes);
-        return hours === 0
-          ? t('tickets.duration.dm', { d: days, m: rest })
-          : t('tickets.duration.dhm', { d: days, h: hours, m: rest });
-      },
     };
   }, [locale, t]);
 }

@@ -1218,9 +1218,9 @@ describe('ticket page', () => {
     expect(await link(/Fine/u)).not.toHaveTextContent(
       enUS.tickets.sla.status.ok,
     );
-    // The SLA of a ticket that is over is history, not something to act on.
-    expect(await link(/Over/u)).not.toHaveTextContent(
-      enUS.tickets.sla.status.breached,
+    // A ticket that is over says its result, of the SLA by name.
+    expect(await link(/Over/u)).toHaveTextContent(
+      enUS.tickets.sla.headerMissed,
     );
   });
 
@@ -1239,10 +1239,15 @@ describe('ticket page', () => {
       dueAt: '2099-01-01T00:00:00.000Z',
       remainingMinutes,
     });
-    const show = async (status: string, timers: Record<string, unknown>) => {
+    const show = async (
+      status: string,
+      timers: Record<string, unknown>,
+      overrides: object = {},
+    ) => {
       detailAnswer = () => ({
         data: {
           ...detail,
+          ...overrides,
           sla: {
             ...detail.sla,
             status,
@@ -1310,7 +1315,7 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
     view.unmount();
 
-    await show('ok', {
+    view = await show('ok', {
       firstResponse: answeredLate,
       resolution: { ...stopped, state: 'paused' },
     });
@@ -1321,9 +1326,65 @@ describe('ticket page', () => {
       within(await header()).queryByText(enUS.tickets.sla.status.breached),
     ).not.toBeInTheDocument();
     // Its own row says so, marked as a met one is.
+    expect(screen.getAllByText(enUS.tickets.sla.headerPaused)).toHaveLength(1);
     const lateRow = await screen.findByText(enUS.tickets.sla.respondedLate);
     expect(lateRow).toHaveClass('text-destructive');
     expect(lateRow.querySelector('svg')).not.toBeNull();
+    view.unmount();
+
+    // Nothing running and nothing wrong: it says only that, with nothing on hover. An open ticket has no result yet, so
+    // the card's heading has no tag.
+    const metTimer = { ...answeredLate, state: 'met' };
+    const tooltipContent = () =>
+      document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
+    const noTooltip = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(tooltipContent()).toBeNull();
+    };
+    view = await show('ok', { firstResponse: metTimer, resolution: metTimer });
+    await userEvent.hover(
+      await within(await header()).findByText(enUS.tickets.sla.headerOk),
+    );
+    await noTooltip();
+    expect(screen.queryByText(enUS.tickets.sla.status.ok)).toBeNull();
+    view.unmount();
+
+    // Done, both say the result. In English the tag by the card's heading says what the two rows say.
+    view = await show(
+      'ok',
+      { firstResponse: metTimer, resolution: metTimer },
+      { status: 'done' },
+    );
+    await userEvent.hover(
+      await within(await header()).findByText(enUS.tickets.sla.headerMet),
+    );
+    await noTooltip();
+    expect(screen.getAllByText(enUS.tickets.sla.met)).toHaveLength(3);
+    view.unmount();
+
+    await show(
+      'breached',
+      { firstResponse: answeredLate, resolution: metTimer },
+      { status: 'done' },
+    );
+    expect(
+      await within(await header()).findByText(enUS.tickets.sla.headerMissed),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS.tickets.sla.result.missed),
+    ).toBeInTheDocument();
+    // On hover the timer's name and the word, where the row beside its name says more.
+    await userEvent.hover(
+      within(await header()).getByText(enUS.tickets.sla.headerMissed),
+    );
+    await waitFor(() => expect(tooltipContent()).not.toBeNull());
+    const missed = tooltipContent()!;
+    expect(missed).toHaveTextContent(enUS.services.kind.firstResponse);
+    expect(missed).toHaveTextContent(enUS.tickets.sla.status.breached);
+    expect(missed).not.toHaveTextContent(enUS.tickets.sla.respondedLate);
+    expect(
+      screen.getAllByText(enUS.tickets.sla.respondedLate).length,
+    ).toBeGreaterThan(0);
   });
 
   it('marks the contact with their initial, outside the link to them', async () => {
@@ -1454,12 +1515,12 @@ describe('ticket page', () => {
       },
     });
     await render('/tickets/all/t-1');
-    // By the title, on the SLA card's tag and in its row.
+    // By the title and in the card's row: its heading has a tag only for a result.
     expect(
       await screen.findAllByText(
         enUS.tickets.sla.remaining.replace('{{duration}}', '17m'),
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it('counts down at risk in the list beside a ticket, and turns to it without reading again', async () => {
@@ -1817,9 +1878,12 @@ describe('ticket page', () => {
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent(enUS.services.kind.resolution),
     );
-    // How far overdue to the minute, and when it was due, the tag saying only the days.
+    // How far overdue in the tag's own words, and when it was due, which is exact.
     expect(tooltip()).toHaveTextContent(
-      enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h 5m'),
+      new RegExp(
+        `${enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h')}(?! \\d)`,
+        'u',
+      ),
     );
     expect(tooltip()).toHaveTextContent(/2026/u);
   });
@@ -1899,7 +1963,7 @@ describe('ticket page', () => {
     });
     detailAnswer = () => lastHour(30);
     const view = await render('/tickets/all/t-1');
-    // By the title, on the SLA card's tag and in its row, the same.
+    // By the title and in the card's row, the same.
     expect(
       await screen.findAllByText(
         new RegExp(
@@ -1907,7 +1971,7 @@ describe('ticket page', () => {
           'u',
         ),
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
     view.unmount();
 
     // Due tomorrow morning, with 30 working minutes left: the wall clock is not the SLA's.

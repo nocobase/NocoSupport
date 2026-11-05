@@ -3,7 +3,12 @@ import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 
-import { SlaDetails, TicketSlaTag } from '../sla-tag.js';
+import {
+  type SlaDetail,
+  SlaDetails,
+  SlaResultTag,
+  TicketSlaTag,
+} from '../sla-tag.js';
 import {
   SLA_KINDS,
   type Sla,
@@ -50,30 +55,61 @@ function timersOfTag(sla: LiveSla, next: NextTimer | undefined): SlaKind[] {
 }
 
 /**
- * The SLA tag of a ticket's page, by its title and on its SLA card: the same tag as in the lists, of the timer still
- * running that comes due first, on hover the details of the timers it speaks for. With none running but one paused, it
- * says so.
+ * A tag's details on hover. Beside the timer's name, and on a tag that gives the result, one that ended late needs only
+ * the word: the card's row says more, as nothing around it says the timer is over.
+ */
+function useTagDetails(): (
+  sla: LiveSla,
+  kinds: readonly SlaKind[],
+) => SlaDetail[] {
+  const { t } = useTranslation();
+  const timerLines = useTimerLines();
+  return (sla, kinds) =>
+    kinds.map((kind) => {
+      const timer = sla.timers[kind];
+      return {
+        label: t(`services.kind.${kind}`),
+        lines:
+          timer.state === 'breached' && timer.at !== null && !timer.rounds
+            ? [t('tickets.sla.status.breached')]
+            : timerLines(kind, timer),
+      };
+    });
+}
+
+/**
+ * The SLA tag beside a ticket's title, where no heading says what it is about: the same tag as in the lists, of the
+ * timer still running that comes due first, on hover the details of the timers it speaks for. With none running it
+ * names the SLA: paused, on track, or a done ticket's result; on hover, what went wrong if anything did.
  */
 export function TicketSlaBadge({
   sla: read,
+  done,
 }: {
   readonly sla: Sla;
+  readonly done: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const timerLines = useTimerLines();
+  const tagDetails = useTagDetails();
   const sla = useLiveSla(read);
   const next = nextTimer(sla);
-  const details = timersOfTag(sla, next).map((kind) => ({
-    label: t(`services.kind.${kind}`),
-    lines: timerLines(kind, sla.timers[kind]),
-  }));
+  const paused =
+    !next &&
+    sla.status !== 'breached' &&
+    SLA_KINDS.some((kind) => sla.timers[kind].state === 'paused');
+  const fine = !next && !paused && sla.status === 'ok';
+  const details = fine ? [] : tagDetails(sla, timersOfTag(sla, next));
   return (
     <SlaDetails details={details}>
-      {!next &&
-      sla.status !== 'breached' &&
-      SLA_KINDS.some((kind) => sla.timers[kind].state === 'paused') ? (
+      {paused ? (
         <StatusBadge tone='neutral' size='sm'>
           {t('tickets.sla.headerPaused')}
+        </StatusBadge>
+      ) : done ? (
+        <SlaResultTag status={sla.status} named size='sm' />
+      ) : fine ? (
+        <StatusBadge tone='success' size='sm'>
+          {t('tickets.sla.headerOk')}
         </StatusBadge>
       ) : (
         <TicketSlaTag
@@ -85,6 +121,26 @@ export function TicketSlaBadge({
           size='sm'
         />
       )}
+    </SlaDetails>
+  );
+}
+
+/**
+ * A done ticket's SLA result, by the SLA card's heading. Only then is there one: while a ticket is open, the rows below
+ * say how each timer stands. On hover, the timers it missed.
+ */
+export function TicketSlaResult({
+  sla: read,
+}: {
+  readonly sla: Sla;
+}): ReactElement {
+  const tagDetails = useTagDetails();
+  const sla = useLiveSla(read);
+  if (sla.status !== 'breached')
+    return <SlaResultTag status={sla.status} size='sm' />;
+  return (
+    <SlaDetails details={tagDetails(sla, timersOfTag(sla, undefined))}>
+      <SlaResultTag status={sla.status} size='sm' />
     </SlaDetails>
   );
 }

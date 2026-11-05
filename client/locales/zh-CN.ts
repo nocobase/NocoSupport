@@ -797,6 +797,10 @@ const zhCN: AppResource = {
     unassigned: '未分配',
     sla: {
       headerPaused: 'SLA 已暂停',
+      headerOk: 'SLA 正常',
+      headerMet: 'SLA 已达成',
+      headerMissed: 'SLA 未达成',
+      result: { met: '已达成', missed: '未达成' },
       title: 'SLA',
       status: {
         ok: '正常',
@@ -828,8 +832,6 @@ const zhCN: AppResource = {
       m: '{{m}}m',
       hm: '{{h}}h {{m}}m',
       dh: '{{d}}d {{h}}h',
-      dhm: '{{d}}d {{h}}h {{m}}m',
-      dm: '{{d}}d {{m}}m',
     },
     create: {
       action: '新建工单',

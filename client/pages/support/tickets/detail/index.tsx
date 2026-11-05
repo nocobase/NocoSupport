@@ -331,7 +331,10 @@ function TicketPageContent({
             <span className='tabular-nums'>{format.number(ticket.number)}</span>
             <TicketChannel source={ticket.source} />
             {ticket.sla.status !== 'none' ? (
-              <TicketSlaBadge sla={ticket.sla} />
+              <TicketSlaBadge
+                sla={ticket.sla}
+                done={ticket.status === 'done'}
+              />
             ) : null}
           </>
         ) : undefined

@@ -15,7 +15,7 @@ import { CompanyLogo } from '../../companies/company-logo.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
-import { SummarySlaTag } from '../sla-tag.js';
+import { SlaResultTag, SummarySlaTag } from '../sla-tag.js';
 import type {
   QueueMore,
   QueueTools,
@@ -127,9 +127,14 @@ export function TicketQueue({
                       : t(`tickets.status.${ticket.status}`)}
                   </span>
                   <span className='ml-auto flex shrink-0 items-center gap-1.5'>
-                    {/* A done ticket's SLA is history. */}
                     {ticket.status !== 'done' ? (
                       <QueueSlaTag sla={ticket.sla} />
+                    ) : ticket.sla.status !== 'none' ? (
+                      <SlaResultTag
+                        status={ticket.sla.status}
+                        named
+                        size='sm'
+                      />
                     ) : null}
                     <QueueOwner owner={ticket.owner} />
                   </span>
@@ -248,7 +253,7 @@ function QueueOwner({
   );
 }
 
-/** What needs someone soon, and nothing else; the rest of its line gives way to it. */
+/** Of an open ticket, what needs someone soon, and nothing else; the rest of its line gives way to it. */
 function QueueSlaTag({
   sla: read,
 }: {

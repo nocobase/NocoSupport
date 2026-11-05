@@ -127,6 +127,7 @@ export function useTicketColumns({
           <SlaCell
             sla={row.original.sla}
             paused={row.original.status === 'paused'}
+            done={row.original.status === 'done'}
           />
         ),
       },

@@ -874,6 +874,10 @@ const enUS = {
     unassigned: 'Unassigned',
     sla: {
       headerPaused: 'SLA paused',
+      headerOk: 'SLA on track',
+      headerMet: 'SLA met',
+      headerMissed: 'SLA missed',
+      result: { met: 'Met', missed: 'Missed' },
       title: 'SLA',
       status: {
         ok: 'On track',
@@ -905,8 +909,6 @@ const enUS = {
       m: '{{m}}m',
       hm: '{{h}}h {{m}}m',
       dh: '{{d}}d {{h}}h',
-      dhm: '{{d}}d {{h}}h {{m}}m',
-      dm: '{{d}}d {{m}}m',
     },
     create: {
       action: 'New ticket',

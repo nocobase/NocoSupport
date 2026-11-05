@@ -39,7 +39,7 @@ export function useTimerLines(): (
         if (!timer.at && timer.remainingMinutes !== null) {
           lines.push(
             t('tickets.sla.overdue', {
-              duration: format.exactDuration(-timer.remainingMinutes),
+              duration: format.duration(-timer.remainingMinutes),
             }),
           );
           if (timer.dueAt)
