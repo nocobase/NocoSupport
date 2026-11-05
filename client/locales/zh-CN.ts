@@ -1258,11 +1258,13 @@ const zhCN: AppResource = {
       taskPlaceholder: '搜索任务标题…',
       taskRequired: '请选择任务',
       linked: '已关联任务“{{title}}”',
+      copyLink: '复制任务链接',
+      unlinkAction: '取消关联',
       unlinked: '已取消关联任务“{{title}}”',
-      unlink: '取消关联“{{title}}”',
+      markDone: '标记“{{title}}”为已完成',
+      markNotDone: '标记“{{title}}”为未完成',
       unlinkFailed: '取消关联失败，请稍后重试。',
       linkFailed: '关联失败，请稍后重试。',
-      dueLine: '截止 {{time}}',
     },
   },
 
@@ -1272,7 +1274,7 @@ const zhCN: AppResource = {
     views: { label: '任务视图', mine: '我负责的', all: '全部' },
     new: '新建任务',
     status: {
-      todo: '待办',
+      todo: '未完成',
       done: '已完成',
       cancelled: '已取消',
       all: '全部状态',
@@ -1298,8 +1300,8 @@ const zhCN: AppResource = {
       description: '新建任务，把要跟进的事分给同事。',
       mineTitle: '你还没有任务',
       mineDescription: '分给你的任务会出现在这里。',
-      todoTitle: '没有待办任务',
-      todoDescription: '已完成和已取消的任务在“全部状态”里。',
+      todoTitle: '没有未完成的任务',
+      todoDescription: '已完成的任务在“全部状态”里。',
       showAll: '查看全部状态',
     },
     noResults: '没有符合条件的任务',
@@ -1308,7 +1310,6 @@ const zhCN: AppResource = {
       editTitle: '编辑任务',
       titleRequired: '请输入标题',
       ownerRequired: '请选择负责人',
-      markdownHint: '支持 Markdown。',
       linkedTicket: '关联工单',
       createFailed: '创建失败，请稍后重试。',
       discardTitle: '放弃新建这个任务？',
@@ -1322,6 +1323,7 @@ const zhCN: AppResource = {
       timeRequired: '请输入时间',
       past: '这个时间已经过了，保存后任务会显示为已逾期。',
       clear: '清除',
+      done: '完成',
     },
     duePopover: {
       title: '修改截止时间',
@@ -1336,6 +1338,7 @@ const zhCN: AppResource = {
     error: {
       notFound: '这个任务不存在或已被删除。',
       ticketNotFound: '这张工单不存在或已被删除。',
+      ticketGoneNamed: '工单“{{number}}”不存在或已被删除，请移除后再创建。',
       ticketDenied: '你没有修改这张工单的权限。',
       ticketDeniedNamed: '你没有修改工单“{{number}}”的权限。',
       deleteFailed: '删除失败，请稍后重试。',
@@ -1350,14 +1353,7 @@ const zhCN: AppResource = {
     cards: { properties: '属性', description: '描述', tickets: '关联工单' },
     transitions: {
       complete: '完成',
-      cancel: '取消任务',
       reopen: '重新打开',
-      restore: '恢复',
-    },
-    cancelConfirm: {
-      title: '取消任务“{{title}}”？',
-      description: '任务会移出待办，可以随时恢复。',
-      keep: '不取消',
     },
     lifecycle: {
       moved: '已将任务“{{title}}”改为“{{status}}”',
@@ -1569,7 +1565,7 @@ const zhCN: AppResource = {
         description: '别人把任务分给你后会出现在这里。',
       },
       todoEmpty: {
-        description: '已完成和已取消的任务在“全部”里。',
+        description: '已完成的任务在“全部”里。',
         showAll: '查看全部',
       },
     },
@@ -1984,7 +1980,7 @@ const zhCN: AppResource = {
     },
     tasks: {
       title: '任务流程',
-      description: '任务从待办到完成或取消，以及重新打开和恢复。',
+      description: '任务从未完成到已完成，以及重新打开。',
       diagramLabel: '任务流程图',
     },
     approvals: {

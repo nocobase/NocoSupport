@@ -25,10 +25,10 @@ import {
 
 import { BackButton } from '#components/back-button';
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -51,6 +51,9 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
+import { EntryFiles } from '../../attachments/entry-files.js';
+import { EntryMarkdown } from '../../attachments/entry-markdown.js';
+import { filesOutsideText } from '../../attachments/inline-files.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -300,9 +303,19 @@ function TaskPageContent({
               {t('tasks.cards.description')}
             </h2>
             {task.description?.trim() ? (
-              <LongText lines={5}>
-                <Markdown>{task.description}</Markdown>
-              </LongText>
+              <>
+                <LongText lines={5}>
+                  <EntryMarkdown files={task.descriptionFiles}>
+                    {task.description}
+                  </EntryMarkdown>
+                </LongText>
+                <EntryFiles
+                  files={filesOutsideText(
+                    task.descriptionFiles,
+                    task.description,
+                  )}
+                />
+              </>
             ) : (
               <p className='text-sm text-muted-foreground'>
                 {t('tasks.detail.noDescription')}
@@ -366,113 +379,123 @@ function TaskPageContent({
     </span>
   ) : undefined;
 
+  const pageTitle = (
+    <span
+      ref={setTitleElement}
+      tabIndex={-1}
+      className='break-words outline-none'
+    >
+      {task ? (
+        task.title
+      ) : notFound || request.error ? (
+        t('tasks.detail.title')
+      ) : (
+        <Skeleton className='inline-block h-8 w-64 align-middle' />
+      )}
+    </span>
+  );
+  const pageActions = task ? (
+    <>
+      <RefreshButton loading={request.loading} onRefresh={refreshAll} />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='outline'
+              size='icon'
+              aria-label={t('support.actions.moreActions')}
+            />
+          }
+        >
+          <MoreHorizontalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-auto min-w-40'>
+          <DropdownMenuGroup>
+            {task.can.handle ? (
+              <DropdownMenuItem
+                onClick={() =>
+                  void navigate({
+                    pathname: 'edit',
+                    search: location.search,
+                  })
+                }
+              >
+                <PencilIcon />
+                {t('support.actions.edit')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              onClick={() => {
+                void copyText(window.location.href).then((copied) =>
+                  toaster.show(
+                    copied
+                      ? {
+                          type: 'success',
+                          title: t('tickets.detail.linkCopied'),
+                        }
+                      : {
+                          type: 'error',
+                          title: t('support.copyFailed'),
+                        },
+                  ),
+                );
+              }}
+            >
+              <LinkIcon />
+              {t('tickets.detail.copyLink')}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          {task.can.delete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  variant='destructive'
+                  onClick={() => {
+                    setDeleteError(undefined);
+                    setDeleting('confirm');
+                  }}
+                >
+                  <Trash2Icon />
+                  {t('support.actions.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  ) : undefined;
+
   return (
     <>
-      <RouteChildPage>
-        <PageContainer>
-          <PageHeader
-            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-            back={<BackButton />}
-            title={
-              <span
-                ref={setTitleElement}
-                tabIndex={-1}
-                className='break-words outline-none'
-              >
-                {task ? (
-                  task.title
-                ) : notFound || request.error ? (
-                  t('tasks.detail.title')
-                ) : (
-                  <Skeleton className='inline-block h-8 w-64 align-middle' />
-                )}
-              </span>
-            }
-            description={description}
-            actions={
-              task ? (
-                <>
-                  <RefreshButton
-                    loading={request.loading}
-                    onRefresh={refreshAll}
-                  />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant='outline'
-                          size='icon'
-                          aria-label={t('support.actions.moreActions')}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align='end'
-                      className='w-auto min-w-40'
-                    >
-                      <DropdownMenuGroup>
-                        {task.can.handle ? (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void navigate({
-                                pathname: 'edit',
-                                search: location.search,
-                              })
-                            }
-                          >
-                            <PencilIcon />
-                            {t('support.actions.edit')}
-                          </DropdownMenuItem>
-                        ) : null}
-                        <DropdownMenuItem
-                          onClick={() => {
-                            void copyText(window.location.href).then((copied) =>
-                              toaster.show(
-                                copied
-                                  ? {
-                                      type: 'success',
-                                      title: t('tickets.detail.linkCopied'),
-                                    }
-                                  : {
-                                      type: 'error',
-                                      title: t('support.copyFailed'),
-                                    },
-                              ),
-                            );
-                          }}
-                        >
-                          <LinkIcon />
-                          {t('tickets.detail.copyLink')}
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                      {task.can.delete ? (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem
-                              variant='destructive'
-                              onClick={() => {
-                                setDeleteError(undefined);
-                                setDeleting('confirm');
-                              }}
-                            >
-                              <Trash2Icon />
-                              {t('support.actions.delete')}
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
-              ) : undefined
-            }
-          />
+      {/* Opened from a ticket it is a drawer over the ticket, showing what the task's own page shows. */}
+      {nested ? (
+        <RouteDrawer
+          className='sm:max-w-5xl'
+          pageTo={`/tasks/all/${encodeURIComponent(taskId)}`}
+          title={pageTitle}
+          description={description}
+        >
+          {pageActions ? (
+            <div className='mb-4 flex justify-end gap-2'>{pageActions}</div>
+          ) : null}
           {body}
-        </PageContainer>
-      </RouteChildPage>
+        </RouteDrawer>
+      ) : (
+        <RouteChildPage>
+          <PageContainer>
+            <PageHeader
+              // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+              back={<BackButton />}
+              title={pageTitle}
+              description={description}
+              actions={pageActions}
+            />
+            {body}
+          </PageContainer>
+        </RouteChildPage>
+      )}
       {task ? (
         <AlertDialog
           open={deleting !== null}

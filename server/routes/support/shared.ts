@@ -339,6 +339,26 @@ export function presentValues<T extends Record<string, unknown>>(
 
 export type Condition = (f: FilterBuilder) => FilterNode;
 
+/**
+ * A record number beginning with these digits, as ranges a database can use its index for: `16` is 16, 160 to 169, 1600
+ * to 1699 and so on, as far as a number goes (nine digits).
+ */
+export function numberStartsWith(
+  f: FilterBuilder,
+  digits: string,
+): FilterNode[] {
+  const start = Number(digits);
+  const nodes: FilterNode[] = [];
+  for (let scale = 1; String(start * scale).length <= 9; scale *= 10)
+    nodes.push(
+      f.and([
+        f.number('number').gte(start * scale),
+        f.number('number').lt((start + 1) * scale),
+      ]),
+    );
+  return nodes;
+}
+
 /** The conjunction of the conditions a list was given, or nothing when none applies. */
 export function allOf(
   conditions: readonly (Condition | false | undefined | null | '')[],

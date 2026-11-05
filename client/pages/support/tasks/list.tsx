@@ -341,7 +341,6 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
       label: t('tasks.fields.status'),
       options: [
         { value: 'done', label: t('tasks.status.done') },
-        { value: 'cancelled', label: t('tasks.status.cancelled') },
         { value: 'all', label: t('tasks.status.all') },
       ],
       value: status ?? null,

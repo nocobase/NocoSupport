@@ -1,5 +1,6 @@
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import {
+  ApiError,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -34,6 +35,8 @@ import { recordLifecycleRoutes } from './lifecycle-routes.js';
 import {
   allOf,
   fieldError,
+  numberStartsWith,
+  SUPPORT_DOMAIN,
   ListMeta,
   notFound,
   policyOf,
@@ -347,14 +350,32 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                 .withPolicy(viewable)
                 .exists({ filter: { id: ticketId } })
             : false;
-          if (!exists)
-            throw fieldError(
-              'ticketIds',
-              'TICKET_INVALID',
-              `Ticket ${ticketId} does not exist.`,
-            );
+          // Several can be asked for at once, so the refusal names which one.
+          if (!exists) {
+            const message = `Ticket ${ticketId} does not exist.`;
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'TICKET_INVALID',
+              domain: SUPPORT_DOMAIN,
+              message,
+              fieldViolations: [
+                {
+                  field: 'ticketIds',
+                  reason: 'TICKET_INVALID',
+                  description: message,
+                },
+              ],
+              metadata: { ticketIds: [ticketId] },
+            });
+          }
           if (!(await reachesTicket(database, authz, 'handle', ticketId)))
-            throw handleDenied();
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'TICKET_HANDLE_DENIED',
+              domain: SUPPORT_DOMAIN,
+              message: `Handling ticket ${ticketId} is not allowed.`,
+              metadata: { ticketIds: [ticketId] },
+            });
         }
       }
       const result = await executeIdempotentMutation({
@@ -375,6 +396,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               ownerId: input.ownerId,
               dueAt: input.dueAt ? new Date(input.dueAt) : null,
               ticketIds,
+              fileIds: input.fileIds,
             },
             me,
           ),
@@ -771,7 +793,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'List a ticket’s tasks',
       operationId: 'listTicketTasks',
       description:
-        'Requires `support.tickets` `view`: a ticket’s tasks are seen through the ticket. Every linked task, to-do first by due time, then the others by last change; `canUnlink` says whether the caller handles both the ticket and the task.',
+        'Requires `support.tickets` `view`: a ticket’s tasks are seen through the ticket. Every linked task, oldest first whatever its status; `canUnlink` says whether the caller handles both the ticket and the task.',
       responses: {
         '200': dataResponse(LinkedTask.array()),
         ...apiErrorResponses,
@@ -791,23 +813,12 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         f
           .relation('ticketLinks')
           .some((link) => link.string('ticketId').eq(ticketId));
-      const [open, closed] = await Promise.all([
-        tasks.findMany({
-          filter: (f) => f.and([linked(f), f.string('status').eq('todo')]),
-          sort: (s) => [
-            s.field('dueAt').asc().nullsLast(),
-            s.field('createdAt').asc(),
-            s.field('id').asc(),
-          ],
-          limit: 200,
-        }),
-        tasks.findMany({
-          filter: (f) => f.and([linked(f), f.string('status').ne('todo')]),
-          sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
-          limit: 200,
-        }),
-      ]);
-      const rows = [...open, ...closed];
+      // The order they were made in, whatever they are now: ticking one off leaves it where it is.
+      const rows = await tasks.findMany({
+        filter: linked,
+        sort: (s) => [s.field('createdAt').asc(), s.field('id').asc()],
+        limit: 400,
+      });
       const [summaries, ticketHandled, handlePolicy] = await Promise.all([
         taskSummaries(database.connection(), rows),
         reachesTicket(database, authz, 'handle', ticketId),
@@ -828,10 +839,14 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             )
           : new Set<string>();
       return c.json({
-        data: summaries.map((summary) => ({
-          ...summary,
-          canUnlink: handled.has(summary.id),
-        })),
+        data: summaries.map((summary, index) => {
+          const description = rows[index]?.description;
+          return {
+            ...summary,
+            description: description ? str(description) : null,
+            canUnlink: handled.has(summary.id),
+          };
+        }),
       });
     },
   );
@@ -879,7 +894,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           ((f) =>
             f.or([
               f.string('title').includes(q, { mode: 'insensitive' }),
-              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+              // Someone picking a ticket types its number as far as they need to.
+              ...(number ? numberStartsWith(f, number[1]!) : []),
             ])),
         linked.length > 0 &&
           ((f) => f.and(linked.map((id) => f.string('id').ne(id)))),

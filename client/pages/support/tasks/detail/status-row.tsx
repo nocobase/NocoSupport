@@ -6,15 +6,6 @@ import {
 } from '@nocobase/lifecycle/react';
 import { type ReactElement, useState } from 'react';
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import {
@@ -28,11 +19,11 @@ import { statusOf } from '../../errors.js';
 import type { AvailableTransition } from '../../tickets/types.js';
 import { TASK_LIFECYCLE, type TaskDetail, type TaskState } from '../types.js';
 
-const ORDER = ['complete', 'cancel', 'reopen', 'restore'];
+const ORDER = ['complete', 'reopen'];
 
 /**
  * The status row (design §3.4): the status as a badge, focusable so a transition can hand focus to it, and the
- * transitions the lifecycle offers now as outline buttons. Cancel task is confirmed first (I2); the others fire at once.
+ * transitions the lifecycle offers now as outline buttons, which fire at once.
  */
 export function TaskStatusRow({
   task,
@@ -51,8 +42,6 @@ export function TaskStatusRow({
   const { t } = useTranslation();
   const toaster = useToaster();
   const [busy, setBusy] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [confirmError, setConfirmError] = useState<string>();
 
   /** Fires a transition; resolves the failure message, or undefined once it went through. */
   async function fire(
@@ -77,10 +66,6 @@ export function TaskStatusRow({
       const focusStatus = (): void =>
         document.getElementById('task-status')?.focus();
       requestAnimationFrame(focusStatus);
-      // A confirmation closing hands focus back to its trigger, which is gone by then.
-      window.setTimeout(() => {
-        if (document.activeElement === document.body) focusStatus();
-      }, 400);
       return undefined;
     } catch (error: unknown) {
       const status =
@@ -105,7 +90,6 @@ export function TaskStatusRow({
   const transitions = [...task.available]
     .filter((item) => ORDER.includes(item.name))
     .sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
-  const cancel = transitions.find((item) => item.name === 'cancel');
 
   return (
     <div className='flex flex-col items-start gap-2 py-1'>
@@ -122,11 +106,6 @@ export function TaskStatusRow({
                 aria-disabled={busy !== null || undefined}
                 onClick={() => {
                   if (busy) return;
-                  if (transition.name === 'cancel') {
-                    setConfirmError(undefined);
-                    setConfirming(true);
-                    return;
-                  }
                   void fire(transition).then((message) => {
                     if (message)
                       toaster.show({ type: 'error', title: message });
@@ -153,50 +132,6 @@ export function TaskStatusRow({
             );
           })}
         </div>
-      ) : null}
-      {cancel ? (
-        <AlertDialog
-          open={confirming}
-          onOpenChange={(open) => {
-            if (!open && busy === null) setConfirming(false);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('tasks.cancelConfirm.title', { title: task.title })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('tasks.cancelConfirm.description')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {confirmError ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {confirmError}
-              </p>
-            ) : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy !== null}>
-                {t('tasks.cancelConfirm.keep')}
-              </AlertDialogCancel>
-              <Button
-                variant='destructive'
-                disabled={busy !== null}
-                onClick={() => {
-                  void fire(cancel).then((message) => {
-                    if (message) setConfirmError(message);
-                    else setConfirming(false);
-                  });
-                }}
-              >
-                {busy === 'cancel' ? (
-                  <Spinner data-icon='inline-start' />
-                ) : null}
-                {t('tasks.transitions.cancel')}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       ) : null}
     </div>
   );

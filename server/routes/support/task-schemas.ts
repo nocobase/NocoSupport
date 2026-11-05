@@ -57,6 +57,9 @@ export const LinkedTicket = TicketRef.extend({
 
 export const TaskDetail = TaskSummary.extend({
   description: z.string().nullable(),
+  descriptionFiles: SupportFile.array().meta({
+    description: 'The files the description was written with.',
+  }),
   createdById: z.string().nullable(),
   createdBy: Named.nullable(),
   statusChangedAt: Instant,
@@ -105,6 +108,7 @@ export const ListTasksQuery = z.object({
 export const CreateTaskInput = z.strictObject({
   title: Name(255),
   description: z.string().max(30000).nullable().optional(),
+  fileIds: FileIds,
   ownerId: Id,
   dueAt: InstantInput.nullable().optional(),
   ticketIds: z.array(Id).max(20).optional().meta({
@@ -194,6 +198,9 @@ export const CreatedTaskEntries = z.object({
 });
 
 export const LinkedTask = TaskSummary.extend({
+  description: z.string().nullable().meta({
+    description: 'For a preview of the task beside its row.',
+  }),
   canUnlink: z.boolean().meta({
     description: 'The caller handles both the ticket and the task.',
   }),

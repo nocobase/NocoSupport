@@ -67,10 +67,7 @@ const detail = {
       company: { id: 'c-1', name: 'Acme Robotics' },
     },
   ],
-  available: [
-    transition('complete', 'done'),
-    transition('cancel', 'cancelled'),
-  ],
+  available: [transition('complete', 'done')],
   can: { handle: true, delete: true },
 };
 const entries = {
@@ -117,6 +114,25 @@ const api = vi.fn((call: ApiCall) => {
     return entriesAnswer();
   if (call.method === 'POST' && call.path === 'tasks/k-1/entries')
     return postNote(call);
+  if (call.method === 'GET' && call.path === 'taskTicketOptions')
+    return {
+      data: [
+        {
+          id: 't-1',
+          number: 21,
+          title: 'First',
+          status: 'pending',
+          company: null,
+        },
+        {
+          id: 't-2',
+          number: 22,
+          title: 'Second',
+          status: 'pending',
+          company: null,
+        },
+      ],
+    };
   if (call.method === 'GET' && call.path === 'supportAssignees')
     return { data: [agent] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/tasks')
@@ -163,6 +179,13 @@ function Pages() {
           />
         }
       />
+      {/* A task opened from a ticket: the ticket page hands it `nested`. */}
+      <Route
+        path='/from-ticket'
+        element={<Outlet context={{ nested: true, reload: () => undefined }} />}
+      >
+        <Route path='tasks/:taskId' element={<TaskPage />} />
+      </Route>
       <Route path='/card-focus' element={<FocusHarness />} />
       <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
       {/* A company's Tasks tab, under the record page that hands it the company. */}
@@ -533,6 +556,58 @@ describe('returning from a task', () => {
 });
 
 describe('new task', () => {
+  it('writes a description in the rich editor, and takes the due time as one field', async () => {
+    await render('/tasks/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: enUS.tasks.fields.description,
+      }),
+    ).toHaveAttribute('contenteditable', 'true');
+    expect(within(dialog).queryByText(/Markdown/u)).toBeNull();
+    // The due time is one field, its date and time in a popover.
+    const due = within(dialog).getByRole('button', {
+      name: enUS.tasks.fields.dueAt,
+    });
+    expect(due).toHaveTextContent(enUS.tasks.dueInput.datePlaceholder);
+    expect(within(dialog).queryByLabelText('Time')).toBeNull();
+    await userEvent.click(due);
+    await userEvent.type(await screen.findByLabelText('Time'), '1030');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.dueInput.done }),
+    );
+    expect(due).toHaveTextContent('10:30');
+  });
+
+  it('links several tickets when created, and says which one it could not', async () => {
+    let sent: { ticketIds?: string[] } | undefined;
+    createTask = (call) => {
+      sent = call.json as { ticketIds?: string[] };
+      return apiError(403, 'TICKET_HANDLE_DENIED', {
+        metadata: { ticketIds: ['t-2'] },
+      });
+    };
+    await render('/tasks/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    const picker = within(dialog).getByRole('combobox', {
+      name: enUS.tasks.form.linkedTicket,
+    });
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('option', { name: /#21/u }));
+    await userEvent.click(await screen.findByRole('option', { name: /#22/u }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Follow up');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    await waitFor(() => expect(sent?.ticketIds).toEqual(['t-1', 't-2']));
+    expect(
+      await within(dialog).findByText(
+        enUS.tasks.error.ticketDeniedNamed.replace('{{number}}', '#22'),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('validates on submit, wants a date for a time, and lands on the new task', async () => {
     createTask = (call) => ({
       data: {
@@ -557,15 +632,26 @@ describe('new task', () => {
     expect(
       within(dialog).queryByText(enUS.tasks.form.titleRequired),
     ).not.toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Time'), '1030');
+    const due = within(dialog).getByRole('button', {
+      name: enUS.tasks.fields.dueAt,
+    });
+    await userEvent.click(due);
+    await userEvent.type(await screen.findByLabelText('Time'), '1030');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.dueInput.done }),
+    );
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),
     );
     expect(
       await within(dialog).findByText(enUS.tasks.dueInput.dateRequired),
     ).toBeInTheDocument();
+    await userEvent.click(due);
     await userEvent.click(
-      within(dialog).getByRole('button', { name: enUS.tasks.dueInput.clear }),
+      await screen.findByRole('button', { name: enUS.tasks.dueInput.clear }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.dueInput.done }),
     );
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),
@@ -639,26 +725,6 @@ describe('task page', () => {
     );
   });
 
-  it('asks before cancelling a task', async () => {
-    await render('/tasks/mine/k-1');
-
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: enUS.tasks.transitions.cancel,
-      }),
-    );
-    const confirm = await screen.findByRole('alertdialog');
-    expect(confirm).toHaveTextContent(`Cancel task "${summary.title}"?`);
-    await userEvent.click(
-      within(confirm).getByRole('button', {
-        name: enUS.tasks.cancelConfirm.keep,
-      }),
-    );
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'lifecycles/tasks/k-1/fire' }),
-    );
-  });
-
   it('reads as text for someone who cannot handle it, with no delete', async () => {
     detailAnswer = () => ({
       data: { ...detail, can: { handle: false, delete: false } },
@@ -694,6 +760,52 @@ describe('task page', () => {
 });
 
 describe("ticket's 任务 card", () => {
+  it('opens its task in a drawer over the ticket, which leads to the task page', async () => {
+    await render('/from-ticket/tasks/k-1');
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText(summary.title)).toBeInTheDocument();
+    expect(drawer.querySelector('a[href="/tasks/all/k-1"]')).not.toBeNull();
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: enUS.actions.close }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/from-ticket'),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('tasks');
+  });
+
+  it('ticks a task off from the checkbox before its title, with no status tag', async () => {
+    await render('/card');
+    const box = await screen.findByRole('checkbox', {
+      name: enUS.tickets.tasks.markDone.replace('{{title}}', summary.title),
+    });
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText(enUS.tasks.status.todo)).toBeNull();
+    // Its link and taking it off the ticket are in the row's menu.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.actions.moreActions }),
+    );
+    expect(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.unlinkAction,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: enUS.tickets.tasks.copyLink }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(box);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'lifecycles/tasks/k-1/fire',
+          method: 'POST',
+          json: expect.objectContaining({ transition: 'complete' }),
+        }),
+      ),
+    );
+  });
+
   it('focuses a newly linked task once, and later reloads leave focus where the user is', async () => {
     await render('/card-focus');
 
@@ -715,6 +827,29 @@ describe("ticket's 任务 card", () => {
     expect(reply).toHaveFocus();
   });
 
+  it('previews a task on hover, and opens it only on a click', async () => {
+    ticketTasks = () => ({
+      data: [
+        {
+          ...summary,
+          description: 'Ring **them** back. ![shot](attachment://f-1)',
+          canUnlink: true,
+        },
+      ],
+    });
+    await render('/card');
+    const link = await screen.findByRole('link', { name: summary.title });
+    await userEvent.hover(link);
+    expect(await screen.findByText('Ring them back.')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).not.toHaveTextContent('/tasks/');
+    await userEvent.click(link);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/card/tasks/k-1',
+      ),
+    );
+  });
+
   it('lists linked tasks with their actions, and a retry when they fail to load', async () => {
     await render('/card');
 
@@ -723,7 +858,7 @@ describe("ticket's 任务 card", () => {
     ).toHaveAttribute('href', '/card/tasks/k-1');
     expect(
       screen.getByRole('button', {
-        name: `Unlink "${summary.title}"`,
+        name: enUS.support.actions.moreActions,
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(enUS.tickets.tasks.new)).toBeInTheDocument();
@@ -741,8 +876,19 @@ describe("ticket's 任务 card", () => {
     expect(
       screen.queryByRole('link', { name: summary.title }),
     ).not.toBeInTheDocument();
+    // Without `handle` the menu has only the link.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.actions.moreActions }),
+    );
     expect(
-      screen.queryByRole('button', { name: /Unlink/u }),
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.copyLink,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', {
+        name: enUS.tickets.tasks.unlinkAction,
+      }),
     ).not.toBeInTheDocument();
   });
 

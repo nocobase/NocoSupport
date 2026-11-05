@@ -71,19 +71,19 @@ describe('the tasks lifecycle', () => {
     expect(reopened).toMatchObject({ status: 'todo', completedAt: null });
   });
 
-  it('cancels and restores, and offers only what the state allows', async () => {
+  it('is done or not, and offers only what the state allows', async () => {
     const { kit, task } = setup([]);
-    expect(
-      (await kit.available(task, 'lin')).map((t) => t.name).sort(),
-    ).toEqual(['cancel', 'complete']);
-    await kit.fire(task, 'cancel', {}, { actor: 'lin' });
     expect((await kit.available(task, 'lin')).map((t) => t.name)).toEqual([
-      'restore',
+      'complete',
+    ]);
+    await kit.fire(task, 'complete', {}, { actor: 'lin' });
+    expect((await kit.available(task, 'lin')).map((t) => t.name)).toEqual([
+      'reopen',
     ]);
     await expect(
       kit.fire(task, 'complete', {}, { actor: 'lin' }),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await kit.fire(task, 'restore', {}, { actor: 'lin' });
-    expect(await kit.history(task)).toEqual(['cancel', 'restore']);
+    await kit.fire(task, 'reopen', {}, { actor: 'lin' });
+    expect(await kit.history(task)).toEqual(['complete', 'reopen']);
   });
 });

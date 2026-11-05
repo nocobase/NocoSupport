@@ -371,7 +371,6 @@ export function TagBadge({
 const TASK_STATE_TONE = {
   todo: 'info',
   done: 'success',
-  cancelled: 'neutral',
 } as const satisfies Record<TaskState, string>;
 
 /** A task's status: To do, Done or Cancelled. */

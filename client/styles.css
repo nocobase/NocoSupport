@@ -224,7 +224,8 @@
    beside them on a ticket's page) are parted by a rule above the second, which
    sits as far below the rule as the column's gap above it. The rule runs the
    column's full width: on wide screens the side column (the company page's
-   aside) pads its cards by `p-6`, which the rule reaches past. */
+   aside) pads its cards by `p-6`, or by its own `--side-gutter`, which the rule
+   reaches past. */
 [data-framed='false'] + [data-framed='false'] {
   position: relative;
   padding-top: calc(var(--spacing) * 6);
@@ -238,7 +239,7 @@
 }
 @media (width >= 64rem) {
   [data-framed='false'] + [data-framed='false']::before {
-    inset-inline: calc(var(--spacing) * -6);
+    inset-inline: calc(var(--side-gutter, calc(var(--spacing) * 6)) * -1);
   }
 }
 
@@ -276,6 +277,7 @@
   ):focus-visible:not([aria-invalid='true']),
 label:has(> .sr-only:focus-visible),
 [data-slot='rich-text-editor']:focus-within,
+[data-slot='combobox-chips']:focus-within:not(:has([aria-invalid='true'])),
 [data-slot='input-group']:has(
     [data-slot='input-group-control']:focus-visible
   ):not(:has([aria-invalid='true'])) {

@@ -186,15 +186,29 @@ test('a task is created from a ticket, and handled by its owner and creator only
     (await send(agent, 'POST', '/tasks', { ...input, ownerId: 'nobody' })).body
       .error.reason,
   ).toBe('OWNER_INVALID');
-  // Linking needs `handle` on the ticket too.
+  // Linking needs `handle` on the ticket too; of several, the refusal names which.
   expect(
     (
       await send(agent, 'POST', '/tasks', {
         ...input,
         ticketIds: [leadTicket.id],
       })
-    ).body.error.reason,
-  ).toBe('TICKET_HANDLE_DENIED');
+    ).body.error,
+  ).toMatchObject({
+    reason: 'TICKET_HANDLE_DENIED',
+    metadata: { ticketIds: [leadTicket.id] },
+  });
+  expect(
+    (
+      await send(agent, 'POST', '/tasks', {
+        ...input,
+        ticketIds: ['no-such-ticket'],
+      })
+    ).body.error,
+  ).toMatchObject({
+    reason: 'TICKET_INVALID',
+    metadata: { ticketIds: ['no-such-ticket'] },
+  });
 
   const key = operationKey();
   const created = await send(agent, 'POST', '/tasks', input, key);
@@ -212,10 +226,7 @@ test('a task is created from a ticket, and handled by its owner and creator only
     version: 1,
     can: { handle: true, delete: false },
   });
-  expect(task.available.map((t: Body) => t.name).sort()).toEqual([
-    'cancel',
-    'complete',
-  ]);
+  expect(task.available.map((t: Body) => t.name)).toEqual(['complete']);
   expect((await send(agent, 'POST', '/tasks', input, key)).body.data.id).toBe(
     task.id,
   );
@@ -326,7 +337,7 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
   ).body.data;
 
   expect((await fire(agent, task.id, 'complete', 7)).status).toBe(409);
-  expect((await fire(agent, task.id, 'restore')).body.error.reason).toBe(
+  expect((await fire(agent, task.id, 'reopen')).body.error.reason).toBe(
     'INVALID_STATE',
   );
   const done = await fire(agent, task.id, 'complete', task.version);
@@ -335,7 +346,6 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
     (await send(agent, 'GET', `/tasks/${task.id}`)).body.data.completedAt,
   ).not.toBeNull();
   await fire(agent, task.id, 'reopen');
-  await fire(agent, task.id, 'cancel');
 
   const entries = (await send(agent, 'GET', `/tickets/${ticket.id}/entries`))
     .body.data as Body[];
@@ -349,20 +359,40 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
       { field: 'status', from: 'todo', to: 'done' },
     ],
     expect.arrayContaining([{ field: 'status', from: 'done', to: 'todo' }]),
-    expect.arrayContaining([
-      { field: 'status', from: 'todo', to: 'cancelled' },
-    ]),
   ]);
   expect(await actions(agent, `/tasks/${task.id}/entries`)).toEqual([
     'created',
     'ticketLinked',
     'statusChanged',
     'statusChanged',
-    'statusChanged',
   ]);
+  // No such state any more.
   expect(
-    (await send(agent, 'GET', '/tasks?status=cancelled&view=mine')).body.data,
-  ).toMatchObject([{ id: task.id }]);
+    (await send(agent, 'GET', '/tasks?status=cancelled&view=mine')).status,
+  ).toBe(400);
+});
+
+test('a ticket lists its tasks in the order they were made, ticked off or not', async ({
+  testApp,
+}) => {
+  const { agent, ticket } = await world(testApp);
+  const make = async (title: string) =>
+    (
+      await send(agent, 'POST', '/tasks', {
+        title,
+        ownerId: agent.user.id,
+        ticketIds: [ticket.id],
+      })
+    ).body.data as Body;
+  const first = await make('第一项');
+  const second = await make('第二项');
+  const order = async () =>
+    (await send(agent, 'GET', `/tickets/${ticket.id}/tasks`)).body.data.map(
+      (t: Body) => t.id,
+    );
+  expect(await order()).toEqual([first.id, second.id]);
+  expect((await fire(agent, first.id, 'complete')).status).toBe(200);
+  expect(await order()).toEqual([first.id, second.id]);
 });
 
 test('tasks are linked to and unlinked from tickets, and a deleted task is remembered by title', async ({
@@ -409,7 +439,7 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
   // Linking again changes nothing.
   await send(agent, 'PUT', `/tickets/${ticket.id}/tasks/${own.id}`);
   const listed = await send(agent, 'GET', `/tickets/${ticket.id}/tasks`);
-  // To do by due time: the overdue one first. Only the agent's own task can be unlinked by them.
+  // In the order they were made. Only the agent's own task can be unlinked by them.
   expect(listed.body.data.map((t: Body) => [t.id, t.canUnlink])).toEqual([
     [leadTask.id, false],
     [own.id, true],
@@ -444,6 +474,17 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
     (await send(agent, 'GET', `/taskTicketOptions?q=NS-${another.number}`)).body
       .data,
   ).toMatchObject([{ id: another.id, company: { id: company.id } }]);
+  // A number found by how it begins, as it is typed, but not by what is inside it.
+  const typed = String(another.number);
+  const startsWith = await send(
+    agent,
+    'GET',
+    `/taskTicketOptions?q=${typed.slice(0, 2)}`,
+  );
+  expect(startsWith.body.data.map((t: Body) => t.id)).toContain(another.id);
+  expect(
+    (await send(agent, 'GET', `/taskTicketOptions?q=9${typed}`)).body.data,
+  ).toEqual([]);
   expect(
     (await send(agent, 'GET', `/tasks?companyId=${company.id}`)).body.meta
       .total,

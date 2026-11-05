@@ -208,7 +208,7 @@ export default function MyTasksTab(): ReactElement {
   }
 
   // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a value the
-  // list shows the open tasks; All adds the done and cancelled ones.
+  // list shows the open tasks; All adds the done ones.
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',

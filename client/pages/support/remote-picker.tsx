@@ -12,11 +12,16 @@ import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
 import {
   Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
 } from '#components/ui/combobox';
 import { InputGroupAddon } from '#components/ui/input-group';
 import { cn } from 'cn';
@@ -50,27 +55,18 @@ export interface RemotePickerProps {
   readonly mark?: (option: Named) => ReactNode;
 }
 
-/**
- * A record picked by name from an endpoint that searches (form.md "Choosing a related record"): the typed text goes
- * to the endpoint as `q` about 300ms after the last keystroke, and the chosen record stays among the options so its
- * name keeps showing. The endpoints answer one short page (the people or the active companies matching the text).
- */
-export function RemotePicker({
-  id,
-  name,
+/** What both pickers search with: the typed text, sent about 300ms after the last keystroke, and the answer. */
+function useRemoteSearch({
   path,
-  query: fixedQuery,
-  value,
-  onChange,
-  onBlur,
-  placeholder,
-  invalid = false,
-  disabled = false,
-  className,
-  'aria-label': ariaLabel,
+  fixedQuery,
   toOption,
-  mark,
-}: RemotePickerProps): ReactElement {
+  disabled,
+}: {
+  readonly path: string;
+  readonly fixedQuery?: Readonly<Record<string, string>>;
+  readonly toOption?: (row: never) => Named;
+  readonly disabled: boolean;
+}) {
   const { t } = useTranslation();
   const api = useApiClient();
   const [query, setQuery] = useState('');
@@ -121,17 +117,12 @@ export function RemotePicker({
 
   const loading = result?.key !== requestKey;
   const error = loading ? undefined : result?.error;
-  const found = result?.options ?? [];
-  const options =
-    value && !found.some((option) => option.id === value.id)
-      ? [value, ...found]
-      : found;
-
-  if (statusOf(error) === 401) return <SessionExpiredAlert />;
-  if (error) {
-    // The control has no list to show the failure in, so it explains it in its place (guideline S4).
-    const forbidden = statusOf(error) === 403;
-    return (
+  // The control has no list to show a failure in, so it explains it in its place (guideline S4).
+  const forbidden = statusOf(error) === 403;
+  const failure =
+    statusOf(error) === 401 ? (
+      <SessionExpiredAlert />
+    ) : error ? (
       <div
         role='alert'
         className='flex flex-wrap items-center gap-2 text-sm text-destructive'
@@ -152,8 +143,57 @@ export function RemotePicker({
           </Button>
         )}
       </div>
-    );
-  }
+    ) : null;
+  return {
+    found: result?.options ?? [],
+    loading,
+    /** The typed text is not what the answer is for yet. */
+    query: query.trim() !== debounced,
+    failure,
+    typed: (text: string, details: { readonly reason: string }) => {
+      // Only typing searches: picking an option fills the input with its name, which is no new search.
+      if (details.reason !== 'input-change' && details.reason !== 'input-clear')
+        return;
+      setQuery(text);
+      window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(
+        () => setDebounced(text.trim()),
+        300,
+      );
+    },
+  };
+}
+
+/**
+ * A record picked by name from an endpoint that searches (form.md "Choosing a related record"): the typed text goes
+ * to the endpoint as `q` about 300ms after the last keystroke, and the chosen record stays among the options so its
+ * name keeps showing. The endpoints answer one short page (the people or the active companies matching the text).
+ */
+export function RemotePicker({
+  id,
+  name,
+  path,
+  query: fixedQuery,
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  invalid = false,
+  disabled = false,
+  className,
+  'aria-label': ariaLabel,
+  toOption,
+  mark,
+}: RemotePickerProps): ReactElement {
+  const { t } = useTranslation();
+  const search = useRemoteSearch({ path, fixedQuery, toOption, disabled });
+  const { found, loading, query, typed, failure } = search;
+  const options =
+    value && !found.some((option) => option.id === value.id)
+      ? [value, ...found]
+      : found;
+
+  if (failure) return failure;
 
   return (
     <Combobox
@@ -163,20 +203,7 @@ export function RemotePicker({
       filter={null}
       disabled={disabled}
       onValueChange={(item: Named | null) => onChange(item)}
-      onInputValueChange={(text, details) => {
-        // Only typing searches: picking an option fills the input with its name, which is no new search.
-        if (
-          details.reason !== 'input-change' &&
-          details.reason !== 'input-clear'
-        )
-          return;
-        setQuery(text);
-        window.clearTimeout(timerRef.current);
-        timerRef.current = window.setTimeout(
-          () => setDebounced(text.trim()),
-          300,
-        );
-      }}
+      onInputValueChange={typed}
       itemToStringLabel={(item: Named) => item.name}
       isItemEqualToValue={(item: Named, current: Named) =>
         item.id === current.id
@@ -189,7 +216,7 @@ export function RemotePicker({
         placeholder={placeholder}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
-        aria-busy={loading || query.trim() !== debounced}
+        aria-busy={loading || query}
         onBlur={onBlur}
         disabled={disabled}
         showClear={value !== null}
@@ -207,6 +234,91 @@ export function RemotePicker({
             <ComboboxItem key={item.id} value={item}>
               {mark?.(item)}
               {item.name}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/** Several records picked the same way, the chosen ones as chips that stay whatever the search finds. */
+export function RemoteMultiPicker({
+  id,
+  path,
+  query: fixedQuery,
+  value,
+  onChange,
+  placeholder,
+  invalid = false,
+  'aria-label': ariaLabel,
+  toOption,
+}: {
+  readonly id?: string;
+  readonly path: string;
+  readonly query?: Readonly<Record<string, string>>;
+  readonly value: readonly Named[];
+  readonly onChange: (value: Named[]) => void;
+  readonly placeholder: string;
+  readonly invalid?: boolean;
+  readonly 'aria-label'?: string;
+  readonly toOption?: (row: never) => Named;
+}): ReactElement {
+  const { t } = useTranslation();
+  const anchor = useComboboxAnchor();
+  const { found, loading, query, typed, failure } = useRemoteSearch({
+    path,
+    fixedQuery,
+    toOption,
+    disabled: false,
+  });
+  if (failure) return failure;
+  const options = [
+    ...value.filter((chosen) => !found.some((item) => item.id === chosen.id)),
+    ...found,
+  ];
+  return (
+    <Combobox
+      multiple
+      items={options}
+      value={[...value]}
+      // The endpoint has already matched the text; filtering again in the browser would hide nothing it found.
+      filter={null}
+      onValueChange={(next: Named[]) => onChange(next)}
+      onInputValueChange={typed}
+      itemToStringLabel={(item: Named) => item.name}
+      isItemEqualToValue={(item: Named, current: Named) =>
+        item.id === current.id
+      }
+    >
+      <ComboboxChips ref={anchor} className='w-full'>
+        <ComboboxValue>
+          {(chosen: Named[]) => (
+            <>
+              {chosen.map((item) => (
+                <ComboboxChip key={item.id} className='max-w-full'>
+                  <span className='truncate'>{item.name}</span>
+                </ComboboxChip>
+              ))}
+              <ComboboxChipsInput
+                id={id}
+                aria-label={ariaLabel}
+                aria-invalid={invalid || undefined}
+                aria-busy={loading || query}
+                placeholder={chosen.length ? undefined : placeholder}
+              />
+            </>
+          )}
+        </ComboboxValue>
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>
+          {loading ? t('status.loading') : t('support.picker.empty')}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {(item: Named) => (
+            <ComboboxItem key={item.id} value={item}>
+              <span className='truncate'>{item.name}</span>
             </ComboboxItem>
           )}
         </ComboboxList>

@@ -7,13 +7,13 @@ import {
   type TransitionHookContext,
 } from '@nocobase/lifecycle';
 
-// A task's status: to do, done or cancelled. Done and cancelled tasks can be taken up again. Every change is written
+// A task's status: not done yet, or done, which can be taken up again. Every change is written
 // to the task's timeline and to the timeline of each ticket it is linked to, in the same transaction. The lifecycle,
 // transition and state names are stored in the log: never rename them.
 
 export const TASK_LIFECYCLE = 'tasks';
 
-export const TASK_STATES = ['todo', 'done', 'cancelled'] as const;
+export const TASK_STATES = ['todo', 'done'] as const;
 export type TaskState = (typeof TASK_STATES)[number];
 
 export interface Task extends LifecycleRecord {
@@ -99,7 +99,6 @@ const finish = ({ now }: { now: Date }) => ({
   completedAt: now,
   updatedAt: now,
 });
-const touch = ({ now }: { now: Date }) => ({ updatedAt: now });
 const takeUp = ({ now }: { now: Date }) => ({
   completedAt: null,
   updatedAt: now,
@@ -108,7 +107,7 @@ const takeUp = ({ now }: { now: Date }) => ({
 export const taskLifecycle: Lifecycle<TaskTypes> = defineLifecycle<TaskTypes>({
   name: TASK_LIFECYCLE,
   initial: 'todo',
-  states: ['todo', 'done', 'cancelled'],
+  states: ['todo', 'done'],
   transitions: {
     complete: {
       title: 'Complete',
@@ -126,25 +125,11 @@ export const taskLifecycle: Lifecycle<TaskTypes> = defineLifecycle<TaskTypes>({
         });
       },
     },
-    cancel: {
-      title: 'Cancel',
-      from: 'todo',
-      to: 'cancelled',
-      set: touch,
-      onTransition: recordActivity,
-    },
     reopen: {
       title: 'Reopen',
       from: 'done',
       to: 'todo',
       set: takeUp,
-      onTransition: recordActivity,
-    },
-    restore: {
-      title: 'Restore',
-      from: 'cancelled',
-      to: 'todo',
-      set: touch,
       onTransition: recordActivity,
     },
   },

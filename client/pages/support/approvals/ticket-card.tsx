@@ -81,8 +81,9 @@ export function TicketApprovalsCard({
   const actions =
     canHandle && canCreate ? (
       <Button
-        variant='outline'
-        size='sm'
+        variant='ghost'
+        size='xs'
+        className='text-muted-foreground'
         nativeButton={false}
         render={
           <Link to={{ pathname: 'new-approval', search: location.search }} />

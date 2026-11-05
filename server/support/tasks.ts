@@ -12,7 +12,7 @@ import type {
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
-import { attachFiles, filesOf, type FileView } from './files.js';
+import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
 import { noticeSafely } from './inbox.js';
 import { taskEntryNotices } from './inbox-senders.js';
 import {
@@ -233,6 +233,8 @@ export interface NewTask {
   ownerId: string;
   dueAt: Date | null;
   ticketIds: readonly string[];
+  /** The creator's own unattached uploads its description was written with (`attachFiles`). */
+  fileIds?: readonly string[];
 }
 
 /**
@@ -360,6 +362,13 @@ export async function createTask(
     },
     { actor: { id: actorId }, transaction: connection },
   );
+  if (input.fileIds?.length)
+    await attachFiles(connection, {
+      fileIds: input.fileIds,
+      ownerType: 'task',
+      ownerId: id,
+      actorId,
+    });
   await appendTaskEntry(connection, {
     taskId: id,
     at: now,
@@ -420,6 +429,8 @@ export async function deleteTask(
     .deleteFrom('taskEntries')
     .where('taskId', '=', taskId)
     .execute();
+  // Its description's files go back to their uploaders, to expire: nothing is left to reach them through.
+  await detachFiles(connection, 'task', taskId, []);
   await connection.repository('tasks').deleteOne({ filter: { id: taskId } });
 }
 
@@ -569,13 +580,15 @@ export async function taskDetail(
 ) {
   const [summary] = await taskSummaries(connection, [row], now);
   const createdById = text(row.createdById);
-  const [tickets, people] = await Promise.all([
+  const [tickets, people, files] = await Promise.all([
     linkedTickets(connection, str(row.id)),
     userNames(connection, [createdById]),
+    filesOf(connection, 'task', [str(row.id)]),
   ]);
   return {
     ...summary,
     description: text(row.description),
+    descriptionFiles: files.get(str(row.id)) ?? [],
     createdById,
     createdBy: createdById ? (people.get(createdById) ?? null) : null,
     statusChangedAt: iso(row.statusChangedAt) ?? '',

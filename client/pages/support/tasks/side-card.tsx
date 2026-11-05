@@ -31,19 +31,24 @@ export function SideCard({
         framed && 'rounded-lg border bg-card p-4 text-card-foreground',
       )}
     >
-      <h2
-        id={titleId}
-        tabIndex={titleId ? -1 : undefined}
-        className={cn(
-          'text-sm font-semibold outline-none',
-          // Unframed, the title reads as an unframed PropertyCard's does: muted.
-          !framed && 'text-muted-foreground',
-        )}
-      >
-        {title}
-      </h2>
+      <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+        <h2
+          id={titleId}
+          tabIndex={titleId ? -1 : undefined}
+          className={cn(
+            'text-sm font-semibold outline-none',
+            // Unframed, the title reads as an unframed PropertyCard's does: muted.
+            !framed && 'text-muted-foreground',
+          )}
+        >
+          {title}
+        </h2>
+        {/* Its ghost buttons' words, not their padding, line up with the rows' right edge. */}
+        {actions ? (
+          <div className='-mr-2 flex flex-wrap gap-1'>{actions}</div>
+        ) : null}
+      </div>
       {children}
-      {actions ? <div className='flex flex-wrap gap-2'>{actions}</div> : null}
     </section>
   );
 }

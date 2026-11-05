@@ -8,6 +8,7 @@ interface ErrorBody {
     readonly metadata?: {
       readonly record?: unknown;
       readonly fileIds?: unknown;
+      readonly ticketIds?: unknown;
     };
     readonly fieldViolations?: readonly {
       readonly field?: string;
@@ -55,6 +56,14 @@ export function isUncertain(error: unknown): boolean {
 }
 
 /** The files a `FILE_NOT_ATTACHABLE` answer names (`metadata.fileIds`); empty when it names none. */
+/** The tickets a create refused to link: gone, or not the caller's to handle. */
+export function unreachableTickets(error: unknown): string[] {
+  const ids = body(error)?.error?.metadata?.ticketIds;
+  return Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === 'string')
+    : [];
+}
+
 export function unattachableFiles(error: unknown): string[] {
   const ids = body(error)?.error?.metadata?.fileIds;
   return Array.isArray(ids)

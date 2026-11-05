@@ -541,6 +541,41 @@ test('task notes, approvals and companies keep their own files, read through the
     (await download(testApp, noteFiles[0]!.contentUrl, nobody)).status,
   ).toBe(404);
 
+  // A task's description: written with its files at creation, read through the task, let go with it.
+  const picture = await upload(agent, '对账单.png');
+  const described = await send(agent, 'POST', '/tasks', {
+    title: '核对图片',
+    ownerId: agent.user.id,
+    description: `![对账单](attachment://${picture.record.id})`,
+    fileIds: [picture.record.id],
+  });
+  expect(described.status).toBe(201);
+  const descriptionFiles = described.body.data.descriptionFiles as Body[];
+  expect(descriptionFiles.map((file) => file.id)).toEqual([picture.record.id]);
+  expect(
+    (await download(testApp, descriptionFiles[0]!.contentUrl, other)).status,
+  ).toBe(200);
+  expect(
+    (await download(testApp, descriptionFiles[0]!.contentUrl, nobody)).status,
+  ).toBe(404);
+  // Another person's upload cannot be taken along.
+  const othersUpload = await upload(other, '别人的.png');
+  expect(
+    (
+      await send(agent, 'POST', '/tasks', {
+        title: '借别人的文件',
+        ownerId: agent.user.id,
+        fileIds: [othersUpload.record.id],
+      })
+    ).body.error.reason,
+  ).toBe('FILE_NOT_ATTACHABLE');
+  expect(
+    (await send(lead, 'DELETE', `/tasks/${described.body.data.id}`)).status,
+  ).toBeLessThan(300);
+  expect(
+    (await download(testApp, descriptionFiles[0]!.contentUrl, other)).status,
+  ).toBe(404);
+
   // An approval: the draft's set is edited by the applicant, fixed at submission, copied as new files.
   const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
   const refund = items.find((item) => item.key === 'refund')!;

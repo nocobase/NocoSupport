@@ -14,10 +14,10 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 
+import { DescriptionEditor } from '../attachments/description-editor.js';
 import { changedRecord, statusOf, violatedFields } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -346,13 +346,13 @@ function EditForm({
           <FieldLabel htmlFor={`${FORM_ID}-description`}>
             {t('tasks.fields.description')}
           </FieldLabel>
-          <Textarea
+          <DescriptionEditor
             id={`${FORM_ID}-description`}
-            rows={8}
+            label={t('tasks.fields.description')}
             value={description}
-            aria-invalid={errors.description ? true : undefined}
-            onChange={(event) => {
-              const next = event.target.value;
+            files={base?.descriptionFiles}
+            invalid={Boolean(errors.description)}
+            onChange={(next) => {
               setDescription(next);
               if (checking)
                 setErrors((e) => ({

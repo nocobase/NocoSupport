@@ -301,8 +301,9 @@ export function TaskTicketsCard({
         handle ? (
           <Button
             id={`${ID}-link`}
-            variant='outline'
-            size='sm'
+            variant='ghost'
+            size='xs'
+            className='text-muted-foreground'
             nativeButton={false}
             render={
               <Link to={{ pathname: 'link-ticket', search: location.search }} />

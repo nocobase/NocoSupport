@@ -8,7 +8,7 @@ import type { Named } from '../types.js';
 
 // The shapes the tasks endpoints answer (server/routes/support/task-schemas.ts).
 
-export const TASK_STATES = ['todo', 'done', 'cancelled'] as const;
+export const TASK_STATES = ['todo', 'done'] as const;
 export const TASK_VIEWS = ['mine', 'all'] as const;
 export const TASK_LIFECYCLE = 'tasks';
 
@@ -46,6 +46,8 @@ export interface LinkedTicket extends TicketRef {
 
 export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {
   readonly description: string | null;
+  /** The files the description was written with. */
+  readonly descriptionFiles?: readonly AttachedFile[];
   readonly createdById: string | null;
   readonly createdBy: Named | null;
   readonly statusChangedAt: string;
@@ -58,6 +60,7 @@ export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {
 
 /** A task on a ticket's Tasks card. */
 export interface LinkedTask extends TaskSummary {
+  readonly description: string | null;
   readonly canUnlink: boolean;
 }
 

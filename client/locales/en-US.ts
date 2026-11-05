@@ -1373,10 +1373,12 @@ const enUS = {
       taskRequired: 'Choose a task',
       linked: 'Linked task "{{title}}"',
       unlinked: 'Unlinked task "{{title}}"',
-      unlink: 'Unlink "{{title}}"',
+      copyLink: 'Copy task link',
+      unlinkAction: 'Unlink',
+      markDone: 'Mark "{{title}}" as done',
+      markNotDone: 'Mark "{{title}}" as not done',
       unlinkFailed: 'The task could not be unlinked. Try again later.',
       linkFailed: 'The task could not be linked. Try again later.',
-      dueLine: 'Due {{time}}',
     },
   },
 
@@ -1386,7 +1388,7 @@ const enUS = {
     views: { label: 'Task views', mine: 'Mine', all: 'All' },
     new: 'New task',
     status: {
-      todo: 'To do',
+      todo: 'Not done',
       done: 'Done',
       cancelled: 'Cancelled',
       all: 'All statuses',
@@ -1413,7 +1415,7 @@ const enUS = {
       mineTitle: 'You have no tasks yet',
       mineDescription: 'Tasks assigned to you show up here.',
       todoTitle: 'Nothing to do',
-      todoDescription: 'Done and cancelled tasks are under "All statuses".',
+      todoDescription: 'Done tasks are under "All statuses".',
       showAll: 'Show all statuses',
     },
     noResults: 'No tasks match',
@@ -1422,7 +1424,6 @@ const enUS = {
       editTitle: 'Edit task',
       titleRequired: 'Enter a title',
       ownerRequired: 'Choose an owner',
-      markdownHint: 'Markdown is supported.',
       linkedTicket: 'Linked ticket',
       createFailed: 'The task could not be created. Try again later.',
       discardTitle: 'Discard this task?',
@@ -1436,6 +1437,7 @@ const enUS = {
       timeRequired: 'Enter a time',
       past: 'This time has passed; the task will show as overdue.',
       clear: 'Clear',
+      done: 'Done',
     },
     duePopover: {
       title: 'Change due time',
@@ -1450,6 +1452,8 @@ const enUS = {
     error: {
       notFound: 'This task does not exist or has been deleted.',
       ticketNotFound: 'This ticket does not exist or has been deleted.',
+      ticketGoneNamed:
+        'Ticket {{number}} no longer exists. Remove it and try again.',
       ticketDenied: 'You may not change this ticket.',
       ticketDeniedNamed: 'You may not change ticket "{{number}}".',
       deleteFailed: 'The task could not be deleted. Try again later.',
@@ -1468,14 +1472,7 @@ const enUS = {
     },
     transitions: {
       complete: 'Complete',
-      cancel: 'Cancel task',
       reopen: 'Reopen',
-      restore: 'Restore',
-    },
-    cancelConfirm: {
-      title: 'Cancel task "{{title}}"?',
-      description: 'It leaves the to-do list and can be restored at any time.',
-      keep: 'Keep task',
     },
     lifecycle: {
       moved: 'Set task "{{title}}" to "{{status}}"',
@@ -1699,7 +1696,7 @@ const enUS = {
         description: 'Tasks someone assigns to you show up here.',
       },
       todoEmpty: {
-        description: 'Done and cancelled tasks are under "All".',
+        description: 'Done tasks are under "All".',
         showAll: 'Show all',
       },
     },
@@ -2131,8 +2128,7 @@ const enUS = {
     },
     tasks: {
       title: 'Task handling',
-      description:
-        'Tasks from to-do to done or cancelled, reopened and restored.',
+      description: 'Tasks from not done to done, and reopened.',
       diagramLabel: 'Task handling diagram',
     },
     approvals: {
