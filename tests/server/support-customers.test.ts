@@ -190,6 +190,7 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
       id: company.id,
       name: '深圳远山医疗器械科技有限公司',
       shortName: '远山医疗',
+      logo: null,
       status: 'active',
     },
   ]);

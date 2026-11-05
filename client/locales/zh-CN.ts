@@ -1351,11 +1351,11 @@ const zhCN: AppResource = {
     title: '我的工单',
     description: '你负责和参与的工单，以及分给你的任务。',
     role: {
-      owner: '我负责的',
-      participant: '我参与的',
+      owner: '负责人',
+      participant: '参与人',
     },
     me: { owner: '负责', participant: '参与' },
-    column: { me: '我是' },
+    column: { me: '我的角色' },
     empty: {
       title: '没有需要你处理的工单',
       description: '分给你或你参与的工单会出现在这里。',

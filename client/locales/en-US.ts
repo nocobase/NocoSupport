@@ -1458,8 +1458,8 @@ const enUS = {
     title: 'My tickets',
     description: 'Tickets you own or take part in, and tasks assigned to you.',
     role: {
-      owner: 'Owned by me',
-      participant: 'Joined',
+      owner: 'Owner',
+      participant: 'Participant',
     },
     me: { owner: 'Owner', participant: 'Participant' },
     column: { me: 'My role' },

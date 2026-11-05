@@ -38,13 +38,17 @@ import { readTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 
 import { LoadError } from '../load-error.js';
-import type { ListBody, Named } from '../types.js';
+import { CompanyLogo } from '../companies/company-logo.js';
+import { InitialAvatar } from '../initial-avatar.js';
+import type { CompanySummary, ListBody, Named } from '../types.js';
+import { PriorityMark, TagMark } from '../badges.js';
 import { PRIORITIES } from '../values.js';
 import {
   CREATED_PRESET_KEYS,
   CREATED_PRESETS,
   createdRange,
 } from './created-presets.js';
+import { TicketChannelIcon } from './channel.js';
 import { useTicketFormat } from './format.js';
 import { TicketQueue } from './detail/queue.js';
 import { useTicketOptions } from './options.js';
@@ -61,7 +65,7 @@ import {
   type TicketSummary,
   type TicketView,
 } from './types.js';
-import type { TicketStatusKey } from './substatus-icon.js';
+import { SubstatusIcon, type TicketStatusKey } from './substatus-icon.js';
 
 const PAGE_SIZE = 20;
 // What the list can be ordered by; the title, company, owner and tags cannot: the database does not order Chinese by
@@ -333,7 +337,9 @@ export function TicketList({
       : 'supportAssignees',
     { active: ownFilter, keepPreviousData: true },
   );
-  const companyOptions = useListData<{ data: Named[] }>(
+  const companyOptions = useListData<{
+    data: (Named & Pick<CompanySummary, 'logo'>)[];
+  }>(
     `ticketOptions/companies?${new URLSearchParams({
       includeInactive: 'true',
       ...(companySearch ? { q: companySearch } : {}),
@@ -455,6 +461,13 @@ export function TicketList({
     (ticketOptions.options?.substatuses[state] ?? []).map((item) => ({
       value: item.id,
       label: format.substatusName(item),
+      icon: (
+        <SubstatusIcon
+          status={state}
+          substatusKey={item.key}
+          className='size-3.5'
+        />
+      ),
     })),
   );
 
@@ -484,6 +497,7 @@ export function TicketList({
       options: PRIORITIES.map((value) => ({
         value,
         label: t(`services.priority.${value}`),
+        icon: <PriorityMark priority={value} className='size-3.5' />,
       })),
       value: priority ?? null,
       onChange: (value) => changeParams({ priority: value }),
@@ -511,6 +525,14 @@ export function TicketList({
             options: (ownerOptions.data?.data ?? []).map((person) => ({
               value: person.id,
               label: person.name,
+              icon: (
+                <InitialAvatar
+                  id={person.id}
+                  name={person.name}
+                  size='sm'
+                  className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                />
+              ),
             })),
             value: ownerId ?? null,
             valueLabel: ownerLabel,
@@ -530,6 +552,13 @@ export function TicketList({
       options: (companyOptions.data?.data ?? []).map((company) => ({
         value: company.id,
         label: company.name,
+        icon: (
+          <CompanyLogo
+            company={company}
+            size='sm'
+            className='size-5 [&_svg]:size-3'
+          />
+        ),
       })),
       value: companyId ?? null,
       valueLabel: companyLabel,
@@ -557,6 +586,7 @@ export function TicketList({
       options: (ticketOptions.options?.tags ?? []).map((item) => ({
         value: item.id,
         label: item.name,
+        icon: <TagMark color={item.color} />,
       })),
       value: tagId ?? null,
       valueLabel: tagLabel,
@@ -568,6 +598,7 @@ export function TicketList({
       options: TICKET_SOURCES.map((value) => ({
         value,
         label: t(`tickets.source.${value}`),
+        icon: <TicketChannelIcon source={value} />,
       })),
       value: source ?? null,
       onChange: (value) => changeParams({ source: value }),

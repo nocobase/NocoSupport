@@ -586,6 +586,107 @@ describe('tickets list', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('marks each channel in the filter menu with its icon', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: /#1024/u });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
+    );
+    for (const source of ['manual', 'portal'] as const) {
+      const option = await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.source[source],
+      });
+      expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+  });
+
+  it('marks each status in the filter menu with its icon, and not the choice of all', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: /#1024/u });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.status }),
+    );
+    const options = await screen.findAllByRole('menuitemradio');
+    const marked = options.filter((option) =>
+      option.querySelector('svg[aria-hidden="true"].size-3\\.5'),
+    );
+    expect(marked.length).toBeGreaterThan(0);
+    expect(
+      screen
+        .queryAllByRole('menuitemradio', {
+          name: enUS.tickets.filters.allStatuses,
+        })
+        .filter((option) => marked.includes(option)),
+    ).toEqual([]);
+  });
+
+  it('marks each company and owner in the filter menu', async () => {
+    const open = async (field: string) => {
+      const view = await render('/tickets/all');
+      await screen.findByRole('link', { name: /#1024/u });
+      await userEvent.click(
+        screen.getByRole('button', { name: enUS.listToolbar.filters }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: field }),
+      );
+      return view;
+    };
+    const first = await open(enUS.tickets.fields.company);
+    const company = await screen.findByRole('menuitemradio', {
+      name: 'Acme Robotics',
+    });
+    expect(company.querySelector('[data-slot="company-logo"]')).not.toBeNull();
+    first.unmount();
+
+    await open(enUS.tickets.fields.owner);
+    // The avatar is decorative: the name alone names the option.
+    const owner = await screen.findByRole('menuitemradio', {
+      name: agent.name,
+    });
+    expect(owner.querySelector('[data-slot="avatar"]')).not.toBeNull();
+  });
+
+  it('marks each tag in the filter menu with its icon', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: /#1024/u });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.tags }),
+    );
+    const options = await screen.findAllByRole('menuitemradio');
+    expect(options.length).toBeGreaterThan(0);
+    for (const option of options)
+      expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('marks each priority in the filter menu with its bars, the word naming it', async () => {
+    await render('/tickets/all');
+    await screen.findByRole('link', { name: /#1024/u });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.fields.priority,
+      }),
+    );
+    for (const value of ['urgent', 'high', 'normal', 'low'] as const) {
+      const option = await screen.findByRole('menuitemradio', {
+        name: enUS.services.priority[value],
+      });
+      expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+  });
+
   it('filters through the menu of the queue, by company and owner', async () => {
     await render('/tickets/all');
     await screen.findByRole('link', { name: /#1024/u });

@@ -11,6 +11,7 @@ import {
   ASSIGNMENT_RULES_SETTINGS,
   TICKETS_RESOURCE,
 } from '../../support/resources.js';
+import { companyLogos } from '../../support/files.js';
 import {
   SCHEDULED_SUBSTATUS,
   TICKET_STATES,
@@ -142,7 +143,7 @@ export function ticketOptionRoutes(
       const { q, limit, includeInactive } = c.req.valid('query');
       let rows = query()
         .selectFrom('companies')
-        .select(['id', 'name', 'shortName', 'status']);
+        .select(['id', 'name', 'shortName', 'status', 'logoFileId']);
       if (includeInactive !== 'true')
         rows = rows.where('status', '=', 'active');
       if (q)
@@ -153,11 +154,13 @@ export function ticketOptionRoutes(
           ]),
         );
       const result = await rows.orderBy('name', 'asc').limit(limit).execute();
+      const logos = await companyLogos(database.connection(), result);
       return c.json({
         data: result.map((row) => ({
           id: str(row.id),
           name: str(row.name),
           shortName: row.shortName ? str(row.shortName) : null,
+          logo: logos.get(str(row.id)) ?? null,
           status:
             row.status === 'inactive'
               ? ('inactive' as const)

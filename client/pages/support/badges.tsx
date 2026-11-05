@@ -245,16 +245,32 @@ export function PriorityIcon({
   );
 }
 
+/** A priority's bars beside its word, which says it for whoever cannot see them. */
+export function PriorityMark({
+  priority,
+  className,
+}: {
+  readonly priority: Priority;
+  readonly className?: string;
+}): ReactElement {
+  const { icon: Icon, colour } = PRIORITY_ICON[priority];
+  return (
+    <Icon
+      aria-hidden='true'
+      className={cn('size-4 shrink-0', colour, className)}
+    />
+  );
+}
+
 export function PriorityBadge({
   priority,
 }: {
   readonly priority: Priority;
 }): ReactElement {
   const { t } = useTranslation();
-  const { icon: Icon, colour } = PRIORITY_ICON[priority];
   return (
     <span className='inline-flex items-center gap-1.5'>
-      <Icon aria-hidden='true' className={cn('size-4 shrink-0', colour)} />
+      <PriorityMark priority={priority} />
       {t(`services.priority.${priority}`)}
     </span>
   );
@@ -318,24 +334,32 @@ export function TagDot({
   );
 }
 
+/** A tag's icon in its colour, beside its name. */
+export function TagMark({
+  color,
+}: {
+  readonly color: TagRef['color'];
+}): ReactElement {
+  return (
+    <TagIcon
+      aria-hidden='true'
+      className='size-3.5 shrink-0'
+      style={{ color: isPresetTagColor(color) ? `var(--tag-${color})` : color }}
+    />
+  );
+}
+
 export function TagBadge({
   tag,
 }: {
   readonly tag: Pick<TagRef, 'name' | 'color'>;
 }): ReactElement {
-  const color = isPresetTagColor(tag.color)
-    ? `var(--tag-${tag.color})`
-    : tag.color;
   return (
     // A tag icon in its colour and the name, no fill: beside the status badges a tag reads as a label, not one more
     // status. Wide enough for a whole name at the limit (ten Chinese characters or twenty letters, capitals among
     // them); an older, longer one is cut off.
     <span className='inline-flex max-w-[22em] min-w-0 items-center gap-1 text-xs'>
-      <TagIcon
-        aria-hidden='true'
-        className='size-3.5 shrink-0'
-        style={{ color }}
-      />
+      <TagMark color={tag.color} />
       <span className='truncate'>{tag.name}</span>
     </span>
   );

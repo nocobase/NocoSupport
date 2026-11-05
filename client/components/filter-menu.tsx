@@ -4,6 +4,7 @@ import {
   type InputHTMLAttributes,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -33,6 +34,8 @@ export interface FilterDimension {
   readonly options: readonly {
     readonly value: string;
     readonly label: string;
+    /** Marks the option where a mark of its own tells it apart faster than its name. */
+    readonly icon?: ReactNode;
   }[];
   /** The value applied, or null. */
   readonly value: string | null;
@@ -228,6 +231,7 @@ export function FilterMenu({
                         key={option.value}
                         value={option.value}
                       >
+                        {option.icon}
                         {option.label}
                       </DropdownMenuRadioItem>
                     ))}

@@ -44,6 +44,21 @@ const CHANNEL_ICONS: Readonly<
   portal: PortalIcon,
 };
 
+/** A channel's icon alone, for beside its name. */
+export function TicketChannelIcon({
+  source,
+}: {
+  readonly source: TicketSource;
+}): ReactElement {
+  const Icon = CHANNEL_ICONS[source];
+  return (
+    <Icon
+      aria-hidden='true'
+      className='size-3.5 shrink-0 text-muted-foreground'
+    />
+  );
+}
+
 /**
  * The channel a ticket came through: its icon alone, a fact about the ticket beside the labels of its states. Hovering
  * or focusing it says which, and a screen reader reads the same words. In a row that is a link, the link keeps the one
