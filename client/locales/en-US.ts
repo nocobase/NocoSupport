@@ -1613,6 +1613,8 @@ const enUS = {
     retry: 'Retry',
     back: 'Back',
     list: {
+      contact: 'Contact: {{name}}',
+      unread: 'New reply',
       title: 'Tickets',
       description:
         '{{company}} · Submit problems here and follow their progress.',
@@ -1630,9 +1632,6 @@ const enUS = {
         activity: 'Latest activity',
         created: 'Recently submitted',
       },
-      replied: 'Support replied {{time}}',
-      activity: 'Latest activity {{time}}',
-      by: 'Submitted by {{name}}',
       sharingOff: 'Your company no longer shares tickets',
       empty: {
         title: 'No tickets yet',

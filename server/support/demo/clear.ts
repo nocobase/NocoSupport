@@ -282,6 +282,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'ticketTags',
       'ticketParticipants',
       'ticketTaskLinks',
+      'portalTicketReads',
     ])
       await deleteWhere(connection, table, 'ticketId', tickets);
     await deleteWhere(connection, 'tickets', 'id', tickets);

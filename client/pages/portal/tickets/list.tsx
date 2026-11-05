@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   Link,
@@ -52,7 +53,7 @@ import {
 import { PortalStatusBadge } from '../../support/badges.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
 import { FilterSelect } from '../../support/tickets/filter-select.js';
-import { RefreshButton } from '../../support/tickets/refresh-button.js';
+import { RelativeTime } from '../../support/relative-time.js';
 import { isOneOfValues } from '../../support/tickets/types.js';
 import type { ListBody } from '../../support/types.js';
 import { useFocusOnReturn } from '../../support/use-focus-on-return.js';
@@ -66,6 +67,7 @@ import {
   type PortalTicketSummary,
 } from '../types.js';
 
+const LIST_REFRESH_MS = 60_000;
 const PAGE_SIZES = [10, 20, 50] as const;
 const SORTS = ['lastActivityAt', 'createdAt'] as const;
 const TABLE_OPTIONS = {
@@ -221,8 +223,23 @@ function TicketList({
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
   const rowsFiltered = Boolean(shownQuery.get('q') || shownQuery.get('status'));
-  const error = tableState.error ?? request.error;
-  const { reload } = request;
+  const { reload, revision } = request;
+  // Reads again a minute after the last read, so a reply shows up unasked and the list has no Refresh (guideline R4). A
+  // read of its own that fails leaves the rows it had, and the next one tries again.
+  const [polledRevision, setPolledRevision] = useState<number>();
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      setPolledRevision(revision + 1);
+      reload();
+    }, LIST_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [active, reload, revision]);
+  const backgroundFailure =
+    polledRevision === revision && request.data !== undefined;
+  const error =
+    tableState.error ?? (backgroundFailure ? undefined : request.error);
 
   // The portal refused: access ended for good, or the company stopped sharing (§3.2).
   useEffect(() => {
@@ -331,11 +348,8 @@ function TicketList({
               ) : (
                 <h2 className='text-sm font-medium'>{rowGroup.key}</h2>
               )}
-              <ul className='flex flex-col divide-y rounded-lg border bg-card'>
+              <ul className='flex flex-col divide-y overflow-hidden rounded-lg border bg-card'>
                 {rowGroup.rows.map((row) => {
-                  const replyIsLatest =
-                    row.lastSupportReplyAt !== null &&
-                    row.lastSupportReplyAt >= row.lastActivityAt;
                   return (
                     <li key={row.id}>
                       <Link
@@ -343,38 +357,54 @@ function TicketList({
                           pathname: encodeURIComponent(row.id),
                           search: location.search,
                         }}
-                        className='flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
+                        className={cn(
+                          'flex flex-col gap-1 px-4 py-3 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                          row.unread && 'shadow-[inset_3px_0_0_var(--primary)]',
+                        )}
                       >
-                        <span className='flex min-w-0 flex-1 flex-col gap-1'>
-                          <span className='font-medium break-words'>
+                        <span className='flex min-w-0 items-center gap-2'>
+                          {row.unread ? (
+                            <span
+                              title={t('portal.list.unread')}
+                              className='size-2 shrink-0 rounded-full bg-primary'
+                            >
+                              <span className='sr-only'>
+                                {t('portal.list.unread')}
+                              </span>
+                            </span>
+                          ) : null}
+                          <span className='shrink-0 text-muted-foreground tabular-nums'>
+                            {format.number(row.number)}
+                          </span>
+                          <span
+                            className={cn(
+                              'min-w-0 flex-1 truncate',
+                              row.unread ? 'font-semibold' : 'font-medium',
+                            )}
+                          >
                             {row.title}
                           </span>
-                          <span className='text-xs text-muted-foreground'>
-                            {[
-                              format.number(row.number),
-                              // Under a heading naming the person, the row need not say it again.
-                              scope === 'company' && group !== 'contact'
-                                ? t('portal.list.by', {
-                                    name: row.contact.name,
-                                  })
-                                : null,
-                              replyIsLatest && row.lastSupportReplyAt
-                                ? t('portal.list.replied', {
-                                    time: format.dateTime(
-                                      row.lastSupportReplyAt,
-                                    ),
-                                  })
-                                : t('portal.list.activity', {
-                                    time: format.dateTime(row.lastActivityAt),
-                                  }),
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
+                          <RelativeTime
+                            at={row.lastActivityAt}
+                            full={format.fullDateTime(row.lastActivityAt)}
+                            className='shrink-0 text-xs text-muted-foreground'
+                          />
                         </span>
-                        {group === 'status' ? null : (
-                          <PortalStatusBadge status={row.customerStatus} />
-                        )}
+                        {/* Whose it is, under a heading of statuses; under one naming the person, its status. */}
+                        <span className='flex min-w-0 items-center text-xs text-muted-foreground'>
+                          {group === 'status' ? (
+                            <span className='min-w-0 truncate'>
+                              {t('portal.list.contact', {
+                                name: row.contact.name,
+                              })}
+                            </span>
+                          ) : (
+                            <PortalStatusBadge
+                              status={row.customerStatus}
+                              size='sm'
+                            />
+                          )}
+                        </span>
                       </Link>
                     </li>
                   );
@@ -422,82 +452,78 @@ function TicketList({
     <PageContainer className={cn(PORTAL_PAGE, 'max-w-4xl')}>
       <PageHeader
         title={t('portal.list.title')}
-        actions={
-          <>
-            {loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            {/* The grouping and the order are not filters: they sit before the filters, then the primary action. Your
-                own tickets only group by status, so there is nothing to choose. */}
-            {scope === 'company' ? (
-              <FilterSelect
-                className='w-auto'
-                value={group === 'contact' ? group : undefined}
-                allLabel={t('portal.list.group.status')}
-                groups={[
-                  {
-                    options: [
-                      {
-                        value: 'contact',
-                        label: t('portal.list.group.contact'),
-                      },
-                    ],
-                  },
-                ]}
-                onChange={(value) => changeParams({ group: value })}
-                aria-label={t('portal.list.group.label')}
-              />
-            ) : null}
+        actions={!deciding && !noTicketsAtAll && !error ? newButton : null}
+      />
+      {/* The way to see the tickets, one row: whose on the left, how they are arranged and narrowed on the right. */}
+      <div className='flex flex-wrap items-center gap-2 border-b pb-2'>
+        {shared ? (
+          <nav aria-label={t('portal.list.tabs.label')} className='flex gap-1'>
+            {(['mine', 'company'] as const).map((tab) => (
+              <NavLink key={tab} className={tabClass} to={tabTarget(tab)}>
+                {t(`portal.list.tabs.${tab}`)}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
+        <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          {/* A person's own tickets only group by status, so there is nothing to choose. */}
+          {scope === 'company' ? (
             <FilterSelect
               className='w-auto'
-              value={sort}
-              allLabel={t('portal.list.sort.activity')}
+              value={group === 'contact' ? group : undefined}
+              allLabel={t('portal.list.group.status')}
               groups={[
                 {
                   options: [
                     {
-                      value: 'createdAt',
-                      label: t('portal.list.sort.created'),
+                      value: 'contact',
+                      label: t('portal.list.group.contact'),
                     },
                   ],
                 },
               ]}
-              onChange={(value) =>
-                changeParams(
-                  value
-                    ? { sort: 'createdAt', order: 'desc' }
-                    : { sort: null, order: null },
-                )
-              }
-              aria-label={t('portal.list.sort.label')}
+              onChange={(value) => changeParams({ group: value })}
+              aria-label={t('portal.list.group.label')}
             />
-            <FilterMenu
-              dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.tickets'),
-              }}
-              onClear={clearFilters}
-            />
-            {!deciding && !noTicketsAtAll && !error ? newButton : null}
-            <RefreshButton loading={loading} onRefresh={reload} />
-          </>
-        }
-      />
-      {shared ? (
-        <nav
-          aria-label={t('portal.list.tabs.label')}
-          className='flex flex-wrap gap-1 border-b pb-2'
-        >
-          {(['mine', 'company'] as const).map((tab) => (
-            <NavLink key={tab} className={tabClass} to={tabTarget(tab)}>
-              {t(`portal.list.tabs.${tab}`)}
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
+          ) : null}
+          <FilterSelect
+            className='w-auto'
+            value={sort}
+            allLabel={t('portal.list.sort.activity')}
+            groups={[
+              {
+                options: [
+                  {
+                    value: 'createdAt',
+                    label: t('portal.list.sort.created'),
+                  },
+                ],
+              },
+            ]}
+            onChange={(value) =>
+              changeParams(
+                value
+                  ? { sort: 'createdAt', order: 'desc' }
+                  : { sort: null, order: null },
+              )
+            }
+            aria-label={t('portal.list.sort.label')}
+          />
+          <FilterMenu
+            dimensions={filterDimensions}
+            keyword={{
+              applied: search,
+              inputProps,
+              onClear: () => clear(),
+              placeholder: t('listToolbar.searchIn.tickets'),
+            }}
+            onClear={clearFilters}
+          />
+        </div>
+      </div>
       {content}
       {/* The create dialog and a ticket's page open over the list and refresh it through its context. */}
       <Outlet context={outletContext} />

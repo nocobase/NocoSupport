@@ -326,6 +326,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(mine.status).toBe(200);
   const seen = await Promise.all(
     mine.body.data.map(async (t: Body) => {
+      // Removal has to take a customer's read mark with its ticket.
+      await send(customer, 'POST', `/portal/tickets/${t.id}/read`);
       const { body } = await send(customer, 'GET', `/portal/tickets/${t.id}`);
       return {
         status: body.data.customerStatus,

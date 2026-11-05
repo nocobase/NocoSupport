@@ -165,6 +165,22 @@ function PortalTicketContent({
     setGone(true);
     reloadList?.();
   }, [reloadList]);
+  // Opened, and whenever something new reaches the open page: what is on screen has been read. If it fails, the list
+  // keeps the mark and the next time tries again.
+  const openId = request.data?.data.id;
+  const seenActivity = request.data?.data.lastActivityAt;
+  useEffect(() => {
+    if (!openId || !seenActivity) return;
+    void api
+      .request({
+        path: `portal/tickets/${encodeURIComponent(openId)}/read`,
+        method: 'POST',
+      })
+      .then(
+        () => reloadList?.(),
+        () => undefined,
+      );
+  }, [api, openId, seenActivity, reloadList]);
   useEffect(() => {
     if (statusOf(request.error) === 404) reloadList?.();
   }, [request.error, reloadList]);

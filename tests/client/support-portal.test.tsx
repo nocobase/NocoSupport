@@ -1,5 +1,11 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
@@ -293,6 +299,10 @@ describe('portal list', () => {
     expect(
       screen.getByRole('region', { name: enUS.portal.status.waitingForYou }),
     ).toContainElement(link);
+    // The number leads the title.
+    expect(link).toHaveTextContent(/^#\d+Export fails/u);
+    // And whose it is.
+    expect(link).toHaveTextContent(`Contact: ${row.contact.name}`);
     expect(
       screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
     ).toBeInTheDocument();
@@ -752,6 +762,69 @@ describe('portal ticket page', () => {
     expect(
       screen.queryByRole('button', { name: enUS.portal.retry }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('what the customer has not read', () => {
+  it('marks a row with a new reply, and marks a ticket read on opening it', async () => {
+    listAnswer = () => page([{ ...row, unread: true }]);
+    await render('/portal/tickets/mine');
+    const link = await screen.findByRole('link', { name: /Export fails/u });
+    expect(link).toHaveTextContent(enUS.portal.list.unread);
+
+    listAnswer = () => page([{ ...row, unread: false }]);
+    await userEvent.click(link);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets/t-1/read',
+          method: 'POST',
+        }),
+      ),
+    );
+  });
+
+  it('marks nothing on a row already read', async () => {
+    listAnswer = () => page([{ ...row, unread: false }]);
+    await render('/portal/tickets/mine');
+    expect(
+      await screen.findByRole('link', { name: /Export fails/u }),
+    ).not.toHaveTextContent(enUS.portal.list.unread);
+  });
+});
+
+describe('the list kept current', () => {
+  it('reads again every minute, with no Refresh, and a read of its own that fails leaves the rows', async () => {
+    const setInterval = vi.spyOn(window, 'setInterval');
+    await render('/portal/tickets/mine');
+    await screen.findByRole('link', { name: /Export fails/u });
+    expect(
+      screen.queryByRole('button', { name: enUS.actions.refresh }),
+    ).toBeNull();
+    const tick = () =>
+      act(() => {
+        const timers = setInterval.mock.calls.filter(
+          ([, delay]) => delay === 60_000,
+        );
+        (timers.at(-1)?.[0] as () => void)();
+      });
+
+    listAnswer = () => page([{ ...row, title: 'Import fails' }]);
+    tick();
+    expect(
+      await screen.findByRole('link', { name: /Import fails/u }),
+    ).toBeInTheDocument();
+
+    const reads = () =>
+      api.mock.calls.filter(([call]) => call.path === 'portal/tickets').length;
+    const before = reads();
+    listAnswer = () => apiError(500);
+    tick();
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(
+      screen.getByRole('link', { name: /Import fails/u }),
+    ).toBeInTheDocument();
+    setInterval.mockRestore();
   });
 });
 

@@ -1489,6 +1489,8 @@ const zhCN: AppResource = {
     retry: '重试',
     back: '返回',
     list: {
+      contact: '联系人：{{name}}',
+      unread: '有新回复',
       title: '工单',
       description: '{{company}} · 在这里提交问题，查看处理进度。',
       descriptionNoCompany: '在这里提交问题，查看处理进度。',
@@ -1501,9 +1503,6 @@ const zhCN: AppResource = {
         contact: '按提交人',
       },
       sort: { label: '排序', activity: '最近动态', created: '最近提交' },
-      replied: '客服 {{time}} 回复',
-      activity: '最近动态 {{time}}',
-      by: '{{name}} 提交',
       sharingOff: '公司已不再共享工单',
       empty: {
         title: '还没有工单',

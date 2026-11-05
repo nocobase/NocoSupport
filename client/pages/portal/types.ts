@@ -19,6 +19,8 @@ export interface PortalTicketSummary {
   readonly createdAt: string;
   readonly lastActivityAt: string;
   readonly lastSupportReplyAt: string | null;
+  /** A support reply came after this customer last opened it. */
+  readonly unread?: boolean;
 }
 
 export interface PortalTicket {

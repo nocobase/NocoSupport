@@ -53,6 +53,11 @@ export async function deleteTicket(
     await detachFiles(connection, 'ticketEntry', String(entry.id), []);
   await detachFiles(connection, 'ticket', id, []);
 
+  await query
+    .deleteFrom('portalTicketReads')
+    .where('ticketId', '=', id)
+    .execute();
+
   // Preserve deduplication tombstones after ticket deletion.
   await connection.repository('supportMailMessages').updateMany({
     filter: { ticketId: id },

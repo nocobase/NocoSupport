@@ -645,6 +645,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
       'id',
       'lastActivityAt',
       'lastSupportReplyAt',
+      'unread',
       'number',
       'title',
     ].sort(),
@@ -1103,4 +1104,64 @@ test('a contact created with portal access signs in with the password answered o
   expect(
     (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data.primary,
   ).toBe(false);
+});
+
+test('a support reply is unread to each customer until they open the ticket', async ({
+  testApp,
+  request,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const created = await send(customer, 'POST', '/portal/tickets', {
+    title: 'Export fails',
+    description: 'It stops halfway.',
+  });
+  expect(created.status).toBe(201);
+  const id = created.body.data.id as string;
+  const unread = async () =>
+    (await send(customer, 'GET', '/portal/tickets?scope=mine')).body.data.find(
+      (row: Body) => row.id === id,
+    ).unread as boolean;
+  const staffWrites = (type: 'note' | 'reply', content: string) =>
+    send(lead, 'POST', `/tickets/${id}/entries`, { type, content });
+
+  // Nothing from support yet, and a note is not said to them.
+  expect(await unread()).toBe(false);
+  await staffWrites('note', 'Internal only');
+  expect(await unread()).toBe(false);
+  expect((await staffWrites('reply', 'Looking at it')).status).toBe(201);
+  expect(await unread()).toBe(true);
+
+  // Reading the ticket alone changes nothing: opening it is said on purpose, and twice is the same.
+  await send(customer, 'GET', `/portal/tickets/${id}`);
+  expect(await unread()).toBe(true);
+  expect(
+    (await send(customer, 'POST', `/portal/tickets/${id}/read`)).status,
+  ).toBe(200);
+  expect(await unread()).toBe(false);
+  expect(
+    (await send(customer, 'POST', `/portal/tickets/${id}/read`)).status,
+  ).toBe(200);
+  expect(await unread()).toBe(false);
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await staffWrites('reply', 'Fixed');
+  expect(await unread()).toBe(true);
+
+  // Staff are not customers, a missing ticket is missing, and it asks for a session.
+  expect((await send(lead, 'POST', `/portal/tickets/${id}/read`)).status).toBe(
+    403,
+  );
+  expect(
+    (await send(customer, 'POST', `/portal/tickets/${randomUUID()}/read`))
+      .status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/portal/tickets/${id}/read`, {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+      })
+    ).status,
+  ).toBe(401);
 });

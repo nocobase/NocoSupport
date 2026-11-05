@@ -66,6 +66,12 @@ const str = (value: unknown): string =>
       : '';
 const iso = (value: unknown): string => toDate(value)?.toISOString() ?? '';
 
+/** Whether the latest support reply came after the customer last opened the ticket. */
+const isUnread = (lastReply: unknown, readAt: string | undefined): boolean => {
+  const reply = toDate(lastReply);
+  if (!reply) return false;
+  return !readAt || reply.getTime() > Date.parse(readAt);
+};
 /** The order a list grouped by status follows: what waits for the customer first, what has ended last. */
 const CUSTOMER_STATUS_GROUPS: readonly CustomerStatus[] = [
   'waitingForYou',
@@ -143,6 +149,9 @@ const PortalTicketSummary = z
     ...ticketCore,
     lastSupportReplyAt: Instant.nullable().meta({
       description: 'The latest support reply.',
+    }),
+    unread: z.boolean().meta({
+      description: 'A support reply came after the caller last opened it.',
     }),
   })
   .meta({ ref: 'PortalTicketSummary' });
@@ -360,7 +369,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
   const summaries = async (caller: PortalCaller, rows: readonly Row[]) => {
     const ids = rows.map((row) => str(row.id));
     if (!ids.length) return [];
-    const [substatuses, contacts, replies] = await Promise.all([
+    const [substatuses, contacts, replies, reads] = await Promise.all([
       root()
         .query.selectFrom('ticketSubstatuses')
         .select(['id', 'key'])
@@ -380,11 +389,20 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         .where('type', '=', 'reply')
         .groupBy('ticketId')
         .execute(),
+      root()
+        .query.selectFrom('portalTicketReads')
+        .select(['ticketId', 'readAt'])
+        .where('ticketId', 'in', ids)
+        .where('userId', '=', str(caller.contact.userId))
+        .execute(),
     ]);
     const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
     const names = new Map(contacts.map((row) => [str(row.id), str(row.name)]));
     const last = new Map(
       replies.map((row) => [str(row.ticketId), row.lastSupportReplyAt]),
+    );
+    const readAt = new Map(
+      reads.map((row) => [str(row.ticketId), iso(row.readAt)]),
     );
     return rows.map((row) => ({
       id: str(row.id),
@@ -401,6 +419,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       lastSupportReplyAt: last.get(str(row.id))
         ? iso(last.get(str(row.id)))
         : null,
+      unread: isUnread(last.get(str(row.id)), readAt.get(str(row.id))),
     }));
   };
 
@@ -415,7 +434,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
 
   const detail = async (caller: PortalCaller, row: Row) => {
     const [summary] = await summaries(caller, [row]);
-    const { lastSupportReplyAt: _reply, ...core } = summary;
+    const { lastSupportReplyAt: _reply, unread: _unread, ...core } = summary;
     const reopens =
       row.status === 'done' && (await withinReopenPeriod(row, new Date()));
     return {
@@ -949,6 +968,54 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         },
         201,
       );
+    },
+  );
+
+  routes.post(
+    '/portal/tickets/:ticketId/read',
+    authenticate,
+    customersOnly,
+    visibleTicket,
+    describeRoute({
+      tags,
+      summary: 'Mark a ticket as read',
+      operationId: 'readPortalTicket',
+      description:
+        'The caller has seen the ticket as it stands: its `unread` is false until support replies again. Each customer has their own, and doing it twice changes nothing but the time.',
+      responses: {
+        '200': dataResponse(z.object({ readAt: Instant })),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'Not there, or not yours (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const userId = str(c.get('portal').contact.userId);
+      const readAt = new Date();
+      const { query } = database.connection();
+      const known = await query
+        .selectFrom('portalTicketReads')
+        .select('ticketId')
+        .where('ticketId', '=', ticketId)
+        .where('userId', '=', userId)
+        .executeTakeFirst();
+      if (known)
+        await query
+          .updateTable('portalTicketReads')
+          .set({ readAt })
+          .where('ticketId', '=', ticketId)
+          .where('userId', '=', userId)
+          .execute();
+      else
+        await query
+          .insertInto('portalTicketReads')
+          .values({ ticketId, userId, readAt })
+          .execute();
+      return c.json({ data: { readAt: readAt.toISOString() } });
     },
   );
 
