@@ -41,8 +41,10 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { LoadError } from '../load-error.js';
+import { companyMark } from '../option-marks.js';
 import { ROW_STACK } from '../list-row-styles.js';
 import type {
+  CompanySummary,
   ContactSummary,
   ContactsOutletContext,
   ListBody,
@@ -122,7 +124,9 @@ export default function ContactsPage(): ReactElement {
     );
     return () => window.clearTimeout(timer);
   }, [companyQuery]);
-  const companyOptions = useListData<{ data: Named[] }>(
+  const companyOptions = useListData<{
+    data: (Named & Pick<CompanySummary, 'logo'>)[];
+  }>(
     companySearch
       ? `companyOptions?${new URLSearchParams({ q: companySearch })}`
       : 'companyOptions',
@@ -236,6 +240,7 @@ export default function ContactsPage(): ReactElement {
             options: (companyOptions.data?.data ?? []).map((company) => ({
               value: company.id,
               label: company.name,
+              icon: companyMark(company),
             })),
             value: companyId ?? null,
             valueLabel: selectedCompanyName || undefined,

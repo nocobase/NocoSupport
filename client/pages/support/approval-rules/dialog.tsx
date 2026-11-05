@@ -36,6 +36,7 @@ import {
 import type { ApprovalItem, ApprovalRule } from '../approvals/types.js';
 import { changedRecord, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -483,6 +484,7 @@ function RuleForm({
             id={`${FORM_ID}-approver`}
             name='approver'
             path='approvalApprovers'
+            mark={personMark}
             query={{ includeSelf: 'true' }}
             value={approver}
             onChange={(value) => {

@@ -154,6 +154,7 @@ const companyForChild = reading('companies', [
   'name',
   'status',
   'ownerId',
+  'logoFileId',
 ]);
 const contactRead = reading('contacts', contactFields);
 const companyServiceRead = reading('companyServices', companyServiceFields);

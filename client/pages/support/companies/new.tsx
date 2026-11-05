@@ -40,6 +40,7 @@ import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RegionPicker } from '../region-picker.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import type {
@@ -582,6 +583,7 @@ function NewCompanyForm({
                 id={`${FORM_ID}-owner`}
                 name='owner'
                 path='supportAssignees'
+                mark={personMark}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}

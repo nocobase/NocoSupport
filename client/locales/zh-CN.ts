@@ -845,7 +845,8 @@ const zhCN: AppResource = {
       contactPlaceholder: '搜索联系人…',
       contactNeedsCompany: '先选择公司',
       noContacts: '这家公司还没有在职的联系人',
-      descriptionHint: '填写客户的原话，例如电话、邮件或聊天里说的内容。',
+      descriptionPlaceholder:
+        '填写客户的原话，例如电话、邮件或聊天里说的内容。',
       ownerMe: '我',
       created: '已创建工单 {{number}}',
       discardTitle: '放弃这张工单？',

@@ -40,6 +40,7 @@ import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import type {
@@ -491,6 +492,7 @@ function NewContactForm({
                   id={`${FORM_ID}-company`}
                   name='company'
                   path='companyOptions'
+                  mark={companyMark}
                   value={fixedCompany}
                   onChange={() => undefined}
                   placeholder=''
@@ -501,6 +503,7 @@ function NewContactForm({
                   id={`${FORM_ID}-company`}
                   name='company'
                   path='companyOptions'
+                  mark={companyMark}
                   value={field.value}
                   onChange={(company) => {
                     field.onChange(company);
@@ -604,6 +607,7 @@ function NewContactForm({
                 id={`${FORM_ID}-owner`}
                 name='owner'
                 path='supportAssignees'
+                mark={personMark}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}

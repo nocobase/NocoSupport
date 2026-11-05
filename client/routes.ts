@@ -74,6 +74,13 @@ function ticketPageRoutes(
                 import('./pages/support/contacts/contact-drawer.js'),
               children: contactTabRoutes(`${owner}-ticket-contact`),
             },
+            {
+              // New ticket over the ticket, which stays in place behind it; beside no ticket it opens over the list.
+              name: `${owner}-ticket-new-ticket`,
+              path: 'new-ticket',
+              authz: 'skip' as const,
+              componentLoader: () => import('./pages/support/tickets/new.js'),
+            },
           ]
         : []),
       {

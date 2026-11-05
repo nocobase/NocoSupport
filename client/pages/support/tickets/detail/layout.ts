@@ -9,6 +9,9 @@ export const FIXED_PAGE =
 export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // Opened from a list, the list's tickets come first from xl up, against the page's left edge.
 export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+// What opens over a ticket or its list renders here: a dialog in its portal, a page anchored over the content area, neither
+// in the flow. A route's loading placeholder would be, and would push the page about for the moment it shows.
+export const OVER_PAGE_OUTLET = 'contents [&>[role=status]]:hidden';
 // No scrollbar: its track would leave a strip beside the rows that the open ticket's and hovered row's colour stop short of.
 export const QUEUE =
   'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:pb-6 xl:[scrollbar-width:none]';

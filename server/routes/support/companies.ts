@@ -640,7 +640,12 @@ export function companyRoutes(
         'Active companies only, each with its owner, whom a new contact belongs to by default. Requires `support.contacts` `create`.',
       responses: {
         '200': dataResponse(
-          CompanySummary.pick({ id: true, name: true, owner: true }).array(),
+          CompanySummary.pick({
+            id: true,
+            name: true,
+            owner: true,
+            logo: true,
+          }).array(),
         ),
         ...apiErrorResponses,
       },
@@ -664,11 +669,13 @@ export function companyRoutes(
         database,
         rows.map((row) => row.ownerId),
       );
+      const logos = await companyLogos(database.connection(), rows);
       return c.json({
         data: rows.map((row) => ({
           id: str(row.id),
           name: str(row.name),
           owner: owners.get(str(row.ownerId)) ?? null,
+          logo: logos.get(str(row.id)) ?? null,
         })),
       });
     },

@@ -22,6 +22,7 @@ import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { useNow } from '../tickets/columns.js';
@@ -465,6 +466,7 @@ function NewTaskForm({
             id={`${FORM_ID}-owner`}
             name='owner'
             path='supportAssignees'
+            mark={personMark}
             value={owner}
             onChange={(value) => {
               setPicked({ owner: value });

@@ -923,7 +923,7 @@ const enUS = {
       contactPlaceholder: 'Search contacts…',
       contactNeedsCompany: 'Choose a company first',
       noContacts: 'This company has no current contacts',
-      descriptionHint:
+      descriptionPlaceholder:
         "Write down the customer's own words from the call, email or chat.",
       ownerMe: 'Me',
       created: 'Created ticket {{number}}',

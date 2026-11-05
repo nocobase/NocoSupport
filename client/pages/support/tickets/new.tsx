@@ -44,6 +44,8 @@ import {
   unattachableFiles,
   violatedFields,
 } from '../errors.js';
+import { PriorityMark, TagBadge } from '../badges.js';
+import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
@@ -348,7 +350,8 @@ function NewTicketForm({
     // The new ticket opens over the same view, in place of this dialog; its title takes the focus (design I-3).
     void navigate(
       {
-        pathname: `../${encodeURIComponent(created.id)}`,
+        // Opened over a ticket, this route is a level further down than over a list.
+        pathname: `${location.pathname.endsWith('/new-ticket') ? '../../' : '../'}${encodeURIComponent(created.id)}`,
         search: location.search,
       },
       { relative: 'path', replace: true, state: { focusTitle: true } },
@@ -484,6 +487,7 @@ function NewTicketForm({
                   id={`${FORM_ID}-company`}
                   name='company'
                   path='ticketOptions/companies'
+                  mark={companyMark}
                   value={fixedCompany}
                   onChange={() => undefined}
                   placeholder=''
@@ -494,6 +498,7 @@ function NewTicketForm({
                   id={`${FORM_ID}-company`}
                   name='company'
                   path='ticketOptions/companies'
+                  mark={companyMark}
                   value={field.value}
                   onChange={(value) => {
                     field.onChange(value);
@@ -528,6 +533,7 @@ function NewTicketForm({
                   id={`${FORM_ID}-contact`}
                   name='contact'
                   path='ticketOptions/contacts'
+                  mark={personMark}
                   value={fixedContact}
                   onChange={() => undefined}
                   placeholder=''
@@ -539,6 +545,7 @@ function NewTicketForm({
                   id={`${FORM_ID}-contact`}
                   name='contact'
                   path='ticketOptions/contacts'
+                  mark={personMark}
                   query={company ? { companyId: company.id } : undefined}
                   disabled={!company}
                   value={field.value}
@@ -588,14 +595,12 @@ function NewTicketForm({
                 ref={field.ref}
                 id={`${FORM_ID}-description`}
                 label={t('tickets.fields.description')}
+                placeholder={t('tickets.create.descriptionPlaceholder')}
                 value={field.value}
                 onChange={field.onChange}
                 pending={pending}
                 invalid={fieldState.invalid}
               />
-              <FieldDescription>
-                {t('tickets.create.descriptionHint')}
-              </FieldDescription>
               <AttachFilesField pending={pending} hideButton hideDone />
               {sendBlockedReason(pending, t) ? (
                 <FieldDescription>
@@ -623,13 +628,23 @@ function NewTicketForm({
                   }}
                 >
                   <SelectTrigger id={`${FORM_ID}-priority`} className='w-full'>
-                    <SelectValue />
+                    <SelectValue>
+                      {(value: Priority) => (
+                        <span className='flex min-w-0 items-center gap-2'>
+                          <PriorityMark priority={value} />
+                          {t(`services.priority.${value}`)}
+                        </span>
+                      )}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className={SELECT_CONTENT}>
                     <SelectGroup>
                       {priorityItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
-                          {item.label}
+                          <span className='flex min-w-0 items-center gap-2'>
+                            <PriorityMark priority={item.value} />
+                            {item.label}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -652,6 +667,7 @@ function NewTicketForm({
                   options={(ticketOptions.options?.tags ?? []).map((tag) => ({
                     value: tag.id,
                     label: tag.name,
+                    render: <TagBadge tag={tag} />,
                   }))}
                   value={field.value}
                   onChange={field.onChange}
@@ -688,6 +704,7 @@ function NewTicketForm({
                   id={`${FORM_ID}-owner`}
                   name='owner'
                   path='supportAssignees'
+                  mark={personMark}
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}

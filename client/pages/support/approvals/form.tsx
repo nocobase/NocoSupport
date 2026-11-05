@@ -54,6 +54,7 @@ import {
 import { EntryFiles } from '../attachments/entry-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import { LoadError } from '../load-error.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -1037,6 +1038,7 @@ function ApprovalForm({
             id={fieldId('approver')}
             name='approver'
             path='approvalApprovers'
+            mark={personMark}
             value={shownApprover}
             onChange={(person) =>
               set(

@@ -266,6 +266,7 @@ function Pages() {
   const ticket = (
     <Route path=':ticketId' element={<TicketPage />}>
       <Route path='edit' element={<EditTicketPage />} />
+      <Route path='new-ticket' element={<NewTicketPage />} />
     </Route>
   );
   return (
@@ -431,8 +432,12 @@ describe('tickets list', () => {
         name: enUS.tickets.create.title,
       });
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/tickets/all/new',
+        '/tickets/all/t-1/new-ticket',
       );
+      // The ticket stays in place behind it.
+      expect(
+        screen.getByRole('heading', { name: summary.title, hidden: true }),
+      ).toBeInTheDocument();
       await userEvent.click(
         within(dialog).getByRole('button', { name: enUS.actions.cancel }),
       );
@@ -442,6 +447,23 @@ describe('tickets list', () => {
         ),
       );
     });
+  });
+
+  it('marks what New ticket offers, with no line under the description', async () => {
+    await render('/tickets/all/new');
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.create.title,
+    });
+    // The priority chosen: its bars beside its word, then the trigger's own arrow.
+    expect(
+      within(dialog)
+        .getByRole('combobox', { name: enUS.tickets.fields.priority })
+        .querySelectorAll('svg').length,
+    ).toBeGreaterThan(1);
+    // The hint is in the field, not a line under it.
+    expect(
+      within(dialog).queryByText(enUS.tickets.create.descriptionPlaceholder),
+    ).not.toBeInTheDocument();
   });
 
   it('puts New ticket only in the empty state while All is empty', async () => {
@@ -857,6 +879,42 @@ describe('new ticket', () => {
     ).toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST', path: 'tickets' }),
+    );
+  });
+
+  it('opens what it created in place of the ticket it was opened over', async () => {
+    createTicket = () => ({ data: { ...detail, id: 't-9', number: 1099 } });
+    await render('/tickets/all/t-1/new-ticket');
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tickets.create.title,
+    });
+    await userEvent.click(
+      within(dialog).getByRole('combobox', {
+        name: enUS.tickets.fields.company,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Acme Robotics/u }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('combobox', {
+        name: enUS.tickets.fields.contact,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Li Lei/u }),
+    );
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: enUS.tickets.fields.title }),
+      'Export is slow',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/tickets/all/t-9',
+      ),
     );
   });
 

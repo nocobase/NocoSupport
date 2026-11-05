@@ -342,6 +342,7 @@ function ticketPage(
           ...companyTabs(`${owner}-ticket-company`),
           `${owner}-ticket-contact`,
           ...contactTabs(`${owner}-ticket-contact`),
+          `${owner}-ticket-new-ticket`,
         ]
       : []),
     `${owner}-ticket-edit`,

@@ -71,6 +71,7 @@ import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { NameInput } from '../name-input.js';
 import { nameLimit, nameWidth, RULE_NAME_MAX } from '../name-width.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -1167,6 +1168,7 @@ function AssignCard({
                 id={`${FORM_ID}-assignees`}
                 name='assignees'
                 path='assignmentCandidates'
+                mark={personMark}
                 value={null}
                 invalid={Boolean(errors.assignees)}
                 placeholder={t('assignmentRules.form.addPerson')}

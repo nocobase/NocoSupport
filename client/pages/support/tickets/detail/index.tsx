@@ -77,6 +77,7 @@ import {
   MIDDLE,
   MIDDLE_EDGES,
   MIDDLE_EDGES_BESIDE_QUEUE,
+  OVER_PAGE_OUTLET,
   QUEUE,
   QUEUE_COLUMNS,
 } from './layout.js';
@@ -570,7 +571,11 @@ function TicketPageContent({
     <>
       {body}
       {/* The edit dialog, the task dialogs and a linked task's page stack on this page (I9), a layer over all of it. */}
-      {outletContext ? <Outlet context={outletContext} /> : null}
+      {outletContext ? (
+        <div className={OVER_PAGE_OUTLET}>
+          <Outlet context={outletContext} />
+        </div>
+      ) : null}
     </>
   );
 }

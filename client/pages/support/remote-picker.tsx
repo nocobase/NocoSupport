@@ -1,6 +1,12 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
@@ -12,6 +18,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from '#components/ui/combobox';
+import { InputGroupAddon } from '#components/ui/input-group';
 import { cn } from 'cn';
 
 import { statusOf } from './errors.js';
@@ -39,6 +46,8 @@ export interface RemotePickerProps {
    * (such as tasks by title, or tickets by number and title). Read when the answer arrives, so it may be inline.
    */
   readonly toOption?: (row: never) => Named;
+  /** What marks a record beside its name, in the list and once chosen (`option-marks.tsx`). */
+  readonly mark?: (option: Named) => ReactNode;
 }
 
 /**
@@ -60,6 +69,7 @@ export function RemotePicker({
   className,
   'aria-label': ariaLabel,
   toOption,
+  mark,
 }: RemotePickerProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -183,7 +193,11 @@ export function RemotePicker({
         onBlur={onBlur}
         disabled={disabled}
         showClear={value !== null}
-      />
+      >
+        {value && mark ? (
+          <InputGroupAddon align='inline-start'>{mark(value)}</InputGroupAddon>
+        ) : null}
+      </ComboboxInput>
       <ComboboxContent>
         <ComboboxEmpty>
           {loading ? t('status.loading') : t('support.picker.empty')}
@@ -191,6 +205,7 @@ export function RemotePicker({
         <ComboboxList>
           {(item: Named) => (
             <ComboboxItem key={item.id} value={item}>
+              {mark?.(item)}
               {item.name}
             </ComboboxItem>
           )}

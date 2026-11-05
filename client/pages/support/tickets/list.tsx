@@ -50,6 +50,7 @@ import {
 } from './created-presets.js';
 import { TicketChannelIcon } from './channel.js';
 import { useTicketFormat } from './format.js';
+import { OVER_PAGE_OUTLET } from './detail/layout.js';
 import { TicketQueue } from './detail/queue.js';
 import { useTicketOptions } from './options.js';
 import { useMoreTickets } from './use-more-tickets.js';
@@ -199,6 +200,10 @@ export function TicketList({
     action: 'create',
   });
   const canCreate = createPermission.can;
+  // Fetched ahead, so New ticket opens at the click.
+  useEffect(() => {
+    if (canCreate) void import('./new.js').catch(() => undefined);
+  }, [canCreate]);
 
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
@@ -626,7 +631,12 @@ export function TicketList({
       keyword,
       onClearFilters: clearFilters,
       newTicket: canCreate
-        ? { pathname: `${ownPath}/new`, search: location.search }
+        ? {
+            pathname: ticketOpen
+              ? `${ownPath}/${open}/new-ticket`
+              : `${ownPath}/new`,
+            search: location.search,
+          }
         : undefined,
       sort: queueSortOf(sort),
       defaultSort: queueSortOf(defaultSort) as QueueSort,
@@ -750,7 +760,9 @@ export function TicketList({
       {content}
       <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}
-      <Outlet context={outletContext} />
+      <div className={OVER_PAGE_OUTLET}>
+        <Outlet context={outletContext} />
+      </div>
     </PageContainer>
   );
 }
