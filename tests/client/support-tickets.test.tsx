@@ -126,7 +126,6 @@ const detail = {
     endDate: '2026-12-31',
     termStatus: 'active',
   },
-  serviceNeedsChoice: false,
   participants: [],
   createdBy: agent,
   pausedUntil: null,
@@ -1427,6 +1426,28 @@ describe('ticket page', () => {
     expect(
       screen.getAllByText(enUS.tickets.sla.respondedLate).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('says under the service that it ended and that the SLA still follows it, as plain text', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        service: {
+          ...detail.service,
+          termStatus: 'expired',
+          endDate: '2026-10-21',
+        },
+      },
+    });
+    await render('/tickets/all/t-1');
+    const notice = await screen.findByText(
+      new RegExp(
+        `^${enUS.tickets.customer.expired.replace('{{date}}', '.+')}$`,
+        'u',
+      ),
+    );
+    expect(notice.closest('[role="alert"]')).toBeNull();
+    expect(notice.closest('p')).toHaveClass('text-muted-foreground');
   });
 
   it('marks the contact with their initial, outside the link to them', async () => {

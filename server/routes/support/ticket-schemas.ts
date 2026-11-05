@@ -400,7 +400,6 @@ export const TicketDetail = TicketSummary.extend({
       termStatus: z.enum(SERVICE_TERM_STATUSES).nullable(),
     })
     .nullable(),
-  serviceNeedsChoice: z.boolean(),
   impact: z.enum(TICKET_IMPACTS).nullable().meta({
     description:
       'How far the problem reaches, as the customer said submitting it in the portal; null when they did not say.',

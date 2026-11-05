@@ -356,6 +356,17 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   }
   for (const state of ['notStarted', 'active', 'expiring', 'expired', null])
     expect(termStates).toContain(state);
+  // A company holds one service at a time, in the story as anywhere.
+  for (const term of zhCN.terms)
+    expect(
+      zhCN.terms.filter(
+        (other) =>
+          other.company === term.company &&
+          other.service !== term.service &&
+          other.startDays <= term.endDays &&
+          other.endDays >= term.startDays,
+      ),
+    ).toEqual([]);
   // Its warnings are round numbers, not shares of the time limits.
   const premium = (await send(demoLead, 'GET', '/services')).body.data.find(
     (row: Body) =>

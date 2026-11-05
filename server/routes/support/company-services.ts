@@ -93,6 +93,42 @@ const endBeforeStart = () =>
     'The end date is before the start date.',
   );
 
+/**
+ * A company holds one service at a time, which is how a new ticket knows its service. Terms of the same service may
+ * overlap, as an early renewal does; to move to another service, the current one must end before the new one starts.
+ */
+async function requireNoOtherServiceAtThatTime(
+  database: DatabaseManager,
+  term: {
+    readonly companyId: string;
+    readonly serviceId: string;
+    readonly startDate: string;
+    readonly endDate: string;
+    readonly exceptId?: string;
+  },
+): Promise<void> {
+  const rows = await database
+    .connection()
+    .query.selectFrom('companyServices')
+    .select(['id', 'serviceId', 'startDate', 'endDate'])
+    .where('companyId', '=', term.companyId)
+    .execute();
+  const day = (value: unknown) => str(value).slice(0, 10);
+  const overlaps = rows.some(
+    (row) =>
+      str(row.id) !== term.exceptId &&
+      str(row.serviceId) !== term.serviceId &&
+      day(row.startDate) <= day(term.endDate) &&
+      day(row.endDate) >= day(term.startDate),
+  );
+  if (overlaps)
+    throw fieldError(
+      'startDate',
+      'SERVICE_TERM_OVERLAP',
+      'Another service of this company covers these dates.',
+    );
+}
+
 /** The service a company is given or switched to: it must exist and be enabled. */
 async function requireEnabledService(
   database: DatabaseManager,
@@ -200,7 +236,7 @@ export function companyServiceRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The company is inactive (`COMPANY_INACTIVE`), or a field is invalid (`SERVICE_NOT_FOUND`, `SERVICE_DISABLED`, `END_BEFORE_START`).',
+          'The company is inactive (`COMPANY_INACTIVE`), or a field is invalid (`SERVICE_NOT_FOUND`, `SERVICE_DISABLED`, `END_BEFORE_START`, or `SERVICE_TERM_OVERLAP` when another service covers these dates).',
         ),
         '404': apiErrorResponse(
           404,
@@ -230,6 +266,12 @@ export function companyServiceRoutes(
         input.serviceId,
       );
       if (input.endDate < input.startDate) throw endBeforeStart();
+      await requireNoOtherServiceAtThatTime(database, {
+        companyId,
+        serviceId: input.serviceId,
+        startDate: input.startDate,
+        endDate: input.endDate,
+      });
       const now = new Date();
       const { record } = await database
         .repository('companyServices')
@@ -314,7 +356,7 @@ export function companyServiceRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`SERVICE_NOT_FOUND`, `SERVICE_DISABLED`, `END_BEFORE_START`).',
+          'A field is invalid (`SERVICE_NOT_FOUND`, `SERVICE_DISABLED`, `END_BEFORE_START`, or `SERVICE_TERM_OVERLAP` when another service covers these dates).',
         ),
         '404': apiErrorResponse(
           404,
@@ -344,6 +386,13 @@ export function companyServiceRoutes(
       const startDate = input.startDate ?? str(current.startDate);
       const endDate = input.endDate ?? str(current.endDate);
       if (endDate < startDate) throw endBeforeStart();
+      await requireNoOtherServiceAtThatTime(database, {
+        companyId: str(current.companyId),
+        serviceId: input.serviceId ?? str(current.serviceId),
+        startDate,
+        endDate,
+        exceptId: companyServiceId,
+      });
       const values = presentValues(input, [
         'serviceId',
         'startDate',

@@ -315,7 +315,6 @@ const ticketFields = [
   'slaWarnAt',
   'slaDueAt',
   'slaBreached',
-  'serviceNeedsChoice',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -326,7 +325,6 @@ const ticketHandled = [
   'description',
   'priority',
   'serviceId',
-  'serviceNeedsChoice',
   'slaPolicy',
   'firstResponseDueAt',
   'firstRespondedAt',

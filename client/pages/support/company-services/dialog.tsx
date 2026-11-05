@@ -449,6 +449,10 @@ function CompanyServiceForm({
         form.setError('endDate', {
           message: t('companyServices.form.endBeforeStart'),
         });
+      } else if (reason === 'SERVICE_TERM_OVERLAP') {
+        form.setError('startDate', {
+          message: t('companyServices.form.termOverlap'),
+        });
       } else if (reason === 'SERVICE_DISABLED') {
         form.setError('serviceId', {
           message: t('companyServices.form.serviceDisabled'),

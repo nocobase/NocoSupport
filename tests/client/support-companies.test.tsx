@@ -252,11 +252,11 @@ describe('companies list', () => {
     // No urgent tickets, no urgent count.
     expect(within(card).queryByText(/urgent/u)).not.toBeInTheDocument();
     expect(within(card).getByText(agent.name)).toBeInTheDocument();
-    // The service by name, then where it stands.
-    expect(within(card).getByText('Premium ·')).toBeInTheDocument();
+    // The service by name; one in force says nothing more.
+    expect(within(card).getByText('Premium')).toBeInTheDocument();
     expect(
-      within(card).getByText(enUS.companies.card.service.active),
-    ).toBeInTheDocument();
+      within(card).queryByText(enUS.companies.card.service.active),
+    ).not.toBeInTheDocument();
     expect(within(card).getByText('3 hours ago')).toBeInTheDocument();
 
     // A company with nothing open says so calmly, and an inactive one carries its status.

@@ -13,7 +13,6 @@ import {
   PropertyRow,
   PropertySelect,
 } from '#components/property-fields';
-import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 
@@ -419,9 +418,25 @@ export function CustomerCard({
   );
   const heldIds = new Set(held.map((option) => option.id));
   const serviceChangeable =
-    ticket.serviceNeedsChoice ||
-    heldIds.size > 1 ||
-    (heldIds.size === 1 && !heldIds.has(service?.id ?? ''));
+    heldIds.size > 1 || (heldIds.size === 1 && !heldIds.has(service?.id ?? ''));
+  // Opens the Service row's own editor, the one place a service is chosen (design §3.4).
+  const openServiceEditor = (
+    <Button
+      variant='link'
+      size='xs'
+      className='h-auto p-0 text-xs font-normal'
+      disabled={services.items === undefined}
+      onClick={() =>
+        document
+          .getElementById(`${ID}-service`)
+          ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      }
+    >
+      {service
+        ? t('tickets.customer.changeService')
+        : t('tickets.customer.chooseService')}
+    </Button>
+  );
 
   return (
     <PropertyCard
@@ -536,38 +551,19 @@ export function CustomerCard({
             </Button>
           </div>
         ) : null}
-        {ticket.serviceNeedsChoice && handle ? (
+        {/* The tag on the row already says it ended: this says what follows, and how to change it. */}
+        {service?.termStatus === 'expired' && service.endDate ? (
           <p className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
-            <span>{t('tickets.customer.needsChoice')}</span>
-            {/* Opens the Service row's own editor, the one place a service is chosen (design §3.4). */}
-            <Button
-              variant='link'
-              size='xs'
-              className='h-auto p-0 text-xs font-normal text-foreground'
-              disabled={services.items === undefined}
-              onClick={() =>
-                document
-                  .getElementById(`${ID}-service`)
-                  ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-              }
-            >
-              {service
-                ? t('tickets.customer.changeService')
-                : t('tickets.customer.chooseService')}
-            </Button>
+            <span>
+              {t('tickets.customer.expired', {
+                date: format.date(service.endDate),
+              })}
+            </span>
+            {handle && serviceChangeable ? openServiceEditor : null}
           </p>
         ) : null}
         <RowError message={errors.serviceId} />
       </PropertyRow>
-      {service?.termStatus === 'expired' && service.endDate ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {t('tickets.customer.expired', {
-              date: format.date(service.endDate),
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
     </PropertyCard>
   );
 }

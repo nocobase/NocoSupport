@@ -109,6 +109,8 @@ function ServiceMeta({
   } else label = t(`companies.card.service.${service.state}`);
   // The strictest service by name, and how many more; all of them on hover.
   const [first, ...more] = service.services;
+  // A service in force goes without saying: only one that needs a look says how it stands.
+  const shownLabel = first && service.state === 'active' ? null : label;
   const title = [service.services.join('、'), service.endsAt]
     .filter(Boolean)
     .join(' · ');
@@ -125,10 +127,10 @@ function ServiceMeta({
         <span className='truncate text-foreground/80'>
           {first}
           {more.length ? ` +${more.length}` : ''}
-          {' · '}
+          {shownLabel ? ' · ' : ''}
         </span>
       ) : null}
-      {label}
+      {shownLabel}
     </span>
   );
 }

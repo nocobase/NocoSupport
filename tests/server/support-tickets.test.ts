@@ -177,7 +177,6 @@ test('creating a ticket checks its customer, owner and operation key', async ({
     source: 'manual',
     ownerId: agent.user.id,
     service: { id: 'service-standard', isDefault: true },
-    serviceNeedsChoice: false,
     version: 1,
     can: { handle: true, assign: false },
     sla: { status: 'ok' },
@@ -762,7 +761,7 @@ test('each next response that ends leaves its round, and the ticket says how the
   ]);
 });
 
-test('a ticket takes the company’s service, or asks for one when it has several', async ({
+test('a ticket takes the service the company holds, and someone may change it', async ({
   testApp,
 }) => {
   const { agent, lead, company, contact } = await world(testApp);
@@ -794,48 +793,44 @@ test('a ticket takes the company’s service, or asks for one when it has severa
   // The premium service's urgent first response is 30 minutes.
   expect(one.sla.timers.firstResponse.target).toBe(30);
 
-  await term('service-standard');
-  const several = (await create()).body.data;
-  expect(several).toMatchObject({
-    serviceNeedsChoice: true,
-    service: { id: 'service-standard' },
-  });
-  // A renewal that overlaps the first premium term: still one option, with the term that runs longest.
-  await send(lead, 'POST', `/companies/${company.id}/services`, {
-    serviceId: 'service-premium',
-    startDate: '2020-01-01',
-    endDate: '2098-12-31',
-  });
-  const options = await send(
-    agent,
-    'GET',
-    `/tickets/${several.id}/serviceOptions`,
+  // A company holds one service at a time.
+  expect((await term('service-standard')).body.error.reason).toBe(
+    'SERVICE_TERM_OVERLAP',
   );
-  // One option per service; the default service held under a term is that term's option, marked default.
+  // A renewal that overlaps the first premium term: still one option, with the term that runs longest.
+  expect(
+    (
+      await send(lead, 'POST', `/companies/${company.id}/services`, {
+        serviceId: 'service-premium',
+        startDate: '2020-01-01',
+        endDate: '2098-12-31',
+      })
+    ).status,
+  ).toBe(201);
+  const options = await send(agent, 'GET', `/tickets/${one.id}/serviceOptions`);
+  // The service it holds, and the catalog default.
   expect(
     options.body.data
       .map((o: Body) => [o.id, o.isDefault, o.endDate])
       .sort((a: string[], b: string[]) => a[0].localeCompare(b[0])),
   ).toEqual([
     ['service-premium', false, '2099-12-31'],
-    ['service-standard', true, '2099-12-31'],
+    ['service-standard', true, null],
   ]);
   expect(
     (
-      await send(lead, 'PATCH', `/tickets/${several.id}`, {
-        version: several.version,
+      await send(lead, 'PATCH', `/tickets/${one.id}`, {
+        version: one.version,
         serviceId: 'nope',
       })
     ).body.error.reason,
   ).toBe('SERVICE_INVALID');
-  const chosen = await send(lead, 'PATCH', `/tickets/${several.id}`, {
-    version: several.version,
-    serviceId: 'service-premium',
+  const changed = await send(lead, 'PATCH', `/tickets/${one.id}`, {
+    version: one.version,
+    serviceId: 'service-standard',
   });
-  expect(chosen.body.data).toMatchObject({
-    serviceNeedsChoice: false,
-    service: { id: 'service-premium' },
-    sla: { timers: { firstResponse: { target: 30 } } },
+  expect(changed.body.data).toMatchObject({
+    service: { id: 'service-standard' },
   });
 
   // Lists filter and sort in the database.
@@ -844,7 +839,7 @@ test('a ticket takes the company’s service, or asks for one when it has severa
     'GET',
     `/tickets?view=unassigned&sort=priority&companyId=${company.id}`,
   );
-  expect(list.body.meta.total).toBe(3);
+  expect(list.body.meta.total).toBe(2);
   // By its number as it reads, and as it read before, which old notices still say.
   expect(
     (
@@ -870,7 +865,7 @@ test('a ticket takes the company’s service, or asks for one when it has severa
         `/tickets?sort=attention&status=open&companyId=${company.id}`,
       )
     ).body.meta.total,
-  ).toBe(3);
+  ).toBe(2);
 });
 
 test('lists sort by the ticket number and by status rank, and refuse other fields', async ({

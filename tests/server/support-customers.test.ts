@@ -364,8 +364,8 @@ test('a supervisor manages services, primary contacts and conflicts', async ({
     },
     {
       serviceId: 'service-premium',
-      startDate: '2099-01-01',
-      endDate: '2099-12-31',
+      startDate: '2100-01-01',
+      endDate: '2100-12-31',
     },
   ])
     expect(
@@ -382,6 +382,40 @@ test('a supervisor manages services, primary contacts and conflicts', async ({
     endDate: '2026-01-01',
   });
   expect(before.body!.error.reason).toBe('END_BEFORE_START');
+
+  // One service at a time: another service may start only once this one has ended, and an edit is held to the same.
+  const overlap = (startDate: string, endDate: string, serviceId: string) =>
+    send(lead, 'POST', `/companies/${companyId}/services`, {
+      serviceId,
+      startDate,
+      endDate,
+    });
+  const taken = services.body!.data.find(
+    (s: { status: string }) => s.status === 'notStarted',
+  ) as { id: string; serviceId: string; endDate: string; version: number };
+  const otherService =
+    taken.serviceId === 'service-premium'
+      ? 'service-standard'
+      : 'service-premium';
+  expect(
+    (await overlap('2100-06-01', '2100-06-30', otherService)).body!.error
+      .reason,
+  ).toBe('SERVICE_TERM_OVERLAP');
+  // The same service may overlap itself, as an early renewal does.
+  const renewal = await overlap('2100-06-01', '2101-06-30', taken.serviceId);
+  expect(renewal.status).toBe(201);
+  const after = await overlap('2101-07-01', '2101-07-31', otherService);
+  expect(after.status).toBe(201);
+  expect(
+    (
+      await send(lead, 'PATCH', `/companyServices/${after.body!.data.id}`, {
+        version: after.body!.data.version,
+        startDate: '2101-06-30',
+      })
+    ).body!.error.reason,
+  ).toBe('SERVICE_TERM_OVERLAP');
+  for (const added of [renewal, after])
+    await send(lead, 'DELETE', `/companyServices/${added.body!.data.id}`);
 
   expect(
     (await send(lead, 'DELETE', `/companies/${companyId}`)).body!.error.reason,

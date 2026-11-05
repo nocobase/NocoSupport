@@ -172,7 +172,6 @@ export interface TicketDetail extends Omit<
       })
     | null;
   readonly service: TicketService | null;
-  readonly serviceNeedsChoice: boolean;
   /** How far the problem reaches, as the customer said submitting it in the portal. */
   readonly impact?: 'self' | 'team' | 'business' | null;
   readonly participants: readonly Named[];

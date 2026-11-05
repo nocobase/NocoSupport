@@ -842,7 +842,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             serviceId = input.serviceId;
             values.serviceId = serviceId;
           }
-          if (row.serviceNeedsChoice) values.serviceNeedsChoice = false;
         }
         if (values.priority !== undefined || values.serviceId !== undefined) {
           const service = await connection
@@ -916,8 +915,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
-        if (!activities.length && values.serviceNeedsChoice === undefined)
-          return 'unchanged' as const;
+        if (!activities.length) return 'unchanged' as const;
         if (
           !(await updateTicketIf(connection, ticketId, input.version, {
             ...values,

@@ -415,26 +415,24 @@ export async function serviceOptionsOf(
 }
 
 /**
- * The service a new ticket of the company gets: its one active service; the catalog default, to be chosen by
- * hand, when it holds several; the default when it holds none.
+ * The service a new ticket of the company gets: the one it holds today, the catalog default when it holds none. Saving
+ * a term refuses a second service at the same time; a company that held two before that rule takes the one running
+ * longest.
  */
 export async function matchService(
   connection: DatabaseConnection,
   companyId: string,
   today: string = localDate(),
-): Promise<{ service: Row; needsChoice: boolean }> {
+): Promise<Row> {
   const { terms, services, defaultService } = await companyTerms(
     connection,
     companyId,
     today,
   );
-  const active = unique(
-    terms
-      .filter((term) => isActiveTerm(term.status))
-      .map((term) => term.serviceId),
-  ).filter((id) => services.has(id));
-  if (active.length === 1)
-    return { service: services.get(active[0])!, needsChoice: false };
+  const held = terms
+    .filter((term) => isActiveTerm(term.status) && services.has(term.serviceId))
+    .sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
+  if (held) return services.get(held.serviceId)!;
   if (!defaultService)
     throw new ApiError({
       status: 'FAILED_PRECONDITION',
@@ -442,7 +440,7 @@ export async function matchService(
       domain: SUPPORT_DOMAIN,
       message: 'The service catalog has no default service.',
     });
-  return { service: defaultService, needsChoice: active.length > 1 };
+  return defaultService;
 }
 
 /** The ticket's service as the detail shows it: which of the company's terms it follows, and where that term is. */
@@ -621,7 +619,7 @@ export async function createTicket(
   options: CreateTicketOptions = {},
 ): Promise<{ id: string; number: number }> {
   const now = options.now ?? new Date();
-  const [{ service, needsChoice }, initial, number] = [
+  const [service, initial, number] = [
     await matchService(connection, input.companyId),
     await connection
       .repository('ticketSubstatuses')
@@ -660,7 +658,6 @@ export async function createTicket(
       slaPolicy: policy,
       pausedMinutes: 0,
       slaBreached: false,
-      serviceNeedsChoice: needsChoice,
       ...schedule,
       customerActivityAt: now,
       createdAt: now,
@@ -948,7 +945,6 @@ export async function ticketDetail(
         }
       : null,
     service,
-    serviceNeedsChoice: Boolean(row.serviceNeedsChoice),
     impact: (TICKET_IMPACTS as readonly unknown[]).includes(row.impact)
       ? (row.impact as TicketImpact)
       : null,

@@ -542,6 +542,7 @@ const zhCN: AppResource = {
       startRequired: '请选择生效日期',
       endRequired: '请选择到期日期',
       endBeforeStart: '到期日期不能早于生效日期',
+      termOverlap: '这段时间已有其他服务生效，请先调整它的日期',
       serviceDisabled: '这个服务已停用，请重新选择',
       companyInactive: '这家公司已停用，不能添加服务。',
       optionsFailed: '选项加载失败。',
@@ -1023,9 +1024,7 @@ const zhCN: AppResource = {
       defaultService: '默认服务',
       chooseService: '选择服务',
       changeService: '修改',
-      needsChoice: '有多份生效中的服务',
-      expired:
-        '服务已于 {{date}} 到期。SLA 仍按它计算；客户已续约时请更换服务。',
+      expired: '{{date}} 到期，SLA 仍按此服务计算',
       serviceOption: '{{name}} · {{date}} 到期',
     },
     empty: {

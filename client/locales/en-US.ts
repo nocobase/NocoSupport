@@ -601,6 +601,8 @@ const enUS = {
       startRequired: 'Choose a start date',
       endRequired: 'Choose an end date',
       endBeforeStart: 'The end date cannot be before the start date',
+      termOverlap:
+        'Another service covers these dates. Change its dates first.',
       serviceDisabled: 'This service is disabled. Choose another one',
       companyInactive: 'This company is inactive, so services cannot be added.',
       optionsFailed: "Couldn't load the options.",
@@ -1112,9 +1114,7 @@ const enUS = {
       defaultService: 'Default service',
       chooseService: 'Choose service',
       changeService: 'Change',
-      needsChoice: 'Several active services',
-      expired:
-        'The service ended on {{date}}. SLA still uses it; change the service if the customer renewed.',
+      expired: 'Ended {{date}}. SLA still follows this service.',
       serviceOption: '{{name}} · ends {{date}}',
     },
     empty: {

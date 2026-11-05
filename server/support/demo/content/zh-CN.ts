@@ -815,7 +815,6 @@ const content: DemoContent = {
   ],
   terms: [
     { company: 'hengtong', service: 'premium', startDays: -200, endDays: 165 },
-    { company: 'hengtong', service: 'standard', startDays: -100, endDays: 265 },
     { company: 'yunfan', service: 'standard', startDays: -345, endDays: 20 },
     { company: 'kangrui', service: 'premium', startDays: -60, endDays: 305 },
     { company: 'xinghe', service: 'standard', startDays: -380, endDays: -15 },
@@ -824,7 +823,7 @@ const content: DemoContent = {
     { company: 'haichuan', service: 'standard', startDays: -150, endDays: 215 },
     { company: 'huaxin', service: 'premium', startDays: -90, endDays: 275 },
     { company: 'jinhe', service: 'standard', startDays: -240, endDays: 125 },
-    { company: 'lvyuan', service: 'standard', startDays: -20, endDays: 345 },
+    { company: 'lvyuan', service: 'standard', startDays: -20, endDays: 29 },
     { company: 'lvyuan', service: 'premium', startDays: 30, endDays: 395 },
     { company: 'zhongjian', service: 'premium', startDays: -300, endDays: 65 },
     { company: 'renhe', service: 'standard', startDays: 14, endDays: 379 },
