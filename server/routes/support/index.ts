@@ -2,6 +2,7 @@ import {
   authenticationToken,
   userAdministrationServiceToken,
 } from '@nocobase/app-plugin-authentication';
+import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -31,6 +32,8 @@ import { ticketRoutes } from './tickets.js';
 import { workflowRoutes } from './workflows.js';
 import { taskRoutes } from './tasks.js';
 import { portalRoutes } from './portal.js';
+import { apiClientRoutes } from './api-clients.js';
+import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
   lifecycleRuntimeToken,
@@ -96,6 +99,30 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       portalRoutes({ database, runtime, appName: app.appName, authenticate }),
+    );
+    // The API channel authorizes by the key's company, not by business permissions.
+    router.route(
+      '/',
+      integrationRoutes({
+        database,
+        runtime,
+        appName: app.appName,
+        // A service account's key is refused everywhere else: these routes alone admit it, and hold it to its company.
+        authenticate: app.container
+          .resolve(authenticationToken)
+          .required({ scopedKeys: true }),
+      }),
+    );
+    router.route(
+      '/',
+      apiClientRoutes({
+        database,
+        appName: app.appName,
+        authenticate,
+        authorization,
+        accounts,
+        keys: () => app.container.resolve(scopedApiKeysToken),
+      }),
     );
     router.route(
       '/',

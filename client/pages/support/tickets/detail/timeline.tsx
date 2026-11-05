@@ -125,7 +125,10 @@ export function Timeline({
   const withCustomer = (entry: Entry) =>
     entry.type === 'customerMessage' ||
     entry.type === 'reply' ||
-    (entry.type === 'note' && !ticket.portalVisible && !ticket.hasMailThread);
+    (entry.type === 'note' &&
+      ticket.source !== 'api' &&
+      !ticket.portalVisible &&
+      !ticket.hasMailThread);
   const shown = (
     opensWithDescription
       ? entries.filter(
@@ -300,7 +303,9 @@ function EntryItem({
         label={t('tickets.timeline.reply')}
         // A reply reaches the customer unless it says otherwise.
         meta={
-          ticket.portalVisible || ticket.hasMailThread
+          ticket.portalVisible ||
+          ticket.hasMailThread ||
+          ticket.source === 'api'
             ? []
             : [t('tickets.timeline.replyManual')]
         }

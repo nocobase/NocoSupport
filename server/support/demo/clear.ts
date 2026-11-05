@@ -12,6 +12,7 @@
 // It works from ids, so records edited or deleted by hand since the import are no obstacle, and it can run again
 // after a failure.
 
+import { removeUserApiKeys } from '@nocobase/app-plugin-api-keys/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
 import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server';
@@ -291,6 +292,17 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'id',
       tracked.companyServices,
     );
+    // API access someone gave a demo company goes with it, its keys first.
+    const apiClients = companies.length
+      ? await connection.query
+          .selectFrom('supportApiClients')
+          .select('serviceUserId')
+          .where('companyId', 'in', companies)
+          .execute()
+      : [];
+    for (const { serviceUserId } of apiClients)
+      await removeUserApiKeys(connection, String(serviceUserId), ['default']);
+    await deleteWhere(connection, 'supportApiClients', 'companyId', companies);
     await deleteWhere(connection, 'contacts', 'id', contacts);
     await deleteWhere(connection, 'companies', 'id', companies);
 

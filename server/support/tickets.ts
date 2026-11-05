@@ -544,7 +544,9 @@ export interface NewTicket {
   tagIds: readonly string[];
   ownerId: string | null;
   /** `portal` when the customer submitted it; `manual` by default. */
-  source?: 'manual' | 'portal' | 'email';
+  source?: 'manual' | 'portal' | 'email' | 'api';
+  /** The API caller's own reference to it, unique within the company. */
+  externalId?: string | null;
   /** How far the problem reaches, as the customer said in the portal. */
   impact?: TicketImpact | null;
 }
@@ -660,6 +662,7 @@ export async function createTicket(
       contactId: input.contactId,
       serviceId: str(service.id),
       source: input.source ?? 'manual',
+      externalId: input.externalId ?? null,
       impact: input.impact ?? null,
       priority: input.priority,
       ownerId: input.ownerId,
@@ -781,7 +784,7 @@ export interface TicketSummaryView {
   status: TicketState;
   substatus: SubstatusView | null;
   priority: Priority;
-  source: 'manual' | 'portal' | 'email';
+  source: 'manual' | 'portal' | 'email' | 'api';
   company: CompanyRef | null;
   contact: Named | null;
   serviceId: string;
@@ -851,11 +854,11 @@ export async function ticketSummaries(
       substatus: substatuses.get(str(row.substatusId)) ?? null,
       priority: str(row.priority) as Priority,
       source:
-        row.source === 'email'
-          ? 'email'
-          : row.source === 'portal'
-            ? 'portal'
-            : 'manual',
+        row.source === 'email' ||
+        row.source === 'portal' ||
+        row.source === 'api'
+          ? row.source
+          : 'manual',
       company: companyRef(companies.get(str(row.companyId)), logos),
       contact: named(contacts, row.contactId),
       serviceId: str(row.serviceId),
@@ -979,6 +982,7 @@ export async function ticketDetail(
     portalVisible: portalAudience !== null,
     hasMailThread: mailLinked,
     mergedIntoId: text(row.mergedIntoId),
+    externalId: text(row.externalId),
     portalAudience,
     ...summary,
     description: text(row.description),

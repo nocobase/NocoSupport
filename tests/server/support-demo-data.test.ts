@@ -523,9 +523,29 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     })
     .execute();
 
+  // API access someone gave a demo company goes with it, and its key stops.
+  const demoCompany = await query()
+    .selectFrom('supportDemoRecords')
+    .select('recordId')
+    .where('collection', '=', 'companies')
+    .executeTakeFirstOrThrow();
+  const access = await send(lead, 'POST', '/supportApiClients', {
+    name: 'Demo ERP',
+    companyId: String(demoCompany.recordId),
+  });
+  expect(access.status).toBe(201);
+  const apiKey = access.body.data.secret as string;
+  const viaKey = () =>
+    request('/integration/tickets', { headers: { 'x-api-key': apiKey } });
+  expect((await viaKey()).status).toBe(200);
+
   const clearing = await send(lead, 'POST', '/demoData/clear', {});
   expect(clearing.status).toBe(202);
   await demo.idle();
+  expect(
+    await query().selectFrom('supportApiClients').select('id').execute(),
+  ).toEqual([]);
+  expect((await viaKey()).status).toBeGreaterThanOrEqual(401);
   const cleared = (await send(lead, 'GET', '/demoData')).body.data;
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');

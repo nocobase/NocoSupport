@@ -1278,7 +1278,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             // Notes record a response only when neither the portal nor an email thread can carry a public reply.
             const responds =
               input.type === 'reply' ||
-              (!(await hasMailThread(transaction, ticketId)) &&
+              (row.source !== 'api' &&
+                !(await hasMailThread(transaction, ticketId)) &&
                 (await portalAudienceOf(transaction, row)) === null);
             const changes = responds
               ? slaOnReply(policy, slaRecordOf(row), now)

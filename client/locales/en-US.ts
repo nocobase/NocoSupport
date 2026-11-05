@@ -7,6 +7,52 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  apiClients: {
+    title: 'API access',
+    description:
+      "Lets a customer's system create tickets, write messages and read replies through the API. Each key acts for one company, and reaches only that company's tickets that came in through the API.",
+    add: 'Add access',
+    newTitle: 'Add API access',
+    empty: 'No system has access yet.',
+    neverUsed: 'Never used',
+    nameRequired: 'Enter the name of the system',
+    namePlaceholder: 'Such as Acme ERP',
+    companyRequired: 'Choose an active company',
+    companyPlaceholder: 'Choose a company',
+    companyHint:
+      'The key acts only for this company, which cannot change afterwards.',
+    rotate: 'Regenerate',
+    revoke: 'Revoke',
+    revoked: "Revoked {{name}}'s access",
+    fields: {
+      name: 'System name',
+      company: 'Company',
+      key: 'Key',
+      lastUsedAt: 'Last used',
+      status: 'Status',
+      actions: 'Actions',
+    },
+    status: { active: 'Active', revoked: 'Revoked' },
+    confirm: {
+      rotateTitle: "Regenerate {{name}}'s key?",
+      rotateDescription:
+        'The old key stops at once, and the system needs the new one to keep calling.',
+      revokeTitle: "Revoke {{name}}'s access?",
+      revokeDescription:
+        'The key stops at once and for good. The tickets it created stay, and support can still work on them.',
+    },
+    secret: {
+      title: 'Save this key',
+      description:
+        'The key is shown only this once and cannot be read again. If it is lost, regenerate it.',
+      replayed:
+        'This access was already created. If you need a key, regenerate it in the list.',
+      copy: 'Copy',
+      copied: 'Copied',
+      copyFailed: 'Could not copy; select it and copy by hand',
+      done: 'I have saved it',
+    },
+  },
   mail: {
     mailboxes: 'Support mailboxes',
     description:
@@ -200,6 +246,7 @@ const enUS = {
   // written here replaces the system group of the same name rather than merging with it.
   navigation: {
     ...systemEnUS.navigation,
+    apiClients: 'API access',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -292,6 +339,7 @@ const enUS = {
       decide: 'Decide',
     },
     settings: {
+      apiClients: 'API access',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -986,6 +1034,7 @@ const enUS = {
       service: 'Service',
       source: 'Channel',
       impact: 'Impact',
+      externalId: 'External ID',
       priority: 'Priority',
       status: 'Status',
       substatus: 'Status',
@@ -1039,6 +1088,7 @@ const enUS = {
     },
     priorityLine: 'Priority: {{priority}}',
     source: {
+      api: 'API',
       email: 'Email',
       manual: 'Entered by staff',
       portal: 'Customer portal',
@@ -2792,6 +2842,7 @@ const enUS = {
       window: '{{days}} {{from}}–{{to}} ({{zone}})',
     },
     source: {
+      api: 'API',
       email: 'Email',
       manual: 'Entered by staff',
       portal: 'Customer portal',

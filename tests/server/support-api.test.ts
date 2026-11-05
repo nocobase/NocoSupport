@@ -1,0 +1,610 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    // The example service catalog: tickets need a default service.
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+type Request = (path: string, init?: RequestInit) => Promise<Response>;
+
+const operationKey = () => `${Date.now()}.${randomUUID()}`;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key = operationKey(),
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+
+async function world(testApp: TestApp, request: Request) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `apilead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `apiagent${n}`, ['support-agent']);
+  const companyOf = async (name: string) =>
+    (
+      await send(lead, 'POST', '/companies', {
+        name,
+        ownerId: lead.user.id,
+      })
+    ).body.data as Body;
+  const contactOf = async (companyId: string, name: string, email: string) =>
+    (await send(lead, 'POST', '/contacts', { name, companyId, email })).body
+      .data as Body;
+  const company = await companyOf(`接入客户${n}`);
+  const other = await companyOf(`别家${n}`);
+  const alice = await contactOf(
+    company.id,
+    `Alice${n}`,
+    `alice${n}@customer.test`,
+  );
+  const carol = await contactOf(other.id, `Carol${n}`, `carol${n}@other.test`);
+  const issue = async (companyId: string, name = 'ERP') => {
+    const created = await send(lead, 'POST', '/supportApiClients', {
+      name,
+      companyId,
+    });
+    expect(created.status).toBe(201);
+    return created.body.data as { client: Body; secret: string };
+  };
+  /** A request the way an external system makes it: only the key, no session. */
+  const call = async (
+    secret: string,
+    method: string,
+    path: string,
+    body?: unknown,
+    key = operationKey(),
+  ) => {
+    const response = await request(path, {
+      method,
+      headers: {
+        'x-api-key': secret,
+        'content-type': 'application/json',
+        'Idempotency-Key': key,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: (text ? JSON.parse(text) : undefined) as Body,
+    };
+  };
+  return { admin, lead, agent, company, other, alice, carol, issue, call };
+}
+
+test('declares every route; only who may manage access sees it, and a key is shown once', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  expect((await request('/integration/tickets')).status).toBe(401);
+  expect((await request('/supportApiClients')).status).toBe(401);
+  const w = await world(testApp, request);
+
+  // Agents hold no part of it, whatever they may do with tickets.
+  expect((await send(w.agent, 'GET', '/supportApiClients')).status).toBe(403);
+  expect(
+    (
+      await send(w.agent, 'POST', '/supportApiClients', {
+        name: 'x',
+        companyId: w.company.id,
+      })
+    ).status,
+  ).toBe(403);
+
+  const key = operationKey();
+  const created = await send(
+    w.lead,
+    'POST',
+    '/supportApiClients',
+    { name: 'ERP', companyId: w.company.id },
+    key,
+  );
+  expect(created.status).toBe(201);
+  const { client, secret } = created.body.data as {
+    client: Body;
+    secret: string;
+  };
+  expect(secret.length).toBeGreaterThan(20);
+  expect(client).toMatchObject({
+    name: 'ERP',
+    company: { id: w.company.id },
+    revokedAt: null,
+  });
+
+  // Repeating the request finds the access and has no secret to answer; the list never shows one.
+  const replay = await send(
+    w.lead,
+    'POST',
+    '/supportApiClients',
+    { name: 'ERP', companyId: w.company.id },
+    key,
+  );
+  expect(replay.status).toBe(201);
+  expect(replay.body.data.client.id).toBe(client.id);
+  expect(replay.body.data.secret).toBeNull();
+  const listed = await send(w.lead, 'GET', '/supportApiClients');
+  const row = (listed.body.data as Body[]).find(({ id }) => id === client.id)!;
+  expect(JSON.stringify(row)).not.toContain(secret);
+  expect(secret.startsWith(row.keyStart as string)).toBe(true);
+
+  const inactive = await send(w.lead, 'POST', '/supportApiClients', {
+    name: 'x',
+    companyId: 'missing',
+  });
+  expect(inactive.status).toBe(400);
+  expect(inactive.body.error.reason).toBe('API_CLIENT_COMPANY_INVALID');
+});
+
+test('a key reaches its company’s API tickets and nothing else', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret } = await w.issue(w.company.id);
+  const theirs = await w.issue(w.other.id, 'Other');
+
+  // Nothing of the staff's, no management of keys, no account.
+  for (const path of ['/tickets', '/companies', '/supportApiClients'])
+    expect({
+      path,
+      status: (await w.call(secret, 'GET', path)).status,
+    }).toEqual({ path, status: 403 });
+  expect(
+    (await w.call(secret, 'POST', '/auth/api-key/create', { name: 'another' }))
+      .status,
+  ).toBeGreaterThanOrEqual(400);
+  expect(
+    (await w.call('not-a-key', 'GET', '/integration/tickets')).body.error
+      .reason,
+  ).toBe('INVALID_API_KEY');
+  // A person is not API access, an administrator included.
+  const person = await send(w.admin, 'GET', '/integration/tickets');
+  expect(person.status).toBe(403);
+  expect(person.body.error.reason).toBe('API_ACCESS_DENIED');
+
+  const created = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '打印机坏了',
+    description: '三楼的打印机不出纸。',
+    contactEmail: w.alice.email.toUpperCase(),
+    impact: 'team',
+  });
+  expect(created.status).toBe(201);
+  const ticket = created.body.data as Body;
+  expect(ticket).toMatchObject({
+    title: '打印机坏了',
+    status: 'inProgress',
+    contact: { id: w.alice.id, email: w.alice.email },
+    canReply: true,
+    externalId: null,
+  });
+  // Staff see it as any other ticket, from this channel.
+  const staffView = await send(w.lead, 'GET', `/tickets/${ticket.id}`);
+  expect(staffView.status).toBe(200);
+  expect(staffView.body.data).toMatchObject({
+    source: 'api',
+    impact: 'team',
+    company: { id: w.company.id },
+  });
+
+  // Another company's key cannot tell it exists, and cannot name another company's contact.
+  expect(
+    (await w.call(theirs.secret, 'GET', `/integration/tickets/${ticket.id}`))
+      .status,
+  ).toBe(404);
+  expect(
+    (
+      await w.call(
+        theirs.secret,
+        'POST',
+        `/integration/tickets/${ticket.id}/messages`,
+        { content: 'x' },
+      )
+    ).status,
+  ).toBe(404);
+  const foreign = await w.call(secret, 'POST', '/integration/tickets', {
+    title: 'x',
+    description: 'x',
+    contactId: w.carol.id,
+  });
+  expect(foreign.status).toBe(400);
+  expect(foreign.body.error.reason).toBe('CONTACT_NOT_FOUND');
+  expect(
+    (
+      await w.call(secret, 'POST', '/integration/tickets', {
+        title: 'x',
+        description: 'x',
+      })
+    ).status,
+  ).toBe(400);
+
+  // A ticket staff entered by hand for the company stays internal.
+  const manual = await send(w.lead, 'POST', '/tickets', {
+    title: '内部',
+    companyId: w.company.id,
+    contactId: w.alice.id,
+    priority: 'normal',
+  });
+  expect(manual.status).toBe(201);
+  expect(
+    (await w.call(secret, 'GET', `/integration/tickets/${manual.body.data.id}`))
+      .status,
+  ).toBe(404);
+  const list = await w.call(secret, 'GET', '/integration/tickets');
+  expect((list.body.data as Body[]).map(({ id }) => id)).toEqual([ticket.id]);
+});
+
+test('an external reference and an operation key each keep a ticket from being made twice', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp, request);
+  const { secret } = await w.issue(w.company.id);
+  const theirs = await w.issue(w.other.id, 'Other');
+  const input = {
+    title: '重复',
+    description: '只该有一张。',
+    contactId: w.alice.id,
+    externalId: 'ERP-1',
+  };
+  const key = operationKey();
+  const first = await w.call(
+    secret,
+    'POST',
+    '/integration/tickets',
+    input,
+    key,
+  );
+  expect(first.status).toBe(201);
+  expect(first.body.data.externalId).toBe('ERP-1');
+
+  const replay = await w.call(
+    secret,
+    'POST',
+    '/integration/tickets',
+    input,
+    key,
+  );
+  expect(replay.status).toBe(201);
+  expect(replay.body.data.id).toBe(first.body.data.id);
+
+  const again = await w.call(secret, 'POST', '/integration/tickets', input);
+  expect(again.status).toBe(409);
+  expect(again.body.error.reason).toBe('EXTERNAL_ID_TAKEN');
+  expect(again.body.error.metadata.ticketId).toBe(first.body.data.id);
+
+  // Tickets without a reference are not held to it, and the database stops what the check might race past.
+  const plain = await w.call(secret, 'POST', '/integration/tickets', {
+    ...input,
+    externalId: undefined,
+  });
+  expect(plain.status).toBe(201);
+  await expect(
+    connection.query
+      .updateTable('tickets')
+      .set({ externalId: 'ERP-1' })
+      .where('id', '=', plain.body.data.id as string)
+      .execute(),
+  ).rejects.toThrow();
+
+  // The same reference is free at another company.
+  const elsewhere = await w.call(
+    theirs.secret,
+    'POST',
+    '/integration/tickets',
+    {
+      ...input,
+      contactId: w.carol.id,
+    },
+  );
+  expect(elsewhere.status).toBe(201);
+
+  const found = await w.call(
+    secret,
+    'GET',
+    '/integration/tickets?externalId=ERP-1',
+  );
+  expect((found.body.data as Body[]).map(({ id }) => id)).toEqual([
+    first.body.data.id,
+  ]);
+  const staffView = await send(
+    w.lead,
+    'GET',
+    `/tickets/${first.body.data.id as string}`,
+  );
+  expect(staffView.body.data.externalId).toBe('ERP-1');
+});
+
+test('the conversation goes both ways, resumes and reopens, and nothing internal leaves', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret } = await w.issue(w.company.id);
+  const ticket = (
+    await w.call(secret, 'POST', '/integration/tickets', {
+      title: '对话',
+      description: '开始。',
+      contactId: w.alice.id,
+    })
+  ).body.data as Body;
+  const path = `/integration/tickets/${ticket.id as string}`;
+
+  // A reply and a note: the system sees the reply alone, and waiting for the customer reads that way.
+  const replied = await send(w.lead, 'POST', `/tickets/${ticket.id}/entries`, {
+    type: 'reply',
+    content: '请确认型号。',
+    then: { transition: 'pause' },
+  });
+  expect(replied.status).toBe(201);
+  await send(w.lead, 'POST', `/tickets/${ticket.id}/entries`, {
+    type: 'note',
+    content: '内部备注',
+  });
+  const read = await w.call(secret, 'GET', `${path}/messages`);
+  expect(read.status).toBe(200);
+  expect(read.body.data).toHaveLength(1);
+  const reply = (read.body.data as Body[])[0];
+  expect(reply).toMatchObject({
+    kind: 'support',
+    content: '请确认型号。',
+    attachments: [],
+  });
+  expect(JSON.stringify(read.body)).not.toContain('内部备注');
+  expect((await w.call(secret, 'GET', path)).body.data.status).toBe(
+    'waitingForYou',
+  );
+
+  // The customer answers: the entry is theirs, by the contact's name, and the ticket moves again.
+  const answer = await w.call(secret, 'POST', `${path}/messages`, {
+    content: '型号是 X100。',
+  });
+  expect(answer.status).toBe(201);
+  expect(answer.body.data.message).toMatchObject({
+    kind: 'customer',
+    author: { name: w.alice.name },
+    content: '型号是 X100。',
+  });
+  expect(answer.body.data.ticket.status).toBe('inProgress');
+
+  // Only what is new, from the last id seen.
+  const fresh = await w.call(
+    secret,
+    'GET',
+    `${path}/messages?afterId=${reply.id as string}`,
+  );
+  expect((fresh.body.data as Body[]).map(({ content }) => content)).toEqual([
+    '型号是 X100。',
+  ]);
+
+  // Finished: a message reopens it within the period.
+  const state = (await send(w.lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  const done = await send(
+    w.lead,
+    'POST',
+    `/lifecycles/tickets/${ticket.id}/fire`,
+    {
+      transition: 'complete',
+      requestId: randomUUID(),
+      expectVersion: state.version,
+    },
+  );
+  expect(done.status).toBe(200);
+  const finished = (await w.call(secret, 'GET', path)).body.data as Body;
+  expect(finished).toMatchObject({
+    status: 'resolved',
+    canReply: true,
+    reopensOnReply: true,
+  });
+  const reopened = await w.call(secret, 'POST', `${path}/messages`, {
+    content: '还是不行。',
+  });
+  expect(reopened.status).toBe(201);
+  expect(reopened.body.data.ticket.status).toBe('inProgress');
+
+  // An empty message says nothing.
+  expect(
+    (await w.call(secret, 'POST', `${path}/messages`, { content: '  ' }))
+      .status,
+  ).toBe(400);
+});
+
+test('a list pages by token and polls by the last change', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret } = await w.issue(w.company.id);
+  const ids: string[] = [];
+  for (const title of ['一', '二', '三']) {
+    const created = await w.call(secret, 'POST', '/integration/tickets', {
+      title,
+      description: title,
+      contactId: w.alice.id,
+    });
+    ids.push(created.body.data.id as string);
+  }
+  const first = await w.call(secret, 'GET', '/integration/tickets?pageSize=2');
+  expect(first.body.data).toHaveLength(2);
+  const token = first.body.meta.nextPageToken as string;
+  expect(token).toBeTruthy();
+  const second = await w.call(
+    secret,
+    'GET',
+    `/integration/tickets?pageSize=2&pageToken=${token}`,
+  );
+  expect(second.body.data).toHaveLength(1);
+  expect(second.body.meta.nextPageToken).toBeUndefined();
+  expect(
+    [...(first.body.data as Body[]), ...(second.body.data as Body[])]
+      .map(({ id }) => id as string)
+      .sort(),
+  ).toEqual([...ids].sort());
+  expect(
+    (await w.call(secret, 'GET', '/integration/tickets?pageToken=bad')).status,
+  ).toBe(400);
+
+  // A support reply moves the ticket past the time last seen.
+  const seen = (second.body.data as Body[])[0].updatedAt as string;
+  const quiet = await w.call(
+    secret,
+    'GET',
+    `/integration/tickets?updatedAfter=${encodeURIComponent(seen)}`,
+  );
+  expect(quiet.body.data).toEqual([]);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await send(w.lead, 'POST', `/tickets/${ids[0]}/entries`, {
+    type: 'reply',
+    content: '收到。',
+  });
+  const moved = await w.call(
+    secret,
+    'GET',
+    `/integration/tickets?updatedAfter=${encodeURIComponent(seen)}`,
+  );
+  expect((moved.body.data as Body[]).map(({ id }) => id)).toEqual([ids[0]]);
+});
+
+test('regenerating stops the old key, revoking stops it for good, and an inactive company stops all', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { client, secret } = await w.issue(w.company.id);
+  expect((await w.call(secret, 'GET', '/integration/tickets')).status).toBe(
+    200,
+  );
+  const used = await send(w.lead, 'GET', '/supportApiClients');
+  expect(
+    (used.body.data as Body[]).find(({ id }) => id === client.id)!.lastUsedAt,
+  ).toBeTruthy();
+
+  const rotated = await send(
+    w.lead,
+    'POST',
+    `/supportApiClients/${client.id as string}/rotate`,
+  );
+  expect(rotated.status).toBe(200);
+  const fresh = rotated.body.data.secret as string;
+  expect(fresh).not.toBe(secret);
+  expect((await w.call(secret, 'GET', '/integration/tickets')).status).toBe(
+    401,
+  );
+  expect((await w.call(fresh, 'GET', '/integration/tickets')).status).toBe(200);
+
+  // A suspended company's key answers, but reaches nothing.
+  const suspended = await send(w.lead, 'PATCH', `/companies/${w.company.id}`, {
+    version: (await send(w.lead, 'GET', `/companies/${w.company.id}`)).body.data
+      .version,
+    status: 'inactive',
+  });
+  expect(suspended.status).toBe(200);
+  const refused = await w.call(fresh, 'GET', '/integration/tickets');
+  expect(refused.status).toBe(403);
+  expect(refused.body.error.reason).toBe('API_ACCESS_DENIED');
+
+  const revoked = await send(
+    w.lead,
+    'DELETE',
+    `/supportApiClients/${client.id as string}`,
+  );
+  expect(revoked.status).toBe(204);
+  expect((await w.call(fresh, 'GET', '/integration/tickets')).status).toBe(401);
+  expect(
+    (await send(w.lead, 'DELETE', `/supportApiClients/${client.id as string}`))
+      .status,
+  ).toBe(204);
+  const again = await send(
+    w.lead,
+    'POST',
+    `/supportApiClients/${client.id as string}/rotate`,
+  );
+  expect(again.status).toBe(400);
+  expect(again.body.error.reason).toBe('API_CLIENT_REVOKED');
+  const row = (
+    (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+  ).find(({ id }) => id === client.id)!;
+  expect(row.revokedAt).toBeTruthy();
+  expect(row.keyStart).toBeNull();
+
+  // Access that stands holds a company back; revoked, it no longer does, and goes with it.
+  const bare = (
+    await send(w.lead, 'POST', '/companies', {
+      name: `无人公司${Date.now()}`,
+      ownerId: w.lead.user.id,
+    })
+  ).body.data as Body;
+  const access = await w.issue(bare.id as string, 'Bare');
+  const inUse = await send(w.lead, 'DELETE', `/companies/${bare.id as string}`);
+  expect(inUse.status).toBe(400);
+  expect(inUse.body.error.reason).toBe('COMPANY_IN_USE');
+  await send(
+    w.lead,
+    'DELETE',
+    `/supportApiClients/${access.client.id as string}`,
+  );
+  expect(
+    (await send(w.lead, 'DELETE', `/companies/${bare.id as string}`)).status,
+  ).toBe(204);
+});

@@ -4,6 +4,48 @@ import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  apiClients: {
+    title: 'API 接入',
+    description:
+      '让客户的系统通过 API 建工单、写消息、读回复。每把密钥只代表一家公司，只能访问这家公司通过 API 来的工单。',
+    add: '添加接入',
+    newTitle: '添加 API 接入',
+    empty: '还没有系统接入。',
+    neverUsed: '从未使用',
+    nameRequired: '请填写系统名称',
+    namePlaceholder: '如：某公司 ERP',
+    companyRequired: '请选择一家启用中的公司',
+    companyPlaceholder: '选择公司',
+    companyHint: '密钥只能代表这家公司，创建后不能更改。',
+    rotate: '重新生成',
+    revoke: '撤销',
+    revoked: '已撤销 {{name}} 的接入',
+    fields: {
+      name: '系统名称',
+      company: '公司',
+      key: '密钥',
+      lastUsedAt: '最近使用',
+      status: '状态',
+      actions: '操作',
+    },
+    status: { active: '使用中', revoked: '已撤销' },
+    confirm: {
+      rotateTitle: '重新生成 {{name}} 的密钥？',
+      rotateDescription: '旧密钥会立即失效，对方系统要换上新密钥才能继续调用。',
+      revokeTitle: '撤销 {{name}} 的接入？',
+      revokeDescription:
+        '密钥会立即失效且无法恢复。它建的工单都会保留，客服仍可处理。',
+    },
+    secret: {
+      title: '保存这把密钥',
+      description: '密钥只显示这一次，关闭后无法再次查看。丢失了只能重新生成。',
+      replayed: '这个接入已经创建过了。需要密钥的话，请在列表里重新生成。',
+      copy: '复制',
+      copied: '已复制',
+      copyFailed: '复制失败，请手动选中复制',
+      done: '我已保存',
+    },
+  },
   mail: {
     mailboxes: '客服邮箱',
     description: '接收客户来信，并使用统一的客服邮箱回复。',
@@ -150,6 +192,7 @@ const zhCN: AppResource = {
   'inbox.outcomes.rejected': '已拒绝',
   navigation: {
     ...systemZhCN.navigation,
+    apiClients: 'API 接入',
     support: '服务',
     companies: '公司',
     contacts: '联系人',
@@ -239,6 +282,7 @@ const zhCN: AppResource = {
       decide: '审批',
     },
     settings: {
+      apiClients: 'API 接入',
       mailboxes: '客服邮箱',
       pendingMail: '待认领邮件',
       mailOperations: '工单邮件操作',
@@ -890,6 +934,7 @@ const zhCN: AppResource = {
       service: '服务',
       source: '渠道',
       impact: '影响范围',
+      externalId: '外部编号',
       priority: '优先级',
       status: '状态',
       substatus: '状态',
@@ -940,7 +985,12 @@ const zhCN: AppResource = {
       failed: '没有保存成功，请重试',
     },
     priorityLine: '优先级：{{priority}}',
-    source: { email: '邮件', manual: '手动录入', portal: '客户工单中心' },
+    source: {
+      api: 'API',
+      email: '邮件',
+      manual: '手动录入',
+      portal: '客户工单中心',
+    },
     sourceHint: '渠道：{{name}}',
     impact: {
       self: '只影响我',
@@ -2600,7 +2650,12 @@ const zhCN: AppResource = {
       priority: '优先级：{{names}}',
       window: '{{days}} {{from}}–{{to}}（{{zone}}）',
     },
-    source: { email: '邮件', manual: '人工录入', portal: '客户工单中心' },
+    source: {
+      api: 'API',
+      email: '邮件',
+      manual: '人工录入',
+      portal: '客户工单中心',
+    },
     strategy: {
       fixed: '指定：{{name}}',
       roundRobin: '轮流：{{names}}',

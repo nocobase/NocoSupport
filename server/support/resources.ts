@@ -38,6 +38,8 @@ export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
 export const FILES_SETTINGS = 'support.attachments';
 /** Workflow management: the lifecycle definitions, their parameters and executions. */
 export const WORKFLOWS_SETTINGS = 'support.workflows';
+/** API access: the external systems that may call the API for a company, and their keys. */
+export const API_CLIENTS_SETTINGS = 'support.apiClients';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 
@@ -295,6 +297,7 @@ const ticketFields = [
   'serviceId',
   'source',
   'impact',
+  'externalId',
   'priority',
   'ownerId',
   'createdById',

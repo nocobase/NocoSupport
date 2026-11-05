@@ -1,0 +1,318 @@
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { CopyIcon, PlusIcon } from 'lucide-react';
+import { type ReactElement, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import { Input } from '#components/ui/input';
+import { useListData } from '#hooks/use-list-data';
+
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
+import type {
+  ApiClient,
+  ApiClientsOutletContext,
+  IssuedApiClient,
+} from './types.js';
+
+type Confirming = {
+  readonly kind: 'rotate' | 'revoke';
+  readonly client: ApiClient;
+};
+
+/**
+ * Route `/settings/api-access`: the systems that may call the API for a company. A key is shown once, when it is issued;
+ * after that only its first characters and when it was last used.
+ */
+export default function ApiClientsPage(): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const format = useTicketFormat();
+  const can = useCan({
+    resource: { type: 'settings', id: 'support.apiClients' },
+    action: 'update',
+  });
+  const request = useListData<{ data: ApiClient[] }>('supportApiClients');
+  const [issued, setIssued] = useState<IssuedApiClient | null>(null);
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function confirm(current: Confirming): Promise<void> {
+    setPending(true);
+    try {
+      const path = `supportApiClients/${encodeURIComponent(current.client.id)}`;
+      if (current.kind === 'rotate') {
+        const result = await api.request<{ data: IssuedApiClient }>({
+          path: `${path}/rotate`,
+          method: 'POST',
+        });
+        setIssued(result.data);
+      } else {
+        await api.request({ path, method: 'DELETE' });
+        toaster.show({
+          type: 'success',
+          title: t('apiClients.revoked', { name: current.client.name }),
+        });
+      }
+      setConfirming(null);
+    } catch {
+      toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
+    } finally {
+      setPending(false);
+      request.reload();
+    }
+  }
+
+  const columns: ColumnDef<ApiClient>[] = [
+    {
+      id: 'name',
+      header: t('apiClients.fields.name'),
+      cell: ({ row }) => (
+        <span className='font-medium'>{row.original.name}</span>
+      ),
+    },
+    {
+      id: 'company',
+      header: t('apiClients.fields.company'),
+      cell: ({ row }) => row.original.company.name,
+    },
+    {
+      id: 'key',
+      header: t('apiClients.fields.key'),
+      cell: ({ row }) =>
+        row.original.keyStart ? (
+          <code className='text-xs'>{row.original.keyStart}…</code>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      id: 'lastUsedAt',
+      header: t('apiClients.fields.lastUsedAt'),
+      cell: ({ row }) =>
+        row.original.lastUsedAt
+          ? format.dateTime(row.original.lastUsedAt)
+          : t('apiClients.neverUsed'),
+    },
+    {
+      id: 'status',
+      header: t('apiClients.fields.status'),
+      cell: ({ row }) => (
+        <Badge variant='outline'>
+          {t(
+            row.original.revokedAt
+              ? 'apiClients.status.revoked'
+              : 'apiClients.status.active',
+          )}
+        </Badge>
+      ),
+    },
+    ...(can.can
+      ? [
+          {
+            id: 'actions',
+            header: () => (
+              <span className='sr-only'>{t('apiClients.fields.actions')}</span>
+            ),
+            cell: ({ row }) =>
+              row.original.revokedAt ? null : (
+                <div className='flex justify-end gap-2'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      setConfirming({ kind: 'rotate', client: row.original })
+                    }
+                  >
+                    {t('apiClients.rotate')}
+                  </Button>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      setConfirming({ kind: 'revoke', client: row.original })
+                    }
+                  >
+                    {t('apiClients.revoke')}
+                  </Button>
+                </div>
+              ),
+          } satisfies ColumnDef<ApiClient>,
+        ]
+      : []),
+  ];
+
+  const context: ApiClientsOutletContext = {
+    reload: request.reload,
+    showSecret: setIssued,
+  };
+  return (
+    <>
+      <PageContainer>
+        <PageHeader
+          title={t('apiClients.title')}
+          description={t('apiClients.description')}
+          actions={
+            can.can ? (
+              <Button
+                render={
+                  <Link to={{ pathname: 'new', search: location.search }} />
+                }
+                nativeButton={false}
+              >
+                <PlusIcon data-icon='inline-start' />
+                {t('apiClients.add')}
+              </Button>
+            ) : null
+          }
+        />
+        {request.error ? (
+          <LoadError error={request.error} onRetry={request.reload} />
+        ) : request.loading ? (
+          <TableSkeleton />
+        ) : (
+          <DataTable
+            columns={columns}
+            data={request.data?.data ?? []}
+            pagination={false}
+            emptyMessage={t('apiClients.empty')}
+          />
+        )}
+      </PageContainer>
+      <SecretDialog issued={issued} onClose={() => setIssued(null)} />
+      <AlertDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setConfirming(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirming
+                ? t(`apiClients.confirm.${confirming.kind}Title`, {
+                    name: confirming.client.name,
+                  })
+                : null}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirming
+                ? t(`apiClients.confirm.${confirming.kind}Description`)
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pending}
+              variant={
+                confirming?.kind === 'revoke' ? 'destructive' : 'default'
+              }
+              onClick={(event) => {
+                event.preventDefault();
+                if (confirming) void confirm(confirming);
+              }}
+            >
+              {confirming ? t(`apiClients.${confirming.kind}`) : null}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <Outlet context={context} />
+    </>
+  );
+}
+
+/** The one time a key can be read; a repeated request that found the access created has none to show. */
+function SecretDialog({
+  issued,
+  onClose,
+}: {
+  readonly issued: IssuedApiClient | null;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const secret = issued?.secret ?? null;
+  return (
+    <Dialog
+      open={issued !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('apiClients.secret.title')}</DialogTitle>
+          <DialogDescription>
+            {secret
+              ? t('apiClients.secret.description')
+              : t('apiClients.secret.replayed')}
+          </DialogDescription>
+        </DialogHeader>
+        {secret ? (
+          <div className='flex gap-2'>
+            <Input
+              readOnly
+              value={secret}
+              aria-label={t('apiClients.fields.key')}
+              className='font-mono text-xs'
+              onFocus={(event) => event.target.select()}
+            />
+            <Button
+              variant='outline'
+              onClick={() => {
+                void copyText(secret).then((success) => {
+                  toaster.show({
+                    type: success ? 'success' : 'error',
+                    title: t(
+                      success
+                        ? 'apiClients.secret.copied'
+                        : 'apiClients.secret.copyFailed',
+                    ),
+                  });
+                });
+              }}
+            >
+              <CopyIcon data-icon='inline-start' />
+              {t('apiClients.secret.copy')}
+            </Button>
+          </div>
+        ) : null}
+        <DialogFooter>
+          <Button onClick={onClose}>{t('apiClients.secret.done')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

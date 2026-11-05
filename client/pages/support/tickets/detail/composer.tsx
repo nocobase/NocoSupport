@@ -144,9 +144,10 @@ export function Composer({
   onNotFound,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
-  // Public replies reach the customer through the portal or email. A merged source keeps internal notes only.
+  // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
   const canReply =
-    (ticket.portalVisible || ticket.hasMailThread) && !ticket.mergedIntoId;
+    (ticket.portalVisible || ticket.hasMailThread || ticket.source === 'api') &&
+    !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();

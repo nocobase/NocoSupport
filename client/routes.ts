@@ -6,6 +6,7 @@ import {
   FileClock,
   Home,
   Inbox,
+  KeyRound,
   ListTree,
   Mail,
   Paperclip,
@@ -935,6 +936,31 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         breadcrumb: { title: 'attachmentSettings.tabs.files' },
         componentLoader: () =>
           import('./pages/support/attachment-settings/files.js'),
+      },
+    ],
+  },
+  {
+    // The systems that may call the API for a company: /settings/api-access.
+    parent: 'settings',
+    name: 'supportApiClients',
+    path: '/api-access',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.apiClients' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.apiClients', icon: KeyRound },
+    componentLoader: () => import('./pages/support/api-clients/index.js'),
+    children: [
+      {
+        name: 'supportApiClientNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.apiClients' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'apiClients.newTitle' },
+        componentLoader: () => import('./pages/support/api-clients/new.js'),
       },
     ],
   },

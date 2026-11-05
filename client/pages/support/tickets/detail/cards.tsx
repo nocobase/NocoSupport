@@ -301,7 +301,12 @@ export function PropertiesCard({
         <RowError message={errors.participantIds} />
       </PropertyRow>
       {/* What the customer said submitting it in the portal, not sure included; other tickets were not asked. */}
-      {ticket.source === 'portal' ? (
+      {ticket.externalId ? (
+        <PropertyRow label={t('tickets.fields.externalId')}>
+          <span className='block py-1 break-all'>{ticket.externalId}</span>
+        </PropertyRow>
+      ) : null}
+      {ticket.source === 'portal' || ticket.source === 'api' ? (
         <PropertyRow label={t('tickets.fields.impact')}>
           <span className='block py-1'>
             {ticket.impact

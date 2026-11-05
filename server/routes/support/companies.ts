@@ -589,7 +589,7 @@ export function companyRoutes(
         if (!(await companies.exists({ filter: { id: companyId } })))
           throw companyNotFound(companyId);
         // Whether anything still belongs to the company, whoever may see it: the rows are not disclosed.
-        const [contact, service, ticket] = await Promise.all([
+        const [contact, service, ticket, apiClient] = await Promise.all([
           connection.query
             .selectFrom('contacts')
             .select('id')
@@ -605,12 +605,23 @@ export function companyRoutes(
             .select('id')
             .where('companyId', '=', companyId)
             .executeTakeFirst(),
+          connection.query
+            .selectFrom('supportApiClients')
+            .select('id')
+            .where('companyId', '=', companyId)
+            .where('revokedAt', 'is', null)
+            .executeTakeFirst(),
         ]);
-        if (contact || service || ticket)
+        if (contact || service || ticket || apiClient)
           throw precondition(
             'COMPANY_IN_USE',
-            'The company still has contacts, services or tickets.',
+            'The company still has contacts, services, tickets or API access.',
           );
+        // Revoked access is only a record of the company: it goes with it.
+        await connection.query
+          .deleteFrom('supportApiClients')
+          .where('companyId', '=', companyId)
+          .execute();
         await companies.deleteOne({ filter: { id: companyId } });
         return connection.query
           .selectFrom(FILES_COLLECTION)

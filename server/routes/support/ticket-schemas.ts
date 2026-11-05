@@ -429,6 +429,9 @@ export const TicketDetail = TicketSummary.extend({
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
   mergedIntoId: z.string().nullable().optional(),
+  externalId: z.string().nullable().meta({
+    description: 'The API caller’s own reference to this ticket.',
+  }),
   hasMailThread: z.boolean().meta({
     description:
       'Whether an email thread is associated with this ticket, independently of its original source.',

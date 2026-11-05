@@ -21,19 +21,12 @@ import { readSetting } from '../../support/settings.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
 import { portalContactOf } from '../../support/portal.js';
-import { slaOnCustomerMessage } from '../../support/sla.js';
+import { recordCustomerMessage } from '../../support/customer-message.js';
+import { toDate } from '../../support/ticket-rows.js';
 import {
-  slaPolicyOfRow,
-  slaRecordOf,
-  slaValues,
-  toDate,
-} from '../../support/ticket-rows.js';
-import {
-  appendEntry,
   reopenWithinDays,
   createTicket,
   customerContacts,
-  updateTicketIf,
   userNames,
 } from '../../support/tickets.js';
 import { ListMeta, Page, PageSize, Search, SUPPORT_DOMAIN } from './shared.js';
@@ -935,72 +928,18 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           input: { content, fileIds },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
-          execute: async (transaction) => {
-            const tickets = transaction.repository('tickets');
-            let row = await tickets.findOne({ filter: { id: ticketId } });
-            if (!row) throw ticketNotFound();
-            const now = new Date();
-            // Writing again is how a customer says the problem is not solved; past the period it takes a new ticket.
-            const until = reopenUntil(row.completedAt, reopenDays);
-            const reopens =
-              row.status === 'done' && until !== null && now <= until;
-            if (row.status === 'done' && !reopens)
-              throw stateChanged('The ticket can no longer be replied to.');
-            const entry = await appendEntry(transaction, {
+          execute: (transaction) =>
+            recordCustomerMessage(transaction, runtime, {
               ticketId,
-              at: now,
-              type: 'customerMessage',
-              actorType: 'customer',
+              reopenDays,
               actorId: userId,
+              authorId: userId,
               content: content || null,
-              customerVisible: true,
               fileIds,
-            });
-            if (row.status === 'paused') {
-              await runtime.fire(
-                TICKET_LIFECYCLE,
-                ticketId,
-                'customerReplied',
-                {
-                  actor: { id: userId },
-                  requestId: `customerReplied:${key}`,
-                  transaction,
-                },
-              );
-              row = (await tickets.findOne({ filter: { id: ticketId } }))!;
-            }
-            if (reopens) {
-              await runtime.fire(TICKET_LIFECYCLE, ticketId, 'reopen', {
-                actor: { id: userId },
-                requestId: `customerReopened:${key}`,
-                transaction,
-              });
-              row = (await tickets.findOne({ filter: { id: ticketId } }))!;
-            }
-            const changes = slaOnCustomerMessage(
-              slaPolicyOfRow(row),
-              slaRecordOf(row),
-              now,
-            );
-            if (
-              !(await updateTicketIf(
-                transaction,
-                ticketId,
-                Number(row.lifecycleVersion),
-                {
-                  ...(changes ? slaValues(changes) : {}),
-                  updatedAt: now,
-                },
-              ))
-            )
-              throw new ApiError({
-                status: 'ABORTED',
-                reason: 'RECORD_CHANGED',
-                domain: SUPPORT_DOMAIN,
-                message: 'The ticket changed while the message was written.',
-              });
-            return { entryId: str(entry.id) };
-          },
+              requestKey: key,
+              refusal: stateChanged,
+              notFound: ticketNotFound,
+            }),
         });
       } catch (error) {
         throw lifecycleApiError(error);

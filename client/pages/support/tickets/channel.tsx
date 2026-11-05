@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { MailIcon, UserPenIcon } from 'lucide-react';
+import { BracesIcon, MailIcon, UserPenIcon } from 'lucide-react';
 import type { ComponentType, ReactElement } from 'react';
 
 import {
@@ -43,6 +43,7 @@ const CHANNEL_ICONS: Readonly<
   manual: UserPenIcon,
   email: MailIcon,
   portal: PortalIcon,
+  api: BracesIcon,
 };
 
 /** A channel's icon alone, for beside its name. */
