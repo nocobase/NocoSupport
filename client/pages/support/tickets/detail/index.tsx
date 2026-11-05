@@ -1,3 +1,4 @@
+import { TicketMailPanel } from '../../mail/ticket-panel.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   MessagesSquareIcon,
@@ -575,6 +576,11 @@ function TicketPageContent({
             options={ticketOptions.options}
             optionsError={Boolean(ticketOptions.error)}
             onRetryOptions={ticketOptions.reload}
+          />
+          <TicketMailPanel
+            ticketId={ticket.id}
+            canHandle={ticket.can.handle}
+            revision={`${request.revision}:${ticket.version}`}
           />
           <CustomerCard
             ticket={ticket}

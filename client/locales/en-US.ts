@@ -7,6 +7,156 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  mail: {
+    mailboxes: 'Support mailboxes',
+    description:
+      'Receive customer email and reply from your shared support address.',
+    pending: 'Pending mail',
+    pendingHint:
+      'Review unfamiliar senders and messages that need attention before creating a ticket.',
+    displayName: 'Sender display name',
+    address: 'Email address',
+    status: 'Status',
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    acknowledge: 'Acknowledgement',
+    sync: 'Mail checks',
+    syncFailed: 'Mail checks need attention',
+    pollHint: 'Checked every minute',
+    refresh: 'Refresh',
+    addMailbox: 'Add support mailbox',
+    editMailbox: 'Edit support mailbox',
+    noMailboxes: 'No support mailboxes yet',
+    activationHint:
+      'Only messages dated after activation are processed. Turning off a mailbox stops ticket email.',
+    sender: 'Mailbox and sender',
+    senderHint:
+      'Customers see this shared name, regardless of which colleague replies.',
+    serviceUser: 'Service account',
+    chooseServiceUser: 'Choose a service account',
+    createServiceUser: 'Create dedicated service account',
+    serviceName: 'Customer support mailbox',
+    account: 'Connected mailbox',
+    chooseAccount: 'Choose a connected mailbox',
+    defaults: 'Ticket defaults',
+    defaultsHint: 'Applied when a new message creates a ticket.',
+    service: 'Default service',
+    companyService: 'Use the company’s service',
+    priority: 'Priority',
+    tags: 'Tags',
+    ackHint: 'Optionally confirm receipt with the new ticket number.',
+    sendAck: 'Send an acknowledgement for new tickets',
+    language: 'Acknowledgement language',
+    english: 'English',
+    chinese: 'Chinese',
+    ackEn: 'English message',
+    ackZh: 'Chinese message',
+    numberHint: 'Use {{number}} for the ticket number.',
+    defaultAckEn:
+      'We received your message. Your ticket number is #{{number}}.',
+    defaultAckZh: '已收到您的邮件，工单编号 #{{number}}。',
+    connect: 'Connect mailbox',
+    connectHint:
+      'Connect the shared mailbox to the selected dedicated service account.',
+    provider: 'Email provider',
+    chooseProvider: 'Choose an email provider',
+    connecting: 'Connecting…',
+    connectedAccounts: '{{count}} connected',
+    providerSetup:
+      'An administrator needs to configure this email provider first.',
+    providerFeature: 'Email connection',
+    username: 'Username',
+    password: 'Password',
+    saved: 'Support mailbox saved',
+    subject: 'Subject',
+    from: 'From',
+    reason: 'Needs attention',
+    noSubject: '(No subject)',
+    noSender: 'Unknown sender',
+    noPending: 'No mail waiting for review',
+    noBody: 'No message body is available yet.',
+    attachmentsHint:
+      '{{count}} attachments will be saved with the ticket after claiming.',
+    claim: 'Create ticket',
+    claimed: 'Mail converted to a ticket',
+    company: 'Company',
+    chooseCompany: 'Choose a company',
+    createContact: 'Create a contact for this sender',
+    contactName: 'Contact name',
+    contact: 'Contact',
+    chooseContact: 'Choose a matching contact',
+    retryProcessing: 'Retry processing',
+    ignore: 'Ignore mail',
+    ignoreTitle: 'Ignore “{{subject}}”?',
+    ignoreHint:
+      'It will leave the pending list and will not create a ticket when checked again.',
+    ignored: 'Mail ignored',
+    retried: 'Mail processing retried',
+    ticketMail: 'Email and merging',
+    mergedHint: 'This ticket was merged. Reply on the destination ticket.',
+    openTarget: 'Open destination ticket',
+    followers: '{{count}} customer contacts receive copies of replies.',
+    reply: 'Reply',
+    confirmation: 'Acknowledgement',
+    deliveryFailed:
+      'Sending needs attention. Check the delivery before retrying.',
+    rejected: 'Not accepted for: {{addresses}}',
+    refreshUnavailable:
+      'Current delivery status is unavailable. Refresh before deciding to retry.',
+    retryDelivery: 'Retry email',
+    noDeliveries: 'No email replies recorded.',
+    merge: 'Merge ticket',
+    mergeHint:
+      'Move this conversation, attachments and followers to another ticket for the same company and contact. This ticket will close and point to the destination.',
+    merged: 'Ticket merged',
+    target: 'Destination ticket',
+    chooseTarget: 'Search tickets by title or number',
+    mergeActivity: '{{actor}} merged this conversation with another ticket.',
+    failed:
+      'Could not complete this action. Check the current state and try again.',
+    reasons: {
+      MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
+      MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
+      MAIL_CONTENT_INCOMPLETE:
+        'The message body is not ready. Recover it in Mail, then retry.',
+      MAIL_PROCESSING_FAILED:
+        'Message processing failed. Retry this message separately.',
+      MAIL_SYNC_FAILED: 'Could not check this mailbox. Check its connection.',
+      MAIL_THREAD_NOT_FOUND: 'Original ticket has not been found',
+      MAIL_THREAD_FORBIDDEN: 'Sender does not belong to this ticket',
+      MAIL_THREAD_CONFLICT: 'Conflicting ticket references need review',
+      MAIL_TICKET_CLOSED:
+        'The ticket is closed or outside its reopening window',
+      MAILBOX_DISABLED: 'This support mailbox is disabled',
+      MAIL_SUBMIT_UNCERTAIN:
+        'The send result is uncertain. Retry uses the same send request.',
+      SMTP_RECIPIENTS_REJECTED:
+        'Some recipients were rejected. Accepted recipients will not be sent another copy.',
+      MAIL_RETRY_NOT_ELIGIBLE:
+        'This result cannot be retried. Refresh the delivery status.',
+      MAIL_MERGE_CUSTOMER_MISMATCH:
+        'Choose a ticket for the same company and contact',
+      MAIL_MERGE_SELF: 'Choose a different destination ticket',
+      MAIL_ALREADY_MERGED: 'A selected ticket has already been merged',
+      MAIL_CONTACT_INVALID: 'The contact email must match the sender',
+      MAIL_ACCOUNT_INVALID:
+        'Choose a sending identity belonging to this service mailbox',
+      MAIL_ACCOUNT_INACTIVE: 'Reconnect or activate this email account first',
+      MAIL_SERVICE_USER_REQUIRED: 'Choose an active dedicated service account',
+      MAIL_TOO_MANY_ATTACHMENTS:
+        'The message exceeds the attachment count limit',
+      FILE_TOO_LARGE: 'An attachment exceeds the upload size limit',
+      other: 'This message needs review',
+    },
+    delivery: {
+      unsubmitted: 'Not submitted',
+      pending: 'Queued',
+      submitting: 'Sending',
+      accepted: 'Accepted by provider',
+      failed: 'Failed',
+      unknown: 'Outcome unknown',
+    },
+  },
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,

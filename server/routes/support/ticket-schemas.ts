@@ -428,6 +428,7 @@ export const TicketDetail = TicketSummary.extend({
     description:
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
+  mergedIntoId: z.string().nullable().optional(),
   portalVisible: z.boolean().meta({
     description:
       'Whether the customer portal shows this ticket and its replies: a portal ticket someone there may see.',

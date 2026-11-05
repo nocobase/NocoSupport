@@ -2,7 +2,10 @@ import type { Application } from '@nocobase/app-server/application';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import { randomUUID } from 'node:crypto';
 import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  userAdministrationServiceToken,
+  authenticationToken,
+} from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { databaseManagerToken } from '@nocobase/db';
 import {
@@ -200,6 +203,111 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         return c.json({ data: rows, meta: { total: rows.length } });
       },
     );
+    routes.get(
+      '/supportMailboxes/defaults',
+      permission(MAILBOX_SETTINGS, 'update'),
+      describeRoute({
+        tags,
+        summary: 'List mailbox default services and tags',
+        operationId: 'getSupportMailboxDefaults',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              services: z.array(z.object({ id: Id, name: z.string() })),
+              tags: z.array(z.object({ id: Id, name: z.string() })),
+            }),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      async (c) => {
+        const [services, tags] = await Promise.all(
+          ['services', 'tags'].map((table) =>
+            root()
+              .repository(table)
+              .findMany({
+                filter: { enabled: true },
+                select: (s) => s.fields('id', 'name'),
+                limit: 1000,
+              }),
+          ),
+        );
+        return c.json({ data: { services, tags } });
+      },
+    );
+    routes.get(
+      '/supportMailboxes/serviceUsers',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'List service identities for support mail',
+        operationId: 'listSupportMailServiceUsers',
+        responses: {
+          '200': listResponse(z.object({ id: Id, name: z.string() })),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', z.object({ q: z.string().max(255).optional() })),
+      async (c) => {
+        const q = c.req.valid('query').q;
+        const rows = await root()
+          .repository('user')
+          .findMany({
+            filter: (f) =>
+              f.and([
+                f.string('kind').eq('service'),
+                f.date('disabledAt').empty(),
+                f.date('deletedAt').empty(),
+                ...(q
+                  ? [f.string('name').includes(q, { mode: 'insensitive' })]
+                  : []),
+              ]),
+            select: (s) => s.fields('id', 'name'),
+            limit: 50,
+          });
+        return c.json({ data: rows, meta: { total: rows.length } });
+      },
+    );
+    routes.post(
+      '/supportMailboxes/serviceUsers',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'Create a dedicated service identity',
+        operationId: 'createSupportMailServiceUser',
+        responses: {
+          '200': dataResponse(z.object({ id: Id, name: z.string() })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator(
+        'json',
+        z.object({ name: z.string().trim().min(1).max(255) }),
+      ),
+      async (c) => {
+        const input = c.req.valid('json');
+        const result = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: 'supportMailboxes:createServiceUser',
+          input,
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (connection) => {
+            const user = await app.container
+              .resolve(userAdministrationServiceToken)
+              .withConnection(connection)
+              .createServiceAccount(input);
+            return { id: user.id, name: user.name };
+          },
+        });
+        return c.json({ data: result.data });
+      },
+    );
     const accountOwner = z.object({ serviceUserId: Id });
     routes.get(
       '/supportMailboxes/accounts',
@@ -379,7 +487,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         async (c) => {
           const input: MailboxInput = c.req.valid('json');
           const id = c.req.valid('param').id;
-          // External identity/boundary work is preparatory and idempotent; the persisted configuration joins the receipt.
+          // Preparation validates without mutating Mail. Receipt conflicts/replays must have no identity side effect.
           const values = await service().prepareMailbox(input, id);
           const result = await executeIdempotentMutation({
             connection: root(),
@@ -403,6 +511,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               return saved.record;
             },
           });
+          if (!result.replayed)
+            await service().syncMailboxIdentity(str(result.data.id));
           return c.json({ data: result.data });
         },
       );
@@ -506,6 +616,44 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         });
       },
     );
+    routes.post(
+      '/pendingMail/:id/retry',
+      permission(PENDING_MAIL_SETTINGS, 'claim'),
+      describeRoute({
+        tags,
+        summary: 'Retry processing one failed incoming message',
+        operationId: 'retryIncomingSupportMail',
+        responses: {
+          '200': dataResponse(z.object({ id: Id })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const receipt = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: `pendingMail:${id}:retry`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({ id }),
+        });
+        const row = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { id } });
+        if (!receipt.replayed || row?.state === 'retry')
+          await service().retryIncoming(id);
+        return c.json({ data: { id } });
+      },
+    );
     for (const action of ['claim', 'ignore'] as const) {
       routes.post(
         `/pendingMail/:id/${action}`,
@@ -528,6 +676,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         async (c) => {
           const { id } = c.req.valid('param');
           const input = c.req.valid('json');
+          const prepared =
+            action === 'claim' ? await service().prepareClaim(id) : undefined;
           const result = await executeIdempotentMutation({
             connection: root(),
             key: c.req.valid('header')['idempotency-key'],
@@ -538,7 +688,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             authorizeReplay: async () => undefined,
             execute: async (connection) => {
               if (action === 'claim')
-                return service().claim(connection, id, input);
+                return service().claim(connection, id, input, prepared!);
               const row = await connection
                 .repository('supportMailMessages')
                 .findOne({ filter: { id } });

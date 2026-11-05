@@ -1,0 +1,58 @@
+import type {
+  MailAccountView,
+  MailIdentity,
+  MailProviderView,
+} from '@nocobase/app-plugin-mail/client';
+import type { MailMessage } from '@nocobase/app-plugin-mail';
+import type { Priority } from '../values.js';
+export interface Mailbox {
+  id: string;
+  serviceUserId: string;
+  accountId: string;
+  identityId: string;
+  address: string;
+  displayName: string;
+  enabled: boolean;
+  serviceId: string | null;
+  priority: Priority;
+  tagIds: string[];
+  acknowledge: boolean;
+  ackEn: string;
+  ackZh: string;
+  locale: 'en-US' | 'zh-CN';
+  syncError: string | null;
+}
+export interface AccountOptions {
+  accounts: MailAccountView[];
+  identities: MailIdentity[];
+  providers: MailProviderView[];
+}
+export interface PendingMail {
+  id: string;
+  mailboxId: string;
+  state: string;
+  reason: string | null;
+  subject: string;
+  from?: { address: string; name?: string };
+  preview: string;
+  createdAt: string;
+  hasAttachments: boolean;
+}
+export interface PendingDetail extends PendingMail {
+  snapshot: { message: MailMessage; ready: boolean };
+}
+export interface Delivery {
+  id: string;
+  entryId: string | null;
+  status: string;
+  error: string | null;
+  canRetry: boolean;
+  refreshUnavailable?: boolean;
+  createdAt: string;
+  deliveryError?: { rejectedRecipients?: readonly string[] };
+}
+export interface TicketMail {
+  deliveries: Delivery[];
+  followers: { id: string; contactId: string }[];
+  mergedIntoId: string | null;
+}

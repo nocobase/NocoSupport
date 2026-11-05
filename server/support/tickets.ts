@@ -966,6 +966,7 @@ export async function ticketDetail(
   const portalAudience = await portalAudienceOf(connection, row);
   return {
     portalVisible: portalAudience !== null,
+    mergedIntoId: text(row.mergedIntoId),
     portalAudience,
     ...summary,
     description: text(row.description),

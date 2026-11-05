@@ -164,12 +164,6 @@ export class SupportMailService {
       cursor = null;
       enabledAt = new Date();
     }
-    // Read back by the sending adapter before every submission as well, so config changes cannot expose a staff name.
-    await this.mail.updateIdentity(ctx, {
-      accountId: input.accountId,
-      identityId: input.identityId,
-      displayName: input.displayName,
-    });
     return {
       ...input,
       address: address(account.address),
@@ -178,6 +172,18 @@ export class SupportMailService {
       updatedAt: new Date(),
       syncError: null,
     };
+  }
+
+  async syncMailboxIdentity(id: string): Promise<void> {
+    const row = await this.mailbox(id);
+    await this.mail.updateIdentity(
+      { actorId: str(row.serviceUserId) },
+      {
+        accountId: str(row.accountId),
+        identityId: str(row.identityId),
+        displayName: str(row.displayName),
+      },
+    );
   }
 
   /** One public keyset page per enabled mailbox each minute; completed scans restart at the newest message. */
@@ -261,13 +267,51 @@ export class SupportMailService {
           completed.has(this.key(summary))
         )
           continue;
-        const message = await this.mail.getMessage(ctx, accountId, summary.id);
-        // A concurrent deletion should not hold the whole scan indefinitely.
-        if (!message) continue;
-        await this.ingest(mailbox, {
-          message,
-          ready: !message.contentStatus || message.contentStatus === 'complete',
-        });
+        try {
+          const message = await this.mail.getMessage(
+            ctx,
+            accountId,
+            summary.id,
+          );
+          if (!message) continue;
+          await this.ingest(mailbox, {
+            message,
+            ready:
+              !message.contentStatus || message.contentStatus === 'complete',
+          });
+        } catch (error) {
+          // One bad message must not prevent its neighbours from being consumed. Retain a durable,
+          // individually reachable retry even when public detail loading failed before ingest.
+          const message = {
+            ...summary,
+            references: [],
+            replyTo: [],
+            attachments: [],
+          };
+          const reason =
+            error instanceof ApiError ? error.reason : 'MAIL_PROCESSING_FAILED';
+          await this.root()
+            .repository('supportMailMessages')
+            .upsertOne({
+              filter: {
+                mailboxId: str(mailbox.id),
+                dedupKey: this.key(summary),
+              },
+              create: {
+                id: randomUUID(),
+                mailboxId: str(mailbox.id),
+                dedupKey: this.key(summary),
+                messageId: summary.id,
+                internetMessageId:
+                  normalizeMessageId(summary.internetMessageId) || null,
+                state: 'retry',
+                reason,
+                snapshot: { message, ready: false },
+                createdAt: new Date(),
+              },
+              update: { reason },
+            });
+        }
       }
       const last = page.items.at(-1);
       const oldest = Date.parse(last?.receivedAt ?? last?.sentAt ?? '');
@@ -514,6 +558,10 @@ export class SupportMailService {
       return;
     }
     try {
+      const files =
+        delivery || filtered
+          ? []
+          : await this.downloadIncoming(mailbox, message);
       await this.database.transaction(async (connection) => {
         const currentMailbox = await this.mailbox(str(mailbox.id), connection);
         if (!currentMailbox.enabled) throw mailError('MAILBOX_DISABLED');
@@ -554,6 +602,7 @@ export class SupportMailService {
           item,
           contact,
           target.ticket,
+          files,
         );
       });
     } catch (error) {
@@ -598,15 +647,14 @@ export class SupportMailService {
         });
     }
   }
-  private async incomingFiles(
-    connection: DatabaseConnection,
+  private async downloadIncoming(
     mailbox: Row,
     message: MailMessage,
-    entryId: string,
-  ) {
-    const policy = (await readSetting(connection, 'uploads')).values;
+  ): Promise<File[]> {
+    const policy = (await readSetting(this.root(), 'uploads')).values;
     if (message.attachments.length > policy.maxFiles)
       throw mailError('MAIL_TOO_MANY_ATTACHMENTS');
+    const result: File[] = [];
     for (const attachment of message.attachments) {
       const content = await this.mail.getAttachment(
         { actorId: str(mailbox.serviceUserId) },
@@ -630,6 +678,22 @@ export class SupportMailService {
         await reader.cancel();
         reader.releaseLock();
       }
+      result.push(
+        new File([Buffer.concat(chunks)], content.fileName, {
+          type: content.contentType,
+        }),
+      );
+    }
+    return result;
+  }
+  private async incomingFiles(
+    connection: DatabaseConnection,
+    mailbox: Row,
+    files: readonly File[],
+    entryId: string,
+  ) {
+    const policy = (await readSetting(connection, 'uploads')).values;
+    for (const file of files) {
       const repository = this.files.repository(FILES_COLLECTION, {
         transaction: connection,
         disk: FILES_DISK,
@@ -645,9 +709,7 @@ export class SupportMailService {
         },
       });
       const { record } = await repository.uploadOne({
-        file: new File([Buffer.concat(chunks)], content.fileName, {
-          type: content.contentType,
-        }),
+        file,
       });
       const refusal = await uploadRefusal(record as unknown as Row, policy);
       if (refusal) throw mailError(refusal.reason);
@@ -668,6 +730,7 @@ export class SupportMailService {
     item: IncomingMail,
     contact: Row,
     existing?: Row,
+    incomingFiles: readonly File[] = [],
   ) {
     const company = await connection
       .repository('companies')
@@ -744,7 +807,7 @@ export class SupportMailService {
       content: mailBody(item.message),
       customerVisible: true,
     });
-    await this.incomingFiles(connection, mailbox, item.message, str(entry.id));
+    await this.incomingFiles(connection, mailbox, incomingFiles, str(entry.id));
     if (ticket.status === 'paused' || ticket.status === 'done') {
       await runtime.fire(
         TICKET_LIFECYCLE,
@@ -809,10 +872,58 @@ export class SupportMailService {
       );
     }
   }
+  async retryIncoming(id: string): Promise<void> {
+    const row = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    if (row.state === 'processed' || row.state === 'ignored') return;
+    if (row.state !== 'retry') throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const message = await this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      str(row.messageId),
+    );
+    if (!message) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    await this.ingest(mailbox, {
+      message,
+      ready: !message.contentStatus || message.contentStatus === 'complete',
+    });
+  }
+
+  async prepareClaim(
+    id: string,
+  ): Promise<{ item: IncomingMail; files: File[] }> {
+    const row = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    // A settled receipt can replay after Mail has removed the original message. No native read is needed then.
+    if (row.state !== 'pending' && row.state !== 'retry')
+      return { item: json<IncomingMail>(row.snapshot), files: [] };
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    const fresh = await this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      str(row.messageId),
+    );
+    const item = fresh
+      ? {
+          message: fresh,
+          ready: !fresh.contentStatus || fresh.contentStatus === 'complete',
+        }
+      : json<IncomingMail>(row.snapshot);
+    if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
+    return { item, files: await this.downloadIncoming(mailbox, item.message) };
+  }
+
   async claim(
     connection: DatabaseConnection,
     id: string,
     input: { contactId?: string; companyId?: string; name?: string },
+    prepared: { item: IncomingMail; files: File[] },
   ) {
     const row = await connection.repository('supportMailMessages').findOne({
       filter: (f) =>
@@ -841,17 +952,7 @@ export class SupportMailService {
     if (!claimed.updatedCount) throw mailError('MAIL_ALREADY_CLAIMED');
     const mailbox = await this.mailbox(str(row.mailboxId), connection);
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
-    const fresh = await this.mail.getMessage(
-      { actorId: str(mailbox.serviceUserId) },
-      str(mailbox.accountId),
-      str(row.messageId),
-    );
-    const item = fresh
-      ? {
-          message: fresh,
-          ready: !fresh.contentStatus || fresh.contentStatus === 'complete',
-        }
-      : json<IncomingMail>(row.snapshot);
+    const { item, files } = prepared;
     if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
     let contact = input.contactId
       ? await connection
@@ -893,7 +994,20 @@ export class SupportMailService {
       contact,
     );
     if (target.reason) throw mailError(target.reason);
-    await this.convert(connection, mailbox, id, item, contact, target.ticket);
+    await this.convert(
+      connection,
+      mailbox,
+      id,
+      item,
+      contact,
+      target.ticket,
+      files,
+    );
+    const converted = await connection
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (converted?.state !== 'processed')
+      throw mailError(str(converted?.reason) || 'MAIL_PROCESSING_FAILED');
     return { id };
   }
   private async recordDelivery(

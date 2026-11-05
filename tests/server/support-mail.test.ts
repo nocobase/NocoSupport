@@ -317,6 +317,10 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['POST', '/supportMailboxes'],
     ['PUT', '/supportMailboxes/missing'],
     ['GET', '/supportMailboxes/accounts'],
+    ['GET', '/supportMailboxes/serviceUsers'],
+    ['POST', '/supportMailboxes/serviceUsers'],
+    ['GET', '/supportMailboxes/defaults'],
+    ['POST', '/pendingMail/missing/retry'],
     ['POST', '/supportMailboxes/connect'],
     ['POST', '/supportMailboxes/authorize'],
     ['GET', '/pendingMail'],
@@ -414,7 +418,9 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
       operationKey,
     );
   expect((await claim()).status).toBe(200);
+  vi.mocked(w.mock.getMessage).mockClear();
   expect((await claim()).status).toBe(200);
+  expect(w.mock.getMessage).not.toHaveBeenCalled();
   expect(
     await w.rows('contacts', { email: 'stranger@example.test' }),
   ).toHaveLength(1);
@@ -707,7 +713,7 @@ test('attachment failure rolls back business writes, retains a retry record, and
   vi.mocked(w.mock.getAttachment).mockRejectedValueOnce(
     new Error('Download unavailable'),
   );
-  await expect(w.poll()).rejects.toThrow('Download unavailable');
+  await w.poll();
   const [row] = await w.rows('supportMailMessages', {
     mailboxId: w.mailbox.id,
   });
@@ -720,6 +726,179 @@ test('attachment failure rolls back business writes, retains a retry record, and
   expect(
     await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }),
   ).toHaveLength(1);
+});
+
+test('a permanently failing attachment does not block another message and can be retried independently', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const bad = w.message({
+    attachments: [
+      { id: 'bad', fileName: 'message.txt', contentType: 'text/plain' },
+    ],
+    hasAttachments: true,
+  });
+  const good = w.message({ subject: 'Healthy message' });
+  vi.mocked(w.mock.getAttachment).mockRejectedValue(
+    new Error('Permanent download failure'),
+  );
+  await w.poll();
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const failed = rows.find((r) => r.messageId === bad.message.id)!;
+  expect(failed).toMatchObject({ state: 'retry', ticketId: null });
+  expect(rows.find((r) => r.messageId === good.message.id)).toMatchObject({
+    state: 'processed',
+  });
+  vi.mocked(w.mock.getAttachment).mockResolvedValue({
+    fileName: 'message.txt',
+    contentType: 'text/plain',
+    stream: new Blob(['recovered']).stream(),
+  });
+  const result = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${failed.id}/retry`,
+    {},
+  );
+  expect(result.status).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(failed.id) }))[0]!.state,
+  ).toBe('processed');
+  expect(
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }),
+  ).toHaveLength(2);
+});
+
+test('replaying an old mailbox configuration or conflicting input does not roll back the native sender name', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const oldKey = key();
+  const original = { ...w.config, displayName: 'Name A' };
+  expect(
+    (
+      await send(
+        w.admin,
+        'PUT',
+        `/supportMailboxes/${w.mailbox.id}`,
+        original,
+        oldKey,
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await send(w.admin, 'PUT', `/supportMailboxes/${w.mailbox.id}`, {
+        ...w.config,
+        displayName: 'Name B',
+      })
+    ).status,
+  ).toBe(200);
+  const calls = vi.mocked(w.mock.updateIdentity).mock.calls.length;
+  expect(
+    (
+      await send(
+        w.admin,
+        'PUT',
+        `/supportMailboxes/${w.mailbox.id}`,
+        original,
+        oldKey,
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await send(
+        w.admin,
+        'PUT',
+        `/supportMailboxes/${w.mailbox.id}`,
+        { ...original, displayName: 'Name C' },
+        oldKey,
+      )
+    ).status,
+  ).toBe(409);
+  expect(w.mock.updateIdentity).toHaveBeenCalledTimes(calls);
+  expect(w.mock.updateIdentity).toHaveBeenLastCalledWith(
+    { actorId: w.serviceUser.id },
+    expect.objectContaining({ displayName: 'Name B' }),
+  );
+  expect(
+    (await w.rows('supportMailboxes', { id: w.mailbox.id }))[0]!.displayName,
+  ).toBe('Name B');
+});
+
+test('mailbox administrators can create and choose dedicated service identities without granting them a role', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const created = await send(
+    w.admin,
+    'POST',
+    '/supportMailboxes/serviceUsers',
+    { name: 'Shared mail identity' },
+  );
+  expect(created.status).toBe(200);
+  const options = await send(
+    w.admin,
+    'GET',
+    '/supportMailboxes/serviceUsers?q=Shared',
+  );
+  expect(options.status).toBe(200);
+  expect(options.body.data).toContainEqual({
+    id: created.body.data.id,
+    name: 'Shared mail identity',
+  });
+  expect(
+    (await send(w.admin, 'GET', '/supportMailboxes/defaults')).status,
+  ).toBe(200);
+});
+
+test('native message and attachment reads complete outside the business transaction when claiming', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const message = w.message({
+    from: { address: 'claim-read@example.test' },
+    hasAttachments: true,
+    attachments: [
+      { id: 'native-file', fileName: 'native.txt', contentType: 'text/plain' },
+    ],
+  });
+  vi.mocked(w.mock.getMessage).mockImplementation(async () => {
+    await w.database
+      .connection()
+      .repository('user')
+      .findOne({ filter: { id: w.serviceUser.id } });
+    return message.message;
+  });
+  vi.mocked(w.mock.getAttachment).mockImplementation(async () => {
+    await w.database
+      .connection()
+      .repository('user')
+      .findOne({ filter: { id: w.serviceUser.id } });
+    return {
+      fileName: 'native.txt',
+      contentType: 'text/plain',
+      stream: new Blob(['native bytes']).stream(),
+    };
+  });
+  await w.poll();
+  const [row] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  expect(row!.state).toBe('pending');
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${row!.id}/claim`, {
+        companyId: w.company.id,
+        name: 'Native reader',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(row!.id) }))[0]!.state,
+  ).toBe('processed');
 });
 
 test('a lost send response retains the same compose key and files; unknown and partial outcomes use Mail eligibility', async ({

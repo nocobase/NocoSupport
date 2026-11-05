@@ -299,7 +299,11 @@ function EntryItem({
         icon={<ReplyIcon />}
         label={t('tickets.timeline.reply')}
         // A reply reaches the customer unless it says otherwise.
-        meta={ticket.portalVisible ? [] : [t('tickets.timeline.replyManual')]}
+        meta={
+          ticket.portalVisible || ticket.source === 'email'
+            ? []
+            : [t('tickets.timeline.replyManual')]
+        }
         at={entry.at}
         format={format}
         entryId={entry.id}

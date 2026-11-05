@@ -222,6 +222,8 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'tickets') return listAnswer(call);
   if (call.method === 'POST' && call.path === 'tickets')
     return createTicket(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1/mail')
+    return { data: { deliveries: [], followers: [], mergedIntoId: null } };
   if (call.method === 'GET' && call.path === 'tickets/t-1')
     return detailAnswer();
   if (call.method === 'DELETE' && call.path === 'tickets/t-1')
@@ -663,7 +665,7 @@ describe('tickets list', () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
     );
-    for (const source of ['manual', 'portal'] as const) {
+    for (const source of ['manual', 'portal', 'email'] as const) {
       const option = await screen.findByRole('menuitemradio', {
         name: enUS.tickets.source[source],
       });
@@ -2468,6 +2470,12 @@ describe('ticket page', () => {
         name: enUS.tickets.composer.modes.note,
       }),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(([call]) => call.path === 'tickets/t-1/mail')
+          .length,
+      ).toBeGreaterThan(1),
+    );
     expect(view.toasts()).toEqual([
       expect.objectContaining({
         type: 'success',
@@ -3037,6 +3045,29 @@ describe('ticket page', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it.each([null, 'destination-1'])(
+    'enables email replies only on an unmerged ticket (%s)',
+    async (mergedIntoId) => {
+      detailAnswer = () => ({
+        data: {
+          ...detail,
+          source: 'email',
+          portalVisible: false,
+          mergedIntoId,
+        },
+      });
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const reply = within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.reply,
+      });
+      if (mergedIntoId) expect(reply).toBeDisabled();
+      else expect(reply).toBeEnabled();
+    },
+  );
 
   it('cannot reply on a ticket the portal does not show, and writes a note', async () => {
     detailAnswer = () => ({ data: { ...detail, portalVisible: false } });

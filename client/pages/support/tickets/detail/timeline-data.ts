@@ -505,6 +505,8 @@ export function activitySentences(
         }),
       ];
     }
+    case 'merged':
+      return [t('mail.mergeActivity', { actor })];
     default:
       return [t('tickets.activity.fallback', { actor })];
   }
