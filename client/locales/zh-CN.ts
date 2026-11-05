@@ -897,6 +897,7 @@ const zhCN: AppResource = {
       empty: '这里没有工单',
       more: '加载更多',
       moreFailed: '更多工单没有加载出来。',
+      changeOwner: '负责人：{{name}}。修改负责人',
     },
     options: {
       failed: '选项加载失败。',

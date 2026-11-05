@@ -1188,6 +1188,57 @@ describe('ticket page', () => {
     expect(other).toHaveFocus();
   });
 
+  it('changes a row’s owner in place, without opening that row', async () => {
+    patchTicket = () => ({ data: detail });
+    await render('/tickets/all/t-1', {
+      'composite:support.tickets': ['view', 'handle', 'assign'],
+    });
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    await userEvent.click(
+      await within(queue).findByRole('button', {
+        name: enUS.tickets.queue.changeOwner.replace(
+          '{{name}}',
+          summary.owner.name,
+        ),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.unassigned }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'tickets/t-1',
+          json: { version: detail.version, ownerId: null },
+        }),
+      ),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/tickets/all/t-1',
+    );
+  });
+
+  it('only shows a row’s owner to whoever may not assign', async () => {
+    await render('/tickets/all/t-1', {
+      'composite:support.tickets': ['view', 'handle'],
+    });
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    await within(queue).findByRole('link', { name: /#1024/u });
+    expect(
+      within(queue).queryByRole('button', {
+        name: enUS.tickets.queue.changeOwner.replace(
+          '{{name}}',
+          summary.owner.name,
+        ),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows a portal ticket’s impact, not sure included, and none on a ticket entered by staff', async () => {
     const impactRow = () =>
       within(

@@ -980,6 +980,7 @@ const enUS = {
       empty: 'No tickets here',
       more: 'Load more',
       moreFailed: 'More tickets could not be loaded.',
+      changeOwner: 'Owner: {{name}}. Change owner',
     },
     options: {
       failed: 'Options could not be loaded.',

@@ -1,20 +1,14 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useLayoutEffect, useRef, useState } from 'react';
-import { UserRoundIcon } from 'lucide-react';
 import { Link, useLocation, useOutletContext } from 'react-router';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 
 import { StatusBadge } from '#components/status-badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { cn } from 'cn';
 
 import { PriorityIcon, TagBadge } from '../../badges.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
 import { TicketChannel } from '../channel.js';
-import { InitialAvatar } from '../../initial-avatar.js';
 import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
 import { SlaResultTag, SummarySlaTag } from '../sla-tag.js';
@@ -26,6 +20,7 @@ import type {
 } from '../types.js';
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
+import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
 
 /**
  * The tickets of the list the ticket was opened from, beside its page, as Plain and Chatwoot keep the inbox beside a
@@ -37,14 +32,21 @@ export function TicketQueue({
   currentId,
   tools,
   more,
+  onOwnerChanged,
 }: {
   readonly tickets: readonly TicketSummary[];
   readonly currentId?: string;
   readonly tools?: QueueTools;
   readonly more?: QueueMore;
+  /** With this, whoever may assign tickets changes a row's owner in place. */
+  readonly onOwnerChanged?: (ticketId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const assign = useCan({
+    resource: { type: 'composite', id: 'support.tickets' },
+    action: 'assign',
+  });
   const location = useLocation();
   const format = useTicketFormat();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
@@ -68,7 +70,7 @@ export function TicketQueue({
             ? ticket.company.shortName || ticket.company.name
             : null;
           return (
-            <li key={ticket.id}>
+            <li key={ticket.id} className='group/row relative'>
               <Link
                 // A sibling of this ticket's route, under the list it came from, with its filters.
                 to={{
@@ -80,9 +82,9 @@ export function TicketQueue({
                 replace={beside}
                 aria-current={current ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col gap-1 border-b px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover',
+                  'flex flex-col gap-1 border-b px-4 py-3 text-sm transition-colors outline-none group-hover/row:bg-hover focus-visible:bg-hover',
                   current &&
-                    'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/10',
+                    'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)] group-hover/row:bg-primary/10',
                 )}
               >
                 <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
@@ -120,7 +122,7 @@ export function TicketQueue({
                 {ticket.tags.length > 0 ? (
                   <QueueTags tags={ticket.tags} />
                 ) : null}
-                <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+                <span className='flex min-h-5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
                   <PriorityIcon
                     priority={ticket.priority}
                     className='size-3.5'
@@ -154,10 +156,24 @@ export function TicketQueue({
                         size='sm'
                       />
                     ) : null}
-                    <QueueOwner owner={ticket.owner} />
+                    {onOwnerChanged && assign.can ? (
+                      // Its room: the picker lies over it, outside the link, which cannot hold a button.
+                      <span className='size-5' />
+                    ) : (
+                      <QueueOwner owner={ticket.owner} />
+                    )}
                   </span>
                 </span>
               </Link>
+              {onOwnerChanged && assign.can ? (
+                // The row's padding, and the link's bottom border.
+                <span className='absolute right-4 bottom-[calc(var(--spacing)*3+1px)] flex'>
+                  <QueueOwnerPicker
+                    ticket={ticket}
+                    onChanged={onOwnerChanged}
+                  />
+                </span>
+              ) : null}
             </li>
           );
         })}
@@ -235,39 +251,6 @@ function QueueTags({
         ))}
       </span>
     </span>
-  );
-}
-
-/** Who owns the ticket, by avatar: a dashed circle when nobody does. A hover says which. */
-function QueueOwner({
-  owner,
-}: {
-  readonly owner: TicketSummary['owner'];
-}): ReactElement {
-  const { t } = useTranslation();
-  const name = owner?.name ?? t('tickets.unassigned');
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className='flex' />}>
-        <span className='sr-only'>{name}</span>
-        {owner ? (
-          <InitialAvatar
-            id={owner.id}
-            name={owner.name}
-            size='sm'
-            className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
-          />
-        ) : (
-          <span
-            aria-hidden='true'
-            className='flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 [&_svg]:size-3'
-          >
-            <UserRoundIcon />
-          </span>
-        )}
-      </TooltipTrigger>
-      <TooltipContent>{name}</TooltipContent>
-    </Tooltip>
   );
 }
 

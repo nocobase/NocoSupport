@@ -104,6 +104,16 @@ export default function TicketPage({
   const { ticketId = '' } = useParams();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   const queue = parent?.queue;
+  // A row of the list changed an owner: the list reads again, and so does this ticket if it was the one.
+  const [ownerRevision, setOwnerRevision] = useState(0);
+  const reloadList = parent?.reload;
+  const onOwnerChanged = useCallback(
+    (id: string) => {
+      reloadList?.();
+      if (id === ticketId) setOwnerRevision((revision) => revision + 1);
+    },
+    [reloadList, ticketId],
+  );
   return (
     <RouteChildPage>
       <PageContainer>
@@ -111,13 +121,18 @@ export default function TicketPage({
           {/* Outside the key: another ticket opens beside the same list, which keeps its place and the focus. */}
           {queue ? (
             <div className={QUEUE}>
-              <TicketQueue tickets={queue} currentId={ticketId} />
+              <TicketQueue
+                tickets={queue}
+                currentId={ticketId}
+                onOwnerChanged={onOwnerChanged}
+              />
             </div>
           ) : null}
           <TicketPageContent
             key={ticketId}
             ticketId={ticketId}
             customerDrawers={customerDrawers}
+            ownerRevision={ownerRevision}
           />
         </div>
       </PageContainer>
@@ -129,9 +144,11 @@ export default function TicketPage({
 function TicketPageContent({
   ticketId,
   customerDrawers,
+  ownerRevision,
 }: {
   readonly ticketId: string;
   readonly customerDrawers: boolean;
+  readonly ownerRevision: number;
 }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -157,6 +174,13 @@ function TicketPageContent({
   const ticket = notFound ? undefined : request.data?.data;
   const timeline = useTimeline(ticketId);
   const { reloadNewest, append } = timeline;
+  const shownOwnerRevisionRef = useRef(ownerRevision);
+  useEffect(() => {
+    if (shownOwnerRevisionRef.current === ownerRevision) return;
+    shownOwnerRevisionRef.current = ownerRevision;
+    reloadTicket();
+    reloadNewest();
+  }, [ownerRevision, reloadTicket, reloadNewest]);
   const ticketOptions = useTicketOptions();
   const lifecycle = useTicketLifecycle(TICKET_LIFECYCLE, ticketId);
 

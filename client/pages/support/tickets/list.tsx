@@ -733,6 +733,7 @@ export function TicketList({
           tickets={queue ?? []}
           tools={outletContext.queueTools}
           more={queueMore}
+          onOwnerChanged={reload}
         />
       </div>
     );
