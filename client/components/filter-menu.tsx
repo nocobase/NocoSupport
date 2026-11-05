@@ -277,20 +277,20 @@ export function AppliedFilters({
       ) : null}
       {dimensions
         .filter((dimension) => dimension.value)
-        .map((dimension) => (
-          <FilterChip
-            key={dimension.key}
-            label={dimension.label}
-            value={
-              dimension.options.find(
-                (option) => option.value === dimension.value,
-              )?.label ??
-              dimension.valueLabel ??
-              ''
-            }
-            onRemove={() => dimension.onChange(null)}
-          />
-        ))}
+        .map((dimension) => {
+          const applied = dimension.options.find(
+            (option) => option.value === dimension.value,
+          );
+          return (
+            <FilterChip
+              key={dimension.key}
+              label={dimension.label}
+              icon={applied?.icon}
+              value={applied?.label ?? dimension.valueLabel ?? ''}
+              onRemove={() => dimension.onChange(null)}
+            />
+          );
+        })}
     </>
   );
 }
@@ -298,10 +298,13 @@ export function AppliedFilters({
 /** An applied filter after the Filters button, with a button that removes it. */
 function FilterChip({
   label,
+  icon,
   value,
   onRemove,
 }: {
   readonly label: string;
+  /** The applied option's mark, as the menu shows it. */
+  readonly icon?: ReactNode;
   readonly value: string;
   readonly onRemove: () => void;
 }): ReactElement {
@@ -309,6 +312,7 @@ function FilterChip({
   return (
     <span className='flex h-6 max-w-48 min-w-0 items-center gap-1 rounded-md bg-tint pr-0.5 pl-2 text-xs'>
       <span className='shrink-0 text-muted-foreground'>{label}</span>
+      {icon}
       <span className='truncate font-medium' title={value}>
         {value}
       </span>

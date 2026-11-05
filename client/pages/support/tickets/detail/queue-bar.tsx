@@ -18,11 +18,8 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
-import {
-  SubstatusIcon,
-  TICKET_STATUSES,
-  type TicketStatusKey,
-} from '../substatus-icon.js';
+import { SubstatusIcon } from '../substatus-icon.js';
+import { TICKET_STATUSES, type TicketStatusSlug } from '../ticket-statuses.js';
 import {
   QUEUE_SORTS,
   type QueueMore,
@@ -59,8 +56,8 @@ export function QueueBar({
   const shownStatus = TICKET_STATUSES.find(
     ({ key }) =>
       tools.view === (tools.ownOnly ? 'mine' : 'everything') &&
-      tools.substatusId === `substatus-${key}`,
-  )?.key;
+      key === tools.shownStatus,
+  );
   return (
     <div className='sticky top-0 z-10 border-b bg-background px-2 py-2'>
       <div className='flex min-w-0 items-center gap-1'>
@@ -77,7 +74,7 @@ export function QueueBar({
           >
             <span className='truncate'>
               {shownStatus
-                ? t(`tickets.substatus.${shownStatus}`)
+                ? t(`tickets.substatus.${shownStatus.key}`)
                 : t(`tickets.views.${tools.view}`)}
             </span>
             {tools.total !== undefined ? (
@@ -90,12 +87,12 @@ export function QueueBar({
           <DropdownMenuContent align='start' className='w-auto min-w-36'>
             <DropdownMenuRadioGroup
               value={
-                shownStatus ? `${STATUS_PREFIX}${shownStatus}` : tools.view
+                shownStatus ? `${STATUS_PREFIX}${shownStatus.slug}` : tools.view
               }
               onValueChange={(value: string) => {
                 const target = value.startsWith(STATUS_PREFIX)
                   ? tools.statusTarget(
-                      value.slice(STATUS_PREFIX.length) as TicketStatusKey,
+                      value.slice(STATUS_PREFIX.length) as TicketStatusSlug,
                     )
                   : tools.viewTarget(value as TicketView);
                 // The open ticket stays, whichever list stands beside it, and Back does not return to the other view.
@@ -132,10 +129,10 @@ export function QueueBar({
                 <DropdownMenuLabel>
                   {t('navigation.ticketViews.status')}
                 </DropdownMenuLabel>
-                {TICKET_STATUSES.map(({ key, state }) => (
+                {TICKET_STATUSES.map(({ key, slug, state }) => (
                   <DropdownMenuRadioItem
                     key={key}
-                    value={`${STATUS_PREFIX}${key}`}
+                    value={`${STATUS_PREFIX}${slug}`}
                     closeOnClick
                   >
                     <SubstatusIcon status={state} substatusKey={key} />

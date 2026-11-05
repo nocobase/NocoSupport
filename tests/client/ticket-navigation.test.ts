@@ -72,11 +72,11 @@ describe('tickets in the sidebar', () => {
         true,
         'navigation.ticketViews.status',
         [
-          '/tickets/everything?substatusId=substatus-pending',
-          '/tickets/everything?substatusId=substatus-waitingCustomer',
-          '/tickets/everything?substatusId=substatus-scheduled',
-          '/tickets/everything?substatusId=substatus-resolved',
-          '/tickets/everything?substatusId=substatus-closed',
+          '/tickets/everything?status=open',
+          '/tickets/everything?status=waiting',
+          '/tickets/everything?status=postponed',
+          '/tickets/everything?status=resolved',
+          '/tickets/everything?status=closed',
         ],
       ],
     ]);
@@ -107,23 +107,20 @@ describe('tickets in the sidebar', () => {
         .find((item) => item.route.path === path);
     const selected = (pathname: string, search: string) =>
       selectedNavigationId(routes, pathname, new Set(), search);
-    const scheduled = '/tickets/everything?substatusId=substatus-scheduled';
-    expect(
-      selected(
-        '/tickets/everything',
-        '?substatusId=substatus-scheduled&page=2',
-      ),
-    ).toBe(routeKey(entry(scheduled)!.route));
-    expect(
-      selected('/tickets/everything/t-1', '?substatusId=substatus-scheduled'),
-    ).toBe(routeKey(entry(scheduled)!.route));
+    const scheduled = '/tickets/everything?status=postponed';
+    expect(selected('/tickets/everything', '?status=postponed&page=2')).toBe(
+      routeKey(entry(scheduled)!.route),
+    );
+    expect(selected('/tickets/everything/t-1', '?status=postponed')).toBe(
+      routeKey(entry(scheduled)!.route),
+    );
     expect(selected('/tickets/everything', '')).toBe(
       routeKey(ticketsItem()!.route),
     );
     // A status on another view is that view's filter.
-    expect(
-      selected('/tickets/unassigned', '?substatusId=substatus-scheduled'),
-    ).toBe(routeKey(entry('/tickets/unassigned')!.route));
+    expect(selected('/tickets/unassigned', '?status=postponed')).toBe(
+      routeKey(entry('/tickets/unassigned')!.route),
+    );
   });
 
   it('marks every status with its icon', () => {

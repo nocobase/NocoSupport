@@ -1,4 +1,4 @@
-import type { TicketStatusKey } from '../tickets/substatus-icon.js';
+import type { TicketStatusKey } from '../tickets/ticket-statuses.js';
 
 export type FlowTransition =
   'customerReplied' | 'wake' | 'autoClose' | 'reopen' | 'customerResolved';

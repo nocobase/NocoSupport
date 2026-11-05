@@ -60,25 +60,3 @@ export function SubstatusIcon({
     />
   );
 }
-
-/** The five statuses people read, in the order they are offered; ids are as the seed gives them. */
-export const TICKET_STATUSES = [
-  { key: 'pending', state: 'pending' },
-  { key: 'waitingCustomer', state: 'paused' },
-  { key: 'scheduled', state: 'paused' },
-  { key: 'resolved', state: 'done' },
-  { key: 'closed', state: 'done' },
-] as const satisfies readonly {
-  readonly key: string;
-  readonly state: TicketState;
-}[];
-
-export type TicketStatusKey = (typeof TICKET_STATUSES)[number]['key'];
-
-/** One component per status, so a menu entry keeps its icon as the menu is drawn again. */
-export const TICKET_STATUS_ICONS = Object.fromEntries(
-  TICKET_STATUSES.map(({ key, state }) => [
-    key,
-    () => <SubstatusIcon status={state} substatusKey={key} />,
-  ]),
-) as Readonly<Record<TicketStatusKey, () => ReactElement>>;

@@ -2,8 +2,7 @@ import { groupFoundationNavigation } from '@nocobase/app-plugin-foundation/clien
 import {
   TICKET_STATUS_ICONS,
   TICKET_STATUSES,
-  type TicketStatusKey,
-} from '../pages/support/tickets/substatus-icon.js';
+} from '../pages/support/tickets/ticket-statuses.js';
 import type { TicketView } from '../pages/support/tickets/types.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
@@ -49,24 +48,24 @@ export function ticketViewNavigation(
         children: [],
       };
     };
-    const statusEntry = (key: TicketStatusKey): RouteNavigationItem => {
-      const id = `substatus-${key}`;
-      return {
-        activePath: everything,
-        activeSearch: { substatusId: id },
-        route: {
-          ...route,
-          name: `tickets-status-${key}`,
-          // The menu links to a route's path as it stands, its query with it.
-          path: `${everything}?substatusId=${id}`,
-          navigation: {
-            title: `tickets.substatus.${key}`,
-            icon: TICKET_STATUS_ICONS[key],
-          },
+    const statusEntry = ({
+      key,
+      slug,
+    }: (typeof TICKET_STATUSES)[number]): RouteNavigationItem => ({
+      activePath: everything,
+      activeSearch: { status: slug },
+      route: {
+        ...route,
+        name: `tickets-status-${key}`,
+        // The menu links to a route's path as it stands, its query with it.
+        path: `${everything}?status=${slug}`,
+        navigation: {
+          title: `tickets.substatus.${key}`,
+          icon: TICKET_STATUS_ICONS[key],
         },
-        children: [],
-      };
-    };
+      },
+      children: [],
+    });
     const section = (
       key: string,
       children: readonly RouteNavigationItem[],
@@ -89,10 +88,7 @@ export function ticketViewNavigation(
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),
         section('sla', TICKET_MENU_SLA_VIEWS.map(viewEntry)),
-        section(
-          'status',
-          TICKET_STATUSES.map(({ key }) => statusEntry(key)),
-        ),
+        section('status', TICKET_STATUSES.map(statusEntry)),
       ],
     };
   });

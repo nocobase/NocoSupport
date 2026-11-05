@@ -5,7 +5,7 @@ import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
 import type { CompanyLogo, Named } from '../types.js';
 import type { Priority, ServiceTermStatus } from '../values.js';
-import type { TicketStatusKey } from './substatus-icon.js';
+import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 
 // The shapes the tickets endpoints answer (server/routes/support/ticket-schemas.ts). `version` is the ticket's
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
@@ -309,12 +309,12 @@ export interface QueueTools {
     readonly search: string;
   };
   /** Where every ticket in one status is, as the sidebar opens it. */
-  readonly statusTarget: (key: TicketStatusKey) => {
+  readonly statusTarget: (slug: TicketStatusSlug) => {
     readonly pathname: string;
     readonly search: string;
   };
   /** The one status the list is narrowed to, if it is. */
-  readonly substatusId: string | undefined;
+  readonly shownStatus: TicketStatusKey | undefined;
   readonly dimensions: readonly FilterDimension[];
   readonly keyword: FilterKeyword;
   readonly onClearFilters: () => void;

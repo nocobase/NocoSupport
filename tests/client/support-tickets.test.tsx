@@ -511,10 +511,22 @@ describe('tickets list', () => {
 
     listAnswer = () => page([summary]);
     // One status shows only it, what moved last first.
-    await render('/tickets/all?substatusId=s-resolved');
+    await render('/tickets/all?status=resolved');
     await waitFor(() =>
-      asked({ view: 'all', substatusId: 's-resolved', sort: 'updatedAt' }),
+      asked({
+        view: 'all',
+        substatusId: 'substatus-resolved',
+        sort: 'updatedAt',
+      }),
     );
+  });
+
+  it('marks an applied filter as its option is marked in the menu', async () => {
+    await render('/tickets/everything?status=waiting');
+    const value = await screen.findByTitle(
+      enUS.tickets.substatus.waitingCustomer,
+    );
+    expect(value.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
   });
 
   it('marks a row the customer is waiting on, or the team is working on', async () => {
@@ -554,7 +566,7 @@ describe('tickets list', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/tickets/everything?priority=urgent&substatusId=substatus-closed',
+        '/tickets/everything?priority=urgent&status=closed',
       ),
     );
     expect(
@@ -3115,6 +3127,30 @@ describe('my tickets', () => {
         expect.objectContaining({
           path: 'tickets',
           query: expect.objectContaining({ view: 'breached', mine: 'true' }),
+        }),
+      ),
+    );
+
+    await userEvent.click(menu);
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.substatus.waitingCustomer,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/my-tickets?status=waiting',
+      ),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({
+            view: 'mine',
+            includeDone: 'true',
+            substatusId: 'substatus-waitingCustomer',
+          }),
         }),
       ),
     );

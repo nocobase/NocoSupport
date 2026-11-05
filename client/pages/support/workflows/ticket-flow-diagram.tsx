@@ -4,11 +4,11 @@ import { useId, useMemo, type ReactElement, type ReactNode } from 'react';
 import { StatusBadge } from '#components/status-badge';
 
 import { useTicketFormat } from '../tickets/format.js';
+import { SubstatusIcon } from '../tickets/substatus-icon.js';
 import {
-  SubstatusIcon,
   TICKET_STATUSES,
   type TicketStatusKey,
-} from '../tickets/substatus-icon.js';
+} from '../tickets/ticket-statuses.js';
 import {
   FLOW_PARAMETER_GROUPS,
   FLOW_TONES,

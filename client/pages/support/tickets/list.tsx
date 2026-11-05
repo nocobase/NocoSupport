@@ -56,16 +56,15 @@ import { useMoreTickets } from './use-more-tickets.js';
 import { TicketPageCover } from './ticket-page-cover.js';
 import {
   isOneOfValues,
-  QUEUE_SORTS,
   type QueueSort,
   TICKET_SOURCES,
-  TICKET_STATES,
   TICKET_VIEWS,
   type TicketsOutletContext,
   type TicketSummary,
   type TicketView,
 } from './types.js';
-import { SubstatusIcon, type TicketStatusKey } from './substatus-icon.js';
+import { SubstatusIcon } from './substatus-icon.js';
+import { TICKET_STATUSES, type TicketStatusSlug } from './ticket-statuses.js';
 
 const PAGE_SIZE = 20;
 // What the list can be ordered by; the title, company, owner and tags cannot: the database does not order Chinese by
@@ -87,7 +86,6 @@ const queueSortOf = (sort: ColumnSort): string =>
 /** The list's filters as the URL holds them: what "Clear filters" removes. */
 const FILTERS = [
   'status',
-  'substatusId',
   'role',
   'priority',
   'ownerId',
@@ -212,8 +210,10 @@ export function TicketList({
     : undefined;
   // One status, or `status=all` for every one; without a choice these views show what is still to be done
   // (`DEFAULT_OPEN_VIEWS`).
-  const substatusId = read('substatusId');
-  const everyStatus = !substatusId && read('status') === 'all';
+  const statusParam = read('status');
+  const shownStatus = TICKET_STATUSES.find(({ slug }) => slug === statusParam);
+  const substatusId = shownStatus ? `substatus-${shownStatus.key}` : undefined;
+  const everyStatus = statusParam === 'all';
   const requestStatus =
     !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'open'
@@ -408,7 +408,6 @@ export function TicketList({
     const params = new URLSearchParams(location.search);
     params.delete('page');
     params.delete('status');
-    params.delete('substatusId');
     params.delete('view');
     return params;
   };
@@ -422,9 +421,9 @@ export function TicketList({
     if (OWN_OWNER_VIEWS.includes(tab)) params.delete('ownerId');
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
-  const statusTarget = (key: TicketStatusKey) => {
+  const statusTarget = (slug: TicketStatusSlug) => {
     const params = otherListParams();
-    params.set('substatusId', `substatus-${key}`);
+    params.set('status', slug);
     if (ownOnly) return { pathname: ownPath, search: params.toString() };
     params.delete('role');
     return {
@@ -457,19 +456,13 @@ export function TicketList({
     !rowsFiltered &&
     shownView === 'mine';
 
-  const substatusOptions = TICKET_STATES.flatMap((state) =>
-    (ticketOptions.options?.substatuses[state] ?? []).map((item) => ({
-      value: item.id,
-      label: format.substatusName(item),
-      icon: (
-        <SubstatusIcon
-          status={state}
-          substatusKey={item.key}
-          className='size-3.5'
-        />
-      ),
-    })),
-  );
+  const statusOptions = TICKET_STATUSES.map(({ key, slug, state }) => ({
+    value: slug,
+    label: format.substatusName({ key, name: null }),
+    icon: (
+      <SubstatusIcon status={state} substatusKey={key} className='size-3.5' />
+    ),
+  }));
 
   // The filters, a menu in the header, as on the company and contact lists (the keyword in its search box at the top).
   const filterDimensions: FilterDimension[] = [
@@ -481,15 +474,10 @@ export function TicketList({
         ...(OPEN_ONLY_VIEWS.includes(ownView ?? view) || view === 'everything'
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
-        ...substatusOptions,
+        ...statusOptions,
       ],
-      value: substatusId ?? (everyStatus ? 'all' : null),
-      valueLabel: substatusId && ticketOptions.options ? unknown : undefined,
-      onChange: (value) =>
-        changeParams({
-          status: value === 'all' ? 'all' : null,
-          substatusId: value === 'all' ? null : value,
-        }),
+      value: shownStatus?.slug ?? (everyStatus ? 'all' : null),
+      onChange: (value) => changeParams({ status: value }),
     },
     {
       key: 'priority',
@@ -633,12 +621,17 @@ export function TicketList({
       total,
       viewTarget: tabTarget,
       statusTarget,
-      substatusId,
+      shownStatus: shownStatus?.key,
       dimensions: filterDimensions,
       keyword,
       onClearFilters: clearFilters,
       newTicket: canCreate
-        ? { pathname: `${ownPath}/new`, search: location.search }
+        ? {
+            pathname: ticketOpen
+              ? `${ownPath}/${open}/new-ticket`
+              : `${ownPath}/new`,
+            search: location.search,
+          }
         : undefined,
       sort: queueSortOf(sort),
       defaultSort: queueSortOf(defaultSort) as QueueSort,
@@ -692,9 +685,7 @@ export function TicketList({
               {onlyOpenShown ? (
                 <Button
                   variant='outline'
-                  onClick={() =>
-                    changeParams({ status: 'all', substatusId: null })
-                  }
+                  onClick={() => changeParams({ status: 'all' })}
                 >
                   {t('tickets.filters.allStatuses')}
                 </Button>
