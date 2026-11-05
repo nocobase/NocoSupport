@@ -65,6 +65,8 @@ import { Assignee } from './schemas.js';
 import {
   allOf,
   fieldError,
+  BatchMeta,
+  BatchQuery,
   ListMeta,
   notCustomer,
   recordChanged,
@@ -848,7 +850,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       description:
         'Requires `support.tickets` `view` on the ticket and any `support.approvals` action (403 `APPROVAL_VIEW_DENIED` without one). Every approval of the ticket, newest first; `canOpen` says whether the caller may open it.',
       responses: {
-        '200': dataResponse(TicketApprovalRow.array()),
+        '200': listResponse(TicketApprovalRow, BatchMeta),
         ...apiErrorResponses,
         '404': apiErrorResponse(
           404,
@@ -857,8 +859,10 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       },
     }),
     apiValidator('param', TicketParams),
+    apiValidator('query', BatchQuery),
     async (c) => {
       const { ticketId } = c.req.valid('param');
+      const { limit } = c.req.valid('query');
       const authz = c.get('authz');
       const me = userIdOf(c);
       if (!(await reachesTicket(database, authz, 'view', ticketId)))
@@ -871,16 +875,22 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       const rows = await database.repository('approvals').findMany({
         filter: { ticketId },
         sort: (s) => [s.field('createdAt').desc(), s.field('id').asc()],
-        limit: 200,
+        limit,
       });
+      const total = await database
+        .repository('approvals')
+        .count({ filter: { ticketId } });
       const policy = await approvalPolicy(authz, 'view');
       const viewable = new Set(
-        policy
+        policy && rows.length
           ? (
               await database
                 .repository('approvals')
                 .withPolicy(policy)
-                .findMany({ filter: { ticketId }, limit: 200 })
+                .findMany({
+                  filter: (f) =>
+                    f.or(rows.map((row) => f.string('id').eq(str(row.id)))),
+                })
             ).map((row) => str(row.id))
           : [],
       );
@@ -896,6 +906,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
               str(row.approverId) === me,
           };
         }),
+        meta: { total },
       });
     },
   );

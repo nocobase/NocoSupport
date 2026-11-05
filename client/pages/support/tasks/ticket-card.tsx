@@ -30,8 +30,12 @@ import {
   HoverCardTrigger,
 } from '#components/ui/hover-card';
 import { Skeleton } from '#components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { Spinner } from '#components/ui/spinner';
-import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
 import { OverdueBadge } from '../badges.js';
@@ -41,6 +45,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { RowError } from '../inline-fields.js';
 import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { LoadMoreRows, useBatchedList } from '../use-batched-list.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { SideCard } from './side-card.js';
 import { isOverdue, type LinkedTask } from './types.js';
@@ -94,7 +99,7 @@ function TaskPreview({
           {words}
         </p>
       ) : null}
-      <div className='flex items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground'>
+      <div className='-mx-4 -mb-2 flex items-center gap-3 border-t px-4 pt-2 text-xs text-muted-foreground'>
         {task.owner ? (
           <span className='flex min-w-0 items-center gap-1.5'>
             <InitialAvatar
@@ -172,14 +177,14 @@ export function TicketTasksCard({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'handle',
   });
-  const request = useListData<{ data: LinkedTask[] }>(
+  const request = useBatchedList<LinkedTask>(
     `tickets/${encodeURIComponent(ticketId)}/tasks`,
   );
   const { reload } = request;
   useEffect(() => {
     if (revision > 0) reload();
   }, [revision, reload]);
-  const tasks = request.data?.data;
+  const tasks = request.rows;
   // Back from a task opened over this ticket: focus its row again (A6), else the card's title.
   const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
   const focusTitle = useCallback(
@@ -369,127 +374,152 @@ export function TicketTasksCard({
   } else {
     // Less the rows' hover padding at its foot: the space below the last one matches the space above the title.
     content = (
-      <ul className='-mb-1.5 flex flex-col gap-0.5'>
-        {tasks.map((task, index) => {
-          const openable =
-            !nested && (viewTasks.can || task.ownerId === session?.user.id);
-          return (
-            // The row, not its title, is what hovering answers to and what the preview stands beside: it covers nothing on it.
-            <HoverCard key={task.id}>
-              <HoverCardTrigger
-                delay={120}
-                closeDelay={100}
-                render={
-                  <li className='relative -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover' />
-                }
-              >
-                <Checkbox
-                  // Over the link that fills the row, as the other controls on it are.
-                  // A round mark in the colours of a ticket's status icons: blue to do, green once done.
-                  className='relative z-10 rounded-full border-[1.5px] border-primary hover:bg-primary/10 data-checked:border-(--status-success) data-checked:bg-(--status-success) data-checked:hover:bg-(--status-success)'
-                  checked={task.status === 'done'}
-                  disabled={!task.canUnlink || toggling !== null}
-                  aria-label={t(
-                    task.status === 'done'
-                      ? 'tickets.tasks.markNotDone'
-                      : 'tickets.tasks.markDone',
-                    { title: task.title },
-                  )}
-                  onCheckedChange={() => void toggle(task)}
-                />
-                {/* One line, the rest on hover: rows of one height read as a list. */}
-                <div className='min-w-0 flex-1'>
-                  {openable ? (
-                    <RecordLink
-                      data-ticket-task={task.id}
-                      to={{
-                        pathname: `tasks/${encodeURIComponent(task.id)}`,
-                        search: location.search,
-                      }}
-                      // The whole row opens it, and answers the pointer with its background rather than an underline.
-                      className={cn(
-                        'block truncate after:absolute after:inset-0 hover:no-underline',
-                        task.status === 'done' && 'text-muted-foreground',
-                      )}
-                    >
-                      {task.title}
-                    </RecordLink>
-                  ) : (
-                    <span
-                      data-ticket-task={task.id}
-                      tabIndex={-1}
-                      className={cn(
-                        'block truncate outline-none',
-                        task.status === 'done' && 'text-muted-foreground',
-                      )}
-                    >
-                      {task.title}
-                    </span>
-                  )}
-                </div>
-                {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
-                {task.owner ? (
-                  <span
-                    className='relative z-10 flex shrink-0'
-                    title={task.owner.name}
-                  >
-                    <span className='sr-only'>{task.owner.name}</span>
-                    <InitialAvatar
-                      id={task.owner.id}
-                      name={task.owner.name}
-                      size='sm'
-                      className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+      <div className='-mb-1.5 flex flex-col gap-1'>
+        <ul className='flex flex-col gap-0.5'>
+          {tasks.map((task, index) => {
+            const openable =
+              !nested && (viewTasks.can || task.ownerId === session?.user.id);
+            return (
+              // The row, not its title, is what hovering answers to and what the preview stands beside: it covers nothing on it.
+              <HoverCard key={task.id}>
+                <HoverCardTrigger
+                  delay={120}
+                  closeDelay={100}
+                  render={
+                    <li className='relative -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover' />
+                  }
+                >
+                  {/* Says what a press does, so nothing to say to someone who cannot press it. */}
+                  <Tooltip disabled={!task.canUnlink}>
+                    <TooltipTrigger
+                      render={
+                        <Checkbox
+                          // Over the link that fills the row, as the other controls on it are.
+                          // A round mark in the colours of a ticket's status icons: blue to do, green once done.
+                          className='relative z-10 rounded-full border-[1.5px] border-primary hover:bg-primary/10 data-checked:border-(--status-success) data-checked:bg-(--status-success) data-checked:hover:bg-(--status-success)'
+                          checked={task.status === 'done'}
+                          disabled={!task.canUnlink || toggling !== null}
+                          aria-label={t(
+                            task.status === 'done'
+                              ? 'tickets.tasks.markNotDone'
+                              : 'tickets.tasks.markDone',
+                            { title: task.title },
+                          )}
+                          onCheckedChange={() => void toggle(task)}
+                        />
+                      }
                     />
-                  </span>
-                ) : null}
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        // The dots, not the button around them, end where the actions above do.
-                        className='relative z-10 -mr-1 text-muted-foreground'
-                        data-unlink-task={task.id}
-                        aria-label={t('support.actions.moreActions')}
-                        aria-disabled={unlinking !== null || undefined}
-                      />
-                    }
-                  >
-                    {unlinking === task.id ? (
-                      <Spinner />
+                    {/* From the mark rightwards, clear of the row's preview on its left. */}
+                    <TooltipContent align='start'>
+                      {t(
+                        task.status === 'done'
+                          ? 'tickets.tasks.reopenHint'
+                          : 'tickets.tasks.completeHint',
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                  {/* One line, the rest on hover: rows of one height read as a list. */}
+                  <div className='min-w-0 flex-1'>
+                    {openable ? (
+                      <RecordLink
+                        data-ticket-task={task.id}
+                        to={{
+                          pathname: `tasks/${encodeURIComponent(task.id)}`,
+                          search: location.search,
+                        }}
+                        // The whole row opens it, and answers the pointer with its background rather than an underline.
+                        className={cn(
+                          'block truncate after:absolute after:inset-0 hover:no-underline',
+                          task.status === 'done' && 'text-muted-foreground',
+                        )}
+                      >
+                        {task.title}
+                      </RecordLink>
                     ) : (
-                      <MoreHorizontalIcon />
+                      <span
+                        data-ticket-task={task.id}
+                        tabIndex={-1}
+                        className={cn(
+                          'block truncate outline-none',
+                          task.status === 'done' && 'text-muted-foreground',
+                        )}
+                      >
+                        {task.title}
+                      </span>
                     )}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align='end' className='w-auto min-w-32'>
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem onClick={() => copyLink(task.id)}>
-                        <CopyIcon />
-                        {t('tickets.tasks.copyLink')}
-                      </DropdownMenuItem>
-                      {task.canUnlink ? (
-                        <DropdownMenuItem onClick={() => void unlink(index)}>
-                          <UnlinkIcon />
-                          {t('tickets.tasks.unlinkAction')}
+                  </div>
+                  {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+                  {task.owner ? (
+                    <span
+                      className='relative z-10 flex shrink-0'
+                      title={task.owner.name}
+                    >
+                      <span className='sr-only'>{task.owner.name}</span>
+                      <InitialAvatar
+                        id={task.owner.id}
+                        name={task.owner.name}
+                        size='sm'
+                        className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                      />
+                    </span>
+                  ) : null}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant='ghost'
+                          size='icon-xs'
+                          // The dots, not the button around them, end where the actions above do.
+                          className='relative z-10 -mr-1 text-muted-foreground'
+                          data-unlink-task={task.id}
+                          aria-label={t('support.actions.moreActions')}
+                          aria-disabled={unlinking !== null || undefined}
+                        />
+                      }
+                    >
+                      {unlinking === task.id ? (
+                        <Spinner />
+                      ) : (
+                        <MoreHorizontalIcon />
+                      )}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align='end'
+                      className='w-auto min-w-32'
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => copyLink(task.id)}>
+                          <CopyIcon />
+                          {t('tickets.tasks.copyLink')}
                         </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </HoverCardTrigger>
-              <HoverCardContent
-                side='left'
-                align='start'
-                sideOffset={8}
-                className='w-96 p-4'
-              >
-                <TaskPreview task={task} now={now} />
-              </HoverCardContent>
-            </HoverCard>
-          );
-        })}
-      </ul>
+                        {task.canUnlink ? (
+                          <DropdownMenuItem onClick={() => void unlink(index)}>
+                            <UnlinkIcon />
+                            {t('tickets.tasks.unlinkAction')}
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </HoverCardTrigger>
+                <HoverCardContent
+                  side='left'
+                  align='start'
+                  sideOffset={8}
+                  className='w-96 p-4'
+                >
+                  <TaskPreview task={task} now={now} />
+                </HoverCardContent>
+              </HoverCard>
+            );
+          })}
+        </ul>
+        <LoadMoreRows
+          remaining={request.remaining}
+          loading={request.loading}
+          onLoad={request.loadMore}
+        />
+      </div>
     );
   }
 

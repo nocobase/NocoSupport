@@ -6,8 +6,8 @@ import { Link, useLocation, useResolvedPath } from 'react-router';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import { useListData } from '#hooks/use-list-data';
 
+import { LoadMoreRows, useBatchedList } from '../use-batched-list.js';
 import { ApprovalStatusBadge } from '../badges.js';
 import { RowError } from '../inline-fields.js';
 import { SideCard } from '../tasks/side-card.js';
@@ -45,7 +45,7 @@ export function TicketApprovalsCard({
   const location = useLocation();
   const format = useApprovalFormat();
   const { any, canCreate, pending } = useApprovalPermissions();
-  const request = useListData<{ data: TicketApprovalRow[] }>(
+  const request = useBatchedList<TicketApprovalRow>(
     `tickets/${encodeURIComponent(ticketId)}/approvals`,
     { active: any },
   );
@@ -53,7 +53,7 @@ export function TicketApprovalsCard({
   useEffect(() => {
     if (revision > 0 && any) reload();
   }, [revision, reload, any]);
-  const approvals = request.data?.data;
+  const approvals = request.rows;
   // Back from an approval opened over this ticket: focus its row again (A6), else the card's title.
   const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
   const focusTitle = useCallback(
@@ -123,50 +123,57 @@ export function TicketApprovalsCard({
     );
   } else {
     content = (
-      <ul className='flex flex-col gap-3'>
-        {approvals.map((approval) => {
-          const label = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
-          return (
-            <li key={approval.id} className='flex flex-col gap-1 text-sm'>
-              {approval.canOpen && !nested ? (
-                <RecordLink
-                  data-ticket-approval={approval.id}
-                  to={{
-                    pathname: `approvals/${encodeURIComponent(approval.id)}`,
-                    search: location.search,
-                  }}
-                  className='break-words'
-                >
-                  {label}
-                </RecordLink>
-              ) : (
-                <span
-                  data-ticket-approval={approval.id}
-                  tabIndex={-1}
-                  className='break-words outline-none'
-                >
-                  {label}
+      <div className='flex flex-col gap-3'>
+        <ul className='flex flex-col gap-3'>
+          {approvals.map((approval) => {
+            const label = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
+            return (
+              <li key={approval.id} className='flex flex-col gap-1 text-sm'>
+                {approval.canOpen && !nested ? (
+                  <RecordLink
+                    data-ticket-approval={approval.id}
+                    to={{
+                      pathname: `approvals/${encodeURIComponent(approval.id)}`,
+                      search: location.search,
+                    }}
+                    className='break-words'
+                  >
+                    {label}
+                  </RecordLink>
+                ) : (
+                  <span
+                    data-ticket-approval={approval.id}
+                    tabIndex={-1}
+                    className='break-words outline-none'
+                  >
+                    {label}
+                  </span>
+                )}
+                <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
+                  <ApprovalStatusBadge status={approval.status} size='sm' />
+                  {approval.amount !== null ? (
+                    <span className='tabular-nums'>
+                      {format.amount(approval.amount)}
+                    </span>
+                  ) : null}
+                  {approval.approver ? (
+                    <span>
+                      {t('approvals.card.approverLine', {
+                        name: approval.approver.name,
+                      })}
+                    </span>
+                  ) : null}
                 </span>
-              )}
-              <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
-                <ApprovalStatusBadge status={approval.status} size='sm' />
-                {approval.amount !== null ? (
-                  <span className='tabular-nums'>
-                    {format.amount(approval.amount)}
-                  </span>
-                ) : null}
-                {approval.approver ? (
-                  <span>
-                    {t('approvals.card.approverLine', {
-                      name: approval.approver.name,
-                    })}
-                  </span>
-                ) : null}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+        <LoadMoreRows
+          remaining={request.remaining}
+          loading={request.loading}
+          onLoad={request.loadMore}
+        />
+      </div>
     );
   }
 

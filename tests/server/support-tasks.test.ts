@@ -372,7 +372,7 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
   ).toBe(400);
 });
 
-test('a ticket lists its tasks in the order they were made, ticked off or not', async ({
+test('a ticket lists its tasks a batch at a time, the last linked first, ticked off or not', async ({
   testApp,
 }) => {
   const { agent, ticket } = await world(testApp);
@@ -384,15 +384,22 @@ test('a ticket lists its tasks in the order they were made, ticked off or not', 
         ticketIds: [ticket.id],
       })
     ).body.data as Body;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
   const first = await make('第一项');
+  await pause();
   const second = await make('第二项');
+  await pause();
+  const third = await make('第三项');
   const order = async () =>
     (await send(agent, 'GET', `/tickets/${ticket.id}/tasks`)).body.data.map(
       (t: Body) => t.id,
     );
-  expect(await order()).toEqual([first.id, second.id]);
-  expect((await fire(agent, first.id, 'complete')).status).toBe(200);
-  expect(await order()).toEqual([first.id, second.id]);
+  expect(await order()).toEqual([third.id, second.id, first.id]);
+  expect((await fire(agent, second.id, 'complete')).status).toBe(200);
+  expect(await order()).toEqual([third.id, second.id, first.id]);
+  const batch = await send(agent, 'GET', `/tickets/${ticket.id}/tasks?limit=2`);
+  expect(batch.body.data.map((t: Body) => t.id)).toEqual([third.id, second.id]);
+  expect(batch.body.meta.total).toBe(3);
 });
 
 test('tasks are linked to and unlinked from tickets, and a deleted task is remembered by title', async ({
@@ -439,11 +446,16 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
   // Linking again changes nothing.
   await send(agent, 'PUT', `/tickets/${ticket.id}/tasks/${own.id}`);
   const listed = await send(agent, 'GET', `/tickets/${ticket.id}/tasks`);
-  // In the order they were made. Only the agent's own task can be unlinked by them.
-  expect(listed.body.data.map((t: Body) => [t.id, t.canUnlink])).toEqual([
-    [leadTask.id, false],
-    [own.id, true],
-  ]);
+  // Only the agent's own task can be unlinked by them.
+  expect(listed.body.data.map((t: Body) => [t.id, t.canUnlink])).toHaveLength(
+    2,
+  );
+  expect(listed.body.data.map((t: Body) => [t.id, t.canUnlink])).toEqual(
+    expect.arrayContaining([
+      [leadTask.id, false],
+      [own.id, true],
+    ]),
+  );
   expect(await actions(agent, `/tasks/${own.id}/entries`)).toEqual([
     'created',
     'ticketLinked',

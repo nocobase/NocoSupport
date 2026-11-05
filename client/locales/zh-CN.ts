@@ -299,6 +299,8 @@ const zhCN: AppResource = {
   },
 
   support: {
+    loadMore_one: '加载更多（还有 {{count}} 条）',
+    loadMore_other: '加载更多（还有 {{count}} 条）',
     unknownOutcome: {
       message: '上一次提交的结果还不确定：可能已经成功，也可能没有。',
       blocked: '先确认上一次提交，再提交改动后的内容。',
@@ -1263,6 +1265,8 @@ const zhCN: AppResource = {
       unlinked: '已取消关联任务“{{title}}”',
       markDone: '标记“{{title}}”为已完成',
       markNotDone: '标记“{{title}}”为未完成',
+      completeHint: '完成任务',
+      reopenHint: '重新打开任务',
       unlinkFailed: '取消关联失败，请稍后重试。',
       linkFailed: '关联失败，请稍后重试。',
     },

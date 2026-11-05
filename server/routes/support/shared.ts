@@ -326,6 +326,12 @@ export const ListMeta = z.object({
   total: z.number().int(),
 });
 
+/** A short list on a record's page: its first `limit` rows, and how many there are in all. */
+export const BatchQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(400).default(400),
+});
+export const BatchMeta = z.object({ total: z.number().int() });
+
 /** Turns a PATCH body's present keys into Repository values, leaving out what was not sent. */
 export function presentValues<T extends Record<string, unknown>>(
   input: T,

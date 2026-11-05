@@ -34,6 +34,8 @@ import { activeUsers, byIds } from '../../support/tickets.js';
 import { recordLifecycleRoutes } from './lifecycle-routes.js';
 import {
   allOf,
+  BatchMeta,
+  BatchQuery,
   fieldError,
   numberStartsWith,
   SUPPORT_DOMAIN,
@@ -793,9 +795,9 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'List a ticket’s tasks',
       operationId: 'listTicketTasks',
       description:
-        'Requires `support.tickets` `view`: a ticket’s tasks are seen through the ticket. Every linked task, oldest first whatever its status; `canUnlink` says whether the caller handles both the ticket and the task.',
+        'Requires `support.tickets` `view`: a ticket’s tasks are seen through the ticket. Its first `limit` linked tasks, the last linked first whatever their status, and `meta.total`; `canUnlink` says whether the caller handles both the ticket and the task.',
       responses: {
-        '200': dataResponse(LinkedTask.array()),
+        '200': listResponse(LinkedTask, BatchMeta),
         ...apiErrorResponses,
         '404': apiErrorResponse(
           404,
@@ -804,21 +806,31 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       },
     }),
     apiValidator('param', TicketParams),
+    apiValidator('query', BatchQuery),
     async (c) => {
       const { ticketId } = c.req.valid('param');
+      const { limit } = c.req.valid('query');
       await visibleTicket(c, database, ticketId);
       const authz = c.get('authz');
-      const tasks = database.repository('tasks');
-      const linked: Condition = (f) =>
-        f
-          .relation('ticketLinks')
-          .some((link) => link.string('ticketId').eq(ticketId));
-      // The order they were made in, whatever they are now: ticking one off leaves it where it is.
-      const rows = await tasks.findMany({
-        filter: linked,
-        sort: (s) => [s.field('createdAt').asc(), s.field('id').asc()],
-        limit: 400,
-      });
+      // The last linked first, whatever they are now: ticking one off leaves it where it is, and one just added shows
+      // in the first batch.
+      const links = await database
+        .connection()
+        .query.selectFrom('ticketTaskLinks')
+        .select('taskId')
+        .where('ticketId', '=', ticketId)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'asc')
+        .execute();
+      const ids = links.slice(0, limit).map((link) => str(link.taskId));
+      const found = ids.length
+        ? await database.repository('tasks').findMany({
+            filter: (f) => f.or(ids.map((id) => f.string('id').eq(id))),
+          })
+        : [];
+      const rows = ids.flatMap((id) =>
+        found.filter((row) => str(row.id) === id),
+      );
       const [summaries, ticketHandled, handlePolicy] = await Promise.all([
         taskSummaries(database.connection(), rows),
         reachesTicket(database, authz, 'handle', ticketId),
@@ -847,6 +859,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             canUnlink: handled.has(summary.id),
           };
         }),
+        meta: { total: links.length },
       });
     },
   );

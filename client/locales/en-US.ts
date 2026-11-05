@@ -357,6 +357,8 @@ const enUS = {
 
   // Shared by the companies, contacts and service catalog pages.
   support: {
+    loadMore_one: 'Load more ({{count}} left)',
+    loadMore_other: 'Load more ({{count}} left)',
     unknownOutcome: {
       message:
         'The result of the last submission is unknown: it may or may not have gone through.',
@@ -1377,6 +1379,8 @@ const enUS = {
       unlinkAction: 'Unlink',
       markDone: 'Mark "{{title}}" as done',
       markNotDone: 'Mark "{{title}}" as not done',
+      completeHint: 'Complete task',
+      reopenHint: 'Reopen task',
       unlinkFailed: 'The task could not be unlinked. Try again later.',
       linkFailed: 'The task could not be linked. Try again later.',
     },

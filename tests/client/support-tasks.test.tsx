@@ -103,7 +103,7 @@ let listAnswer: (call: ApiCall) => unknown;
 let detailAnswer: () => unknown;
 let createTask: (call: ApiCall) => unknown;
 let fire: (call: ApiCall) => unknown;
-let ticketTasks: () => unknown;
+let ticketTasks: (call?: ApiCall) => unknown;
 let entriesAnswer: () => unknown;
 let postNote: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {
@@ -136,7 +136,7 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'supportAssignees')
     return { data: [agent] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/tasks')
-    return ticketTasks();
+    return ticketTasks(call);
   if (call.method === 'POST' && call.path === 'lifecycles/tasks/k-1/fire')
     return fire(call);
   if (call.method === 'GET' && call.path === 'lifecycles/tasks/k-1')
@@ -781,6 +781,14 @@ describe("ticket's 任务 card", () => {
     });
     expect(box).not.toBeChecked();
     expect(screen.queryByText(enUS.tasks.status.todo)).toBeNull();
+    // Hovering the mark says what pressing it does.
+    await userEvent.hover(box);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toHaveTextContent(enUS.tickets.tasks.completeHint),
+    );
+    await userEvent.unhover(box);
     // Its link and taking it off the ticket are in the row's menu.
     await userEvent.click(
       screen.getByRole('button', { name: enUS.support.actions.moreActions }),
@@ -825,6 +833,36 @@ describe("ticket's 任务 card", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reply).toHaveFocus();
+  });
+
+  it('reads its tasks five at a time, keeping those shown', async () => {
+    let limits: unknown[] = [];
+    ticketTasks = (call?: ApiCall) => {
+      const limit = Number((call?.query as { limit?: string })?.limit ?? 5);
+      limits = [...limits, limit];
+      return {
+        data: Array.from({ length: Math.min(limit, 7) }, (_, index) => ({
+          ...summary,
+          id: `k-${index}`,
+          title: `Task ${index}`,
+          canUnlink: true,
+        })),
+        meta: { total: 7 },
+      };
+    };
+    await render('/card');
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(5);
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: enUS.support.loadMore_other.replace('{{count}}', '2'),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole('checkbox')).toHaveLength(7),
+    );
+    expect(limits).toEqual([5, 10]);
+    // All of it read, nothing more to offer.
+    expect(screen.queryByRole('button', { name: /Load more/u })).toBeNull();
   });
 
   it('previews a task on hover, and opens it only on a click', async () => {
