@@ -1,10 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import {
-  ChevronsUpIcon,
-  ShieldCheckIcon,
-  TimerIcon,
-  TimerOffIcon,
-} from 'lucide-react';
+import { ChevronsUpIcon, TimerIcon, TimerOffIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, type To } from 'react-router';
 
@@ -21,19 +16,14 @@ import {
   RULED_ROW,
 } from '../list-row-styles.js';
 import { RowTitles, SortTitle } from '../list-rows.js';
+import { ServiceLine } from '../service-line.js';
+import { useServiceExpiry } from '../use-service-expiry.js';
 import type { CompanyListItem, CompanyTicketStats } from '../types.js';
 import { CompanyLogo } from './company-logo.js';
 
 // A company on the company list: one card-like row, its open tickets the largest thing on it. The whole row opens the
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
 // button.
-
-/** Whole days from today (the browser's calendar day) to `day`, a `YYYY-MM-DD` date. */
-function daysUntil(day: string, now = new Date()): number {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((Date.UTC(y, m - 1, d) - today) / 86_400_000);
-}
 
 function TicketBlock({
   stats,
@@ -99,14 +89,11 @@ function ServiceMeta({
   readonly service: NonNullable<CompanyListItem['service']>;
 }): ReactElement {
   const { t } = useTranslation();
-  let label: string;
-  if (service.state === 'expiring' && service.endsAt) {
-    const days = Math.max(0, daysUntil(service.endsAt));
-    label =
-      days === 0
-        ? t('companies.card.service.expiresToday')
-        : t('companies.card.service.expiresIn', { count: days });
-  } else label = t(`companies.card.service.${service.state}`);
+  const expiry = useServiceExpiry();
+  const label =
+    service.state === 'expiring' && service.endsAt
+      ? expiry(service.endsAt)
+      : t(`companies.card.service.${service.state}`);
   // The strictest service by name, and how many more; all of them on hover.
   const [first, ...more] = service.services;
   // A service in force goes without saying: only one that needs a look says how it stands.
@@ -115,23 +102,14 @@ function ServiceMeta({
     .filter(Boolean)
     .join(' · ');
   return (
-    <span
-      className={cn(
-        'flex min-w-0 items-center gap-1 whitespace-nowrap',
-        service.state === 'expiring' && 'text-(--status-warning)',
-      )}
+    <ServiceLine
+      name={
+        first ? `${first}${more.length ? ` +${more.length}` : ''}` : undefined
+      }
+      note={shownLabel}
+      expiring={service.state === 'expiring'}
       title={title || undefined}
-    >
-      <ShieldCheckIcon aria-hidden className='size-3.5 shrink-0' />
-      {first ? (
-        <span className='truncate text-foreground/80'>
-          {first}
-          {more.length ? ` +${more.length}` : ''}
-          {shownLabel ? ' · ' : ''}
-        </span>
-      ) : null}
-      {shownLabel}
-    </span>
+    />
   );
 }
 

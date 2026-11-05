@@ -21,9 +21,11 @@ import { EmptyValue } from '../../empty-value.js';
 
 import { PersonName } from '../../initial-avatar.js';
 import { ClaimButton } from './claim-button.js';
-import { PriorityBadge, ServiceTermBadge, TagBadge } from '../../badges.js';
+import { PriorityBadge, TagBadge } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { useServiceFormat } from '../../service-catalog/use-service-format.js';
+import { ServiceLine } from '../../service-line.js';
+import { useServiceExpiry } from '../../use-service-expiry.js';
 import type { Named } from '../../types.js';
 import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
@@ -415,6 +417,13 @@ export function CustomerCard({
       label: serviceLabel(ticket.service),
     });
   const service = ticket.service;
+  const expiry = useServiceExpiry();
+  let serviceNote: string | null = null;
+  if (service?.termStatus && service.termStatus !== 'active')
+    serviceNote =
+      service.termStatus === 'expiring' && service.endDate
+        ? expiry(service.endDate)
+        : t(`companyServices.status.${service.termStatus}`);
   // The Service row chooses which of the company's services this ticket follows, so it offers a change only when there
   // is one to make: the company holds several, it holds one the ticket is not on, or the ticket is waiting for a choice.
   // The catalog default it may also list is only a fallback, and does not count.
@@ -524,13 +533,12 @@ export function CustomerCard({
           }
           renderValue={() =>
             service ? (
-              <span className='flex min-w-0 flex-wrap items-center gap-1.5'>
-                <span className='truncate'>{service.name}</span>
-                {/* A term in force is what's expected: only one that isn't deserves a mark. */}
-                {service.termStatus && service.termStatus !== 'active' ? (
-                  <ServiceTermBadge status={service.termStatus} />
-                ) : null}
-              </span>
+              // As on the company list. A term in force is what's expected: only one that isn't says so.
+              <ServiceLine
+                name={service.name}
+                note={serviceNote}
+                expiring={service.termStatus === 'expiring'}
+              />
             ) : (
               <EmptyValue />
             )
@@ -556,7 +564,7 @@ export function CustomerCard({
             </Button>
           </div>
         ) : null}
-        {/* The tag on the row already says it ended: this says what follows, and how to change it. */}
+        {/* The row already says it ended: this says what follows, and how to change it. */}
         {service?.termStatus === 'expired' && service.endDate ? (
           <p className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
             <span>

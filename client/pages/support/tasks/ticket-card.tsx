@@ -1,4 +1,9 @@
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import {
+  copyText,
+  createUuid,
+  useApiClient,
+  useToaster,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
@@ -45,7 +50,8 @@ import { reasonOf, statusOf } from '../errors.js';
 import { RowError } from '../inline-fields.js';
 import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
-import { LoadMoreRows, useBatchedList } from '../use-batched-list.js';
+import { LoadMoreRows } from '../load-more-rows.js';
+import { useBatchedList } from '../use-batched-list.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { SideCard } from './side-card.js';
 import { isOverdue, type LinkedTask } from './types.js';
@@ -231,7 +237,7 @@ export function TicketTasksCard({
   async function toggle(task: LinkedTask): Promise<void> {
     if (toggling) return;
     const done = task.status === 'done';
-    const key = crypto.randomUUID();
+    const key = createUuid();
     setToggling(task.id);
     try {
       await api.request({

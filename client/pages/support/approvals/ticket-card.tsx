@@ -8,7 +8,8 @@ import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 
-import { LoadMoreRows, useBatchedList } from '../use-batched-list.js';
+import { LoadMoreRows } from '../load-more-rows.js';
+import { useBatchedList } from '../use-batched-list.js';
 import { ApprovalStatusBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { RowError } from '../inline-fields.js';

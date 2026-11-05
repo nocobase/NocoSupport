@@ -1475,7 +1475,7 @@ describe('ticket page', () => {
     expect(screen.queryByText(enUS.companyServices.status.active)).toBeNull();
     first.unmount();
 
-    for (const status of ['notStarted', 'expiring', 'expired'] as const) {
+    for (const status of ['notStarted', 'expired'] as const) {
       detailAnswer = withTerm(status);
       const page = await render('/tickets/all/t-1');
       expect(
@@ -1483,6 +1483,28 @@ describe('ticket page', () => {
       ).toBeInTheDocument();
       page.unmount();
     }
+
+    // One about to end says how long it has, as the company list does.
+    const inTenDays = new Date();
+    inTenDays.setDate(inTenDays.getDate() + 10);
+    const endDate = [
+      inTenDays.getFullYear(),
+      String(inTenDays.getMonth() + 1).padStart(2, '0'),
+      String(inTenDays.getDate()).padStart(2, '0'),
+    ].join('-');
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        service: { ...detail.service, termStatus: 'expiring', endDate },
+      },
+    });
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText(
+        enUS.companies.card.service.expiresIn_other.replace('{{count}}', '10'),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(enUS.companyServices.status.expiring)).toBeNull();
   });
 
   it('shows each channel by its icon alone after the number, saying which on hover', async () => {
