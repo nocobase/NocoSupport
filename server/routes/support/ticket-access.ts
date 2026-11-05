@@ -12,7 +12,7 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { authorizeAction, notFound, SUPPORT_DOMAIN } from './shared.js';
 
-export type TicketAction = 'view' | 'create' | 'handle' | 'assign';
+export type TicketAction = 'view' | 'create' | 'handle' | 'assign' | 'delete';
 
 /** The caller's policy on `tickets` for one business action, or undefined when it is denied. */
 export async function ticketPolicy(

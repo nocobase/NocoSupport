@@ -450,6 +450,10 @@ export const TicketDetail = TicketSummary.extend({
     handle: z.boolean(),
     assign: z.boolean(),
     claim: z.boolean(),
+    delete: z.boolean().meta({
+      description:
+        'Entered by hand, and this caller may delete tickets; approvals on it can still refuse the delete.',
+    }),
   }),
 }).meta({ ref: 'SupportTicketDetail' });
 

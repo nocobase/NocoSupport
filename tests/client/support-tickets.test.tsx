@@ -217,12 +217,15 @@ let postEntry: (call: ApiCall) => unknown;
 let claimAnswer: (call: ApiCall) => unknown = () => apiError(500);
 let createTicket: (call: ApiCall) => unknown;
 let patchTicket: (call: ApiCall) => unknown;
+let deleteTicket: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'tickets') return listAnswer(call);
   if (call.method === 'POST' && call.path === 'tickets')
     return createTicket(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1')
     return detailAnswer();
+  if (call.method === 'DELETE' && call.path === 'tickets/t-1')
+    return deleteTicket(call);
   if (call.method === 'PATCH' && call.path === 'tickets/t-1')
     return patchTicket(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1/entries')
@@ -319,6 +322,7 @@ beforeEach(() => {
   postEntry = () => apiError(500);
   createTicket = () => apiError(500);
   patchTicket = () => apiError(500);
+  deleteTicket = () => apiError(500);
 });
 
 /** The composer rests as its actions: chooses Reply, answering its region. */
@@ -2501,6 +2505,56 @@ describe('ticket page', () => {
         }),
       ),
     );
+  });
+
+  it('deletes a ticket from its menu after asking, for who may, and goes back to the list', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        can: { ...detail.can, delete: true },
+      },
+    });
+    deleteTicket = vi.fn(() => undefined);
+    await render('/tickets/all/t-1');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.support.actions.delete,
+      }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: enUS.tickets.delete.title.replace('{{name}}', detail.title),
+    });
+    expect(deleteTicket).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.support.actions.delete }),
+    );
+    await waitFor(() => expect(deleteTicket).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/tickets\/all/u,
+      ),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('t-1/');
+  });
+
+  it('offers no Delete to who may not, or on a ticket the customer submitted', async () => {
+    await render('/tickets/all/t-1');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: enUS.support.actions.edit }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.support.actions.delete }),
+    ).not.toBeInTheDocument();
   });
 
   it('replies and closes in one request, from the send menu', async () => {

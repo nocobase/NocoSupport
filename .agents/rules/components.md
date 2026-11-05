@@ -107,6 +107,8 @@ Everything else about a ticket is not a status: it is a view or a mark on its ro
 
 A status changes in one list of them all (`client/pages/support/tickets/detail/status-field.tsx`), each with its icon (`client/pages/support/tickets/substatus-icon.tsx`), at one click. Postponing asks for a time and an optional reason, which goes on the internal timeline only. A person may move between any two; the reopening period limits customers only, in the portal's reply route, and past it the portal takes no reply.
 
+Only a ticket entered by hand can be deleted, by whoever holds `support.tickets` `delete`: supervisors and administrators. A customer's ticket, or one with approvals, is closed instead, as an approval is the record of a decision. `server/support/ticket-delete.ts` removes what only makes sense with the ticket; linked tasks stay, unlinked.
+
 ### List feedback in application lists
 
 `DataTable` shows the standard feedback (`client/components/list-feedback.tsx`). Application lists keep their own `LoadError`, skeleton and designed empty state. A list filtered in the URL passes `listState='no-results'` when it came back empty, and `onClearFilters` unless Clear already sits beside its search; `emptyMessage` would render under "No data yet". A list that keeps pagination in local state corrects a page past the end itself, because `DataTable` treats an empty page of a non-empty result as still loading. A list that keeps old data after a failed refresh shows `LoadError` above it.

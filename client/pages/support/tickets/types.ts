@@ -194,6 +194,8 @@ export interface TicketDetail extends Omit<
     readonly assign: boolean;
     /** Nobody owns it, and this person may take it. */
     readonly claim?: boolean;
+    /** Entered by hand, and this person may delete tickets. */
+    readonly delete?: boolean;
   };
   /** The customer portal shows this ticket (portal design §2.3): replies reach the customer there. */
   readonly portalVisible?: boolean;

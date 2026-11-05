@@ -277,6 +277,7 @@ test('agents handle their own tickets and those they take part in; supervisors h
     handle: false,
     assign: false,
     claim: false,
+    delete: false,
   });
   expect(
     seen.body.data.available.every(
@@ -411,7 +412,12 @@ test('anyone who handles tickets may claim one nobody owns, and only that', asyn
 
   // Unowned: the agent reads it, and may take it but not yet touch it.
   const read = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
-  expect(read.can).toEqual({ handle: false, assign: false, claim: true });
+  expect(read.can).toEqual({
+    handle: false,
+    assign: false,
+    delete: false,
+    claim: true,
+  });
   expect(
     (
       await send(agent, 'POST', `/tickets/${id}/entries`, {
@@ -982,6 +988,132 @@ test('renaming the open state keeps the history it rewrites as it was stored', a
   });
 });
 
+test('only supervisors and administrators delete a ticket entered by hand', async ({
+  connection,
+  testApp,
+}) => {
+  const { agent, lead, nobody, company, contact } = await world(testApp);
+  const create = async (title: string) =>
+    (
+      await send(lead, 'POST', '/tickets', {
+        title,
+        companyId: company.id,
+        contactId: contact.id,
+        ownerId: agent.user.id,
+      })
+    ).body.data.id as string;
+  const id = await create('录错了');
+
+  // The owner handles it but may not delete it, and is told nothing can be done.
+  expect(
+    (await send(agent, 'GET', `/tickets/${id}`)).body.data.can.delete,
+  ).toBe(false);
+  expect((await send(agent, 'DELETE', `/tickets/${id}`)).status).toBe(403);
+  expect((await send(nobody, 'DELETE', `/tickets/${id}`)).status).toBe(403);
+  expect(await bare(nobody, 'DELETE', `/tickets/${id}`)).toBe(403);
+  expect((await send(lead, 'GET', `/tickets/${id}`)).body.data.can.delete).toBe(
+    true,
+  );
+
+  // A linked task stays, and says so; what belongs to the ticket goes with it.
+  const task = (
+    await send(lead, 'POST', '/tasks', {
+      title: '联系客户',
+      ownerId: lead.user.id,
+      ticketIds: [id],
+    })
+  ).body.data;
+  await send(lead, 'POST', `/tickets/${id}/entries`, {
+    type: 'note',
+    content: '记一笔',
+  });
+  expect((await send(lead, 'DELETE', `/tickets/${id}`)).status).toBe(204);
+  expect((await send(lead, 'GET', `/tickets/${id}`)).status).toBe(404);
+  expect((await send(lead, 'DELETE', `/tickets/${id}`)).status).toBe(404);
+  for (const table of [
+    'ticketEntries',
+    'ticketTaskLinks',
+    'ticketParticipants',
+  ] as const)
+    expect(
+      await connection.query
+        .selectFrom(table)
+        .select('ticketId')
+        .where('ticketId', '=', id)
+        .execute(),
+    ).toEqual([]);
+  expect(
+    await connection.query
+      .selectFrom('lifecycleTransitions')
+      .select('id')
+      .where('lifecycle', '=', 'tickets')
+      .where('recordId', '=', id)
+      .execute(),
+  ).toEqual([]);
+  expect((await send(lead, 'GET', `/tasks/${task.id}`)).status).toBe(200);
+  const taskEntries = (await send(lead, 'GET', `/tasks/${task.id}/entries`))
+    .body.data as Body[];
+  expect(taskEntries.map((entry) => entry.action)).toContain('ticketUnlinked');
+
+  // A customer's ticket cannot be deleted, not even by the one who may delete.
+  const fromPortal = await create('客户提交的');
+  await connection.query
+    .updateTable('tickets')
+    .set({ source: 'portal' })
+    .where('id', '=', fromPortal)
+    .execute();
+  expect(
+    (await send(lead, 'GET', `/tickets/${fromPortal}`)).body.data.can.delete,
+  ).toBe(false);
+  const refused = await send(lead, 'DELETE', `/tickets/${fromPortal}`);
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('TICKET_NOT_MANUAL');
+
+  // Nor one with an approval, which is the record of a decision.
+  const withApproval = await create('有审批的');
+  const now = new Date();
+  const item = await connection.query
+    .selectFrom('approvalItems')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  await connection.query
+    .insertInto('approvals')
+    .values({
+      id: randomUUID(),
+      number: 9001,
+      itemId: item.id,
+      ticketId: withApproval,
+      applicantId: lead.user.id,
+      status: 'draft',
+      statusChangedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+  const kept = await send(lead, 'DELETE', `/tickets/${withApproval}`);
+  expect(kept.status).toBe(400);
+  expect(kept.body.error.reason).toBe('TICKET_HAS_APPROVALS');
+  expect((await send(lead, 'GET', `/tickets/${withApproval}`)).status).toBe(
+    200,
+  );
+});
+
+test('an unrestricted administrator deletes a ticket entered by hand', async ({
+  testApp,
+}) => {
+  const { lead, agent, company, contact } = await world(testApp);
+  const id = (
+    await send(lead, 'POST', '/tickets', {
+      title: '管理员来删',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  expect((await send(admin, 'DELETE', `/tickets/${id}`)).status).toBe(204);
+});
+
 test('tags are a settings dictionary', async ({ testApp }) => {
   const { agent, lead, company, contact } = await world(testApp);
   expect((await send(agent, 'GET', '/tags')).status).toBe(403);
@@ -1112,6 +1244,7 @@ test('the seed gives agents and supervisors their ticket grants', async ({
         create: { tickets: all },
         handle: { tickets: all },
         assign: { tickets: all },
+        delete: { tickets: all },
       }),
       {
         resource: { type: 'settings', id: 'support.workflows' },

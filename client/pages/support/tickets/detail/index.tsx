@@ -3,6 +3,7 @@ import {
   MessagesSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import {
   type ReactElement,
@@ -46,6 +47,7 @@ import {
   TICKET_APPROVALS_TITLE_ID,
   TicketApprovalsCard,
 } from '../../approvals/ticket-card.js';
+import { DeleteDialog } from '../../delete-dialog.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
@@ -160,6 +162,7 @@ function TicketPageContent({
   const nested = parent?.nested === true;
   const queue = parent?.queue;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [customerOnly, setCustomerOnly] = useState(false);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
@@ -341,6 +344,7 @@ function TicketPageContent({
     (item) => item.key === 'closed',
   );
 
+  const canDelete = ticket?.can.delete === true;
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
@@ -408,8 +412,8 @@ function TicketPageContent({
                   : t('tickets.timeline.customerOnly')}
               </TooltipContent>
             </Tooltip>
-            {/* Editing is all it holds, so it is not there for whoever cannot. */}
-            {ticket.can.handle ? (
+            {/* What it holds, and it is not there for whoever can do neither. */}
+            {ticket.can.handle || canDelete ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -424,17 +428,28 @@ function TicketPageContent({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-auto min-w-40'>
                   <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        void navigate({
-                          pathname: 'edit',
-                          search: location.search,
-                        })
-                      }
-                    >
-                      <PencilIcon />
-                      {t('support.actions.edit')}
-                    </DropdownMenuItem>
+                    {ticket.can.handle ? (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          void navigate({
+                            pathname: 'edit',
+                            search: location.search,
+                          })
+                        }
+                      >
+                        <PencilIcon />
+                        {t('support.actions.edit')}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canDelete ? (
+                      <DropdownMenuItem
+                        variant='destructive'
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2Icon />
+                        {t('support.actions.delete')}
+                      </DropdownMenuItem>
+                    ) : null}
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -594,6 +609,35 @@ function TicketPageContent({
   return (
     <>
       {body}
+      <DeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        target={
+          ticket
+            ? {
+                name: ticket.title,
+                path: `tickets/${encodeURIComponent(ticket.id)}`,
+              }
+            : null
+        }
+        title={(name) => t('tickets.delete.title', { name })}
+        description={t('tickets.delete.description')}
+        success={(name) => t('tickets.delete.success', { name })}
+        refusals={{
+          TICKET_NOT_MANUAL: t('tickets.delete.notManual'),
+          TICKET_HAS_APPROVALS: t('tickets.delete.hasApprovals'),
+        }}
+        onDeleted={() => {
+          setDeleteOpen(false);
+          // Back to the list it stood in, which reads again and may open the next ticket in its place.
+          reloadList?.();
+          void navigate(
+            { pathname: '..', search: location.search },
+            { relative: 'route', replace: true },
+          );
+        }}
+        onUncertain={reloadTicket}
+      />
       {/* The edit dialog, the task dialogs and a linked task's page stack on this page (I9), a layer over all of it. */}
       {outletContext ? (
         <div className={OVER_PAGE_OUTLET}>

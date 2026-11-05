@@ -844,6 +844,16 @@ const enUS = {
     participantsCount: '{{count}} people',
     pausedUntilShort: 'until {{time}}',
     status: { open: 'Open', paused: 'Paused', done: 'Done' },
+    delete: {
+      title: 'Delete ticket "{{name}}"?',
+      description:
+        'The ticket and its timeline are deleted for good. Linked tasks stay, unlinked.',
+      success: 'Deleted ticket "{{name}}"',
+      notManual:
+        'A ticket the customer submitted cannot be deleted. You can close it instead.',
+      hasApprovals:
+        'This ticket has approvals, so it cannot be deleted. You can close it instead.',
+    },
     marks: {
       awaitingReply: 'Awaiting reply',
       openWork: 'With the team',

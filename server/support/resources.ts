@@ -399,6 +399,9 @@ export const ticketsResource = defineCompositeResource(TICKETS_RESOURCE, (r) =>
           'tickets',
           ticketRead.update(['ownerId', 'lifecycleVersion', 'updatedAt']),
         ),
+    )
+    .action('delete', (a) =>
+      a.title(title('actions.delete')).grant('tickets', ticketRead.delete()),
     ),
 );
 

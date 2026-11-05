@@ -766,6 +766,14 @@ const zhCN: AppResource = {
     participantsCount: '{{count}} 人',
     pausedUntilShort: '至 {{time}}',
     status: { open: '待处理', paused: '暂停中', done: '已完成' },
+    delete: {
+      title: '删除工单“{{name}}”？',
+      description:
+        '工单和它的时间线会被永久删除，无法恢复。关联的任务会保留，只解除关联。',
+      success: '已删除工单“{{name}}”',
+      notManual: '客户提交的工单不能删除，可以改为已关闭。',
+      hasApprovals: '这张工单有审批记录，不能删除，可以改为已关闭。',
+    },
     marks: {
       awaitingReply: '待回复',
       openWork: '内部处理中',

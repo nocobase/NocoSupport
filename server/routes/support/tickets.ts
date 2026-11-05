@@ -8,6 +8,7 @@ import {
   apiValidator,
   dataResponse,
   describeRoute,
+  emptyResponse,
   executeIdempotentMutation,
   listResponse,
 } from '@nocobase/app-server/router';
@@ -49,6 +50,7 @@ import {
 } from '../../support/values.js';
 import { ticketApprovalCount } from './approval-access.js';
 import { attachFiles, filesOf } from '../../support/files.js';
+import { deleteTicket } from '../../support/ticket-delete.js';
 import {
   availableTransitions,
   denied,
@@ -87,6 +89,7 @@ import {
   recordChanged,
   requireAction,
   str,
+  precondition,
   userIdOf,
   type Condition,
   type SupportEnv,
@@ -175,9 +178,12 @@ export async function detailFor(
   row: Row,
 ): Promise<TicketDetailView> {
   const id = str(row.id);
-  const [handle, assign] = await Promise.all([
+  const [handle, assign, deletable] = await Promise.all([
     reachesTicket(deps.database, authz, 'handle', id),
     reachesTicket(deps.database, authz, 'assign', id),
+    row.source === 'manual'
+      ? reachesTicket(deps.database, authz, 'delete', id)
+      : false,
   ]);
   const runtime = deps.runtime();
   const [available, days, taskCount, approvalCount] = await Promise.all([
@@ -192,6 +198,7 @@ export async function detailFor(
       handle,
       assign,
       claim: !row.ownerId && Boolean(await ticketPolicy(authz, 'handle')),
+      delete: deletable,
     },
     taskCount,
     approvalCount,
@@ -670,6 +677,65 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       return c.json({
         data: await detailFor(deps, c.get('authz'), userIdOf(c), row),
       });
+    },
+  );
+
+  routes.delete(
+    '/tickets/:ticketId',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'delete' }, [
+      'tickets',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Delete a ticket entered by hand',
+      operationId: 'deleteTicket',
+      description:
+        'Requires `support.tickets` `delete` on this ticket. Only a ticket entered by hand, with no approvals; its timeline goes with it, and linked tasks stay, unlinked.',
+      responses: {
+        '204': emptyResponse('The ticket was deleted.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The customer submitted the ticket (`TICKET_NOT_MANUAL`), or it has approvals (`TICKET_HAS_APPROVALS`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const policy = await ticketPolicy(c.get('authz'), 'delete');
+      await database.transaction(async (connection) => {
+        const row = policy
+          ? await connection
+              .repository('tickets')
+              .withPolicy(policy)
+              .findOne({ filter: { id: ticketId } })
+          : undefined;
+        if (!row) throw ticketNotFound(ticketId);
+        if (row.source !== 'manual')
+          throw precondition(
+            'TICKET_NOT_MANUAL',
+            'Only a ticket entered by hand can be deleted; close this one instead.',
+          );
+        const approval = await connection.query
+          .selectFrom('approvals')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .executeTakeFirst();
+        if (approval)
+          throw precondition(
+            'TICKET_HAS_APPROVALS',
+            'A ticket with approvals cannot be deleted; close it instead.',
+          );
+        await deleteTicket(connection, row, userIdOf(c));
+      });
+      return c.body(null, 204);
     },
   );
 
