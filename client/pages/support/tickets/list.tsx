@@ -626,12 +626,7 @@ export function TicketList({
       keyword,
       onClearFilters: clearFilters,
       newTicket: canCreate
-        ? {
-            pathname: ticketOpen
-              ? `${ownPath}/${open}/new-ticket`
-              : `${ownPath}/new`,
-            search: location.search,
-          }
+        ? { pathname: `${ownPath}/new`, search: location.search }
         : undefined,
       sort: queueSortOf(sort),
       defaultSort: queueSortOf(defaultSort) as QueueSort,
