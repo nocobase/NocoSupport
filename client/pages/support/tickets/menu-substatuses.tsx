@@ -8,7 +8,21 @@ import { AppNavigationItemsContext } from '../../../layouts/app-navigation-items
 import type { RouteNavigationItem } from '../../../routing/route-navigation.js';
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
-import { TICKET_STATES } from './types.js';
+import { SubstatusIcon } from './substatus-icon.js';
+import { TICKET_STATES, type TicketState } from './types.js';
+
+const MENU_ICONS = new Map<string, () => ReactElement>();
+
+/** One for each sub-status, so that an entry keeps its icon, rather than a new one, as the menu is drawn again. */
+function menuIcon(status: TicketState, key: string): () => ReactElement {
+  const id = `${status}:${key}`;
+  let icon = MENU_ICONS.get(id);
+  if (!icon) {
+    icon = () => <SubstatusIcon status={status} substatusKey={key} />;
+    MENU_ICONS.set(id, icon);
+  }
+  return icon;
+}
 
 /**
  * Above the staff shell (`client/routing/app-router.tsx`): gives All tickets' Status group in the sidebar the sub-statuses,
@@ -35,6 +49,7 @@ export function TicketMenuSubstatuses(): ReactElement {
     (options?.substatuses[status] ?? []).map((item) => ({
       id: item.id,
       status,
+      key: item.key,
       label: format.substatusName(item),
     })),
   );
@@ -43,7 +58,10 @@ export function TicketMenuSubstatuses(): ReactElement {
     (items: readonly RouteNavigationItem[]) =>
       ticketSubstatusNavigation(
         items,
-        JSON.parse(signature) as typeof substatuses,
+        (JSON.parse(signature) as typeof substatuses).map((item) => ({
+          ...item,
+          icon: menuIcon(item.status, item.key),
+        })),
       ),
     [signature],
   );

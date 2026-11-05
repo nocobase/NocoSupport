@@ -11,7 +11,7 @@ export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem
 export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // No scrollbar: its track would leave a strip beside the rows that the open ticket's and hovered row's colour stop short of.
 export const QUEUE =
-  'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:[scrollbar-width:none]';
+  'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:pb-6 xl:[scrollbar-width:none]';
 // The conversation's column, half the page's padding above its title: the conversation scrolls, and the composer stays
 // at the column's foot over it, through frosted glass, even under a short conversation.
 export const MIDDLE =

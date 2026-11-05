@@ -98,6 +98,9 @@ export function ticketSubstatusNavigation(
     readonly id: string;
     readonly status: TicketState;
     readonly label: string;
+    readonly icon?: NonNullable<
+      RouteNavigationItem['route']['navigation']
+    >['icon'];
   }[],
 ): RouteNavigationItem[] {
   return items.map((item) => {
@@ -111,7 +114,7 @@ export function ticketSubstatusNavigation(
     const everything = item.route.path.replace(/#.*$/u, '/everything');
     return {
       ...item,
-      children: substatuses.map(({ id, status, label }) => ({
+      children: substatuses.map(({ id, status, label, icon }) => ({
         activePath: everything,
         activeSearch: { substatusId: id },
         route: {
@@ -119,7 +122,7 @@ export function ticketSubstatusNavigation(
           name: `tickets-substatus-${id}`,
           componentLoader: item.children[0]?.route.componentLoader,
           path: `${everything}?status=${status}&substatusId=${encodeURIComponent(id)}`,
-          navigation: { title: label },
+          navigation: { title: label, ...(icon ? { icon } : {}) },
         },
         children: [],
       })),

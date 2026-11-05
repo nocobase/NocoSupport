@@ -121,8 +121,9 @@ describe('tickets in the sidebar', () => {
   });
 
   it('lists the sub-statuses in the Status group once read, and selects by them', () => {
+    const newIcon = () => null;
     const substatuses = [
-      { id: 's-new', status: 'pending', label: 'New' },
+      { id: 's-new', status: 'pending', label: 'New', icon: newIcon },
       { id: 's-wait', status: 'paused', label: 'Waiting on customer' },
     ] as const;
     const extend = (items: readonly RouteNavigationItem[]) =>
@@ -144,6 +145,8 @@ describe('tickets in the sidebar', () => {
         '/tickets/everything?status=paused&substatusId=s-wait',
       ],
     ]);
+    // Each with the icon it was given.
+    expect(status?.children[0]?.route.navigation?.icon).toBe(newIcon);
     expect(
       selectedNavigationId(
         routes,

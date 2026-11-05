@@ -232,16 +232,12 @@ export function activitySentences(
     typeof id === 'string' && refs.substatuses[id]
       ? format.substatusName(refs.substatuses[id])
       : null;
-  const state = (value: unknown, substatusId: unknown) => {
-    const name = substatus(substatusId);
-    const label =
-      typeof value === 'string' && ['pending', 'paused', 'done'].includes(value)
-        ? t(`tickets.status.${value as TicketState}`)
-        : t('tickets.activity.none');
-    return name
-      ? t('tickets.statusLine', { status: label, substatus: name })
-      : label;
-  };
+  // The sub-status says it all; its status is for an entry whose sub-status is gone.
+  const state = (value: unknown, substatusId: unknown) =>
+    substatus(substatusId) ??
+    (typeof value === 'string' && ['pending', 'paused', 'done'].includes(value)
+      ? t(`tickets.status.${value as TicketState}`)
+      : t('tickets.activity.none'));
   const names = (ids: string[], of: (id: string) => string) =>
     ids.map(of).join(t('tickets.activity.separator'));
   const sep = (from: unknown, to: unknown) => {

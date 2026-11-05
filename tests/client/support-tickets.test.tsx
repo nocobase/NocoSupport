@@ -861,7 +861,7 @@ describe('ticket page', () => {
     // The activity reads in words: who moved it from where to where.
     expect(
       await screen.findByText(
-        /Agent One changed the status from Paused · Waiting on customer to Open · New/u,
+        /Agent One changed the status from Waiting on customer to New/u,
       ),
     ).toBeInTheDocument();
     // The description comes first, labelled as such.
@@ -1043,7 +1043,7 @@ describe('ticket page', () => {
     });
 
     it('shows an applied filter, which can be removed there', async () => {
-      await render('/tickets/all/t-1?priority=urgent');
+      await render('/tickets/everything/t-1?priority=urgent');
       const queue = await queueOf();
       const remove = await within(queue).findByRole('button', {
         name: enUS.listToolbar.removeFilter.replace(
