@@ -6,6 +6,8 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
+import { useTicketFormat } from '../tickets/format.js';
+
 interface Delivery {
   readonly id: string;
   readonly state: 'pending' | 'processing' | 'sent' | 'failed';
@@ -15,6 +17,8 @@ interface Delivery {
 
 interface TicketImThread {
   readonly group: { readonly name: string | null } | null;
+  readonly replyWindowUntil: string | null;
+  readonly replyWindowOpen: boolean | null;
   readonly deliveries: readonly Delivery[];
 }
 
@@ -25,7 +29,7 @@ export function TicketImPanel({
   canHandle,
   revision,
 }: {
-  readonly source: 'feishu' | 'slack';
+  readonly source: 'feishu' | 'slack' | 'whatsapp';
   readonly ticketId: string;
   readonly canHandle: boolean;
   readonly revision: number | string;
@@ -33,6 +37,7 @@ export function TicketImPanel({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const format = useTicketFormat();
   const path = `tickets/${encodeURIComponent(ticketId)}/imThread`;
   const request = useListData<{ data: TicketImThread }>(path);
   const { reload } = request;
@@ -79,6 +84,19 @@ export function TicketImPanel({
           })}
         </p>
       ) : null}
+      {data.replyWindowUntil ? (
+        <p
+          className={
+            data.replyWindowOpen ? 'text-muted-foreground' : 'text-destructive'
+          }
+        >
+          {data.replyWindowOpen
+            ? t('imChannel.panel.windowOpen', {
+                time: format.dateTime(data.replyWindowUntil),
+              })
+            : t('imChannel.panel.windowClosed')}
+        </p>
+      ) : null}
       <p className='text-muted-foreground'>{t('imChannel.panel.filesNote')}</p>
       {open.map((delivery) => (
         <div
@@ -98,7 +116,9 @@ export function TicketImPanel({
             </Badge>
             {delivery.error ? (
               <span className='text-xs text-muted-foreground'>
-                {delivery.error}
+                {delivery.error === 'meta_131047'
+                  ? t('imChannel.panel.windowClosed')
+                  : delivery.error}
               </span>
             ) : null}
           </span>

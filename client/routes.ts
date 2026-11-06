@@ -9,6 +9,7 @@ import {
   KeyRound,
   ListTree,
   Mail,
+  MessageCircle,
   MessagesSquare,
   Paperclip,
   Route,
@@ -1005,6 +1006,31 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             },
             breadcrumb: { title: 'slack.bind' },
             componentLoader: () => import('./pages/support/slack/binding.js'),
+          },
+        ],
+      },
+      {
+        // The WhatsApp number, and which customer is which contact: /settings/whatsapp.
+        name: 'supportWhatsapp',
+        path: '/whatsapp',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.whatsapp' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.whatsapp', icon: MessageCircle },
+        componentLoader: () => import('./pages/support/whatsapp/index.js'),
+        children: [
+          {
+            name: 'supportWhatsappGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.whatsapp' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'whatsapp.bind' },
+            componentLoader: () =>
+              import('./pages/support/whatsapp/binding.js'),
           },
         ],
       },

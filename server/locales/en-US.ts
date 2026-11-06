@@ -6,7 +6,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 const enUS = {
   inbox: {
     ticketReplyUndelivered: {
-      title: 'A reply on {{label}} did not reach the customer’s group',
+      title: 'A reply on {{label}} did not reach the customer',
       body: '{{title}}',
     },
     ticketAssigned: {

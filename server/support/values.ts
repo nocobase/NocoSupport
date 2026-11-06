@@ -164,6 +164,7 @@ export const TICKET_SOURCES = [
   'api',
   'feishu',
   'slack',
+  'whatsapp',
 ] as const;
 export const ENTRY_TYPES = [
   'customerMessage',

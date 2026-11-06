@@ -38,6 +38,7 @@ export function ImGroupsSection({
   base,
   title,
   hint,
+  showKind = true,
 }: {
   readonly request: ReturnType<typeof useListData<{ data: ImGroup[] }>>;
   readonly editable: boolean;
@@ -45,6 +46,8 @@ export function ImGroupsSection({
   readonly base: string;
   readonly title: string;
   readonly hint: string;
+  /** Whether internal and external mean anything here. */
+  readonly showKind?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -93,12 +96,20 @@ export function ImGroupsSection({
         <span className='font-medium'>{nameOf(row.original)}</span>
       ),
     },
-    {
-      id: 'kind',
-      header: t('imChannel.fields.kind'),
-      cell: ({ row }) =>
-        t(row.original.external ? 'imChannel.external' : 'imChannel.internal'),
-    },
+    ...(showKind
+      ? [
+          {
+            id: 'kind',
+            header: t('imChannel.fields.kind'),
+            cell: ({ row }) =>
+              t(
+                row.original.external
+                  ? 'imChannel.external'
+                  : 'imChannel.internal',
+              ),
+          } satisfies ColumnDef<ImGroup>,
+        ]
+      : []),
     {
       id: 'company',
       header: t('imChannel.fields.company'),

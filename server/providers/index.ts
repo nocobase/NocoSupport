@@ -7,6 +7,7 @@ import SupportMailProvider from './support-mail.js';
 import SupportFeishuProvider from './support-feishu.js';
 import SupportSlackProvider from './support-slack.js';
 import SupportWebhooksProvider from './support-webhooks.js';
+import SupportWhatsappProvider from './support-whatsapp.js';
 import SupportProvider from './support.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
@@ -20,6 +21,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportWebhooksProvider,
   SupportFeishuProvider,
   SupportSlackProvider,
+  SupportWhatsappProvider,
   DemoProvider,
 ];
 

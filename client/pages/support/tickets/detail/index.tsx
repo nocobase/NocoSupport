@@ -578,7 +578,9 @@ function TicketPageContent({
             optionsError={Boolean(ticketOptions.error)}
             onRetryOptions={ticketOptions.reload}
           />
-          {ticket.source === 'feishu' || ticket.source === 'slack' ? (
+          {ticket.source === 'feishu' ||
+          ticket.source === 'slack' ||
+          ticket.source === 'whatsapp' ? (
             <TicketImPanel
               ticketId={ticket.id}
               source={ticket.source}

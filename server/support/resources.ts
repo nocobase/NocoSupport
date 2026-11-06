@@ -44,6 +44,8 @@ export const API_CLIENTS_SETTINGS = 'support.apiClients';
 export const FEISHU_SETTINGS = 'support.feishu';
 /** The Slack channel: the connection, and which channel is which company. */
 export const SLACK_SETTINGS = 'support.slack';
+/** The WhatsApp channel: the connection, and which customer is which contact. */
+export const WHATSAPP_SETTINGS = 'support.whatsapp';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

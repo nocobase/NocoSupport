@@ -1,0 +1,698 @@
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import type { Application } from '@nocobase/app-server/application';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+
+import { supportWhatsappToken } from '../../server/providers/support-whatsapp.js';
+import { whatsappWebhookRoutes } from '../../server/routes/support/whatsapp.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+// Meta is played by a local server, and deliveries go through the real webhook route with real signatures.
+const NUMBER = '1000000001';
+const TOKEN = 'good-token';
+const SECRET = 'app-secret';
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+const PORT = 42000 + Math.floor(Math.random() * 8000);
+const graph = `http://127.0.0.1:${PORT}/graph`;
+let meta: Server;
+interface Sent {
+  readonly to: string;
+  readonly text: string;
+}
+const sent: Sent[] = [];
+let sendError: { status: number; code: number } | null = null;
+
+beforeAll(async () => {
+  meta = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const path = (request.url ?? '').split('?')[0].replace('/graph', '');
+      const answer = (status: number, body: unknown) => {
+        response.statusCode = status;
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(body));
+      };
+      if (request.headers.authorization !== `Bearer ${TOKEN}`) {
+        answer(401, { error: { code: 190 } });
+        return;
+      }
+      if (path === `/${NUMBER}` && request.method === 'GET') {
+        answer(200, {
+          display_phone_number: '+1 555 0100',
+          verified_name: 'Acme Support',
+        });
+        return;
+      }
+      if (path === `/${NUMBER}/messages`) {
+        if (sendError) {
+          answer(sendError.status, { error: { code: sendError.code } });
+          return;
+        }
+        const body = JSON.parse(raw) as {
+          to: string;
+          text: { body: string };
+        };
+        sent.push({ to: body.to, text: body.text.body });
+        answer(200, { messages: [{ id: `wamid.out.${sent.length}` }] });
+        return;
+      }
+      if (path === '/file.png') {
+        response.setHeader('content-type', 'image/png');
+        response.end(PNG);
+        return;
+      }
+      if (path === '/media-1') {
+        answer(200, { url: `${graph}/file.png`, mime_type: 'image/png' });
+        return;
+      }
+      answer(404, { error: { code: 803 } });
+    });
+  });
+  await new Promise<void>((resolve) => {
+    meta.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  await new Promise((resolve) => meta.close(resolve));
+});
+beforeEach(() => {
+  sendError = null;
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false },
+    supportSlack: { socketMode: false },
+    supportWhatsapp: { graphBase: graph },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+let messages = 0;
+
+const sign = (body: string) =>
+  `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`;
+
+function delivery(
+  items: readonly Record<string, unknown>[],
+  options: { number?: string; name?: string } = {},
+) {
+  return {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              metadata: { phone_number_id: options.number ?? NUMBER },
+              contacts: options.name
+                ? [{ profile: { name: options.name } }]
+                : [],
+              messages: items,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const textMessage = (from: string, body: string, id?: string) => ({
+  id: id ?? `wamid.in.${++messages}`,
+  from,
+  timestamp: String(Math.floor(Date.now() / 1000)),
+  type: 'text',
+  text: { body },
+});
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `walead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `waagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `WhatsApp 客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  // Numbers of their own for each test, so one's conversations do not meet another's.
+  const local = `1391000${String(1000 + n)}`;
+  const waId = `86${local}`;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Wang${n}`,
+      companyId: company.id,
+      phone: local,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportWhatsapp', {
+    phoneNumberId: NUMBER,
+    accessToken: TOKEN,
+    appSecret: SECRET,
+    locale: 'zh-CN',
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const service = app.container.resolve(supportWhatsappToken);
+  const routes = await whatsappWebhookRoutes.createRouter(
+    app as unknown as Application,
+  );
+  const deliver = async (payload: unknown, signature?: string) => {
+    const text = JSON.stringify(payload);
+    const response = await routes.request('/webhooks/whatsapp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(signature === ''
+          ? {}
+          : { 'x-hub-signature-256': signature ?? sign(text) }),
+      },
+      body: text,
+    });
+    await service.drain();
+    return response;
+  };
+  return {
+    admin,
+    lead,
+    agent,
+    company,
+    contact,
+    waId,
+    service,
+    routes,
+    deliver,
+  };
+}
+
+const messageRow = async (connection: any, messageId: string) =>
+  (await connection.query
+    .selectFrom('supportImMessages')
+    .select(['ticketId', 'entryId', 'state', 'reason'])
+    .where('messageId', '=', messageId)
+    .executeTakeFirstOrThrow()) as Body;
+
+test('only who may manage it connects WhatsApp; Meta checks the token, and the tokens do not come back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  expect((await request('/supportWhatsapp')).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportWhatsapp')).status).toBe(403);
+  expect(
+    (await send(w.agent, 'GET', '/supportWhatsapp/webhookSetup')).status,
+  ).toBe(403);
+  const view = await send(w.lead, 'GET', '/supportWhatsapp');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    phoneNumberId: NUMBER,
+    displayPhone: '+1 555 0100',
+    displayName: 'Acme Support',
+    locale: 'zh-CN',
+  });
+  expect(JSON.stringify(view.body)).not.toContain(TOKEN);
+  const stored = await connection.query
+    .selectFrom('supportWhatsappApps')
+    .select(['accessToken', 'appSecret', 'verifyToken'])
+    .executeTakeFirstOrThrow();
+  expect(String(stored.accessToken)).not.toContain(TOKEN);
+  expect(String(stored.appSecret)).not.toContain(SECRET);
+
+  const refused = await send(w.lead, 'PUT', '/supportWhatsapp', {
+    phoneNumberId: NUMBER,
+    accessToken: 'bad-token',
+    locale: 'zh-CN',
+    enabled: true,
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error).toMatchObject({
+    reason: 'WHATSAPP_CREDENTIALS_REFUSED',
+    metadata: { code: 'http_401' },
+  });
+
+  // Meta's check passes only with the token made here, and a delivery only with the app secret's signature.
+  const setup = await send(w.lead, 'GET', '/supportWhatsapp/webhookSetup');
+  expect(setup.body.data.path).toContain('/webhooks/whatsapp');
+  const check = (token: string) =>
+    w.routes.request(
+      `/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=4242&hub.verify_token=${encodeURIComponent(token)}`,
+    );
+  const ok = await check(setup.body.data.verifyToken as string);
+  expect(ok.status).toBe(200);
+  expect(await ok.text()).toBe('4242');
+  expect((await check('wrong')).status).toBe(403);
+
+  const payload = delivery([textMessage(w.waId, '不该进来')]);
+  expect((await w.deliver(payload, '')).status).toBe(401);
+  expect((await w.deliver(payload, 'sha256=00')).status).toBe(401);
+  expect(
+    await connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.waId)
+      .execute(),
+  ).toEqual([]);
+});
+
+test('a known number opens a ticket for its contact, and what follows continues it, even in one delivery', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const first = textMessage(w.waId, '打印机坏了');
+  const second = textMessage(w.waId, '型号 X100');
+  const before = sent.length;
+  expect(
+    (await w.deliver(delivery([first, second], { name: '王先生' }))).status,
+  ).toBe(200);
+  const { ticketId, state } = await messageRow(connection, first.id);
+  expect(state).toBe('processed');
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket).toMatchObject({
+    title: '打印机坏了',
+    description: '打印机坏了',
+    source: 'whatsapp',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect((await messageRow(connection, second.id)).ticketId).toBe(ticketId);
+  // Told once, with the number, on their own number.
+  expect(sent.length).toBe(before + 1);
+  expect(sent.at(-1)!.to).toBe(w.waId);
+  expect(sent.at(-1)!.text).toContain(`#${ticket.number as number}`);
+  const groups = await send(w.lead, 'GET', '/supportWhatsapp/groups');
+  expect(
+    (groups.body.data as Body[]).find(({ chatId }) => chatId === w.waId),
+  ).toMatchObject({
+    name: `王先生 +${w.waId}`,
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+
+  // A delivery repeated, as Meta does, changes nothing.
+  await w.deliver(delivery([second]));
+  const entries = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data as Body[];
+  expect(
+    entries.filter((entry) => entry.type === 'customerMessage'),
+  ).toHaveLength(1);
+
+  // A reply goes out in WhatsApp's own markup; a note does not go at all.
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '**请确认** [说明](https://example.test)',
+  });
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '内部',
+  });
+  await w.service.drain();
+  expect(sent.at(-1)).toEqual({
+    to: w.waId,
+    text: '*请确认* 说明 (https://example.test)',
+  });
+  expect(sent.length).toBe(before + 2);
+
+  // Reactions say nothing to act on, and another number on the same Meta app is not ours.
+  const reaction = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'reaction',
+    reaction: { message_id: 'x', emoji: '👍' },
+  };
+  const elsewhere = textMessage(w.waId, '别的号码');
+  await w.deliver(delivery([reaction]));
+  await w.deliver(delivery([elsewhere], { number: '999' }));
+  for (const id of [reaction.id, elsewhere.id])
+    await expect(messageRow(connection, id)).rejects.toThrow();
+});
+
+test('an unknown number waits for a person, is told so, and is picked up when bound', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const stranger = `4479${String(10000000 + ++messages)}`;
+  const message = textMessage(stranger, 'Hello, the printer is down');
+  const before = sent.length;
+  await w.deliver(delivery([message], { name: 'Sam' }));
+  expect(await messageRow(connection, message.id)).toMatchObject({
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+    ticketId: null,
+  });
+  expect(sent.length).toBe(before + 1);
+  expect(sent.at(-1)!.to).toBe(stranger);
+  expect(sent.at(-1)!.text).not.toContain('群');
+  const group = (
+    (await send(w.lead, 'GET', '/supportWhatsapp/groups')).body.data as Body[]
+  ).find(({ chatId }) => chatId === stranger)!;
+  expect(group).toMatchObject({ name: `Sam +${stranger}`, waiting: 1 });
+
+  const bound = await send(
+    w.lead,
+    'PUT',
+    `/supportWhatsapp/groups/${group.id as string}/binding`,
+    { companyId: w.company.id, contactId: w.contact.id, locale: 'en-US' },
+  );
+  expect(bound.status).toBe(200);
+  await w.service.drain();
+  const { ticketId } = await messageRow(connection, message.id);
+  expect(ticketId).toBeTruthy();
+  expect(sent.at(-1)!.text).toContain('Ticket #');
+
+  // A number two contacts share is not guessed at.
+  const shared = `1391111${String(1000 + worlds)}`;
+  for (const name of ['甲', '乙'])
+    await send(w.lead, 'POST', '/contacts', {
+      name: `${name}${worlds}`,
+      companyId: w.company.id,
+      phone: shared,
+    });
+  const both = textMessage(`86${shared}`, '你好');
+  await w.deliver(delivery([both]));
+  expect((await messageRow(connection, both.id)).state).toBe('waiting');
+});
+
+test('writing again resumes, reopens within the period, and past it opens a new ticket', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const first = textMessage(w.waId, '第一张');
+  await w.deliver(delivery([first]));
+  const { ticketId } = await messageRow(connection, first.id);
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '请确认',
+    then: { transition: 'pause' },
+  });
+  await w.deliver(delivery([textMessage(w.waId, '确认了')]));
+  let state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(state.status).toBe('open');
+
+  const complete = async () => {
+    state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+    const done = await send(
+      w.lead,
+      'POST',
+      `/lifecycles/tickets/${ticketId}/fire`,
+      {
+        transition: 'complete',
+        requestId: randomUUID(),
+        expectVersion: state.version,
+      },
+    );
+    expect(done.status).toBe(200);
+  };
+  await complete();
+  const again = textMessage(w.waId, '又坏了');
+  await w.deliver(delivery([again]));
+  expect((await messageRow(connection, again.id)).ticketId).toBe(ticketId);
+  state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(state.status).toBe('open');
+
+  await complete();
+  await connection.query
+    .updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 365 * 86_400_000) })
+    .where('id', '=', ticketId)
+    .execute();
+  const later = textMessage(w.waId, '一年后的新问题');
+  await w.deliver(delivery([later]));
+  const row = await messageRow(connection, later.id);
+  expect(row.state).toBe('processed');
+  expect(row.ticketId).not.toBe(ticketId);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${row.ticketId as string}`)).body.data
+      .title,
+  ).toBe('一年后的新问题');
+});
+
+test('a customer’s file is stored from Meta, as it may not be there later', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const opening = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'image',
+    image: {
+      id: 'media-1',
+      mime_type: 'image/png',
+      sha256: createHash('sha256').update(PNG).digest('hex'),
+      caption: '截图',
+    },
+  };
+  await w.deliver(delivery([opening]));
+  const { ticketId } = await messageRow(connection, opening.id);
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket.description).toBe('截图');
+  const onTicket = await connection.query
+    .selectFrom('supportFiles')
+    .select(['ownerType', 'mimeType', 'size'])
+    .where('ownerId', '=', ticketId)
+    .execute();
+  expect(onTicket).toMatchObject([
+    { ownerType: 'ticket', mimeType: 'image/png' },
+  ]);
+
+  // A file alone still says something, and goes on its message.
+  const alone = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'document',
+    document: {
+      id: 'media-1',
+      mime_type: 'image/png',
+      filename: 'report.png',
+    },
+  };
+  await w.deliver(delivery([alone]));
+  const row = await messageRow(connection, alone.id);
+  expect(row.state).toBe('processed');
+  const files = await connection.query
+    .selectFrom('supportFiles')
+    .select('ownerType')
+    .where('ownerId', '=', row.entryId as string)
+    .execute();
+  expect(files).toEqual([{ ownerType: 'ticketEntry' }]);
+
+  // A file that does not match its checksum is not kept as if it did; the message is tried again.
+  const corrupt = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'image',
+    image: { id: 'media-1', mime_type: 'image/png', sha256: '0'.repeat(64) },
+  };
+  await w.deliver(delivery([corrupt]));
+  expect(await messageRow(connection, corrupt.id)).toMatchObject({
+    state: 'pending',
+    reason: 'HANDLING_FAILED',
+  });
+});
+
+test('past the 24-hour window a reply fails at once, the owner is told, and the ticket shows why', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const opening = textMessage(w.waId, '窗口');
+  await w.deliver(delivery([opening]));
+  const { ticketId } = await messageRow(connection, opening.id);
+  const version = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data
+    .version as number;
+  await send(w.lead, 'PATCH', `/tickets/${ticketId}`, {
+    version,
+    ownerId: w.lead.user.id,
+  });
+  const open = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
+  expect(open.body.data.replyWindowOpen).toBe(true);
+  expect(open.body.data.group.name).toContain(w.waId);
+
+  await connection.query
+    .updateTable('supportImMessages')
+    .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
+    .where('messageId', '=', opening.id)
+    .execute();
+  sendError = { status: 400, code: 131047 };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '太晚了',
+  });
+  await w.service.drain();
+  const row = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(row).toMatchObject({
+    state: 'failed',
+    attempts: 1,
+    lastError: 'meta_131047',
+  });
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select('type')
+      .where('factKey', '=', `ticketReplyUndelivered:${row.id as string}`)
+      .execute(),
+  ).toEqual([{ type: 'ticketReplyUndelivered' }]);
+  const closed = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
+  expect(closed.body.data).toMatchObject({
+    replyWindowOpen: false,
+    deliveries: [{ state: 'failed', error: 'meta_131047' }],
+  });
+
+  // A passing outage, though, is tried again.
+  sendError = { status: 500, code: 1 };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '服务器出错',
+  });
+  await w.service.drain();
+  const retrying = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'attempts'])
+    .where('ticketId', '=', ticketId)
+    .where('content', '=', '服务器出错')
+    .executeTakeFirstOrThrow();
+  expect(retrying).toMatchObject({ state: 'pending', attempts: 1 });
+  sendError = null;
+
+  // Meta can also take a message and fail it later, by a status delivery.
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '之后失败',
+  });
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(Date.now() - 1000) })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  await w.service.drain();
+  const later = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['id', 'state', 'sentMessageId'])
+    .where('ticketId', '=', ticketId)
+    .where('content', '=', '之后失败')
+    .executeTakeFirstOrThrow();
+  expect(later.state).toBe('sent');
+  await w.deliver({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              metadata: { phone_number_id: NUMBER },
+              statuses: [
+                {
+                  id: later.sentMessageId,
+                  status: 'failed',
+                  timestamp: '1',
+                  errors: [{ code: 131026 }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const failed = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'lastError'])
+    .where('id', '=', later.id as string)
+    .executeTakeFirstOrThrow();
+  expect(failed).toEqual({ state: 'failed', lastError: 'meta_131026' });
+});

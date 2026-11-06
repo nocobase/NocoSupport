@@ -65,6 +65,13 @@ export const str = (value: unknown): string =>
       ? String(value)
       : '';
 
+export interface ImGroupDetails {
+  readonly name: string | null;
+  readonly external: boolean;
+  readonly companyId?: string;
+  readonly contactId?: string;
+}
+
 export abstract class ImChannelService {
   abstract readonly provider: ImProvider;
   private draining: Promise<void> | null = null;
@@ -94,11 +101,12 @@ export abstract class ImChannelService {
     app: Row,
     target: { chatId: string; messageId: string; text: string; uuid: string },
   ): Promise<string>;
-  /** What the service says about a group. */
+  /** What the service says about a group; a channel that can tell who it is names its company and contact too. */
   protected abstract groupDetails(
     app: Row,
     chatId: string,
-  ): Promise<{ name: string | null; external: boolean }>;
+    message: Row,
+  ): Promise<ImGroupDetails>;
   /** The sender's name as far as the service says it; a message with none just goes unsigned. */
   protected abstract senderName(
     app: Row,
@@ -119,6 +127,58 @@ export abstract class ImChannelService {
       .query.selectFrom(table)
       .selectAll()
       .where('provider', '=', this.provider);
+  }
+
+  /** The language the bot speaks in a group seen for the first time. */
+  protected defaultLocale(_app: Row): string {
+    return 'zh-CN';
+  }
+
+  /** What someone is told while their group is not bound yet. */
+  protected unboundCopy(locale: unknown): string {
+    return imCopy(locale, 'unbound');
+  }
+
+  /** The message a message hangs off, when it is decided only as it is handled; by default as it arrived. */
+  protected rootOf(_app: Row, message: Row): Promise<string> {
+    return Promise.resolve(str(message.rootMessageId));
+  }
+
+  /** Whether trying a failed send again cannot help, so a person should know now. */
+  protected isPermanent(_error: unknown): boolean {
+    return false;
+  }
+
+  /** The files a message brought, fetched before its transaction opens. A channel that keeps none has none. */
+  protected fetchFiles(_app: Row, _message: Row): Promise<readonly File[]> {
+    return Promise.resolve([]);
+  }
+
+  /** Stores fetched files on what they belong to, in the transaction of the change. */
+  protected storeFiles(
+    _connection: DatabaseConnection,
+    _app: Row,
+    _files: readonly File[],
+    _owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
+  ): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** A message the service took for sending and later could not deliver: a person's to deal with. */
+  protected async deliveryFailed(
+    sentMessageId: string,
+    code: string,
+  ): Promise<void> {
+    const row = await this.scoped('supportImDeliveries')
+      .where('sentMessageId', '=', sentMessageId)
+      .executeTakeFirst();
+    if (!row || row.state === 'failed') return;
+    await this.root()
+      .query.updateTable('supportImDeliveries')
+      .set({ state: 'failed', lastError: code.slice(0, 64) })
+      .where('id', '=', str(row.id))
+      .execute();
+    if (row.kind === 'reply') await this.tellOwner(row);
   }
 
   /** Whether a thread is a ticket's, so writing in it needs no mention. */
@@ -263,19 +323,19 @@ export abstract class ImChannelService {
   }
 
   /** The group a message came from, registered the first time it is seen so it can be bound in settings. */
-  private async groupOf(app: Row, chatId: string): Promise<Row> {
+  private async groupOf(app: Row, chatId: string, message: Row): Promise<Row> {
     const read = () =>
       this.scoped('supportImGroups')
         .where('chatId', '=', chatId)
         .executeTakeFirst();
     const found = await read();
     if (found) return found;
-    let details: { name: string | null; external: boolean } = {
+    let details: ImGroupDetails = {
       name: null,
       external: false,
     };
     try {
-      details = await this.groupDetails(app, chatId);
+      details = await this.groupDetails(app, chatId, message);
     } catch (error) {
       // The group still needs to appear; settings names it as unnamed until someone binds it.
       this.logger.warn(
@@ -293,9 +353,9 @@ export abstract class ImChannelService {
           chatId,
           name: details.name,
           external: details.external,
-          companyId: null,
-          contactId: null,
-          locale: 'zh-CN',
+          companyId: details.companyId ?? null,
+          contactId: details.contactId ?? null,
+          locale: this.defaultLocale(app),
           createdAt: now,
           updatedAt: now,
         })
@@ -325,7 +385,7 @@ export abstract class ImChannelService {
     const chatId = str(row.chatId);
     const messageId = str(row.messageId);
     const provider = this.provider;
-    const group = await this.groupOf(app, chatId);
+    const group = await this.groupOf(app, chatId, row);
     const company = group.companyId
       ? await this.root()
           .query.selectFrom('companies')
@@ -360,11 +420,12 @@ export abstract class ImChannelService {
             kind: 'notice',
             chatId,
             targetMessageId: messageId,
-            content: imCopy(locale, 'unbound'),
+            content: this.unboundCopy(locale),
           });
       });
       return;
     }
+    const rootMessageId = await this.rootOf(app, row);
     const words = await this.wordsOf(app, row, locale);
     if (!words) {
       // Only a mention, nothing said: nothing to open a ticket about.
@@ -378,8 +439,9 @@ export abstract class ImChannelService {
     const runtime = this.runtime();
     const reopenDays = await reopenWithinDays(runtime, null);
     const thread = await this.scoped('supportImThreads')
-      .where('rootMessageId', '=', str(row.rootMessageId))
+      .where('rootMessageId', '=', rootMessageId)
       .executeTakeFirst();
+    const files = await this.fetchFiles(app, row);
     const staffInExternalGroup =
       Boolean(group.external) && Boolean(row.fromOwnTenant);
 
@@ -407,15 +469,19 @@ export abstract class ImChannelService {
             provider,
             ticketId: created.id,
             chatId,
-            rootMessageId: str(row.rootMessageId),
+            rootMessageId,
             createdAt: new Date(),
           })
           .execute();
+        await this.storeFiles(connection, app, files, {
+          type: 'ticket',
+          id: created.id,
+        });
         await queueImDelivery(connection, {
           provider,
           kind: 'ack',
           chatId,
-          targetMessageId: str(row.rootMessageId),
+          targetMessageId: rootMessageId,
           content: imCopy(locale, 'ack', { number: created.number }),
           ticketId: created.id,
         });
@@ -507,6 +573,10 @@ export abstract class ImChannelService {
           });
           entryId = recorded.entryId;
         }
+        await this.storeFiles(connection, app, files, {
+          type: 'ticketEntry',
+          id: entryId,
+        });
         await connection.query
           .updateTable('supportImMessages')
           .set({
@@ -552,7 +622,9 @@ export abstract class ImChannelService {
       });
     } catch (error) {
       const attempts = Number(row.attempts) + 1;
-      const wait = BACKOFF_MINUTES[attempts - 1];
+      const wait = this.isPermanent(error)
+        ? undefined
+        : BACKOFF_MINUTES[attempts - 1];
       await finish({
         state: wait === undefined ? 'failed' : 'pending',
         attempts,
@@ -565,7 +637,7 @@ export abstract class ImChannelService {
   }
 
   /** A reply the customer never got is a person's to deal with. */
-  private async tellOwner(row: Row): Promise<void> {
+  protected async tellOwner(row: Row): Promise<void> {
     const ticketId = str(row.ticketId);
     const connection = this.root();
     const ticket = await connection.query

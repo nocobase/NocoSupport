@@ -16,6 +16,7 @@ export const TICKET_SOURCES = [
   'api',
   'feishu',
   'slack',
+  'whatsapp',
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export const RULE_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;

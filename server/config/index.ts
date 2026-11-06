@@ -28,6 +28,7 @@ import knowledge from './knowledge.js';
 import supportFeishu from './support-feishu.js';
 import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
+import supportWhatsapp from './support-whatsapp.js';
 
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
@@ -55,6 +56,7 @@ const defaultConfigs: AppConfigFactory<{
   knowledge: ReturnType<typeof knowledge>;
   supportFeishu: ReturnType<typeof supportFeishu>;
   supportSlack: ReturnType<typeof supportSlack>;
+  supportWhatsapp: ReturnType<typeof supportWhatsapp>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -82,6 +84,7 @@ const defaultConfigs: AppConfigFactory<{
   knowledge,
   supportFeishu,
   supportSlack,
+  supportWhatsapp,
   supportWebhooks,
 });
 

@@ -69,6 +69,9 @@ const zhCN: AppResource = {
     locales: { 'zh-CN': '中文', 'en-US': 'English' },
     panel: {
       group: '来自：{{name}}',
+      windowOpen: '窗口开放到 {{time}}。',
+      windowClosed:
+        '已超过 24 小时窗口，回复不会送达。客户再发消息后才能回复。',
       failed: '发送失败',
       pending: '发送中',
       sent: '已发送',
@@ -84,6 +87,40 @@ const zhCN: AppResource = {
       connected: '已连接',
       error: '连接失败',
     },
+  },
+  whatsapp: {
+    title: 'WhatsApp',
+    description:
+      '客户给你的 WhatsApp 号码发消息就会建工单，继续发消息接着同一张工单，客服在工单里回复。',
+    connection: '连接',
+    connectionHint:
+      '用 Meta 官方的 Cloud API。在 Meta 开发者后台准备一个专用号码，填入电话号码 ID、系统用户的永久访问令牌和 App Secret。需要应用有公网 HTTPS 地址，Meta 才能推送消息。',
+    phoneNumberId: '电话号码 ID',
+    accessToken: '访问令牌',
+    appSecret: 'App Secret',
+    savedHint: '已保存，不修改请留空',
+    phoneNumberIdRequired: '请填写电话号码 ID',
+    accessTokenRequired: '请填写访问令牌',
+    appSecretRequired: '请填写 App Secret',
+    locale: '自动回复的语言',
+    enabled: '开启',
+    save: '保存',
+    saved: '已保存',
+    refused: 'Meta 拒绝了这个号码或令牌（{{code}}），请检查后重试。',
+    unreachable: '这台服务器连不上 Meta，请检查网络。',
+    secretsNotConfigured: '应用没有配置主密钥，无法保存令牌。',
+    number: '号码：{{number}}',
+    webhook: 'Webhook',
+    webhookHint:
+      '把这两项填到 Meta 应用的 Webhook 设置里，并订阅 messages 字段。一个 Meta 应用只有一个回调地址，不要和 NocoCRM 共用同一个应用。',
+    webhookUrl: '回调地址',
+    verifyToken: '校验令牌',
+    lastWebhook: '最近收到推送：{{time}}',
+    noWebhook: '还没有收到过推送',
+    groups: '客户',
+    groupsHint:
+      '客户第一次发消息时出现在这里。手机号能唯一对应到联系人的会自动绑定，其余的绑定后才会建工单，绑定前的消息会保留。',
+    bind: '绑定',
   },
   slack: {
     title: 'Slack',
@@ -404,6 +441,13 @@ const zhCN: AppResource = {
       connecting: '正在连接。',
       connectionFailed: '连接异常。',
     },
+    whatsapp: {
+      description: '客户给你的 WhatsApp 号码发消息就能发起工单。',
+      summary_one: '{{count}} 位客户已对应到联系人。',
+      summary_other: '{{count}} 位客户已对应到联系人。',
+      connecting: '正在连接。',
+      connectionFailed: '连接异常。',
+    },
     slack: {
       description: '在绑定公司的 Slack 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
@@ -425,6 +469,7 @@ const zhCN: AppResource = {
     apiClients: 'API 接入',
     feishu: '飞书',
     slack: 'Slack',
+    whatsapp: 'WhatsApp',
     support: '服务',
     companies: '公司',
     contacts: '联系人',
@@ -517,6 +562,7 @@ const zhCN: AppResource = {
       apiClients: 'API 接入',
       feishu: '飞书',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       mailboxes: '客服邮箱',
       pendingMail: '待认领邮件',
       mailOperations: '工单邮件操作',
@@ -1226,6 +1272,7 @@ const zhCN: AppResource = {
       email: '邮件',
       feishu: '飞书',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       manual: '手动录入',
       portal: '客户工单中心',
     },
@@ -2440,8 +2487,8 @@ const zhCN: AppResource = {
     },
     types: {
       ticketReplyUndelivered: {
-        label: '回复没有发到飞书',
-        sentence: '回复没有发到飞书群，请到工单里重新发送。',
+        label: '回复没有发到客户',
+        sentence: '回复没有发到客户，请到工单里重新发送。',
       },
       ticketAssigned: {
         label: '工单分给我',
@@ -2501,7 +2548,7 @@ const zhCN: AppResource = {
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
-      ticketReplyUndelivered: '你负责的工单有回复未能发到飞书群时',
+      ticketReplyUndelivered: '你负责的工单有回复未能发到客户的群或号码时',
       ticketAssigned: '别人或分配规则把工单分给你时',
       taskAssigned: '别人把任务分给你时',
       ticketCustomerMessage: '你负责或参与的工单收到客户消息时',
@@ -2934,6 +2981,7 @@ const zhCN: AppResource = {
       email: '邮件',
       feishu: '飞书',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       manual: '人工录入',
       portal: '客户工单中心',
     },

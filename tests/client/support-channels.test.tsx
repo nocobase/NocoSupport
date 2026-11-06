@@ -71,6 +71,16 @@ async function setup(
       };
     if (call.method === 'GET' && call.path === 'supportSlack/groups')
       return { data: [{ id: 'g-3', company: { id: 'c', name: 'Acme' } }] };
+    if (call.method === 'GET' && call.path === 'supportWhatsapp')
+      return {
+        data: {
+          configured: true,
+          enabled: true,
+          connection: { state: 'connected', error: null },
+        },
+      };
+    if (call.method === 'GET' && call.path === 'supportWhatsapp/groups')
+      return { data: [{ id: 'g-4', company: { id: 'c', name: 'Acme' } }] };
     if (call.method === 'GET' && call.path === 'supportMailboxes')
       return answers.mailboxes?.() ?? { data: [mailbox] };
     if (call.method === 'GET' && call.path === 'supportApiClients')
@@ -290,6 +300,18 @@ it('shows Slack by its own item: how many channels are bound', async () => {
     }),
   ).toBeInTheDocument();
   expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
+});
+
+it('shows WhatsApp by its own item: how many customers are matched', async () => {
+  await setup({ 'settings:support.whatsapp': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.whatsapp)).closest(
+    'li',
+  )!;
+  expect(
+    await within(row).findByText(
+      copy.whatsapp.summary_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
 });
 
 it('offers to set Feishu up when it has no app, with nothing to say of its connection', async () => {

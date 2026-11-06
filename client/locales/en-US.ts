@@ -74,6 +74,9 @@ const enUS = {
     locales: { 'zh-CN': '中文', 'en-US': 'English' },
     panel: {
       group: 'From: {{name}}',
+      windowOpen: 'Replies reach them until {{time}}.',
+      windowClosed:
+        'Past the 24-hour window: a reply will not arrive until the customer writes again.',
       failed: 'Failed',
       pending: 'Sending',
       sent: 'Sent',
@@ -90,6 +93,43 @@ const enUS = {
       connected: 'Connected',
       error: 'Connection failed',
     },
+  },
+  whatsapp: {
+    title: 'WhatsApp',
+    description:
+      'A customer writing to your WhatsApp number opens a ticket, further messages continue it, and support replies from the ticket.',
+    connection: 'Connection',
+    connectionHint:
+      'This uses Meta’s official Cloud API. Prepare a dedicated number in Meta’s developer dashboard, and enter its phone number ID, a system user’s permanent access token and the app secret. The application needs a public HTTPS address for Meta to deliver messages.',
+    phoneNumberId: 'Phone number ID',
+    accessToken: 'Access token',
+    appSecret: 'App secret',
+    savedHint: 'Saved; leave empty to keep it',
+    phoneNumberIdRequired: 'Enter the phone number ID',
+    accessTokenRequired: 'Enter the access token',
+    appSecretRequired: 'Enter the app secret',
+    locale: 'Language of automatic replies',
+    enabled: 'On',
+    save: 'Save',
+    saved: 'Saved',
+    refused:
+      'Meta refused this number or token ({{code}}). Check them and try again.',
+    unreachable:
+      'Meta could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the tokens with.',
+    number: 'Number: {{number}}',
+    webhook: 'Webhook',
+    webhookHint:
+      'Enter these two in the Meta app’s webhook settings and subscribe to the messages field. A Meta app has one callback address, so do not share an app with NocoCRM.',
+    webhookUrl: 'Callback URL',
+    verifyToken: 'Verify token',
+    lastWebhook: 'Last delivery: {{time}}',
+    noWebhook: 'No delivery received yet',
+    groups: 'Customers',
+    groupsHint:
+      'A customer appears here when they first write. One whose phone matches exactly one contact is bound by itself; the others open tickets once bound, and messages from before that are kept.',
+    bind: 'Bind',
   },
   slack: {
     title: 'Slack',
@@ -467,6 +507,13 @@ const enUS = {
       connecting: 'Connecting.',
       connectionFailed: 'Connection failing.',
     },
+    whatsapp: {
+      description: 'A customer writing to your WhatsApp number opens a ticket.',
+      summary_one: '{{count}} customer matched to a contact.',
+      summary_other: '{{count}} customers matched to contacts.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
@@ -490,6 +537,7 @@ const enUS = {
     apiClients: 'API access',
     feishu: 'Feishu',
     slack: 'Slack',
+    whatsapp: 'WhatsApp',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -585,6 +633,7 @@ const enUS = {
       apiClients: 'API access',
       feishu: 'Feishu',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1339,6 +1388,7 @@ const enUS = {
       email: 'Email',
       feishu: 'Feishu',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -2608,9 +2658,9 @@ const enUS = {
     },
     types: {
       ticketReplyUndelivered: {
-        label: 'Reply not delivered to Feishu',
+        label: 'Reply not delivered to the customer',
         sentence:
-          'Your reply did not reach the Feishu group. Send it again from the ticket.',
+          'Your reply did not reach the customer. Send it again from the ticket.',
       },
       ticketAssigned: {
         label: 'Ticket assigned to me',
@@ -2676,7 +2726,7 @@ const enUS = {
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
       ticketReplyUndelivered:
-        'When a reply on a ticket you own could not be sent to its Feishu group',
+        'When a reply on a ticket you own could not be sent to its group or number',
       ticketAssigned:
         'When someone else or an assignment rule makes you a ticket’s owner',
       taskAssigned: 'When someone else makes you a task’s owner',
@@ -3141,6 +3191,7 @@ const enUS = {
       email: 'Email',
       feishu: 'Feishu',
       slack: 'Slack',
+      whatsapp: 'WhatsApp',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },

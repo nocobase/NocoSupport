@@ -188,6 +188,10 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.slack',
       })),
+      ...['supportWhatsapp', 'supportWhatsappGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.whatsapp',
+      })),
       ...[
         'supportApiClients',
         'supportApiClientNew',

@@ -76,6 +76,13 @@ const DeliveryView = z.object({
 const TicketThread = z
   .strictObject({
     group: z.object({ name: z.string().nullable() }).nullable(),
+    replyWindowUntil: z.string().nullable().meta({
+      description:
+        'On WhatsApp, until when a reply can reach the customer: 24 hours from their last message. Null elsewhere.',
+    }),
+    replyWindowOpen: z.boolean().nullable().meta({
+      description: 'Whether that time is still ahead. Null elsewhere.',
+    }),
     deliveries: z.array(DeliveryView),
   })
   .meta({ ref: 'SupportTicketImThread' });
@@ -457,8 +464,26 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
           .limit(20)
           .execute(),
       ]);
+      // WhatsApp lets a business answer freely only within a day of the customer's last message.
+      const lastInbound =
+        thread?.provider === 'whatsapp'
+          ? await root()
+              .query.selectFrom('supportImMessages')
+              .select('createdAt')
+              .where('provider', '=', 'whatsapp')
+              .where('chatId', '=', str(thread.chatId))
+              .orderBy('createdAt', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : undefined;
+      const lastAt = toDate(lastInbound?.createdAt);
+      const windowUntil = lastAt
+        ? new Date(lastAt.getTime() + 24 * 60 * 60_000)
+        : null;
       return c.json({
         data: {
+          replyWindowUntil: windowUntil?.toISOString() ?? null,
+          replyWindowOpen: windowUntil ? windowUntil > new Date() : null,
           group: thread ? { name: group?.name ? str(group.name) : null } : null,
           deliveries: deliveries.map((row) => ({
             id: str(row.id),

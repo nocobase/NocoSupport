@@ -18,6 +18,7 @@ export const TICKET_SOURCES = [
   'api',
   'feishu',
   'slack',
+  'whatsapp',
 ] as const;
 export const TICKET_VIEWS = [
   'mine',

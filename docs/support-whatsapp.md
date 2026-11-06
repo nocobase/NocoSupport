@@ -1,0 +1,38 @@
+# Support on WhatsApp
+
+Customers write to your WhatsApp number and support answers from the ticket, through Meta's official Cloud API. One deployment connects one dedicated number. A number used on the WhatsApp Business app, and personal numbers, are not supported.
+
+## How it works
+
+- A message from a customer opens a ticket, and they are told its number.
+- Further messages continue their ticket, as messages in the portal do: they resume a paused one, and reopen a finished one within the reopen period. Past that period, a message opens a new ticket.
+- A support reply on the ticket goes to their number, with Markdown turned into WhatsApp's own markup. Internal notes do not.
+- A customer's files are downloaded and stored as they arrive, because Meta keeps them only briefly.
+
+## Who a customer is
+
+A customer appears in Settings → WhatsApp when they first write. When exactly one contact has their phone, with or without the country code, they are bound to that contact at once. Otherwise someone binds them to a company and contact there; until then their messages are kept, and they are told we will get back to them.
+
+## The 24-hour window
+
+Meta lets a business reply freely only within 24 hours of the customer's last message. Past that, Meta refuses the reply: it fails at once, the ticket's owner is told, and the ticket says so. There are no templates yet, so such a customer can be answered here only after they write again.
+
+## Setting it up
+
+1. In Meta's developer dashboard, prepare a business account, an app and a dedicated number. Use an app of its own: a Meta app has one callback address, so it cannot be shared with NocoCRM.
+2. Create a system user's permanent access token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+3. In Settings → WhatsApp (`/settings/whatsapp`), enter the phone number ID, the access token and the app secret. The number and token are checked with Meta before saving; the app secret is proved only by the first delivery it signs. All are encrypted with the application's master keys (`secrets`), which must be configured.
+4. Copy the callback URL and verify token shown there into the app's webhook settings, and subscribe to the `messages` field. The application needs a public HTTPS address for this; it cannot be reached on localhost.
+5. Move the app to Live mode, or Meta delivers nothing from real customers.
+
+## What to expect
+
+- **Cost.** Meta charges for messages directly. The acknowledgement of a new ticket and the note while a customer waits for a binding each count as a message.
+- **Attachments on replies.** A reply's files are not sent; the customer sees a note saying how many there were.
+- **Customers with only a username.** A customer whose number Meta does not share cannot be replied to yet.
+- **A changed number.** It appears as a new customer, to be bound again.
+- **Failures.** A message that cannot be handled, a file that cannot be downloaded among them, is retried over about an hour and a half, then shows in settings with a way to try again. A reply that fails tells the ticket's owner and can be sent again from the ticket.
+
+## Where the code came from
+
+`server/providers/support-whatsapp/channel.ts`, the layer that speaks to Meta, comes from NocoCRM (Apache-2.0). Both Solutions should eventually share it as a plugin.
