@@ -44,6 +44,9 @@ interface Mailbox {
   readonly displayName: string;
 }
 
+const mailboxLabel = ({ displayName, address }: Mailbox) =>
+  `${displayName} <${address}>`;
+
 /** Route `/settings/web-form`: whether the public form is open, and which mailbox answers from it. */
 export default function WebFormPage(): ReactElement {
   const { t } = useTranslation();
@@ -152,6 +155,9 @@ function Form({
           <Select
             value={mailboxId ?? ''}
             disabled={!editable || !mailboxes.length}
+            items={Object.fromEntries(
+              mailboxes.map((mailbox) => [mailbox.id, mailboxLabel(mailbox)]),
+            )}
             onValueChange={(value) => setMailboxId(value)}
           >
             <SelectTrigger id='web-form-mailbox' className='w-full'>
@@ -161,7 +167,7 @@ function Form({
               <SelectGroup>
                 {mailboxes.map((mailbox) => (
                   <SelectItem key={mailbox.id} value={mailbox.id}>
-                    {`${mailbox.displayName} <${mailbox.address}>`}
+                    {mailboxLabel(mailbox)}
                   </SelectItem>
                 ))}
               </SelectGroup>

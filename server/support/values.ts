@@ -167,6 +167,7 @@ export const TICKET_SOURCES = [
   'whatsapp',
   'discord',
   'teams',
+  'wechat',
   'form',
 ] as const;
 export const ENTRY_TYPES = [

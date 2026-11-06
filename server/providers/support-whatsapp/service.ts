@@ -2,22 +2,13 @@ import { randomBytes } from 'node:crypto';
 
 import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
-import {
-  FILES_ACCESS_PATH,
-  FILES_COLLECTION,
-  FILES_DISK,
-  uploadRefusal,
-} from '../../support/files.js';
 import { imCopy } from '../../support/im-outbox.js';
-import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import { reopenUntil } from '../../lifecycles/tickets.js';
-import { reopenWithinDays } from '../../support/tickets.js';
+import { PersonChannelService } from '../support-im/person-channel.js';
 import {
-  ImChannelService,
   str,
   type ImGroupDetails,
   type ImLogger,
@@ -45,10 +36,8 @@ import {
   type TemplateObstacle,
 } from './templates.js';
 
-// WhatsApp as a channel. There is no group and no thread: one customer's number stands as the group, known by their phone
-// when a contact has it and bound by hand when none or several do. A message continues their open ticket, reopens a
-// finished one within the reopen period, and past that opens a new one. Meta does not keep files for long, so a
-// customer's are stored as they arrive. Sending is the Cloud API's, within 24 hours of the customer's last message.
+// WhatsApp as a channel. One customer's number stands as the group, known by their phone when a contact has it and bound
+// by hand when none or several do. Sending is the Cloud API's, within 24 hours of the customer's last message.
 
 export const WHATSAPP_SECRET_PURPOSE = 'support.whatsapp';
 export const WHATSAPP_APP_ID = 'default';
@@ -83,19 +72,19 @@ interface StoredContent {
   readonly profileName?: string;
 }
 
-export class SupportWhatsappService extends ImChannelService {
+export class SupportWhatsappService extends PersonChannelService {
   readonly provider = 'whatsapp';
   private channel: { key: string; value: WhatsAppChannel } | null = null;
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
-    private readonly lifecycle: () => LifecycleRuntime,
-    private readonly files: ServerFileRepositoryManager,
+    lifecycle: () => LifecycleRuntime,
+    files: ServerFileRepositoryManager,
     private readonly options: WhatsappOptions,
     logger: ImLogger,
   ) {
-    super(database, lifecycle, logger);
+    super(database, lifecycle, files, logger);
   }
 
   get canSeal(): boolean {
@@ -236,41 +225,6 @@ export class SupportWhatsappService extends ImChannelService {
     return JSON.parse(str(message.content)) as StoredContent;
   }
 
-  protected override defaultLocale(app: Row): string {
-    return str(app.locale) || 'en-US';
-  }
-
-  protected override unboundCopy(locale: unknown): string {
-    return imCopy(locale, 'unboundPerson');
-  }
-
-  /** The customer's current ticket, when there is one to continue; otherwise this message starts a new one. */
-  protected override async rootOf(_app: Row, message: Row): Promise<string> {
-    const thread = await this.root()
-      .query.selectFrom('supportImThreads')
-      .select(['ticketId', 'rootMessageId'])
-      .where('provider', '=', this.provider)
-      .where('chatId', '=', str(message.chatId))
-      .orderBy('createdAt', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    if (!thread) return str(message.messageId);
-    const ticket = await this.root()
-      .query.selectFrom('tickets')
-      .selectAll()
-      .where('id', '=', str(thread.ticketId))
-      .executeTakeFirst();
-    if (!ticket || ticket.mergedIntoId) return str(message.messageId);
-    if (ticket.status !== 'done') return str(thread.rootMessageId);
-    const until = reopenUntil(
-      ticket.completedAt,
-      await reopenWithinDays(this.lifecycle(), ticket),
-    );
-    return until !== null && new Date() <= until
-      ? str(thread.rootMessageId)
-      : str(message.messageId);
-  }
-
   /** A number with exactly one contact is that contact; none or several wait for a person to say. */
   protected override async groupDetails(
     _app: Row,
@@ -299,11 +253,6 @@ export class SupportWhatsappService extends ImChannelService {
           contactId: str(matches[0].id),
         }
       : { name, external: false };
-  }
-
-  /** The contact is the sender here, so there is nobody else to name. */
-  protected senderName(): Promise<string | null> {
-    return Promise.resolve(null);
   }
 
   protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
@@ -368,43 +317,6 @@ export class SupportWhatsappService extends ImChannelService {
     return [
       new File([Buffer.from(downloaded.data)], filename, { type: mimeType }),
     ];
-  }
-
-  protected override async storeFiles(
-    connection: DatabaseConnection,
-    app: Row,
-    files: readonly File[],
-    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<void> {
-    if (!files.length) return;
-    const policy = (await readSetting(connection, 'uploads')).values;
-    for (const file of files) {
-      const repository = this.files.repository(FILES_COLLECTION, {
-        transaction: connection,
-        disk: FILES_DISK,
-        accessPath: FILES_ACCESS_PATH,
-        policy: {
-          read: true,
-          create: {
-            scope: true,
-            defaults: { uploadedById: str(app.serviceUserId) },
-          },
-          update: false,
-          delete: false,
-        },
-      });
-      const { record } = await repository.uploadOne({ file });
-      const refusal = await uploadRefusal(record as unknown as Row, policy);
-      if (refusal) throw new Error(refusal.reason);
-      await connection.repository(FILES_COLLECTION).updateOne({
-        filter: { id: record.id },
-        values: {
-          ownerType: owner.type,
-          ownerId: owner.id,
-          attachedAt: new Date(),
-        },
-      });
-    }
   }
 
   /** Copies the account's templates from Meta. A failure is kept for settings to show, and what was copied stays usable. */

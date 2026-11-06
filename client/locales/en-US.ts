@@ -75,8 +75,12 @@ const enUS = {
     panel: {
       group: 'From: {{name}}',
       windowOpen: 'Replies reach them until {{time}}.',
+      messagesLeft:
+        '{{count}} more messages can reach them before they write again.',
+      messagesUsed:
+        'WeChat takes five messages until the customer writes again. This one will not be sent.',
       windowClosed:
-        'Past the 24-hour window: a reply will not arrive until the customer writes again.',
+        'Past the {{hours}}-hour window: a reply will not arrive until the customer writes again.',
       templateUnavailable:
         'The template is not available now. Sync in settings and try again.',
       failed: 'Failed',
@@ -350,6 +354,49 @@ const enUS = {
       'The form’s mailbox is not available. Check it in the web form’s settings.',
     gone: 'Someone has already dealt with this request.',
     failed: 'This could not be done. Please try again.',
+  },
+  wechat: {
+    title: 'WeChat customer service',
+    description:
+      'A customer writes to your customer service account from WeChat, which opens a ticket; further messages continue it, and support replies from the ticket. One to one, not in groups.',
+    connection: 'Connection',
+    connectionHint:
+      'In WeCom’s admin console, turn on the API under WeChat Customer Service and choose a self-built app to use it, then put your accounts under that app’s management. WeCom has to reach this application, so it needs a public address. Once an account is managed this way, WeCom’s own reception rules stop applying to it.',
+    corpId: 'Corp ID',
+    appSecret: 'App secret',
+    secretSaved: 'Saved; leave empty to keep it',
+    corpIdRequired: 'Enter the Corp ID',
+    secretRequired: 'Enter the app secret',
+    locale: 'Language of automatic replies',
+    enabled: 'On',
+    save: 'Save and connect',
+    saved: 'Saved',
+    refused: 'WeCom refused this ({{code}}). Check the Corp ID and secret.',
+    ipNotTrusted:
+      'WeCom does not accept calls from this server (60020). Add its public IP address to the app’s trusted IPs.',
+    unreachable:
+      'WeCom could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the secret with.',
+    callback: 'Callback',
+    callbackHint:
+      'Enter these under the self-built app’s API receiving settings. WeCom checks the address when you save there.',
+    callbackUrl: 'URL',
+    token: 'Token',
+    encodingAesKey: 'EncodingAESKey',
+    lastCallback: 'Last heard from WeCom: {{time}}',
+    noCallback: 'Nothing received from WeCom yet',
+    accounts: 'Customer service accounts',
+    accountsHint:
+      'The accounts this app manages. Customers open an account’s link to write to it.',
+    noAccounts:
+      'This app manages no account yet. Put one under its management in WeCom’s admin console.',
+    accountsFailed: 'The accounts could not be read from WeCom.',
+    getLink: 'Get link',
+    groups: 'Customers',
+    groupsHint:
+      'A customer appears here when they first write. WeChat says nothing that matches a contact, so bind each one to a company and contact by hand; tickets start then, and messages from before that are kept.',
+    bind: 'Bind',
   },
   apiClients: {
     title: 'API access',
@@ -728,6 +775,14 @@ const enUS = {
       description:
         'A public page where someone without an account sends a request, which support reviews and answers by email.',
     },
+    wechat: {
+      description:
+        'A customer writing to your customer service account from WeChat opens a ticket.',
+      summary_one: '{{count}} customer bound to a contact.',
+      summary_other: '{{count}} customers bound to contacts.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
@@ -754,6 +809,7 @@ const enUS = {
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
+    wechat: 'WeChat',
     form: 'Web form',
     support: 'Support',
     companies: 'Companies',
@@ -854,6 +910,7 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      wechat: 'WeChat',
       webForm: 'Web form',
       formRequests: 'Form requests',
       mailboxes: 'Support mailboxes',
@@ -1613,6 +1670,7 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      wechat: 'WeChat',
       form: 'Web form',
       manual: 'Entered by staff',
       portal: 'Customer portal',
@@ -3419,6 +3477,7 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      wechat: 'WeChat',
       form: 'Web form',
       manual: 'Entered by staff',
       portal: 'Customer portal',

@@ -50,6 +50,8 @@ export const WHATSAPP_SETTINGS = 'support.whatsapp';
 export const DISCORD_SETTINGS = 'support.discord';
 /** The Teams channel: the connection, and which channel is which company. */
 export const TEAMS_SETTINGS = 'support.teams';
+/** The WeChat channel: the connection, and which customer is which contact. */
+export const WECHAT_SETTINGS = 'support.wechat';
 /** The public web form: whether it is open, and which mailbox answers what it brings in. */
 export const WEB_FORM_SETTINGS = 'support.webForm';
 /** What the web form brought in, waiting for someone to make it a ticket or set it aside. */

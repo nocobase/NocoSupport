@@ -31,6 +31,7 @@ import supportWebhooks from './support-webhooks.js';
 import supportWhatsapp from './support-whatsapp.js';
 import supportDiscord from './support-discord.js';
 import supportTeams from './support-teams.js';
+import supportWechat from './support-wechat.js';
 
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
@@ -61,6 +62,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWhatsapp: ReturnType<typeof supportWhatsapp>;
   supportDiscord: ReturnType<typeof supportDiscord>;
   supportTeams: ReturnType<typeof supportTeams>;
+  supportWechat: ReturnType<typeof supportWechat>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -91,6 +93,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWhatsapp,
   supportDiscord,
   supportTeams,
+  supportWechat,
   supportWebhooks,
 });
 

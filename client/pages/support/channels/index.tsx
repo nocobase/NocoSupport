@@ -292,7 +292,8 @@ interface WebForm {
 function ImChannel({
   source,
 }: {
-  readonly source: 'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams';
+  readonly source:
+    'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
 }): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
@@ -305,6 +306,7 @@ function ImChannel({
     whatsapp: 'supportWhatsapp',
     discord: 'supportDiscord',
     teams: 'supportTeams',
+    wechat: 'supportWechat',
   }[source];
   const request = useListData<{
     data: {
@@ -450,6 +452,10 @@ export default function ChannelsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.teams' },
     action: 'read',
   });
+  const wechat = useCan({
+    resource: { type: 'settings', id: 'support.wechat' },
+    action: 'read',
+  });
   const form = useCan({
     resource: { type: 'settings', id: 'support.webForm' },
     action: 'read',
@@ -463,6 +469,7 @@ export default function ChannelsPage(): ReactElement {
     whatsapp.isPending ||
     discord.isPending ||
     teams.isPending ||
+    wechat.isPending ||
     form.isPending
   )
     return <PageContainer />;
@@ -475,6 +482,7 @@ export default function ChannelsPage(): ReactElement {
     !whatsapp.can &&
     !discord.can &&
     !teams.can &&
+    !wechat.can &&
     !form.can
   )
     return (
@@ -501,6 +509,7 @@ export default function ChannelsPage(): ReactElement {
         {whatsapp.can ? <ImChannel source='whatsapp' /> : null}
         {discord.can ? <ImChannel source='discord' /> : null}
         {teams.can ? <ImChannel source='teams' /> : null}
+        {wechat.can ? <ImChannel source='wechat' /> : null}
         {form.can ? <FormChannel /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>

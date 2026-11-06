@@ -555,6 +555,7 @@ export interface NewTicket {
     | 'whatsapp'
     | 'discord'
     | 'teams'
+    | 'wechat'
     | 'form';
   /** The API caller's own reference to it, unique within the company. */
   externalId?: string | null;
@@ -814,6 +815,7 @@ export interface TicketSummaryView {
     | 'whatsapp'
     | 'discord'
     | 'teams'
+    | 'wechat'
     | 'form';
   company: CompanyRef | null;
   contact: Named | null;
@@ -892,6 +894,7 @@ export async function ticketSummaries(
         row.source === 'whatsapp' ||
         row.source === 'discord' ||
         row.source === 'teams' ||
+        row.source === 'wechat' ||
         row.source === 'form'
           ? row.source
           : 'manual',

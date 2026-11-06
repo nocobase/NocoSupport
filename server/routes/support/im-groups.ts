@@ -13,6 +13,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import type { ImChannelService } from '../../providers/support-im/service.js';
+import type { SupportWechatService } from '../../providers/support-wechat/service.js';
 import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { toDate } from '../../support/ticket-rows.js';
 import {
@@ -79,7 +80,14 @@ const TicketThread = z
     group: z.object({ name: z.string().nullable() }).nullable(),
     replyWindowUntil: z.string().nullable().meta({
       description:
-        'On WhatsApp, until when a reply can reach the customer: 24 hours from their last message. Null elsewhere.',
+        'On WhatsApp and WeChat, until when a reply can reach the customer: 24 and 48 hours from their last message. Null elsewhere.',
+    }),
+    replyWindowHours: z.number().nullable().meta({
+      description: 'How long that window is. Null elsewhere.',
+    }),
+    replyMessagesLeft: z.number().nullable().meta({
+      description:
+        'On WeChat, how many more messages can reach the customer before they write again. Null elsewhere.',
     }),
     replyWindowOpen: z.boolean().nullable().meta({
       description: 'Whether that time is still ahead. Null elsewhere.',
@@ -404,6 +412,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   return routes;
 }
 
+const REPLY_WINDOW_HOURS: Readonly<Record<string, number>> = {
+  whatsapp: 24,
+  wechat: 48,
+};
+
 export interface ImTicketRouteDeps {
   database: DatabaseManager;
   authenticate: MiddlewareHandler;
@@ -411,6 +424,7 @@ export interface ImTicketRouteDeps {
   /** The channels by their ticket source. */
   services: () => Readonly<Record<string, ImChannelService>>;
   whatsapp: () => SupportWhatsappService;
+  wechat: () => SupportWechatService;
 }
 
 /** A ticket's group, and how its replies fared, whichever channel it came through. */
@@ -483,26 +497,33 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
           .limit(20)
           .execute(),
       ]);
-      // WhatsApp lets a business answer freely only within a day of the customer's last message.
+      // These let a business answer freely only for a while after the customer's last message.
+      const windowHours = REPLY_WINDOW_HOURS[str(thread?.provider)] ?? null;
       const lastInbound =
-        thread?.provider === 'whatsapp'
+        windowHours !== null
           ? await root()
               .query.selectFrom('supportImMessages')
               .select('createdAt')
-              .where('provider', '=', 'whatsapp')
-              .where('chatId', '=', str(thread.chatId))
+              .where('provider', '=', str(thread?.provider))
+              .where('chatId', '=', str(thread?.chatId))
               .orderBy('createdAt', 'desc')
               .limit(1)
               .executeTakeFirst()
           : undefined;
       const lastAt = toDate(lastInbound?.createdAt);
-      const windowUntil = lastAt
-        ? new Date(lastAt.getTime() + 24 * 60 * 60_000)
-        : null;
+      const windowUntil =
+        lastAt && windowHours !== null
+          ? new Date(lastAt.getTime() + windowHours * 60 * 60_000)
+          : null;
       return c.json({
         data: {
           replyWindowUntil: windowUntil?.toISOString() ?? null,
           replyWindowOpen: windowUntil ? windowUntil > new Date() : null,
+          replyWindowHours: windowUntil ? windowHours : null,
+          replyMessagesLeft:
+            thread?.provider === 'wechat'
+              ? await deps.wechat().messagesLeft(str(thread.chatId))
+              : null,
           group: thread ? { name: group?.name ? str(group.name) : null } : null,
           deliveries: deliveries.map((row) => ({
             id: str(row.id),

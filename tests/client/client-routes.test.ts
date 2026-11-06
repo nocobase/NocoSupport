@@ -202,6 +202,10 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.teams',
       })),
+      ...['supportWechat', 'supportWechatGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.wechat',
+      })),
       { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
       ...[
         'supportApiClients',

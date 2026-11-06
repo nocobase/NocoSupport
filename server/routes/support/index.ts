@@ -29,6 +29,7 @@ import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
 import { supportTeamsToken } from '../../providers/support-teams.js';
+import { supportWechatToken } from '../../providers/support-wechat.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -45,6 +46,7 @@ import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
 import { discordRoutes } from './discord.js';
 import { teamsRoutes } from './teams.js';
+import { wechatRoutes } from './wechat.js';
 import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
@@ -135,6 +137,17 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
+      wechatRoutes({
+        database,
+        authenticate,
+        authorization,
+        accounts,
+        publicBasePath: () => app.publicBasePath,
+        wechat: () => app.container.resolve(supportWechatToken),
+      }),
+    );
+    router.route(
+      '/',
       teamsRoutes({
         database,
         authenticate,
@@ -178,8 +191,10 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           whatsapp: app.container.resolve(supportWhatsappToken),
           discord: app.container.resolve(supportDiscordToken),
           teams: app.container.resolve(supportTeamsToken),
+          wechat: app.container.resolve(supportWechatToken),
         }),
         whatsapp: () => app.container.resolve(supportWhatsappToken),
+        wechat: () => app.container.resolve(supportWechatToken),
       }),
     );
     // The API channel authorizes by the key's company, not by business permissions.

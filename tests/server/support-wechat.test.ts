@@ -1,0 +1,698 @@
+import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import type { Application } from '@nocobase/app-server/application';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+
+import { supportWechatToken } from '../../server/providers/support-wechat.js';
+import {
+  encrypt,
+  signature,
+} from '../../server/providers/support-wechat/crypto.js';
+import { wechatWebhookRoutes } from '../../server/routes/support/wechat.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import { FILES_COLLECTION } from '../../server/support/files.js';
+
+// WeCom is played by a local server, and the callback is encrypted and signed with what settings hand out, so the real
+// checks on the public address and the real requests are what is tested.
+const CORP = 'wwcorp';
+const SECRET = 'wechat-secret';
+const OPEN_KF = 'wkACCOUNT';
+
+const PORT = 51000 + Math.floor(Math.random() * 9000);
+const base = `http://127.0.0.1:${PORT}/cgi-bin`;
+let wecom: Server;
+
+interface Sent {
+  readonly touser: string;
+  readonly open_kfid: string;
+  readonly text: { content: string };
+}
+const sent: Sent[] = [];
+let queue: Record<string, unknown>[] = [];
+let sendError: number | null = null;
+const syncCalls: { cursor?: string; token?: string; open_kfid: string }[] = [];
+let tokensIssued = 0;
+let expireNextCall = false;
+
+beforeAll(async () => {
+  wecom = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const url = new URL(request.url ?? '', base);
+      const path = url.pathname.replace(/^\/cgi-bin/, '');
+      const answer = (value: unknown) => {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(value));
+      };
+      if (path === '/gettoken') {
+        if (url.searchParams.get('corpsecret') !== SECRET) {
+          answer({ errcode: 40001, errmsg: 'invalid credential' });
+          return;
+        }
+        tokensIssued++;
+        answer({
+          errcode: 0,
+          access_token: `t${tokensIssued}`,
+          expires_in: 7200,
+        });
+        return;
+      }
+      if (expireNextCall) {
+        expireNextCall = false;
+        answer({ errcode: 42001, errmsg: 'expired' });
+        return;
+      }
+      const body = (raw ? JSON.parse(raw) : {}) as Record<string, any>;
+      if (path === '/kf/account/list') {
+        answer({
+          errcode: 0,
+          account_list:
+            body.offset === 0
+              ? [{ open_kfid: OPEN_KF, name: 'Acme Help' }]
+              : [],
+        });
+        return;
+      }
+      if (path === '/kf/add_contact_way') {
+        answer({
+          errcode: 0,
+          url: `https://work.weixin.qq.com/kf/${body.open_kfid as string}`,
+        });
+        return;
+      }
+      if (path === '/kf/customer/batchget') {
+        answer({
+          errcode: 0,
+          customer_list: [
+            { nickname: `nick-${body.external_userid_list[0] as string}` },
+          ],
+        });
+        return;
+      }
+      if (path === '/kf/sync_msg') {
+        syncCalls.push(body as (typeof syncCalls)[number]);
+        // Two pages, to prove the cursor is followed by has_more, not by an empty list.
+        const page = queue;
+        queue = [];
+        answer({
+          errcode: 0,
+          next_cursor: `cursor-${syncCalls.length}`,
+          has_more: page.length ? 1 : 0,
+          msg_list: page,
+        });
+        return;
+      }
+      if (path === '/kf/send_msg') {
+        if (sendError) {
+          answer({ errcode: sendError, errmsg: 'refused' });
+          return;
+        }
+        sent.push(body as Sent);
+        answer({ errcode: 0, msgid: `sent-${sent.length}` });
+        return;
+      }
+      if (path === '/media/get') {
+        if (url.searchParams.get('media_id') === 'gone') {
+          answer({ errcode: 40007, errmsg: 'invalid media_id' });
+          return;
+        }
+        response.setHeader('content-type', 'image/png');
+        response.setHeader(
+          'content-disposition',
+          'attachment; filename="photo.png"',
+        );
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        return;
+      }
+      answer({ errcode: 404, errmsg: 'unknown' });
+    });
+  });
+  await new Promise<void>((resolve) => {
+    wecom.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  wecom.closeAllConnections();
+  await new Promise((resolve) => wecom.close(resolve));
+});
+beforeEach(() => {
+  sendError = null;
+  queue = [];
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false },
+    supportSlack: { socketMode: false },
+    supportDiscord: { gateway: false },
+    supportWechat: { apiBase: base },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+let clock = Math.floor(Date.now() / 1000) + 60;
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `wclead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `wcagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `WeChat 客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Sam${n}`,
+      companyId: company.id,
+      email: `sam${n}@customer.test`,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportWechat', {
+    corpId: CORP,
+    appSecret: SECRET,
+    locale: 'en-US',
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const setup = (await send(lead, 'GET', '/supportWechat/callbackSetup')).body
+    .data as { path: string; token: string; encodingAesKey: string };
+  const service = app.container.resolve(supportWechatToken);
+  const routes = await wechatWebhookRoutes.createRouter(
+    app as unknown as Application,
+  );
+  const customer = `wm-customer-${n}`;
+  const chatId = `${OPEN_KF}:${customer}`;
+  const callback = (
+    inner: string,
+    options: { corp?: string; signature?: string } = {},
+  ) => {
+    const encrypted = encrypt(
+      setup.encodingAesKey,
+      inner,
+      options.corp ?? CORP,
+    );
+    const query = new URLSearchParams({
+      msg_signature:
+        options.signature ?? signature(setup.token, '100', '200', encrypted),
+      timestamp: '100',
+      nonce: '200',
+    });
+    return routes.request(`/webhooks/wechat?${query.toString()}`, {
+      method: 'POST',
+      body: `<xml><ToUserName><![CDATA[${CORP}]]></ToUserName><Encrypt><![CDATA[${encrypted}]]></Encrypt></xml>`,
+    });
+  };
+  const textMessage = (
+    content: string,
+    overrides: Record<string, unknown> = {},
+  ) => ({
+    msgid: `m-${randomUUID()}`,
+    open_kfid: OPEN_KF,
+    external_userid: customer,
+    send_time: ++clock,
+    origin: 3,
+    msgtype: 'text',
+    text: { content },
+    ...overrides,
+  });
+  /** What WeCom's callback sets off: fetching, then handling. */
+  const deliver = async (...messages: Record<string, unknown>[]) => {
+    queue = messages;
+    await service.sync(OPEN_KF, 'callback-token');
+    await service.drain();
+  };
+  const group = async (): Promise<Body> =>
+    (
+      (await send(lead, 'GET', '/supportWechat/groups')).body.data as Body[]
+    ).find(({ chatId: id }) => id === chatId) as Body;
+  const bind = async () => {
+    const found = await group();
+    const bound = await send(
+      lead,
+      'PUT',
+      `/supportWechat/groups/${found.id as string}/binding`,
+      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+    );
+    expect(bound.status).toBe(200);
+    await service.drain();
+  };
+  const row = async (connection: any, msgid: string) =>
+    (await connection.query
+      .selectFrom('supportImMessages')
+      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .where('messageId', '=', msgid)
+      .executeTakeFirstOrThrow()) as Body;
+  const open = async (connection: any) => {
+    const first = textMessage('the printer is down');
+    await deliver(first);
+    await bind();
+    return str((await row(connection, first.msgid)).ticketId);
+  };
+  return {
+    lead,
+    agent,
+    company,
+    contact,
+    setup,
+    service,
+    routes,
+    customer,
+    chatId,
+    callback,
+    textMessage,
+    deliver,
+    group,
+    bind,
+    row,
+    open,
+  };
+}
+
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+test('only who may manage it connects WeChat; the sign-in is checked and the secret never comes back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of [
+    '/supportWechat',
+    '/supportWechat/groups',
+    '/supportWechat/callbackSetup',
+    '/supportWechat/accounts',
+  ])
+    expect((await request(path)).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportWechat')).status).toBe(403);
+  expect(
+    (await send(w.agent, 'GET', '/supportWechat/callbackSetup')).status,
+  ).toBe(403);
+  const view = await send(w.lead, 'GET', '/supportWechat');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    corpId: CORP,
+    enabled: true,
+    locale: 'en-US',
+  });
+  expect(JSON.stringify(view.body)).not.toContain(SECRET);
+  const stored = await connection.query
+    .selectFrom('supportWechatApps')
+    .select(['appSecret', 'callbackToken', 'encodingAesKey'])
+    .executeTakeFirstOrThrow();
+  expect(String(stored.appSecret)).not.toContain(SECRET);
+  expect(String(stored.callbackToken)).not.toBe(w.setup.token);
+  expect(String(stored.encodingAesKey)).not.toBe(w.setup.encodingAesKey);
+  expect(w.setup.path).toMatch(/\/webhooks\/wechat$/);
+  expect(w.setup.encodingAesKey).toHaveLength(43);
+
+  const input = { corpId: CORP, locale: 'en-US', enabled: true };
+  const bad = await send(w.lead, 'PUT', '/supportWechat', {
+    ...input,
+    appSecret: 'wrong',
+  });
+  expect(bad.status).toBe(400);
+  expect(bad.body.error).toMatchObject({
+    reason: 'WECHAT_REFUSED',
+    metadata: { code: '40001' },
+  });
+  // Saving again keeps what was pasted into WeCom's console.
+  expect((await send(w.lead, 'PUT', '/supportWechat', input)).status).toBe(200);
+  expect(
+    (await send(w.lead, 'GET', '/supportWechat/callbackSetup')).body.data,
+  ).toEqual(w.setup);
+
+  const accounts = await send(w.lead, 'GET', '/supportWechat/accounts');
+  expect(accounts.body.data).toEqual([
+    { openKfId: OPEN_KF, name: 'Acme Help' },
+  ]);
+  const link = await send(
+    w.lead,
+    'POST',
+    `/supportWechat/accounts/${OPEN_KF}/link`,
+  );
+  expect(link.body.data.url).toContain(OPEN_KF);
+  expect(
+    (await send(w.agent, 'POST', `/supportWechat/accounts/${OPEN_KF}/link`))
+      .status,
+  ).toBe(403);
+});
+
+test('the public address answers WeCom’s check and keeps nothing it cannot prove', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  const echo = encrypt(w.setup.encodingAesKey, 'echo-123', CORP);
+  const check = (given: string) =>
+    w.routes.request(
+      `/webhooks/wechat?${new URLSearchParams({
+        msg_signature: given,
+        timestamp: '1',
+        nonce: '2',
+        echostr: echo,
+      }).toString()}`,
+    );
+  const good = await check(signature(w.setup.token, '1', '2', echo));
+  expect(good.status).toBe(200);
+  expect(await good.text()).toBe('echo-123');
+  expect((await check('0'.repeat(40))).status).toBe(403);
+
+  const event = `<xml><MsgType>event</MsgType><Event>kf_msg_or_event</Event><Token>tk</Token><OpenKfId>${OPEN_KF}</OpenKfId></xml>`;
+  const before = syncCalls.length;
+  expect((await w.callback(event, { signature: '0'.repeat(40) })).status).toBe(
+    401,
+  );
+  // Signed properly by someone who has the token, but encrypted for another enterprise.
+  expect((await w.callback(event, { corp: 'other' })).status).toBe(401);
+  expect(
+    (
+      await w.routes.request('/webhooks/wechat?msg_signature=x', {
+        method: 'POST',
+        body: 'not xml',
+      })
+    ).status,
+  ).toBe(401);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(syncCalls.length).toBe(before);
+
+  // The genuine one sets off a fetch with its token, and answers without waiting for it.
+  expect((await w.callback(event)).status).toBe(200);
+  await expect
+    .poll(() => syncCalls.slice(before).map(({ token }) => token))
+    .toContain('tk');
+  expect(
+    (await send(w.lead, 'GET', '/supportWechat')).body.data.lastCallbackAt,
+  ).not.toBeNull();
+});
+
+test('a customer waits for a binding, then a ticket opens, continues and is answered', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const first = w.textMessage('the printer is down');
+  const old = w.textMessage('from before connecting', { send_time: 1000 });
+  const fromClient = w.textMessage('a receptionist wrote this', {
+    origin: 5,
+    servicer_userid: 'staff',
+  });
+  const before = sent.length;
+  await w.deliver(old, fromClient, first);
+  expect(await w.row(connection, first.msgid)).toMatchObject({
+    provider: 'wechat',
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+    chatId: w.chatId,
+  });
+  for (const skipped of [old, fromClient])
+    expect(
+      await connection.query
+        .selectFrom('supportImMessages')
+        .select('id')
+        .where('messageId', '=', skipped.msgid)
+        .executeTakeFirst(),
+    ).toBeUndefined();
+  // They are told, in the account they wrote to.
+  expect(sent.slice(before)).toEqual([
+    expect.objectContaining({ touser: w.customer, open_kfid: OPEN_KF }),
+  ]);
+  expect(await w.group()).toMatchObject({
+    name: `nick-${w.customer}`,
+    waiting: 1,
+  });
+
+  // WeCom can hand the same message over twice.
+  await w.deliver(first);
+  expect(
+    await connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.chatId)
+      .execute(),
+  ).toHaveLength(1);
+
+  await w.bind();
+  const { ticketId, state } = await w.row(connection, first.msgid);
+  expect(state).toBe('processed');
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId as string}`))
+    .body.data;
+  expect(ticket).toMatchObject({
+    source: 'wechat',
+    title: 'the printer is down',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect(sent.at(-1)?.text.content).toContain(`#${ticket.number as number}`);
+
+  // No binding needed again; the same ticket continues, and its file is kept.
+  const photo = w.textMessage('', {
+    msgtype: 'image',
+    text: undefined,
+    image: { media_id: 'photo-1' },
+  });
+  await w.deliver(w.textMessage('here is a photo'), photo);
+  const entries = (
+    await send(w.lead, 'GET', `/tickets/${ticketId as string}/entries`)
+  ).body.data as Body[];
+  expect(
+    entries.some((entry) => String(entry.content).includes('here is a photo')),
+  ).toBe(true);
+  expect((await w.row(connection, photo.msgid)).ticketId).toBe(ticketId);
+  const files = await connection.query
+    .selectFrom(FILES_COLLECTION)
+    .select('filename')
+    .where('ownerType', '=', 'ticketEntry')
+    .where('filename', '=', 'photo.png')
+    .execute();
+  expect(files.length).toBeGreaterThan(0);
+
+  // A reply goes back as plain text; a file WeCom no longer has does not stop the message.
+  const gone = w.textMessage('', {
+    msgtype: 'file',
+    text: undefined,
+    file: { media_id: 'gone' },
+  });
+  await w.deliver(gone);
+  expect((await w.row(connection, gone.msgid)).state).toBe('processed');
+  await send(w.lead, 'POST', `/tickets/${ticketId as string}/entries`, {
+    type: 'reply',
+    content: '**please** see [the guide](https://e.test)',
+  });
+  await w.service.drain();
+  expect(sent.at(-1)).toMatchObject({
+    touser: w.customer,
+    open_kfid: OPEN_KF,
+    text: { content: 'please see the guide (https://e.test)' },
+  });
+  // The cursor is kept, and asked for next time.
+  const cursor = await connection.query
+    .selectFrom('supportWechatCursors')
+    .select('cursor')
+    .where('openKfId', '=', OPEN_KF)
+    .executeTakeFirstOrThrow();
+  await w.deliver();
+  expect(syncCalls.at(-1)?.cursor).toBe(cursor.cursor);
+});
+
+test('WeChat’s rules are kept: five messages, 48 hours, a long reply counts as several, and a later failure tells a person', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ticketId = await w.open(connection);
+  const thread = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body
+      .data as Body;
+  const reply = async (content: string) => {
+    const saved = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content,
+    });
+    expect(saved.status).toBe(201);
+    await w.service.drain();
+  };
+  const latest = async () =>
+    (await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['id', 'state', 'lastError', 'sentMessageId'])
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .orderBy('createdAt', 'desc')
+      .executeTakeFirstOrThrow()) as Body;
+
+  // The note that it was waiting and the acknowledgement used two of five.
+  expect(await thread()).toMatchObject({
+    replyWindowHours: 48,
+    replyWindowOpen: true,
+    replyMessagesLeft: 3,
+  });
+
+  // A reply over 2,048 bytes takes as many messages as it needs.
+  const before = sent.length;
+  await reply('好'.repeat(1000));
+  expect(sent.length).toBe(before + 2);
+  expect((await thread()).replyMessagesLeft).toBe(1);
+  await reply('one');
+  expect((await thread()).replyMessagesLeft).toBe(0);
+
+  // A sixth is not even tried, and is failed at once.
+  const atLimit = sent.length;
+  await reply('three');
+  expect(sent.length).toBe(atLimit);
+  expect(await latest()).toMatchObject({
+    state: 'failed',
+    lastError: 'TOO_MANY_MESSAGES',
+  });
+
+  // Their writing again opens it up.
+  await w.deliver(w.textMessage('still there?'));
+  expect((await thread()).replyMessagesLeft).toBe(5);
+
+  // WeCom took a message, and later says it did not arrive.
+  await reply('four');
+  const taken = await latest();
+  expect(taken.state).toBe('sent');
+  await w.deliver({
+    msgid: `event-${randomUUID()}`,
+    origin: 4,
+    msgtype: 'event',
+    send_time: ++clock,
+    event: {
+      event_type: 'msg_send_fail',
+      open_kfid: OPEN_KF,
+      external_userid: w.customer,
+      fail_msgid: taken.sentMessageId,
+      fail_type: 4,
+    },
+  });
+  expect(await latest()).toMatchObject({
+    state: 'failed',
+    lastError: 'wechat_fail_4',
+  });
+
+  // Busy is tried again; a refusal is not.
+  sendError = -1;
+  await reply('five');
+  expect((await latest()).state).toBe('pending');
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ state: 'sent', nextAttemptAt: null })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  sendError = 95018;
+  await reply('six');
+  expect(await latest()).toMatchObject({ state: 'failed', lastError: '95018' });
+  sendError = null;
+
+  // Past 48 hours it is not tried.
+  await connection.query
+    .updateTable('supportImMessages')
+    .set({ createdAt: new Date(Date.now() - 49 * 60 * 60_000) })
+    .where('chatId', '=', w.chatId)
+    .execute();
+  const late = sent.length;
+  await reply('seven');
+  expect(sent.length).toBe(late);
+  expect(await latest()).toMatchObject({
+    state: 'failed',
+    lastError: 'WINDOW_CLOSED',
+  });
+  expect((await thread()).replyWindowOpen).toBe(false);
+});
+
+test('a token WeCom has dropped is asked for anew', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ticketId = await w.open(connection);
+  const issued = tokensIssued;
+  expireNextCall = true;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'after renewal',
+  });
+  await w.service.drain();
+  expect(tokensIssued).toBe(issued + 1);
+  expect(sent.at(-1)?.text.content).toBe('after renewal');
+});

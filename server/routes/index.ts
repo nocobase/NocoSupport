@@ -10,6 +10,7 @@ import { supportMailRoutes } from './support/mail.js';
 import { supportWebFormRoutes } from './support/web-form.js';
 import { supportRoutes } from './support/index.js';
 import { teamsWebhookRoutes } from './support/teams.js';
+import { wechatWebhookRoutes } from './support/wechat.js';
 import { whatsappWebhookRoutes } from './support/whatsapp.js';
 
 // The file guards come before the File Repository's routes: they authenticate and authorize the same paths first.
@@ -19,6 +20,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   supportWebFormRoutes,
   whatsappWebhookRoutes,
   teamsWebhookRoutes,
+  wechatWebhookRoutes,
   fileGuardRoutes,
   fileContentGuardRoutes,
   ...(fileRepositoryRoutes as readonly AppRouteContribution<Application>[]),

@@ -34,6 +34,7 @@ export const TICKET_SOURCES = [
   'whatsapp',
   'discord',
   'teams',
+  'wechat',
   'form',
 ] as const;
 

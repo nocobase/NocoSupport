@@ -33,6 +33,7 @@ import {
   WHATSAPP_SETTINGS,
   DISCORD_SETTINGS,
   TEAMS_SETTINGS,
+  WECHAT_SETTINGS,
   DEMO_DATA_SETTINGS,
   FILES_SETTINGS,
   approvalsApplied,
@@ -304,6 +305,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [WHATSAPP_SETTINGS, 'whatsapp'],
       [DISCORD_SETTINGS, 'discord'],
       [TEAMS_SETTINGS, 'teams'],
+      [WECHAT_SETTINGS, 'wechat'],
       [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({

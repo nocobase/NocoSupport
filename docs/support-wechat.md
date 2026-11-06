@@ -1,0 +1,32 @@
+# Support over WeChat customer service
+
+A customer writes to your customer service account (微信客服) from WeChat, which opens a ticket; further messages continue it, and support replies from the ticket. It goes through WeCom's API, so you need a WeCom enterprise; your customers need only WeChat. It is one to one: WeCom does not let bots into external groups.
+
+## How it works
+
+- A customer opens an account's link and writes. They appear under Settings → WeChat customer service, and are told their message arrived.
+- WeChat says nothing that matches a contact, so someone binds each customer to a company and contact once. Messages from before that are kept and picked up then.
+- After that, a message continues their open ticket, reopens a finished one within the reopen period, and past that opens a new one.
+- Images, voice, video and files they send are kept on the ticket. A reply goes back as plain text, with Markdown marks removed; its attachments are mentioned by count.
+
+## WeChat's limits on replies
+
+A reply can reach the customer **within 48 hours of their last message, and five messages at most, until they write again**. The ticket's panel shows both. A reply outside these fails at once and tells the ticket's owner. WeChat cuts a message at 2,048 bytes, about 680 Chinese characters, so a longer reply goes as several and uses up that many of the five.
+
+## Setting it up
+
+1. In WeCom's admin console, under WeChat Customer Service, turn on the API and choose a self-built app to call it. Choose the accounts it manages. **WeCom's own reception rules stop applying to those accounts**, so do this with a dedicated account or when you are ready to move over.
+2. In Settings → WeChat customer service (`/settings/wechat`), enter the Corp ID and the app's secret. They are checked with WeCom before saving and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
+3. Enter the URL, Token and EncodingAESKey the page then shows in the self-built app's message receiving settings. WeCom checks the address when you save there, so it must be public.
+4. Get an account's link from the same page and put it where customers will find it.
+
+WeCom may also require the server's public IP to be on the app's trusted list, and the callback's domain to be one your enterprise has verified. Their documentation for this channel does not spell these out; a refusal with code 60020 means the IP.
+
+## What to expect
+
+- **Delivery.** WeCom taking a message does not mean it arrived. If it fails later, the reply shows as failed on the ticket and its owner is told.
+- **Outages.** WeCom keeps messages for three days and files for three days, and says its callbacks can be lost, so the application also fetches every ten minutes. What is older than three days when it comes back is gone. A file WeCom no longer has is noted in the message instead.
+- **History.** What was written before you connected is not brought in.
+- **Receptionists.** Sessions stay with the API, and what someone writes in the WeCom client is not recorded on the ticket. Answer from the ticket. WeCom documents sending through the API only while a session has not gone to a person, so a session moved to a receptionist in the client may stop accepting replies.
+- **Repeats.** A retry after a lost answer can repeat a reply, which also uses up one of the five.
+- **No greeting.** A customer who opens the link sees no welcome message until they write.

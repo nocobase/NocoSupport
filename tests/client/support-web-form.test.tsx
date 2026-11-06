@@ -142,6 +142,12 @@ it('will not open the form without a mailbox, and sends the version it read', as
   await user.click(
     await screen.findByRole('option', { name: 'Help <help@acme.test>' }),
   );
+  // The choice reads as the mailbox, not as its ID.
+  expect(
+    await within(screen.getByRole('combobox')).findByText(
+      'Help <help@acme.test>',
+    ),
+  ).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(

@@ -1093,6 +1093,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         ],
       },
       {
+        // The WeChat customer service connection, and which customer is which contact: /settings/wechat.
+        name: 'supportWechat',
+        path: '/wechat',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.wechat' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.wechat', icon: MessageCircle },
+        componentLoader: () => import('./pages/support/wechat/index.js'),
+        children: [
+          {
+            name: 'supportWechatGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.wechat' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'wechat.bind' },
+            componentLoader: () => import('./pages/support/wechat/binding.js'),
+          },
+        ],
+      },
+      {
         // The public web form: whether it is open, and the mailbox that answers from it: /settings/web-form.
         name: 'supportWebForm',
         path: '/web-form',

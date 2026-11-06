@@ -79,6 +79,16 @@ async function setup(
           values: { enabled: true, mailboxId: 'm-1' },
         },
       };
+    if (call.method === 'GET' && call.path === 'supportWechat')
+      return {
+        data: {
+          configured: true,
+          enabled: true,
+          connection: { state: 'connected', error: null },
+        },
+      };
+    if (call.method === 'GET' && call.path === 'supportWechat/groups')
+      return { data: [{ id: 'g-7', company: { id: 'c', name: 'Acme' } }] };
     if (call.method === 'GET' && call.path === 'supportTeams')
       return {
         data: {
@@ -343,6 +353,19 @@ it('shows the web form by its own item: open, with a way to manage it', async ()
     within(row).getByRole('button', {
       name: `${copy.manage} ${enUS.tickets.source.form}`,
     }),
+  ).toBeInTheDocument();
+});
+
+it('shows WeChat by its own item: how many customers are bound', async () => {
+  await setup({ 'settings:support.wechat': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.wechat)).closest(
+    'li',
+  )!;
+  expect(row.querySelector('svg [fill="#07C160"]')).not.toBeNull();
+  expect(
+    await within(row).findByText(
+      copy.wechat.summary_one.replace('{{count}}', '1'),
+    ),
   ).toBeInTheDocument();
 });
 

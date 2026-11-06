@@ -21,6 +21,8 @@ interface TicketImThread {
   readonly group: { readonly name: string | null } | null;
   readonly replyWindowUntil: string | null;
   readonly replyWindowOpen: boolean | null;
+  readonly replyWindowHours?: number | null;
+  readonly replyMessagesLeft?: number | null;
   readonly deliveries: readonly Delivery[];
 }
 
@@ -34,7 +36,8 @@ export function TicketImPanel({
 }: {
   /** A template sent from here joins the timeline like any reply. */
   readonly onPosted?: (entries: readonly Entry[], saved: TicketDetail) => void;
-  readonly source: 'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams';
+  readonly source:
+    'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
   readonly ticketId: string;
   readonly canHandle: boolean;
   readonly revision: number | string;
@@ -99,7 +102,24 @@ export function TicketImPanel({
             ? t('imChannel.panel.windowOpen', {
                 time: format.dateTime(data.replyWindowUntil),
               })
-            : t('imChannel.panel.windowClosed')}
+            : t('imChannel.panel.windowClosed', {
+                hours: data.replyWindowHours ?? 24,
+              })}
+        </p>
+      ) : null}
+      {data.replyWindowOpen && typeof data.replyMessagesLeft === 'number' ? (
+        <p
+          className={
+            data.replyMessagesLeft > 0
+              ? 'text-muted-foreground'
+              : 'text-destructive'
+          }
+        >
+          {data.replyMessagesLeft > 0
+            ? t('imChannel.panel.messagesLeft', {
+                count: data.replyMessagesLeft,
+              })
+            : t('imChannel.panel.messagesUsed')}
         </p>
       ) : null}
       <p className='text-muted-foreground'>{t('imChannel.panel.filesNote')}</p>
@@ -133,12 +153,18 @@ export function TicketImPanel({
             {delivery.error ? (
               <span className='text-xs text-muted-foreground'>
                 {delivery.error === 'meta_131047'
-                  ? t('imChannel.panel.windowClosed')
-                  : delivery.error === 'meta_132001' ||
-                      delivery.error === 'meta_132015' ||
-                      delivery.error === 'meta_132016'
-                    ? t('imChannel.panel.templateUnavailable')
-                    : delivery.error}
+                  ? t('imChannel.panel.windowClosed', { hours: 24 })
+                  : delivery.error === 'WINDOW_CLOSED' ||
+                      delivery.error === 'wechat_fail_4'
+                    ? t('imChannel.panel.windowClosed', { hours: 48 })
+                    : delivery.error === 'TOO_MANY_MESSAGES' ||
+                        delivery.error === 'wechat_fail_6'
+                      ? t('imChannel.panel.messagesUsed')
+                      : delivery.error === 'meta_132001' ||
+                          delivery.error === 'meta_132015' ||
+                          delivery.error === 'meta_132016'
+                        ? t('imChannel.panel.templateUnavailable')
+                        : delivery.error}
               </span>
             ) : null}
           </span>
