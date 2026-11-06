@@ -215,6 +215,8 @@ describe('app client routes', () => {
       ...['supportMailboxes', 'supportMailboxNew', 'supportMailboxEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
       ),
+      // Settings → GitHub: the connection tasks follow their issues through.
+      { name: 'supportGithub', authorizedAs: 'settings:support.github' },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).

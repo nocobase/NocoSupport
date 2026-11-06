@@ -180,6 +180,38 @@ const enUS = {
       'A customer appears here when they first write. One whose phone matches exactly one contact is bound by itself; the others open tickets once bound, and messages from before that are kept.',
     bind: 'Bind',
   },
+  github: {
+    title: 'GitHub',
+    description:
+      'A task can follow an issue on GitHub: the issue says what it is called, what it says and when it is done, and the people on its tickets hear when it closes.',
+    connection: 'Connection',
+    connectionHint:
+      'Create a token at GitHub → Settings → Developer settings with read and write access to the issues of the repositories you use.',
+    token: 'Token',
+    tokenRequired: 'Enter the token.',
+    tokenSaved: 'Saved. Leave empty to keep it.',
+    refused: 'GitHub refused this token.',
+    unreachable: 'GitHub could not be reached from this server.',
+    secretsNotConfigured:
+      'This deployment has no master keys to keep the token with.',
+    repoInvalid: 'Write the repository as owner/repository.',
+    defaultRepo: 'Default repository',
+    defaultRepoHint: 'Where a new issue goes unless someone says otherwise.',
+    enabled: 'Follow issues',
+    save: 'Save',
+    saved: 'GitHub saved',
+    account: 'as {{name}}',
+    lastSync: 'Last read {{time}}',
+    lastError: 'The last read stopped: {{code}}',
+    state: { off: 'Off', connected: 'Connected', error: 'Failing' },
+    webhook: 'Webhook (optional)',
+    webhookHint:
+      'Tasks are read again every few minutes anyway. A webhook on the repository, sending Issues and Pull requests as JSON, brings changes at once.',
+    webhookUrl: 'Payload URL',
+    webhookSecret: 'Secret',
+    lastWebhook: 'Last delivery {{time}}',
+    noWebhook: 'No delivery yet',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -806,6 +838,7 @@ const enUS = {
     apiClients: 'API access',
     feishu: 'Feishu',
     slack: 'Slack',
+    github: 'GitHub',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
@@ -907,6 +940,7 @@ const enUS = {
       apiClients: 'API access',
       feishu: 'Feishu',
       slack: 'Slack',
+      github: 'GitHub',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
@@ -1984,6 +2018,34 @@ const enUS = {
     },
     new: 'New task',
     doneSeeAll: 'See all {{count}}',
+    external: {
+      title: 'GitHub',
+      link: 'Link an issue',
+      linkLabel: 'Issue link',
+      linkPlaceholder: 'Paste a link, or owner/repo#12',
+      linkHint:
+        'Its title, description and status then come from GitHub. What the description says now moves to a note.',
+      linkSubmit: 'Link',
+      create: 'New issue',
+      createLabel: 'Repository',
+      createPlaceholder: 'owner/repository',
+      createHint: 'This sends the title and description to GitHub.',
+      createSubmit: 'Create issue',
+      unlink: 'Stop following',
+      syncedAt: 'Read {{time}}',
+      failed:
+        'GitHub no longer shows this issue, or the token cannot see it. The task stays as it was until it can.',
+      followsHint: 'Its title, description and status come from GitHub.',
+      errors: {
+        GITHUB_NOT_FOUND: 'GitHub has no such issue that the token can see.',
+        GITHUB_UNREACHABLE: 'GitHub could not be reached. Try again later.',
+        GITHUB_REFUSED: 'GitHub refused this. Check the token in settings.',
+        GITHUB_NOT_CONNECTED: 'GitHub is no longer connected.',
+        EXTERNAL_ALREADY_LINKED: 'Another task already follows this issue.',
+        INVALID_INPUT: 'That does not look like an issue or a repository.',
+        failed: 'That did not go through. Try again later.',
+      },
+    },
     quickCreate: {
       placeholder: 'Task title, Enter to create',
       descriptionPlaceholder: 'Add a description…',
@@ -2125,6 +2187,10 @@ const enUS = {
       statusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       ticketLinked: '{{actor}} linked ticket {{number}}',
       ticketUnlinked: '{{actor}} unlinked ticket {{number}}',
+      externalLinked: '{{actor}} linked issue {{key}}',
+      externalUnlinked: '{{actor}} stopped following issue {{key}}',
+      externalTitle: '{{actor}} brought the new title from GitHub: "{{to}}"',
+      externalDescription: '{{actor}} brought the description from GitHub',
       fallback: '{{actor}} updated the task',
     },
   },
@@ -2940,6 +3006,11 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      taskSyncFailed: {
+        label: 'Task lost its GitHub issue',
+        sentence:
+          'GitHub no longer shows this task’s issue. Check it, or stop following it.',
+      },
       ticketReplyUndelivered: {
         label: 'Reply not delivered to the customer',
         sentence:
@@ -3008,6 +3079,7 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
+      taskSyncFailed: 'When a task you own can no longer read its GitHub issue',
       ticketReplyUndelivered:
         'When a reply on a ticket you own could not be sent to its group or number',
       ticketAssigned:

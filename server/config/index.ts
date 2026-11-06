@@ -26,6 +26,7 @@ import snowflake from './snowflake.js';
 import users from './users.js';
 import knowledge from './knowledge.js';
 import supportFeishu from './support-feishu.js';
+import supportGithub from './support-github.js';
 import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
 import supportWhatsapp from './support-whatsapp.js';
@@ -58,6 +59,7 @@ const defaultConfigs: AppConfigFactory<{
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
   supportFeishu: ReturnType<typeof supportFeishu>;
+  supportGithub: ReturnType<typeof supportGithub>;
   supportSlack: ReturnType<typeof supportSlack>;
   supportWhatsapp: ReturnType<typeof supportWhatsapp>;
   supportDiscord: ReturnType<typeof supportDiscord>;
@@ -89,6 +91,7 @@ const defaultConfigs: AppConfigFactory<{
   users,
   knowledge,
   supportFeishu,
+  supportGithub,
   supportSlack,
   supportWhatsapp,
   supportDiscord,

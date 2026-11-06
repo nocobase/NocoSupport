@@ -20,6 +20,7 @@ export const NOTICE_TYPES = [
   'serviceExpiring',
   'approvalDecided',
   'ticketReplyUndelivered',
+  'taskSyncFailed',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 

@@ -27,6 +27,19 @@ export const TicketRef = z
   .object({ id: z.string(), number: z.number().int(), title: z.string() })
   .meta({ ref: 'SupportTicketRef' });
 
+export const TaskExternal = z
+  .object({
+    platform: z.string(),
+    key: z.string().meta({ description: '`owner/repo#12`.' }),
+    url: z.string(),
+    syncStatus: z.enum(['synced', 'failed']),
+    syncError: z.string().nullable().meta({
+      description: 'Why the last read failed.',
+    }),
+    syncedAt: Instant.nullable(),
+  })
+  .meta({ ref: 'SupportTaskExternal' });
+
 export const TaskSummary = z
   .object({
     id: z.string(),
@@ -46,6 +59,10 @@ export const TaskSummary = z
     completedAt: Instant.nullable(),
     createdAt: Instant,
     updatedAt: Instant,
+    external: TaskExternal.nullable().meta({
+      description:
+        'Where the task lives when it is not ours: its title, description and status follow that record.',
+    }),
   })
   .meta({ ref: 'SupportTaskSummary' });
 
@@ -73,6 +90,13 @@ export const TaskDetail = TaskSummary.extend({
   }),
   available: AvailableTransition.array(),
   can: z.object({ handle: z.boolean(), delete: z.boolean() }),
+  linkable: z
+    .object({ platform: z.string(), defaultRepo: z.string().nullable() })
+    .nullable()
+    .meta({
+      description:
+        'The platform this caller could link the task to, when it is ours and one is connected.',
+    }),
 }).meta({ ref: 'SupportTaskDetail' });
 
 export const ListTasksQuery = z.object({

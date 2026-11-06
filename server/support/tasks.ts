@@ -459,6 +459,32 @@ export interface TaskSummaryView {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Where the task lives when it is not ours: its title, description and status follow that record. */
+  external: TaskExternalView | null;
+}
+
+export interface TaskExternalView {
+  platform: string;
+  /** `owner/repo#12`. */
+  key: string;
+  url: string;
+  syncStatus: 'synced' | 'failed';
+  /** Why the last read failed. */
+  syncError: string | null;
+  syncedAt: string | null;
+}
+
+/** A task row's external record, or null for a task of our own. */
+export function taskExternal(row: Row): TaskExternalView | null {
+  if (row.source !== 'external') return null;
+  return {
+    platform: str(row.externalPlatform),
+    key: str(row.externalKey),
+    url: str(row.externalUrl),
+    syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
+    syncError: row.syncError ? str(row.syncError) : null,
+    syncedAt: iso(row.syncedAt),
+  };
 }
 
 /** Each task's links, by task id, in link order. */
@@ -523,6 +549,7 @@ export async function taskSummaries(
       completedAt: iso(row.completedAt),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
+      external: taskExternal(row),
     };
   });
 }
@@ -579,6 +606,8 @@ export async function linkedTickets(
 export interface TaskDetailExtras {
   can: { handle: boolean; delete: boolean };
   available: readonly AvailableTransition[];
+  /** The platform this caller could link the task to, when it is ours and one is connected. */
+  linkable: { platform: string; defaultRepo: string | null } | null;
 }
 
 export async function taskDetail(
@@ -605,6 +634,7 @@ export async function taskDetail(
     tickets,
     available: [...extras.available],
     can: extras.can,
+    linkable: extras.linkable,
   };
 }
 

@@ -6,6 +6,10 @@ const zhCN: AppServerResource = {
       title: '{{label}} 的回复没有发到客户',
       body: '{{title}}',
     },
+    taskSyncFailed: {
+      title: '任务同步不到 GitHub issue',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} 把 {{label}} 分给了你',
       body: '{{title}}',

@@ -21,12 +21,24 @@ export interface TicketRef {
   readonly title: string;
 }
 
+/** Where a task lives when it is not ours: its title, description and status follow that record. */
+export interface TaskExternal {
+  readonly platform: string;
+  /** `owner/repo#12`. */
+  readonly key: string;
+  readonly url: string;
+  readonly syncStatus: 'synced' | 'failed';
+  readonly syncError: string | null;
+  readonly syncedAt: string | null;
+}
+
 export interface TaskSummary {
   readonly id: string;
   /** Shown as `T-<number>`. */
   readonly number: number;
   readonly title: string;
   readonly status: TaskState;
+  readonly external?: TaskExternal | null;
   readonly ownerId: string;
   readonly owner: Named | null;
   readonly dueAt: string | null;
@@ -58,6 +70,11 @@ export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {
   readonly tickets: readonly LinkedTicket[];
   readonly available: readonly AvailableTransition[];
   readonly can: { readonly handle: boolean; readonly delete: boolean };
+  /** What this caller could link the task to, when it is ours and GitHub is connected. */
+  readonly linkable?: {
+    readonly platform: string;
+    readonly defaultRepo: string | null;
+  } | null;
 }
 
 /** A task on a ticket's Tasks card. */

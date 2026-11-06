@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon, TicketsIcon } from 'lucide-react';
+import { ChevronRightIcon, Github, TicketsIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Link, type To } from 'react-router';
 
@@ -87,7 +87,8 @@ export function TaskRow({
           // Over the link that fills the row.
           className={cn('relative z-10', TASK_CHECKBOX)}
           checked={done}
-          disabled={!onToggle || busy}
+          // An issue on GitHub says when it is done.
+          disabled={!onToggle || busy || Boolean(task.external)}
           aria-label={t(
             done ? 'tickets.tasks.markNotDone' : 'tickets.tasks.markDone',
             { title: task.title },
@@ -117,6 +118,24 @@ export function TaskRow({
               <span className='sr-only'>{t('tasks.fields.dueAt')}</span>
               {format.dateTime(task.dueAt)}
             </time>
+          </span>
+        ) : null}
+        {task.external ? (
+          <span
+            className={cn(
+              CHIP,
+              'max-w-56',
+              task.external.syncStatus === 'failed' &&
+                'border-destructive/50 text-destructive',
+            )}
+            title={
+              task.external.syncStatus === 'failed'
+                ? t('tasks.external.failed')
+                : task.external.key
+            }
+          >
+            <Github aria-hidden='true' className='size-3.5 shrink-0' />
+            <span className='truncate'>{task.external.key}</span>
           </span>
         ) : null}
         {chips.map((ticket) => (

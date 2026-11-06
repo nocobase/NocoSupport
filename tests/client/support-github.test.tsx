@@ -1,0 +1,210 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import GithubPage from '../../client/pages/support/github/index.js';
+import { TaskExternalCard } from '../../client/pages/support/tasks/detail/external-card.js';
+import type { TaskDetail } from '../../client/pages/support/tasks/types.js';
+import {
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const manager: Grants = { 'settings:support.github': ['read', 'update'] };
+const reader: Grants = { 'settings:support.github': ['read'] };
+const unset = {
+  configured: false,
+  enabled: false,
+  login: null,
+  defaultRepo: null,
+  lastWebhookAt: null,
+  lastSyncAt: null,
+  lastError: null,
+};
+const connected = {
+  ...unset,
+  configured: true,
+  enabled: true,
+  login: 'noco-bot',
+  defaultRepo: 'noco/app',
+};
+
+function settings(
+  grants: Grants,
+  app: unknown,
+  put: (call: ApiCall) => unknown = () => ({ data: connected }),
+) {
+  const api = vi.fn((call: ApiCall) => {
+    if (call.method === 'GET' && call.path === 'supportGithub')
+      return { data: app };
+    if (call.method === 'GET' && call.path === 'supportGithub/webhookSetup')
+      return { data: { path: '/main/webhooks/github', secret: 'abc123' } };
+    if (call.method === 'PUT' && call.path === 'supportGithub')
+      return put(call);
+    throw new Error(`Unexpected ${call.method} ${call.path}`);
+  });
+  renderSupport(
+    <Routes>
+      <Route path='/settings/github' element={<GithubPage />} />
+    </Routes>,
+    { route: '/settings/github', grants, api },
+  );
+  return api;
+}
+
+const copy = enUS.github;
+
+it('asks for the token the first time and says when GitHub refuses it', async () => {
+  const api = settings(manager, unset, () =>
+    apiError(400, 'GITHUB_CREDENTIALS_REFUSED'),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.tokenRequired)).toBeInTheDocument();
+  expect(api).not.toHaveBeenCalledWith(
+    expect.objectContaining({ method: 'PUT' }),
+  );
+
+  await userEvent.type(screen.getByLabelText(new RegExp(copy.token)), 'nope');
+  await userEvent.type(screen.getByLabelText(copy.defaultRepo), 'noco/app');
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.refused)).toBeInTheDocument();
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'PUT',
+      json: { token: 'nope', defaultRepo: 'noco/app', enabled: true },
+    }),
+  );
+  // The webhook has nothing to say before there is a connection.
+  expect(screen.queryByText(copy.webhook)).not.toBeInTheDocument();
+});
+
+it('shows the webhook to who may change it, and keeps a saved token out of the form', async () => {
+  settings(manager, connected);
+  expect(await screen.findByText(copy.webhook)).toBeInTheDocument();
+  expect(screen.getByLabelText(new RegExp(copy.token))).toHaveValue('');
+  expect(screen.getByLabelText(copy.defaultRepo)).toHaveValue('noco/app');
+  expect(screen.getByText(copy.state.connected)).toBeInTheDocument();
+});
+
+it('leaves a reader with the state and no form to send, nor the secret', async () => {
+  settings(reader, { ...connected, lastError: 'GITHUB_UNAUTHORIZED' });
+  expect(await screen.findByText(copy.state.error)).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: copy.save }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(copy.webhook)).not.toBeInTheDocument();
+});
+
+const ours = {
+  id: 'k-1',
+  can: { handle: true, delete: true },
+  external: null,
+  linkable: { platform: 'github', defaultRepo: 'noco/app' },
+} as unknown as TaskDetail;
+const theirs = {
+  ...ours,
+  linkable: null,
+  external: {
+    platform: 'github',
+    key: 'noco/app#12',
+    url: 'https://github.com/noco/app/issues/12',
+    syncStatus: 'synced',
+    syncError: null,
+    syncedAt: '2026-11-06T00:00:00.000Z',
+  },
+} as unknown as TaskDetail;
+
+async function card(task: TaskDetail, answer: (call: ApiCall) => unknown) {
+  const onChanged = vi.fn();
+  const api = vi.fn(answer);
+  await renderSupport(<TaskExternalCard task={task} onChanged={onChanged} />, {
+    route: '/',
+    grants: {},
+    api,
+  });
+  return { api, onChanged };
+}
+
+const tasks = enUS.tasks.external;
+
+it('shows nothing on a task of ours without a connection', async () => {
+  await card({ ...ours, linkable: null } as TaskDetail, () => ({}));
+  expect(
+    screen.queryByRole('region', { name: tasks.title }),
+  ).not.toBeInTheDocument();
+});
+
+it('links an issue, and says why when GitHub has no such issue', async () => {
+  let fail = true;
+  const { api, onChanged } = await card(ours, () =>
+    fail ? apiError(400, 'GITHUB_NOT_FOUND') : { data: theirs },
+  );
+  await userEvent.click(screen.getByRole('button', { name: tasks.link }));
+  const input = screen.getByRole('textbox', { name: tasks.linkLabel });
+  await userEvent.type(input, 'noco/app#12{Enter}');
+  expect(
+    await screen.findByText(tasks.errors.GITHUB_NOT_FOUND),
+  ).toBeInTheDocument();
+  expect(onChanged).not.toHaveBeenCalled();
+  fail = false;
+  await userEvent.click(screen.getByRole('button', { name: tasks.linkSubmit }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(api).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      path: 'tasks/k-1/externalLink',
+      method: 'POST',
+      json: { url: 'noco/app#12' },
+    }),
+  );
+});
+
+it('starts a new issue in the default repository', async () => {
+  const { api, onChanged } = await card(ours, () => ({ data: theirs }));
+  await userEvent.click(screen.getByRole('button', { name: tasks.create }));
+  expect(screen.getByRole('textbox', { name: tasks.createLabel })).toHaveValue(
+    'noco/app',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: tasks.createSubmit }),
+  );
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'tasks/k-1/externalIssue',
+      json: { repo: 'noco/app' },
+    }),
+  );
+});
+
+it('links out to the issue, says when it is lost, and can stop following', async () => {
+  const { api, onChanged } = await card(
+    {
+      ...theirs,
+      external: {
+        ...theirs.external,
+        syncStatus: 'failed',
+        syncError: 'GITHUB_NOT_FOUND',
+      },
+    } as TaskDetail,
+    () => ({ data: ours }),
+  );
+  expect(screen.getByRole('link', { name: 'noco/app#12' })).toHaveAttribute(
+    'href',
+    'https://github.com/noco/app/issues/12',
+  );
+  expect(screen.getByText(tasks.failed)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: tasks.unlink }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'tasks/k-1/externalLink',
+      method: 'DELETE',
+    }),
+  );
+});

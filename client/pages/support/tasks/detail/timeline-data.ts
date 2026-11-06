@@ -100,6 +100,25 @@ export function taskActivitySentence(
         number: ticket(value?.to ?? value?.from),
       });
     }
+    case 'externalLinked':
+      return t('tasks.activity.externalLinked', {
+        actor,
+        key: String(change('externalKey')?.to ?? ''),
+      });
+    case 'externalUnlinked':
+      return t('tasks.activity.externalUnlinked', {
+        actor,
+        key: String(change('externalKey')?.from ?? ''),
+      });
+    case 'externalUpdated': {
+      const title = change('title');
+      return title
+        ? t('tasks.activity.externalTitle', {
+            actor,
+            to: String(title.to ?? ''),
+          })
+        : t('tasks.activity.externalDescription', { actor });
+    }
     default:
       return t('tasks.activity.fallback', { actor });
   }

@@ -29,6 +29,7 @@ import {
   ASSIGNMENT_RULES_SETTINGS,
   API_CLIENTS_SETTINGS,
   FEISHU_SETTINGS,
+  GITHUB_SETTINGS,
   SLACK_SETTINGS,
   WHATSAPP_SETTINGS,
   DISCORD_SETTINGS,
@@ -306,6 +307,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [DISCORD_SETTINGS, 'discord'],
       [TEAMS_SETTINGS, 'teams'],
       [WECHAT_SETTINGS, 'wechat'],
+      [GITHUB_SETTINGS, 'github'],
       [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({

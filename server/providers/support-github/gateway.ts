@@ -1,0 +1,152 @@
+// GitHub's REST API, as much of it as a task needs: who the token is, an issue, a new issue.
+
+const DEFAULT_API_URL = 'https://api.github.com';
+const DEFAULT_WEB_URL = 'https://github.com';
+const TIMEOUT_MS = 15_000;
+
+export const GITHUB_NOT_FOUND = 'GITHUB_NOT_FOUND';
+export const GITHUB_UNAUTHORIZED = 'GITHUB_UNAUTHORIZED';
+export const GITHUB_FORBIDDEN = 'GITHUB_FORBIDDEN';
+export const GITHUB_UNREACHABLE = 'GITHUB_UNREACHABLE';
+export const GITHUB_REFUSED = 'GITHUB_REFUSED';
+
+export class GithubApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(`GitHub answered ${code} (${status}).`);
+    this.name = 'GithubApiError';
+  }
+}
+
+/** An issue or a pull request, as a task keeps it. */
+export interface GithubIssue {
+  /** `owner/repo#12`, in lower case: GitHub's names are not case sensitive. */
+  readonly key: string;
+  readonly title: string;
+  readonly body: string | null;
+  readonly closed: boolean;
+  readonly url: string;
+  readonly updatedAt: Date;
+}
+
+export interface GithubRef {
+  readonly repo: string;
+  readonly number: number;
+}
+
+const REPO = /^[\w.-]+\/[\w.-]+$/u;
+
+export const isGithubRepo = (value: string): boolean => REPO.test(value);
+
+/** A pasted link, or `owner/repo#12`; null for anything else, so only GitHub's own address is ever asked. */
+export function parseGithubRef(
+  text: string,
+  webUrl: string = DEFAULT_WEB_URL,
+): GithubRef | null {
+  const value = text.trim();
+  const short = /^([\w.-]+\/[\w.-]+)#(\d{1,9})$/u.exec(value);
+  if (short) return { repo: short[1], number: Number(short[2]) };
+  const base = webUrl.replace(/\/+$/u, '');
+  if (!value.startsWith(`${base}/`)) return null;
+  const path =
+    /^([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d{1,9})(?:[/?#].*)?$/u.exec(
+      value.slice(base.length + 1),
+    );
+  return path ? { repo: path[1], number: Number(path[2]) } : null;
+}
+
+type Payload = Record<string, unknown>;
+
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+/** What a task keeps of an issue or a pull request, from the API's answer or a webhook's. */
+export function issueOf(repo: string, payload: Payload): GithubIssue {
+  return {
+    key: `${repo}#${Number(payload.number)}`.toLowerCase(),
+    title: text(payload.title).slice(0, 255),
+    body:
+      typeof payload.body === 'string' && payload.body.trim()
+        ? payload.body.slice(0, 30000)
+        : null,
+    closed: payload.state === 'closed',
+    url: text(payload.html_url),
+    updatedAt: new Date(text(payload.updated_at)),
+  };
+}
+
+/** The repository an answer says the issue is in: a moved issue answers from its new home. */
+function repoOf(body: Payload, asked: string): string {
+  const found = /\/repos\/([\w.-]+\/[\w.-]+)$/u.exec(text(body.repository_url));
+  return found?.[1] ?? asked;
+}
+
+export class GithubGateway {
+  private readonly apiUrl: string;
+
+  constructor(
+    private readonly token: string,
+    apiUrl: string = DEFAULT_API_URL,
+  ) {
+    this.apiUrl = apiUrl.replace(/\/+$/u, '');
+  }
+
+  private async request(
+    path: string,
+    init: { method?: string; json?: unknown } = {},
+  ): Promise<Payload> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.apiUrl}${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${this.token}`,
+          'user-agent': 'NocoSupport',
+          'x-github-api-version': '2022-11-28',
+          ...(init.json === undefined
+            ? {}
+            : { 'content-type': 'application/json' }),
+        },
+        ...(init.json === undefined ? {} : { body: JSON.stringify(init.json) }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new GithubApiError(GITHUB_UNREACHABLE, 0);
+    }
+    if (response.ok) return (await response.json()) as Payload;
+    const { status } = response;
+    if (status === 401) throw new GithubApiError(GITHUB_UNAUTHORIZED, status);
+    // A repository the token cannot see answers 404 too: GitHub does not say which it is.
+    if (status === 404 || status === 410)
+      throw new GithubApiError(GITHUB_NOT_FOUND, status);
+    if (status === 403 || status === 429)
+      throw new GithubApiError(GITHUB_FORBIDDEN, status);
+    if (status >= 500) throw new GithubApiError(GITHUB_UNREACHABLE, status);
+    throw new GithubApiError(GITHUB_REFUSED, status);
+  }
+
+  /** The account the token is. */
+  async viewer(): Promise<{ login: string }> {
+    const body = await this.request('/user');
+    return { login: text(body.login) };
+  }
+
+  async issue({ repo, number }: GithubRef): Promise<GithubIssue> {
+    const body = await this.request(`/repos/${repo}/issues/${number}`);
+    return issueOf(repoOf(body, repo), body);
+  }
+
+  async createIssue(
+    repo: string,
+    input: { readonly title: string; readonly body: string | null },
+  ): Promise<GithubIssue> {
+    const body = await this.request(`/repos/${repo}/issues`, {
+      method: 'POST',
+      json: { title: input.title, body: input.body ?? '' },
+    });
+    return issueOf(repoOf(body, repo), body);
+  }
+}

@@ -15,6 +15,7 @@ import {
   Paperclip,
   Route,
   Shuffle,
+  Github,
   Slack,
   SquareCheckBig,
   Stamp,
@@ -1241,6 +1242,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/support/mail/pending-detail.js'),
       },
     ],
+  },
+  {
+    // The GitHub connection tasks follow their issues through, not a channel: no ticket comes from it.
+    parent: 'settings',
+    name: 'supportGithub',
+    path: '/github',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.github' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.github', icon: Github },
+    componentLoader: () => import('./pages/support/github/index.js'),
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
