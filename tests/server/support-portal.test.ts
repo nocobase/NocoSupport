@@ -595,6 +595,58 @@ test('the list holds every status by default, and can keep each status together,
   expect(await pageOf(4)).toEqual([]);
 });
 
+test('what has ended stands last, resolved and closed mixed by the order asked for', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const submit = async (title: string) =>
+    (
+      await send(
+        customer,
+        'POST',
+        '/portal/tickets',
+        { title, description: 'çœ‹çœ‹' },
+        operationKey(),
+      )
+    ).body.data;
+  const firstResolved = await submit('first resolved');
+  const closed = await submit('closed');
+  const lastResolved = await submit('last resolved');
+  const underWay = await submit('under way');
+  for (const ticket of [firstResolved, closed, lastResolved])
+    await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
+  const done = (await send(lead, 'GET', `/tickets/${closed.id}`)).body.data;
+  expect(
+    (
+      await send(lead, 'POST', `/lifecycles/tickets/${closed.id}/fire`, {
+        transition: 'changeDoneSubstatus',
+        input: { substatusId: 'substatus-closed' },
+        requestId: randomUUID(),
+        expectVersion: done.version,
+      })
+    ).status,
+  ).toBe(200);
+
+  const { body } = await send(
+    customer,
+    'GET',
+    '/portal/tickets?group=status&sort=createdAt&order=desc',
+  );
+  expect(body.data.map((ticket: Body) => ticket.id)).toEqual([
+    underWay.id,
+    lastResolved.id,
+    closed.id,
+    firstResolved.id,
+  ]);
+  expect(body.data.map((ticket: Body) => ticket.customerStatus)).toEqual([
+    'inProgress',
+    'resolved',
+    'closed',
+    'resolved',
+  ]);
+});
+
 test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({
   testApp,
   connection,
@@ -1232,6 +1284,8 @@ test('the overview shows the companyâ€™s services not yet over, and the callerâ€
       id: live.body.data.id,
       name: services[0].name,
       status: 'active',
+      startDate: day(-10),
+      endDate: day(300),
     },
   ]);
   // Their own, not the colleague's.
@@ -1250,6 +1304,20 @@ test('the overview shows the companyâ€™s services not yet over, and the callerâ€
   expect(await list('inProgress')).toEqual([mine.body.data.id]);
   expect(await list('waitingForYou')).toEqual([]);
 
+  // Part of a number finds it, among what the caller may see and no further.
+  const number = String(mine.body.data.number);
+  const searched = async (q: string) =>
+    (
+      await send(
+        customer,
+        'GET',
+        `/portal/tickets?scope=mine&q=${encodeURIComponent(q)}`,
+      )
+    ).body.data.map((row: Body) => row.id);
+  for (const q of [number, `#${number}`, number.slice(-1), number.slice(0, 1)])
+    expect(await searched(q)).toEqual([mine.body.data.id]);
+  expect(await searched('987654')).toEqual([]);
+
   // The company's on asking, once it shares them.
   const overviewOfCompany = () =>
     send(customer, 'GET', '/portal/overview?scope=company');
@@ -1262,12 +1330,49 @@ test('the overview shows the companyâ€™s services not yet over, and the callerâ€
     version: companyRow.version,
     shareTickets: true,
   });
-  expect((await overviewOfCompany()).body.data.counts).toEqual({
+  const ofCompany = (await overviewOfCompany()).body.data;
+  expect(ofCompany.counts).toEqual({
     inProgress: 2,
     waitingForYou: 0,
     resolved: 0,
     closed: 0,
   });
+  expect(ofCompany.submitters.map((item: Body) => item.id).sort()).toEqual(
+    [alice.id, bob.id].sort(),
+  );
+
+  // Narrowed to who submitted them: the list and its counts alike, the choice of people unchanged.
+  const ofBob = await send(
+    customer,
+    'GET',
+    `/portal/overview?scope=company&contactId=${bob.id}`,
+  );
+  expect(ofBob.body.data.counts.inProgress).toBe(1);
+  expect(ofBob.body.data.submitters).toHaveLength(2);
+  expect(
+    ofBob.body.data.submitters.map((item: Body) => item.ticketCount),
+  ).toEqual([1, 1]);
+  const bobs = await send(
+    customer,
+    'GET',
+    `/portal/tickets?scope=company&status=all&contactId=${bob.id}`,
+  );
+  expect(bobs.body.data.map((row: Body) => row.title)).toEqual(['Theirs']);
+
+  // Whoever has submitted the most comes first, by name where they are level.
+  const names = async () =>
+    (await overviewOfCompany()).body.data.submitters.map(
+      (item: Body) => item.id,
+    );
+  const level = [alice, bob].sort((a, b) => a.name.localeCompare(b.name));
+  expect(await names()).toEqual(level.map((person) => person.id));
+  const busier = level[1];
+  const busierSession = busier.id === bob.id ? colleague : customer;
+  await send(busierSession, 'POST', '/portal/tickets', {
+    title: 'Another',
+    description: 'Another.',
+  });
+  expect(await names()).toEqual([busier.id, level[0].id]);
 
   // Customers only, with a session.
   expect((await send(lead, 'GET', '/portal/overview')).status).toBe(403);

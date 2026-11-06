@@ -30,6 +30,7 @@ import {
   slaPolicyFor,
   updateTicketIf,
 } from '../tickets.js';
+import { customerStatus } from '../customer-status.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
@@ -267,6 +268,12 @@ export async function importDemo(
       25 + Math.round(((index + 1) / content.tickets.length) * 50),
     );
   }
+
+  await database.transaction((connection) =>
+    leaveFewUnread(connection, context, contacts, portalUsers, [
+      ...tickets.values(),
+    ]),
+  );
 
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
@@ -730,6 +737,74 @@ async function createCustomers(
 }
 
 // Tickets.
+
+/** How many tickets beyond those waiting for them each customer has yet to read. */
+const UNREAD_LATEST = 2;
+
+/**
+ * A customer of the story has been following their tickets, so a new reply stands out in the portal: only what waits for
+ * them and their latest replies are unread, and the rest of what they can see is marked read. Removal takes the marks with
+ * their tickets.
+ */
+async function leaveFewUnread(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  contacts: Map<string, Row>,
+  portalUsers: Map<string, string>,
+  ticketIds: readonly string[],
+): Promise<void> {
+  if (ticketIds.length === 0) return;
+  const [rows, replies, substatuses] = await Promise.all([
+    connection.query
+      .selectFrom('tickets')
+      .select(['id', 'companyId', 'status', 'substatusId'])
+      .where('id', 'in', [...ticketIds])
+      .execute(),
+    connection.query
+      .selectFrom('ticketEntries')
+      .select((eb) => ['ticketId', eb.fn.max('at').as('at')])
+      .where('ticketId', 'in', [...ticketIds])
+      .where('type', '=', 'reply')
+      .groupBy('ticketId')
+      .execute(),
+    connection.query
+      .selectFrom('ticketSubstatuses')
+      .select(['id', 'key'])
+      .execute(),
+  ]);
+  const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
+  const repliedAt = new Map(
+    replies.map((row) => [str(row.ticketId), new Date(str(row.at)).getTime()]),
+  );
+  for (const [contactKey, userId] of portalUsers) {
+    const companyId = str(contacts.get(contactKey)?.companyId);
+    const replied = rows
+      .filter(
+        (row) => str(row.companyId) === companyId && repliedAt.has(str(row.id)),
+      )
+      .sort(
+        (a, b) =>
+          (repliedAt.get(str(b.id)) ?? 0) - (repliedAt.get(str(a.id)) ?? 0),
+      );
+    const others = replied.filter(
+      (row) =>
+        customerStatus(row.status, keys.get(str(row.substatusId))) !==
+        'waitingForYou',
+    );
+    const read = others.slice(UNREAD_LATEST);
+    if (read.length > 0)
+      await connection.query
+        .insertInto('portalTicketReads')
+        .values(
+          read.map((row) => ({
+            ticketId: str(row.id),
+            userId,
+            readAt: context.now,
+          })),
+        )
+        .execute();
+  }
+}
 
 interface TicketRefs {
   staff: Map<StaffKey, DemoAccount>;

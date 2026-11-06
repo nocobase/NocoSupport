@@ -868,6 +868,17 @@ test('a ticket takes the service the company holds, and someone may change it', 
   expect(
     (await send(lead, 'GET', `/tickets?q=NS-${one.number}`)).body.data,
   ).toMatchObject([{ id: one.id }]);
+  // By part of it, wherever in the number that part stands.
+  const number = String(one.number);
+  for (const part of [number.slice(0, 1), number.slice(-1)])
+    expect(
+      (await send(lead, 'GET', `/tickets?q=${part}`)).body.data.map(
+        (row: { id: string }) => row.id,
+      ),
+    ).toContain(one.id);
+  expect((await send(lead, 'GET', '/tickets?q=987654321')).body.data).toEqual(
+    [],
+  );
   expect(
     (await send(lead, 'GET', '/tickets?view=mine&sort=attention')).body.meta
       .total,

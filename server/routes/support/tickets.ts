@@ -235,6 +235,9 @@ const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
+/** The most numbers a search by part of one looks among, newest first. */
+const NUMBER_MATCHES = 500;
+
 async function tagIdsOf(connection: DatabaseConnection, ticketId: string) {
   const rows = await connection.query
     .selectFrom('ticketTags')
@@ -369,6 +372,21 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       const number = query.q
         ? /^(?:#|NS-)?(\d{1,9})$/i.exec(query.q.trim())
         : null;
+      // Any part of a number finds it, as people recall one by a few digits. Worked out here, as the column is not text and
+      // filters have no list of values; past this many a term that short is no search anyone reads to its end.
+      const numbered = number
+        ? (
+            await database
+              .connection()
+              .query.selectFrom('tickets')
+              .select('number')
+              .execute()
+          )
+            .map((row) => Number(row.number))
+            .filter((value) => String(value).includes(number[1] ?? ''))
+            .sort((a, b) => b - a)
+            .slice(0, NUMBER_MATCHES)
+        : [];
       const createdFrom = query.createdFrom
         ? query.createdFrom.length === 10
           ? startOfLocalDay(query.createdFrom, query.timezone)
@@ -422,7 +440,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           ((f) =>
             f.or([
               f.string('title').includes(query.q!, { mode: 'insensitive' }),
-              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+              ...numbered.map((value) => f.number('number').eq(value)),
             ])),
       ];
 

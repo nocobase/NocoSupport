@@ -1,16 +1,17 @@
 import { useToaster } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
+  ArrowDownUpIcon,
+  ChevronDownIcon,
+  InboxIcon,
   PlusIcon,
+  SearchIcon,
   ShieldCheckIcon,
   TicketIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
-  useCallback,
   useEffect,
   useMemo,
   type ReactNode,
@@ -29,7 +30,6 @@ import {
 } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table/pagination';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -41,6 +41,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
@@ -57,14 +69,13 @@ import {
   isSharingOff,
   usePortal,
 } from '../../../layouts/portal-me.js';
-import { PortalStatusBadge } from '../../support/badges.js';
 import { InitialAvatar } from '../../support/initial-avatar.js';
+import { PortalStatusBadge, PortalStatusIcon } from '../../support/badges.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
-import { FilterSelect } from '../../support/tickets/filter-select.js';
+import { fromDateOnly } from '../../support/values.js';
 import { RelativeTime } from '../../support/relative-time.js';
 import { isOneOfValues } from '../../support/tickets/types.js';
 import type { ListBody } from '../../support/types.js';
-import { useFocusOnReturn } from '../../support/use-focus-on-return.js';
 import { PortalLoadError } from '../load-error.js';
 import { PORTAL_PAGE } from '../page.js';
 import {
@@ -75,6 +86,7 @@ import {
   type PortalScope,
   type PortalTicketSummary,
 } from '../types.js';
+import { SubmitterFilter } from './submitter-filter.js';
 
 const LIST_REFRESH_MS = 60_000;
 const CUSTOMER_STATUS_ORDER = [
@@ -83,21 +95,26 @@ const CUSTOMER_STATUS_ORDER = [
   'resolved',
   'closed',
 ] as const satisfies readonly CustomerStatus[];
-/** A service's standing, in the colours its badge has elsewhere. */
-const SERVICE_STATUS_DOT: Readonly<
-  Record<PortalOverview['services'][number]['status'], string>
-> = {
-  notStarted: 'bg-primary',
-  active: 'bg-(--status-success)',
-  expiring: 'bg-(--status-warning)',
+/** A status's mark, beside its heading and its count, in the colour its badge has elsewhere. */
+const PORTAL_STATUS_MARK_TONE: Readonly<Record<CustomerStatus, string>> = {
+  waitingForYou: 'text-(--status-warning)',
+  inProgress: 'text-primary',
+  resolved: 'text-(--status-success)',
+  closed: 'text-muted-foreground',
 };
-/** A status's colour beside its heading, as its badge has it elsewhere. */
-const PORTAL_STATUS_DOT: Readonly<Record<CustomerStatus, string>> = {
-  inProgress: 'bg-primary',
-  waitingForYou: 'bg-(--status-warning)',
-  resolved: 'bg-(--status-success)',
-  closed: 'bg-muted-foreground/50',
-};
+
+function StatusMark({
+  status,
+}: {
+  readonly status: CustomerStatus;
+}): ReactElement {
+  return (
+    <PortalStatusIcon
+      status={status}
+      className={cn('size-4 shrink-0', PORTAL_STATUS_MARK_TONE[status])}
+    />
+  );
+}
 const PAGE_SIZES = [10, 20, 50] as const;
 const SORTS = ['lastActivityAt', 'createdAt'] as const;
 const TABLE_OPTIONS = {
@@ -169,24 +186,6 @@ function SideCard({
   );
 }
 
-/** The page's rows as runs of one status or one submitter, in the order the server gave them. */
-function groupRows(
-  rows: readonly PortalTicketSummary[],
-  group: 'status' | 'contact',
-): readonly {
-  readonly key: string;
-  readonly rows: readonly PortalTicketSummary[];
-}[] {
-  const runs: { key: string; rows: PortalTicketSummary[] }[] = [];
-  for (const row of rows) {
-    const key = group === 'status' ? row.customerStatus : row.contact.name;
-    const last = runs.at(-1);
-    if (last?.key === key) last.rows.push(row);
-    else runs.push({ key, rows: [row] });
-  }
-  return runs;
-}
-
 function ListSkeleton(): ReactElement {
   const { t } = useTranslation();
   return (
@@ -217,6 +216,15 @@ function TicketList({
   const navigate = useNavigate();
   const location = useLocation();
   const format = useTicketFormat();
+  const { locale } = useLocale();
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+    [locale],
+  );
+  const formatDay = (value: string): string => {
+    const date = fromDateOnly(value);
+    return date ? dateFormat.format(date) : value;
+  };
   const { me, accessEnded, reloadMe } = usePortal();
   const searchRef = useRef<HTMLInputElement>(null);
   const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
@@ -226,18 +234,14 @@ function TicketList({
       resetParams: ['page'],
     });
   const statusParam = searchParams.get('status');
-  const status =
-    statusParam === 'open' ||
-    statusParam === 'done' ||
-    statusParam === 'all' ||
-    isOneOfValues(CUSTOMER_STATUS_ORDER, statusParam)
-      ? statusParam
-      : undefined;
+  const status = isOneOfValues(CUSTOMER_STATUS_ORDER, statusParam)
+    ? statusParam
+    : undefined;
   // Who submitted a ticket only varies among the company's.
-  const group =
-    scope === 'company' && searchParams.get('group') === 'contact'
-      ? 'contact'
-      : 'status';
+  const contactId =
+    scope === 'company'
+      ? (searchParams.get('contact') ?? undefined)
+      : undefined;
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     TABLE_OPTIONS,
@@ -254,16 +258,19 @@ function TicketList({
     });
   }
   function clearFilters(): void {
-    clear((params) => params.delete('status'));
+    clear((params) => {
+      params.delete('status');
+      params.delete('contact');
+    });
     searchRef.current?.focus();
   }
 
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
     scope,
-    // Unfinished ones unless asked: finished tickets pile up, and a search looks through them all.
-    ...(status || !search ? { status: status ?? 'open' } : {}),
-    group,
+    ...(status ? { status } : {}),
+    ...(contactId ? { contactId } : {}),
+    group: 'status',
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     sort: sort ?? 'lastActivityAt',
@@ -284,7 +291,7 @@ function TicketList({
   const total = request.data?.meta.total;
   const loading = request.loading && active;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = Boolean(shownQuery.get('q') || status);
+  const rowsFiltered = Boolean(shownQuery.get('q') || status || contactId);
   const { reload, revision } = request;
   // Reads again a minute after the last read, so a reply shows up unasked and the list has no Refresh (guideline R4). A
   // read of its own that fails leaves the rows it had, and the next one tries again.
@@ -302,7 +309,10 @@ function TicketList({
     polledRevision === revision && request.data !== undefined;
   // Beside the list, and read again with it. If it fails the list stands alone.
   const overview = useListData<{ data: PortalOverview }>(
-    `portal/overview?${new URLSearchParams({ scope })}`,
+    `portal/overview?${new URLSearchParams({
+      scope,
+      ...(contactId ? { contactId } : {}),
+    })}`,
     { active, keepPreviousData: true },
   );
   const { reload: reloadOverview } = overview;
@@ -326,8 +336,6 @@ function TicketList({
     }
   }, [error, accessEnded, toaster, t, reloadMe, navigate, location.search]);
 
-  const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-  useFocusOnReturn(!active, focusSearch);
   const outletContext = useMemo<PortalListContext>(
     () => ({ reload }),
     [reload],
@@ -354,36 +362,8 @@ function TicketList({
       {t('portal.list.new')}
     </Button>
   );
-  // Whether any are finished says if there are tickets at all.
-  const finished = summary
-    ? summary.counts.resolved + summary.counts.closed
-    : 0;
-  const deciding =
-    rows === undefined || (total === 0 && !summary && overview.loading);
-  const noTicketsAtAll = total === 0 && !rowsFiltered && finished === 0;
-  const unfinished = summary
-    ? summary.counts.waitingForYou + summary.counts.inProgress
-    : undefined;
-  // The way back from the finished ones, the same search kept.
-  const withoutStatus = new URLSearchParams(location.search);
-  withoutStatus.delete('status');
-  withoutStatus.delete('page');
-  const defaultView = !status && !search;
-  const finishedLink =
-    defaultView && finished > 0 ? (
-      <Link
-        to={{
-          search: new URLSearchParams({
-            ...Object.fromEntries(new URLSearchParams(location.search)),
-            status: 'done',
-          }).toString(),
-        }}
-        className='flex items-center justify-center gap-1 rounded-lg border border-dashed p-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
-      >
-        {t('portal.list.showFinished', { count: finished })}
-        <ArrowRightIcon aria-hidden='true' className='size-4' />
-      </Link>
-    ) : null;
+  const deciding = rows === undefined;
+  const noTicketsAtAll = total === 0 && !rowsFiltered;
 
   let content: ReactElement;
   if (error && !isSharingOff(error) && !isAccessDenied(error)) {
@@ -416,15 +396,6 @@ function TicketList({
         <EmptyContent>{newButton}</EmptyContent>
       </Empty>
     );
-  } else if (total === 0 && defaultView) {
-    content = (
-      <div className='flex flex-col gap-3'>
-        <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>
-          {t('portal.list.noUnfinished')}
-        </p>
-        {finishedLink}
-      </div>
-    );
   } else if (total === 0) {
     content = (
       <div className='flex flex-col items-center gap-2 rounded-lg border p-8 text-sm text-muted-foreground'>
@@ -437,117 +408,87 @@ function TicketList({
   } else {
     content = (
       <div className='flex flex-col gap-3'>
-        {/* The server keeps a group's rows together, so a group is a run of rows; one may go on over the next page. */}
-        <div aria-busy={loading || undefined} className='flex flex-col gap-4'>
-          {groupRows(rows ?? [], group).map((rowGroup) => (
-            <section
-              // By its first row: two people of one name may each lead a run.
-              key={rowGroup.rows[0]?.id}
-              aria-label={
-                group === 'status'
-                  ? t(`portal.status.${rowGroup.key as CustomerStatus}`)
-                  : rowGroup.key
-              }
-              className='flex flex-col gap-2'
-            >
-              {group === 'status' ? (
-                <h2 className='flex items-center gap-2 text-sm font-medium'>
-                  <span
-                    aria-hidden='true'
-                    className={cn(
-                      'size-2 rounded-full',
-                      PORTAL_STATUS_DOT[rowGroup.key as CustomerStatus],
-                    )}
-                  />
-                  {t(`portal.status.${rowGroup.key}`)}
-                </h2>
-              ) : (
-                <h2 className='text-sm font-medium'>{rowGroup.key}</h2>
-              )}
-              <ul className='flex flex-col divide-y overflow-hidden rounded-lg border bg-card'>
-                {rowGroup.rows.map((row) => {
-                  return (
-                    <li key={row.id}>
-                      <Link
-                        to={{
-                          pathname: encodeURIComponent(row.id),
-                          search: location.search,
-                        }}
-                        className={cn(
-                          'flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                          row.unread && 'shadow-[inset_3px_0_0_var(--primary)]',
-                        )}
-                      >
-                        <span className='flex min-w-0 items-start gap-2'>
-                          <span className='shrink-0 text-muted-foreground tabular-nums'>
-                            {format.number(row.number)}
-                          </span>
-                          <span
-                            className={cn(
-                              // A phone leaves a title little room beside its number and time: two lines there.
-                              'line-clamp-2 min-w-0 flex-1 sm:line-clamp-1',
-                              row.unread ? 'font-semibold' : 'font-medium',
-                            )}
-                          >
-                            {row.title}
-                            {row.unread ? (
-                              <span className='sr-only'>
-                                {t('portal.list.unread')}
-                              </span>
-                            ) : null}
-                          </span>
-                          {/* On the title's first line, whatever its height: the time, then whose it is unless the heading above
-                              names them. A phone keeps the avatar alone. */}
-                          <span className='flex h-[1lh] shrink-0 items-center gap-1.5'>
-                            <RelativeTime
-                              at={row.lastActivityAt}
-                              full={format.fullDateTime(row.lastActivityAt)}
-                              className='text-xs text-muted-foreground'
-                            />
-                            {group === 'status' ? (
-                              <>
-                                <InitialAvatar
-                                  id={row.contact.name}
-                                  name={row.contact.name}
-                                  size='sm'
-                                  className='ml-1 data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
-                                />
-                                <span className='max-w-24 truncate text-xs text-muted-foreground max-sm:sr-only'>
-                                  {row.contact.name}
-                                </span>
-                              </>
-                            ) : null}
-                          </span>
+        {/* In the order the server keeps across pages: what waits for the customer, what is under way, what has ended. */}
+        <ul
+          aria-busy={loading || undefined}
+          className='flex flex-col divide-y overflow-hidden rounded-lg border bg-card'
+        >
+          {(rows ?? []).map((row) => {
+            return (
+              <li key={row.id}>
+                <Link
+                  to={{
+                    pathname: encodeURIComponent(row.id),
+                    search: location.search,
+                  }}
+                  className={cn(
+                    'flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                    // What the customer has to act on stands out from the rest of the list.
+                    row.customerStatus === 'waitingForYou' &&
+                      'bg-(--status-warning-background)/60 hover:bg-(--status-warning-background) focus-visible:bg-(--status-warning-background)',
+                    row.unread && 'shadow-[inset_3px_0_0_var(--primary)]',
+                  )}
+                >
+                  <span className='flex min-w-0 items-start gap-2'>
+                    <span className='shrink-0 text-muted-foreground tabular-nums'>
+                      {format.number(row.number)}
+                    </span>
+                    <span
+                      className={cn(
+                        // A phone leaves a title little room beside its number and time: two lines there.
+                        'line-clamp-2 min-w-0 flex-1 sm:line-clamp-1',
+                        row.unread ? 'font-semibold' : 'font-medium',
+                      )}
+                    >
+                      {row.title}
+                      {row.unread ? (
+                        <span className='sr-only'>
+                          {t('portal.list.unread')}
                         </span>
-                        {row.preview ? (
-                          <span className='truncate text-sm text-muted-foreground'>
-                            {row.preview}
-                          </span>
-                        ) : null}
-                        {/* Under a heading naming the person, the status the headings would otherwise say. */}
-                        {group === 'status' ? null : (
-                          <span className='flex'>
-                            <PortalStatusBadge
-                              status={row.customerStatus}
-                              size='sm'
-                            />
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+                      ) : null}
+                    </span>
+                    {/* On the title's first line, whatever its height: the time, then whose it is. A phone keeps the avatar alone. */}
+                    <span className='flex h-[1lh] shrink-0 items-center gap-1.5'>
+                      <RelativeTime
+                        at={row.lastActivityAt}
+                        full={format.fullDateTime(row.lastActivityAt)}
+                        className='text-xs text-muted-foreground'
+                      />
+                      <InitialAvatar
+                        id={row.contact.name}
+                        name={row.contact.name}
+                        size='sm'
+                        className='ml-1 data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                      />
+                      <span className='max-w-24 truncate text-xs text-muted-foreground max-sm:sr-only'>
+                        {row.contact.name}
+                      </span>
+                    </span>
+                  </span>
+                  <span className='flex min-w-0 items-center gap-2'>
+                    <span className='flex shrink-0'>
+                      <PortalStatusBadge
+                        status={row.customerStatus}
+                        size='sm'
+                      />
+                    </span>
+                    {row.preview ? (
+                      <span className='truncate text-sm text-muted-foreground'>
+                        {row.preview}
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
         <DataTablePagination
           table={table}
           pageSizeOptions={PAGE_SIZES}
           showSelectedCount={false}
           disabled={loading}
         />
-        {finishedLink}
       </div>
     );
   }
@@ -559,28 +500,9 @@ function TicketList({
   const tabTarget = (tab: PortalScope) => {
     const params = new URLSearchParams(location.search);
     params.delete('page');
+    if (tab !== scope) params.delete('contact');
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
-
-  // The filters, a menu in the header, as on the company list (the keyword in its search box at the top). Without a status the
-  // list shows every ticket.
-  const filterDimensions: FilterDimension[] = [
-    {
-      key: 'status',
-      label: t('portal.list.status.field'),
-      options: [
-        { value: 'open', label: t('portal.list.status.open') },
-        { value: 'done', label: t('portal.list.status.done') },
-        { value: 'all', label: t('portal.list.status.all') },
-        ...CUSTOMER_STATUS_ORDER.map((value) => ({
-          value,
-          label: t(`portal.status.${value}`),
-        })),
-      ],
-      value: status ?? null,
-      onChange: (value) => changeParams({ status: value }),
-    },
-  ];
 
   return (
     <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
@@ -621,72 +543,57 @@ function TicketList({
               {loading && rows !== undefined ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
-              {/* A person's own tickets only group by status, so there is nothing to choose. */}
-              {scope === 'company' ? (
-                <FilterSelect
-                  className='w-auto'
-                  value={group === 'contact' ? group : undefined}
-                  allLabel={t('portal.list.group.status')}
-                  groups={[
-                    {
-                      options: [
-                        {
-                          value: 'contact',
-                          label: t('portal.list.group.contact'),
-                        },
-                      ],
-                    },
-                  ]}
-                  onChange={(value) => changeParams({ group: value })}
-                  aria-label={t('portal.list.group.label')}
+              {/* Statuses are chosen on the card beside the list, so a search is all the narrowing left here. */}
+              <InputGroup className='w-full bg-card sm:w-56'>
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchRef}
+                  {...inputProps}
+                  placeholder={t('listToolbar.searchIn.tickets')}
+                  aria-label={t('listToolbar.searchIn.tickets')}
                 />
-              ) : null}
-              <FilterSelect
-                className='w-auto'
-                value={sort}
-                allLabel={t('portal.list.sort.activity')}
-                groups={[
-                  {
-                    options: [
-                      {
-                        value: 'createdAt',
-                        label: t('portal.list.sort.created'),
-                      },
-                    ],
-                  },
-                ]}
-                onChange={(value) =>
-                  changeParams(
-                    value
-                      ? { sort: 'createdAt', order: 'desc' }
-                      : { sort: null, order: null },
-                  )
-                }
-                aria-label={t('portal.list.sort.label')}
-              />
-              <FilterMenu
-                dimensions={filterDimensions}
-                keyword={{
-                  applied: search,
-                  inputProps,
-                  onClear: () => clear(),
-                  placeholder: t('listToolbar.searchIn.tickets'),
-                }}
-                onClear={clearFilters}
-              />
+              </InputGroup>
+              {/* As the staff's lists have it: the arrows say it orders the list, whichever order is on it. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      aria-label={t('portal.list.sort.label')}
+                      className='aria-expanded:bg-tint'
+                    />
+                  }
+                >
+                  <ArrowDownUpIcon data-icon='inline-start' />
+                  {sort === 'createdAt'
+                    ? t('portal.list.sort.created')
+                    : t('portal.list.sort.activity')}
+                  <ChevronDownIcon data-icon='inline-end' />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto min-w-32'>
+                  <DropdownMenuRadioGroup
+                    value={sort ?? 'lastActivityAt'}
+                    onValueChange={(value: string) =>
+                      changeParams(
+                        value === 'createdAt'
+                          ? { sort: 'createdAt', order: 'desc' }
+                          : { sort: null, order: null },
+                      )
+                    }
+                  >
+                    <DropdownMenuRadioItem value='lastActivityAt' closeOnClick>
+                      {t('portal.list.sort.activity')}
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value='createdAt' closeOnClick>
+                      {t('portal.list.sort.created')}
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
-          {status === 'done' ? (
-            <Link
-              to={{ search: withoutStatus.toString() }}
-              className='flex w-fit items-center gap-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
-            >
-              <ArrowLeftIcon aria-hidden='true' className='size-4' />
-              {unfinished !== undefined
-                ? t('portal.list.showUnfinished', { count: unfinished })
-                : t('portal.list.showUnfinishedAll')}
-            </Link>
-          ) : null}
           {content}
         </div>
         {summary ? (
@@ -707,14 +614,15 @@ function TicketList({
                           {service.name}
                         </span>
                         <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                          <span
-                            aria-hidden='true'
-                            className={cn(
-                              'size-1.5 shrink-0 rounded-full',
-                              SERVICE_STATUS_DOT[service.status],
-                            )}
-                          />
                           {t(`companyServices.status.${service.status}`)}
+                          <span aria-hidden='true'>·</span>
+                          {service.status === 'notStarted'
+                            ? t('portal.list.services.from', {
+                                date: formatDay(service.startDate),
+                              })
+                            : t('portal.list.services.until', {
+                                date: formatDay(service.endDate),
+                              })}
                         </span>
                       </span>
                     </li>
@@ -735,11 +643,11 @@ function TicketList({
             >
               <ul className='flex flex-col gap-0.5'>
                 {(['all', ...CUSTOMER_STATUS_ORDER] as const).map((value) => {
-                  const selected = status === value;
+                  const selected = value === 'all' ? !status : status === value;
                   const target = tabTarget(scope);
                   const params = new URLSearchParams(target.search);
-                  // A second click takes the filter off again.
-                  if (selected) params.delete('status');
+                  // All is the list unfiltered, and a second click takes a status off again.
+                  if (selected || value === 'all') params.delete('status');
                   else params.set('status', value);
                   return (
                     <li key={value}>
@@ -747,19 +655,18 @@ function TicketList({
                         to={{ ...target, search: params.toString() }}
                         aria-current={selected ? 'true' : undefined}
                         className={cn(
-                          '-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50',
-                          selected &&
-                            'bg-primary/10 font-medium hover:bg-primary/10',
+                          '-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none transition-colors hover:bg-tint focus-visible:ring-3 focus-visible:ring-ring/50',
+                          selected && 'bg-tint font-medium',
                         )}
                       >
-                        {/* All has no colour of its own; its room keeps the labels in line. */}
-                        <span
-                          aria-hidden='true'
-                          className={cn(
-                            'size-2 shrink-0 rounded-full',
-                            value !== 'all' && PORTAL_STATUS_DOT[value],
-                          )}
-                        />
+                        {value === 'all' ? (
+                          <InboxIcon
+                            aria-hidden='true'
+                            className='size-4 shrink-0 text-muted-foreground'
+                          />
+                        ) : (
+                          <StatusMark status={value} />
+                        )}
                         <span className='min-w-0 flex-1 truncate'>
                           {value === 'all'
                             ? t('portal.list.status.all')
@@ -779,6 +686,22 @@ function TicketList({
                 })}
               </ul>
             </SideCard>
+            {/* One's own are all one's own, so there is nobody to choose. */}
+            {scope === 'company' ? (
+              <SideCard title={t('portal.list.submitter.label')}>
+                <SubmitterFilter
+                  submitters={summary.submitters}
+                  value={contactId}
+                  linkTo={(contact) => {
+                    const target = tabTarget(scope);
+                    const params = new URLSearchParams(target.search);
+                    if (contact) params.set('contact', contact);
+                    else params.delete('contact');
+                    return { ...target, search: params.toString() };
+                  }}
+                />
+              </SideCard>
+            ) : null}
           </aside>
         ) : null}
       </div>

@@ -303,7 +303,8 @@ export const ListTicketsQuery = z.object({
       'With `view=mine`: also list done tickets (last). They are left out by default unless `status` is given.',
   }),
   q: Search.meta({
-    description: 'A number, with or without `#`, or words of the title.',
+    description:
+      'Part of a number, with or without `#`, or words of the title.',
   }),
   page: Page,
   pageSize: PageSize,

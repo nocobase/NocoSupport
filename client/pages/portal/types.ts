@@ -69,6 +69,13 @@ export interface PortalOverview {
     readonly id: string;
     readonly name: string;
     readonly status: 'notStarted' | 'active' | 'expiring';
+    readonly startDate: string;
+    readonly endDate: string;
+  }[];
+  readonly submitters: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly ticketCount: number;
   }[];
   readonly counts: Readonly<Record<CustomerStatus, number>>;
 }

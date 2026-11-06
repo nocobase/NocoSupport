@@ -324,6 +324,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     '/portal/tickets?scope=mine&pageSize=100',
   );
   expect(mine.status).toBe(200);
+  // They have been following along: what waits for them and the latest replies stand out, not everything.
+  const unread = mine.body.data.filter((t: Body) => t.unread);
+  expect(unread.length).toBeGreaterThan(0);
+  expect(unread.length).toBeLessThan(5);
+  for (const t of mine.body.data)
+    if (t.customerStatus === 'waitingForYou') expect(t.unread).toBe(true);
   const seen = await Promise.all(
     mine.body.data.map(async (t: Body) => {
       // Removal has to take a customer's read mark with its ticket.
