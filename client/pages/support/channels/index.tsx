@@ -20,7 +20,7 @@ import { useListData } from '#hooks/use-list-data';
 import type { ApiClient } from '../api-clients/types.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { statusOf } from '../errors.js';
-import type { FeishuApp, FeishuGroup } from '../feishu/types.js';
+import type { ImGroup } from '../im-channel/types.js';
 import type { Mailbox } from '../mail/types.js';
 import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
@@ -283,14 +283,26 @@ function MailChannel(): ReactElement {
   );
 }
 
-function FeishuChannel(): ReactElement {
+/** A group channel: its connection's state, and how many of its groups are bound to a company. */
+function ImChannel({
+  source,
+}: {
+  readonly source: 'feishu' | 'slack';
+}): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.feishu' },
+    resource: { type: 'settings', id: `support.${source}` },
     action: 'update',
   }).can;
-  const request = useListData<{ data: FeishuApp }>('supportFeishu');
-  const groups = useListData<{ data: FeishuGroup[] }>('supportFeishu/groups');
+  const base = source === 'feishu' ? 'supportFeishu' : 'supportSlack';
+  const request = useListData<{
+    data: {
+      readonly configured: boolean;
+      readonly enabled: boolean;
+      readonly connection: { readonly state: string };
+    };
+  }>(base);
+  const groups = useListData<{ data: ImGroup[] }>(`${base}/groups`);
   const app = request.data?.data;
   const bound = groups.data?.data.filter((row) => row.company).length ?? 0;
   const inUse = app?.configured && app.enabled;
@@ -303,19 +315,19 @@ function FeishuChannel(): ReactElement {
         : 'disabled';
   let problem: string | null = null;
   if (inUse && app.connection.state === 'error')
-    problem = t('channels.feishu.connectionFailed');
+    problem = t(`channels.${source}.connectionFailed`);
   else if (inUse && app.connection.state === 'connecting')
-    problem = t('channels.feishu.connecting');
+    problem = t(`channels.${source}.connecting`);
   return (
     <ManagedChannel
-      source='feishu'
-      to='/settings/feishu'
+      source={source}
+      to={`/settings/${source}`}
       editable={editable}
       status={status}
-      description={t('channels.feishu.description')}
+      description={t(`channels.${source}.description`)}
       summary={
         inUse && bound > 0
-          ? t('channels.feishu.summary', { count: bound })
+          ? t(`channels.${source}.summary`, { count: bound })
           : null
       }
       problem={problem}
@@ -379,9 +391,19 @@ export default function ChannelsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.feishu' },
     action: 'read',
   });
-  if (mail.isPending || api.isPending || portal.isPending || feishu.isPending)
+  const slack = useCan({
+    resource: { type: 'settings', id: 'support.slack' },
+    action: 'read',
+  });
+  if (
+    mail.isPending ||
+    api.isPending ||
+    portal.isPending ||
+    feishu.isPending ||
+    slack.isPending
+  )
     return <PageContainer />;
-  if (!mail.can && !api.can && !portal.can && !feishu.can)
+  if (!mail.can && !api.can && !portal.can && !feishu.can && !slack.can)
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
         <section className='w-full max-w-lg space-y-3 text-center'>
@@ -401,7 +423,8 @@ export default function ChannelsPage(): ReactElement {
       <ul className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
         <PortalChannel canRead={portal.can} />
         {mail.can ? <MailChannel /> : null}
-        {feishu.can ? <FeishuChannel /> : null}
+        {feishu.can ? <ImChannel source='feishu' /> : null}
+        {slack.can ? <ImChannel source='slack' /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>
     </PageContainer>

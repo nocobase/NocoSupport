@@ -163,6 +163,7 @@ export const TICKET_SOURCES = [
   'email',
   'api',
   'feishu',
+  'slack',
 ] as const;
 export const ENTRY_TYPES = [
   'customerMessage',

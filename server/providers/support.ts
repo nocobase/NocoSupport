@@ -29,6 +29,7 @@ import {
   ASSIGNMENT_RULES_SETTINGS,
   API_CLIENTS_SETTINGS,
   FEISHU_SETTINGS,
+  SLACK_SETTINGS,
   DEMO_DATA_SETTINGS,
   FILES_SETTINGS,
   approvalsApplied,
@@ -296,6 +297,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [WORKFLOWS_SETTINGS, 'workflows'],
       [API_CLIENTS_SETTINGS, 'apiClients'],
       [FEISHU_SETTINGS, 'feishu'],
+      [SLACK_SETTINGS, 'slack'],
       [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({

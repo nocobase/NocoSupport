@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import FeishuBindingPage from '../../client/pages/support/feishu/binding.js';
 import FeishuPage from '../../client/pages/support/feishu/index.js';
-import { TicketFeishuPanel } from '../../client/pages/support/feishu/ticket-panel.js';
+import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
 import {
   apiError,
   renderSupport,
@@ -216,17 +216,22 @@ it('shows a reply that did not get through, and sends it again only for who may 
     ],
   };
   const api = vi.fn((call: ApiCall) =>
-    call.method === 'GET' && call.path === 'tickets/ticket-1/feishu'
+    call.method === 'GET' && call.path === 'tickets/ticket-1/imThread'
       ? { data: answer }
-      : call.path === 'tickets/ticket-1/feishu/deliveries/delivery-1/retry'
+      : call.path === 'tickets/ticket-1/imThread/deliveries/delivery-1/retry'
         ? new Response(null, { status: 204 })
         : new Response(null, { status: 404 }),
   );
   await renderSupport(
-    <TicketFeishuPanel ticketId='ticket-1' canHandle revision={0} />,
+    <TicketImPanel
+      ticketId='ticket-1'
+      source='feishu'
+      canHandle
+      revision={0}
+    />,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText('Group: 客户群')).toBeTruthy();
+  expect(await screen.findByText('From: 客户群')).toBeTruthy();
   expect(screen.getByText('Failed')).toBeTruthy();
   // A sent reply needs no line of its own.
   expect(screen.queryByText('Sent')).toBeNull();
@@ -236,13 +241,18 @@ it('shows a reply that did not get through, and sends it again only for who may 
       api.mock.calls.some(
         ([call]) =>
           call.method === 'POST' &&
-          call.path === 'tickets/ticket-1/feishu/deliveries/delivery-1/retry',
+          call.path === 'tickets/ticket-1/imThread/deliveries/delivery-1/retry',
       ),
     ).toBe(true),
   );
   cleanup();
   await renderSupport(
-    <TicketFeishuPanel ticketId='ticket-1' canHandle={false} revision={0} />,
+    <TicketImPanel
+      ticketId='ticket-1'
+      source='feishu'
+      canHandle={false}
+      revision={0}
+    />,
     { api, grants: {}, route: '/' },
   );
   expect(await screen.findByText('Failed')).toBeTruthy();

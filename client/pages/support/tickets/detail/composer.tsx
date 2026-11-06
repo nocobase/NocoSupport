@@ -149,7 +149,8 @@ export function Composer({
     (ticket.portalVisible ||
       ticket.hasMailThread ||
       ticket.source === 'api' ||
-      ticket.source === 'feishu') &&
+      ticket.source === 'feishu' ||
+      ticket.source === 'slack') &&
     !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();

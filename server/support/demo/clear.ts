@@ -293,18 +293,18 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'id',
       tracked.companyServices,
     );
-    // A Feishu group someone bound to a demo company goes back to unbound, and what hung off its tickets goes.
+    // A group someone bound to a demo company goes back to unbound, and what hung off its tickets goes.
     if (tickets.length) {
       for (const table of [
-        'supportFeishuThreads',
-        'supportFeishuMessages',
-        'supportFeishuDeliveries',
+        'supportImThreads',
+        'supportImMessages',
+        'supportImDeliveries',
       ])
         await deleteWhere(connection, table, 'ticketId', tickets);
     }
     if (companies.length)
       await connection.query
-        .updateTable('supportFeishuGroups')
+        .updateTable('supportImGroups')
         .set({ companyId: null, contactId: null })
         .where('companyId', 'in', companies)
         .execute();

@@ -13,6 +13,7 @@ import {
   Paperclip,
   Route,
   Shuffle,
+  Slack,
   SquareCheckBig,
   Stamp,
   Tags,
@@ -980,6 +981,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             },
             breadcrumb: { title: 'feishu.bind' },
             componentLoader: () => import('./pages/support/feishu/binding.js'),
+          },
+        ],
+      },
+      {
+        // The Slack connection, and which channel is which company: /settings/slack.
+        name: 'supportSlack',
+        path: '/slack',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.slack' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.slack', icon: Slack },
+        componentLoader: () => import('./pages/support/slack/index.js'),
+        children: [
+          {
+            name: 'supportSlackGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.slack' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'slack.bind' },
+            componentLoader: () => import('./pages/support/slack/binding.js'),
           },
         ],
       },

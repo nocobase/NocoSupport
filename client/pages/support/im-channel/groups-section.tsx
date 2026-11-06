@@ -1,0 +1,252 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { MoreHorizontalIcon } from 'lucide-react';
+import { type ReactElement, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { useListData } from '#hooks/use-list-data';
+
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import type { ImGroup } from './types.js';
+
+/** The groups a channel's bot was mentioned in, and which company each is. A channel gives its own words for what it calls them. */
+export function ImGroupsSection({
+  request,
+  editable,
+  base,
+  title,
+  hint,
+}: {
+  readonly request: ReturnType<typeof useListData<{ data: ImGroup[] }>>;
+  readonly editable: boolean;
+  /** The channel's path under the API, such as `supportFeishu`. */
+  readonly base: string;
+  readonly title: string;
+  readonly hint: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [unbinding, setUnbinding] = useState<ImGroup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nameOf = (group: ImGroup) => group.name ?? t('imChannel.unnamed');
+
+  async function unbind(group: ImGroup): Promise<void> {
+    setBusy(true);
+    try {
+      await api.request({
+        path: `${base}/groups/${encodeURIComponent(group.id)}/binding`,
+        method: 'DELETE',
+      });
+      setUnbinding(null);
+    } catch {
+      toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
+    } finally {
+      setBusy(false);
+      request.reload();
+    }
+  }
+
+  async function retry(group: ImGroup): Promise<void> {
+    try {
+      await api.request({
+        path: `${base}/groups/${encodeURIComponent(group.id)}/retry`,
+        method: 'POST',
+      });
+      toaster.show({ type: 'success', title: t('imChannel.retried') });
+    } catch {
+      toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
+    } finally {
+      request.reload();
+    }
+  }
+
+  const columns: ColumnDef<ImGroup>[] = [
+    {
+      id: 'name',
+      header: t('imChannel.fields.name'),
+      cell: ({ row }) => (
+        <span className='font-medium'>{nameOf(row.original)}</span>
+      ),
+    },
+    {
+      id: 'kind',
+      header: t('imChannel.fields.kind'),
+      cell: ({ row }) =>
+        t(row.original.external ? 'imChannel.external' : 'imChannel.internal'),
+    },
+    {
+      id: 'company',
+      header: t('imChannel.fields.company'),
+      cell: ({ row }) =>
+        row.original.company ? (
+          row.original.company.name
+        ) : (
+          <Badge variant='outline'>{t('imChannel.unbound')}</Badge>
+        ),
+    },
+    {
+      id: 'contact',
+      header: t('imChannel.fields.contact'),
+      cell: ({ row }) => row.original.contact?.name ?? '—',
+    },
+    {
+      id: 'messages',
+      header: t('imChannel.fields.messages'),
+      cell: ({ row }) => (
+        <span className='flex flex-col'>
+          {row.original.waiting ? (
+            <span>
+              {t('imChannel.waiting', { count: row.original.waiting })}
+            </span>
+          ) : null}
+          {row.original.failed ? (
+            <span className='text-destructive'>
+              {t('imChannel.failed', { count: row.original.failed })}
+            </span>
+          ) : null}
+          {!row.original.waiting && !row.original.failed ? '—' : null}
+        </span>
+      ),
+    },
+    ...(editable
+      ? [
+          {
+            id: 'actions',
+            header: () => (
+              <span className='sr-only'>{t('imChannel.fields.actions')}</span>
+            ),
+            cell: ({ row }) => (
+              <div className='flex justify-end'>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon'
+                        aria-label={nameOf(row.original)}
+                      />
+                    }
+                  >
+                    <MoreHorizontalIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align='end'>
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          void navigate({
+                            pathname: `groups/${row.original.id}/binding`,
+                            search: location.search,
+                          })
+                        }
+                      >
+                        {t(
+                          row.original.company
+                            ? 'imChannel.rebind'
+                            : 'imChannel.bind',
+                        )}
+                      </DropdownMenuItem>
+                      {row.original.failed ? (
+                        <DropdownMenuItem
+                          onClick={() => void retry(row.original)}
+                        >
+                          {t('imChannel.retry')}
+                        </DropdownMenuItem>
+                      ) : null}
+                      {row.original.company ? (
+                        <DropdownMenuItem
+                          variant='destructive'
+                          onClick={() => setUnbinding(row.original)}
+                        >
+                          {t('imChannel.unbind')}
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ),
+          } satisfies ColumnDef<ImGroup>,
+        ]
+      : []),
+  ];
+
+  return (
+    <section className='flex flex-col gap-3'>
+      <div>
+        <h2 className='text-base font-medium'>{title}</h2>
+        <p className='text-sm text-muted-foreground'>{hint}</p>
+      </div>
+      {request.error ? (
+        <LoadError error={request.error} onRetry={request.reload} />
+      ) : request.loading ? (
+        <TableSkeleton />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={request.data?.data ?? []}
+          pagination={false}
+          emptyMessage={t('imChannel.noGroups')}
+        />
+      )}
+      <AlertDialog
+        open={unbinding !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setUnbinding(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {unbinding
+                ? t('imChannel.unbindTitle', { name: nameOf(unbinding) })
+                : null}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('imChannel.unbindDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              variant='destructive'
+              onClick={(event) => {
+                event.preventDefault();
+                if (unbinding) void unbind(unbinding);
+              }}
+            >
+              {t('imChannel.unbind')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 // Turns what Feishu sends into the text a timeline keeps. Text and rich text come through as words; anything else, whose
 // bytes this channel does not transfer, is said to exist rather than dropped.
 
-import { feishuCopy } from '../../support/feishu-outbox.js';
+import { imCopy } from '../../support/im-outbox.js';
 
 export interface FeishuMention {
   readonly key: string;
@@ -68,7 +68,7 @@ function postNode(
         : `@${text(node.user_name)}`;
     case 'img':
     case 'media':
-      return feishuCopy(locale, 'attachment');
+      return imCopy(locale, 'attachment');
     default:
       return text(node.text);
   }
@@ -120,12 +120,5 @@ export function messageWords(input: {
   if (trimmed) return trimmed;
   return messageType === 'text' || messageType === 'post'
     ? ''
-    : feishuCopy(locale, 'nonText', { type: messageType });
-}
-
-/** A ticket's title from its first line. */
-export function titleOf(words: string, fallback: string): string {
-  const line = words.split('\n').find((candidate) => candidate.trim());
-  const title = (line ?? fallback).trim();
-  return title.length > 80 ? `${title.slice(0, 80)}…` : title;
+    : imCopy(locale, 'nonText', { type: messageType });
 }

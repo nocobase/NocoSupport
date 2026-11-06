@@ -1,0 +1,261 @@
+import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useEffect, useState } from 'react';
+import { Outlet } from 'react-router';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '#components/ui/field';
+import { Input } from '#components/ui/input';
+import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
+import { useListData } from '#hooks/use-list-data';
+
+import { reasonOf, statusOf } from '../errors.js';
+import { ImGroupsSection } from '../im-channel/groups-section.js';
+import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { LoadError } from '../load-error.js';
+import { RequiredMark } from '../required-mark.js';
+import { TableSkeleton } from '../skeletons.js';
+import type { SlackApp } from './types.js';
+
+const FORM_ID = 'slack-app-form';
+
+/** Route `/settings/slack`: the app this deployment connects, and which channel is which company. */
+export default function SlackPage(): ReactElement {
+  const { t } = useTranslation();
+  const can = useCan({
+    resource: { type: 'settings', id: 'support.slack' },
+    action: 'update',
+  });
+  const app = useListData<{ data: SlackApp }>('supportSlack');
+  const groups = useListData<{ data: ImGroup[] }>('supportSlack/groups');
+  const context: ImOutletContext = {
+    reload: groups.reload,
+    groups: groups.data?.data,
+  };
+  return (
+    <>
+      <PageContainer>
+        <PageHeader
+          title={t('slack.title')}
+          description={t('slack.description')}
+        />
+        {app.error ? (
+          <LoadError error={app.error} onRetry={app.reload} />
+        ) : app.data ? (
+          <AppForm
+            key={String(app.data.data.configured)}
+            app={app.data.data}
+            editable={can.can}
+            onSaved={app.reload}
+          />
+        ) : (
+          <TableSkeleton />
+        )}
+        <ImGroupsSection
+          request={groups}
+          editable={can.can}
+          base='supportSlack'
+          title={t('slack.groups')}
+          hint={t('slack.groupsHint')}
+        />
+      </PageContainer>
+      <Outlet context={context} />
+    </>
+  );
+}
+
+function AppForm({
+  app,
+  editable,
+  onSaved,
+}: {
+  readonly app: SlackApp;
+  readonly editable: boolean;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const [botToken, setBotToken] = useState('');
+  const [appToken, setAppToken] = useState('');
+  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  const [errors, setErrors] = useState<{
+    botToken?: string;
+    appToken?: string;
+    root?: string;
+  }>({});
+  const [busy, setBusy] = useState(false);
+
+  // The connection comes up shortly after saving.
+  useEffect(() => {
+    if (app.connection.state !== 'connecting') return;
+    const timer = window.setTimeout(onSaved, 2000);
+    return () => window.clearTimeout(timer);
+  }, [app.connection.state, onSaved]);
+
+  async function save(): Promise<void> {
+    const next = {
+      botToken:
+        botToken || app.configured ? undefined : t('slack.botTokenRequired'),
+      appToken:
+        appToken || app.configured ? undefined : t('slack.appTokenRequired'),
+    };
+    if (next.botToken || next.appToken) {
+      setErrors(next);
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    try {
+      await api.request({
+        path: 'supportSlack',
+        method: 'PUT',
+        json: {
+          ...(botToken ? { botToken } : {}),
+          ...(appToken ? { appToken } : {}),
+          enabled,
+        },
+      });
+      setBotToken('');
+      setAppToken('');
+      toaster.show({ type: 'success', title: t('slack.saved') });
+      onSaved();
+    } catch (failure: unknown) {
+      const reason = reasonOf(failure);
+      setErrors({
+        root:
+          reason === 'SLACK_CREDENTIALS_REFUSED'
+            ? refusal(failure, t)
+            : reason === 'SLACK_UNREACHABLE'
+              ? t('slack.unreachable')
+              : reason === 'SLACK_SECRETS_NOT_CONFIGURED'
+                ? t('slack.secretsNotConfigured')
+                : statusOf(failure) === 403
+                  ? t('support.saveError.forbidden')
+                  : t('supportEdit.saveFailed'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className='mb-8 flex flex-col gap-3'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <h2 className='text-base font-medium'>{t('slack.connection')}</h2>
+        <Badge
+          variant={app.connection.state === 'error' ? 'destructive' : 'outline'}
+        >
+          {t(`imChannel.state.${app.connection.state}`)}
+        </Badge>
+        {app.botName ? (
+          <span className='text-sm text-muted-foreground'>
+            {t('slack.bot', { name: app.botName, team: app.teamName ?? '' })}
+          </span>
+        ) : null}
+      </div>
+      <form
+        id={FORM_ID}
+        noValidate
+        className='max-w-xl'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <FieldGroup>
+          <FieldDescription>{t('slack.connectionHint')}</FieldDescription>
+          {(
+            [
+              ['botToken', botToken, setBotToken, 'slack.botToken'],
+              ['appToken', appToken, setAppToken, 'slack.appToken'],
+            ] as const
+          ).map(([name, value, set, label]) => (
+            <Field key={name} data-invalid={Boolean(errors[name])}>
+              <FieldLabel htmlFor={`${FORM_ID}-${name}`}>
+                {t(label)}
+                {app.configured ? null : <RequiredMark />}
+              </FieldLabel>
+              <Input
+                id={`${FORM_ID}-${name}`}
+                type='password'
+                autoComplete='new-password'
+                disabled={!editable}
+                value={value}
+                placeholder={app.configured ? t('slack.tokenSaved') : undefined}
+                aria-invalid={errors[name] ? true : undefined}
+                onChange={(event) => set(event.target.value)}
+              />
+              <FieldError
+                errors={[errors[name] ? { message: errors[name] } : undefined]}
+              />
+            </Field>
+          ))}
+          <Field orientation='horizontal'>
+            <Switch
+              id={`${FORM_ID}-enabled`}
+              disabled={!editable}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
+              {t('slack.enabled')}
+            </FieldLabel>
+          </Field>
+          {errors.root ? (
+            <FieldError errors={[{ message: errors.root }]} />
+          ) : null}
+          {app.connection.error ? (
+            <FieldError errors={[{ message: app.connection.error }]} />
+          ) : null}
+          {editable ? (
+            <div>
+              <Button type='submit' disabled={busy}>
+                {busy ? <Spinner data-icon='inline-start' /> : null}
+                {t('slack.save')}
+              </Button>
+            </div>
+          ) : null}
+        </FieldGroup>
+      </form>
+    </section>
+  );
+}
+
+/** Which token Slack refused, and with what code, as the server passes them on. */
+function refusal(
+  failure: unknown,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const payload =
+    failure instanceof ApiClientError
+      ? (failure.payload as
+          | {
+              readonly error?: {
+                readonly metadata?: {
+                  readonly code?: unknown;
+                  readonly field?: unknown;
+                };
+              };
+            }
+          | undefined)
+      : undefined;
+  const metadata = payload?.error?.metadata;
+  return t('slack.refused', {
+    field: t(
+      metadata?.field === 'appToken' ? 'slack.appToken' : 'slack.botToken',
+    ),
+    code: typeof metadata?.code === 'string' ? metadata.code : '—',
+  });
+}

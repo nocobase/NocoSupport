@@ -613,7 +613,7 @@ export function companyRoutes(
               .where('revokedAt', 'is', null)
               .executeTakeFirst(),
             connection.query
-              .selectFrom('supportFeishuGroups')
+              .selectFrom('supportImGroups')
               .select('id')
               .where('companyId', '=', companyId)
               .executeTakeFirst(),

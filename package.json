@@ -13,6 +13,8 @@
     "templatePackage": "@nocobase/app-template-default"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "ws": "^8.22.0",
     "@ai-sdk/react": "4.0.131",
     "@base-ui/react": "^1.6.0",
     "@dicebear/core": "^9.4.3",
@@ -144,6 +146,8 @@
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "1.76.0",
+    "@slack/socket-mode": "3.1.1",
+    "@slack/web-api": "8.3.0",
     "zod": "^4.6.5",
     "@oclif/core": "^4.14.0",
     "better-auth": "1.7.5",

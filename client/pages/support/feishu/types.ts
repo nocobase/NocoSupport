@@ -11,21 +11,3 @@ export interface FeishuApp {
     readonly error: string | null;
   };
 }
-
-export interface FeishuGroup {
-  readonly id: string;
-  readonly chatId: string;
-  readonly name: string | null;
-  readonly external: boolean;
-  readonly company: { readonly id: string; readonly name: string } | null;
-  readonly contact: { readonly id: string; readonly name: string } | null;
-  readonly locale: 'zh-CN' | 'en-US';
-  readonly waiting: number;
-  readonly failed: number;
-  readonly createdAt: string;
-}
-
-export interface FeishuOutletContext {
-  readonly reload: () => void;
-  readonly groups: readonly FeishuGroup[] | undefined;
-}

@@ -1,0 +1,650 @@
+import { randomUUID } from 'node:crypto';
+
+import { ApiError } from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+
+import { recordCustomerMessage } from '../../support/customer-message.js';
+import {
+  imCopy,
+  queueImDelivery,
+  type ImProvider,
+} from '../../support/im-outbox.js';
+import {
+  noticeSafely,
+  recordNotices,
+  ticketLabel,
+} from '../../support/inbox.js';
+import { myTicketPath } from '../../support/inbox-senders.js';
+import { titleOf } from './title.js';
+import {
+  appendEntry,
+  createTicket,
+  reopenWithinDays,
+} from '../../support/tickets.js';
+
+// A customer group as a channel, whichever service the group is on. Mentioning the bot opens a ticket, and writing in that
+// ticket's thread continues it. What matters is stored the moment it arrives, because these services send it again unless
+// it is answered within seconds, and handled afterwards; everything else said in a group is never stored at all. Failures
+// come back to people: a message that keeps failing shows in settings, and a reply that could not be sent tells the
+// ticket's owner.
+
+export type Row = Record<string, unknown>;
+
+export type ImConnectionState = 'off' | 'connecting' | 'connected' | 'error';
+
+export interface ImLogger {
+  warn(bindings: Record<string, unknown>, message: string): void;
+}
+
+/** A message that concerns a ticket, as the channel's service delivered it. */
+export interface ImInbound {
+  readonly messageId: string;
+  readonly chatId: string;
+  /** The message a reply hangs off; the message itself when it starts one. */
+  readonly rootMessageId: string;
+  readonly senderId: string | null;
+  /** Written by someone of the organization running this application. */
+  readonly fromOwnTenant: boolean;
+  readonly mentionsBot: boolean;
+  readonly messageType: string;
+  readonly content: string;
+  readonly mentions: readonly unknown[] | null;
+}
+
+const BACKOFF_MINUTES = [1, 5, 15, 60] as const;
+const CLAIM_MS = 2 * 60_000;
+const BATCH = 20;
+const RETENTION_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export const str = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : '';
+
+export abstract class ImChannelService {
+  abstract readonly provider: ImProvider;
+  private draining: Promise<void> | null = null;
+  protected connection: { state: ImConnectionState; error: string | null } = {
+    state: 'off',
+    error: null,
+  };
+
+  constructor(
+    protected readonly database: DatabaseManager,
+    private readonly runtime: () => LifecycleRuntime,
+    protected readonly logger: ImLogger,
+  ) {}
+
+  protected root(): DatabaseConnection {
+    return this.database.connection();
+  }
+
+  get connectionStatus(): { state: ImConnectionState; error: string | null } {
+    return this.connection;
+  }
+
+  /** The saved connection settings, when there are any. */
+  abstract app(): Promise<Row | undefined>;
+  /** Sends a text into a thread and answers the sent message's id; `uuid` stays the same across attempts. */
+  protected abstract send(
+    app: Row,
+    target: { chatId: string; messageId: string; text: string; uuid: string },
+  ): Promise<string>;
+  /** What the service says about a group. */
+  protected abstract groupDetails(
+    app: Row,
+    chatId: string,
+  ): Promise<{ name: string | null; external: boolean }>;
+  /** The sender's name as far as the service says it; a message with none just goes unsigned. */
+  protected abstract senderName(
+    app: Row,
+    chatId: string,
+    senderId: string,
+  ): Promise<string | null>;
+  /** What a stored message says, in words for a timeline. */
+  protected abstract wordsOf(
+    app: Row,
+    message: Row,
+    locale: unknown,
+  ): Promise<string>;
+  /** An error's short code for the delivery log. */
+  protected abstract errorCode(error: unknown): string;
+
+  private scoped(table: string) {
+    return this.root()
+      .query.selectFrom(table)
+      .selectAll()
+      .where('provider', '=', this.provider);
+  }
+
+  /** Whether a thread is a ticket's, so writing in it needs no mention. */
+  protected async isTicketThread(rootMessageId: string): Promise<boolean> {
+    return Boolean(
+      await this.scoped('supportImThreads')
+        .where('rootMessageId', '=', rootMessageId)
+        .executeTakeFirst(),
+    );
+  }
+
+  /** Stores a message that concerns a ticket, once however often it is delivered, and starts handling it. */
+  protected async store(inbound: ImInbound): Promise<void> {
+    const known = () =>
+      this.scoped('supportImMessages')
+        .where('messageId', '=', inbound.messageId)
+        .executeTakeFirst();
+    if (await known()) return;
+    const now = new Date();
+    try {
+      await this.root()
+        .query.insertInto('supportImMessages')
+        .values({
+          id: randomUUID(),
+          provider: this.provider,
+          messageId: inbound.messageId,
+          chatId: inbound.chatId,
+          rootMessageId: inbound.rootMessageId,
+          senderId: inbound.senderId,
+          fromOwnTenant: inbound.fromOwnTenant,
+          mentionsBot: inbound.mentionsBot,
+          messageType: inbound.messageType,
+          content: inbound.content,
+          mentions: inbound.mentions,
+          state: 'pending',
+          attempts: 0,
+          nextAttemptAt: now,
+          createdAt: now,
+        })
+        .execute();
+    } catch (error) {
+      // The same message can reach two connections at once: the unique id stops the second.
+      if (!(await known())) throw error;
+      return;
+    }
+    void this.drain().catch((error: unknown) => {
+      this.logger.warn({ error: String(error) }, 'IM handling failed.');
+    });
+  }
+
+  /** Handles what arrived and sends what is owed. Concurrent calls in this process share one run. */
+  drain(): Promise<void> {
+    this.draining ??= this.run().finally(() => {
+      this.draining = null;
+    });
+    return this.draining;
+  }
+
+  private async run(): Promise<void> {
+    const app = await this.app();
+    if (!app) return;
+    await this.drainTable('supportImMessages', (row, now) =>
+      this.handleClaimed(app, row, now),
+    );
+    await this.drainTable('supportImDeliveries', (row, now) =>
+      this.sendClaimed(app, row, now),
+    );
+  }
+
+  /** One at a time, oldest first: a ticket's messages stay in order, and these services limit how fast a group is written. */
+  private async drainTable(
+    table: string,
+    work: (row: Row, now: Date) => Promise<void>,
+  ): Promise<void> {
+    for (;;) {
+      const now = new Date();
+      const due = await this.scoped(table)
+        .where((eb) =>
+          eb.or([
+            eb.and([
+              eb('state', '=', 'pending'),
+              eb('nextAttemptAt', '<=', now),
+            ]),
+            eb.and([
+              eb('state', '=', 'processing'),
+              eb('claimedUntil', '<=', now),
+            ]),
+          ]),
+        )
+        .orderBy('createdAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(BATCH)
+        .execute();
+      if (!due.length) return;
+      for (const row of due) await work(row, now);
+      if (due.length < BATCH) return;
+    }
+  }
+
+  private async claim(table: string, row: Row, now: Date): Promise<boolean> {
+    const result = await this.root()
+      .query.updateTable(table)
+      .set({
+        state: 'processing',
+        claimedUntil: new Date(now.getTime() + CLAIM_MS),
+      })
+      .where('id', '=', str(row.id))
+      .where('state', '=', str(row.state))
+      .where('attempts', '=', Number(row.attempts))
+      .execute();
+    return result.updatedCount === 1;
+  }
+
+  private async setMessage(id: string, values: Row): Promise<void> {
+    await this.root()
+      .query.updateTable('supportImMessages')
+      .set({ claimedUntil: null, nextAttemptAt: null, ...values })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  private async handleClaimed(app: Row, row: Row, now: Date): Promise<void> {
+    if (!(await this.claim('supportImMessages', row, now))) return;
+    const id = str(row.id);
+    try {
+      await this.handle(app, row);
+    } catch (error) {
+      const attempts = Number(row.attempts) + 1;
+      const wait = BACKOFF_MINUTES[attempts - 1];
+      this.logger.warn(
+        { messageId: str(row.messageId), error: String(error) },
+        'An IM message could not be handled.',
+      );
+      await this.setMessage(id, {
+        state: wait === undefined ? 'failed' : 'pending',
+        attempts,
+        reason: 'HANDLING_FAILED',
+        nextAttemptAt:
+          wait === undefined ? null : new Date(Date.now() + wait * 60_000),
+      });
+    }
+  }
+
+  /** The group a message came from, registered the first time it is seen so it can be bound in settings. */
+  private async groupOf(app: Row, chatId: string): Promise<Row> {
+    const read = () =>
+      this.scoped('supportImGroups')
+        .where('chatId', '=', chatId)
+        .executeTakeFirst();
+    const found = await read();
+    if (found) return found;
+    let details: { name: string | null; external: boolean } = {
+      name: null,
+      external: false,
+    };
+    try {
+      details = await this.groupDetails(app, chatId);
+    } catch (error) {
+      // The group still needs to appear; settings names it as unnamed until someone binds it.
+      this.logger.warn(
+        { chatId, error: String(error) },
+        'Could not read a group.',
+      );
+    }
+    const now = new Date();
+    try {
+      await this.root()
+        .query.insertInto('supportImGroups')
+        .values({
+          id: randomUUID(),
+          provider: this.provider,
+          chatId,
+          name: details.name,
+          external: details.external,
+          companyId: null,
+          contactId: null,
+          locale: 'zh-CN',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+    } catch {
+      // Another process registered it first; it is read below either way.
+    }
+    const group = await read();
+    if (!group) throw new Error('The group could not be registered.');
+    return group;
+  }
+
+  private async nameOf(
+    app: Row,
+    chatId: string,
+    senderId: string,
+  ): Promise<string | null> {
+    try {
+      return await this.senderName(app, chatId, senderId);
+    } catch {
+      return null;
+    }
+  }
+
+  private async handle(app: Row, row: Row): Promise<void> {
+    const id = str(row.id);
+    const chatId = str(row.chatId);
+    const messageId = str(row.messageId);
+    const provider = this.provider;
+    const group = await this.groupOf(app, chatId);
+    const company = group.companyId
+      ? await this.root()
+          .query.selectFrom('companies')
+          .select('status')
+          .where('id', '=', str(group.companyId))
+          .executeTakeFirst()
+      : undefined;
+    const contact = group.contactId
+      ? await this.root()
+          .query.selectFrom('contacts')
+          .select(['id', 'userId', 'employed'])
+          .where('id', '=', str(group.contactId))
+          .executeTakeFirst()
+      : undefined;
+    const locale = group.locale;
+    if (company?.status !== 'active' || !contact?.employed) {
+      // Kept, not lost: binding the group picks it up. They are told once per message that it is waiting.
+      await this.root().transaction(async (connection) => {
+        await connection.query
+          .updateTable('supportImMessages')
+          .set({
+            state: 'waiting',
+            reason: 'GROUP_NOT_BOUND',
+            claimedUntil: null,
+            nextAttemptAt: null,
+          })
+          .where('id', '=', id)
+          .execute();
+        if (Number(row.attempts) === 0)
+          await queueImDelivery(connection, {
+            provider,
+            kind: 'notice',
+            chatId,
+            targetMessageId: messageId,
+            content: imCopy(locale, 'unbound'),
+          });
+      });
+      return;
+    }
+    const words = await this.wordsOf(app, row, locale);
+    if (!words) {
+      // Only a mention, nothing said: nothing to open a ticket about.
+      await this.setMessage(id, { state: 'processed', reason: 'EMPTY' });
+      return;
+    }
+    const senderId = str(row.senderId);
+    const name = senderId ? await this.nameOf(app, chatId, senderId) : null;
+    const signed = name ? `${name}：${words}` : words;
+    const actorId = str(app.serviceUserId);
+    const runtime = this.runtime();
+    const reopenDays = await reopenWithinDays(runtime, null);
+    const thread = await this.scoped('supportImThreads')
+      .where('rootMessageId', '=', str(row.rootMessageId))
+      .executeTakeFirst();
+    const staffInExternalGroup =
+      Boolean(group.external) && Boolean(row.fromOwnTenant);
+
+    if (!thread) {
+      await this.root().transaction(async (connection) => {
+        const created = await createTicket(
+          connection,
+          runtime,
+          {
+            title: titleOf(words, chatId),
+            description: signed,
+            companyId: str(group.companyId),
+            contactId: str(contact.id),
+            priority: 'normal',
+            tagIds: [],
+            ownerId: null,
+            source: provider,
+          },
+          actorId,
+        );
+        await connection.query
+          .insertInto('supportImThreads')
+          .values({
+            id: randomUUID(),
+            provider,
+            ticketId: created.id,
+            chatId,
+            rootMessageId: str(row.rootMessageId),
+            createdAt: new Date(),
+          })
+          .execute();
+        await queueImDelivery(connection, {
+          provider,
+          kind: 'ack',
+          chatId,
+          targetMessageId: str(row.rootMessageId),
+          content: imCopy(locale, 'ack', { number: created.number }),
+          ticketId: created.id,
+        });
+        await connection.query
+          .updateTable('supportImMessages')
+          .set({
+            state: 'processed',
+            reason: null,
+            ticketId: created.id,
+            claimedUntil: null,
+            nextAttemptAt: null,
+          })
+          .where('id', '=', id)
+          .execute();
+      });
+      return;
+    }
+
+    const ticketId = str(thread.ticketId);
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .select(['mergedIntoId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    const refuse = async () => {
+      await this.root().transaction(async (connection) => {
+        await connection.query
+          .updateTable('supportImMessages')
+          .set({
+            state: 'rejected',
+            reason: 'TICKET_FINISHED',
+            ticketId,
+            claimedUntil: null,
+            nextAttemptAt: null,
+          })
+          .where('id', '=', id)
+          .execute();
+        await queueImDelivery(connection, {
+          provider,
+          kind: 'notice',
+          chatId,
+          targetMessageId: messageId,
+          content: imCopy(locale, 'finished'),
+          ticketId,
+        });
+      });
+    };
+    if (!ticket || ticket.mergedIntoId) {
+      await refuse();
+      return;
+    }
+    try {
+      await this.root().transaction(async (connection) => {
+        let entryId: string;
+        if (staffInExternalGroup) {
+          // A colleague answering in the group: staff can tell it was said, but it is no support reply of record.
+          const entry = await appendEntry(connection, {
+            ticketId,
+            at: new Date(),
+            type: 'note',
+            actorType: 'person',
+            actorId,
+            content: signed,
+            customerVisible: false,
+          });
+          entryId = str(entry.id);
+        } else {
+          const recorded = await recordCustomerMessage(connection, runtime, {
+            ticketId,
+            reopenDays,
+            actorId,
+            authorId: contact.userId ? str(contact.userId) : null,
+            content: signed,
+            requestKey: `${provider}:${messageId}`,
+            refusal: (message) =>
+              new ApiError({
+                status: 'ABORTED',
+                reason: 'TICKET_FINISHED',
+                domain: 'support',
+                message,
+              }),
+            notFound: () =>
+              new ApiError({
+                status: 'ABORTED',
+                reason: 'TICKET_FINISHED',
+                domain: 'support',
+                message: 'The ticket is gone.',
+              }),
+          });
+          entryId = recorded.entryId;
+        }
+        await connection.query
+          .updateTable('supportImMessages')
+          .set({
+            state: 'processed',
+            reason: null,
+            ticketId,
+            entryId,
+            claimedUntil: null,
+            nextAttemptAt: null,
+          })
+          .where('id', '=', id)
+          .execute();
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.reason !== 'TICKET_FINISHED')
+        throw error;
+      await refuse();
+    }
+  }
+
+  private async sendClaimed(app: Row, row: Row, now: Date): Promise<void> {
+    if (!(await this.claim('supportImDeliveries', row, now))) return;
+    const id = str(row.id);
+    const finish = (values: Row) =>
+      this.root()
+        .query.updateTable('supportImDeliveries')
+        .set({ claimedUntil: null, nextAttemptAt: null, ...values })
+        .where('id', '=', id)
+        .execute();
+    try {
+      const sentMessageId = await this.send(app, {
+        chatId: str(row.chatId),
+        messageId: str(row.targetMessageId),
+        text: str(row.content),
+        uuid: id,
+      });
+      await finish({
+        state: 'sent',
+        attempts: Number(row.attempts) + 1,
+        lastError: null,
+        sentMessageId,
+        sentAt: new Date(),
+      });
+    } catch (error) {
+      const attempts = Number(row.attempts) + 1;
+      const wait = BACKOFF_MINUTES[attempts - 1];
+      await finish({
+        state: wait === undefined ? 'failed' : 'pending',
+        attempts,
+        lastError: this.errorCode(error).slice(0, 64),
+        nextAttemptAt:
+          wait === undefined ? null : new Date(Date.now() + wait * 60_000),
+      });
+      if (wait === undefined && row.kind === 'reply') await this.tellOwner(row);
+    }
+  }
+
+  /** A reply the customer never got is a person's to deal with. */
+  private async tellOwner(row: Row): Promise<void> {
+    const ticketId = str(row.ticketId);
+    const connection = this.root();
+    const ticket = await connection.query
+      .selectFrom('tickets')
+      .select(['id', 'number', 'title', 'ownerId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    if (!ticket?.ownerId) return;
+    const label = ticketLabel(ticket.number);
+    await noticeSafely(connection, 'imReplyUndelivered', (savepoint) =>
+      recordNotices(savepoint, [
+        {
+          key: `ticketReplyUndelivered:${str(row.id)}`,
+          userId: str(ticket.ownerId),
+          type: 'ticketReplyUndelivered',
+          subject: { type: 'ticket', id: ticketId, label },
+          data: {
+            ticket: {
+              id: ticketId,
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            },
+          },
+          targetPath: myTicketPath(ticketId),
+          params: { label, title: str(ticket.title) },
+        },
+      ]),
+    );
+  }
+
+  /** A failed reply goes round again from the first attempt; false when there is no failed one by this id. */
+  async retryDelivery(ticketId: string, deliveryId: string): Promise<boolean> {
+    const result = await this.root()
+      .query.updateTable('supportImDeliveries')
+      .set({
+        state: 'pending',
+        attempts: 0,
+        nextAttemptAt: new Date(),
+        lastError: null,
+      })
+      .where('id', '=', deliveryId)
+      .where('ticketId', '=', ticketId)
+      .where('provider', '=', this.provider)
+      .where('state', '=', 'failed')
+      .execute();
+    return result.updatedCount === 1;
+  }
+
+  /** What waited for this group, or failed in it, is tried again. */
+  async requeueGroup(chatId: string): Promise<number> {
+    const result = await this.root()
+      .query.updateTable('supportImMessages')
+      .set({
+        state: 'pending',
+        attempts: 1,
+        nextAttemptAt: new Date(),
+        reason: null,
+      })
+      .where('provider', '=', this.provider)
+      .where('chatId', '=', chatId)
+      .where('state', 'in', ['waiting', 'failed'])
+      .execute();
+    return result.updatedCount ?? 0;
+  }
+
+  /** Handled messages and sent replies are kept for a month; what still needs a person is kept until it is dealt with. */
+  async prune(now = new Date()): Promise<void> {
+    const before = new Date(now.getTime() - RETENTION_DAYS * DAY_MS);
+    await this.root()
+      .query.deleteFrom('supportImMessages')
+      .where('provider', '=', this.provider)
+      .where('state', 'in', ['processed', 'rejected'])
+      .where('createdAt', '<', before)
+      .execute();
+    await this.root()
+      .query.deleteFrom('supportImDeliveries')
+      .where('provider', '=', this.provider)
+      .where('state', '=', 'sent')
+      .where('createdAt', '<', before)
+      .execute();
+  }
+}

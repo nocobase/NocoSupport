@@ -20,7 +20,7 @@ Responses list every field by name, as the portal's do. Do not spread a row into
 
 ## Adding a ticket source
 
-A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel (`feishu` and `api` always do): the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
+A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel (`api`, `feishu` and `slack` always do): the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
 
 A source with something to set up also gets a row on the Channels overview, `client/pages/support/channels/index.tsx`, and its page goes under the `supportChannels` route group, keeping its own address and permission.
 
@@ -32,11 +32,13 @@ Notices carry references and the customer's status words, never content: keep it
 
 Every outbound request goes through `SupportWebhookService.send`, which applies `targetProblem` and `guardedLookup`. Do not call a configured URL any other way: this is what keeps a webhook from reaching what only the server can reach. `allowPrivateTargets` is for development and tests.
 
-## Feishu
+## Group channels: Feishu and Slack
 
-`docs/support-feishu.md` describes the channel as an administrator sees it. `SupportFeishuService.receive` runs inside Feishu's three-second window, so it only stores; `drain` does the work. It stores nothing that does not concern a ticket, and the sensitive scope for all group messages depends on that staying true.
+`docs/support-feishu.md` and `docs/support-slack.md` describe the channels as an administrator sees them. `ImChannelService` in `server/providers/support-im/service.ts` is the flow they share, over the `supportIm*` tables, whose rows name their `provider`: storing, opening a ticket, continuing its thread, refusing on a finished ticket, delivering with retries and telling the owner. A subclass says only what is particular: its connection, what an event looks like, how to send, and what the service says about a group and a person. A third channel should be another subclass, a `provider` value and an `imGroupRoutes` mount, not another copy.
 
-Everything asked of Feishu goes through `FeishuGateway`. Keep its per-instance token cache: the SDK's default is process-wide and keyed by app id, so a wrong secret for a known app id would pass the check on save. A support reply queues through `queueFeishuReply` in the entries route, in the reply's transaction.
+`receive` runs inside the service's acknowledgement window, so it only stores; `drain` does the work. It stores nothing that does not concern a ticket, and the scopes for reading all group messages depend on that staying true.
+
+Everything asked of a service goes through its gateway. Keep `FeishuGateway`'s per-instance token cache: the SDK's default is process-wide and keyed by app id, so a wrong secret for a known app id would pass the check on save. Keep `SlackGateway` from retrying inside a call, so one rate limit does not hold up a whole run; the service retries on its own schedule. Slack has no idempotency key, so a retry after a lost answer can repeat a reply. A support reply queues through `queueImReply` in the entries route, in the reply's transaction.
 
 ## Deleting
 

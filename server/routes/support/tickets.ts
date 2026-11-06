@@ -20,7 +20,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { queueFeishuReply } from '../../support/feishu-outbox.js';
+import { queueImReply } from '../../support/im-outbox.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { recordEndedNextResponse } from '../../support/next-responses.js';
 import { slaOnReply, slaSchedule, startOfLocalDay } from '../../support/sla.js';
@@ -1267,7 +1267,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               fileIds: input.fileIds,
             });
             if (input.type === 'reply')
-              await queueFeishuReply(transaction, {
+              await queueImReply(transaction, {
                 ticketId,
                 entryId: str(entry.id),
                 content: input.content || '',
@@ -1288,6 +1288,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               input.type === 'reply' ||
               (row.source !== 'api' &&
                 row.source !== 'feishu' &&
+                row.source !== 'slack' &&
                 !(await hasMailThread(transaction, ticketId)) &&
                 (await portalAudienceOf(transaction, row)) === null);
             const changes = responds

@@ -290,7 +290,7 @@ async function world(testApp: TestApp, app: { container: any }) {
 
 const ticketOfMessage = async (connection: any, messageId: string) => {
   const row = await connection.query
-    .selectFrom('supportFeishuMessages')
+    .selectFrom('supportImMessages')
     .select(['ticketId', 'state', 'reason'])
     .where('messageId', '=', messageId)
     .executeTakeFirstOrThrow();
@@ -366,7 +366,7 @@ test('what is not about a ticket is not stored, and a message from before the bi
   const w = await world(testApp, app);
   const stored = () =>
     connection.query
-      .selectFrom('supportFeishuMessages')
+      .selectFrom('supportImMessages')
       .select('messageId')
       .where('chatId', '=', w.chatId)
       .execute();
@@ -549,7 +549,7 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   await w.service.drain();
   const row = () =>
     connection.query
-      .selectFrom('supportFeishuDeliveries')
+      .selectFrom('supportImDeliveries')
       .selectAll()
       .where('ticketId', '=', ticketId)
       .where('kind', '=', 'reply')
@@ -562,7 +562,7 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   });
   for (let attempt = 2; attempt <= 5; attempt += 1) {
     await connection.query
-      .updateTable('supportFeishuDeliveries')
+      .updateTable('supportImDeliveries')
       .set({ nextAttemptAt: new Date(Date.now() - 1000) })
       .where('id', '=', delivery.id as string)
       .execute();
@@ -578,9 +578,9 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
     .execute();
   expect(notices).toEqual([{ type: 'ticketReplyUndelivered' }]);
 
-  const panel = await send(w.agent, 'GET', `/tickets/${ticketId}/feishu`);
+  const panel = await send(w.agent, 'GET', `/tickets/${ticketId}/imThread`);
   expect(panel.status).toBe(200);
-  const leadPanel = await send(w.lead, 'GET', `/tickets/${ticketId}/feishu`);
+  const leadPanel = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
   expect(leadPanel.body.data.deliveries[0]).toMatchObject({
     state: 'failed',
     error: '230002',
@@ -591,7 +591,7 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   const retried = await send(
     w.lead,
     'POST',
-    `/tickets/${ticketId}/feishu/deliveries/${delivery.id as string}/retry`,
+    `/tickets/${ticketId}/imThread/deliveries/${delivery.id as string}/retry`,
   );
   expect(retried.status).toBe(204);
   await w.service.drain();
@@ -600,7 +600,7 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   const again = await send(
     w.lead,
     'POST',
-    `/tickets/${ticketId}/feishu/deliveries/${delivery.id as string}/retry`,
+    `/tickets/${ticketId}/imThread/deliveries/${delivery.id as string}/retry`,
   );
   expect(again.status).toBe(409);
 });
@@ -675,7 +675,7 @@ test('a group without threads is answered plainly, rich text and files read sens
     },
   );
   expect(wrong.status).toBe(400);
-  expect(wrong.body.error.reason).toBe('FEISHU_BINDING_INVALID');
+  expect(wrong.body.error.reason).toBe('IM_BINDING_INVALID');
   expect(
     (
       await send(
@@ -688,7 +688,7 @@ test('a group without threads is answered plainly, rich text and files read sens
 
   // A company with a bound group cannot go; unbound, new messages wait again and the old tickets stand.
   await connection.query
-    .updateTable('supportFeishuGroups')
+    .updateTable('supportImGroups')
     .set({ companyId: otherCompany.id as string })
     .where('id', '=', group.id as string)
     .execute();
@@ -721,7 +721,7 @@ test('handled messages go after a month; what still needs a person stays', async
   await w.service.prune(new Date(Date.now() + 40 * 86_400_000));
   expect(
     await connection.query
-      .selectFrom('supportFeishuMessages')
+      .selectFrom('supportImMessages')
       .select('id')
       .where('messageId', '=', waiting)
       .execute(),

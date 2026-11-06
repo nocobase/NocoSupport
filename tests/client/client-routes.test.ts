@@ -184,6 +184,10 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.feishu',
       })),
+      ...['supportSlack', 'supportSlackGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.slack',
+      })),
       ...[
         'supportApiClients',
         'supportApiClientNew',

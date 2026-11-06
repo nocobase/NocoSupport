@@ -13,17 +13,19 @@ interface Delivery {
   readonly createdAt: string;
 }
 
-interface TicketFeishu {
+interface TicketImThread {
   readonly group: { readonly name: string | null } | null;
   readonly deliveries: readonly Delivery[];
 }
 
-/** A Feishu ticket's group, and how its replies fared: a reply that did not get through is sent again from here. */
-export function TicketFeishuPanel({
+/** The group a ticket came from, and how its replies fared: a reply that did not get through is sent again from here. */
+export function TicketImPanel({
   ticketId,
+  source,
   canHandle,
   revision,
 }: {
+  readonly source: 'feishu' | 'slack';
   readonly ticketId: string;
   readonly canHandle: boolean;
   readonly revision: number | string;
@@ -31,8 +33,8 @@ export function TicketFeishuPanel({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const path = `tickets/${encodeURIComponent(ticketId)}/feishu`;
-  const request = useListData<{ data: TicketFeishu }>(path);
+  const path = `tickets/${encodeURIComponent(ticketId)}/imThread`;
+  const request = useListData<{ data: TicketImThread }>(path);
   const { reload } = request;
   const seenRef = useRef(revision);
   useEffect(() => {
@@ -57,7 +59,7 @@ export function TicketFeishuPanel({
         path: `${path}/deliveries/${encodeURIComponent(id)}/retry`,
         method: 'POST',
       });
-      toaster.show({ type: 'success', title: t('feishu.panel.queued') });
+      toaster.show({ type: 'success', title: t('imChannel.panel.queued') });
     } catch {
       toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
     } finally {
@@ -69,29 +71,29 @@ export function TicketFeishuPanel({
   const open = data.deliveries.filter(({ state }) => state !== 'sent');
   return (
     <section className='flex flex-col gap-2 rounded-lg border p-3 text-sm'>
-      <h3 className='font-medium'>{t('feishu.panel.title')}</h3>
+      <h3 className='font-medium'>{t(`tickets.source.${source}`)}</h3>
       {data.group ? (
         <p className='text-muted-foreground'>
-          {t('feishu.panel.group', {
-            name: data.group.name ?? t('feishu.unnamed'),
+          {t('imChannel.panel.group', {
+            name: data.group.name ?? t('imChannel.unnamed'),
           })}
         </p>
       ) : null}
-      <p className='text-muted-foreground'>{t('feishu.panel.filesNote')}</p>
+      <p className='text-muted-foreground'>{t('imChannel.panel.filesNote')}</p>
       {open.map((delivery) => (
         <div
           key={delivery.id}
           className='flex flex-wrap items-center justify-between gap-2'
         >
           <span className='flex items-center gap-2'>
-            {t('feishu.panel.reply')}
+            {t('imChannel.panel.reply')}
             <Badge
               variant={delivery.state === 'failed' ? 'destructive' : 'outline'}
             >
               {t(
                 delivery.state === 'failed'
-                  ? 'feishu.panel.failed'
-                  : 'feishu.panel.pending',
+                  ? 'imChannel.panel.failed'
+                  : 'imChannel.panel.pending',
               )}
             </Badge>
             {delivery.error ? (
@@ -106,7 +108,7 @@ export function TicketFeishuPanel({
               size='sm'
               onClick={() => void retry(delivery.id)}
             >
-              {t('feishu.panel.retry')}
+              {t('imChannel.panel.retry')}
             </Button>
           ) : null}
         </div>

@@ -1,0 +1,521 @@
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  emptyResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import type { ImChannelService } from '../../providers/support-im/service.js';
+import { toDate } from '../../support/ticket-rows.js';
+import {
+  requireSettings,
+  Search,
+  str,
+  SUPPORT_DOMAIN,
+  type SupportEnv,
+} from './shared.js';
+import {
+  denied,
+  reachesTicket,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+
+// What every group channel offers alike: which group is which company, under each channel's own address and permission,
+// and on a ticket, how its replies to the group fared.
+
+type Row = Record<string, unknown>;
+
+const iso = (value: unknown): string | null =>
+  toDate(value)?.toISOString() ?? null;
+
+const Id = z.string().min(1).max(64);
+const GroupView = z
+  .strictObject({
+    id: z.string(),
+    chatId: z.string(),
+    name: z.string().nullable(),
+    external: z.boolean(),
+    company: z.object({ id: z.string(), name: z.string() }).nullable(),
+    contact: z.object({ id: z.string(), name: z.string() }).nullable(),
+    locale: z.enum(['zh-CN', 'en-US']),
+    waiting: z.number().int().meta({
+      description: 'Messages kept until the group is bound.',
+    }),
+    failed: z.number().int().meta({
+      description: 'Messages that could not be handled.',
+    }),
+    createdAt: z.string(),
+  })
+  .meta({ ref: 'SupportImGroup' });
+const GroupParams = z.object({ groupId: Id });
+const BindInput = z.strictObject({
+  companyId: Id,
+  contactId: Id,
+  locale: z.enum(['zh-CN', 'en-US']),
+});
+const ContactOptionsQuery = z.object({ companyId: Id, q: Search });
+const TicketParams = z.object({ ticketId: Id });
+const RetryParams = z.object({ ticketId: Id, deliveryId: Id });
+const DeliveryView = z.object({
+  id: z.string(),
+  kind: z.string(),
+  state: z.enum(['pending', 'processing', 'sent', 'failed']),
+  attempts: z.number().int(),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  sentAt: z.string().nullable(),
+});
+const TicketThread = z
+  .strictObject({
+    group: z.object({ name: z.string().nullable() }).nullable(),
+    deliveries: z.array(DeliveryView),
+  })
+  .meta({ ref: 'SupportTicketImThread' });
+
+const groupNotFound = () =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'IM_GROUP_NOT_FOUND',
+    domain: SUPPORT_DOMAIN,
+    message: 'The group does not exist.',
+  });
+const bindRefused = (field: string, message: string) =>
+  new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason: 'IM_BINDING_INVALID',
+    domain: SUPPORT_DOMAIN,
+    message,
+    fieldViolations: [
+      { field, reason: 'IM_BINDING_INVALID', description: message },
+    ],
+  });
+
+export interface ImGroupRouteDeps {
+  database: DatabaseManager;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+  accounts: UserAdministrationService;
+  /** The channel's path under `/api`, such as `supportFeishu`. */
+  base: string;
+  /** What its operation ids are built from. */
+  operation: string;
+  /** Its settings item, such as `support.feishu`. */
+  settings: string;
+  service: () => ImChannelService;
+  tag: string;
+}
+
+export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
+  const { database, authenticate, authorization, base, operation, settings } =
+    deps;
+  const root = (): DatabaseConnection => database.connection();
+  const routes = new Hono<SupportEnv>();
+  const tags = [deps.tag];
+  const provider = () => deps.service().provider;
+
+  const groupView = async (row: Row) => {
+    const [company, contact, counts] = await Promise.all([
+      row.companyId
+        ? root()
+            .query.selectFrom('companies')
+            .select(['id', 'name'])
+            .where('id', '=', str(row.companyId))
+            .executeTakeFirst()
+        : undefined,
+      row.contactId
+        ? root()
+            .query.selectFrom('contacts')
+            .select(['id', 'name'])
+            .where('id', '=', str(row.contactId))
+            .executeTakeFirst()
+        : undefined,
+      root()
+        .query.selectFrom('supportImMessages')
+        .select('state')
+        .where('provider', '=', provider())
+        .where('chatId', '=', str(row.chatId))
+        .where('state', 'in', ['waiting', 'failed'])
+        .execute(),
+    ]);
+    const named = (value: Row | undefined) =>
+      value ? { id: str(value.id), name: str(value.name) } : null;
+    return {
+      id: str(row.id),
+      chatId: str(row.chatId),
+      name: row.name ? str(row.name) : null,
+      external: Boolean(row.external),
+      company: named(company),
+      contact: named(contact),
+      locale: row.locale === 'en-US' ? 'en-US' : 'zh-CN',
+      waiting: counts.filter(({ state }) => state === 'waiting').length,
+      failed: counts.filter(({ state }) => state === 'failed').length,
+      createdAt: iso(row.createdAt) ?? '',
+    };
+  };
+
+  const readGroup = async (groupId: string): Promise<Row> => {
+    const row = await root()
+      .query.selectFrom('supportImGroups')
+      .selectAll()
+      .where('id', '=', groupId)
+      .where('provider', '=', provider())
+      .executeTakeFirst();
+    if (!row) throw groupNotFound();
+    return row;
+  };
+
+  routes.get(
+    `/${base}/groups`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'read'),
+    describeRoute({
+      tags,
+      summary: 'List the groups the bot was mentioned in',
+      operationId: `list${operation}Groups`,
+      description: `A group appears the first time someone mentions the bot in it. A bounded configuration list, newest first. Requires \`${settings}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(z.array(GroupView)),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const rows = await root()
+        .query.selectFrom('supportImGroups')
+        .selectAll()
+        .where('provider', '=', provider())
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'asc')
+        .limit(500)
+        .execute();
+      return c.json({
+        data: await Promise.all(rows.map(groupView)),
+        meta: { total: rows.length },
+      });
+    },
+  );
+
+  routes.get(
+    `/${base}/companyOptions`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'List companies to bind a group to',
+      operationId: `list${operation}CompanyOptions`,
+      description: `One short page of active companies, by name. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '200': dataResponse(
+          z.array(z.object({ id: z.string(), name: z.string() })),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ q: Search })),
+    async (c) => {
+      const { q } = c.req.valid('query');
+      let query = root()
+        .query.selectFrom('companies')
+        .select(['id', 'name'])
+        .where('status', '=', 'active');
+      if (q) query = query.where('name', 'like', `%${q}%`);
+      const rows = await query.orderBy('name', 'asc').limit(20).execute();
+      return c.json({
+        data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),
+        meta: { total: rows.length },
+      });
+    },
+  );
+
+  routes.get(
+    `/${base}/contactOptions`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'List a company’s contacts',
+      operationId: `list${operation}ContactOptions`,
+      description: `One short page of the people who work there, by name. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '200': dataResponse(
+          z.array(z.object({ id: z.string(), name: z.string() })),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ContactOptionsQuery),
+    async (c) => {
+      const { companyId, q } = c.req.valid('query');
+      let query = root()
+        .query.selectFrom('contacts')
+        .select(['id', 'name'])
+        .where('companyId', '=', companyId)
+        .where('employed', '=', true);
+      if (q) query = query.where('name', 'like', `%${q}%`);
+      const rows = await query.orderBy('name', 'asc').limit(20).execute();
+      return c.json({
+        data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),
+        meta: { total: rows.length },
+      });
+    },
+  );
+
+  routes.put(
+    `/${base}/groups/:groupId/binding`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Bind a group to a company',
+      operationId: `bind${operation}Group`,
+      description: `Tickets from this group belong to this company and this contact, and what waited for the binding is picked up. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '200': dataResponse(GroupView),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '400': apiErrorResponse(
+          400,
+          'The company is not active, or the contact does not work there (`IM_BINDING_INVALID`).',
+        ),
+      },
+    }),
+    apiValidator('param', GroupParams),
+    apiValidator('json', BindInput),
+    async (c) => {
+      const { groupId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const group = await readGroup(groupId);
+      const [company, contact] = await Promise.all([
+        root()
+          .query.selectFrom('companies')
+          .select('status')
+          .where('id', '=', input.companyId)
+          .executeTakeFirst(),
+        root()
+          .query.selectFrom('contacts')
+          .select(['companyId', 'employed'])
+          .where('id', '=', input.contactId)
+          .executeTakeFirst(),
+      ]);
+      if (company?.status !== 'active')
+        throw bindRefused('companyId', 'Choose an active company.');
+      if (contact?.companyId !== input.companyId || !contact.employed)
+        throw bindRefused('contactId', 'Choose a contact of this company.');
+      await root()
+        .query.updateTable('supportImGroups')
+        .set({ ...input, updatedAt: new Date() })
+        .where('id', '=', groupId)
+        .execute();
+      await deps.service().requeueGroup(str(group.chatId));
+      return c.json({ data: await groupView(await readGroup(groupId)) });
+    },
+  );
+
+  routes.delete(
+    `/${base}/groups/:groupId/binding`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Unbind a group',
+      operationId: `unbind${operation}Group`,
+      description: `New messages wait again; its tickets stay as they are, and replies on them still reach the group. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '204': emptyResponse('The group is unbound.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', GroupParams),
+    async (c) => {
+      const { groupId } = c.req.valid('param');
+      await readGroup(groupId);
+      await root()
+        .query.updateTable('supportImGroups')
+        .set({ companyId: null, contactId: null, updatedAt: new Date() })
+        .where('id', '=', groupId)
+        .execute();
+      return c.body(null, 204);
+    },
+  );
+
+  routes.post(
+    `/${base}/groups/:groupId/retry`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Try a group’s failed messages again',
+      operationId: `retry${operation}Group`,
+      description: `Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '200': dataResponse(GroupView),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', GroupParams),
+    async (c) => {
+      const { groupId } = c.req.valid('param');
+      const group = await readGroup(groupId);
+      await deps.service().requeueGroup(str(group.chatId));
+      return c.json({ data: await groupView(await readGroup(groupId)) });
+    },
+  );
+
+  return routes;
+}
+
+export interface ImTicketRouteDeps {
+  database: DatabaseManager;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+  /** The channels by their ticket source. */
+  services: () => Readonly<Record<string, ImChannelService>>;
+}
+
+/** A ticket's group, and how its replies fared, whichever channel it came through. */
+export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = deps;
+  const root = (): DatabaseConnection => database.connection();
+  const routes = new Hono<SupportEnv>();
+  const tags = ['Group channels'];
+
+  const ticketAccess =
+    (action: 'view' | 'handle'): MiddlewareHandler<SupportEnv> =>
+    async (c, next) => {
+      const ticketId = c.req.param('ticketId') ?? '';
+      if (!(await ticketPolicy(c.get('authz'), action)))
+        throw denied(
+          'TICKET_IM_DENIED',
+          'Access to this ticket’s group thread is not allowed.',
+        );
+      if (!(await reachesTicket(database, c.get('authz'), action, ticketId)))
+        throw ticketNotFound(ticketId);
+      return next();
+    };
+
+  routes.get(
+    '/tickets/:ticketId/imThread',
+    authenticate,
+    authorization,
+    ticketAccess('view'),
+    describeRoute({
+      tags,
+      summary: 'Read a ticket’s group and what was sent to it',
+      operationId: 'getTicketImThread',
+      responses: {
+        '200': dataResponse(TicketThread),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const thread = await root()
+        .query.selectFrom('supportImThreads')
+        .select(['provider', 'chatId'])
+        .where('ticketId', '=', ticketId)
+        .executeTakeFirst();
+      const [group, deliveries] = await Promise.all([
+        thread
+          ? root()
+              .query.selectFrom('supportImGroups')
+              .select('name')
+              .where('provider', '=', str(thread.provider))
+              .where('chatId', '=', str(thread.chatId))
+              .executeTakeFirst()
+          : undefined,
+        root()
+          .query.selectFrom('supportImDeliveries')
+          .select([
+            'id',
+            'kind',
+            'state',
+            'attempts',
+            'lastError',
+            'createdAt',
+            'sentAt',
+          ])
+          .where('ticketId', '=', ticketId)
+          .where('kind', '=', 'reply')
+          .orderBy('createdAt', 'desc')
+          .limit(20)
+          .execute(),
+      ]);
+      return c.json({
+        data: {
+          group: thread ? { name: group?.name ? str(group.name) : null } : null,
+          deliveries: deliveries.map((row) => ({
+            id: str(row.id),
+            kind: str(row.kind),
+            state: str(row.state) as
+              'pending' | 'processing' | 'sent' | 'failed',
+            attempts: Number(row.attempts),
+            error: row.lastError ? str(row.lastError) : null,
+            createdAt: iso(row.createdAt) ?? '',
+            sentAt: iso(row.sentAt),
+          })),
+        },
+      });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/imThread/deliveries/:deliveryId/retry',
+    authenticate,
+    authorization,
+    ticketAccess('handle'),
+    describeRoute({
+      tags,
+      summary: 'Send a failed reply to the group again',
+      operationId: 'retryTicketImDelivery',
+      responses: {
+        '204': emptyResponse('It is queued again.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+        '409': apiErrorResponse(
+          409,
+          'It has not failed (`IM_DELIVERY_NOT_FAILED`).',
+        ),
+      },
+    }),
+    apiValidator('param', RetryParams),
+    async (c) => {
+      const { ticketId, deliveryId } = c.req.valid('param');
+      const delivery = await root()
+        .query.selectFrom('supportImDeliveries')
+        .select('provider')
+        .where('id', '=', deliveryId)
+        .where('ticketId', '=', ticketId)
+        .executeTakeFirst();
+      const service = delivery
+        ? deps.services()[str(delivery.provider)]
+        : undefined;
+      if (!service || !(await service.retryDelivery(ticketId, deliveryId)))
+        throw new ApiError({
+          status: 'ABORTED',
+          reason: 'IM_DELIVERY_NOT_FAILED',
+          domain: SUPPORT_DOMAIN,
+          message: 'Only a failed reply can be sent again.',
+        });
+      return c.body(null, 204);
+    },
+  );
+
+  return routes;
+}

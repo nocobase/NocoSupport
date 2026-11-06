@@ -59,6 +59,18 @@ async function setup(
           { id: 'g-2', company: null },
         ],
       };
+    if (call.method === 'GET' && call.path === 'supportSlack')
+      return {
+        data: {
+          configured: true,
+          enabled: true,
+          botName: 'support-bot',
+          teamName: 'Our team',
+          connection: { state: 'connected', error: null },
+        },
+      };
+    if (call.method === 'GET' && call.path === 'supportSlack/groups')
+      return { data: [{ id: 'g-3', company: { id: 'c', name: 'Acme' } }] };
     if (call.method === 'GET' && call.path === 'supportMailboxes')
       return answers.mailboxes?.() ?? { data: [mailbox] };
     if (call.method === 'GET' && call.path === 'supportApiClients')
@@ -257,6 +269,27 @@ it('shows Feishu by its own item: how many groups are bound, and a connection in
     }),
   ).toBeInTheDocument();
   expect(screen.queryByText(enUS.tickets.source.email)).toBeNull();
+});
+
+it('shows Slack by its own item: how many channels are bound', async () => {
+  await setup({ 'settings:support.slack': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.slack)).closest(
+    'li',
+  )!;
+  expect(
+    await within(row).findByText(copy.status.configured),
+  ).toBeInTheDocument();
+  expect(
+    await within(row).findByText(
+      copy.slack.summary_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(row).getByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.slack}`,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
 });
 
 it('offers to set Feishu up when it has no app, with nothing to say of its connection', async () => {

@@ -1,12 +1,12 @@
-// What a support reply owes a Feishu group, written in the transaction of the reply; the Feishu service sends it. Kept
-// apart from the service so writing a reply needs no connection to Feishu.
+// What a support reply owes a customer's group, written in the transaction of the reply; the channel's service sends it.
+// Kept apart from the services so writing a reply needs no connection to anything.
 
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-export type FeishuLocale = 'zh-CN' | 'en-US';
-export type FeishuDeliveryKind = 'reply' | 'ack' | 'notice';
+export type ImProvider = 'feishu' | 'slack';
+export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
 
 const COPY = {
   'zh-CN': {
@@ -15,8 +15,8 @@ const COPY = {
     finished:
       '这张工单已经结束，这条消息没有记录。如需继续，请 @我 发起新的工单。',
     filesNotSent: '（另有 {{count}} 个附件未随消息发送，请联系客服获取。）',
-    nonText: '[{{type}} 消息，内容未同步，请到飞书群查看]',
-    attachment: '[附件未同步，请到飞书群查看]',
+    nonText: '[{{type}} 消息，内容未同步，请到群里查看]',
+    attachment: '[附件未同步，请到群里查看]',
   },
   'en-US': {
     ack: 'Received. Ticket #{{number}} is open, and we will reply here.',
@@ -26,15 +26,14 @@ const COPY = {
       'This ticket is finished, so this message was not recorded. Mention me to open a new ticket.',
     filesNotSent:
       '({{count}} attachment(s) were not sent with this message; ask support for them.)',
-    nonText:
-      '[A {{type}} message whose content was not synced; see the Feishu group]',
-    attachment: '[Attachment not synced; see the Feishu group]',
+    nonText: '[A {{type}} message whose content was not synced; see the group]',
+    attachment: '[Attachment not synced; see the group]',
   },
 } as const;
 
 type CopyKey = keyof (typeof COPY)['zh-CN'];
 
-export function feishuCopy(
+export function imCopy(
   locale: unknown,
   key: CopyKey,
   params: Readonly<Record<string, string | number>> = {},
@@ -46,10 +45,11 @@ export function feishuCopy(
   );
 }
 
-export async function queueFeishuDelivery(
+export async function queueImDelivery(
   connection: DatabaseConnection,
   delivery: {
-    readonly kind: FeishuDeliveryKind;
+    readonly provider: ImProvider;
+    readonly kind: ImDeliveryKind;
     readonly chatId: string;
     readonly targetMessageId: string;
     readonly content: string;
@@ -59,9 +59,10 @@ export async function queueFeishuDelivery(
 ): Promise<void> {
   const now = new Date();
   await connection.query
-    .insertInto('supportFeishuDeliveries')
+    .insertInto('supportImDeliveries')
     .values({
       id: randomUUID(),
+      provider: delivery.provider,
       ticketId: delivery.ticketId ?? null,
       entryId: delivery.entryId ?? null,
       kind: delivery.kind,
@@ -76,8 +77,8 @@ export async function queueFeishuDelivery(
     .execute();
 }
 
-/** Queues a reply into the ticket's thread; a ticket with no Feishu thread owes nothing. */
-export async function queueFeishuReply(
+/** Queues a reply into the ticket's thread; a ticket with no such thread owes nothing. */
+export async function queueImReply(
   connection: DatabaseConnection,
   input: {
     readonly ticketId: string;
@@ -87,23 +88,26 @@ export async function queueFeishuReply(
   },
 ): Promise<void> {
   const thread = await connection.query
-    .selectFrom('supportFeishuThreads')
-    .select(['chatId', 'rootMessageId'])
+    .selectFrom('supportImThreads')
+    .select(['provider', 'chatId', 'rootMessageId'])
     .where('ticketId', '=', input.ticketId)
     .orderBy('createdAt', 'asc')
     .limit(1)
     .executeTakeFirst();
   if (!thread) return;
   const chatId = String(thread.chatId);
+  const provider = String(thread.provider) as ImProvider;
   const group = await connection.query
-    .selectFrom('supportFeishuGroups')
+    .selectFrom('supportImGroups')
     .select('locale')
+    .where('provider', '=', provider)
     .where('chatId', '=', chatId)
     .executeTakeFirst();
   const note = input.fileCount
-    ? feishuCopy(group?.locale, 'filesNotSent', { count: input.fileCount })
+    ? imCopy(group?.locale, 'filesNotSent', { count: input.fileCount })
     : '';
-  await queueFeishuDelivery(connection, {
+  await queueImDelivery(connection, {
+    provider,
     kind: 'reply',
     chatId,
     targetMessageId: String(thread.rootMessageId),

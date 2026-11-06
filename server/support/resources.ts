@@ -42,6 +42,8 @@ export const WORKFLOWS_SETTINGS = 'support.workflows';
 export const API_CLIENTS_SETTINGS = 'support.apiClients';
 /** The Feishu channel: the connection, and which group is which company. */
 export const FEISHU_SETTINGS = 'support.feishu';
+/** The Slack channel: the connection, and which channel is which company. */
+export const SLACK_SETTINGS = 'support.slack';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

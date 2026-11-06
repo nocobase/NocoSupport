@@ -1,0 +1,598 @@
+import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { WebSocketServer, type WebSocket } from 'ws';
+
+import { supportSlackToken } from '../../server/providers/support-slack.js';
+import { SlackGateway } from '../../server/providers/support-slack/gateway.js';
+import type { SlackMessageEvent } from '../../server/providers/support-slack/gateway.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+// Slack is played by a local server, so the official SDKs' real requests are what is tested, the Socket Mode connection
+// included.
+const BOT = 'UBOT';
+const OWN_TEAM = 'TOURS';
+const CUSTOMER_TEAM = 'TCUSTOMER';
+const GOOD_BOT = 'xoxb-good';
+const GOOD_APP = 'xapp-good';
+
+const PORT = 51000 + Math.floor(Math.random() * 9000);
+const base = `http://127.0.0.1:${PORT}/api/`;
+let slack: Server;
+let sockets: WebSocketServer;
+interface Posted {
+  readonly channel: string;
+  readonly thread_ts: string;
+  readonly markdown_text: string;
+}
+const posted: Posted[] = [];
+let postError: string | null = null;
+const channels = new Map<string, { name: string; external: boolean }>();
+
+beforeAll(async () => {
+  sockets = new WebSocketServer({ noServer: true });
+  slack = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const method = (request.url ?? '').replace(/^\/api\//, '').split('?')[0];
+      const body = Object.fromEntries(new URLSearchParams(raw)) as Record<
+        string,
+        string
+      >;
+      const token = (request.headers.authorization ?? '').replace(
+        'Bearer ',
+        '',
+      );
+      const answer = (value: unknown) => {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(value));
+      };
+      if (method === 'apps.connections.open') {
+        answer(
+          token === GOOD_APP
+            ? { ok: true, url: `ws://127.0.0.1:${PORT}/socket` }
+            : { ok: false, error: 'invalid_auth' },
+        );
+        return;
+      }
+      if (token !== GOOD_BOT) {
+        answer({ ok: false, error: 'invalid_auth' });
+        return;
+      }
+      if (method === 'auth.test') {
+        answer({
+          ok: true,
+          user_id: BOT,
+          user: 'support-bot',
+          team_id: OWN_TEAM,
+          team: 'Our team',
+        });
+        return;
+      }
+      if (method === 'conversations.info') {
+        const found = channels.get(body.channel);
+        answer({
+          ok: true,
+          channel: { name: found?.name, is_ext_shared: found?.external },
+        });
+        return;
+      }
+      if (method === 'users.info') {
+        answer({
+          ok: true,
+          user: { profile: { display_name: `name-${body.user}` } },
+        });
+        return;
+      }
+      if (method === 'chat.postMessage') {
+        if (postError) {
+          answer({ ok: false, error: postError });
+          return;
+        }
+        posted.push(body as unknown as Posted);
+        answer({ ok: true, ts: `${Date.now()}.000100` });
+        return;
+      }
+      answer({ ok: false, error: 'unknown_method' });
+    });
+  });
+  slack.on('upgrade', (request, socket, head) => {
+    sockets.handleUpgrade(request, socket, head, (client) => {
+      sockets.emit('connection', client, request);
+    });
+  });
+  await new Promise<void>((resolve) => {
+    slack.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  sockets.close();
+  slack.closeAllConnections();
+  await new Promise((resolve) => slack.close(resolve));
+});
+beforeEach(() => {
+  postError = null;
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false },
+    supportSlack: { socketMode: false, apiUrl: base },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+let clock = 1700000000;
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `sklead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `skagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Slack 客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Sam${n}`,
+      companyId: company.id,
+      email: `sam${n}@customer.test`,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportSlack', {
+    botToken: GOOD_BOT,
+    appToken: GOOD_APP,
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const service = app.container.resolve(supportSlackToken);
+  const channel = `C${n}`;
+  channels.set(channel, { name: `support-${n}`, external: true });
+  const say = async (
+    text: string,
+    options: Partial<SlackMessageEvent> = {},
+  ): Promise<string> => {
+    const ts = options.ts ?? `${++clock}.000100`;
+    await service.receive({
+      type: 'message',
+      channel,
+      channel_type: 'channel',
+      user: 'UCUSTOMER',
+      team: CUSTOMER_TEAM,
+      user_team: CUSTOMER_TEAM,
+      ts,
+      text,
+      ...options,
+    });
+    await service.drain();
+    return ts;
+  };
+  const group = async (): Promise<Body> =>
+    (
+      (await send(lead, 'GET', '/supportSlack/groups')).body.data as Body[]
+    ).find(({ chatId }) => chatId === channel) as Body;
+  const bind = async () => {
+    const found = await group();
+    const bound = await send(
+      lead,
+      'PUT',
+      `/supportSlack/groups/${found.id as string}/binding`,
+      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+    );
+    expect(bound.status).toBe(200);
+    await service.drain();
+  };
+  const open = async () => {
+    await say(`<@${BOT}> set up`);
+    await bind();
+    const ts = await say(`<@${BOT}> the printer is down`);
+    return ts;
+  };
+  const row = async (connection: any, ts: string) =>
+    (await connection.query
+      .selectFrom('supportImMessages')
+      .select(['provider', 'ticketId', 'state', 'reason', 'senderId'])
+      .where('messageId', '=', `${channel}:${ts}`)
+      .executeTakeFirstOrThrow()) as Body;
+  return {
+    lead,
+    agent,
+    company,
+    contact,
+    service,
+    channel,
+    say,
+    group,
+    bind,
+    open,
+    row,
+  };
+}
+
+test('only who may manage it connects Slack; each token is checked and neither comes back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of ['/supportSlack', '/supportSlack/groups'])
+    expect((await request(path)).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportSlack')).status).toBe(403);
+  const view = await send(w.lead, 'GET', '/supportSlack');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    botName: 'support-bot',
+    teamName: 'Our team',
+  });
+  expect(JSON.stringify(view.body)).not.toContain('xoxb');
+  const stored = await connection.query
+    .selectFrom('supportSlackApps')
+    .select(['botToken', 'appToken'])
+    .executeTakeFirstOrThrow();
+  expect(String(stored.botToken)).not.toContain(GOOD_BOT);
+  expect(String(stored.appToken)).not.toContain(GOOD_APP);
+
+  const badBot = await send(w.lead, 'PUT', '/supportSlack', {
+    botToken: 'xoxb-bad',
+    enabled: true,
+  });
+  expect(badBot.status).toBe(400);
+  expect(badBot.body.error).toMatchObject({
+    reason: 'SLACK_CREDENTIALS_REFUSED',
+    metadata: { code: 'invalid_auth', field: 'botToken' },
+  });
+  const badApp = await send(w.lead, 'PUT', '/supportSlack', {
+    appToken: 'xapp-bad',
+    enabled: true,
+  });
+  expect(badApp.body.error.metadata.field).toBe('appToken');
+  // Left out, the saved ones stay, and still work.
+  expect(
+    (await send(w.lead, 'PUT', '/supportSlack', { enabled: true })).status,
+  ).toBe(200);
+});
+
+test('a mention opens a ticket once, however it arrives; chatter, bots and edits are not stored', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const stored = async () =>
+    connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.channel)
+      .execute();
+  await w.say('just chatting');
+  await w.say(`<@${BOT}> from a bot`, { bot_id: 'B1' });
+  await w.say(`<@${BOT}> edited`, { subtype: 'message_changed' });
+  await w.say('elsewhere', { thread_ts: '1.1' });
+  await w.say(`<@${BOT}> privately`, { channel_type: 'im' });
+  expect(await stored()).toEqual([]);
+
+  // Before the binding it is kept, and they are told.
+  const before = posted.length;
+  const first = await w.say(`<@${BOT}> the printer is down`);
+  expect(await w.row(connection, first)).toMatchObject({
+    provider: 'slack',
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+  });
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)).toMatchObject({
+    channel: w.channel,
+    thread_ts: first,
+  });
+  expect(await w.group()).toMatchObject({
+    name: `support-${w.channel.slice(1)}`,
+    external: true,
+    waiting: 1,
+  });
+
+  // Slack sends a mention as a message and as a mention: one row.
+  await w.say(`<@${BOT}> the printer is down`, {
+    ts: first,
+    type: 'app_mention',
+  });
+  expect(await stored()).toHaveLength(1);
+
+  await w.bind();
+  const { ticketId, state } = await w.row(connection, first);
+  expect(state).toBe('processed');
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket).toMatchObject({
+    title: 'the printer is down',
+    source: 'slack',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect(ticket.description).toBe('name-UCUSTOMER：the printer is down');
+});
+
+test('a thread continues its ticket both ways, in Markdown, and our own colleagues are not the customer', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root);
+  const entries = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Body[];
+
+  // No mention needed in the ticket's thread; the text is read, not shown raw.
+  await w.say(
+    'see <https://example.test|the log> &amp; ask <@UOTHER> in <#C9|ops>',
+    { thread_ts: root, files: [{ id: 'F1' }], subtype: 'file_share' },
+  );
+  const customer = (await entries()).find(
+    (entry) => entry.type === 'customerMessage',
+  )!;
+  expect(customer.content).toContain(
+    'name-UCUSTOMER：see the log (https://example.test) & ask @name-UOTHER in #ops',
+  );
+  expect(customer.content).toContain('Attachment not synced');
+
+  // A reply goes back into the thread, in Markdown; a note stays here.
+  const before = posted.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '**please check**',
+    then: { transition: 'pause' },
+  });
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: 'internal',
+  });
+  await w.service.drain();
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)).toMatchObject({
+    channel: w.channel,
+    thread_ts: root,
+    markdown_text: '**please check**',
+  });
+  // Our own bot's reply coming back is not a customer's message.
+  const count = (await entries()).length;
+  await w.say('**please check**', { thread_ts: root, bot_id: 'B1' });
+  expect((await entries()).length).toBe(count);
+
+  // A colleague in the shared channel is noted, not the customer, and the ticket stays waiting.
+  await w.say('we are on it', {
+    thread_ts: root,
+    user: 'UOURS',
+    user_team: OWN_TEAM,
+    team: OWN_TEAM,
+  });
+  const note = (await entries()).find(
+    (entry) => entry.content === 'name-UOURS：we are on it',
+  )!;
+  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.status,
+  ).toBe('paused');
+
+  // The customer answering resumes it.
+  await w.say('it is X100', { thread_ts: root });
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.status,
+  ).toBe('open');
+});
+
+test('a reply Slack refuses is retried, tells the owner, and shows on the ticket; Feishu’s rows are kept apart', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root);
+  const version = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data
+    .version as number;
+  await send(w.lead, 'PATCH', `/tickets/${ticketId}`, {
+    version,
+    ownerId: w.lead.user.id,
+  });
+  postError = 'not_in_channel';
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'cannot be sent',
+  });
+  await w.service.drain();
+  const row = () =>
+    connection.query
+      .selectFrom('supportImDeliveries')
+      .selectAll()
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .executeTakeFirstOrThrow();
+  let delivery = await row();
+  expect(delivery).toMatchObject({
+    provider: 'slack',
+    state: 'pending',
+    attempts: 1,
+    lastError: 'not_in_channel',
+  });
+  for (let attempt = 2; attempt <= 5; attempt += 1) {
+    await connection.query
+      .updateTable('supportImDeliveries')
+      .set({ nextAttemptAt: new Date(Date.now() - 1000) })
+      .where('id', '=', delivery.id as string)
+      .execute();
+    await w.service.drain();
+  }
+  delivery = await row();
+  expect(delivery).toMatchObject({ state: 'failed', attempts: 5 });
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select('type')
+      .where('factKey', '=', `ticketReplyUndelivered:${delivery.id as string}`)
+      .execute(),
+  ).toEqual([{ type: 'ticketReplyUndelivered' }]);
+  const panel = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
+  expect(panel.body.data).toMatchObject({
+    group: { name: `support-${w.channel.slice(1)}` },
+    deliveries: [{ state: 'failed', error: 'not_in_channel' }],
+  });
+
+  postError = null;
+  const before = posted.length;
+  const retried = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticketId}/imThread/deliveries/${delivery.id as string}/retry`,
+  );
+  expect(retried.status).toBe(204);
+  await w.service.drain();
+  expect(posted.length).toBe(before + 1);
+
+  // Feishu's groups do not list Slack's channels.
+  const feishu = await send(w.lead, 'GET', '/supportFeishu/groups');
+  expect(
+    (feishu.body.data as Body[]).some(({ chatId }) => chatId === w.channel),
+  ).toBe(false);
+  const group = await w.group();
+  expect(
+    (
+      await send(
+        w.lead,
+        'PUT',
+        `/supportFeishu/groups/${group.id as string}/binding`,
+        { companyId: w.company.id, contactId: w.contact.id, locale: 'zh-CN' },
+      )
+    ).status,
+  ).toBe(404);
+});
+
+test('the Socket Mode connection hands events over and acknowledges them once stored', async () => {
+  const gateway = new SlackGateway(
+    { botToken: GOOD_BOT, appToken: GOOD_APP },
+    base,
+  );
+  const received: SlackMessageEvent[] = [];
+  const acks: string[] = [];
+  const connected = new Promise<WebSocket>((resolve) => {
+    sockets.once('connection', (client: WebSocket) => {
+      client.on('message', (data: Buffer) => {
+        const message = JSON.parse(String(data)) as { envelope_id?: string };
+        if (message.envelope_id) acks.push(message.envelope_id);
+      });
+      client.send(
+        JSON.stringify({ type: 'hello', connection_info: { app_id: 'A1' } }),
+      );
+      resolve(client);
+    });
+  });
+  const ready = new Promise<void>((resolve) => {
+    const close = gateway.connect({
+      onEvent: (event) => {
+        received.push(event);
+        return Promise.resolve();
+      },
+      onReady: resolve,
+      onError: () => undefined,
+    });
+    closers.push(close);
+  });
+  const client = await connected;
+  await ready;
+  for (const [id, type] of [
+    ['env-1', 'message'],
+    ['env-2', 'app_mention'],
+  ])
+    client.send(
+      JSON.stringify({
+        type: 'events_api',
+        envelope_id: id,
+        accepts_response_payload: false,
+        payload: {
+          type: 'event_callback',
+          event: { type, channel: 'C1', user: 'U1', ts: '1.1', text: 'hello' },
+        },
+      }),
+    );
+  await expect.poll(() => acks, { timeout: 5000 }).toEqual(['env-1', 'env-2']);
+  expect(received.map(({ type }) => type)).toEqual(['message', 'app_mention']);
+  closers.splice(0).forEach((close) => {
+    close();
+  });
+});
+
+const closers: (() => void)[] = [];

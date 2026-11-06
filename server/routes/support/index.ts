@@ -25,6 +25,7 @@ import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
+import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -36,6 +37,8 @@ import { taskRoutes } from './tasks.js';
 import { portalRoutes } from './portal.js';
 import { apiClientRoutes } from './api-clients.js';
 import { feishuRoutes } from './feishu.js';
+import { imTicketRoutes } from './im-groups.js';
+import { slackRoutes } from './slack.js';
 import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
@@ -111,6 +114,28 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         feishu: () => app.container.resolve(supportFeishuToken),
+      }),
+    );
+    router.route(
+      '/',
+      slackRoutes({
+        database,
+        authenticate,
+        authorization,
+        accounts,
+        slack: () => app.container.resolve(supportSlackToken),
+      }),
+    );
+    router.route(
+      '/',
+      imTicketRoutes({
+        database,
+        authenticate,
+        authorization,
+        services: () => ({
+          feishu: app.container.resolve(supportFeishuToken),
+          slack: app.container.resolve(supportSlackToken),
+        }),
       }),
     );
     // The API channel authorizes by the key's company, not by business permissions.

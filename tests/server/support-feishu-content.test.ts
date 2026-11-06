@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { FeishuGateway } from '../../server/providers/support-feishu/gateway.js';
-import {
-  messageWords,
-  titleOf,
-} from '../../server/providers/support-feishu/content.js';
+import { messageWords } from '../../server/providers/support-feishu/content.js';
+import { titleOf } from '../../server/providers/support-im/title.js';
 
 const BOT = 'ou_bot';
 

@@ -26,6 +26,7 @@ import snowflake from './snowflake.js';
 import users from './users.js';
 import knowledge from './knowledge.js';
 import supportFeishu from './support-feishu.js';
+import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
 
 const defaultConfigs: AppConfigFactory<{
@@ -53,6 +54,7 @@ const defaultConfigs: AppConfigFactory<{
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
   supportFeishu: ReturnType<typeof supportFeishu>;
+  supportSlack: ReturnType<typeof supportSlack>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -79,6 +81,7 @@ const defaultConfigs: AppConfigFactory<{
   users,
   knowledge,
   supportFeishu,
+  supportSlack,
   supportWebhooks,
 });
 

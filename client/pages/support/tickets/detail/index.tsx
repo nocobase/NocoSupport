@@ -1,4 +1,4 @@
-import { TicketFeishuPanel } from '../../feishu/ticket-panel.js';
+import { TicketImPanel } from '../../im-channel/ticket-panel.js';
 import { TicketMailPanel } from '../../mail/ticket-panel.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -578,9 +578,10 @@ function TicketPageContent({
             optionsError={Boolean(ticketOptions.error)}
             onRetryOptions={ticketOptions.reload}
           />
-          {ticket.source === 'feishu' ? (
-            <TicketFeishuPanel
+          {ticket.source === 'feishu' || ticket.source === 'slack' ? (
+            <TicketImPanel
               ticketId={ticket.id}
+              source={ticket.source}
               canHandle={ticket.can.handle}
               revision={`${request.revision}:${ticket.version}`}
             />

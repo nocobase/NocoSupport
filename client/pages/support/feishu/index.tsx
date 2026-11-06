@@ -1,33 +1,13 @@
 import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontalIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet } from 'react-router';
 
-import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import {
   Field,
   FieldDescription,
@@ -51,7 +31,9 @@ import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
-import type { FeishuApp, FeishuGroup, FeishuOutletContext } from './types.js';
+import { ImGroupsSection } from '../im-channel/groups-section.js';
+import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import type { FeishuApp } from './types.js';
 
 const FORM_ID = 'feishu-app-form';
 
@@ -63,8 +45,8 @@ export default function FeishuPage(): ReactElement {
     action: 'update',
   });
   const app = useListData<{ data: FeishuApp }>('supportFeishu');
-  const groups = useListData<{ data: FeishuGroup[] }>('supportFeishu/groups');
-  const context: FeishuOutletContext = {
+  const groups = useListData<{ data: ImGroup[] }>('supportFeishu/groups');
+  const context: ImOutletContext = {
     reload: groups.reload,
     groups: groups.data?.data,
   };
@@ -87,7 +69,13 @@ export default function FeishuPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <GroupsSection request={groups} editable={can.can} />
+        <ImGroupsSection
+          request={groups}
+          editable={can.can}
+          base='supportFeishu'
+          title={t('feishu.groups')}
+          hint={t('feishu.groupsHint')}
+        />
       </PageContainer>
       <Outlet context={context} />
     </>
@@ -176,7 +164,7 @@ function AppForm({
         <Badge
           variant={app.connection.state === 'error' ? 'destructive' : 'outline'}
         >
-          {t(`feishu.state.${app.connection.state}`)}
+          {t(`imChannel.state.${app.connection.state}`)}
         </Badge>
         {app.botName ? (
           <span className='text-sm text-muted-foreground'>
@@ -298,216 +286,4 @@ function codeOf(failure: unknown): string {
     | undefined;
   const code = payload?.error?.metadata?.code;
   return typeof code === 'string' ? code : '—';
-}
-
-function GroupsSection({
-  request,
-  editable,
-}: {
-  readonly request: ReturnType<typeof useListData<{ data: FeishuGroup[] }>>;
-  readonly editable: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [unbinding, setUnbinding] = useState<FeishuGroup | null>(null);
-  const [busy, setBusy] = useState(false);
-  const nameOf = (group: FeishuGroup) => group.name ?? t('feishu.unnamed');
-
-  async function unbind(group: FeishuGroup): Promise<void> {
-    setBusy(true);
-    try {
-      await api.request({
-        path: `supportFeishu/groups/${encodeURIComponent(group.id)}/binding`,
-        method: 'DELETE',
-      });
-      setUnbinding(null);
-    } catch {
-      toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
-    } finally {
-      setBusy(false);
-      request.reload();
-    }
-  }
-
-  async function retry(group: FeishuGroup): Promise<void> {
-    try {
-      await api.request({
-        path: `supportFeishu/groups/${encodeURIComponent(group.id)}/retry`,
-        method: 'POST',
-      });
-      toaster.show({ type: 'success', title: t('feishu.retried') });
-    } catch {
-      toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
-    } finally {
-      request.reload();
-    }
-  }
-
-  const columns: ColumnDef<FeishuGroup>[] = [
-    {
-      id: 'name',
-      header: t('feishu.fields.name'),
-      cell: ({ row }) => (
-        <span className='font-medium'>{nameOf(row.original)}</span>
-      ),
-    },
-    {
-      id: 'kind',
-      header: t('feishu.fields.kind'),
-      cell: ({ row }) =>
-        t(row.original.external ? 'feishu.external' : 'feishu.internal'),
-    },
-    {
-      id: 'company',
-      header: t('feishu.fields.company'),
-      cell: ({ row }) =>
-        row.original.company ? (
-          row.original.company.name
-        ) : (
-          <Badge variant='outline'>{t('feishu.unbound')}</Badge>
-        ),
-    },
-    {
-      id: 'contact',
-      header: t('feishu.fields.contact'),
-      cell: ({ row }) => row.original.contact?.name ?? '—',
-    },
-    {
-      id: 'messages',
-      header: t('feishu.fields.messages'),
-      cell: ({ row }) => (
-        <span className='flex flex-col'>
-          {row.original.waiting ? (
-            <span>{t('feishu.waiting', { count: row.original.waiting })}</span>
-          ) : null}
-          {row.original.failed ? (
-            <span className='text-destructive'>
-              {t('feishu.failed', { count: row.original.failed })}
-            </span>
-          ) : null}
-          {!row.original.waiting && !row.original.failed ? '—' : null}
-        </span>
-      ),
-    },
-    ...(editable
-      ? [
-          {
-            id: 'actions',
-            header: () => (
-              <span className='sr-only'>{t('feishu.fields.actions')}</span>
-            ),
-            cell: ({ row }) => (
-              <div className='flex justify-end'>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        aria-label={nameOf(row.original)}
-                      />
-                    }
-                  >
-                    <MoreHorizontalIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align='end'>
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void navigate({
-                            pathname: `groups/${row.original.id}/binding`,
-                            search: location.search,
-                          })
-                        }
-                      >
-                        {t(
-                          row.original.company
-                            ? 'feishu.rebind'
-                            : 'feishu.bind',
-                        )}
-                      </DropdownMenuItem>
-                      {row.original.failed ? (
-                        <DropdownMenuItem
-                          onClick={() => void retry(row.original)}
-                        >
-                          {t('feishu.retry')}
-                        </DropdownMenuItem>
-                      ) : null}
-                      {row.original.company ? (
-                        <DropdownMenuItem
-                          variant='destructive'
-                          onClick={() => setUnbinding(row.original)}
-                        >
-                          {t('feishu.unbind')}
-                        </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ),
-          } satisfies ColumnDef<FeishuGroup>,
-        ]
-      : []),
-  ];
-
-  return (
-    <section className='flex flex-col gap-3'>
-      <div>
-        <h2 className='text-base font-medium'>{t('feishu.groups')}</h2>
-        <p className='text-sm text-muted-foreground'>
-          {t('feishu.groupsHint')}
-        </p>
-      </div>
-      {request.error ? (
-        <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.loading ? (
-        <TableSkeleton />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={request.data?.data ?? []}
-          pagination={false}
-          emptyMessage={t('feishu.noGroups')}
-        />
-      )}
-      <AlertDialog
-        open={unbinding !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) setUnbinding(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {unbinding
-                ? t('feishu.unbindTitle', { name: nameOf(unbinding) })
-                : null}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('feishu.unbindDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {t('actions.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy}
-              variant='destructive'
-              onClick={(event) => {
-                event.preventDefault();
-                if (unbinding) void unbind(unbinding);
-              }}
-            >
-              {t('feishu.unbind')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
-  );
 }

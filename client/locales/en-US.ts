@@ -30,23 +30,20 @@ const enUS = {
       'Feishu could not be reached from this server. Check its network access.',
     secretsNotConfigured:
       'The application has no master keys to keep the App Secret with.',
-    state: {
-      off: 'Not connected',
-      connecting: 'Connecting',
-      connected: 'Connected',
-      error: 'Connection failed',
-    },
     bot: 'Bot: {{name}}',
     groups: 'Groups',
     groupsHint:
       'Add the bot to a group and mention it there: the group then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
-    noGroups: 'No groups yet.',
-    unnamed: 'Unnamed group',
+    bind: 'Bind',
+  },
+  imChannel: {
+    unnamed: 'Unnamed',
     external: 'External',
     internal: 'Internal',
     unbound: 'Not bound',
+    noGroups: 'None yet.',
     fields: {
-      name: 'Group',
+      name: 'Name',
       kind: 'Type',
       company: 'Company',
       contact: 'Default contact',
@@ -62,10 +59,11 @@ const enUS = {
     retried: 'Queued again',
     unbindTitle: 'Unbind {{name}}?',
     unbindDescription:
-      'New messages from this group wait for a new binding. Its tickets stay, and replies still reach the group.',
+      'New messages here wait for a new binding. Its tickets stay, and replies still come back here.',
     bindTitle: 'Bind {{name}}',
     bindHint:
-      'Tickets from this group belong to this company and go under the default contact. Feishu gives no directory details for external people, so senders are not told apart as contacts.',
+      'Tickets from here belong to this company and go under the default contact; senders are not told apart as contacts.',
+    saved: 'Saved',
     company: 'Company',
     companyPlaceholder: 'Choose a company',
     companyRequired: 'Choose an active company',
@@ -75,18 +73,49 @@ const enUS = {
     locale: 'The bot’s language',
     locales: { 'zh-CN': '中文', 'en-US': 'English' },
     panel: {
-      title: 'Feishu',
-      group: 'Group: {{name}}',
+      group: 'From: {{name}}',
       failed: 'Failed',
       pending: 'Sending',
       sent: 'Sent',
       reply: 'Reply',
       retry: 'Send again',
       queued: 'Queued again',
-      none: 'No reply has been sent to Feishu yet.',
+      none: 'No reply has been sent yet.',
       filesNote:
-        'Attachments are not sent to Feishu; the customer only sees a note saying how many there were.',
+        'Attachments are not sent; the customer only sees a note saying how many there were.',
     },
+    state: {
+      off: 'Not connected',
+      connecting: 'Connecting',
+      connected: 'Connected',
+      error: 'Connection failed',
+    },
+  },
+  slack: {
+    title: 'Slack',
+    description:
+      'Customers mention the bot in a channel to open a ticket and carry on in its thread; support replies from the ticket. Slack Connect shared channels work too.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an app at api.slack.com, turn on Socket Mode and generate an app-level token with connections:write. The bot token needs app_mentions:read, chat:write, channels:read, groups:read and users:read, with the app_mention event. So that writing in a thread needs no mention, also add channels:history and groups:history, with the message.channels and message.groups events.',
+    botToken: 'Bot Token',
+    appToken: 'App-Level Token',
+    tokenSaved: 'Saved; leave empty to keep it',
+    botTokenRequired: 'Enter the Bot Token',
+    appTokenRequired: 'Enter the App-Level Token',
+    enabled: 'On',
+    save: 'Save and connect',
+    saved: 'Saved',
+    refused: 'Slack refused the {{field}} ({{code}}). Check it and try again.',
+    unreachable:
+      'Slack could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the tokens with.',
+    bot: 'Bot: {{name}} ({{team}})',
+    groups: 'Channels',
+    groupsHint:
+      'Invite the bot to a channel and mention it there: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+    bind: 'Bind',
   },
   apiClients: {
     title: 'API access',
@@ -438,6 +467,14 @@ const enUS = {
       connecting: 'Connecting.',
       connectionFailed: 'Connection failing.',
     },
+    slack: {
+      description:
+        'Mention the bot in a Slack channel bound to a company to open a ticket.',
+      summary_one: '{{count}} channel bound to a company.',
+      summary_other: '{{count}} channels bound to a company.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
     api: {
       description:
         "A customer's system creates tickets and exchanges messages.",
@@ -452,6 +489,7 @@ const enUS = {
     channels: 'Channels',
     apiClients: 'API access',
     feishu: 'Feishu',
+    slack: 'Slack',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -546,6 +584,7 @@ const enUS = {
     settings: {
       apiClients: 'API access',
       feishu: 'Feishu',
+      slack: 'Slack',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1299,6 +1338,7 @@ const enUS = {
       api: 'API',
       email: 'Email',
       feishu: 'Feishu',
+      slack: 'Slack',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -3063,6 +3103,7 @@ const enUS = {
       api: 'API',
       email: 'Email',
       feishu: 'Feishu',
+      slack: 'Slack',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
