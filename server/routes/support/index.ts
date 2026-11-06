@@ -28,6 +28,7 @@ import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
+import { supportTeamsToken } from '../../providers/support-teams.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -43,6 +44,7 @@ import { imTicketRoutes } from './im-groups.js';
 import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
 import { discordRoutes } from './discord.js';
+import { teamsRoutes } from './teams.js';
 import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
@@ -133,6 +135,18 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
+      teamsRoutes({
+        database,
+        authenticate,
+        authorization,
+        accounts,
+        publicBasePath: () => app.publicBasePath,
+        publicOrigin: () => app.config.get<string>('app.publicOrigin'),
+        teams: () => app.container.resolve(supportTeamsToken),
+      }),
+    );
+    router.route(
+      '/',
       discordRoutes({
         database,
         authenticate,
@@ -163,6 +177,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           slack: app.container.resolve(supportSlackToken),
           whatsapp: app.container.resolve(supportWhatsappToken),
           discord: app.container.resolve(supportDiscordToken),
+          teams: app.container.resolve(supportTeamsToken),
         }),
         whatsapp: () => app.container.resolve(supportWhatsappToken),
       }),

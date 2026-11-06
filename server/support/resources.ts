@@ -48,6 +48,8 @@ export const SLACK_SETTINGS = 'support.slack';
 export const WHATSAPP_SETTINGS = 'support.whatsapp';
 /** The Discord channel: the connection, and which channel is which company. */
 export const DISCORD_SETTINGS = 'support.discord';
+/** The Teams channel: the connection, and which channel is which company. */
+export const TEAMS_SETTINGS = 'support.teams';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

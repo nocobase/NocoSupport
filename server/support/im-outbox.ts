@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-export type ImProvider = 'feishu' | 'slack' | 'whatsapp' | 'discord';
+export type ImProvider = 'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams';
 export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
 
 const COPY = {

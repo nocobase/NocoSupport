@@ -220,6 +220,44 @@ const zhCN: AppResource = {
       '把机器人加入服务器，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
+  teams: {
+    title: 'Microsoft Teams',
+    description:
+      '客户在频道里 @机器人 发起工单，在对应的回复串里继续沟通，客服在工单里回复。只支持频道，不支持群聊。',
+    connection: '连接',
+    connectionHint:
+      '创建单租户类型的 Azure Bot，打开它的 Microsoft Teams 频道，并给它的应用添加客户端密码。微软要能访问这个应用，所以需要公网 HTTPS 地址。',
+    appId: 'Microsoft App ID',
+    appSecret: '客户端密码',
+    secretSaved: '已保存，不修改请留空',
+    secretRequired: '请填写客户端密码',
+    tenantId: '租户 ID',
+    tenantIdHint:
+      '你们的 Microsoft Entra 租户。租户内的非来宾用户算同事，他们在工单回复串里说的话记为内部备注。',
+    guidInvalid: '格式应为 GUID，例如 00000000-0000-0000-0000-000000000000',
+    multiTenant: '这个机器人是按多租户创建的',
+    multiTenantHint:
+      'Azure 已不再为新机器人提供这个类型。只有 2025 年 8 月之前创建的才打开。',
+    enabled: '开启',
+    save: '保存并连接',
+    saved: '已保存',
+    refused: '微软拒绝了这次登录（{{code}}），请检查 ID、密码和租户。',
+    unreachable: '这台服务器连不上微软，请检查网络。',
+    secretsNotConfigured: '应用没有配置主密钥，无法保存密码。',
+    endpoint: '消息终结点',
+    endpointHint:
+      '把这个地址填到 Azure Bot 的配置里。它必须能从互联网通过 HTTPS 访问。',
+    lastActivity: '最近收到微软的消息：{{time}}',
+    noActivity: '还没有收到微软的消息',
+    package: 'Teams 应用',
+    packageHint:
+      '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。',
+    download: '下载应用包',
+    groups: '频道',
+    groupsHint:
+      '把应用添加到团队，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
+    bind: '绑定',
+  },
   apiClients: {
     title: 'API 接入',
     description:
@@ -529,6 +567,13 @@ const zhCN: AppResource = {
       connecting: '正在连接。',
       connectionFailed: '连接异常。',
     },
+    teams: {
+      description: '在绑定公司的 Teams 频道里 @机器人 就能发起工单。',
+      summary_one: '{{count}} 个频道已绑定公司。',
+      summary_other: '{{count}} 个频道已绑定公司。',
+      connecting: '正在连接。',
+      connectionFailed: '连接异常。',
+    },
     slack: {
       description: '在绑定公司的 Slack 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
@@ -552,6 +597,7 @@ const zhCN: AppResource = {
     slack: 'Slack',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
+    teams: 'Microsoft Teams',
     support: '服务',
     companies: '公司',
     contacts: '联系人',
@@ -646,6 +692,7 @@ const zhCN: AppResource = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       mailboxes: '客服邮箱',
       pendingMail: '待认领邮件',
       mailOperations: '工单邮件操作',
@@ -1357,6 +1404,7 @@ const zhCN: AppResource = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       manual: '手动录入',
       portal: '客户工单中心',
     },
@@ -3067,6 +3115,7 @@ const zhCN: AppResource = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       manual: '人工录入',
       portal: '客户工单中心',
     },

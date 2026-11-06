@@ -30,6 +30,7 @@ import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
 import supportWhatsapp from './support-whatsapp.js';
 import supportDiscord from './support-discord.js';
+import supportTeams from './support-teams.js';
 
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
@@ -59,6 +60,7 @@ const defaultConfigs: AppConfigFactory<{
   supportSlack: ReturnType<typeof supportSlack>;
   supportWhatsapp: ReturnType<typeof supportWhatsapp>;
   supportDiscord: ReturnType<typeof supportDiscord>;
+  supportTeams: ReturnType<typeof supportTeams>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -88,6 +90,7 @@ const defaultConfigs: AppConfigFactory<{
   supportSlack,
   supportWhatsapp,
   supportDiscord,
+  supportTeams,
   supportWebhooks,
 });
 

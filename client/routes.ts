@@ -1059,6 +1059,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         ],
       },
       {
+        // The Teams bot, and which channel is which company: /settings/teams.
+        name: 'supportTeams',
+        path: '/teams',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.teams' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.teams', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/teams/index.js'),
+        children: [
+          {
+            name: 'supportTeamsGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.teams' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'teams.bind' },
+            componentLoader: () => import('./pages/support/teams/binding.js'),
+          },
+        ],
+      },
+      {
         // The systems that may call the API for a company: /settings/api-access.
         name: 'supportApiClients',
         path: '/api-access',

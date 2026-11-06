@@ -71,6 +71,16 @@ async function setup(
       };
     if (call.method === 'GET' && call.path === 'supportSlack/groups')
       return { data: [{ id: 'g-3', company: { id: 'c', name: 'Acme' } }] };
+    if (call.method === 'GET' && call.path === 'supportTeams')
+      return {
+        data: {
+          configured: true,
+          enabled: true,
+          connection: { state: 'connected', error: null },
+        },
+      };
+    if (call.method === 'GET' && call.path === 'supportTeams/groups')
+      return { data: [{ id: 'g-6', company: { id: 'c', name: 'Acme' } }] };
     if (call.method === 'GET' && call.path === 'supportDiscord')
       return {
         data: {
@@ -311,6 +321,19 @@ it('shows Slack by its own item: how many channels are bound', async () => {
     }),
   ).toBeInTheDocument();
   expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
+});
+
+it('shows Teams by its own item: how many channels are bound', async () => {
+  await setup({ 'settings:support.teams': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.teams)).closest(
+    'li',
+  )!;
+  expect(row.querySelector('svg [fill="#4B53BC"]')).not.toBeNull();
+  expect(
+    await within(row).findByText(
+      copy.teams.summary_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
 });
 
 it('shows Discord by its own item: how many channels are bound', async () => {

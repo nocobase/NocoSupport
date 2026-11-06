@@ -196,6 +196,10 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.discord',
       })),
+      ...['supportTeams', 'supportTeamsGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.teams',
+      })),
       ...[
         'supportApiClients',
         'supportApiClientNew',

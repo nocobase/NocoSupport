@@ -1,0 +1,35 @@
+# Support in Microsoft Teams
+
+Customers open and follow tickets from a Teams channel, and support answers from the ticket. One deployment connects one bot. This covers channels only: a group chat has no threads to keep one ticket's messages apart.
+
+## How it works
+
+- Someone in a bound channel mentions the bot: that opens a ticket, and the bot answers in the thread with its number.
+- Whatever reaches the bot from that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket, reopens a finished one within the reopen period, and is refused with a note after it.
+- A support reply on the ticket goes back into the thread, in Markdown. Internal notes do not.
+- Other conversation in the channel is dropped on arrival and never stored.
+
+## Reaching customers in another organization
+
+This is the part to plan first. Azure no longer lets you create multi-tenant bots; a new bot is single-tenant, and Microsoft's documentation does not say that one can be used from another tenant. The way across that it does document is a **shared channel** (Teams Connect): you add the app to a team of yours, share a channel with the customer's organization, and their people write there.
+
+In a shared channel, Microsoft's permission for receiving every message does not apply, so **people there need to mention the bot in each message** for it to reach the ticket. In an ordinary channel of a team the app was added to, they do not. A multi-tenant bot created before August 2025 keeps working, and can be used by turning on its switch in settings.
+
+## Setting it up
+
+1. In the Azure portal, create an **Azure Bot** of the single-tenant type, turn on its Microsoft Teams channel, and add a client secret to its app registration.
+2. In Settings → Microsoft Teams (`/settings/teams`), enter the Microsoft App ID, the secret and your tenant ID. They are checked by signing in with Microsoft before saving, and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
+3. Copy the messaging endpoint the page then shows into the Azure Bot's configuration. Microsoft has no outbound connection for Teams, so this address must be public, over HTTPS, and `APP_PUBLIC_ORIGIN` should name it.
+4. Download the app package from the same page and upload it to Teams, then add the app to a team. Its icons and names are plain; change them in the Teams Developer Portal if you like. The package's links point to this deployment's address, and Teams requires them to be HTTPS.
+
+Then mention the bot in a channel. The channel appears in settings; bind it to a company and a default contact. Messages from before the binding are kept and picked up then.
+
+## What to expect
+
+- **Contacts.** Every ticket from a channel goes under its default contact. A message is signed with its sender's name.
+- **Colleagues.** Someone from your tenant who is not a guest writing in a ticket's thread is recorded as an internal note, not as the customer. Teams says this when asked about the member; if it cannot say, the person counts as the customer. To try this alone, use a guest or an account in another tenant, because your own account's follow-ups become notes.
+- **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
+- **Long replies.** Teams takes about 80 KB in a message; a longer reply is cut there.
+- **Mentions.** A reply pings nobody, whatever its words say.
+- **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows in settings with a way to try again. A reply that cannot be sent is retried the same way when Microsoft asks for that (statuses 412, 429, 502, 503, 504), and otherwise tells the ticket's owner at once; it can be sent again from the ticket. Teams has no way to mark a send as a repeat, so if its answer is lost a reply can appear twice.
+- **Downtime.** Microsoft does not keep what it could not deliver for long. What is written while the application is down may need writing again.

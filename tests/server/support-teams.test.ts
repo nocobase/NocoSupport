@@ -1,0 +1,661 @@
+import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { unzipSync } from 'fflate';
+import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+
+import type { Application } from '@nocobase/app-server/application';
+import { createStandaloneServer } from '../../server/standalone.js';
+import { teamsWebhookRoutes } from '../../server/routes/support/teams.js';
+
+// Microsoft is played by a local server, and each activity is signed with a key it publishes, so the real checks on the
+// public address are what is tested.
+const APP_ID = '11111111-1111-1111-1111-111111111111';
+const TENANT = '22222222-2222-2222-2222-222222222222';
+const OTHER_TENANT = '33333333-3333-3333-3333-333333333333';
+const SECRET = 'teams-secret';
+const BOT = `28:${APP_ID}`;
+const CUSTOMER = '29:customer';
+const COLLEAGUE = '29:colleague';
+const GUEST = '29:guest';
+const TEAM = '19:team@thread.tacv2';
+const ISSUER = 'https://api.botframework.com';
+
+const PORT = 51000 + Math.floor(Math.random() * 9000);
+const origin = `http://127.0.0.1:${PORT}`;
+const serviceUrl = `${origin}/smba/`;
+let microsoft: Server;
+let privateKey: CryptoKey;
+let strangerKey: CryptoKey;
+let publicJwk: Record<string, unknown>;
+
+const posted: { conversation: string; text: string; body: any }[] = [];
+let postError: { status: number; code: string } | null = null;
+const signIns: { url: string; body: URLSearchParams }[] = [];
+let memberLookups = 0;
+
+beforeAll(async () => {
+  const pair = await generateKeyPair('RS256');
+  privateKey = pair.privateKey;
+  strangerKey = (await generateKeyPair('RS256')).privateKey;
+  publicJwk = {
+    ...(await exportJWK(pair.publicKey)),
+    kid: 'test',
+    alg: 'RS256',
+    use: 'sig',
+  };
+  microsoft = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const url = decodeURIComponent((request.url ?? '').split('?')[0]);
+      const answer = (value: unknown, status = 200) => {
+        response.statusCode = status;
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(value));
+      };
+      if (url === '/keys') {
+        answer({ keys: [publicJwk] });
+        return;
+      }
+      if (url.endsWith('/oauth2/v2.0/token')) {
+        const body = new URLSearchParams(raw);
+        signIns.push({ url, body });
+        if (body.get('client_secret') !== SECRET) {
+          answer({ error: 'invalid_client', error_codes: [7000215] }, 401);
+          return;
+        }
+        answer({ access_token: 'bot-token', expires_in: 3600 });
+        return;
+      }
+      if (request.headers.authorization !== 'Bearer bot-token') {
+        answer({ error: { code: 'Unauthorized' } }, 401);
+        return;
+      }
+      const api = url.replace(/^\/smba\/v3\//, '');
+      const member = /^conversations\/(.+)\/members\/(.+)$/.exec(api);
+      if (member) {
+        memberLookups++;
+        const [, scope, id] = member;
+        // Someone from outside is on the channel's list, not the team's.
+        if (id === CUSTOMER && scope === TEAM) {
+          answer({ error: { code: 'MemberNotFoundInConversation' } }, 404);
+          return;
+        }
+        answer({
+          id,
+          name: `name-${id.slice(3)}`,
+          tenantId: id === CUSTOMER ? OTHER_TENANT : TENANT,
+          userRole: id === GUEST ? 'guest' : 'user',
+        });
+        return;
+      }
+      const teams = /^teams\/([^/]+)(\/conversations)?$/.exec(api);
+      if (teams) {
+        answer(
+          teams[2]
+            ? { conversations: [{ id: `19:ch@thread.tacv2`, name: 'support' }] }
+            : { id: teams[1], name: 'Acme team' },
+        );
+        return;
+      }
+      const activities = /^conversations\/(.+)\/activities$/.exec(api);
+      if (activities && request.method === 'POST') {
+        if (postError) {
+          answer({ error: { code: postError.code } }, postError.status);
+          return;
+        }
+        const body = JSON.parse(raw) as { text: string };
+        posted.push({ conversation: activities[1], text: body.text, body });
+        answer({ id: `${Date.now()}` }, 201);
+        return;
+      }
+      answer({ error: { code: 'NotFound' } }, 404);
+    });
+  });
+  await new Promise<void>((resolve) => {
+    microsoft.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  microsoft.closeAllConnections();
+  await new Promise((resolve) => microsoft.close(resolve));
+});
+beforeEach(() => {
+  postError = null;
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false },
+    supportSlack: { socketMode: false },
+    supportDiscord: { gateway: false },
+    supportTeams: { loginUrl: origin, keysUrl: `${origin}/keys` },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body; raw: Response }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const clone = response.clone();
+  const text = await response.text();
+  let parsed: Body = {};
+  try {
+    parsed = (text ? JSON.parse(text) : {}) as Body;
+  } catch {
+    // A file, not JSON.
+  }
+  return { status: response.status, body: parsed, raw: clone };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+const sign = (
+  claims: Record<string, unknown> = {},
+  options: {
+    key?: CryptoKey;
+    issuer?: string;
+    audience?: string;
+    expires?: string;
+  } = {},
+) =>
+  new SignJWT({ serviceurl: serviceUrl, ...claims })
+    .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+    .setIssuer(options.issuer ?? ISSUER)
+    .setAudience(options.audience ?? APP_ID)
+    .setIssuedAt()
+    .setExpirationTime(options.expires ?? '5m')
+    .sign(options.key ?? privateKey);
+
+let worlds = 0;
+let activityId = 1700000000000;
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `tmlead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `tmagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Teams 客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Sam${n}`,
+      companyId: company.id,
+      email: `sam${n}@customer.test`,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportTeams', {
+    appId: APP_ID,
+    appSecret: SECRET,
+    tenantId: TENANT,
+    multiTenant: false,
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const channel = `19:ch${n}@thread.tacv2`;
+  const routes = await teamsWebhookRoutes.createRouter(
+    app as unknown as Application,
+  );
+  const deliver = (activity: Body, token?: string | null) =>
+    sign().then((good) =>
+      routes.request('/webhooks/teams', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(token === null
+            ? {}
+            : { authorization: `Bearer ${token ?? good}` }),
+        },
+        body: JSON.stringify(activity),
+      }),
+    ) as Promise<Response>;
+  const service = () => {
+    const { supportTeamsToken } = tokens;
+    return app.container.resolve(supportTeamsToken);
+  };
+  const say = async (text: string, options: Body = {}) => {
+    const id = options.id ?? String(++activityId);
+    const delivered = await deliver({
+      type: 'message',
+      id,
+      channelId: 'msteams',
+      serviceUrl,
+      text,
+      from: { id: CUSTOMER, name: 'Sam' },
+      recipient: { id: BOT },
+      conversation: { id: `${channel};messageid=${options.thread ?? id}` },
+      channelData: {
+        team: { id: TEAM },
+        channel: { id: channel },
+        tenant: { id: TENANT },
+      },
+      entities: [],
+      ...options,
+    });
+    expect(delivered.status).toBe(200);
+    await service().drain();
+    return id as string;
+  };
+  const mention = {
+    entities: [
+      { type: 'mention', text: '<at>Bot</at>', mentioned: { id: BOT } },
+    ],
+  };
+  const group = async (): Promise<Body> =>
+    (
+      (await send(lead, 'GET', '/supportTeams/groups')).body.data as Body[]
+    ).find(({ chatId }) => chatId === channel) as Body;
+  const bind = async () => {
+    const found = await group();
+    const bound = await send(
+      lead,
+      'PUT',
+      `/supportTeams/groups/${found.id as string}/binding`,
+      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+    );
+    expect(bound.status).toBe(200);
+    await service().drain();
+  };
+  const open = async () => {
+    await say('<at>Bot</at> set up', mention);
+    await bind();
+    return say('<at>Bot</at> the printer is down', mention);
+  };
+  const row = async (connection: any, thread: string, id: string) =>
+    (await connection.query
+      .selectFrom('supportImMessages')
+      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .where('messageId', '=', `${channel};messageid=${thread}|${id}`)
+      .executeTakeFirstOrThrow()) as Body;
+  return {
+    lead,
+    agent,
+    company,
+    contact,
+    channel,
+    mention,
+    deliver,
+    say,
+    group,
+    bind,
+    open,
+    row,
+    service,
+  };
+}
+
+const tokens = await import('../../server/providers/support-teams.js');
+
+test('only who may manage it connects Teams; the sign-in is checked and the secret never comes back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of ['/supportTeams', '/supportTeams/groups'])
+    expect((await request(path)).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportTeams')).status).toBe(403);
+  const view = await send(w.lead, 'GET', '/supportTeams');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    appId: APP_ID,
+    tenantId: TENANT,
+    multiTenant: false,
+  });
+  expect(view.body.data.messagingPath).toMatch(/\/webhooks\/teams$/);
+  expect(JSON.stringify(view.body)).not.toContain(SECRET);
+  const stored = await connection.query
+    .selectFrom('supportTeamsApps')
+    .select('appSecret')
+    .executeTakeFirstOrThrow();
+  expect(String(stored.appSecret)).not.toContain(SECRET);
+
+  // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
+  expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);
+  expect(signIns.at(-1)?.body.get('scope')).toBe(
+    'https://api.botframework.com/.default',
+  );
+  const input = { appId: APP_ID, tenantId: TENANT, enabled: true };
+  const multi = await send(w.lead, 'PUT', '/supportTeams', {
+    ...input,
+    multiTenant: true,
+  });
+  expect(multi.status).toBe(200);
+  expect(signIns.at(-1)?.url).toBe('/botframework.com/oauth2/v2.0/token');
+
+  const bad = await send(w.lead, 'PUT', '/supportTeams', {
+    ...input,
+    multiTenant: false,
+    appSecret: 'wrong',
+  });
+  expect(bad.status).toBe(400);
+  expect(bad.body.error).toMatchObject({
+    reason: 'TEAMS_CREDENTIALS_REFUSED',
+    metadata: { code: 'AADSTS7000215' },
+  });
+  const notGuid = await send(w.lead, 'PUT', '/supportTeams', {
+    ...input,
+    multiTenant: false,
+    tenantId: 'contoso',
+  });
+  expect(notGuid.status).toBe(400);
+  // Left out, the saved one stays, and still works.
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportTeams', {
+        ...input,
+        multiTenant: false,
+      })
+    ).status,
+  ).toBe(200);
+
+  // The package is for whoever may read the settings, and names this bot.
+  expect((await send(w.agent, 'GET', '/supportTeams/appPackage')).status).toBe(
+    403,
+  );
+  const pack = await send(w.lead, 'GET', '/supportTeams/appPackage');
+  expect(pack.status).toBe(200);
+  expect(pack.raw.headers.get('content-type')).toBe('application/zip');
+  const files = unzipSync(new Uint8Array(await pack.raw.arrayBuffer()));
+  expect(
+    (
+      JSON.parse(new TextDecoder().decode(files['manifest.json'])) as {
+        bots: { botId: string }[];
+      }
+    ).bots[0].botId,
+  ).toBe(APP_ID);
+});
+
+test('the public address keeps nothing without Microsoft’s token for this bot and this service address', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const activity = {
+    type: 'message',
+    id: 'forged',
+    channelId: 'msteams',
+    serviceUrl,
+    text: '<at>Bot</at> forged',
+    from: { id: CUSTOMER },
+    recipient: { id: BOT },
+    conversation: { id: `${w.channel};messageid=forged` },
+    channelData: { team: { id: TEAM }, channel: { id: w.channel } },
+    entities: w.mention.entities,
+  };
+  const forgeries: (string | null)[] = [
+    null,
+    'not-a-token',
+    await sign({}, { key: strangerKey }),
+    await sign({}, { issuer: 'https://evil.example' }),
+    await sign({}, { audience: '99999999-9999-9999-9999-999999999999' }),
+    await sign({}, { expires: '-1h' }),
+    await sign({ serviceurl: 'https://evil.example/' }),
+  ];
+  for (const token of forgeries)
+    expect((await w.deliver(activity, token)).status).toBe(401);
+  // A token for the real address does not vouch for another one in the body.
+  expect(
+    (await w.deliver({ ...activity, serviceUrl: 'https://evil.example/' }))
+      .status,
+  ).toBe(401);
+  const stored = await connection.query
+    .selectFrom('supportImMessages')
+    .select('id')
+    .where('chatId', '=', w.channel)
+    .execute();
+  expect(stored).toEqual([]);
+  expect(
+    await connection.query
+      .selectFrom('supportTeamsChannels')
+      .select('chatId')
+      .where('chatId', '=', w.channel)
+      .execute(),
+  ).toEqual([]);
+  // The genuine one is kept.
+  expect((await w.deliver(activity)).status).toBe(200);
+  expect(
+    (await send(w.lead, 'GET', '/supportTeams')).body.data.lastActivityAt,
+  ).not.toBeNull();
+});
+
+test('a mention waits for a binding, then opens a ticket in its thread; chatter and chats are not stored', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const stored = async () =>
+    connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.channel)
+      .execute();
+  await w.say('just chatting');
+  await w.say('<at>Bot</at> a card', { ...w.mention, type: 'invoke' });
+  await w.say('<at>Bot</at> in a chat', { ...w.mention, channelData: {} });
+  await w.say('<at>Bot</at> from myself', {
+    ...w.mention,
+    from: { id: BOT },
+  });
+  expect(await stored()).toEqual([]);
+
+  // Before the binding it is kept, and they are told in that message's thread.
+  const before = posted.length;
+  const first = await w.say('<at>Bot</at> the printer is down', w.mention);
+  expect(await w.row(connection, first, first)).toMatchObject({
+    provider: 'teams',
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+    chatId: w.channel,
+  });
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)?.conversation).toBe(`${w.channel};messageid=${first}`);
+  expect(await w.group()).toMatchObject({
+    name: 'Acme team / General',
+    waiting: 1,
+  });
+
+  // Microsoft retries what took long: the same activity is one row.
+  await w.say('<at>Bot</at> the printer is down', {
+    ...w.mention,
+    id: first,
+  });
+  expect(await stored()).toHaveLength(1);
+
+  await w.bind();
+  const { ticketId, state } = await w.row(connection, first, first);
+  expect(state).toBe('processed');
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket).toMatchObject({
+    title: 'the printer is down',
+    source: 'teams',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect(ticket.description).toBe('name-customer：the printer is down');
+  expect(posted.at(-1)?.conversation).toBe(`${w.channel};messageid=${first}`);
+  expect(posted.at(-1)?.text).toContain(`#${ticket.number as number}`);
+});
+
+test('a thread continues its ticket both ways, and our own people who are not guests are not the customer', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const entries = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Body[];
+
+  // No mention needed in the ticket's thread; the text is read, not shown raw.
+  await w.say('see <at>Pat</at>&nbsp;&amp; this<br/>too', {
+    thread: root,
+    attachments: [
+      { contentType: 'text/html', content: '<p>the words</p>' },
+      { contentType: 'image/png', contentUrl: 'https://example.test/a.png' },
+    ],
+  });
+  const customer = (await entries()).find(
+    (entry) => entry.type === 'customerMessage',
+  )!;
+  expect(customer.content).toContain('name-customer：see @Pat & this\ntoo');
+  expect(customer.content).toContain('Attachment not synced');
+
+  // A reply goes into the thread, in Markdown, mentioning nobody; a note stays here.
+  const before = posted.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '**please check**',
+    then: { transition: 'pause' },
+  });
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: 'secret',
+  });
+  await w.service().drain();
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)).toMatchObject({
+    conversation: `${w.channel};messageid=${root}`,
+    text: '**please check**',
+  });
+  expect(posted.at(-1)?.body).toMatchObject({ textFormat: 'markdown' });
+  expect(posted.at(-1)?.body.entities).toBeUndefined();
+
+  // Someone of ours is an internal note; a guest of ours is still the customer.
+  await w.say('checking this now', {
+    thread: root,
+    from: { id: COLLEAGUE },
+  });
+  const note = (await entries()).find((entry) =>
+    String(entry.content).includes('checking this now'),
+  )!;
+  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  await w.say('a guest here', { thread: root, from: { id: GUEST } });
+  expect(
+    (await entries()).find((entry) =>
+      String(entry.content).includes('a guest here'),
+    ),
+  ).toMatchObject({ type: 'customerMessage' });
+  expect(memberLookups).toBeGreaterThan(0);
+});
+
+test('what Microsoft asks to retry is retried, and the rest tells a person at once', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const delivery = async () =>
+    (await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['id', 'state', 'attempts', 'lastError'])
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .orderBy('createdAt', 'desc')
+      .executeTakeFirstOrThrow()) as Body;
+
+  postError = { status: 429, code: 'Throttled' };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'second',
+  });
+  await w.service().drain();
+  expect(await delivery()).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    lastError: 'Throttled',
+  });
+
+  postError = { status: 403, code: 'BotNotInConversationRoster' };
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date() })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  await w.service().drain();
+  const failed = await delivery();
+  expect(failed).toMatchObject({
+    state: 'failed',
+    lastError: 'BotNotInConversationRoster',
+  });
+
+  postError = null;
+  const retried = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticketId}/imThread/deliveries/${failed.id as string}/retry`,
+  );
+  expect(retried.status).toBe(204);
+  await w.service().drain();
+  expect((await delivery()).state).toBe('sent');
+});

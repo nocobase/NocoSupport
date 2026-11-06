@@ -20,6 +20,7 @@ export const TICKET_SOURCES = [
   'slack',
   'whatsapp',
   'discord',
+  'teams',
 ] as const;
 export const TICKET_VIEWS = [
   'mine',

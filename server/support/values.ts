@@ -166,6 +166,7 @@ export const TICKET_SOURCES = [
   'slack',
   'whatsapp',
   'discord',
+  'teams',
 ] as const;
 export const ENTRY_TYPES = [
   'customerMessage',

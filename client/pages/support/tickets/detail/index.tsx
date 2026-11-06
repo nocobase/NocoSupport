@@ -581,7 +581,8 @@ function TicketPageContent({
           {ticket.source === 'feishu' ||
           ticket.source === 'slack' ||
           ticket.source === 'whatsapp' ||
-          ticket.source === 'discord' ? (
+          ticket.source === 'discord' ||
+          ticket.source === 'teams' ? (
             <TicketImPanel
               ticketId={ticket.id}
               source={ticket.source}

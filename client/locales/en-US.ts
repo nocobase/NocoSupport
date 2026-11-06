@@ -235,6 +235,47 @@ const enUS = {
       'Add the bot to a server and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  teams: {
+    title: 'Microsoft Teams',
+    description:
+      'Customers mention the bot in a channel to open a ticket and carry on in its thread; support replies from the ticket. Channels only, not group chats.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an Azure Bot of the single-tenant type, turn on its Microsoft Teams channel and add a client secret to its app. Microsoft has to reach this application, so it needs a public HTTPS address.',
+    appId: 'Microsoft App ID',
+    appSecret: 'Client secret',
+    secretSaved: 'Saved; leave empty to keep it',
+    secretRequired: 'Enter the client secret',
+    tenantId: 'Tenant ID',
+    tenantIdHint:
+      'Your Microsoft Entra tenant. People in it who are not guests count as colleagues: what they write in a ticket’s thread is an internal note.',
+    guidInvalid: 'This is a GUID, such as 00000000-0000-0000-0000-000000000000',
+    multiTenant: 'This bot was created as multi-tenant',
+    multiTenantHint:
+      'Azure no longer offers this for new bots. Turn it on only for one made before August 2025.',
+    enabled: 'On',
+    save: 'Save and connect',
+    saved: 'Saved',
+    refused:
+      'Microsoft refused this sign-in ({{code}}). Check the ID, secret and tenant.',
+    unreachable:
+      'Microsoft could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the secret with.',
+    endpoint: 'Messaging endpoint',
+    endpointHint:
+      'Enter this in the Azure Bot’s configuration. It must be reachable from the internet over HTTPS.',
+    lastActivity: 'Last heard from Microsoft: {{time}}',
+    noActivity: 'Nothing received from Microsoft yet',
+    package: 'Teams app',
+    packageHint:
+      'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time.',
+    download: 'Download the app package',
+    groups: 'Channels',
+    groupsHint:
+      'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+    bind: 'Bind',
+  },
   apiClients: {
     title: 'API access',
     description:
@@ -600,6 +641,14 @@ const enUS = {
       connecting: 'Connecting.',
       connectionFailed: 'Connection failing.',
     },
+    teams: {
+      description:
+        'Mention the bot in a Teams channel bound to a company to open a ticket.',
+      summary_one: '{{count}} channel bound to a company.',
+      summary_other: '{{count}} channels bound to a company.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
@@ -625,6 +674,7 @@ const enUS = {
     slack: 'Slack',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
+    teams: 'Microsoft Teams',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -722,6 +772,7 @@ const enUS = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1478,6 +1529,7 @@ const enUS = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -3282,6 +3334,7 @@ const enUS = {
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
+      teams: 'Microsoft Teams',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },

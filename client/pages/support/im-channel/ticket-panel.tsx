@@ -34,7 +34,7 @@ export function TicketImPanel({
 }: {
   /** A template sent from here joins the timeline like any reply. */
   readonly onPosted?: (entries: readonly Entry[], saved: TicketDetail) => void;
-  readonly source: 'feishu' | 'slack' | 'whatsapp' | 'discord';
+  readonly source: 'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams';
   readonly ticketId: string;
   readonly canHandle: boolean;
   readonly revision: number | string;

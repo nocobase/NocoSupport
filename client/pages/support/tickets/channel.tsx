@@ -161,6 +161,34 @@ function DiscordIcon(props: ChannelIconProps): ReactElement {
   );
 }
 
+/** A plain drawing of Teams' mark in its colours: a person behind a lettered square. */
+function TeamsColorIcon(props: ChannelIconProps): ReactElement {
+  return (
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' {...props}>
+      <circle cx='19.5' cy='6.5' r='2.5' fill='#5059C9' />
+      <circle cx='12.5' cy='5' r='3' fill='#7B83EB' />
+      <path fill='#5059C9' d='M15 10h7.5a1 1 0 0 1 1 1v4.5a4 4 0 0 1-4 4H15z' />
+      <rect x='1' y='7' width='14' height='14' rx='1.5' fill='#4B53BC' />
+      <path fill='#fff' d='M4 10.5h8v1.8H9v6.2H7v-6.2H4z' />
+    </svg>
+  );
+}
+
+/** The same drawing in the current colour, like the other channels'. */
+function TeamsIcon(props: ChannelIconProps): ReactElement {
+  return (
+    <svg focusable='false' viewBox='0 0 24 24' fill='currentColor' {...props}>
+      <circle cx='19.5' cy='6.5' r='2.5' />
+      <circle cx='12.5' cy='5' r='3' />
+      <path d='M16 10h6.5a1 1 0 0 1 1 1v4.5a4 4 0 0 1-4 4H16z' />
+      <path
+        fillRule='evenodd'
+        d='M2.5 7h11A1.5 1.5 0 0 1 15 8.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 19.5v-11A1.5 1.5 0 0 1 2.5 7zM4 10.5v1.8h3v6.2h2v-6.2h3v-1.8z'
+      />
+    </svg>
+  );
+}
+
 /** One entry per channel, so a new channel cannot go without its icon: the service's own logo, where it has one. */
 const CHANNEL_ICONS: Readonly<
   Record<TicketSource, ComponentType<ChannelIconProps>>
@@ -173,6 +201,7 @@ const CHANNEL_ICONS: Readonly<
   slack: SlackIcon,
   whatsapp: WhatsAppIcon,
   discord: DiscordIcon,
+  teams: TeamsIcon,
 };
 
 /** The channels with a mark of their own: Feishu's in its colours, ours as the application's header shows it. */
@@ -184,6 +213,7 @@ const COLORED_CHANNEL_ICONS: Partial<
   slack: SlackColorIcon,
   whatsapp: WhatsAppColorIcon,
   discord: DiscordColorIcon,
+  teams: TeamsColorIcon,
 };
 
 /** A channel's icon alone, for beside its name. `colored` is where it stands for itself; among rows they stay grey. */

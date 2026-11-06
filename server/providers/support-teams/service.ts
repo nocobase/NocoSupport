@@ -1,0 +1,364 @@
+import type { SecretsService } from '@nocobase/app-server/secrets';
+import type { DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+
+import {
+  ImChannelService,
+  str,
+  type ImLogger,
+  type Row,
+} from '../support-im/service.js';
+import { teamsWords, withoutMentions } from './content.js';
+import {
+  TeamsApiError,
+  TeamsGateway,
+  TeamsInboundVerifier,
+  type TeamsEndpoints,
+  type TeamsMember,
+} from './gateway.js';
+
+// Teams as a group channel, in channels only: a group chat has no threads to keep one ticket's messages apart. In a channel
+// a thread's conversation id ends in `;messageid=` and its first message, which is what `rootMessageId` holds and where
+// anything sent goes; a stored message's own id adds its activity id after a bar.
+
+export const TEAMS_SECRET_PURPOSE = 'support.teams';
+export const TEAMS_APP_ID = 'default';
+const NAMES_FOR_MS = 10 * 60_000;
+const ACTIVITY_MARK_EVERY_MS = 60_000;
+/** Microsoft asks for these to be retried; it says not to retry the rest. */
+const RETRYABLE_STATUSES: readonly number[] = [0, 412, 429, 502, 503, 504];
+const THREAD_MARK = ';messageid=';
+
+export interface TeamsActivity {
+  readonly type?: string;
+  readonly id?: string;
+  readonly channelId?: string;
+  readonly serviceUrl?: string;
+  readonly text?: string;
+  readonly from?: { readonly id?: string; readonly name?: string };
+  readonly recipient?: { readonly id?: string };
+  readonly conversation?: { readonly id?: string };
+  readonly channelData?: {
+    readonly team?: { readonly id?: string };
+    readonly channel?: { readonly id?: string };
+  };
+  readonly entities?: readonly {
+    readonly type?: string;
+    readonly text?: string;
+    readonly mentioned?: { readonly id?: string };
+  }[];
+  readonly attachments?: readonly { readonly contentType?: string }[];
+}
+
+const messageKey = (conversationId: string, id: string) =>
+  `${conversationId}|${id}`;
+
+export class SupportTeamsService extends ImChannelService {
+  readonly provider = 'teams';
+  private gateway: { key: string; value: TeamsGateway } | null = null;
+  private readonly verifier: TeamsInboundVerifier;
+  private readonly members = new Map<
+    string,
+    { at: number; member: TeamsMember | null }
+  >();
+  private lastMarkedAt = 0;
+
+  constructor(
+    database: DatabaseManager,
+    private readonly secrets: SecretsService,
+    runtime: () => LifecycleRuntime,
+    private readonly endpoints: TeamsEndpoints,
+    logger: ImLogger,
+  ) {
+    super(database, runtime, logger);
+    this.verifier = new TeamsInboundVerifier(endpoints);
+  }
+
+  get canSeal(): boolean {
+    return this.secrets.ready;
+  }
+
+  private sealOptions() {
+    return { purpose: TEAMS_SECRET_PURPOSE, aad: [TEAMS_APP_ID] };
+  }
+
+  seal(secret: string): string {
+    return this.secrets.seal(secret, this.sealOptions());
+  }
+
+  open(sealed: string): string {
+    return this.secrets.open(sealed, this.sealOptions());
+  }
+
+  gatewayFor(credentials: ConstructorParameters<typeof TeamsGateway>[0]) {
+    return new TeamsGateway(credentials, this.endpoints);
+  }
+
+  async app(): Promise<Row | undefined> {
+    return this.root()
+      .query.selectFrom('supportTeamsApps')
+      .selectAll()
+      .where('id', '=', TEAMS_APP_ID)
+      .executeTakeFirst();
+  }
+
+  private gatewayOf(app: Row): TeamsGateway {
+    const key = [
+      str(app.appId),
+      str(app.appSecret),
+      str(app.tenantId),
+      str(app.multiTenant),
+    ].join('|');
+    if (this.gateway?.key !== key)
+      this.gateway = {
+        key,
+        value: this.gatewayFor({
+          appId: str(app.appId),
+          appSecret: this.open(str(app.appSecret)),
+          tenantId: str(app.tenantId),
+          multiTenant: Boolean(app.multiTenant),
+        }),
+      };
+    return this.gateway.value;
+  }
+
+  /**
+   * An activity Microsoft delivered, kept only when its token proves it. The answer says whether it was: an activity for
+   * this bot that does not concern a ticket is still answered as received.
+   */
+  async accept(
+    authorization: string | undefined,
+    body: Uint8Array,
+  ): Promise<boolean> {
+    const app = await this.app();
+    if (!app) return false;
+    let activity: TeamsActivity;
+    try {
+      activity = JSON.parse(
+        Buffer.from(body).toString('utf8'),
+      ) as TeamsActivity;
+    } catch {
+      return false;
+    }
+    const proved = await this.verifier.verify({
+      authorization,
+      appId: str(app.appId),
+      serviceUrl: activity.serviceUrl ?? '',
+    });
+    if (!proved) return false;
+    await this.markActivity();
+    if (app.enabled) await this.receive(activity);
+    return true;
+  }
+
+  /** So settings can say the address works. A busy channel needs no write per message for that. */
+  private async markActivity(): Promise<void> {
+    const now = Date.now();
+    if (now - this.lastMarkedAt < ACTIVITY_MARK_EVERY_MS) return;
+    this.lastMarkedAt = now;
+    await this.root()
+      .query.updateTable('supportTeamsApps')
+      .set({ lastActivityAt: new Date(now) })
+      .where('id', '=', TEAMS_APP_ID)
+      .execute();
+  }
+
+  private async channelRow(chatId: string): Promise<Row | undefined> {
+    return this.root()
+      .query.selectFrom('supportTeamsChannels')
+      .selectAll()
+      .where('chatId', '=', chatId)
+      .executeTakeFirst();
+  }
+
+  /** Where a channel is served from, which Microsoft says to keep and which can change. */
+  private async rememberChannel(
+    chatId: string,
+    serviceUrl: string,
+    teamId: string | undefined,
+  ): Promise<void> {
+    const now = new Date();
+    const known = await this.channelRow(chatId);
+    if (known && str(known.serviceUrl) === serviceUrl) return;
+    if (known)
+      await this.root()
+        .query.updateTable('supportTeamsChannels')
+        .set({ serviceUrl, updatedAt: now })
+        .where('chatId', '=', chatId)
+        .execute();
+    else
+      await this.root()
+        .query.insertInto('supportTeamsChannels')
+        .values({
+          chatId,
+          serviceUrl,
+          teamId: teamId ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute()
+        // Two messages of a new channel at once: the other one wrote the same thing.
+        .catch(async (error: unknown) => {
+          if (!(await this.channelRow(chatId))) throw error;
+        });
+  }
+
+  private async memberOf(
+    app: Row,
+    serviceUrl: string,
+    scopes: readonly string[],
+    memberId: string,
+  ): Promise<TeamsMember | null> {
+    const cached = this.members.get(memberId);
+    if (cached && Date.now() - cached.at < NAMES_FOR_MS) return cached.member;
+    let member: TeamsMember | null = null;
+    try {
+      member = await this.gatewayOf(app).member(serviceUrl, scopes, memberId);
+    } catch (error) {
+      this.logger.warn(
+        { error: String(error) },
+        'Could not read a Teams member.',
+      );
+    }
+    this.members.set(memberId, { at: Date.now(), member });
+    return member;
+  }
+
+  /**
+   * What Microsoft delivers. Only what concerns a ticket is written; anything else said in a channel is dropped here,
+   * unread and unstored. A chat with no channel in it is a group chat or a private one, which this does not serve.
+   */
+  async receive(activity: TeamsActivity): Promise<void> {
+    const { id, serviceUrl, from, recipient } = activity;
+    const conversationId = activity.conversation?.id;
+    if (
+      activity.type !== 'message' ||
+      activity.channelId !== 'msteams' ||
+      !activity.channelData?.channel?.id ||
+      !id ||
+      !serviceUrl ||
+      !from?.id ||
+      !conversationId ||
+      from.id === recipient?.id
+    )
+      return;
+    const app = await this.app();
+    if (!app?.enabled) return;
+    const mentions = (activity.entities ?? []).filter(
+      (entity) =>
+        entity.type === 'mention' && entity.mentioned?.id === recipient?.id,
+    );
+    const mentionsBot = mentions.length > 0;
+    const chatId = conversationId.split(THREAD_MARK)[0];
+    const root = conversationId.includes(THREAD_MARK)
+      ? conversationId
+      : `${conversationId}${THREAD_MARK}${id}`;
+    const inTicket = await this.isTicketThread(root);
+    if (!mentionsBot && !inTicket) return;
+    const teamId = activity.channelData.team?.id;
+    await this.rememberChannel(chatId, serviceUrl, teamId);
+    const member = await this.memberOf(
+      app,
+      serviceUrl,
+      teamId ? [teamId, chatId] : [chatId],
+      from.id,
+    );
+    if (!member?.name && from.name)
+      this.members.set(from.id, {
+        at: Date.now(),
+        member: {
+          name: from.name,
+          tenantId: member?.tenantId ?? null,
+          guest: member?.guest ?? false,
+        },
+      });
+    await this.store({
+      messageId: messageKey(root, id),
+      chatId,
+      rootMessageId: root,
+      senderId: from.id,
+      // A guest of our tenant is still someone else's: Teams says so as their role.
+      fromOwnTenant:
+        Boolean(member?.tenantId) &&
+        member?.tenantId === str(app.tenantId) &&
+        !member.guest,
+      mentionsBot,
+      messageType: 'message',
+      content: JSON.stringify({
+        text: withoutMentions(
+          activity.text ?? '',
+          mentions.map((mention) => mention.text ?? '').filter(Boolean),
+        ),
+        // A message's own words can come along as an HTML attachment.
+        fileCount: (activity.attachments ?? []).filter(
+          ({ contentType }) => !contentType?.startsWith('text/'),
+        ).length,
+      }),
+      mentions: null,
+    });
+  }
+
+  protected async send(
+    app: Row,
+    target: { chatId: string; messageId: string; text: string },
+  ): Promise<string> {
+    const channel = await this.channelRow(target.chatId);
+    if (!channel)
+      throw new TeamsApiError(404, 'CHANNEL_UNKNOWN', target.chatId);
+    return this.gatewayOf(app).post({
+      serviceUrl: str(channel.serviceUrl),
+      // A notice answers one message, in that message's thread.
+      conversationId: target.messageId.split('|')[0],
+      text: target.text,
+    });
+  }
+
+  /** Whether a channel is shared cannot be read from what Teams sends, so all are external and the sender's tenant decides. */
+  protected async groupDetails(app: Row, chatId: string) {
+    const channel = await this.channelRow(chatId);
+    const name =
+      channel?.teamId && channel.serviceUrl
+        ? await this.gatewayOf(app).channelName(
+            str(channel.serviceUrl),
+            str(channel.teamId),
+            chatId,
+          )
+        : null;
+    return { name, external: true };
+  }
+
+  protected async senderName(
+    app: Row,
+    chatId: string,
+    senderId: string,
+  ): Promise<string | null> {
+    const channel = await this.channelRow(chatId);
+    if (!channel) return null;
+    const member = await this.memberOf(
+      app,
+      str(channel.serviceUrl),
+      channel.teamId ? [str(channel.teamId), chatId] : [chatId],
+      senderId,
+    );
+    return member?.name ?? null;
+  }
+
+  protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
+    const { text, fileCount } = JSON.parse(str(message.content)) as {
+      text: string;
+      fileCount: number;
+    };
+    return Promise.resolve(teamsWords({ text, fileCount, locale }));
+  }
+
+  protected override isPermanent(error: unknown): boolean {
+    return (
+      error instanceof TeamsApiError &&
+      !RETRYABLE_STATUSES.includes(error.status)
+    );
+  }
+
+  protected errorCode(error: unknown): string {
+    return error instanceof TeamsApiError ? error.code : 'SEND_FAILED';
+  }
+}
