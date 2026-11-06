@@ -339,8 +339,55 @@ const zhCN: AppResource = {
   'inbox.description': '等你决定的审批和发给你的通知。',
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
+  channels: {
+    description: '客户可以从这些地方提交工单。',
+    status: {
+      enabled: '已启用',
+      configured: '已配置',
+      disabled: '已停用',
+      notConfigured: '未配置',
+    },
+    setUp: '设置',
+    manage: '管理',
+    view: '查看',
+    failed: '读取失败',
+    portal: {
+      description: '客户在 {{address}} 登录后提交和查看工单。',
+      copy: '复制地址',
+      copied: '已复制地址',
+      switch: '开启客户工单中心',
+      offTitle: '关闭客户工单中心？',
+      offDescription:
+        '关闭后客户无法查看和提交工单，已有工单和账号都会保留，重新开启后恢复。',
+      offAction: '关闭',
+      changed: '这项设置刚被别人改过，已显示最新状态，请重新操作。',
+      saveFailed: '保存失败，请稍后重试。',
+    },
+    email: {
+      description: '发到客服邮箱的邮件自动成为工单。',
+      summary_one: '{{count}} 个邮箱在收信。',
+      summary_other: '{{count}} 个邮箱在收信。',
+      problem_one: '{{count}} 个同步异常。',
+      problem_other: '{{count}} 个同步异常。',
+    },
+    feishu: {
+      description: '在绑定公司的飞书群里 @机器人 就能提交工单。',
+      summary_one: '{{count}} 个群已绑定公司。',
+      summary_other: '{{count}} 个群已绑定公司。',
+      connecting: '正在连接。',
+      connectionFailed: '连接异常。',
+    },
+    api: {
+      description: '客户的系统通过 API 创建工单和收发消息。',
+      summary_one: '{{count}} 个接入。',
+      summary_other: '{{count}} 个接入。',
+      problem_one: '{{count}} 个 Webhook 投递失败。',
+      problem_other: '{{count}} 个 Webhook 投递失败。',
+    },
+  },
   navigation: {
     ...systemZhCN.navigation,
+    channels: '渠道',
     apiClients: 'API 接入',
     feishu: '飞书',
     support: '服务',
@@ -1559,6 +1606,11 @@ const zhCN: AppResource = {
   // The role scope the server lists for customer accounts (no roles to assign); the user form hides it.
   userRoleScopes: { customerPortal: '客户工单中心', customer: '客户' },
   portal: {
+    closed: {
+      title: '客户工单中心暂不可用',
+      description:
+        '服务团队暂时关闭了这里。你的工单和账号都还在，重新开放后可以继续使用。',
+    },
     header: { title: '客户工单中心', accountMenu: '账号菜单' },
     account: {
       menu: '账号与密码',

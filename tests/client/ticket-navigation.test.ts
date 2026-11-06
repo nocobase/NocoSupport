@@ -177,3 +177,76 @@ describe('tickets in the sidebar', () => {
     expect(buildRouteNavigation(routes, denied)[0]?.children ?? []).toEqual([]);
   });
 });
+
+describe('channels in the sidebar', () => {
+  const channelRoutes = [
+    route({
+      name: 'settings',
+      navigation: { title: 'settings' },
+      children: [
+        route({
+          name: 'supportChannels',
+          navigation: { title: 'navigation.channels' },
+          children: [
+            route({
+              name: 'supportChannelsOverview',
+              path: '/settings/channels',
+              componentLoader: page,
+              navigation: { title: 'navigation.channels' },
+            }),
+            route({
+              name: 'supportApiClients',
+              path: '/settings/api-access',
+              componentLoader: page,
+              authz: {
+                resource: { type: 'settings', id: 'a' },
+                action: 'read',
+              },
+              navigation: { title: 'navigation.apiClients' },
+            }),
+            route({
+              name: 'supportMailboxes',
+              path: '/settings/support-mailboxes',
+              componentLoader: page,
+              authz: {
+                resource: { type: 'settings', id: 'm' },
+                action: 'read',
+              },
+              navigation: { title: 'mail.mailboxes' },
+            }),
+          ],
+        }),
+      ],
+    }),
+  ];
+  const api = 'app:/settings/api-access:supportApiClients';
+  const mail = 'app:/settings/support-mailboxes:supportMailboxes';
+
+  it('is one entry opening the overview, lit on each channel page', () => {
+    const entry = buildRouteNavigation(channelRoutes, new Set())[0]
+      ?.children[0];
+    expect(entry?.route.path).toBe('/settings/channels');
+    expect(entry?.route.navigation?.title).toBe('navigation.channels');
+    expect(entry?.children).toEqual([]);
+    expect(
+      selectedNavigationId(
+        channelRoutes,
+        '/settings/support-mailboxes',
+        new Set(),
+      ),
+    ).toBe(routeKey(entry!.route));
+  });
+
+  it('stays for someone who may read one channel', () => {
+    expect(
+      buildRouteNavigation(channelRoutes, new Set([mail]))[0]?.children[0]
+        ?.route.path,
+    ).toBe('/settings/channels');
+  });
+
+  it('goes for someone who may read none, with a group it leaves empty', () => {
+    expect(buildRouteNavigation(channelRoutes, new Set([api, mail]))).toEqual(
+      [],
+    );
+  });
+});

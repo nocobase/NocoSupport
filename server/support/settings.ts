@@ -1,7 +1,7 @@
 // The support feature's own settings records: one versioned row per key in `supportSettings`, every saved version
 // kept in `supportSettingChanges` (who, when, what it was before). The values are read by the server logic they name
 // — never a form over a constant: `reminders` by the reminder sweep and every service term status, `assignment` by
-// the auto-assignment of new tickets, `portalImpact` by a ticket submitted in the portal. A key never saved reads as its defaults, with version 0.
+// the auto-assignment of new tickets, `portalImpact` by a ticket submitted in the portal, `portal` by every customer's call to it. A key never saved reads as its defaults, with version 0.
 
 import { randomUUID } from 'node:crypto';
 
@@ -40,6 +40,12 @@ export const PortalImpactSettings = z.strictObject({
   business: ImpactPriority,
 });
 export type PortalImpactSettings = z.infer<typeof PortalImpactSettings>;
+
+/** The customer portal as a whole; each contact's own access still applies while it is on. */
+export const PortalSettings = z.strictObject({
+  enabled: z.boolean(),
+});
+export type PortalSettings = z.infer<typeof PortalSettings>;
 
 /** Never accepted by default: programs, scripts and active web content. */
 export const DEFAULT_BLOCKED_EXTENSIONS = [
@@ -107,6 +113,10 @@ export const SETTINGS = {
       team: 'high',
       business: 'urgent',
     } satisfies PortalImpactSettings,
+  },
+  portal: {
+    schema: PortalSettings,
+    defaults: { enabled: true } satisfies PortalSettings,
   },
   uploads: {
     schema: UploadSettings,
@@ -248,6 +258,13 @@ export async function settingHistory(
     actorId: typeof row.actorId === 'string' ? row.actorId : null,
     at: toDate(row.at)?.toISOString() ?? '',
   }));
+}
+
+/** Whether customers may use the portal at all. */
+export async function portalEnabled(
+  connection: DatabaseConnection,
+): Promise<boolean> {
+  return (await readSetting(connection, 'portal')).values.enabled;
 }
 
 /** The service-expiring window every term status and the reminder sweep use. */

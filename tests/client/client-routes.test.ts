@@ -178,6 +178,17 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
+      // Settings → Channels: the overview shows what each channel's own grant allows, and asks for none itself.
+      { name: 'supportChannelsOverview', authorizedAs: null },
+      ...['supportFeishu', 'supportFeishuGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.feishu',
+      })),
+      ...[
+        'supportApiClients',
+        'supportApiClientNew',
+        'supportApiClientWebhook',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
       ...['supportMailboxes', 'supportMailboxNew', 'supportMailboxEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
       ),

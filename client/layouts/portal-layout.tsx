@@ -35,6 +35,7 @@ import { LanguageSwitcher } from './components/language-switcher.js';
 import { LayoutHeader } from './components/layout-header.js';
 import {
   isAccessDenied,
+  isPortalClosed,
   PortalContext,
   type PortalContextValue,
   type PortalMe,
@@ -55,7 +56,16 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
   const request = useListData<{ data: PortalMe }>('portal/me');
   const { reload } = request;
   const [ended, setEnded] = useState(false);
-  const accessEnded = useCallback(() => setEnded(true), []);
+  // Read again, so the page says why: the portal closed meanwhile, or this person's access ended.
+  const accessEnded = useCallback(() => {
+    setEnded(true);
+    reload();
+  }, [reload]);
+  const reopened = useCallback(() => {
+    setEnded(false);
+    reload();
+  }, [reload]);
+  const closed = isPortalClosed(request.error);
   const denied = ended || isAccessDenied(request.error);
   const me = request.data?.data;
   const value = useMemo<PortalContextValue>(
@@ -107,7 +117,16 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
               </TooltipProvider>
             </LayoutHeader>
             <main className='relative isolate min-w-0 flex-1'>
-              {denied ? <AccessEnded /> : <Outlet />}
+              {closed ? (
+                <PortalClosed onRetry={reopened} />
+              ) : denied ? (
+                // A page was refused and the reason is still being read.
+                request.loading ? null : (
+                  <AccessEnded />
+                )
+              ) : (
+                <Outlet />
+              )}
             </main>
           </div>
         </PortalContext.Provider>
@@ -211,6 +230,38 @@ function useSignOut(): { readonly pending: boolean; readonly run: () => void } {
 }
 
 /** §3.5: the portal refuses this person (access turned off, company inactive). */
+/** The whole portal is off: nothing is lost, and the customer may look again or leave. */
+function PortalClosed({
+  onRetry,
+}: {
+  readonly onRetry: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const signOut = useSignOut();
+  return (
+    <section className='mx-auto flex w-full max-w-md flex-col items-center gap-3 px-4 py-16 text-center'>
+      <h1 className='text-xl font-semibold'>{t('portal.closed.title')}</h1>
+      <p className='text-sm text-muted-foreground'>
+        {t('portal.closed.description')}
+      </p>
+      <div className='flex gap-2'>
+        <Button variant='outline' onClick={onRetry}>
+          {t('status.retry')}
+        </Button>
+        <Button
+          variant='ghost'
+          disabled={signOut.pending}
+          onClick={signOut.run}
+        >
+          {signOut.pending
+            ? t('portal.account.signingOut')
+            : t('portal.account.signOut')}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function AccessEnded(): ReactElement {
   const { t } = useTranslation();
   const signOut = useSignOut();

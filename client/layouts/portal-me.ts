@@ -36,9 +36,17 @@ export function usePortal(): PortalContextValue {
   return useContext(PortalContext);
 }
 
-/** Whether an error is the portal refusing this person altogether (access off, company inactive). */
+/** Whether an error is the portal as a whole being off. */
+export function isPortalClosed(error: unknown): boolean {
+  return statusOf(error) === 403 && reasonOf(error) === 'PORTAL_CLOSED';
+}
+
+/** Whether an error is the portal refusing this person altogether (access off, company inactive, or the portal off). */
 export function isAccessDenied(error: unknown): boolean {
-  return statusOf(error) === 403 && reasonOf(error) === 'PORTAL_ACCESS_DENIED';
+  return (
+    isPortalClosed(error) ||
+    (statusOf(error) === 403 && reasonOf(error) === 'PORTAL_ACCESS_DENIED')
+  );
 }
 
 /** Whether an error is the company no longer sharing tickets (the My company's tab, §3.2). */

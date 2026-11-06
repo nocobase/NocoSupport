@@ -19,6 +19,7 @@ import {
   Tickets,
   Timer,
   UserRoundCheck,
+  Waypoints,
   Workflow,
 } from 'lucide-react';
 import {
@@ -941,96 +942,116 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // The Feishu connection, and which group is which company: /settings/feishu.
+    // One entry for where a ticket can come from (.agents/rules/shell.md): the overview at /settings/channels, and the
+    // pages of the channels that have settings, which keep their addresses and their permissions.
     parent: 'settings',
-    name: 'supportFeishu',
-    path: '/feishu',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.feishu' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.feishu', icon: MessagesSquare },
-    componentLoader: () => import('./pages/support/feishu/index.js'),
+    name: 'supportChannels',
+    navigation: { title: 'navigation.channels', icon: Waypoints },
+    breadcrumb: { title: 'navigation.channels' },
     children: [
       {
-        name: 'supportFeishuGroupBinding',
-        path: 'groups/:groupId/binding',
+        // Asks for no permission of its own: it shows the channels the viewer may read, and the menu leaves it out for
+        // one who may read none (`channelNavigation`).
+        name: 'supportChannelsOverview',
+        path: '/channels',
+        auth: 'required',
+        authz: 'skip',
+        navigation: { title: 'navigation.channels', icon: Waypoints },
+        componentLoader: () => import('./pages/support/channels/index.js'),
+      },
+      {
+        // The Feishu connection, and which group is which company: /settings/feishu.
+        name: 'supportFeishu',
+        path: '/feishu',
+        auth: 'required',
         authz: {
           resource: { type: 'settings', id: 'support.feishu' },
-          action: 'update',
+          action: 'read',
         },
-        breadcrumb: { title: 'feishu.bind' },
-        componentLoader: () => import('./pages/support/feishu/binding.js'),
-      },
-    ],
-  },
-  {
-    // The systems that may call the API for a company: /settings/api-access.
-    parent: 'settings',
-    name: 'supportApiClients',
-    path: '/api-access',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.apiClients' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.apiClients', icon: KeyRound },
-    componentLoader: () => import('./pages/support/api-clients/index.js'),
-    children: [
-      {
-        name: 'supportApiClientNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.apiClients' },
-          action: 'update',
-        },
-        breadcrumb: { title: 'apiClients.newTitle' },
-        componentLoader: () => import('./pages/support/api-clients/new.js'),
+        navigation: { title: 'navigation.feishu', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/feishu/index.js'),
+        children: [
+          {
+            name: 'supportFeishuGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.feishu' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'feishu.bind' },
+            componentLoader: () => import('./pages/support/feishu/binding.js'),
+          },
+        ],
       },
       {
-        name: 'supportApiClientWebhook',
-        path: ':clientId/webhook',
+        // The systems that may call the API for a company: /settings/api-access.
+        name: 'supportApiClients',
+        path: '/api-access',
+        auth: 'required',
         authz: {
           resource: { type: 'settings', id: 'support.apiClients' },
           action: 'read',
         },
-        breadcrumb: { title: 'apiClients.webhook.menu' },
-        componentLoader: () => import('./pages/support/api-clients/webhook.js'),
+        navigation: { title: 'navigation.apiClients', icon: KeyRound },
+        componentLoader: () => import('./pages/support/api-clients/index.js'),
+        children: [
+          {
+            name: 'supportApiClientNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'settings', id: 'support.apiClients' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'apiClients.newTitle' },
+            componentLoader: () => import('./pages/support/api-clients/new.js'),
+          },
+          {
+            name: 'supportApiClientWebhook',
+            path: ':clientId/webhook',
+            authz: {
+              resource: { type: 'settings', id: 'support.apiClients' },
+              action: 'read',
+            },
+            breadcrumb: { title: 'apiClients.webhook.menu' },
+            componentLoader: () =>
+              import('./pages/support/api-clients/webhook.js'),
+          },
+        ],
       },
-    ],
-  },
-  {
-    parent: 'settings',
-    name: 'supportMailboxes',
-    path: '/support-mailboxes',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.mailboxes' },
-      action: 'read',
-    },
-    navigation: { title: 'mail.mailboxes', icon: Mail },
-    componentLoader: () => import('./pages/support/mail/mailboxes.js'),
-    children: [
       {
-        name: 'supportMailboxNew',
-        path: 'new',
+        name: 'supportMailboxes',
+        path: '/support-mailboxes',
+        auth: 'required',
         authz: {
           resource: { type: 'settings', id: 'support.mailboxes' },
-          action: 'update',
+          action: 'read',
         },
-        breadcrumb: { title: 'mail.addMailbox' },
-        componentLoader: () => import('./pages/support/mail/mailbox-editor.js'),
-      },
-      {
-        name: 'supportMailboxEdit',
-        path: ':mailboxId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.mailboxes' },
-          action: 'update',
-        },
-        breadcrumb: { title: 'mail.editMailbox' },
-        componentLoader: () => import('./pages/support/mail/mailbox-editor.js'),
+        navigation: { title: 'mail.mailboxes', icon: Mail },
+        componentLoader: () => import('./pages/support/mail/mailboxes.js'),
+        children: [
+          {
+            name: 'supportMailboxNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.addMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+          },
+          {
+            name: 'supportMailboxEdit',
+            path: ':mailboxId/edit',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.editMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+          },
+        ],
       },
     ],
   },

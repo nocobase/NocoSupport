@@ -397,8 +397,59 @@ const enUS = {
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
+  channels: {
+    description: 'Where customers can send you tickets from.',
+    status: {
+      enabled: 'Enabled',
+      configured: 'Configured',
+      disabled: 'Disabled',
+      notConfigured: 'Not configured',
+    },
+    setUp: 'Set up',
+    manage: 'Manage',
+    view: 'View',
+    failed: 'Could not load',
+    portal: {
+      description:
+        'Customers sign in at {{address}} to submit and follow tickets.',
+      copy: 'Copy address',
+      copied: 'Address copied',
+      switch: 'Turn on the support portal',
+      offTitle: 'Turn off the support portal?',
+      offDescription:
+        'Customers can no longer view or submit tickets. Their tickets and accounts are kept, and everything returns when you turn it back on.',
+      offAction: 'Turn off',
+      changed:
+        'Someone just changed this setting. It now shows the latest; please try again.',
+      saveFailed: 'Could not save. Try again later.',
+    },
+    email: {
+      description: 'Mail sent to a support mailbox becomes a ticket.',
+      summary_one: '{{count}} mailbox receiving.',
+      summary_other: '{{count}} mailboxes receiving.',
+      problem_one: '{{count}} failing to sync.',
+      problem_other: '{{count}} failing to sync.',
+    },
+    feishu: {
+      description:
+        'Mention the bot in a Feishu group bound to a company to open a ticket.',
+      summary_one: '{{count}} group bound to a company.',
+      summary_other: '{{count}} groups bound to a company.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
+    api: {
+      description:
+        "A customer's system creates tickets and exchanges messages.",
+      summary_one: '{{count}} access.',
+      summary_other: '{{count}} accesses.',
+      problem_one: '{{count}} webhook failing.',
+      problem_other: '{{count}} webhooks failing.',
+    },
+  },
   navigation: {
     ...systemEnUS.navigation,
+    channels: 'Channels',
     apiClients: 'API access',
     feishu: 'Feishu',
     support: 'Support',
@@ -1686,6 +1737,11 @@ const enUS = {
   // The role scope the server lists for customer accounts (no roles to assign); the user form hides it.
   userRoleScopes: { customerPortal: 'Customer portal', customer: 'Customer' },
   portal: {
+    closed: {
+      title: 'The support portal is unavailable',
+      description:
+        'The support team has closed it for now. Your tickets and account are kept, and you can continue when it reopens.',
+    },
     header: { title: 'Support portal', accountMenu: 'Account menu' },
     account: {
       menu: 'Account and password',

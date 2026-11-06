@@ -206,6 +206,7 @@ const CandidatesQuery = z.object({
 const ReminderValues = SETTINGS.reminders.schema;
 const AssignmentValues = SETTINGS.assignment.schema;
 const PortalImpactValues = SETTINGS.portalImpact.schema;
+const PortalValues = SETTINGS.portal.schema;
 const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
   z.object({
@@ -229,7 +230,7 @@ const SettingChange = z
   .meta({ ref: 'SupportSettingChange' });
 
 const SettingParams = z.object({
-  key: z.enum(['reminders', 'assignment', 'portalImpact', 'uploads']),
+  key: z.enum(['reminders', 'assignment', 'portalImpact', 'portal', 'uploads']),
 });
 const SaveSettingInput = z.strictObject({
   version: z.number().int().min(0),
@@ -780,9 +781,9 @@ export function presetRoutes(
   // Support settings records.
 
   const settingsTags = ['Support settings'];
-  /** `reminders` and `portalImpact` belong to workflow management, `assignment` to the assignment rules, `uploads` to the files. */
+  /** `reminders`, `portalImpact` and `portal` belong to workflow management, `assignment` to the assignment rules, `uploads` to the files. */
   const settingItem = (key: SettingKey) =>
-    key === 'reminders' || key === 'portalImpact'
+    key === 'reminders' || key === 'portalImpact' || key === 'portal'
       ? WORKFLOWS_SETTINGS
       : key === 'uploads'
         ? FILES_SETTINGS
@@ -833,7 +834,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) requires \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -841,6 +842,7 @@ export function presetRoutes(
               ReminderValues,
               AssignmentValues,
               PortalImpactValues,
+              PortalValues,
               UploadValues,
             ]),
           ),
@@ -862,7 +864,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Save a support settings record',
       operationId: 'saveSupportSetting',
-      description: `Requires \`update\` of the record's settings item (\`reminders\`, \`portalImpact\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next reminder sweep or the next ticket; reminders already sent stay.`,
+      description: `Requires \`update\` of the record's settings item (\`reminders\`, \`portalImpact\`, \`portal\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next reminder sweep or the next ticket; reminders already sent stay. \`portal\` applies to the customer's next call: while it is off, the portal answers them \`PORTAL_CLOSED\` and its files are not served.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -870,6 +872,7 @@ export function presetRoutes(
               ReminderValues,
               AssignmentValues,
               PortalImpactValues,
+              PortalValues,
               UploadValues,
             ]),
           ),

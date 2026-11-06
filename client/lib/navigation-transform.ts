@@ -11,7 +11,9 @@ export function transformNavigation(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
   return groupFoundationNavigation(
-    ticketViewNavigation(collapsePermissionNavigation(items)),
+    ticketViewNavigation(
+      channelNavigation(collapsePermissionNavigation(items)),
+    ),
   );
 }
 
@@ -144,6 +146,44 @@ export function ticketTagNavigation(
         },
       ],
     };
+  });
+}
+
+/**
+ * Channels as one entry that opens the overview and stays lit on each channel's page. The overview asks for no permission
+ * of its own, so it is what the other pages' permissions leave that decides: with none of them the entry goes, and a
+ * group left with nothing goes with it.
+ */
+export function channelNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  return items.flatMap((item): RouteNavigationItem[] => {
+    if (item.route.name !== 'supportChannels') {
+      const children = channelNavigation(item.children);
+      return item.children.length > 0 &&
+        children.length === 0 &&
+        !item.route.componentLoader
+        ? []
+        : [{ ...item, children }];
+    }
+    const overview = item.children.find(
+      (child) => child.route.name === 'supportChannelsOverview',
+    );
+    if (!overview || item.children.length === 1) return [];
+    return [
+      {
+        route: {
+          ...overview.route,
+          name: item.route.name,
+          navigation: item.route.navigation,
+        },
+        children: [],
+        activeRouteKeys: item.children.map(
+          (child) =>
+            `${child.route.packageName}:${child.route.path}:${child.route.id}`,
+        ),
+      },
+    ];
   });
 }
 

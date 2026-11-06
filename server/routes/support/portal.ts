@@ -17,7 +17,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { readSetting } from '../../support/settings.js';
+import { portalEnabled, readSetting } from '../../support/settings.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
 import { portalContactOf } from '../../support/portal.js';
@@ -262,6 +262,14 @@ const accessDenied = () =>
     domain: SUPPORT_DOMAIN,
     message: 'The customer portal is for customers who may sign in to it.',
   });
+/** The portal as a whole is off: told apart from `accessDenied`, which is about this person. */
+const portalClosed = () =>
+  new ApiError({
+    status: 'PERMISSION_DENIED',
+    reason: 'PORTAL_CLOSED',
+    domain: SUPPORT_DOMAIN,
+    message: 'The customer portal is closed for now.',
+  });
 /** The ticket moved on meanwhile: done already, or closed. */
 const stateChanged = (message: string) =>
   new ApiError({
@@ -306,10 +314,14 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     return auth.user.id;
   };
 
-  /** The caller must be an admitted portal contact: anyone else, staff included, is refused. */
+  /**
+   * The caller must be an admitted portal contact: anyone else, staff included, is refused. While the portal is off they
+   * are refused too, as `PORTAL_CLOSED`; `/portal/session` still counts them, so they land on the page that says so.
+   */
   const customersOnly: MiddlewareHandler<PortalEnv> = async (c, next) => {
     const caller = await portalContactOf(root(), signedInUser(c));
     if (!admitted(caller)) throw accessDenied();
+    if (!(await portalEnabled(root()))) throw portalClosed();
     c.set('portal', caller);
     return next();
   };

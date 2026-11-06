@@ -55,7 +55,7 @@ import {
   portalSeesTicket,
 } from '../support/portal.js';
 import { FILES_SETTINGS } from '../support/resources.js';
-import { readSetting } from '../support/settings.js';
+import { portalEnabled, readSetting } from '../support/settings.js';
 import { openableApproval } from './support/approval-access.js';
 import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
@@ -204,7 +204,8 @@ export async function mayReadFile(
   // A customer: only files on tickets they see in the portal, and never an internal note's.
   const portal = await portalContactOf(connection, userId);
   if (portal) {
-    if (!portalAdmitted(portal)) return false;
+    if (!portalAdmitted(portal) || !(await portalEnabled(connection)))
+      return false;
     const found = await ticketOf();
     return Boolean(found?.visible && portalSeesTicket(portal, found.ticket));
   }

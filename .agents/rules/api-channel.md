@@ -22,6 +22,8 @@ Responses list every field by name, as the portal's do. Do not spread a row into
 
 A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel (`feishu` and `api` always do): the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
 
+A source with something to set up also gets a row on the Channels overview, `client/pages/support/channels/index.tsx`, and its page goes under the `supportChannels` route group, keeping its own address and permission.
+
 ## Webhooks
 
 `emitTicketWebhooks` in `server/support/webhook-events.ts` writes the owed notices in the transaction of the change. It is called from the two places a ticket's timeline is written: `appendEntry` and the lifecycle provider's `timeline.activity`. A new way of writing a ticket's timeline must call it too. `SupportWebhookService` drains them on a five-second schedule; claims are conditional updates, so several processes can run it.

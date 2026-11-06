@@ -459,6 +459,46 @@ describe('portal list', () => {
   });
 });
 
+describe('the portal switched off', () => {
+  it('says so in place of the pages, and comes back on a retry', async () => {
+    let closed = true;
+    await renderSupport(
+      <Routes>
+        <Route
+          path='/portal'
+          element={
+            <AppThemeProvider>
+              <PortalLayout routes={[]} />
+            </AppThemeProvider>
+          }
+        >
+          <Route index element={<p>The pages</p>} />
+        </Route>
+      </Routes>,
+      {
+        route: '/portal',
+        grants: {},
+        api: (call: ApiCall) =>
+          call.path === 'portal/me' && closed
+            ? apiError(403, 'PORTAL_CLOSED')
+            : call.path === 'portal/me'
+              ? { data: me }
+              : new Response(null, { status: 404 }),
+      },
+    );
+    expect(
+      await screen.findByRole('heading', { name: enUS.portal.closed.title }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('The pages')).toBeNull();
+    // Not the page for a person whose own access ended.
+    expect(screen.queryByText(enUS.portal.denied.title)).toBeNull();
+
+    closed = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('The pages')).toBeInTheDocument();
+  });
+});
+
 describe('new portal ticket', () => {
   it('validates on submit, then opens the new ticket over the list', async () => {
     createAnswer = (call) => ({

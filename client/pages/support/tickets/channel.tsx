@@ -1,10 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  BracesIcon,
-  MailIcon,
-  MessagesSquareIcon,
-  UserPenIcon,
-} from 'lucide-react';
+import { cn } from 'cn';
+import { BracesIcon, MailIcon, UserPenIcon } from 'lucide-react';
 import type { ComponentType, ReactElement } from 'react';
 
 import {
@@ -41,6 +37,60 @@ function PortalIcon(props: ChannelIconProps): ReactElement {
   );
 }
 
+/**
+ * Feishu's bird, in the shapes of its official mark, drawn in lines to sit among the other channels' icons. The drawing is
+ * `new-lark` from ByteDance's IconPark (Apache-2.0); Feishu's own site offers its mark only as a bitmap.
+ */
+function FeishuIcon(props: ChannelIconProps): ReactElement {
+  return (
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' {...props}>
+      <g fill='none'>
+        <path
+          stroke='currentColor'
+          strokeLinecap='round'
+          strokeLinejoin='round'
+          strokeWidth='4'
+          d='M17 29c4 0 8-2.066 11-5.593C36 14 41.424 16.817 44 18c-5.5 3-3.5 11.623-11 18c-4.618 3.926-9.506 5.014-14 5c-6.477-.02-12.138-3.236-15-5.594V17'
+        />
+        <path
+          fill='currentColor'
+          d='M5.648 15.867a2 2 0 1 0-3.296 2.266zM36.002 35.73a2 2 0 0 0-2.004-3.462zM2.352 18.133c2.892 4.206 8.447 10.011 14.535 14.09c3.047 2.044 6.33 3.723 9.562 4.51c3.246.789 6.596.71 9.553-1.002l-2.004-3.462c-1.793 1.038-4.005 1.209-6.603.577c-2.612-.636-5.454-2.05-8.282-3.945c-5.662-3.795-10.856-9.24-13.465-13.034z'
+        />
+        <path
+          stroke='currentColor'
+          strokeLinecap='round'
+          strokeLinejoin='round'
+          strokeWidth='4'
+          d='M33.595 17c-.755-2.297-2.74-7.06-6-10h-16C15.217 10.676 23 16 27 24'
+        />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * The same bird in Feishu's own colours, for where a channel is shown for itself. Traced from its site's favicon, not an
+ * official file. These colours are the mark's, so they stay as they are in every theme.
+ */
+function FeishuColorIcon(props: ChannelIconProps): ReactElement {
+  return (
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' {...props}>
+      <path
+        fill='#00D6B9'
+        d='M10.4 7.4H29.7C31.7 10 33.4 13.4 34.4 17C31 17.6 27.8 20.6 24.7 23.7C21.5 17.6 16 11.7 10.4 7.4Z'
+      />
+      <path
+        fill='#3370FF'
+        d='M4 17C8 21 14 25 20.4 28C24.2 29.8 28 30.9 31.9 30.9C34 30.9 36.2 30.6 38.3 29.9C35.5 35.5 27 38.9 17.6 38.9C12.5 38.9 7.8 37 4 34Z'
+      />
+      <path
+        fill='#133C9A'
+        d='M20.4 28C25 26.3 27.6 21.3 31 18.7C34.5 16 39.6 15.9 44 17.7C41.8 20.5 40.6 25.5 38.3 29.9C36.2 30.6 34 30.9 31.9 30.9C28 30.9 24.2 29.8 20.4 28Z'
+      />
+    </svg>
+  );
+}
+
 /** One entry per channel, so a new channel cannot go without its icon: the service's own logo, where it has one. */
 const CHANNEL_ICONS: Readonly<
   Record<TicketSource, ComponentType<ChannelIconProps>>
@@ -49,20 +99,34 @@ const CHANNEL_ICONS: Readonly<
   email: MailIcon,
   portal: PortalIcon,
   api: BracesIcon,
-  feishu: MessagesSquareIcon,
+  feishu: FeishuIcon,
 };
 
-/** A channel's icon alone, for beside its name. */
+/** The channels with a mark of their own: Feishu's in its colours, ours as the application's header shows it. */
+const COLORED_CHANNEL_ICONS: Partial<
+  Record<TicketSource, ComponentType<ChannelIconProps>>
+> = { feishu: FeishuColorIcon, portal: PortalIcon };
+
+/** A channel's icon alone, for beside its name. `colored` is where it stands for itself; among rows they stay grey. */
 export function TicketChannelIcon({
   source,
+  className,
+  colored,
 }: {
   readonly source: TicketSource;
+  readonly className?: string;
+  readonly colored?: boolean;
 }): ReactElement {
-  const Icon = CHANNEL_ICONS[source];
+  const mark = colored ? COLORED_CHANNEL_ICONS[source] : undefined;
+  const Icon = mark ?? CHANNEL_ICONS[source];
   return (
     <Icon
       aria-hidden='true'
-      className='size-3.5 shrink-0 text-muted-foreground'
+      className={cn(
+        'size-3.5 shrink-0',
+        mark ? 'text-foreground' : 'text-muted-foreground',
+        className,
+      )}
     />
   );
 }

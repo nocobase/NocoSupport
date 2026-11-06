@@ -286,6 +286,19 @@ test('ticket files: sent with an entry, downloaded through the ticket, an intern
   expect(JSON.stringify(messages)).not.toContain(internal.record.id);
   expect((await download(testApp, replyUrl, customer)).status).toBe(200);
   expect((await download(testApp, noteUrl, customer)).status).toBe(404);
+  // While the portal is off its customers read none of its files either.
+  const portal = await send(lead, 'GET', '/supportSettings/portal');
+  const closed = await send(lead, 'PUT', '/supportSettings/portal', {
+    version: portal.body.data.version,
+    values: { enabled: false },
+  });
+  expect(closed.status).toBe(200);
+  expect((await download(testApp, replyUrl, customer)).status).toBe(404);
+  await send(lead, 'PUT', '/supportSettings/portal', {
+    version: closed.body.data.version,
+    values: { enabled: true },
+  });
+  expect((await download(testApp, replyUrl, customer)).status).toBe(200);
   expect((await download(testApp, noteUrl, agent)).status).toBe(200);
   // Another company's customer, someone without tickets, nobody signed in.
   expect((await download(testApp, replyUrl, stranger)).status).toBe(404);

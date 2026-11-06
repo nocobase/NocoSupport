@@ -469,6 +469,56 @@ test('turning access off, resetting the password and leaving the company end the
   ).toBe(false);
 });
 
+test('turning the portal off refuses every customer until it is on again, and keeps what they have', async ({
+  testApp,
+}) => {
+  const { lead, agent, alice } = await world(testApp);
+  const { session } = await admit(testApp, lead, alice);
+  const input = { title: '门户关闭前的工单', description: '问题' };
+  const submitted = await send(session, 'POST', '/portal/tickets', input);
+  expect(submitted.status).toBe(201);
+
+  const setting = await send(lead, 'GET', '/supportSettings/portal');
+  expect(setting.body.data.values).toEqual({ enabled: true });
+  // Not for colleagues without workflow management, nor for customers.
+  const off = {
+    version: setting.body.data.version,
+    values: { enabled: false },
+  };
+  expect(
+    (await send(agent, 'PUT', '/supportSettings/portal', off)).status,
+  ).toBe(403);
+  expect(
+    (await send(session, 'PUT', '/supportSettings/portal', off)).status,
+  ).toBe(403);
+
+  const closed = await send(lead, 'PUT', '/supportSettings/portal', off);
+  expect(closed.status).toBe(200);
+  for (const path of ['/portal/me', '/portal/tickets']) {
+    const refused = await send(session, 'GET', path);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.reason).toBe('PORTAL_CLOSED');
+  }
+  const write = await send(session, 'POST', '/portal/tickets', input);
+  expect(write.status).toBe(403);
+  expect(write.body.error.reason).toBe('PORTAL_CLOSED');
+  // Still a customer, so the application sends them to the page that says it is closed.
+  expect((await send(session, 'GET', '/portal/session')).body.data.portal).toBe(
+    true,
+  );
+
+  const opened = await send(lead, 'PUT', '/supportSettings/portal', {
+    version: closed.body.data.version,
+    values: { enabled: true },
+  });
+  expect(opened.status).toBe(200);
+  const list = await send(session, 'GET', '/portal/tickets');
+  expect(list.status).toBe(200);
+  expect(list.body.data.map((row: Body) => row.id)).toContain(
+    submitted.body.data.id,
+  );
+});
+
 test('a deleted contact’s account stays a customer account, disabled', async ({
   testApp,
 }) => {
