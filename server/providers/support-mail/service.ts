@@ -960,27 +960,11 @@ export class SupportMailService {
           .findOne({ filter: { id: input.contactId } })
       : undefined;
     if (!contact && input.companyId && input.name) {
-      const company = await connection
-        .repository('companies')
-        .findOne({ filter: { id: input.companyId, status: 'active' } });
-      if (!company || !item.message.from?.address)
-        throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
-      const { record } = await connection.repository('contacts').createOne({
-        values: {
-          id: randomUUID(),
-          name: input.name,
-          companyId: input.companyId,
-          email: address(item.message.from.address),
-          employed: true,
-          primary: false,
-          portalAccess: false,
-          ownerId: str(company.ownerId),
-          createdById: str(company.ownerId),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
+      contact = await this.newContact(connection, {
+        companyId: input.companyId,
+        name: input.name,
+        email: item.message.from?.address ?? '',
       });
-      contact = record;
     }
     if (
       !contact ||
@@ -1010,6 +994,116 @@ export class SupportMailService {
       throw mailError(str(converted?.reason) || 'MAIL_PROCESSING_FAILED');
     return { id };
   }
+  /** A contact made for someone who wrote in, on a company a person at support chose. */
+  private async newContact(
+    connection: DatabaseConnection,
+    input: { companyId: string; name: string; email: string },
+  ) {
+    const company = await connection
+      .repository('companies')
+      .findOne({ filter: { id: input.companyId, status: 'active' } });
+    if (!company || !input.email)
+      throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
+    const { record } = await connection.repository('contacts').createOne({
+      values: {
+        id: randomUUID(),
+        name: input.name,
+        companyId: input.companyId,
+        email: address(input.email),
+        employed: true,
+        primary: false,
+        portalAccess: false,
+        ownerId: str(company.ownerId),
+        createdById: str(company.ownerId),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    return record;
+  }
+
+  /**
+   * What the web form brought in, as a ticket, when a person at support has said whose it is. It starts a mail thread on
+   * the form's mailbox, because email is the only way back to someone who filled in a form: their answer then finds the
+   * ticket by the number in its subject, as any reply to our mail does.
+   */
+  async openFromForm(
+    connection: DatabaseConnection,
+    request: Row,
+    input: {
+      readonly mailboxId: string;
+      readonly contactId?: string;
+      readonly companyId?: string;
+      readonly name?: string;
+    },
+  ): Promise<string> {
+    const mailbox = await this.mailbox(input.mailboxId, connection);
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const email = str(request.email);
+    const contact = input.contactId
+      ? await connection
+          .repository('contacts')
+          .findOne({ filter: { id: input.contactId } })
+      : input.companyId && input.name
+        ? await this.newContact(connection, {
+            companyId: input.companyId,
+            name: input.name,
+            email,
+          })
+        : undefined;
+    // Replies go to the contact's address, so it has to be the one who asked.
+    if (!contact || address(str(contact.email)) !== address(email))
+      throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
+    const company = await connection
+      .repository('companies')
+      .findOne({ filter: { id: str(contact.companyId), status: 'active' } });
+    if (!company || !contact.employed) throw mailError('MAIL_CONTACT_INACTIVE');
+    const created = await createTicket(
+      connection,
+      this.runtime(),
+      {
+        title: str(request.title),
+        description: str(request.description),
+        companyId: str(contact.companyId),
+        contactId: str(contact.id),
+        source: 'form',
+        priority: mailbox.priority as Priority,
+        tagIds: json<string[]>(mailbox.tagIds),
+        ownerId: null,
+      },
+      str(mailbox.serviceUserId),
+      { serviceId: str(mailbox.serviceId) || null },
+    );
+    const ticketId = created.id;
+    await connection.repository('supportMailThreads').createOne({
+      values: {
+        id: randomUUID(),
+        ticketId,
+        mailboxId: str(mailbox.id),
+        subject: str(request.title),
+        // Nothing to answer yet: their first reply to our mail fills this in.
+        replyMessageId: '',
+      },
+    });
+    if (mailbox.acknowledge) {
+      const { number } = (await connection
+        .repository('tickets')
+        .findOne({ filter: { id: ticketId } }))!;
+      const template = str(
+        mailbox.locale === 'zh-CN' ? mailbox.ackZh : mailbox.ackEn,
+      );
+      await this.recordDelivery(
+        connection,
+        ticketId,
+        mailbox,
+        null,
+        `ack:form:${str(request.id)}`,
+        template.replaceAll('{{number}}', str(number)),
+      );
+    }
+    return ticketId;
+  }
+
   private async recordDelivery(
     connection: DatabaseConnection,
     ticketId: string,

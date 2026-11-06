@@ -1,0 +1,290 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import FormRequestDetailPage from '../../client/pages/support/form-requests/detail.js';
+import FormRequestsPage from '../../client/pages/support/form-requests/index.js';
+import WebFormPage from '../../client/pages/support/web-form/index.js';
+import SupportRequestPage from '../../client/pages/support-request/index.js';
+import {
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const manager: Grants = { 'settings:support.webForm': ['read', 'update'] };
+const decider: Grants = {
+  'settings:support.formRequests': ['read', 'convert', 'ignore'],
+};
+const reader: Grants = { 'settings:support.formRequests': ['read'] };
+
+async function publicPage(open: boolean, respond?: (call: ApiCall) => unknown) {
+  const api = vi.fn((call: ApiCall) => {
+    const answer = respond?.(call);
+    if (answer !== undefined) return answer;
+    if (call.method === 'GET' && call.path === 'publicForm')
+      return { data: { open } };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(<SupportRequestPage />, {
+    api,
+    grants: {},
+    route: '/support-request',
+  });
+  return api;
+}
+
+const sentBody = (api: ReturnType<typeof vi.fn>) =>
+  api.mock.calls.find(([call]) => (call as ApiCall).method === 'POST')?.[0]
+    .json;
+
+it('says so when the form is closed', async () => {
+  await publicPage(false);
+  expect(await screen.findByText('This form is not open')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+});
+
+it('asks for what it needs, sends it, and says where the answer will go', async () => {
+  const user = userEvent.setup();
+  const api = await publicPage(true, (call) =>
+    call.method === 'POST' ? { data: { received: true } } : undefined,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Send' }));
+  expect(await screen.findAllByText('Fill this in')).toHaveLength(4);
+  expect(sentBody(api)).toBeUndefined();
+
+  await user.type(screen.getByLabelText(/Your name/), 'Sam');
+  await user.type(screen.getByLabelText(/^Email/), 'sam');
+  await user.type(screen.getByLabelText(/Subject/), 'Printer');
+  await user.type(screen.getByLabelText(/How can we help/), 'It jams');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('Enter a valid email address')).toBeTruthy();
+  expect(sentBody(api)).toBeUndefined();
+
+  await user.type(screen.getByLabelText(/^Email/), '@acme.test');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('Thanks, we have your request')).toBeTruthy();
+  expect(screen.getByText(/sam@acme\.test/)).toBeTruthy();
+  // No company given, and the field people never see left out.
+  expect(sentBody(api)).toEqual({
+    name: 'Sam',
+    email: 'sam@acme.test',
+    title: 'Printer',
+    description: 'It jams',
+  });
+});
+
+it('keeps what was written when too much has come in', async () => {
+  const user = userEvent.setup();
+  await publicPage(true, (call) =>
+    call.method === 'POST' ? apiError(429, 'FORM_RATE_LIMITED') : undefined,
+  );
+  await user.type(await screen.findByLabelText(/Your name/), 'Sam');
+  await user.type(screen.getByLabelText(/^Email/), 'sam@acme.test');
+  await user.type(screen.getByLabelText(/Subject/), 'Printer');
+  await user.type(screen.getByLabelText(/How can we help/), 'It jams');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText(/Too many requests/)).toBeTruthy();
+  expect(
+    (screen.getByLabelText(/How can we help/) as HTMLTextAreaElement).value,
+  ).toBe('It jams');
+});
+
+async function settings(
+  values: { enabled: boolean; mailboxId: string | null },
+  mailboxes: unknown[],
+  respond?: (call: ApiCall) => unknown,
+) {
+  const api = vi.fn((call: ApiCall) => {
+    const answer = respond?.(call);
+    if (answer !== undefined) return answer;
+    if (call.method === 'GET' && call.path === 'supportSettings/webForm')
+      return { data: { key: 'webForm', version: 2, values } };
+    if (call.method === 'GET' && call.path === 'supportWebForm/mailboxes')
+      return { data: mailboxes };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(<WebFormPage />, {
+    api,
+    grants: manager,
+    route: '/settings/web-form',
+  });
+  return api;
+}
+
+it('will not open the form without a mailbox, and sends the version it read', async () => {
+  const user = userEvent.setup();
+  const api = await settings(
+    { enabled: false, mailboxId: null },
+    [{ id: 'm1', address: 'help@acme.test', displayName: 'Help' }],
+    (call) =>
+      call.method === 'PUT'
+        ? {
+            data: {
+              key: 'webForm',
+              version: 3,
+              values: { enabled: true, mailboxId: 'm1' },
+            },
+          }
+        : undefined,
+  );
+  await user.click(await screen.findByRole('switch'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText('Choose a mailbox before opening the form'),
+  ).toBeTruthy();
+
+  await user.click(screen.getByRole('combobox'));
+  await user.click(
+    await screen.findByRole('option', { name: 'Help <help@acme.test>' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(([call]) => (call as ApiCall).method === 'PUT'),
+    ).toBe(true),
+  );
+  expect(
+    api.mock.calls.find(([call]) => (call as ApiCall).method === 'PUT')?.[0]
+      .json,
+  ).toEqual({ version: 2, values: { enabled: true, mailboxId: 'm1' } });
+});
+
+it('says what to do when there is no mailbox yet', async () => {
+  await settings({ enabled: false, mailboxId: null }, []);
+  expect(
+    await screen.findByText(/There is no enabled mailbox yet/),
+  ).toBeTruthy();
+});
+
+const summary = {
+  id: 'r1',
+  name: 'Sam Asker',
+  email: 'sam@acme.test',
+  company: 'Acme',
+  title: 'The printer is down',
+  createdAt: '2026-11-06T10:00:00.000Z',
+};
+const detail = {
+  ...summary,
+  description: 'It says paper jam.',
+  state: 'pending',
+  ticketId: null,
+  match: null,
+};
+
+function Pages() {
+  return (
+    <Routes>
+      <Route path='/form-requests' element={<FormRequestsPage />}>
+        <Route path=':id' element={<FormRequestDetailPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+async function queue(
+  grants: Grants,
+  item: unknown,
+  respond?: (call: ApiCall) => unknown,
+) {
+  const api = vi.fn((call: ApiCall) => {
+    const answer = respond?.(call);
+    if (answer !== undefined) return answer;
+    if (call.method === 'GET' && call.path.startsWith('formRequests?'))
+      return { data: [summary], meta: { total: 1 } };
+    if (call.method === 'GET' && call.path === 'formRequests/r1')
+      return { data: item };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(<Pages />, {
+    api,
+    grants,
+    route: '/form-requests/r1',
+  });
+  return api;
+}
+
+const posted = (api: ReturnType<typeof vi.fn>, path: string) =>
+  api.mock.calls.find(
+    ([call]) =>
+      (call as ApiCall).method === 'POST' && (call as ApiCall).path === path,
+  )?.[0].json;
+
+it('offers the matching contact but says it is unproved, and sends that contact', async () => {
+  const user = userEvent.setup();
+  const api = await queue(
+    decider,
+    {
+      ...detail,
+      match: {
+        contact: { id: 'c1', name: 'Sam' },
+        company: { id: 'co1', name: 'Acme Inc' },
+      },
+    },
+    (call) =>
+      call.method === 'POST'
+        ? { data: { id: 'r1', ticketId: 't1' } }
+        : undefined,
+  );
+  expect(await screen.findByText(/It has not been proved/)).toBeTruthy();
+  await user.click(
+    await screen.findByRole('button', { name: 'Create ticket' }),
+  );
+  await waitFor(() =>
+    expect(posted(api, 'formRequests/r1/convert')).toEqual({
+      contactId: 'c1',
+    }),
+  );
+});
+
+it('says why a contact with another address cannot be used', async () => {
+  const user = userEvent.setup();
+  await queue(
+    decider,
+    {
+      ...detail,
+      match: {
+        contact: { id: 'c1', name: 'Sam' },
+        company: { id: 'co1', name: 'Acme Inc' },
+      },
+    },
+    (call) =>
+      call.method === 'POST'
+        ? apiError(400, 'MAIL_CONTACT_INVALID')
+        : undefined,
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Create ticket' }),
+  );
+  expect(
+    await screen.findByText(/replies would not reach the person who asked/),
+  ).toBeTruthy();
+});
+
+it('sets a request aside only after asking', async () => {
+  const user = userEvent.setup();
+  const api = await queue(decider, detail, (call) =>
+    call.method === 'POST' ? { data: { id: 'r1' } } : undefined,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Set aside' }));
+  expect(posted(api, 'formRequests/r1/ignore')).toBeUndefined();
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+  await waitFor(() =>
+    expect(posted(api, 'formRequests/r1/ignore')).toEqual({}),
+  );
+});
+
+it('shows someone who may only read no way to decide', async () => {
+  await queue(reader, detail);
+  expect(await screen.findByText('It says paper jam.')).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Create ticket' })).toBeNull(),
+  );
+  expect(screen.queryByRole('button', { name: 'Set aside' })).toBeNull();
+});

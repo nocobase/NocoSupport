@@ -71,6 +71,14 @@ async function setup(
       };
     if (call.method === 'GET' && call.path === 'supportSlack/groups')
       return { data: [{ id: 'g-3', company: { id: 'c', name: 'Acme' } }] };
+    if (call.method === 'GET' && call.path === 'supportSettings/webForm')
+      return {
+        data: {
+          key: 'webForm',
+          version: 1,
+          values: { enabled: true, mailboxId: 'm-1' },
+        },
+      };
     if (call.method === 'GET' && call.path === 'supportTeams')
       return {
         data: {
@@ -321,6 +329,21 @@ it('shows Slack by its own item: how many channels are bound', async () => {
     }),
   ).toBeInTheDocument();
   expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
+});
+
+it('shows the web form by its own item: open, with a way to manage it', async () => {
+  await setup({ 'settings:support.webForm': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.form)).closest(
+    'li',
+  )!;
+  expect(
+    await within(row).findByText(copy.status.configured),
+  ).toBeInTheDocument();
+  expect(
+    within(row).getByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.form}`,
+    }),
+  ).toBeInTheDocument();
 });
 
 it('shows Teams by its own item: how many channels are bound', async () => {

@@ -7,6 +7,7 @@ import {
   Home,
   Inbox,
   KeyRound,
+  FileText,
   ListTree,
   Mail,
   MessageCircle,
@@ -481,6 +482,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/auth/reset-password.js'),
     name: 'reset-password',
     path: '/reset-password',
+  },
+  {
+    // The public web form. Optional rather than guest so staff can open the address they hand out to check it; a signed-in
+    // customer goes to their portal, which does this better.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support-request/index.js'),
+    name: 'supportRequest',
+    path: '/support-request',
   },
   {
     // Where a command line's sign-in sends the person to approve it (`pages/auth/device.tsx`). Optional rather than
@@ -1083,6 +1093,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         ],
       },
       {
+        // The public web form: whether it is open, and the mailbox that answers from it: /settings/web-form.
+        name: 'supportWebForm',
+        path: '/web-form',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.webForm' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.form', icon: FileText },
+        componentLoader: () => import('./pages/support/web-form/index.js'),
+      },
+      {
         // The systems that may call the API for a company: /settings/api-access.
         name: 'supportApiClients',
         path: '/api-access',
@@ -1151,6 +1173,28 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
               import('./pages/support/mail/mailbox-editor.js'),
           },
         ],
+      },
+    ],
+  },
+  {
+    // What the web form brought in, for a person to make a ticket of or set aside.
+    parent: 'support',
+    name: 'formRequests',
+    path: '/form-requests',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.formRequests' },
+      action: 'read',
+    },
+    navigation: { title: 'formRequests.title', icon: FileText },
+    componentLoader: () => import('./pages/support/form-requests/index.js'),
+    children: [
+      {
+        name: 'formRequestDetail',
+        path: ':id',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/form-requests/detail.js'),
       },
     ],
   },

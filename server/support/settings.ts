@@ -47,6 +47,13 @@ export const PortalSettings = z.strictObject({
 });
 export type PortalSettings = z.infer<typeof PortalSettings>;
 
+/** The public web form. It needs a mailbox, since email is how someone who filled it in hears back. */
+export const WebFormSettings = z.strictObject({
+  enabled: z.boolean(),
+  mailboxId: z.string().min(1).max(36).nullable(),
+});
+export type WebFormSettings = z.infer<typeof WebFormSettings>;
+
 /** Never accepted by default: programs, scripts and active web content. */
 export const DEFAULT_BLOCKED_EXTENSIONS = [
   'exe',
@@ -117,6 +124,10 @@ export const SETTINGS = {
   portal: {
     schema: PortalSettings,
     defaults: { enabled: true } satisfies PortalSettings,
+  },
+  webForm: {
+    schema: WebFormSettings,
+    defaults: { enabled: false, mailboxId: null } satisfies WebFormSettings,
   },
   uploads: {
     schema: UploadSettings,

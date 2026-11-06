@@ -1,0 +1,421 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import {
+  apiDocsToken,
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+} from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
+
+import { mailSubject } from '../../server/providers/support-mail/contracts.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import { send, world, type Session } from '../helpers/support-mail-world.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+type Request = (path: string, init?: RequestInit) => Promise<Response>;
+
+const submit = async (request: Request, body: Record<string, unknown>) => {
+  const response = await request('/publicForm/requests', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: (await response.json()) as any };
+};
+
+const asking = (email: string, overrides: Record<string, unknown> = {}) => ({
+  name: 'Sam Asker',
+  email,
+  company: 'Acme',
+  title: `The printer is down ${randomUUID().slice(0, 6)}`,
+  description: 'It says paper jam.',
+  ...overrides,
+});
+
+async function openForm(admin: Session, mailboxId: string) {
+  const current = await send(admin, 'GET', '/supportSettings/webForm');
+  const saved = await send(admin, 'PUT', '/supportSettings/webForm', {
+    version: current.body.data.version,
+    values: { enabled: true, mailboxId },
+  });
+  expect(saved.status).toBe(200);
+}
+
+async function person(
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  sets: string[],
+) {
+  const username = `form${randomUUID().slice(0, 8)}`;
+  const password = 'Support-test-123!';
+  const created = await send(admin, 'POST', '/users', {
+    username,
+    email: `${username}@example.test`,
+    name: username,
+    password,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password });
+}
+
+const pending = async (admin: Session) =>
+  (await send(admin, 'GET', '/formRequests?page=1&pageSize=100')).body
+    .data as Record<string, any>[];
+
+test('the form is closed until it has a mailbox, and only its managers open it', async ({
+  testApp,
+  request,
+}) => {
+  const { application } = testApp;
+  expect(findUndeclaredApiRoutes(application)).toEqual([]);
+  expect(
+    findApiDocumentSchemaProblems(
+      await application.container.resolve(apiDocsToken).getDocument(),
+    ),
+  ).toEqual([]);
+  const w = await world(testApp);
+
+  // Public, but says nothing while it is closed.
+  const closed = await request('/publicForm');
+  expect(closed.status).toBe(200);
+  expect(await closed.json()).toEqual({ data: { open: false } });
+  const refused = await submit(request as Request, asking('a@example.test'));
+  expect(refused.status).toBe(404);
+  expect(refused.body.error.reason).toBe('FORM_CLOSED');
+
+  const noMailbox = await send(w.admin, 'PUT', '/supportSettings/webForm', {
+    version: 0,
+    values: { enabled: true, mailboxId: null },
+  });
+  expect(noMailbox.status).toBe(400);
+  expect(noMailbox.body.error.reason).toBe('WEB_FORM_MAILBOX_REQUIRED');
+
+  // Everything behind the public pair needs an account and the right to it.
+  for (const path of [
+    '/formRequests',
+    '/formRequests/x',
+    '/supportWebForm/mailboxes',
+    '/supportSettings/webForm',
+  ])
+    expect((await request(path)).status).toBe(401);
+  const agent = await person(testApp, w.admin, ['support-agent']);
+  expect((await send(agent, 'GET', '/supportSettings/webForm')).status).toBe(
+    403,
+  );
+  expect((await send(agent, 'GET', '/formRequests')).status).toBe(200);
+  const nobody = await person(testApp, w.admin, []);
+  expect((await send(nobody, 'GET', '/formRequests')).status).toBe(403);
+
+  const mailboxes = await send(w.admin, 'GET', '/supportWebForm/mailboxes');
+  expect(mailboxes.body.data.map((m: { id: string }) => m.id)).toContain(
+    w.mailbox.id,
+  );
+  await openForm(w.admin, w.mailbox.id as string);
+  expect(await (await request('/publicForm')).json()).toEqual({
+    data: { open: true },
+  });
+
+  // A mailbox turned off closes it again rather than taking requests nobody could answer.
+  const off = await send(w.admin, 'PUT', `/supportMailboxes/${w.mailbox.id}`, {
+    ...w.config,
+    enabled: false,
+  });
+  expect(off.status).toBe(200);
+  expect(await (await request('/publicForm')).json()).toEqual({
+    data: { open: false },
+  });
+});
+
+test('a request only waits: no ticket, no mail, and the answer does not reveal who is known', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp);
+  await openForm(w.admin, w.mailbox.id as string);
+  const tickets = async () =>
+    (await connection.query.selectFrom('tickets').select('id').execute())
+      .length;
+  const before = await tickets();
+  const sent = w.sent.length;
+
+  const known = await submit(request as Request, asking(w.customerEmail));
+  const unknown = await submit(
+    request as Request,
+    asking('nobody@example.test'),
+  );
+  expect(known).toEqual(unknown);
+  expect(known.status).toBe(202);
+  expect(await tickets()).toBe(before);
+  expect(w.sent.length).toBe(sent);
+  const titles = (await pending(w.admin)).map(({ email }) => email);
+  expect(titles).toEqual(
+    expect.arrayContaining([w.customerEmail, 'nobody@example.test']),
+  );
+
+  // A bot that fills in the hidden field is told the same and kept nowhere.
+  const bot = await submit(
+    request as Request,
+    asking('bot@example.test', { website: 'https://spam.example' }),
+  );
+  expect(bot).toEqual(known);
+  expect((await pending(w.admin)).map(({ email }) => email)).not.toContain(
+    'bot@example.test',
+  );
+
+  // Sending twice by accident leaves one.
+  const twice = asking('twice@example.test');
+  await submit(request as Request, twice);
+  await submit(request as Request, twice);
+  expect(
+    (await pending(w.admin)).filter(
+      ({ email }) => email === 'twice@example.test',
+    ),
+  ).toHaveLength(1);
+
+  // What does not fit the form is refused.
+  for (const bad of [
+    asking('not-an-address'),
+    asking('a@example.test', { title: '' }),
+    asking('a@example.test', { description: 'x'.repeat(10_001) }),
+    asking('a@example.test', { extra: 'field' }),
+  ])
+    expect((await submit(request as Request, bad)).status).toBe(400);
+});
+
+test('how much comes in is bounded', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp);
+  await openForm(w.admin, w.mailbox.id as string);
+  // One address repeating itself stops being kept, without saying so.
+  for (let i = 0; i < 6; i++)
+    expect(
+      (await submit(request as Request, asking('many@example.test'))).status,
+    ).toBe(202);
+  expect(
+    (await pending(w.admin)).filter(
+      ({ email }) => email === 'many@example.test',
+    ),
+  ).toHaveLength(5);
+
+  // The form as a whole stops taking any at its hourly limit.
+  const now = new Date();
+  await connection.query
+    .insertInto('supportFormRequests')
+    .values(
+      Array.from({ length: 200 }, (_, i) => ({
+        id: randomUUID(),
+        name: 'x',
+        email: `flood${i}@example.test`,
+        title: 'x',
+        description: 'x',
+        state: 'ignored',
+        createdAt: now,
+      })),
+    )
+    .execute();
+  const limited = await submit(request as Request, asking('late@example.test'));
+  expect(limited.status).toBe(429);
+  expect(limited.body.error.reason).toBe('FORM_RATE_LIMITED');
+  // The limit counts across the whole table, which the other tests here share.
+  await connection.query
+    .deleteFrom('supportFormRequests')
+    .where('state', '=', 'ignored')
+    .execute();
+});
+
+test('a person makes a ticket of it, answered by email, and the customer’s answer finds it', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp, { ack: true });
+  await openForm(w.admin, w.mailbox.id as string);
+  const body = asking(w.customerEmail);
+  await submit(request as Request, body);
+  const { id } = (await pending(w.admin)).find(
+    ({ title }) => title === body.title,
+  )!;
+
+  // The address matches a contact: said as a hint, not acted on.
+  const detail = await send(w.admin, 'GET', `/formRequests/${id as string}`);
+  expect(detail.body.data).toMatchObject({
+    description: 'It says paper jam.',
+    company: 'Acme',
+    match: {
+      contact: { id: w.contact.id },
+      company: { id: w.company.id },
+    },
+  });
+
+  // Replies go to the contact's address, so someone else's contact is refused.
+  const other = (
+    await send(w.admin, 'POST', '/contacts', {
+      companyId: w.company.id,
+      name: 'Someone else',
+      email: 'else@example.test',
+      ownerId: w.admin.user.id,
+    })
+  ).body.data;
+  const wrong = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id as string}/convert`,
+    { contactId: other.id },
+  );
+  expect(wrong.status).toBe(400);
+  expect(wrong.body.error.reason).toBe('MAIL_CONTACT_INVALID');
+
+  const sentBefore = w.sent.length;
+  const done = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id as string}/convert`,
+    { contactId: w.contact.id },
+  );
+  expect(done.status).toBe(200);
+  const { ticketId } = done.body.data as { ticketId: string };
+  const ticket = (await send(w.admin, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket).toMatchObject({
+    title: body.title,
+    source: 'form',
+    hasMailThread: true,
+    contact: { id: w.contact.id },
+  });
+  // The acknowledgement is the first mail anyone gets.
+  expect(w.sent.length).toBe(sentBefore + 1);
+  expect(w.sent.at(-1)?.subject).toBe(mailSubject(ticket.number, body.title));
+
+  const entries = async () =>
+    (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Record<string, any>[];
+  expect(ticket.description).toBe('It says paper jam.');
+  // What they wrote is the ticket's description, not said a second time.
+  expect(
+    (await entries()).some((entry) => entry.type === 'customerMessage'),
+  ).toBe(false);
+
+  // A reply goes by email to whoever asked.
+  const reply = await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'Please open tray two.',
+  });
+  expect(reply.status).toBe(201);
+  expect(w.sent.at(-1)).toMatchObject({
+    to: [expect.objectContaining({ address: w.customerEmail })],
+  });
+
+  // Their answer finds the ticket by the number in the subject, though no mail of theirs started it.
+  w.message({
+    subject: `Re: ${mailSubject(ticket.number, body.title)}`,
+    text: 'Tray two fixed it.',
+  });
+  await w.poll();
+  expect(
+    (await entries()).some((entry) =>
+      String(entry.content).includes('Tray two fixed it.'),
+    ),
+  ).toBe(true);
+  const thread = await connection.query
+    .selectFrom('supportMailThreads')
+    .select('replyMessageId')
+    .where('ticketId', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  expect(thread.replyMessageId).not.toBe('');
+
+  // It is dealt with: gone from the list, and not done twice.
+  expect((await pending(w.admin)).map((row) => row.id)).not.toContain(id);
+  const again = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id as string}/convert`,
+    { contactId: w.contact.id },
+  );
+  expect(again.status).toBe(404);
+  expect(again.body.error.reason).toBe('FORM_REQUEST_NOT_FOUND');
+});
+
+test('a new contact can be made for an unknown address, or the request set aside with nobody told', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp);
+  await openForm(w.admin, w.mailbox.id as string);
+  const email = `new-${randomUUID().slice(0, 6)}@example.test`;
+  const first = asking(email);
+  await submit(request as Request, first);
+  const { id } = (await pending(w.admin)).find(
+    ({ title }) => title === first.title,
+  )!;
+  expect(
+    (await send(w.admin, 'GET', `/formRequests/${id as string}`)).body.data
+      .match,
+  ).toBeNull();
+  const done = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id as string}/convert`,
+    { companyId: w.company.id, name: 'Sam Asker' },
+  );
+  expect(done.status).toBe(200);
+  const ticket = (
+    await send(w.admin, 'GET', `/tickets/${done.body.data.ticketId as string}`)
+  ).body.data;
+  expect(ticket).toMatchObject({
+    company: { id: w.company.id },
+    contact: { name: 'Sam Asker' },
+  });
+
+  const second = asking('spam@example.test');
+  await submit(request as Request, second);
+  const spam = (await pending(w.admin)).find(
+    ({ title }) => title === second.title,
+  )!;
+  const sent = w.sent.length;
+  const ignored = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${spam.id as string}/ignore`,
+    {},
+  );
+  expect(ignored.status).toBe(200);
+  expect(w.sent.length).toBe(sent);
+  expect((await pending(w.admin)).map((row) => row.id)).not.toContain(spam.id);
+
+  // Someone who may only read cannot decide.
+  await submit(request as Request, asking('third@example.test'));
+  const third = (await pending(w.admin)).find(
+    ({ email: address }) => address === 'third@example.test',
+  )!;
+  const nobody = await person(testApp, w.admin, []);
+  expect(
+    (
+      await send(
+        nobody,
+        'POST',
+        `/formRequests/${third.id as string}/ignore`,
+        {},
+      )
+    ).status,
+  ).toBe(403);
+});

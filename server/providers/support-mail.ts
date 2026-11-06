@@ -18,6 +18,10 @@ import {
   PENDING_MAIL_SETTINGS,
   MAIL_OPERATIONS,
 } from './support-mail/contracts.js';
+import {
+  FORM_REQUESTS_SETTINGS,
+  WEB_FORM_SETTINGS,
+} from '../support/resources.js';
 
 export const supportMailToken =
   createServiceToken<SupportMailService>('app/support-mail');
@@ -43,6 +47,8 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       [MAILBOX_SETTINGS, 'mailboxes', ['read', 'update', 'connect']],
       [PENDING_MAIL_SETTINGS, 'pendingMail', ['read', 'claim', 'ignore']],
       [MAIL_OPERATIONS, 'mailOperations', ['retry', 'merge']],
+      [WEB_FORM_SETTINGS, 'webForm', ['read', 'update']],
+      [FORM_REQUESTS_SETTINGS, 'formRequests', ['read', 'convert', 'ignore']],
     ] as const) {
       authz.settings.add({
         id,

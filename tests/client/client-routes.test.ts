@@ -142,6 +142,8 @@ describe('app client routes', () => {
         ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
+      { name: 'formRequests', authorizedAs: 'settings:support.formRequests' },
+      ...skipped(['formRequestDetail']),
       { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
       // Services are created and edited in place, so the catalog has no child routes.
@@ -200,6 +202,7 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.teams',
       })),
+      { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
       ...[
         'supportApiClients',
         'supportApiClientNew',

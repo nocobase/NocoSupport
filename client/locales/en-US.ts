@@ -276,6 +276,81 @@ const enUS = {
       'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  webForm: {
+    title: 'Web form',
+    description:
+      'A public page where anyone can send you a request without an account. Each one waits for someone at support to make it a ticket; replies then go by email.',
+    enabled: 'Open the form',
+    mailbox: 'Mailbox that answers',
+    mailboxHint:
+      'Email is how someone who filled in the form hears back, so the form needs an enabled support mailbox.',
+    chooseMailbox: 'Choose a mailbox',
+    noMailbox:
+      'There is no enabled mailbox yet. Set one up under Support mailboxes first.',
+    mailboxRequired: 'Choose a mailbox before opening the form',
+    address: 'Address of the form',
+    addressHint:
+      'Link to this from your website or a help page. It takes no attachments.',
+    save: 'Save',
+    saved: 'Saved',
+    changed: 'Someone else saved this just now. Reload the page and try again.',
+  },
+  supportRequest: {
+    title: 'Contact support',
+    description:
+      'Tell us what you need. We will review your request and reply by email.',
+    name: 'Your name',
+    email: 'Email',
+    company: 'Company',
+    subject: 'Subject',
+    message: 'How can we help?',
+    required: 'Fill this in',
+    invalidEmail: 'Enter a valid email address',
+    honeypot: 'Leave this empty',
+    send: 'Send',
+    sentTitle: 'Thanks, we have your request',
+    sent: 'We will reply to {{email}} once someone has reviewed it. If you do not hear from us, check your spam folder.',
+    another: 'Send another request',
+    closedTitle: 'This form is not open',
+    closed: 'Please contact your usual support channel instead.',
+    rateLimited: 'Too many requests have come in. Please try again later.',
+    failed: 'This could not be sent. Please try again.',
+  },
+  formRequests: {
+    title: 'Form requests',
+    description:
+      'What came in through the web form. Nobody who writes there has proved who they are, so a person decides what becomes of each.',
+    empty: 'Nothing is waiting.',
+    refresh: 'Refresh',
+    subject: 'Subject',
+    from: 'From',
+    company: 'Company they gave',
+    received: 'Received',
+    match:
+      'This address belongs to {{contact}} at {{company}}. It has not been proved: check that the request makes sense for them.',
+    decide: 'Make it a ticket',
+    decideHint: 'Replies go by email to {{email}}, from the form’s mailbox.',
+    chooseCompany: 'Company',
+    chooseCompanyPlaceholder: 'Choose a company',
+    createContact: 'Create a new contact with this address',
+    contactName: 'Contact’s name',
+    contact: 'Contact',
+    chooseContact: 'Choose a contact',
+    convert: 'Create ticket',
+    converted: 'Ticket created',
+    ignore: 'Set aside',
+    ignored: 'Set aside',
+    ignoreTitle: 'Set aside “{{subject}}”?',
+    ignoreHint:
+      'It leaves this list and is deleted after a month. The person who sent it is not told.',
+    contactInvalid:
+      'This contact has a different address, so replies would not reach the person who asked. Choose the right contact or create a new one.',
+    contactInactive: 'This contact or their company is no longer active.',
+    mailboxUnavailable:
+      'The form’s mailbox is not available. Check it in the web form’s settings.',
+    gone: 'Someone has already dealt with this request.',
+    failed: 'This could not be done. Please try again.',
+  },
   apiClients: {
     title: 'API access',
     description:
@@ -649,6 +724,10 @@ const enUS = {
       connecting: 'Connecting.',
       connectionFailed: 'Connection failing.',
     },
+    form: {
+      description:
+        'A public page where someone without an account sends a request, which support reviews and answers by email.',
+    },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
@@ -675,6 +754,7 @@ const enUS = {
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
+    form: 'Web form',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -753,6 +833,7 @@ const enUS = {
     actions: {
       connect: 'Connect mailbox',
       claim: 'Claim mail',
+      convert: 'Make a ticket',
       ignore: 'Ignore mail',
       retry: 'Retry delivery',
       merge: 'Merge tickets',
@@ -773,6 +854,8 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      webForm: 'Web form',
+      formRequests: 'Form requests',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1530,6 +1613,7 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      form: 'Web form',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -3335,6 +3419,7 @@ const enUS = {
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
+      form: 'Web form',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },

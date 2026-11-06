@@ -1,0 +1,535 @@
+import { randomUUID } from 'node:crypto';
+
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  executeIdempotentMutation,
+  getClientAddress,
+  listResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
+
+import { supportMailToken } from '../../providers/support-mail.js';
+import {
+  FORM_REQUESTS_SETTINGS,
+  WEB_FORM_SETTINGS,
+} from '../../support/resources.js';
+import { readSetting } from '../../support/settings.js';
+import {
+  Page,
+  PageSize,
+  requireSettings,
+  str,
+  SUPPORT_DOMAIN,
+  userIdOf,
+  type SupportEnv,
+} from './shared.js';
+import { IdempotencyHeader } from './ticket-schemas.js';
+
+// The public web form and the queue behind it. Whoever fills in the form is unknown: an address typed into it proves
+// nothing, so nothing here makes a ticket, tells them whether the address is known, or mails anyone until a person at
+// support has looked. That also keeps the form from being a way to send mail to a third party.
+
+type Row = Record<string, unknown>;
+
+const tags = ['Web form'];
+const HOUR_MS = 60 * 60_000;
+const RETENTION_MS = 30 * 24 * HOUR_MS;
+/** How much one connection can send. Behind a proxy all visitors share one address, so it also caps the whole form. */
+const PER_ADDRESS_PER_HOUR = 20;
+/** Beyond this, more from one address is dropped without saying so, as it would only repeat. */
+const PER_EMAIL_PER_HOUR = 5;
+const ALL_PER_HOUR = 200;
+/** A flood stops at what a person could still clear. */
+const MOST_WAITING = 2000;
+
+const Id = z.string().min(1).max(36);
+const Params = z.object({ id: Id });
+const SubmitInput = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  email: z.email().max(320),
+  company: z.string().trim().max(255).optional(),
+  title: z.string().trim().min(1).max(255),
+  description: z.string().trim().min(1).max(10_000),
+  website: z.string().max(255).optional().meta({
+    description: 'Left empty by people. Filled in, the request is dropped.',
+  }),
+});
+const ConvertInput = z
+  .strictObject({
+    contactId: Id.optional(),
+    companyId: Id.optional(),
+    name: z.string().trim().min(1).max(64).optional(),
+  })
+  .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
+const Named = z.object({ id: z.string(), name: z.string() });
+const RequestSummary = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    company: z.string().nullable(),
+    title: z.string(),
+    createdAt: z.unknown(),
+  })
+  .meta({ ref: 'SupportFormRequestSummary' });
+const RequestDetail = RequestSummary.extend({
+  description: z.string(),
+  state: z.string(),
+  ticketId: z.string().nullable(),
+  match: z.object({ contact: Named, company: Named }).nullable().meta({
+    description:
+      'The contact with this address, when exactly one has it. A hint for the person deciding: the address is unproven.',
+  }),
+}).meta({ ref: 'SupportFormRequest' });
+
+const closed = () =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'FORM_CLOSED',
+    domain: SUPPORT_DOMAIN,
+    message: 'This form is not open.',
+  });
+const notFound = () =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'FORM_REQUEST_NOT_FOUND',
+    domain: SUPPORT_DOMAIN,
+    message: 'This request has already been dealt with.',
+  });
+
+const summary = (row: Row) => ({
+  id: str(row.id),
+  name: str(row.name),
+  email: str(row.email),
+  company: row.company ? str(row.company) : null,
+  title: str(row.title),
+  createdAt: row.createdAt,
+});
+
+export const supportWebFormRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const routes = new Hono<SupportEnv>();
+    const database = app.container.resolve(databaseManagerToken);
+    const mail = () => app.container.resolve(supportMailToken);
+    const auth = app.container.resolve(authenticationToken).required();
+    const authz = app.container.resolve(authorizationToken).middleware();
+    const root = (): DatabaseConnection => database.connection();
+    for (const path of [
+      '/formRequests',
+      '/formRequests/*',
+      '/supportWebForm/*',
+    ])
+      routes.use(path, auth, authz);
+    const permission =
+      (action: string): MiddlewareHandler<SupportEnv> =>
+      async (c, next) => {
+        await c.get('authz').require({
+          resource: { type: 'settings', id: FORM_REQUESTS_SETTINGS },
+          action,
+        });
+        return next();
+      };
+
+    /** The mailbox the form answers from, when it is open and that mailbox still works. */
+    const openMailbox = async (): Promise<string | null> => {
+      const { enabled, mailboxId } = (await readSetting(root(), 'webForm'))
+        .values;
+      if (!enabled || !mailboxId) return null;
+      const mailbox = await root()
+        .query.selectFrom('supportMailboxes')
+        .select('id')
+        .where('id', '=', mailboxId)
+        .where('enabled', '=', true)
+        .executeTakeFirst();
+      return mailbox ? mailboxId : null;
+    };
+
+    /** Whether at least `most` rows exist since `since` that match. Reads no more than it needs to say so. */
+    const reached = async (
+      most: number,
+      since: Date,
+      where?: { column: string; value: string },
+    ): Promise<boolean> => {
+      let query = root()
+        .query.selectFrom('supportFormRequests')
+        .select('id')
+        .where('createdAt', '>=', since);
+      if (where) query = query.where(where.column, '=', where.value);
+      return (await query.limit(most).execute()).length >= most;
+    };
+
+    // Public, because whoever uses this has no account. What keeps it from being abused is what it refuses below.
+    routes.get(
+      '/publicForm',
+      describeRoute({
+        tags,
+        summary: 'Say whether the web form is open',
+        operationId: 'getPublicForm',
+        description: 'Public. Says nothing but whether it is open.',
+        responses: {
+          '200': dataResponse(z.object({ open: z.boolean() })),
+          ...apiErrorResponses,
+        },
+      }),
+      async (c) => c.json({ data: { open: (await openMailbox()) !== null } }),
+    );
+
+    routes.post(
+      '/publicForm/requests',
+      bodyLimit({
+        maxSize: 64 * 1024,
+        onError: () => {
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: SUPPORT_DOMAIN,
+            message: 'This is too long.',
+          });
+        },
+      }),
+      describeRoute({
+        tags,
+        summary: 'Send a request through the web form',
+        operationId: 'submitPublicForm',
+        description:
+          'Public. Answers the same whether the address is known or not, and whether the request was kept, so it reveals nothing about who is a customer. A person at support decides what becomes of it.',
+        responses: {
+          '202': dataResponse(z.object({ received: z.literal(true) })),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404, 'The form is closed (`FORM_CLOSED`).'),
+          '429': apiErrorResponse(
+            429,
+            'Too much has come in (`FORM_RATE_LIMITED`).',
+          ),
+        },
+      }),
+      apiValidator('json', SubmitInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        if ((await openMailbox()) === null) throw closed();
+        const received = c.json({ data: { received: true as const } }, 202);
+        if (input.website) return received;
+        const now = new Date();
+        const hourAgo = new Date(now.getTime() - HOUR_MS);
+        const clientAddress = getClientAddress(c)?.slice(0, 64) ?? null;
+        const waiting = await root()
+          .query.selectFrom('supportFormRequests')
+          .select('id')
+          .where('state', '=', 'pending')
+          .limit(MOST_WAITING)
+          .execute();
+        if (
+          waiting.length >= MOST_WAITING ||
+          (await reached(ALL_PER_HOUR, hourAgo)) ||
+          (clientAddress !== null &&
+            (await reached(PER_ADDRESS_PER_HOUR, hourAgo, {
+              column: 'clientAddress',
+              value: clientAddress,
+            })))
+        )
+          throw new ApiError({
+            status: 'RESOURCE_EXHAUSTED',
+            reason: 'FORM_RATE_LIMITED',
+            domain: SUPPORT_DOMAIN,
+            message: 'Too much has come in. Try again later.',
+          });
+        const email = input.email.trim().toLowerCase();
+        if (
+          await reached(PER_EMAIL_PER_HOUR, hourAgo, {
+            column: 'email',
+            value: email,
+          })
+        )
+          return received;
+        // Sending twice by accident leaves one.
+        const repeat = await root()
+          .query.selectFrom('supportFormRequests')
+          .select('id')
+          .where('email', '=', email)
+          .where('title', '=', input.title)
+          .where('description', '=', input.description)
+          .where('createdAt', '>=', hourAgo)
+          .executeTakeFirst();
+        if (repeat) return received;
+        await root()
+          .query.insertInto('supportFormRequests')
+          .values({
+            id: randomUUID(),
+            name: input.name,
+            email,
+            company: input.company || null,
+            title: input.title,
+            description: input.description,
+            clientAddress,
+            state: 'pending',
+            createdAt: now,
+          })
+          .execute();
+        // What has been dealt with goes after a month; what waits stays until someone looks.
+        await root()
+          .query.deleteFrom('supportFormRequests')
+          .where('state', '!=', 'pending')
+          .where('createdAt', '<', new Date(now.getTime() - RETENTION_MS))
+          .execute();
+        return received;
+      },
+    );
+
+    routes.get(
+      '/supportWebForm/mailboxes',
+      requireSettings(WEB_FORM_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List the mailboxes the form can answer from',
+        operationId: 'listSupportWebFormMailboxes',
+        description: `The enabled mailboxes. Requires \`${WEB_FORM_SETTINGS}\` \`read\`.`,
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                id: z.string(),
+                address: z.string(),
+                displayName: z.string(),
+              }),
+            ),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      async (c) => {
+        const rows = await root()
+          .query.selectFrom('supportMailboxes')
+          .select(['id', 'address', 'displayName'])
+          .where('enabled', '=', true)
+          .orderBy('address', 'asc')
+          .limit(200)
+          .execute();
+        return c.json({
+          data: rows.map((row) => ({
+            id: str(row.id),
+            address: str(row.address),
+            displayName: str(row.displayName),
+          })),
+        });
+      },
+    );
+
+    routes.get(
+      '/formRequests',
+      permission('read'),
+      describeRoute({
+        tags,
+        summary: 'List what the web form brought in',
+        operationId: 'listSupportFormRequests',
+        description: `What waits for a decision, newest first. Requires \`${FORM_REQUESTS_SETTINGS}\` \`read\`.`,
+        responses: {
+          '200': listResponse(RequestSummary),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+      async (c) => {
+        const { page, pageSize } = c.req.valid('query');
+        const repository = root().repository('supportFormRequests');
+        const filter = { state: 'pending' };
+        const total = await repository.count({ filter });
+        const rows = await repository.findMany({
+          filter,
+          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        });
+        return c.json({
+          data: rows.map(summary),
+          meta: { total, page, pageSize },
+        });
+      },
+    );
+
+    routes.get(
+      '/formRequests/:id',
+      permission('read'),
+      describeRoute({
+        tags,
+        summary: 'Read one request from the web form',
+        operationId: 'getSupportFormRequest',
+        description: `Requires \`${FORM_REQUESTS_SETTINGS}\` \`read\`.`,
+        responses: {
+          '200': dataResponse(RequestDetail),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const row = await root()
+          .repository('supportFormRequests')
+          .findOne({ filter: { id: c.req.valid('param').id } });
+        if (!row) throw notFound();
+        // Two contacts with an address say nothing about which one this is.
+        const contacts = await root()
+          .query.selectFrom('contacts')
+          .select(['id', 'name', 'companyId'])
+          .where((eb) => eb(eb.fn.lower('email'), '=', str(row.email)))
+          .where('employed', '=', true)
+          .limit(2)
+          .execute();
+        const contact = contacts.length === 1 ? contacts[0] : undefined;
+        const company = contact
+          ? await root()
+              .query.selectFrom('companies')
+              .select(['id', 'name'])
+              .where('id', '=', str(contact.companyId))
+              .where('status', '=', 'active')
+              .executeTakeFirst()
+          : undefined;
+        return c.json({
+          data: {
+            ...summary(row),
+            description: str(row.description),
+            state: str(row.state),
+            ticketId: row.ticketId ? str(row.ticketId) : null,
+            match:
+              contact && company
+                ? {
+                    contact: { id: str(contact.id), name: str(contact.name) },
+                    company: { id: str(company.id), name: str(company.name) },
+                  }
+                : null,
+          },
+        });
+      },
+    );
+
+    routes.post(
+      '/formRequests/:id/convert',
+      permission('convert'),
+      describeRoute({
+        tags,
+        summary: 'Make a ticket of a request from the web form',
+        operationId: 'convertSupportFormRequest',
+        description: `Under a contact with the same address, or a new one on a chosen company. Replies then go by email from the form's mailbox. Requires \`${FORM_REQUESTS_SETTINGS}\` \`convert\`.`,
+        responses: {
+          '200': dataResponse(z.object({ id: Id, ticketId: z.string() })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(
+            400,
+            'The contact has another address or the company is not active (`MAIL_CONTACT_INVALID`), or no mailbox is set (`WEB_FORM_MAILBOX_REQUIRED`).',
+          ),
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', ConvertInput),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const input = c.req.valid('json');
+        const decidedById = userIdOf(c);
+        const result = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${decidedById}`,
+          operation: `formRequest:${id}:convert`,
+          input,
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (connection) => {
+            const { mailboxId } = (await readSetting(connection, 'webForm'))
+              .values;
+            if (!mailboxId)
+              throw new ApiError({
+                status: 'INVALID_ARGUMENT',
+                reason: 'WEB_FORM_MAILBOX_REQUIRED',
+                domain: SUPPORT_DOMAIN,
+                message: 'The web form has no mailbox to answer from.',
+              });
+            const row = await connection
+              .repository('supportFormRequests')
+              .findOne({ filter: { id, state: 'pending' } });
+            if (!row) throw notFound();
+            const ticketId = await mail().openFromForm(connection, row, {
+              mailboxId,
+              ...input,
+            });
+            const claimed = await connection.query
+              .updateTable('supportFormRequests')
+              .set({
+                state: 'converted',
+                ticketId,
+                decidedById,
+                decidedAt: new Date(),
+              })
+              .where('id', '=', id)
+              .where('state', '=', 'pending')
+              .execute();
+            if (claimed.updatedCount !== 1) throw notFound();
+            return { id, ticketId };
+          },
+        });
+        // The acknowledgement goes out once the ticket is really there.
+        await mail().submitTicket(result.data.ticketId);
+        return c.json({ data: result.data });
+      },
+    );
+
+    routes.post(
+      '/formRequests/:id/ignore',
+      permission('ignore'),
+      describeRoute({
+        tags,
+        summary: 'Set aside a request from the web form',
+        operationId: 'ignoreSupportFormRequest',
+        description: `Nobody is told. Requires \`${FORM_REQUESTS_SETTINGS}\` \`ignore\`.`,
+        responses: {
+          '200': dataResponse(z.object({ id: Id })),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const decidedById = userIdOf(c);
+        const result = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${decidedById}`,
+          operation: `formRequest:${id}:ignore`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (connection) => {
+            const ignored = await connection.query
+              .updateTable('supportFormRequests')
+              .set({ state: 'ignored', decidedById, decidedAt: new Date() })
+              .where('id', '=', id)
+              .where('state', '=', 'pending')
+              .execute();
+            if (ignored.updatedCount !== 1) throw notFound();
+            return { id };
+          },
+        });
+        return c.json({ data: result.data });
+      },
+    );
+
+    const router = new Hono();
+    router.route('/', routes);
+    return router;
+  });

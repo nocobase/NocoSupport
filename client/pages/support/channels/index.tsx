@@ -283,6 +283,11 @@ function MailChannel(): ReactElement {
   );
 }
 
+interface WebForm {
+  readonly enabled: boolean;
+  readonly mailboxId: string | null;
+}
+
 /** A group channel: its connection's state, and how many of its groups are bound to a company. */
 function ImChannel({
   source,
@@ -338,6 +343,38 @@ function ImChannel({
       }
       problem={problem}
       failed={Boolean(request.error) && !app}
+      onRetry={request.reload}
+    />
+  );
+}
+
+/** The public web form: open or not. It answers by email, so what it needs is a mailbox. */
+function FormChannel(): ReactElement {
+  const { t } = useTranslation();
+  const editable = useCan({
+    resource: { type: 'settings', id: 'support.webForm' },
+    action: 'update',
+  }).can;
+  const request = useListData<{ data: { readonly values: WebForm } }>(
+    'supportSettings/webForm',
+  );
+  const values = request.data?.data.values;
+  return (
+    <ManagedChannel
+      source='form'
+      to='/settings/web-form'
+      editable={editable}
+      status={
+        values &&
+        (values.enabled
+          ? 'configured'
+          : values.mailboxId
+            ? 'disabled'
+            : 'notConfigured')
+      }
+      description={t('channels.form.description')}
+      summary={null}
+      failed={Boolean(request.error) && !values}
       onRetry={request.reload}
     />
   );
@@ -413,6 +450,10 @@ export default function ChannelsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.teams' },
     action: 'read',
   });
+  const form = useCan({
+    resource: { type: 'settings', id: 'support.webForm' },
+    action: 'read',
+  });
   if (
     mail.isPending ||
     api.isPending ||
@@ -421,7 +462,8 @@ export default function ChannelsPage(): ReactElement {
     slack.isPending ||
     whatsapp.isPending ||
     discord.isPending ||
-    teams.isPending
+    teams.isPending ||
+    form.isPending
   )
     return <PageContainer />;
   if (
@@ -432,7 +474,8 @@ export default function ChannelsPage(): ReactElement {
     !slack.can &&
     !whatsapp.can &&
     !discord.can &&
-    !teams.can
+    !teams.can &&
+    !form.can
   )
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
@@ -458,6 +501,7 @@ export default function ChannelsPage(): ReactElement {
         {whatsapp.can ? <ImChannel source='whatsapp' /> : null}
         {discord.can ? <ImChannel source='discord' /> : null}
         {teams.can ? <ImChannel source='teams' /> : null}
+        {form.can ? <FormChannel /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>
     </PageContainer>

@@ -554,7 +554,8 @@ export interface NewTicket {
     | 'slack'
     | 'whatsapp'
     | 'discord'
-    | 'teams';
+    | 'teams'
+    | 'form';
   /** The API caller's own reference to it, unique within the company. */
   externalId?: string | null;
   /** How far the problem reaches, as the customer said in the portal. */
@@ -812,7 +813,8 @@ export interface TicketSummaryView {
     | 'slack'
     | 'whatsapp'
     | 'discord'
-    | 'teams';
+    | 'teams'
+    | 'form';
   company: CompanyRef | null;
   contact: Named | null;
   serviceId: string;
@@ -889,7 +891,8 @@ export async function ticketSummaries(
         row.source === 'slack' ||
         row.source === 'whatsapp' ||
         row.source === 'discord' ||
-        row.source === 'teams'
+        row.source === 'teams' ||
+        row.source === 'form'
           ? row.source
           : 'manual',
       company: companyRef(companies.get(str(row.companyId)), logos),

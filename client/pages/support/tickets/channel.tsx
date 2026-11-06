@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { BracesIcon, MailIcon, SlackIcon, UserPenIcon } from 'lucide-react';
+import {
+  BracesIcon,
+  FileTextIcon,
+  MailIcon,
+  SlackIcon,
+  UserPenIcon,
+} from 'lucide-react';
 import type { ComponentType, ReactElement } from 'react';
 
 import {
@@ -202,6 +208,7 @@ const CHANNEL_ICONS: Readonly<
   whatsapp: WhatsAppIcon,
   discord: DiscordIcon,
   teams: TeamsIcon,
+  form: FileTextIcon,
 };
 
 /** The channels with a mark of their own: Feishu's in its colours, ours as the application's header shows it. */

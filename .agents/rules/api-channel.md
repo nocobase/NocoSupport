@@ -48,6 +48,12 @@ Discord has no tenants, so `groupDetails` marks every channel external and `from
 
 Teams calls in, at `/webhooks/teams`, and `TeamsInboundVerifier` is all that stands between that public address and the tables: keep its issuer, audience and `serviceUrl` checks. The bot's token is sent to whatever `serviceUrl` an activity names, so only a verified activity may bring one, and it must stay HTTPS outside tests. Channels only: a group chat has no threads, so `receive` drops an activity with no channel in it, and the manifest in `support-teams/app-package.ts` asks for the `team` scope alone. Microsoft closed new multi-tenant bots, so a customer in another tenant comes through a channel shared with ours, where its permission to receive every message does not extend; `receive` takes whatever arrives and so does not depend on that.
 
+## The web form
+
+`docs/support-web-form.md` describes it as an administrator sees it; `server/routes/support/web-form.ts` is all of it but the ticket. It is the one place an anonymous person can write to this application. An address typed into it proves nothing, and nothing verifies email here, so keep these true: a request only waits in `supportFormRequests` until a person decides; nothing mails anyone before that, or the form becomes a way to send mail at a third party; the public answer is the same for a known address, an unknown one, a dropped one and a kept one; `match` is a hint to the person deciding and never acted on. Its limits count rows, so they hold across processes, and they are by connection address because a forwarded header can be forged. Behind a proxy all visitors share that address, so the per-address limit caps the form as a whole.
+
+`SupportMailService.openFromForm` makes the ticket and starts its mail thread with an empty `replyMessageId`, which the customer's first answer fills in. That is the only way back to someone who filled in a form, so the form needs a mailbox to open. It has no anonymous upload path, on purpose.
+
 ## Deleting
 
 A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows and their delivery logs go with it. Demo removal revokes the keys and deletes the rows and delivery logs of demo companies in `server/support/demo/clear.ts`.
