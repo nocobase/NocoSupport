@@ -1,0 +1,310 @@
+import type { SecretsService } from '@nocobase/app-server/secrets';
+import type { DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+
+import { ticketLabel } from '../../support/inbox.js';
+import { parseJson } from '../../support/ticket-rows.js';
+import {
+  ImChannelService,
+  str,
+  type ImLogger,
+  type Row,
+} from '../support-im/service.js';
+import { discordWords } from './content.js';
+import {
+  DiscordApiError,
+  DiscordGateway,
+  UNKNOWN_CHANNEL,
+  type DiscordMessageEvent,
+  type DiscordUser,
+} from './gateway.js';
+
+// Discord as a group channel. A ticket lives in a thread: one the bot opens on the message that mentioned it, sharing that
+// message's id, or the thread that message was already in. So a thread's id is what `rootMessageId` holds, and a stored
+// message's own id says which channel it was written in.
+
+export const DISCORD_SECRET_PURPOSE = 'support.discord';
+export const DISCORD_APP_ID = 'default';
+const NAMES_FOR_MS = 10 * 60_000;
+/** Message kinds that are someone saying something: plain, and a reply. The others are joins, pins and the like. */
+const SPOKEN_TYPES: readonly number[] = [0, 19];
+/** What trying again cannot change: no such place, no permission, a thread closed by a moderator, a message refused. */
+const PERMANENT_CODES: readonly string[] = [
+  UNKNOWN_CHANNEL,
+  '10008',
+  '50001',
+  '50013',
+  '50035',
+  '50083',
+  '160002',
+  '160005',
+];
+
+export interface DiscordOptions {
+  /** Where the API is, in place of Discord's own: for tests. */
+  readonly apiUrl?: string;
+  /** Opens the Gateway connection on start; off in tests that hand events to `receive`. */
+  readonly gateway: boolean;
+}
+
+const messageKey = (channelId: string, id: string) => `${channelId}:${id}`;
+
+/** A person's name as a message says it: their name in that server first. */
+const displayName = (
+  user: DiscordUser,
+  nick: string | null | undefined,
+): string | null => nick || user.global_name || user.username || null;
+
+export class SupportDiscordService extends ImChannelService {
+  readonly provider = 'discord';
+  private gateway: { key: string; value: DiscordGateway } | null = null;
+  private closeConnection: (() => void) | null = null;
+  private readonly names = new Map<
+    string,
+    { at: number; name: string | null }
+  >();
+
+  constructor(
+    database: DatabaseManager,
+    private readonly secrets: SecretsService,
+    runtime: () => LifecycleRuntime,
+    private readonly options: DiscordOptions,
+    logger: ImLogger,
+  ) {
+    super(database, runtime, logger);
+  }
+
+  get canSeal(): boolean {
+    return this.secrets.ready;
+  }
+
+  private sealOptions() {
+    return { purpose: DISCORD_SECRET_PURPOSE, aad: [DISCORD_APP_ID] };
+  }
+
+  seal(token: string): string {
+    return this.secrets.seal(token, this.sealOptions());
+  }
+
+  open(sealed: string): string {
+    return this.secrets.open(sealed, this.sealOptions());
+  }
+
+  gatewayFor(token: string): DiscordGateway {
+    return new DiscordGateway(token, this.options.apiUrl);
+  }
+
+  async app(): Promise<Row | undefined> {
+    return this.root()
+      .query.selectFrom('supportDiscordApps')
+      .selectAll()
+      .where('id', '=', DISCORD_APP_ID)
+      .executeTakeFirst();
+  }
+
+  private gatewayOf(app: Row): DiscordGateway {
+    const key = str(app.botToken);
+    if (this.gateway?.key !== key)
+      this.gateway = { key, value: this.gatewayFor(this.open(key)) };
+    return this.gateway.value;
+  }
+
+  /** Opens the connection the saved settings ask for, closing any other. */
+  async connect(): Promise<void> {
+    this.disconnect();
+    const app = await this.app();
+    if (!app?.enabled || !this.options.gateway) return;
+    let gateway: DiscordGateway;
+    try {
+      gateway = this.gatewayOf(app);
+    } catch {
+      this.connection = { state: 'error', error: 'SECRET_UNAVAILABLE' };
+      return;
+    }
+    this.connection = { state: 'connecting', error: null };
+    this.closeConnection = gateway.connect({
+      onEvent: (event) => this.receive(event),
+      onReady: () => {
+        this.connection = { state: 'connected', error: null };
+      },
+      onError: (error) => {
+        this.connection = {
+          state: 'error',
+          error: error.message.slice(0, 200),
+        };
+        this.logger.warn(
+          { error: error.message },
+          'The Discord connection failed.',
+        );
+      },
+    });
+  }
+
+  disconnect(): void {
+    this.closeConnection?.();
+    this.closeConnection = null;
+    this.connection = { state: 'off', error: null };
+  }
+
+  /**
+   * What the connection hands over. Only what concerns a ticket is written; anything else said in a channel is dropped
+   * here, unread and unstored. A thread's parent is known from its ticket, or asked of Discord for a new mention.
+   */
+  async receive(event: DiscordMessageEvent): Promise<void> {
+    if (
+      !event.guild_id ||
+      event.author.bot ||
+      event.webhook_id ||
+      !SPOKEN_TYPES.includes(event.type)
+    )
+      return;
+    const app = await this.app();
+    if (!app?.enabled) return;
+    const mentions = event.mentions ?? [];
+    const mentionsBot = mentions.some((user) => user.id === str(app.botUserId));
+    const thread = await this.root()
+      .query.selectFrom('supportImThreads')
+      .select('chatId')
+      .where('provider', '=', this.provider)
+      .where('rootMessageId', '=', event.channel_id)
+      .executeTakeFirst();
+    if (!thread && !mentionsBot) return;
+    let chatId = str(thread?.chatId);
+    let root = event.channel_id;
+    if (!thread) {
+      const { threadOf } = await this.gatewayOf(app).channel(event.channel_id);
+      chatId = threadOf ?? event.channel_id;
+      root = threadOf ? event.channel_id : event.id;
+    }
+    this.names.set(event.author.id, {
+      at: Date.now(),
+      name: displayName(event.author, event.member?.nick),
+    });
+    const staffRoles = parseJson<string[]>(app.staffRoleIds) ?? [];
+    await this.store({
+      messageId: messageKey(event.channel_id, event.id),
+      chatId,
+      rootMessageId: root,
+      senderId: event.author.id,
+      fromOwnTenant: (event.member?.roles ?? []).some((role) =>
+        staffRoles.includes(role),
+      ),
+      mentionsBot,
+      messageType: String(event.type),
+      content: JSON.stringify({
+        text: event.content ?? '',
+        fileCount: event.attachments?.length ?? 0,
+        names: Object.fromEntries(
+          mentions.map((user) => [
+            user.id,
+            displayName(user, user.member?.nick),
+          ]),
+        ),
+      }),
+      mentions: null,
+    });
+  }
+
+  /** What a new thread is called: the ticket's number and title, which is all a customer needs to tell threads apart. */
+  private async threadName(rootMessageId: string): Promise<string> {
+    const ticket = await this.root()
+      .query.selectFrom('supportImThreads')
+      .innerJoin('tickets', 'tickets.id', 'supportImThreads.ticketId')
+      .select(['tickets.number', 'tickets.title'])
+      .where('supportImThreads.provider', '=', this.provider)
+      .where('supportImThreads.rootMessageId', '=', rootMessageId)
+      .executeTakeFirst();
+    return ticket
+      ? `${ticketLabel(ticket.number)} ${str(ticket.title)}`
+      : 'Support';
+  }
+
+  protected async send(
+    app: Row,
+    target: { chatId: string; messageId: string; text: string; uuid: string },
+  ): Promise<string> {
+    const gateway = this.gatewayOf(app);
+    const { text, uuid } = target;
+    // A notice answers one message where it was written; anything else belongs in the ticket's thread.
+    const separator = target.messageId.indexOf(':');
+    if (separator !== -1)
+      return gateway.post({
+        channelId: target.messageId.slice(0, separator),
+        replyTo: target.messageId.slice(separator + 1),
+        text,
+        uuid,
+      });
+    const channelId = target.messageId;
+    try {
+      return await gateway.post({ channelId, text, uuid });
+    } catch (error) {
+      if (!(error instanceof DiscordApiError) || error.code !== UNKNOWN_CHANNEL)
+        throw error;
+    }
+    // Not a channel yet: the thread opens with the first thing said in it.
+    await gateway.startThread({
+      channelId: target.chatId,
+      messageId: channelId,
+      name: await this.threadName(channelId),
+    });
+    return gateway.post({ channelId, text, uuid });
+  }
+
+  /** Discord has no organizations for a channel to be shared between, so every channel is external and a colleague is told by their role. */
+  protected async groupDetails(app: Row, chatId: string) {
+    const gateway = this.gatewayOf(app);
+    const channel = await gateway.channel(chatId);
+    const server = channel.guildId
+      ? await gateway.guildName(channel.guildId).catch(() => null)
+      : null;
+    const name = channel.name ? `#${channel.name}` : null;
+    return {
+      name: server && name ? `${server} ${name}` : name,
+      external: true,
+    };
+  }
+
+  protected async senderName(
+    app: Row,
+    _chatId: string,
+    senderId: string,
+  ): Promise<string | null> {
+    const cached = this.names.get(senderId);
+    if (cached && Date.now() - cached.at < NAMES_FOR_MS) return cached.name;
+    let name: string | null = null;
+    try {
+      name = await this.gatewayOf(app).userName(senderId);
+    } catch {
+      // Unsigned is better than not at all; it is asked again after the wait.
+    }
+    this.names.set(senderId, { at: Date.now(), name });
+    return name;
+  }
+
+  protected wordsOf(app: Row, message: Row, locale: unknown): Promise<string> {
+    const { text, fileCount, names } = JSON.parse(str(message.content)) as {
+      text: string;
+      fileCount: number;
+      names: Record<string, string>;
+    };
+    return Promise.resolve(
+      discordWords({
+        text,
+        fileCount,
+        botUserId: str(app.botUserId) || null,
+        names,
+        locale,
+      }),
+    );
+  }
+
+  protected override isPermanent(error: unknown): boolean {
+    return (
+      error instanceof DiscordApiError && PERMANENT_CODES.includes(error.code)
+    );
+  }
+
+  protected errorCode(error: unknown): string {
+    return error instanceof DiscordApiError ? error.code : 'SEND_FAILED';
+  }
+}

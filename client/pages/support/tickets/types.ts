@@ -19,6 +19,7 @@ export const TICKET_SOURCES = [
   'feishu',
   'slack',
   'whatsapp',
+  'discord',
 ] as const;
 export const TICKET_VIEWS = [
   'mine',

@@ -29,6 +29,7 @@ import supportFeishu from './support-feishu.js';
 import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
 import supportWhatsapp from './support-whatsapp.js';
+import supportDiscord from './support-discord.js';
 
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
@@ -57,6 +58,7 @@ const defaultConfigs: AppConfigFactory<{
   supportFeishu: ReturnType<typeof supportFeishu>;
   supportSlack: ReturnType<typeof supportSlack>;
   supportWhatsapp: ReturnType<typeof supportWhatsapp>;
+  supportDiscord: ReturnType<typeof supportDiscord>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -85,6 +87,7 @@ const defaultConfigs: AppConfigFactory<{
   supportFeishu,
   supportSlack,
   supportWhatsapp,
+  supportDiscord,
   supportWebhooks,
 });
 

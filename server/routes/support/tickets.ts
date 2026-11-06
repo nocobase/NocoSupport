@@ -1333,6 +1333,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 row.source !== 'feishu' &&
                 row.source !== 'slack' &&
                 row.source !== 'whatsapp' &&
+                row.source !== 'discord' &&
                 !(await hasMailThread(transaction, ticketId)) &&
                 (await portalAudienceOf(transaction, row)) === null);
             const changes = responds

@@ -32,6 +32,7 @@ export const TICKET_SOURCES = [
   'feishu',
   'slack',
   'whatsapp',
+  'discord',
 ] as const;
 
 export interface AssignmentRule {

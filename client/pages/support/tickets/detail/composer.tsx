@@ -151,7 +151,8 @@ export function Composer({
       ticket.source === 'api' ||
       ticket.source === 'feishu' ||
       ticket.source === 'slack' ||
-      ticket.source === 'whatsapp') &&
+      ticket.source === 'whatsapp' ||
+      ticket.source === 'discord') &&
     !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();

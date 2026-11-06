@@ -202,6 +202,39 @@ const enUS = {
       'Invite the bot to a channel and mention it there: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  discord: {
+    title: 'Discord',
+    description:
+      'Customers mention the bot in a channel to open a ticket and carry on in the thread it opens; support replies from the ticket.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an application at discord.com/developers, add a bot and copy its token. On the Bot page, turn on the Message Content intent: without it the bot cannot read what is written in a thread.',
+    token: 'Bot token',
+    tokenSaved: 'Saved; leave empty to keep it',
+    tokenRequired: 'Enter the bot token',
+    staffRoles: 'Roles your colleagues hold',
+    staffRolesHint:
+      'Role IDs, separated by commas. Someone with one of these roles writing in a ticket’s thread is recorded as an internal note. Discord does not otherwise tell your colleagues from customers, so left empty everyone counts as the customer. To copy an ID, turn on Developer Mode in Discord and right-click the role.',
+    staffRolesInvalid: 'A role ID is 17 to 20 digits',
+    enabled: 'On',
+    save: 'Save and connect',
+    saved: 'Saved',
+    refused: 'Discord refused the token ({{code}}). Check it and try again.',
+    intentMissing:
+      'This bot may not read messages. Turn on the Message Content intent on its Bot page in the Discord developer portal, then save again.',
+    unreachable:
+      'Discord could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the token with.',
+    bot: 'Bot: {{name}}',
+    invite: 'Invite link',
+    inviteHint:
+      'Open this to add the bot to a server, with the permissions it needs. The bot can be in any number of servers, your customers’ included.',
+    groups: 'Channels',
+    groupsHint:
+      'Add the bot to a server and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+    bind: 'Bind',
+  },
   apiClients: {
     title: 'API access',
     description:
@@ -559,6 +592,14 @@ const enUS = {
       connecting: 'Connecting.',
       connectionFailed: 'Connection failing.',
     },
+    discord: {
+      description:
+        'Mention the bot in a Discord channel bound to a company to open a ticket.',
+      summary_one: '{{count}} channel bound to a company.',
+      summary_other: '{{count}} channels bound to a company.',
+      connecting: 'Connecting.',
+      connectionFailed: 'Connection failing.',
+    },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
@@ -583,6 +624,7 @@ const enUS = {
     feishu: 'Feishu',
     slack: 'Slack',
     whatsapp: 'WhatsApp',
+    discord: 'Discord',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -679,6 +721,7 @@ const enUS = {
       feishu: 'Feishu',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1434,6 +1477,7 @@ const enUS = {
       feishu: 'Feishu',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -3237,6 +3281,7 @@ const enUS = {
       feishu: 'Feishu',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },

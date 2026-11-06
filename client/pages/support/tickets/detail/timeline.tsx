@@ -130,6 +130,7 @@ export function Timeline({
       ticket.source !== 'feishu' &&
       ticket.source !== 'slack' &&
       ticket.source !== 'whatsapp' &&
+      ticket.source !== 'discord' &&
       !ticket.portalVisible &&
       !ticket.hasMailThread);
   const shown = (
@@ -311,7 +312,8 @@ function EntryItem({
           ticket.source === 'api' ||
           ticket.source === 'feishu' ||
           ticket.source === 'slack' ||
-          ticket.source === 'whatsapp'
+          ticket.source === 'whatsapp' ||
+          ticket.source === 'discord'
             ? []
             : [t('tickets.timeline.replyManual')]
         }

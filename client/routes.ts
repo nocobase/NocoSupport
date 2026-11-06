@@ -1035,6 +1035,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         ],
       },
       {
+        // The Discord bot, and which channel is which company: /settings/discord.
+        name: 'supportDiscord',
+        path: '/discord',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.discord' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.discord', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/discord/index.js'),
+        children: [
+          {
+            name: 'supportDiscordGroupBinding',
+            path: 'groups/:groupId/binding',
+            authz: {
+              resource: { type: 'settings', id: 'support.discord' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'discord.bind' },
+            componentLoader: () => import('./pages/support/discord/binding.js'),
+          },
+        ],
+      },
+      {
         // The systems that may call the API for a company: /settings/api-access.
         name: 'supportApiClients',
         path: '/api-access',

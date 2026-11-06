@@ -31,6 +31,7 @@ import {
   FEISHU_SETTINGS,
   SLACK_SETTINGS,
   WHATSAPP_SETTINGS,
+  DISCORD_SETTINGS,
   DEMO_DATA_SETTINGS,
   FILES_SETTINGS,
   approvalsApplied,
@@ -300,6 +301,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [FEISHU_SETTINGS, 'feishu'],
       [SLACK_SETTINGS, 'slack'],
       [WHATSAPP_SETTINGS, 'whatsapp'],
+      [DISCORD_SETTINGS, 'discord'],
       [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({

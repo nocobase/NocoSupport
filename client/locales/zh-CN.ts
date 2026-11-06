@@ -189,6 +189,37 @@ const zhCN: AppResource = {
       '把机器人邀请进频道，在频道里 @它 发一句话，频道就会出现在这里。绑定公司后才会建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
+  discord: {
+    title: 'Discord',
+    description:
+      '客户在频道里 @机器人 发起工单，在机器人开的子区里继续沟通，客服在工单里回复。',
+    connection: '连接',
+    connectionHint:
+      '在 discord.com/developers 创建应用，添加机器人并复制它的 Token。在 Bot 页面打开 Message Content Intent，否则机器人读不到子区里的内容。',
+    token: 'Bot Token',
+    tokenSaved: '已保存，不修改请留空',
+    tokenRequired: '请填写 Bot Token',
+    staffRoles: '同事的身份组',
+    staffRolesHint:
+      '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为内部备注。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
+    staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
+    enabled: '开启',
+    save: '保存并连接',
+    saved: '已保存',
+    refused: 'Discord 拒绝了这个 Token（{{code}}），请检查后重试。',
+    intentMissing:
+      '这个机器人不能读取消息。请到 Discord 开发者后台的 Bot 页面打开 Message Content Intent，然后重新保存。',
+    unreachable: '这台服务器连不上 Discord，请检查网络。',
+    secretsNotConfigured: '应用没有配置主密钥，无法保存 Token。',
+    bot: '机器人：{{name}}',
+    invite: '邀请链接',
+    inviteHint:
+      '打开这个链接把机器人加入服务器，它需要的权限已经带上。机器人可以加入多个服务器，包括客户的服务器。',
+    groups: '频道',
+    groupsHint:
+      '把机器人加入服务器，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
+    bind: '绑定',
+  },
   apiClients: {
     title: 'API 接入',
     description:
@@ -491,6 +522,13 @@ const zhCN: AppResource = {
       connecting: '正在连接。',
       connectionFailed: '连接异常。',
     },
+    discord: {
+      description: '在绑定公司的 Discord 频道里 @机器人 就能发起工单。',
+      summary_one: '{{count}} 个频道已绑定公司。',
+      summary_other: '{{count}} 个频道已绑定公司。',
+      connecting: '正在连接。',
+      connectionFailed: '连接异常。',
+    },
     slack: {
       description: '在绑定公司的 Slack 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
@@ -513,6 +551,7 @@ const zhCN: AppResource = {
     feishu: '飞书',
     slack: 'Slack',
     whatsapp: 'WhatsApp',
+    discord: 'Discord',
     support: '服务',
     companies: '公司',
     contacts: '联系人',
@@ -606,6 +645,7 @@ const zhCN: AppResource = {
       feishu: '飞书',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       mailboxes: '客服邮箱',
       pendingMail: '待认领邮件',
       mailOperations: '工单邮件操作',
@@ -1316,6 +1356,7 @@ const zhCN: AppResource = {
       feishu: '飞书',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       manual: '手动录入',
       portal: '客户工单中心',
     },
@@ -3025,6 +3066,7 @@ const zhCN: AppResource = {
       feishu: '飞书',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
+      discord: 'Discord',
       manual: '人工录入',
       portal: '客户工单中心',
     },

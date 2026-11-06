@@ -287,7 +287,7 @@ function MailChannel(): ReactElement {
 function ImChannel({
   source,
 }: {
-  readonly source: 'feishu' | 'slack' | 'whatsapp';
+  readonly source: 'feishu' | 'slack' | 'whatsapp' | 'discord';
 }): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
@@ -298,6 +298,7 @@ function ImChannel({
     feishu: 'supportFeishu',
     slack: 'supportSlack',
     whatsapp: 'supportWhatsapp',
+    discord: 'supportDiscord',
   }[source];
   const request = useListData<{
     data: {
@@ -403,13 +404,18 @@ export default function ChannelsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.whatsapp' },
     action: 'read',
   });
+  const discord = useCan({
+    resource: { type: 'settings', id: 'support.discord' },
+    action: 'read',
+  });
   if (
     mail.isPending ||
     api.isPending ||
     portal.isPending ||
     feishu.isPending ||
     slack.isPending ||
-    whatsapp.isPending
+    whatsapp.isPending ||
+    discord.isPending
   )
     return <PageContainer />;
   if (
@@ -418,7 +424,8 @@ export default function ChannelsPage(): ReactElement {
     !portal.can &&
     !feishu.can &&
     !slack.can &&
-    !whatsapp.can
+    !whatsapp.can &&
+    !discord.can
   )
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
@@ -442,6 +449,7 @@ export default function ChannelsPage(): ReactElement {
         {feishu.can ? <ImChannel source='feishu' /> : null}
         {slack.can ? <ImChannel source='slack' /> : null}
         {whatsapp.can ? <ImChannel source='whatsapp' /> : null}
+        {discord.can ? <ImChannel source='discord' /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>
     </PageContainer>

@@ -27,6 +27,7 @@ import { supportDemoToken } from '../../providers/demo.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
+import { supportDiscordToken } from '../../providers/support-discord.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -41,6 +42,7 @@ import { feishuRoutes } from './feishu.js';
 import { imTicketRoutes } from './im-groups.js';
 import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
+import { discordRoutes } from './discord.js';
 import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
@@ -131,6 +133,16 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
+      discordRoutes({
+        database,
+        authenticate,
+        authorization,
+        accounts,
+        discord: () => app.container.resolve(supportDiscordToken),
+      }),
+    );
+    router.route(
+      '/',
       whatsappRoutes({
         database,
         authenticate,
@@ -150,6 +162,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           feishu: app.container.resolve(supportFeishuToken),
           slack: app.container.resolve(supportSlackToken),
           whatsapp: app.container.resolve(supportWhatsappToken),
+          discord: app.container.resolve(supportDiscordToken),
         }),
         whatsapp: () => app.container.resolve(supportWhatsappToken),
       }),

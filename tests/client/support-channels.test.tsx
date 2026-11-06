@@ -71,6 +71,16 @@ async function setup(
       };
     if (call.method === 'GET' && call.path === 'supportSlack/groups')
       return { data: [{ id: 'g-3', company: { id: 'c', name: 'Acme' } }] };
+    if (call.method === 'GET' && call.path === 'supportDiscord')
+      return {
+        data: {
+          configured: true,
+          enabled: true,
+          connection: { state: 'connected', error: null },
+        },
+      };
+    if (call.method === 'GET' && call.path === 'supportDiscord/groups')
+      return { data: [{ id: 'g-5', company: { id: 'c', name: 'Acme' } }] };
     if (call.method === 'GET' && call.path === 'supportWhatsapp')
       return {
         data: {
@@ -301,6 +311,24 @@ it('shows Slack by its own item: how many channels are bound', async () => {
     }),
   ).toBeInTheDocument();
   expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
+});
+
+it('shows Discord by its own item: how many channels are bound', async () => {
+  await setup({ 'settings:support.discord': ['read', 'update'] });
+  const row = (await screen.findByText(enUS.tickets.source.discord)).closest(
+    'li',
+  )!;
+  expect(row.querySelector('svg [fill="#5865F2"]')).not.toBeNull();
+  expect(
+    await within(row).findByText(
+      copy.discord.summary_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(row).getByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.discord}`,
+    }),
+  ).toBeInTheDocument();
 });
 
 it('shows WhatsApp by its own item: how many customers are matched', async () => {

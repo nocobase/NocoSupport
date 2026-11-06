@@ -192,6 +192,10 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.whatsapp',
       })),
+      ...['supportDiscord', 'supportDiscordGroupBinding'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.discord',
+      })),
       ...[
         'supportApiClients',
         'supportApiClientNew',

@@ -32,9 +32,9 @@ Notices carry references and the customer's status words, never content: keep it
 
 Every outbound request goes through `SupportWebhookService.send`, which applies `targetProblem` and `guardedLookup`. Do not call a configured URL any other way: this is what keeps a webhook from reaching what only the server can reach. `allowPrivateTargets` is for development and tests.
 
-## Group channels: Feishu, Slack and WhatsApp
+## Group channels: Feishu, Slack, WhatsApp and Discord
 
-`docs/support-feishu.md`, `docs/support-slack.md` and `docs/support-whatsapp.md` describe the channels as an administrator sees them. `ImChannelService` in `server/providers/support-im/service.ts` is the flow they share, over the `supportIm*` tables, whose rows name their `provider`: storing, opening a ticket, continuing its thread, refusing on a finished ticket, delivering with retries and telling the owner. A subclass says only what is particular: its connection, what an event looks like, how to send, and what the service says about a group and a person. A third channel should be another subclass, a `provider` value and an `imGroupRoutes` mount, not another copy.
+`docs/support-feishu.md`, `docs/support-slack.md`, `docs/support-whatsapp.md` and `docs/support-discord.md` describe the channels as an administrator sees them. `ImChannelService` in `server/providers/support-im/service.ts` is the flow they share, over the `supportIm*` tables, whose rows name their `provider`: storing, opening a ticket, continuing its thread, refusing on a finished ticket, delivering with retries and telling the owner. A subclass says only what is particular: its connection, what an event looks like, how to send, and what the service says about a group and a person. Another channel should be another subclass, a `provider` value and an `imGroupRoutes` mount, not another copy.
 
 `receive` runs inside the service's acknowledgement window, so it only stores; `drain` does the work. It stores nothing that does not concern a ticket, and the scopes for reading all group messages depend on that staying true.
 
@@ -43,6 +43,8 @@ Everything asked of a service goes through its gateway. Keep `FeishuGateway`'s p
 WhatsApp fits the same flow with a customer's number standing as the group: `groupDetails` binds it when a contact's phone matches exactly one, `rootOf` decides which ticket a message continues when it is handled, and `fetchFiles` and `storeFiles` keep files because Meta does not. `server/providers/support-whatsapp/channel.ts` is NocoCRM's file unchanged but for its note: keep it free of anything particular to support, since it is the layer both Solutions should share as a plugin. Change it upstream too, or better, extract it.
 
 Templates live in `support-whatsapp/templates.ts`, apart from that file. A reply with `whatsappTemplate` goes through the ordinary entries route, so the timeline and SLA treat it as any reply: the words come from the template and what the delivery sends is its `payload`. `templateObstacle` keeps out what Meta's documentation does not confirm how to send and what support should not send. Lifting either means checking the shape against Meta first, not guessing.
+
+Discord has no tenants, so `groupDetails` marks every channel external and `fromOwnTenant` comes from the role IDs in settings. A ticket's `rootMessageId` is the id of its thread, which a thread opened on a message shares with that message, so `send` tries the thread first and opens it on Discord's unknown-channel answer. A stored `messageId` is `channel:message`, which is how `send` tells a notice answering one message from a post in a thread. Keep `allowed_mentions` empty on everything sent: a reply's words must never ping a server.
 
 ## Deleting
 

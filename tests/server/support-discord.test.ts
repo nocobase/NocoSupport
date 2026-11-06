@@ -1,0 +1,714 @@
+import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { WebSocketServer } from 'ws';
+
+import { supportDiscordToken } from '../../server/providers/support-discord.js';
+import {
+  DiscordGateway,
+  type DiscordMessageEvent,
+} from '../../server/providers/support-discord/gateway.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+// Discord is played by a local server, so the official libraries' real requests are what is tested, the Gateway
+// connection included.
+const BOT = '100000000000000001';
+const APPLICATION = '100000000000000002';
+const CUSTOMER = '100000000000000003';
+const COLLEAGUE = '100000000000000004';
+const STAFF_ROLE = '100000000000000005';
+const GUILD = '100000000000000006';
+const GOOD_TOKEN = 'discord-good';
+const NO_INTENT_TOKEN = 'discord-no-intent';
+const DISALLOWED_TOKEN = 'discord-disallowed';
+const MESSAGE_CONTENT_LIMITED = 1 << 19;
+
+const PORT = 51000 + Math.floor(Math.random() * 9000);
+const api = `http://127.0.0.1:${PORT}/api`;
+let discord: Server;
+let sockets: WebSocketServer;
+
+interface Posted {
+  readonly channel: string;
+  readonly content: string;
+  readonly nonce: string;
+  readonly enforce_nonce: boolean;
+  readonly allowed_mentions: unknown;
+  readonly message_reference?: { message_id: string };
+}
+const posted: Posted[] = [];
+const started: { channel: string; message: string; name: string }[] = [];
+const channels = new Map<
+  string,
+  { name: string; type: number; guild_id: string; parent_id?: string }
+>();
+let postError: { status: number; code: number } | null = null;
+let snowflake = 200000000000000000n;
+const nextId = () => String(++snowflake);
+
+beforeAll(async () => {
+  sockets = new WebSocketServer({ noServer: true });
+  sockets.on('connection', (client) => {
+    client.send(
+      JSON.stringify({ op: 10, d: { heartbeat_interval: 45000 }, s: null }),
+    );
+    client.on('message', (raw) => {
+      const payload = JSON.parse(String(raw)) as {
+        op: number;
+        d: { token?: string };
+      };
+      if (payload.op === 1) client.send(JSON.stringify({ op: 11 }));
+      if (payload.op !== 2) return;
+      if (payload.d.token === DISALLOWED_TOKEN) {
+        client.close(4014, 'Disallowed intent(s).');
+        return;
+      }
+      client.send(
+        JSON.stringify({
+          op: 0,
+          s: 1,
+          t: 'READY',
+          d: {
+            v: 10,
+            session_id: 'session',
+            resume_gateway_url: `ws://127.0.0.1:${PORT}/gateway`,
+            user: { id: BOT, username: 'support-bot' },
+            guilds: [],
+            shard: [0, 1],
+            application: { id: APPLICATION, flags: MESSAGE_CONTENT_LIMITED },
+          },
+        }),
+      );
+      for (const [s, t, content] of [
+        [2, 'TYPING_START', 'ignored'],
+        [3, 'MESSAGE_CREATE', 'delivered'],
+      ])
+        client.send(
+          JSON.stringify({
+            op: 0,
+            s,
+            t,
+            d: { id: nextId(), channel_id: 'C', content },
+          }),
+        );
+    });
+  });
+  discord = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const path = decodeURIComponent(
+        (request.url ?? '').split('?')[0].replace(/^\/api\/v10\//, ''),
+      );
+      const parts = path.split('/');
+      const token = (request.headers.authorization ?? '').replace('Bot ', '');
+      const answer = (value: unknown, status = 200) => {
+        response.statusCode = status;
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(value));
+      };
+      const refuse = (status: number, code: number) => {
+        answer({ code, message: `refused ${code}` }, status);
+      };
+      const body = (raw ? JSON.parse(raw) : {}) as Record<string, any>;
+      if (
+        token !== GOOD_TOKEN &&
+        token !== NO_INTENT_TOKEN &&
+        token !== DISALLOWED_TOKEN
+      ) {
+        refuse(401, 0);
+        return;
+      }
+      if (path === 'gateway/bot') {
+        answer({
+          url: `ws://127.0.0.1:${PORT}/gateway`,
+          shards: 1,
+          session_start_limit: {
+            total: 1000,
+            remaining: 1000,
+            reset_after: 0,
+            max_concurrency: 1,
+          },
+        });
+        return;
+      }
+      if (path === 'users/@me') {
+        answer({ id: BOT, username: 'support-bot', global_name: 'Support' });
+        return;
+      }
+      if (path === 'applications/@me') {
+        answer({
+          id: APPLICATION,
+          flags: token === NO_INTENT_TOKEN ? 0 : MESSAGE_CONTENT_LIMITED,
+        });
+        return;
+      }
+      if (parts[0] === 'users') {
+        answer({ id: parts[1], username: `name-${parts[1]}` });
+        return;
+      }
+      if (parts[0] === 'guilds') {
+        answer({ id: parts[1], name: 'Acme server' });
+        return;
+      }
+      if (parts[0] === 'channels' && parts.length === 2) {
+        const channel = channels.get(parts[1]);
+        if (channel) answer({ id: parts[1], ...channel });
+        else refuse(404, 10003);
+        return;
+      }
+      if (parts[0] === 'channels' && parts[2] === 'messages') {
+        if (parts[4] === 'threads') {
+          if (channels.has(parts[3])) {
+            refuse(400, 160004);
+            return;
+          }
+          channels.set(parts[3], {
+            name: String(body.name),
+            type: 11,
+            guild_id: GUILD,
+            parent_id: parts[1],
+          });
+          started.push({
+            channel: parts[1],
+            message: parts[3],
+            name: String(body.name),
+          });
+          answer({ id: parts[3], type: 11, name: body.name });
+          return;
+        }
+        if (!channels.has(parts[1])) {
+          refuse(404, 10003);
+          return;
+        }
+        if (postError) {
+          refuse(postError.status, postError.code);
+          return;
+        }
+        posted.push({ ...body, channel: parts[1] } as Posted);
+        answer({ id: nextId(), channel_id: parts[1] });
+        return;
+      }
+      refuse(404, 0);
+    });
+  });
+  discord.on('upgrade', (request, socket, head) => {
+    sockets.handleUpgrade(request, socket, head, (client) => {
+      sockets.emit('connection', client, request);
+    });
+  });
+  await new Promise<void>((resolve) => {
+    discord.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  sockets.close();
+  discord.closeAllConnections();
+  await new Promise((resolve) => discord.close(resolve));
+});
+beforeEach(() => {
+  postError = null;
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false },
+    supportSlack: { socketMode: false },
+    supportDiscord: { gateway: false, apiUrl: api },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `dclead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `dcagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Discord 客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Sam${n}`,
+      companyId: company.id,
+      email: `sam${n}@customer.test`,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportDiscord', {
+    botToken: GOOD_TOKEN,
+    staffRoleIds: [STAFF_ROLE],
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const service = app.container.resolve(supportDiscordToken);
+  const channel = nextId();
+  channels.set(channel, {
+    name: `support-${n}`,
+    type: 0,
+    guild_id: GUILD,
+  });
+  const say = async (
+    content: string,
+    options: Partial<DiscordMessageEvent> = {},
+  ): Promise<string> => {
+    const id = options.id ?? nextId();
+    await service.receive({
+      id,
+      channel_id: channel,
+      guild_id: GUILD,
+      type: 0,
+      author: { id: CUSTOMER, username: 'sam', global_name: 'Sam Global' },
+      member: { nick: 'Sam Nick', roles: [] },
+      content,
+      mentions: [],
+      attachments: [],
+      ...options,
+    });
+    await service.drain();
+    return id;
+  };
+  const mentioning = { mentions: [{ id: BOT, username: 'support-bot' }] };
+  const group = async (): Promise<Body> =>
+    (
+      (await send(lead, 'GET', '/supportDiscord/groups')).body.data as Body[]
+    ).find(({ chatId }) => chatId === channel) as Body;
+  const bind = async () => {
+    const found = await group();
+    const bound = await send(
+      lead,
+      'PUT',
+      `/supportDiscord/groups/${found.id as string}/binding`,
+      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+    );
+    expect(bound.status).toBe(200);
+    await service.drain();
+  };
+  const open = async () => {
+    await say(`<@${BOT}> set up`, mentioning);
+    await bind();
+    return say(`<@${BOT}> the printer is down`, mentioning);
+  };
+  const row = async (connection: any, where: string, id: string) =>
+    (await connection.query
+      .selectFrom('supportImMessages')
+      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .where('messageId', '=', `${where}:${id}`)
+      .executeTakeFirstOrThrow()) as Body;
+  return {
+    lead,
+    agent,
+    company,
+    contact,
+    service,
+    channel,
+    mentioning,
+    say,
+    group,
+    bind,
+    open,
+    row,
+  };
+}
+
+test('only who may manage it connects Discord; the token is checked, kept sealed and never comes back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of ['/supportDiscord', '/supportDiscord/groups'])
+    expect((await request(path)).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportDiscord')).status).toBe(403);
+  expect(
+    (
+      await send(w.agent, 'PUT', '/supportDiscord', {
+        staffRoleIds: [],
+        enabled: true,
+      })
+    ).status,
+  ).toBe(403);
+  const view = await send(w.lead, 'GET', '/supportDiscord');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    botName: 'Support',
+    staffRoleIds: [STAFF_ROLE],
+  });
+  const invite = new URL(view.body.data.inviteUrl as string);
+  expect(invite.searchParams.get('client_id')).toBe(APPLICATION);
+  expect(invite.searchParams.get('scope')).toBe('bot');
+  expect(JSON.stringify(view.body)).not.toContain(GOOD_TOKEN);
+  const stored = await connection.query
+    .selectFrom('supportDiscordApps')
+    .select('botToken')
+    .executeTakeFirstOrThrow();
+  expect(String(stored.botToken)).not.toContain(GOOD_TOKEN);
+
+  const bad = await send(w.lead, 'PUT', '/supportDiscord', {
+    botToken: 'discord-bad',
+    staffRoleIds: [],
+    enabled: true,
+  });
+  expect(bad.status).toBe(400);
+  expect(bad.body.error).toMatchObject({
+    reason: 'DISCORD_TOKEN_REFUSED',
+    metadata: { code: '0' },
+  });
+  const noIntent = await send(w.lead, 'PUT', '/supportDiscord', {
+    botToken: NO_INTENT_TOKEN,
+    staffRoleIds: [],
+    enabled: true,
+  });
+  expect(noIntent.status).toBe(400);
+  expect(noIntent.body.error.reason).toBe('DISCORD_INTENT_MISSING');
+  const badRole = await send(w.lead, 'PUT', '/supportDiscord', {
+    staffRoleIds: ['staff'],
+    enabled: true,
+  });
+  expect(badRole.status).toBe(400);
+  // Left out, the saved one stays, and still works.
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportDiscord', {
+        staffRoleIds: [STAFF_ROLE],
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+});
+
+test('a mention waits for a binding, then opens a ticket and a thread on that message; chatter is not stored', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const stored = async () =>
+    connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.channel)
+      .execute();
+  await w.say('just chatting');
+  await w.say(`<@${BOT}> from a bot`, {
+    ...w.mentioning,
+    author: { id: '9', username: 'other', bot: true },
+  });
+  await w.say(`<@${BOT}> from a webhook`, {
+    ...w.mentioning,
+    webhook_id: '9',
+  });
+  await w.say(`<@${BOT}> joined`, { ...w.mentioning, type: 7 });
+  await w.say(`<@${BOT}> privately`, {
+    ...w.mentioning,
+    guild_id: undefined,
+  });
+  expect(await stored()).toEqual([]);
+
+  // Before the binding it is kept, and they are told in answer to that message, with no thread yet.
+  const before = posted.length;
+  const threadsBefore = started.length;
+  const first = await w.say(`<@${BOT}> the printer is down`, w.mentioning);
+  expect(await w.row(connection, w.channel, first)).toMatchObject({
+    provider: 'discord',
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+  });
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)).toMatchObject({
+    channel: w.channel,
+    message_reference: { message_id: first },
+  });
+  expect(started.length).toBe(threadsBefore);
+  expect(await w.group()).toMatchObject({
+    name: `Acme server #support-${String(channels.get(w.channel)?.name).slice(8)}`,
+    waiting: 1,
+  });
+
+  // The same message delivered twice is one row.
+  await w.say(`<@${BOT}> the printer is down`, { ...w.mentioning, id: first });
+  expect(await stored()).toHaveLength(1);
+
+  await w.bind();
+  const { ticketId, state } = await w.row(connection, w.channel, first);
+  expect(state).toBe('processed');
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket).toMatchObject({
+    title: 'the printer is down',
+    source: 'discord',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect(ticket.description).toBe('Sam Nick：the printer is down');
+
+  // The answer opens a thread on the message, named for the ticket, and goes in it.
+  expect(started.at(-1)).toEqual({
+    channel: w.channel,
+    message: first,
+    name: `#${ticket.number as number} the printer is down`,
+  });
+  expect(posted.at(-1)).toMatchObject({
+    channel: first,
+    allowed_mentions: { parse: [] },
+  });
+  expect(posted.at(-1)?.content).toContain(`#${ticket.number as number}`);
+  expect(posted.at(-1)?.message_reference).toBeUndefined();
+});
+
+test('a mention inside an existing thread makes that thread the ticket’s, under its parent channel', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  await w.open();
+  const thread = nextId();
+  channels.set(thread, {
+    name: 'a question',
+    type: 11,
+    guild_id: GUILD,
+    parent_id: w.channel,
+  });
+  const threadsBefore = started.length;
+  const id = await w.say(`<@${BOT}> in a thread`, {
+    ...w.mentioning,
+    channel_id: thread,
+  });
+  expect(await w.row(connection, thread, id)).toMatchObject({
+    chatId: w.channel,
+    state: 'processed',
+  });
+  expect(started.length).toBe(threadsBefore);
+  expect(posted.at(-1)?.channel).toBe(thread);
+});
+
+test('a thread continues its ticket both ways, safely, and a colleague by role is not the customer', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, w.channel, root);
+  const entries = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Body[];
+
+  // No mention needed in the ticket's thread; the text is read, not shown raw.
+  await w.say(`ask <@${COLLEAGUE}> <:wave:123> in <#55>`, {
+    channel_id: root,
+    mentions: [
+      { id: COLLEAGUE, username: 'pat', member: { nick: 'Pat Nick' } },
+    ],
+    attachments: [{ id: 'A1' }],
+  });
+  const customer = (await entries()).find(
+    (entry) => entry.type === 'customerMessage',
+  )!;
+  expect(customer.content).toContain(
+    'Sam Nick：ask @Pat Nick :wave: in #channel',
+  );
+  expect(customer.content).toContain('Attachment not synced');
+
+  // Words in the channel outside the thread are not the ticket's.
+  const count = (await entries()).length;
+  await w.say('in the channel, no mention');
+  expect((await entries()).length).toBe(count);
+
+  // A reply goes into the thread, mentions nobody; a note stays here.
+  const before = posted.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '**please check** @everyone',
+    then: { transition: 'pause' },
+  });
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: 'secret',
+  });
+  await w.service.drain();
+  expect(posted.length).toBe(before + 1);
+  expect(posted.at(-1)).toMatchObject({
+    channel: root,
+    content: '**please check** @everyone',
+    enforce_nonce: true,
+    allowed_mentions: { parse: [] },
+  });
+  expect(posted.at(-1)?.nonce.length).toBeLessThanOrEqual(25);
+
+  // Someone with a colleague's role is an internal note.
+  await w.say('checking this now', {
+    channel_id: root,
+    author: { id: COLLEAGUE, username: 'pat' },
+    member: { roles: [STAFF_ROLE] },
+  });
+  const note = (await entries()).find((entry) =>
+    String(entry.content).includes('checking this now'),
+  )!;
+  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+});
+
+test('a long reply goes out in pieces Discord takes, and a failure is retried or told at once', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, w.channel, root);
+  const before = posted.length;
+  const words = 'word '.repeat(900).trim();
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: words,
+  });
+  await w.service.drain();
+  const pieces = posted.slice(before);
+  expect(pieces.length).toBe(3);
+  expect(pieces.every(({ content }) => content.length <= 2000)).toBe(true);
+  expect(pieces.map(({ content }) => content).join(' ')).toBe(words);
+  expect(new Set(pieces.map(({ nonce }) => nonce)).size).toBe(3);
+
+  const delivery = async () =>
+    (await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['id', 'state', 'attempts', 'lastError'])
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .orderBy('createdAt', 'desc')
+      .executeTakeFirstOrThrow()) as Body;
+
+  // Discord being unwell is tried again.
+  postError = { status: 500, code: 0 };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'second',
+  });
+  await w.service.drain();
+  expect(await delivery()).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    lastError: 'UNREACHABLE',
+  });
+
+  // No permission will not mend itself: failed now, and it can be sent again from the ticket.
+  postError = { status: 403, code: 50013 };
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date() })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  await w.service.drain();
+  const failed = await delivery();
+  expect(failed).toMatchObject({ state: 'failed', lastError: '50013' });
+  postError = null;
+  const retried = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticketId}/imThread/deliveries/${failed.id as string}/retry`,
+  );
+  expect(retried.status).toBe(204);
+  await w.service.drain();
+  expect((await delivery()).state).toBe('sent');
+});
+
+test('the Gateway connection comes up, hands over only messages, and says when Discord refuses the intents', async () => {
+  const events: DiscordMessageEvent[] = [];
+  const ready = Promise.withResolvers<void>();
+  const close = new DiscordGateway(GOOD_TOKEN, api).connect({
+    onEvent: (event) => {
+      events.push(event);
+      return Promise.resolve();
+    },
+    onReady: () => ready.resolve(),
+    onError: (error) => ready.reject(error),
+  });
+  await ready.promise;
+  await expect.poll(() => events.length).toBe(1);
+  expect(events[0].content).toBe('delivered');
+  close();
+
+  const refused = Promise.withResolvers<Error>();
+  const closeRefused = new DiscordGateway(DISALLOWED_TOKEN, api).connect({
+    onEvent: () => Promise.resolve(),
+    onReady: () => undefined,
+    onError: (error) => refused.resolve(error),
+  });
+  expect((await refused.promise).message).toContain('disallowed intents');
+  closeRefused();
+});
