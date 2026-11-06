@@ -1634,10 +1634,28 @@ const enUS = {
   },
 
   tasks: {
+    numberLabel: 'T-{{number}}',
     title: 'Tasks',
     description: "Tasks you own and everyone's, handled by due time.",
-    views: { label: 'Task views', mine: 'Mine', all: 'All' },
+    views: {
+      label: 'Task views',
+      mine: 'My tasks',
+      all: 'Not done',
+      done: 'Done',
+    },
+    sorts: {
+      label: 'Sort',
+      'dueAt:asc': 'Due soonest',
+      'updatedAt:desc': 'Last updated',
+      'createdAt:desc': 'Newest first',
+    },
     new: 'New task',
+    doneSeeAll: 'See all {{count}}',
+    quickCreate: {
+      placeholder: 'Task title, Enter to create',
+      descriptionPlaceholder: 'Add a description…',
+      ticketPlaceholder: 'Link tickets…',
+    },
     status: {
       todo: 'Not done',
       done: 'Done',
@@ -1647,6 +1665,7 @@ const enUS = {
     due: { overdue: 'Overdue' },
     owner: { placeholder: 'Search people…' },
     fields: {
+      number: 'Number',
       title: 'Title',
       description: 'Description',
       owner: 'Owner',
@@ -1665,7 +1684,10 @@ const enUS = {
       description: 'Create a task to hand follow-up work to a colleague.',
       mineTitle: 'You have no tasks yet',
       mineDescription: 'Tasks assigned to you show up here.',
+      doneTitle: 'Nothing done yet',
+      doneDescription: 'Tasks ticked off show up here.',
       todoTitle: 'Nothing to do',
+      mineTodoDescription: 'What you have done is below.',
       todoDescription: 'Done tasks are under "All statuses".',
       showAll: 'Show all statuses',
     },
@@ -1984,7 +2006,7 @@ const enUS = {
       copyNote:
         'These files are copied to the new draft; remove any you don’t need in Edit after saving.',
     },
-    numberLabel: 'AP-{{number}}',
+    numberLabel: 'A-{{number}}',
     views: {
       label: 'Approval views',
       approver: 'Assigned to me',

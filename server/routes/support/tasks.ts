@@ -173,6 +173,16 @@ async function checkOwner(database: DatabaseManager, ownerId: string) {
     );
 }
 
+/** A task by words of its title, or by its number, with or without `T-`. */
+function matchesTask(q: string): Condition {
+  const number = /^(?:T-)?(\d{1,9})$/iu.exec(q.trim());
+  return (f) =>
+    f.or([
+      f.string('title').includes(q, { mode: 'insensitive' }),
+      ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+    ]);
+}
+
 export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
   const { database, authenticate, authorization } = deps;
   const routes = new Hono<SupportEnv>();
@@ -262,9 +272,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               f.date('dueAt').notEmpty(),
               f.date('dueAt').before(now),
             ])),
-        query.q &&
-          ((f) =>
-            f.string('title').includes(query.q!, { mode: 'insensitive' })),
+        query.q && matchesTask(query.q),
       ]);
       const sort: RepositorySort<Row> =
         query.sort === 'dueAt'
@@ -757,7 +765,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       const { q, excludeTicketId, limit } = c.req.valid('query');
       const policy = (await taskPolicy(c.get('authz'), 'handle'))!;
       const where = allOf([
-        q && ((f) => f.string('title').includes(q, { mode: 'insensitive' })),
+        q && matchesTask(q),
         excludeTicketId &&
           ((f) =>
             f

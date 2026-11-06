@@ -363,6 +363,9 @@ function TaskPageContent({
   const description = task ? (
     <span className='flex flex-col gap-2'>
       <span className='flex flex-wrap items-center gap-2'>
+        <span className='tabular-nums'>
+          {t('tasks.numberLabel', { number: task.number })}
+        </span>
         <TaskStatusBadge status={task.status} size='sm' />
         {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
       </span>

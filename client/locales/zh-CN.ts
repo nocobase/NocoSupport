@@ -1509,10 +1509,28 @@ const zhCN: AppResource = {
   },
 
   tasks: {
+    numberLabel: 'T-{{number}}',
     title: '任务',
     description: '你负责的和全部任务，按截止时间处理。',
-    views: { label: '任务视图', mine: '我负责的', all: '全部' },
+    views: {
+      label: '任务视图',
+      mine: '我负责的',
+      all: '未完成',
+      done: '已完成',
+    },
+    sorts: {
+      label: '排序',
+      'dueAt:asc': '截止时间最近',
+      'updatedAt:desc': '最近更新',
+      'createdAt:desc': '最新创建',
+    },
     new: '新建任务',
+    doneSeeAll: '查看全部 {{count}} 个',
+    quickCreate: {
+      placeholder: '输入任务标题，按回车创建',
+      descriptionPlaceholder: '添加描述…',
+      ticketPlaceholder: '关联工单…',
+    },
     status: {
       todo: '未完成',
       done: '已完成',
@@ -1522,6 +1540,7 @@ const zhCN: AppResource = {
     due: { overdue: '已逾期' },
     owner: { placeholder: '搜索负责人…' },
     fields: {
+      number: '编号',
       title: '标题',
       description: '描述',
       owner: '负责人',
@@ -1540,7 +1559,10 @@ const zhCN: AppResource = {
       description: '新建任务，把要跟进的事分给同事。',
       mineTitle: '你还没有任务',
       mineDescription: '分给你的任务会出现在这里。',
+      doneTitle: '还没有已完成的任务',
+      doneDescription: '勾选完成的任务会显示在这里。',
       todoTitle: '没有未完成的任务',
+      mineTodoDescription: '已完成的任务在下方。',
       todoDescription: '已完成的任务在“全部状态”里。',
       showAll: '查看全部状态',
     },
@@ -1835,7 +1857,7 @@ const zhCN: AppResource = {
       submitNote: '附件会一起提交，提交后不能修改。',
       copyNote: '这些附件会复制到新审批；不需要的可以保存后在“编辑”里移除。',
     },
-    numberLabel: 'AP-{{number}}',
+    numberLabel: 'A-{{number}}',
     views: {
       label: '审批视图',
       approver: '我审批的',

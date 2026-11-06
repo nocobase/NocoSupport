@@ -188,6 +188,7 @@ export function RemotePicker({
   const { t } = useTranslation();
   const search = useRemoteSearch({ path, fixedQuery, toOption, disabled });
   const { found, loading, query, typed, failure } = search;
+  const fieldRef = useRef<HTMLDivElement>(null);
   const options =
     value && !found.some((option) => option.id === value.id)
       ? [value, ...found]
@@ -209,23 +210,31 @@ export function RemotePicker({
         item.id === current.id
       }
     >
-      <ComboboxInput
-        id={id}
-        data-field-path={name}
-        className={cn('w-full', className)}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        aria-busy={loading || query}
-        onBlur={onBlur}
-        disabled={disabled}
-        showClear={value !== null}
+      {/* No box of its own: it only finds the field for the menu to line up with. */}
+      <div ref={fieldRef} className='contents'>
+        <ComboboxInput
+          id={id}
+          data-field-path={name}
+          className={cn('w-full', className)}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+          aria-invalid={invalid || undefined}
+          aria-busy={loading || query}
+          onBlur={onBlur}
+          disabled={disabled}
+          showClear={value !== null}
+        >
+          {value && mark ? (
+            <InputGroupAddon align='inline-start'>
+              {mark(value)}
+            </InputGroupAddon>
+          ) : null}
+        </ComboboxInput>
+      </div>
+      {/* The whole field, not its text box: a mark before the text would leave the menu narrower and off to the right. */}
+      <ComboboxContent
+        anchor={() => fieldRef.current?.firstElementChild ?? null}
       >
-        {value && mark ? (
-          <InputGroupAddon align='inline-start'>{mark(value)}</InputGroupAddon>
-        ) : null}
-      </ComboboxInput>
-      <ComboboxContent>
         <ComboboxEmpty>
           {loading ? t('status.loading') : t('support.picker.empty')}
         </ComboboxEmpty>

@@ -46,7 +46,7 @@ export const ApprovalItemRef = z
 export const ApprovalSummary = z
   .object({
     id: z.string(),
-    number: z.number().int().meta({ description: 'Shown as `AP-<number>`.' }),
+    number: z.number().int().meta({ description: 'Shown as `A-<number>`.' }),
     status: ApprovalState,
     item: ApprovalItemRef.nullable(),
     ticket: z
@@ -158,7 +158,7 @@ export const ListApprovalsQuery = z.object({
   ticketId: Id.optional(),
   q: Search.meta({
     description:
-      'An approval number (with or without `AP-`), a ticket number (`#…`) or words of the ticket title.',
+      'An approval number (with or without `A-`), a ticket number (`#…`) or words of the ticket title.',
   }),
   page: Page,
   pageSize: PageSize,

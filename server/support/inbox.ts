@@ -489,7 +489,7 @@ export async function nameOf(
 }
 
 export const ticketLabel = (number: unknown): string => `#${str(number)}`;
-export const approvalLabel = (number: unknown): string => `AP-${str(number)}`;
+export const approvalLabel = (number: unknown): string => `A-${str(number)}`;
 
 /** The first characters of a message, on one line, as plain text. */
 export function excerpt(content: unknown, length = 140): string {

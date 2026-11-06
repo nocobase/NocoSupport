@@ -182,11 +182,13 @@ export default function WorkflowExecutionsPage(): ReactElement {
               search: location.search,
             }}
           >
-            {workflow === 'approvals' && row.number !== null
-              ? approvalFormat.number(row.number)
-              : row.number === null
-                ? row.title
-                : `${format.number(row.number)} ${row.title}`}
+            {workflow === 'tasks' && row.number !== null
+              ? `${t('tasks.numberLabel', { number: row.number })} ${row.title}`
+              : workflow === 'approvals' && row.number !== null
+                ? approvalFormat.number(row.number)
+                : row.number === null
+                  ? row.title
+                  : `${format.number(row.number)} ${row.title}`}
           </RecordLink>
         ),
         workflow: workflowTitle({ name: workflow, title: '' }),

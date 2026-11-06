@@ -76,7 +76,7 @@ const WORKFLOWS: readonly Workflow[] = [
     title: 'Tasks',
     collection: 'tasks',
     groups: [],
-    numbered: false,
+    numbered: true,
     titleField: 'title',
     ownerField: 'ownerId',
   },
@@ -165,7 +165,7 @@ const Execution = z
     recordId: z.string(),
     number: z.number().int().nullable().meta({
       description:
-        'The ticket number; null for a record without one, such as a task.',
+        "The record's number: a ticket's, a task's or an approval's; null for a record without one.",
     }),
     title: z.string(),
     state: z.string(),
@@ -482,7 +482,7 @@ export function workflowRoutes(
       const { q, status, page, pageSize, sort, order } = c.req.valid('query');
       const number =
         q && workflow.numbered
-          ? /^(?:#|NS-|AP-)?(\d{1,9})$/i.exec(q.trim())
+          ? /^(?:#|NS-|AP?-|T-)?(\d{1,9})$/i.exec(q.trim())
           : null;
       const conditions = [
         ...(status

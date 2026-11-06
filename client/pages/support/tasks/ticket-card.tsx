@@ -1,15 +1,9 @@
-import {
-  copyText,
-  createUuid,
-  useApiClient,
-  useToaster,
-} from '@nocobase/app-client';
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
-  CircleCheckIcon,
   CopyIcon,
   LinkIcon,
   MoreHorizontalIcon,
@@ -52,6 +46,8 @@ import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
+import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
+import { useToggleTask } from './use-toggle-task.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { SideCard } from './side-card.js';
 import { isOverdue, type LinkedTask } from './types.js';
@@ -84,19 +80,12 @@ function TaskPreview({
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex items-start gap-2'>
-        {done ? (
-          <CircleCheckIcon
-            aria-hidden='true'
-            className='mt-0.5 size-4 shrink-0 text-(--status-success)'
-          />
-        ) : (
-          <span
-            aria-hidden='true'
-            className='mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] border-primary'
-          />
-        )}
+        <TaskMark done={done} className='mt-0.5' />
         <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words'>
           <span className='sr-only'>{t(`tasks.status.${task.status}`)} </span>
+          <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
+            {t('tasks.numberLabel', { number: task.number })}
+          </span>
           {task.title}
         </p>
       </div>
@@ -203,7 +192,10 @@ export function TicketTasksCard({
     'tasks',
   );
   const [unlinking, setUnlinking] = useState<string | null>(null);
-  const [toggling, setToggling] = useState<string | null>(null);
+  const { toggling, toggle } = useToggleTask({
+    changed: onChanged,
+    settled: reload,
+  });
   const tasksHref = useHref('/tasks/all');
 
   // Once: the row takes focus when it first shows, then the request is spent, so later reloads (the page's poll,
@@ -231,45 +223,6 @@ export function TicketTasksCard({
           : { type: 'error', title: t('support.copyFailed') },
       ),
     );
-  }
-
-  /** Done, or back to not done: the checkbox says which, and the list is read again for what it now shows. */
-  async function toggle(task: LinkedTask): Promise<void> {
-    if (toggling) return;
-    const done = task.status === 'done';
-    const key = createUuid();
-    setToggling(task.id);
-    try {
-      await api.request({
-        path: `lifecycles/tasks/${encodeURIComponent(task.id)}/fire`,
-        method: 'POST',
-        headers: { 'Idempotency-Key': key },
-        json: {
-          transition: done ? 'reopen' : 'complete',
-          input: {},
-          requestId: key,
-        },
-      });
-      toaster.show({
-        type: 'success',
-        title: t('tasks.lifecycle.moved', {
-          title: task.title,
-          status: t(`tasks.status.${done ? 'todo' : 'done'}`),
-        }),
-      });
-      onChanged();
-    } catch (error: unknown) {
-      toaster.show({
-        type: 'error',
-        title:
-          (statusOf(error) ?? 500) < 500
-            ? t('tasks.lifecycle.unavailable')
-            : t('support.saveError.failed'),
-      });
-    } finally {
-      setToggling(null);
-      reload();
-    }
   }
 
   async function unlink(index: number): Promise<void> {
@@ -401,8 +354,7 @@ export function TicketTasksCard({
                       render={
                         <Checkbox
                           // Over the link that fills the row, as the other controls on it are.
-                          // A round mark in the colours of a ticket's status icons: blue to do, green once done.
-                          className='relative z-10 rounded-full border-[1.5px] border-primary hover:bg-primary/10 data-checked:border-(--status-success) data-checked:bg-(--status-success) data-checked:hover:bg-(--status-success)'
+                          className={cn('relative z-10', TASK_CHECKBOX)}
                           checked={task.status === 'done'}
                           disabled={!task.canUnlink || toggling !== null}
                           aria-label={t(
@@ -411,7 +363,7 @@ export function TicketTasksCard({
                               : 'tickets.tasks.markDone',
                             { title: task.title },
                           )}
-                          onCheckedChange={() => void toggle(task)}
+                          onCheckedChange={() => toggle(task)}
                         />
                       }
                     />
@@ -424,6 +376,9 @@ export function TicketTasksCard({
                       )}
                     </TooltipContent>
                   </Tooltip>
+                  <span className='shrink-0 text-muted-foreground tabular-nums'>
+                    {t('tasks.numberLabel', { number: task.number })}
+                  </span>
                   {/* One line, the rest on hover: rows of one height read as a list. */}
                   <div className='min-w-0 flex-1'>
                     {openable ? (

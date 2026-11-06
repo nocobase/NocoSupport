@@ -309,7 +309,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         ? database.repository('approvals').withPolicy(policy)
         : database.repository('approvals');
       const q = query.q?.trim();
-      const approvalNumber = q ? /^(?:AP-)?(\d{1,9})$/i.exec(q) : null;
+      const approvalNumber = q ? /^(?:AP?-)?(\d{1,9})$/i.exec(q) : null;
       const ticketNumber = q ? /^(?:#|NS-)?(\d{1,9})$/i.exec(q) : null;
       const where = allOf([
         query.view === 'mine' && ((f) => f.string('applicantId').eq(me)),
@@ -325,7 +325,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
                 .some((ticket) =>
                   ticket.or([
                     ticket.string('title').includes(q, { mode: 'insensitive' }),
-                    ...(ticketNumber && !/^AP-/i.test(q)
+                    ...(ticketNumber && !/^AP?-/i.test(q)
                       ? [ticket.number('number').eq(Number(ticketNumber[1]))]
                       : []),
                   ]),

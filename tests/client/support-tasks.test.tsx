@@ -27,6 +27,7 @@ import {
 
 const summary = {
   id: 'k-1',
+  number: 1001,
   title: 'Call the customer back',
   status: 'todo',
   ownerId: agent.id,
@@ -290,6 +291,233 @@ describe('tasks list', () => {
     );
   });
 
+  it('lists a task on one line: number, title, its tickets as chips and the owner', async () => {
+    listAnswer = () =>
+      page([
+        {
+          ...summary,
+          ticketCount: 3,
+          tickets: [
+            { id: 't-1', number: 1024, title: 'Export times out' },
+            { id: 't-2', number: 1025, title: 'Login fails' },
+            { id: 't-3', number: 1026, title: 'Slow search' },
+          ],
+        },
+      ]);
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      within(list).getByRole('link', { name: summary.title }),
+    ).toHaveAttribute('href', '/tasks/mine/k-1');
+    const row = within(list).getByRole('listitem');
+    expect(row).toHaveTextContent('T-1001');
+    expect(row).toHaveTextContent('#1024');
+    expect(row).toHaveTextContent('Login fails');
+    // Two chips, the rest counted.
+    expect(row).not.toHaveTextContent('Slow search');
+    expect(row).toHaveTextContent('+1');
+    expect(row).toHaveTextContent(summary.owner.name);
+  });
+
+  it('says how many are in each tab, and Done is the done tasks of everyone', async () => {
+    listAnswer = (call) =>
+      call.query?.['status'] === 'done'
+        ? { data: [], meta: { page: 1, pageSize: 1, total: 4 } }
+        : page([summary]);
+    await render('/tasks/mine');
+    const tabs = await screen.findByRole('navigation', {
+      name: enUS.tasks.views.label,
+    });
+    const mine = within(tabs).getByRole('link', {
+      name: new RegExp(enUS.tasks.views.mine),
+    });
+    expect(mine).toHaveAttribute('aria-current', 'page');
+    const done = await within(tabs).findByRole('link', {
+      name: new RegExp(`^${enUS.tasks.views.done}\\s*4$`),
+    });
+    expect(done).toHaveAttribute('href', '/tasks/all?status=done');
+    expect(
+      within(tabs).getByRole('link', {
+        name: new RegExp(enUS.tasks.views.all),
+      }),
+    ).toHaveAttribute('href', '/tasks/all');
+  });
+
+  it('orders the list from the sort menu', async () => {
+    const lastQuery = () =>
+      (
+        api.mock.calls
+          .map(([call]) => call)
+          .filter(
+            (call) =>
+              call.path === 'tasks' &&
+              call.query?.['status'] !== 'done' &&
+              String(call.query?.['pageSize']) !== '1',
+          )
+          .at(-1) as { query: Record<string, unknown> }
+      ).query;
+    await render('/tasks/mine');
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    expect(lastQuery()).toMatchObject({ sort: 'dueAt', order: 'asc' });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.tasks.sorts.label }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tasks.sorts['updatedAt:desc'],
+      }),
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toMatchObject({ sort: 'updatedAt', order: 'desc' }),
+    );
+  });
+
+  it('ticks a task off from its row and reloads the list', async () => {
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    await userEvent.click(within(list).getByRole('checkbox'));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'lifecycles/tasks/k-1/fire',
+          method: 'POST',
+          json: expect.objectContaining({ transition: 'complete' }),
+        }),
+      ),
+    );
+  });
+
+  it('keeps the checkbox still without the handle permission', async () => {
+    await render('/tasks/mine', { 'page:support.tasks': ['access'] });
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    expect(within(list).getByRole('checkbox')).toHaveAttribute('data-disabled');
+  });
+
+  it('creates a task in place from the head of the list, ready for the next, and Escape leaves it', async () => {
+    const titleBox = () =>
+      screen.getByRole('textbox', { name: enUS.tasks.fields.title });
+    createTask = () => ({ data: { ...summary, id: 'k-2' } });
+    await render('/tasks/mine', {
+      ...handler,
+      'composite:support.tickets': ['handle'],
+    });
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    await userEvent.click(screen.getByRole('button', { name: enUS.tasks.new }));
+    expect(screen.getByTestId('location')).not.toHaveTextContent('/new');
+    const form = screen.getByRole('group', { name: enUS.tasks.new });
+    expect(titleBox()).toHaveFocus();
+    // The rest of a task is here too.
+    expect(
+      within(form).getByRole('textbox', {
+        name: enUS.tasks.fields.description,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(form).getByLabelText(enUS.tasks.fields.owner),
+    ).toBeInTheDocument();
+    expect(
+      within(form).getByLabelText(enUS.tasks.fields.dueAt),
+    ).toBeInTheDocument();
+    expect(
+      within(form).getByRole('combobox', {
+        name: enUS.tasks.form.linkedTicket,
+      }),
+    ).toBeInTheDocument();
+
+    await userEvent.type(titleBox(), 'Call them back{Enter}');
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          method: 'POST',
+          json: expect.objectContaining({
+            title: 'Call them back',
+            description: null,
+            dueAt: null,
+          }),
+        }),
+      ),
+    );
+    await waitFor(() => expect(titleBox()).toHaveValue(''));
+    await userEvent.type(titleBox(), 'Not this{Escape}');
+    expect(
+      screen.queryByRole('group', { name: enUS.tasks.new }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.tasks.new }),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the in-place form on Cancel', async () => {
+    await render('/tasks/mine');
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    await userEvent.click(screen.getByRole('button', { name: enUS.tasks.new }));
+    const form = screen.getByRole('group', { name: enUS.tasks.new });
+    await userEvent.click(
+      within(form).getByRole('button', { name: enUS.actions.cancel }),
+    );
+    expect(
+      screen.queryByRole('group', { name: enUS.tasks.new }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the title typed when creating fails', async () => {
+    await render('/tasks/mine');
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    await userEvent.click(screen.getByRole('button', { name: enUS.tasks.new }));
+    const input = screen.getByRole('textbox', {
+      name: enUS.tasks.fields.title,
+    });
+    await userEvent.type(input, 'Call them back{Enter}');
+    expect(
+      await screen.findByText(enUS.tasks.form.createFailed),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue('Call them back');
+    const keyOf = () => keys.filter((item) => item.path === 'tasks');
+    // The same title goes again as the same operation; another is a new one.
+    await userEvent.type(input, '{Enter}');
+    await waitFor(() => expect(keyOf()).toHaveLength(2));
+    expect(keyOf()[1]?.key).toBe(keyOf()[0]?.key);
+    await waitFor(() => expect(input).toHaveFocus());
+    await userEvent.type(input, ' today{Enter}');
+    await waitFor(() => expect(keyOf()).toHaveLength(3));
+    expect(keyOf()[2]?.key).not.toBe(keyOf()[0]?.key);
+  });
+
+  it('folds what is done of Mine under what is not, and only on Mine', async () => {
+    const doneOne = {
+      ...summary,
+      id: 'k-9',
+      title: 'Finished one',
+      status: 'done',
+    };
+    listAnswer = (call) =>
+      call.query?.['status'] === 'done'
+        ? { data: [doneOne], meta: { page: 1, pageSize: 20, total: 1 } }
+        : page([summary]);
+    await render('/tasks/mine');
+    const fold = await screen.findByRole('button', {
+      name: new RegExp(`^${enUS.tasks.status.done}\\s*1$`),
+    });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Finished one')).not.toBeInTheDocument();
+    await userEvent.click(fold);
+    expect(
+      await screen.findByRole('link', { name: 'Finished one' }),
+    ).toHaveAttribute('href', '/tasks/mine/k-9');
+  });
+
+  it('has no folded part on Not done', async () => {
+    await render('/tasks/all');
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    expect(
+      screen.queryByRole('button', {
+        name: new RegExp(`^${enUS.tasks.status.done}`),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('hides 全部 without task view', async () => {
     await render('/tasks/mine', {
       'page:support.tasks': ['access'],
@@ -299,9 +527,19 @@ describe('tasks list', () => {
     expect(
       await screen.findByRole('link', { name: summary.title }),
     ).toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', {
+      name: enUS.tasks.views.label,
+    });
     expect(
-      screen.queryByRole('navigation', { name: enUS.tasks.views.label }),
+      within(tabs).queryByRole('link', {
+        name: new RegExp(enUS.tasks.views.all),
+      }),
     ).not.toBeInTheDocument();
+    expect(
+      within(tabs).getByRole('link', {
+        name: new RegExp(enUS.tasks.views.done),
+      }),
+    ).toHaveAttribute('href', '/tasks/mine?status=done');
     expect(
       screen.queryByRole('button', { name: enUS.tasks.new }),
     ).not.toBeInTheDocument();
@@ -879,6 +1117,8 @@ describe("ticket's 任务 card", () => {
     const link = await screen.findByRole('link', { name: summary.title });
     await userEvent.hover(link);
     expect(await screen.findByText('Ring them back.')).toBeInTheDocument();
+    // Its number in the row and in the preview.
+    expect(screen.getAllByText('T-1001')).toHaveLength(2);
     expect(screen.getByTestId('location')).not.toHaveTextContent('/tasks/');
     await userEvent.click(link);
     await waitFor(() =>

@@ -447,7 +447,7 @@ async function ownersOf(
         owner = {
           type: 'approval',
           id,
-          label: `AP-${str(a.get(id)?.number)}`,
+          label: `A-${str(a.get(id)?.number)}`,
         };
         break;
       // The logo is listed under its company, as an entry's file is under its ticket.

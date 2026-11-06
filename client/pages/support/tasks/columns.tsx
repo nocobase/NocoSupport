@@ -12,6 +12,7 @@ import { TruncatedLink, TruncatedText } from '../truncated.js';
 import { isOverdue, type TaskSummary } from './types.js';
 
 export type TaskColumn =
+  | 'number'
   | 'title'
   | 'status'
   | 'dueAt'
@@ -61,6 +62,16 @@ export function useTaskColumns({
           )
         : title;
     const all: Record<TaskColumn, ColumnDef<TaskSummary>> = {
+      number: {
+        id: 'number',
+        enableSorting: false,
+        header: t('tasks.fields.number'),
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap text-muted-foreground tabular-nums'>
+            {t('tasks.numberLabel', { number: row.original.number })}
+          </span>
+        ),
+      },
       title: {
         id: 'title',
         enableHiding: false,

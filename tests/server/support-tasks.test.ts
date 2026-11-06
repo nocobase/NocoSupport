@@ -586,7 +586,7 @@ test('workflow management lists the tasks lifecycle and its executions', async (
   expect(executions.body.data).toMatchObject([
     {
       recordId: task.id,
-      number: null,
+      number: task.number,
       substatusId: null,
       state: 'done',
       ownerId: agent.user.id,
@@ -685,4 +685,37 @@ test('the seed gives agents and supervisors their task grants', async ({
       }),
     ]),
   );
+});
+
+test('a task takes the next number, and is found by it', async ({
+  testApp,
+}) => {
+  const { agent, other } = await world(testApp);
+  const create = async (title: string) =>
+    (
+      await send(agent, 'POST', '/tasks', {
+        title,
+        ownerId: other.user.id,
+        ticketIds: [],
+      })
+    ).body.data;
+  const first = await create('First');
+  const second = await create('Second');
+  expect(second.number).toBe(first.number + 1);
+
+  const found = async (q: string) =>
+    (
+      await send(agent, 'GET', `/tasks?status=all&q=${encodeURIComponent(q)}`)
+    ).body.data.map((row: Body) => row.id);
+  expect(await found(`T-${second.number}`)).toEqual([second.id]);
+  expect(await found(`t-${second.number}`)).toEqual([second.id]);
+  expect(await found(String(second.number))).toEqual([second.id]);
+  // The words of a title are still found.
+  expect(await found('First')).toEqual([first.id]);
+  // Linking a task: found by its number too.
+  expect(
+    (
+      await send(agent, 'GET', `/taskOptions?q=T-${first.number}`)
+    ).body.data.map((row: Body) => row.number),
+  ).toEqual([first.number]);
 });

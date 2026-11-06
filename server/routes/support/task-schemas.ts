@@ -30,6 +30,7 @@ export const TicketRef = z
 export const TaskSummary = z
   .object({
     id: z.string(),
+    number: z.number().int().meta({ description: 'Shown as `T-<number>`.' }),
     title: z.string(),
     status: TaskState,
     ownerId: z.string(),
@@ -90,7 +91,9 @@ export const ListTasksQuery = z.object({
   overdue: z.enum(['true', 'false']).optional().meta({
     description: '`true`: only tasks still to do and past their due time.',
   }),
-  q: Search.meta({ description: 'Words of the title.' }),
+  q: Search.meta({
+    description: 'Words of the title, or a number, with or without `T-`.',
+  }),
   page: Page,
   pageSize: PageSize,
   sort: z

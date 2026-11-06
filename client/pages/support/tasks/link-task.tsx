@@ -70,6 +70,7 @@ export default function LinkTaskPage(): ReactElement {
       toOption={(row: TaskSummary) => ({
         id: row.id,
         name: [
+          t('tasks.numberLabel', { number: row.number }),
           row.title,
           t(`tasks.status.${row.status}`),
           row.dueAt ? format.dateTime(row.dueAt) : null,

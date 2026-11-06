@@ -1,7 +1,11 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnSort } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import {
+  type ColumnSort,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -12,18 +16,24 @@ import {
 import {
   Link,
   Navigate,
-  NavLink,
   Outlet,
   useLocation,
   useParams,
   useResolvedPath,
 } from 'react-router';
 
-import { DataTable } from '#components/data-table';
+import { DataTablePagination } from '#components/data-table';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
@@ -34,15 +44,19 @@ import {
 import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
+import { ROW_STACK } from '../list-row-styles.js';
 import { LoadError } from '../load-error.js';
-import { TableSkeleton } from '../skeletons.js';
-import { RefreshButton } from '../tickets/refresh-button.js';
+import { useNow } from '../tickets/columns.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody, Named } from '../types.js';
-import { TASK_SORTABLE, useTaskColumns } from './columns.js';
+import { TASK_SORTABLE } from './columns.js';
+import { DoneTasks, TaskRow, TaskRowsSkeleton } from './list-rows.js';
 import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useAnyTask } from './list-data.js';
+import { QuickCreateTask } from './quick-create.js';
+import { TaskMark } from './task-mark.js';
+import { useToggleTask } from './use-toggle-task.js';
 import {
   TASK_STATES,
   TASK_VIEWS,
@@ -52,23 +66,33 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
+/** How many of the viewer's done tasks the folded part of Mine lists; past that it links to them all. */
+const MINE_DONE_SHOWN = 20;
 /** Each view's default order (design §3.2): Mine by due time (the confirmed §12 deviation), All by update. */
 const DEFAULT_SORT: Record<TaskView, ColumnSort> = {
   mine: { id: 'dueAt', desc: false },
   all: { id: 'updatedAt', desc: true },
 };
-const tableOptions = (view: TaskView) => ({
+/** What is done is browsed by what moved last, whichever view it is in. */
+const DONE_SORT: ColumnSort = { id: 'updatedAt', desc: true };
+const tableOptions = (defaultSort: ColumnSort) => ({
   defaultPageSize: 20,
   pageSizeOptions: PAGE_SIZES,
   sortColumns: TASK_SORTABLE,
-  defaultSorting: [DEFAULT_SORT[view]],
+  defaultSorting: [defaultSort],
 });
+/** The orders the menu offers, as `<column>:<direction>`. */
+const TASK_SORTS = ['dueAt:asc', 'updatedAt:desc', 'createdAt:desc'] as const;
+const sortKey = (sort: ColumnSort): string =>
+  `${sort.id}:${sort.desc ? 'desc' : 'asc'}`;
+/** The tabs: Mine is the viewer's own, Not done and Done everyone's that are in that state. */
+type TaskTab = 'mine' | 'all' | 'done';
 /** The list's own filters: what Clear filters removes and what makes a result "filtered". */
 const FILTERS = ['status', 'due', 'ownerId'] as const;
 
 /**
- * Route `/tasks/:view`: Mine or All as a tab, with a Filters menu and server paging (design §3.2). The task
- * page and the create dialog open over it through its Outlet.
+ * Route `/tasks/:view`: tabs saying how many are in each, with a Filters menu, a menu of orders and server paging
+ * (design §3.2), the tasks one ruled line each. The task page and the create dialog open over it through its Outlet.
  */
 export default function TaskListPage(): ReactElement {
   const { view: viewParam = '' } = useParams();
@@ -102,8 +126,6 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     action: 'create',
   });
   const canCreate = createPermission.can;
-  const options = tableOptions(view);
-
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
       resetParams: ['page'],
@@ -115,13 +137,15 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
       ? statusParam
       : undefined;
   const overdue = read('due') === 'overdue';
+  const onlyDone = status === 'done';
+  const defaultSort = onlyDone ? DONE_SORT : DEFAULT_SORT[view];
+  const options = tableOptions(defaultSort);
   const ownerId = view === 'all' ? read('ownerId') : undefined;
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     options,
   );
-  const sort = sortingState[0] ?? DEFAULT_SORT[view];
-  const sortChosen = searchParams.has('sort');
+  const sort = sortingState[0] ?? defaultSort;
 
   function changeParams(values: Record<string, string | null>): void {
     updateParams((params) => {
@@ -152,7 +176,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   );
   function clearFilters(): void {
     clear((params) => {
-      for (const name of FILTERS) params.delete(name);
+      // Done is the tab's, not a filter to clear.
+      for (const name of FILTERS)
+        if (name !== 'status' || !onlyDone) params.delete(name);
     });
   }
 
@@ -183,9 +209,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered = ['q', 'status', 'overdue', 'ownerId'].some((name) =>
-    shownQuery.get(name),
-  );
+  const rowsFiltered =
+    ['q', 'overdue', 'ownerId'].some((name) => shownQuery.get(name)) ||
+    (shownQuery.get('status') ?? 'done') !== 'done';
   const probe = useAnyTask({
     base: `view=${view}`,
     needed:
@@ -198,10 +224,59 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const error = tableState.error ?? request.error ?? probe.error;
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
+  // How many there are in each tab, for the tabs to say. Who cannot view them all has their own.
+  const mineCount = useListData<ListBody<TaskSummary>>(
+    'tasks?view=mine&page=1&pageSize=1',
+    { active, keepPreviousData: true },
+  );
+  const todoCount = useListData<ListBody<TaskSummary>>(
+    'tasks?view=all&page=1&pageSize=1',
+    { active: active && viewAll.can, keepPreviousData: true },
+  );
+  const doneCount = useListData<ListBody<TaskSummary>>(
+    `tasks?view=${viewAll.can ? 'all' : 'mine'}&status=done&page=1&pageSize=1`,
+    { active, keepPreviousData: true },
+  );
+  const { reload: reloadMine } = mineCount;
+  const { reload: reloadTodo } = todoCount;
+  const { reload: reloadDone } = doneCount;
+  // Mine is everything of the viewer's: what is still to do, then what is done, folded away below it. Neither other tab
+  // has it, nor does a list already filtered to a state.
+  const showsMineDone = view === 'mine' && !status && !overdue;
+  const mineDone = useListData<ListBody<TaskSummary>>(
+    `tasks?${new URLSearchParams({
+      ...(search ? { q: search } : {}),
+      view: 'mine',
+      status: 'done',
+      page: '1',
+      pageSize: String(MINE_DONE_SHOWN),
+      sort: 'updatedAt',
+      order: 'desc',
+    })}`,
+    { active: active && showsMineDone, keepPreviousData: true },
+  );
+  const { reload: reloadMineDone } = mineDone;
   const reload = useCallback(() => {
     reloadRows();
     reloadProbe();
-  }, [reloadRows, reloadProbe]);
+    reloadMine();
+    reloadTodo();
+    reloadDone();
+    if (showsMineDone) reloadMineDone();
+  }, [
+    reloadRows,
+    reloadProbe,
+    reloadMine,
+    reloadTodo,
+    reloadDone,
+    reloadMineDone,
+    showsMineDone,
+  ]);
+  const handle = useCan({
+    resource: { type: 'composite', id: 'support.tasks' },
+    action: 'handle',
+  });
+  const { toggling, toggle } = useToggleTask({ settled: reload });
 
   // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
   // blank (guideline T1.2).
@@ -228,14 +303,26 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     [reload],
   );
 
-  // A tab switch keeps the status and due filters; the owner, the sort and the page belong to the view.
-  const tabTarget = (tab: TaskView) => {
+  // A tab keeps the due filter; the status, the owner, the sort and the page belong to the tab left.
+  const tabTarget = (tab: TaskTab) => {
     const params = new URLSearchParams(location.search);
-    for (const name of ['page', 'sort', 'order', 'ownerId'])
+    for (const name of ['page', 'sort', 'order', 'ownerId', 'status'])
       params.delete(name);
-    return { pathname: `${listsPath}/${tab}`, search: params.toString() };
+    if (tab === 'done') params.set('status', 'done');
+    const target = tab === 'mine' || !viewAll.can ? 'mine' : 'all';
+    return { pathname: `${listsPath}/${target}`, search: params.toString() };
   };
-  const tabs = TASK_VIEWS.filter((tab) => tab !== 'all' || viewAll.can);
+  const shownTab: TaskTab = onlyDone ? 'done' : view;
+  const tabs: readonly {
+    readonly tab: TaskTab;
+    readonly total: number | undefined;
+  }[] = [
+    { tab: 'mine', total: mineCount.data?.meta.total },
+    ...(viewAll.can
+      ? [{ tab: 'all' as const, total: todoCount.data?.meta.total }]
+      : []),
+    { tab: 'done', total: doneCount.data?.meta.total },
+  ];
 
   const createButton = (
     <Button
@@ -246,34 +333,32 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
       {t('tasks.new')}
     </Button>
   );
-
   // Design §3.2.1: only All with no task in any status is the empty list whose action lives in the empty state.
   const emptyAll = view === 'all' && probe.any === false;
   const deciding =
     rows === undefined ||
     (probe.any === undefined && total === 0 && !rowsFiltered);
 
-  const columns = useTaskColumns({
-    columns:
-      view === 'all'
-        ? [
-            'title',
-            'status',
-            'dueAt',
-            'owner',
-            'tickets',
-            'updatedAt',
-            'createdAt',
-          ]
-        : ['title', 'status', 'dueAt', 'tickets', 'updatedAt', 'createdAt'],
-    sortable: TASK_SORTABLE,
+  const now = useNow();
+  // No table on screen: the instance only drives the pagination below the rows, reading and writing the URL's page as
+  // every list does.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const pager = useReactTable<TaskSummary>({
+    data: rows ?? [],
+    columns: [],
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    autoResetPageIndex: false,
+    rowCount: total ?? 0,
+    state: { pagination: tableState.paginationState },
+    onPaginationChange: tableState.onPaginationChange,
   });
 
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
   } else if (deciding) {
-    content = <TableSkeleton />;
+    content = <TaskRowsSkeleton />;
   } else if (total === 0 && !rowsFiltered && probe.any === false) {
     content =
       view === 'all' ? (
@@ -292,6 +377,20 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
           description={t('tasks.empty.mineDescription')}
         />
       );
+  } else if (total === 0 && !rowsFiltered && onlyDone) {
+    content = (
+      <TasksEmpty
+        title={t('tasks.empty.doneTitle')}
+        description={t('tasks.empty.doneDescription')}
+      />
+    );
+  } else if (total === 0 && !rowsFiltered && view === 'mine') {
+    content = (
+      <TasksEmpty
+        title={t('tasks.empty.todoTitle')}
+        description={t('tasks.empty.mineTodoDescription')}
+      />
+    );
   } else if (total === 0 && !rowsFiltered) {
     content = (
       <TasksEmpty
@@ -308,28 +407,47 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
         }
       />
     );
+  } else if ((rows ?? []).length === 0) {
+    content = (
+      <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+        <span>{t('listFeedback.noResults')}</span>
+        <Button variant='link' size='sm' onClick={clearFilters}>
+          {t('listFeedback.clear')}
+        </Button>
+      </div>
+    );
   } else {
     content = (
-      <DataTable
-        columns={columns}
-        data={rows ?? []}
-        getRowId={(row) => row.id}
-        manualPagination
-        rowCount={total ?? 0}
-        paginationState={tableState.paginationState}
-        onPaginationChange={tableState.onPaginationChange}
-        manualSorting
-        sortingState={tableState.sortingState}
-        onSortingChange={tableState.onSortingChange}
-        pageSizeOptions={PAGE_SIZES}
-        showSelectedCount={false}
-        loading={loading}
-        // A filtered list that came back empty: the standard "no results" line, with Clear beside the list.
-        listState={
-          rowsFiltered && (rows ?? []).length === 0 ? 'no-results' : undefined
-        }
-        onClearFilters={clearFilters}
-      />
+      <div className='flex flex-col gap-4'>
+        <ul
+          aria-label={t('tasks.title')}
+          className={cn(
+            ROW_STACK,
+            'transition-opacity',
+            loading && 'opacity-60',
+          )}
+        >
+          {(rows ?? []).map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              now={now}
+              busy={toggling !== null}
+              onToggle={handle.can ? toggle : undefined}
+              to={{
+                pathname: encodeURIComponent(task.id),
+                search: location.search,
+              }}
+            />
+          ))}
+        </ul>
+        <DataTablePagination
+          table={pager}
+          pageSizeOptions={PAGE_SIZES}
+          showSelectedCount={false}
+          disabled={loading}
+        />
+      </div>
     );
   }
 
@@ -339,11 +457,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     {
       key: 'status',
       label: t('tasks.fields.status'),
-      options: [
-        { value: 'done', label: t('tasks.status.done') },
-        { value: 'all', label: t('tasks.status.all') },
-      ],
-      value: status ?? null,
+      // Done is a tab; what is left is everything at once.
+      options: [{ value: 'all', label: t('tasks.status.all') }],
+      value: onlyDone ? null : (status ?? null),
       onChange: (value) => changeParams({ status: value }),
     },
     {
@@ -376,35 +492,52 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
       : []),
   ];
 
+  const sortOffered = (TASK_SORTS as readonly string[]).includes(sortKey(sort));
+  const visibleDimensions = filterDimensions.filter(
+    (dimension) => dimension.key !== 'status' || !onlyDone,
+  );
+
   return (
     <PageContainer>
-      <PageHeader
-        title={t('tasks.title')}
-        actions={
-          <>
+      <div className='flex flex-col'>
+        {/* The tabs right after the title and the list's tools at the far end, wrapping as they must on a narrow screen. Its rule
+            crosses the whole content area, undoing the page's padding. */}
+        <div className='-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-6 pb-3 md:-mx-8 md:px-8'>
+          <PageHeader title={t('tasks.title')} />
+          <nav
+            aria-label={t('tasks.views.label')}
+            className='flex flex-wrap gap-1'
+          >
+            {tabs.map(({ tab, total }) => {
+              const target = tabTarget(tab);
+              const current = tab === shownTab;
+              return (
+                <Link
+                  key={tab}
+                  aria-current={current ? 'page' : undefined}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost' }),
+                    'gap-2 text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
+                  )}
+                  to={target}
+                >
+                  <TaskMark done={tab === 'done'} />
+                  {t(`tasks.views.${tab}`)}
+                  {total !== undefined ? (
+                    <span className='font-normal text-muted-foreground tabular-nums'>
+                      {total}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className='ml-auto flex flex-wrap items-center gap-1'>
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {
-              // The sort is not a filter: its reset sits before the filters while a header has sorted Mine.
-              view === 'mine' && sortChosen ? (
-                <Button
-                  variant='outline'
-                  onClick={() =>
-                    updateParams((params) => {
-                      params.delete('sort');
-                      params.delete('order');
-                      params.delete('page');
-                    })
-                  }
-                >
-                  {t('tasks.resetSort')}
-                </Button>
-              ) : null
-            }
-            {/* The filters, then the primary action and Refresh on the right. */}
             <FilterMenu
-              dimensions={filterDimensions}
+              dimensions={visibleDimensions}
               keyword={{
                 applied: search,
                 inputProps,
@@ -413,34 +546,59 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
               }}
               onClear={clearFilters}
             />
-            {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
-            {canCreate && !deciding && !error && !emptyAll
-              ? createButton
-              : null}
-            <RefreshButton loading={loading} onRefresh={reload} />
-          </>
-        }
-      />
-      {tabs.length > 1 ? (
-        <nav
-          aria-label={t('tasks.views.label')}
-          className='flex flex-wrap gap-1 border-b pb-2'
-        >
-          {tabs.map((tab) => (
-            <NavLink
-              key={tab}
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-              )}
-              to={tabTarget(tab)}
-            >
-              {t(`tasks.views.${tab}`)}
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
-      {content}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    aria-label={t('tasks.sorts.label')}
+                    className='aria-expanded:bg-tint'
+                  />
+                }
+              >
+                <ArrowDownUpIcon data-icon='inline-start' />
+                {sortOffered
+                  ? t(`tasks.sorts.${sortKey(sort)}`)
+                  : t('tasks.sorts.label')}
+                <ChevronDownIcon data-icon='inline-end' />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-40'>
+                <DropdownMenuRadioGroup
+                  value={sortKey(sort)}
+                  onValueChange={(value: string) => {
+                    const [id = '', order = ''] = value.split(':');
+                    tableState.onSortingChange([
+                      { id, desc: order === 'desc' },
+                    ]);
+                  }}
+                >
+                  {TASK_SORTS.map((key) => (
+                    <DropdownMenuRadioItem key={key} value={key} closeOnClick>
+                      {t(`tasks.sorts.${key}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        {/* New task is the row at the list's head; a list with no task at all has it in its empty state (L7). */}
+        {canCreate && !deciding && !error && !emptyAll ? (
+          <QuickCreateTask onChanged={reload} />
+        ) : null}
+        {content}
+        {showsMineDone && !deciding && !error && mineDone.data?.meta.total ? (
+          <DoneTasks
+            tasks={mineDone.data.data}
+            total={mineDone.data.meta.total}
+            now={now}
+            busy={toggling !== null}
+            onToggle={handle.can ? toggle : undefined}
+            search={location.search}
+            allTo={{ pathname: '.', search: 'status=done' }}
+          />
+        ) : null}
+      </div>
       {/* The create dialog and the task page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />
     </PageContainer>

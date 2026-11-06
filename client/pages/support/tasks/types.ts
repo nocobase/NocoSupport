@@ -23,6 +23,8 @@ export interface TicketRef {
 
 export interface TaskSummary {
   readonly id: string;
+  /** Shown as `T-<number>`. */
+  readonly number: number;
   readonly title: string;
   readonly status: TaskState;
   readonly ownerId: string;

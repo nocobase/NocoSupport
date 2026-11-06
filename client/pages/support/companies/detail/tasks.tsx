@@ -133,7 +133,15 @@ export default function CompanyTasksTab(): ReactElement {
   ];
 
   const columns = useTaskColumns({
-    columns: ['title', 'status', 'dueAt', 'owner', 'tickets', 'updatedAt'],
+    columns: [
+      'number',
+      'title',
+      'status',
+      'dueAt',
+      'owner',
+      'tickets',
+      'updatedAt',
+    ],
     sortable: SORTABLE,
   });
 

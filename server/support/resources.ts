@@ -420,6 +420,7 @@ export const TASKS_RESOURCE = 'support.tasks';
 
 const taskFields = [
   'id',
+  'number',
   'title',
   'description',
   'ownerId',

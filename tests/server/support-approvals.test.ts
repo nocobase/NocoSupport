@@ -526,7 +526,17 @@ test('save and submit in one request; a refusal saves nothing, and submission as
       await send(
         agent,
         'GET',
+        // The old prefix still finds it: it is in people's messages and notes.
         `/approvals?view=mine&q=${encodeURIComponent(`AP-${draft.number}`)}`,
+      )
+    ).body.data.map((row: Body) => row.id),
+  ).toEqual([draft.id]);
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/approvals?view=mine&q=${encodeURIComponent(`A-${draft.number}`)}`,
       )
     ).body.data.map((row: Body) => row.id),
   ).toEqual([draft.id]);

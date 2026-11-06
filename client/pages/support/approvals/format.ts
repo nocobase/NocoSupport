@@ -9,7 +9,7 @@ import {
 } from './types.js';
 
 export interface ApprovalFormat {
-  /** `AP-12`. */
+  /** `A-12`. */
   readonly number: (number: number) => string;
   /** An item's own name, or the translated label of a built-in key. */
   readonly itemName: (item: ApprovalItemRef | null | undefined) => string;

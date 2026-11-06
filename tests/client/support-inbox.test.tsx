@@ -270,9 +270,9 @@ describe('inbox: 待我决定', () => {
     const cards = within(list).getAllByRole('button');
     expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringMatching(
-        /^AP-12 · Refund.*Approval waiting for you #1009 · Li Lei · 1,200\.00$/u,
+        /^A-12 · Refund.*Approval waiting for you #1009 · Li Lei · 1,200\.00$/u,
       ),
-      expect.stringMatching(/^AP-13 · Refund/u),
+      expect.stringMatching(/^A-13 · Refund/u),
     ]);
     expect(
       screen.getByRole('heading', { name: /Needs my decision/u, level: 2 }),
@@ -345,7 +345,7 @@ describe('inbox: 待我决定', () => {
     const user = userEvent.setup();
     const view = await render('/inbox?approval=a-1');
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
-    const dialog = await screen.findByRole('dialog', { name: /AP-12/u });
+    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
     decisionsAnswer = () => ({
       data: [waiting[1]],
       meta: { page: 1, pageSize: 100, total: 1 },
@@ -365,7 +365,7 @@ describe('inbox: 待我决定', () => {
     await waitFor(() => expect(location()).toBe('/inbox?approval=a-2'));
     await waitFor(() =>
       expect(view.toasts()).toEqual([
-        expect.objectContaining({ type: 'success', title: 'Approved "AP-12"' }),
+        expect.objectContaining({ type: 'success', title: 'Approved "A-12"' }),
       ]),
     );
     await waitFor(() =>
@@ -759,7 +759,7 @@ describe('inbox: review additions', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Approve', exact: true }),
     );
-    const dialog = await screen.findByRole('dialog', { name: /AP-12/u });
+    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
     decisionsAnswer = () => ({
       data: [],
       meta: { page: 1, pageSize: 100, total: 0 },
@@ -781,7 +781,7 @@ describe('inbox: review additions', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Reject', exact: true }),
     );
-    const dialog = await screen.findByRole('dialog', { name: /AP-12/u });
+    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
     await user.type(within(dialog).getByRole('textbox'), 'No');
     detailA1 = () => ({
       data: {
@@ -811,7 +811,7 @@ describe('inbox: review additions', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Approve', exact: true }),
     );
-    const dialog = await screen.findByRole('dialog', { name: /AP-12/u });
+    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
     await user.click(
       within(dialog).getByRole('button', { name: 'Approve', exact: true }),
     );

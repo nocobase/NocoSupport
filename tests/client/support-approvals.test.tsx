@@ -292,7 +292,7 @@ describe('approvals list', () => {
       expect(screen.getByTestId('location')).toHaveTextContent('status=all'),
     );
     expect(
-      await screen.findByRole('link', { name: 'AP-12' }),
+      await screen.findByRole('link', { name: 'A-12' }),
     ).toBeInTheDocument();
     // The Filters menu then counts the status, shown as a chip that reads All statuses.
     expect(
@@ -305,7 +305,7 @@ describe('approvals list', () => {
 
   it('filters through the header menu by status and item, with no text search', async () => {
     await render('/approvals/all');
-    await screen.findByRole('link', { name: 'AP-12' });
+    await screen.findByRole('link', { name: 'A-12' });
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     const filters = screen.getByRole('button', {
@@ -379,7 +379,7 @@ describe('approvals list', () => {
 
   it('lists rows with the number as the link, item, amount and status in words', async () => {
     await render('/approvals/all');
-    const link = await screen.findByRole('link', { name: 'AP-12' });
+    const link = await screen.findByRole('link', { name: 'A-12' });
     expect(link).toHaveAttribute('href', '/approvals/all/a-1');
     const cells = link.closest('tr')!;
     expect(within(cells).getByText('Refund')).toBeInTheDocument();
@@ -448,7 +448,7 @@ describe('approval page', () => {
       expect(view.toasts()).toEqual([
         expect.objectContaining({
           type: 'success',
-          title: 'Submitted "AP-12" to Wang Fang',
+          title: 'Submitted "A-12" to Wang Fang',
         }),
       ]),
     );
@@ -756,7 +756,7 @@ describe('new approval from a ticket', () => {
 describe('ticket page 审批 card', () => {
   it('lists the approvals with status and approver, and offers 新建审批', async () => {
     await render('/card');
-    const link = await screen.findByRole('link', { name: 'AP-12 · Refund' });
+    const link = await screen.findByRole('link', { name: 'A-12 · Refund' });
     expect(link).toHaveAttribute('href', '/card/approvals/a-1');
     expect(screen.getByText('Approver Wang Fang')).toBeInTheDocument();
     expect(

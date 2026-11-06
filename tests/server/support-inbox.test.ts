@@ -526,7 +526,7 @@ test('a decided approval is told to its applicant, and every step refreshes the 
     expect(decided[0]).toMatchObject({
       status: 'sent',
       subjectType: 'approval',
-      subjectLabel: `AP-${approved.number}`,
+      subjectLabel: `A-${approved.number}`,
       targetPath: `/approvals/mine/${approved.id}`,
     });
     expect(parsed(decided[0]!.data)).toEqual({

@@ -137,7 +137,7 @@ export default function MyTasksTab(): ReactElement {
   );
 
   const columns = useTaskColumns({
-    columns: ['title', 'status', 'dueAt', 'tickets', 'updatedAt'],
+    columns: ['number', 'title', 'status', 'dueAt', 'tickets', 'updatedAt'],
     sortable: ['status', 'dueAt', 'updatedAt'],
   });
 

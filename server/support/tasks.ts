@@ -16,6 +16,7 @@ import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
 import { noticeSafely } from './inbox.js';
 import { taskEntryNotices } from './inbox-senders.js';
 import {
+  allocateNumber,
   appendEntry,
   byIds,
   substatusesById,
@@ -338,6 +339,9 @@ export async function unlinkTask(
 }
 
 /** Creates a task through the lifecycle, with its `created` entry and its links to `ticketIds`. */
+/** The counter tasks' numbers come from (`supportCounters`). */
+const TASK_NUMBER_COUNTER = 'taskNumber';
+
 export async function createTask(
   connection: DatabaseConnection,
   runtime: LifecycleRuntime,
@@ -347,10 +351,12 @@ export async function createTask(
   now: Date = new Date(),
 ): Promise<{ id: string }> {
   const id = randomUUID();
+  const number = await allocateNumber(connection, TASK_NUMBER_COUNTER);
   const { record } = await runtime.create(
     TASK_LIFECYCLE,
     {
       id,
+      number,
       title: input.title,
       description: input.description,
       ownerId: input.ownerId,
@@ -438,6 +444,8 @@ export async function deleteTask(
 
 export interface TaskSummaryView {
   id: string;
+  /** Shown as `T-<number>`. */
+  number: number;
   title: string;
   status: TaskState;
   ownerId: string;
@@ -500,6 +508,7 @@ export async function taskSummaries(
     const status = str(row.status) as TaskState;
     return {
       id,
+      number: Number(row.number),
       title: str(row.title),
       status,
       ownerId: str(row.ownerId),
