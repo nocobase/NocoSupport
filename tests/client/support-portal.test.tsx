@@ -57,6 +57,7 @@ const row = {
   createdAt: '2026-10-29T08:00:00.000Z',
   lastActivityAt: '2026-10-29T09:00:00.000Z',
   lastSupportReplyAt: '2026-10-29T09:00:00.000Z',
+  preview: 'Still broken after the update',
 };
 const ticket = {
   id: 't-1',
@@ -91,8 +92,15 @@ let ticketAnswer: () => unknown;
 let postMessage: (call: ApiCall) => unknown;
 let resolveAnswer: () => unknown;
 let createAnswer: (call: ApiCall) => unknown;
+const overview = {
+  services: [{ id: 'cs-1', name: 'Premium', status: 'expiring' }],
+  counts: { inProgress: 2, waitingForYou: 1, resolved: 3, closed: 0 },
+};
+let overviewAnswer: () => unknown = () => ({ data: overview });
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'portal/me') return { data: me };
+  if (call.method === 'GET' && call.path === 'portal/overview')
+    return overviewAnswer();
   if (call.method === 'GET' && call.path === 'portal/tickets')
     return listAnswer(call);
   if (call.method === 'POST' && call.path === 'portal/tickets')
@@ -177,6 +185,7 @@ beforeEach(() => {
   postMessage = () => apiError(500);
   resolveAnswer = () => apiError(500);
   createAnswer = () => apiError(500);
+  overviewAnswer = () => ({ data: overview });
 });
 
 describe('portal shell', () => {
@@ -301,8 +310,9 @@ describe('portal list', () => {
     ).toContainElement(link);
     // The number leads the title.
     expect(link).toHaveTextContent(/^#\d+Export fails/u);
-    // And whose it is.
-    expect(link).toHaveTextContent(`Contact: ${row.contact.name}`);
+    // What was last said, and whose it is.
+    expect(link).toHaveTextContent('Still broken after the update');
+    expect(link).toHaveTextContent(row.contact.name);
     expect(
       screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
     ).toBeInTheDocument();
@@ -364,6 +374,12 @@ describe('portal list', () => {
 
   it('puts 新建工单 only in the empty state while the customer has no ticket at all', async () => {
     listAnswer = () => page([]);
+    overviewAnswer = () => ({
+      data: {
+        services: [],
+        counts: { inProgress: 0, waitingForYou: 0, resolved: 0, closed: 0 },
+      },
+    });
     await render('/portal/tickets/mine');
 
     expect(
@@ -394,13 +410,6 @@ describe('portal list', () => {
       ]);
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Second/u });
-    // No status is asked for: the server's default is all of them.
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'portal/tickets',
-        query: expect.objectContaining({ status: expect.anything() }),
-      }),
-    );
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'portal/tickets',
@@ -802,6 +811,224 @@ describe('portal ticket page', () => {
     expect(
       screen.queryByRole('button', { name: enUS.portal.retry }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('finished tickets', () => {
+  beforeEach(() => {
+    overviewAnswer = () => ({ data: overview });
+  });
+
+  it('are left out by default, a link away with their count; a search looks through them', async () => {
+    await render('/portal/tickets/mine');
+    const link = await screen.findByRole('link', {
+      name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
+    });
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({ status: 'open' }),
+      }),
+    );
+
+    await userEvent.click(link);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({ status: 'done' }),
+        }),
+      ),
+    );
+    // There already: nothing to link to.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('link', {
+          name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
+        }),
+      ).toBeNull(),
+    );
+
+    // And back again.
+    await userEvent.click(
+      await screen.findByRole('link', {
+        name: enUS.portal.list.showUnfinished.replace('{{count}}', '3'),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('status='),
+    );
+    expect(
+      await screen.findByRole('link', {
+        name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('are searched along with the rest', async () => {
+    await render('/portal/tickets/mine?q=export');
+    await screen.findByRole('link', { name: /Export fails/u });
+    const lists = api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'portal/tickets');
+    expect(lists.at(-1)?.query).toMatchObject({ q: 'export' });
+    expect(lists.at(-1)?.query).not.toHaveProperty('status');
+  });
+
+  it('does not read as no tickets at all when only finished ones are left', async () => {
+    listAnswer = () => page([]);
+    await render('/portal/tickets/mine');
+
+    expect(
+      await screen.findByText(enUS.portal.list.noUnfinished),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(enUS.portal.list.empty.title)).toBeNull();
+    expect(
+      screen.getByRole('link', {
+        name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('what stands around the list', () => {
+  beforeEach(() => {
+    overviewAnswer = () => ({ data: overview });
+  });
+
+  it('welcomes the customer, says what waits for them, and shows the services and their tickets', async () => {
+    await render('/portal/tickets/mine');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Li Lei/u }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        enUS.portal.list.waitingCount.replace('{{count}}', '1'),
+      ),
+    ).toBeInTheDocument();
+    const services = screen.getByRole('region', {
+      name: enUS.portal.list.services.title,
+    });
+    expect(services).toHaveTextContent('Premium');
+    expect(services).toHaveTextContent(enUS.companyServices.status.expiring);
+    const tickets = screen.getByRole('region', {
+      name: enUS.portal.list.overview,
+    });
+    expect(tickets).toHaveTextContent(`${enUS.portal.status.resolved}3`);
+    expect(tickets).toHaveTextContent(`${enUS.portal.list.status.all}6`);
+  });
+
+  it('narrows the list to a status from its count, and a second click takes it off', async () => {
+    await render('/portal/tickets/mine');
+    const tickets = await screen.findByRole('region', {
+      name: enUS.portal.list.overview,
+    });
+    const resolved = within(tickets).getByRole('link', {
+      name: new RegExp(enUS.portal.status.resolved, 'u'),
+    });
+
+    await userEvent.click(resolved);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({ status: 'resolved' }),
+        }),
+      ),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent('status=resolved');
+    await waitFor(() =>
+      expect(resolved).toHaveAttribute('aria-current', 'true'),
+    );
+
+    await userEvent.click(resolved);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('status='),
+    );
+  });
+
+  it('shows every ticket from All, and a second click takes it off', async () => {
+    await render('/portal/tickets/mine');
+    const tickets = await screen.findByRole('region', {
+      name: enUS.portal.list.overview,
+    });
+    const all = within(tickets).getByRole('link', {
+      name: new RegExp(enUS.portal.list.status.all, 'u'),
+    });
+
+    await userEvent.click(all);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({ status: 'all' }),
+        }),
+      ),
+    );
+    await waitFor(() => expect(all).toHaveAttribute('aria-current', 'true'));
+
+    await userEvent.click(all);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('status='),
+    );
+  });
+
+  it('counts the company’s on the company tab, as All tickets, and its links stay there', async () => {
+    await render('/portal/tickets/company');
+    const tickets = await screen.findByRole('region', {
+      name: enUS.portal.list.overviewAll,
+    });
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/overview',
+        query: expect.objectContaining({ scope: 'company' }),
+      }),
+    );
+    // What waits for the person is not the company's count.
+    expect(
+      screen.queryByText(
+        enUS.portal.list.waitingCount.replace('{{count}}', '1'),
+      ),
+    ).toBeNull();
+
+    await userEvent.click(
+      within(tickets).getByRole('link', {
+        name: new RegExp(enUS.portal.status.resolved, 'u'),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/portal/tickets/company?status=resolved',
+      ),
+    );
+  });
+
+  it('says so when no service is in force, and leaves the list alone if the overview fails', async () => {
+    overviewAnswer = () => ({
+      data: {
+        ...overview,
+        services: [],
+        counts: { ...overview.counts, waitingForYou: 0 },
+      },
+    });
+    const first = await render('/portal/tickets/mine');
+    expect(
+      await screen.findByText(enUS.portal.list.services.none),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS.portal.list.descriptionNoCompany),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    overviewAnswer = () => apiError(500);
+    await render('/portal/tickets/mine');
+    expect(
+      await screen.findByRole('link', { name: /Export fails/u }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: enUS.portal.list.overview }),
+    ).toBeNull();
   });
 });
 

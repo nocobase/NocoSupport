@@ -21,6 +21,8 @@ export interface PortalTicketSummary {
   readonly lastSupportReplyAt: string | null;
   /** A support reply came after this customer last opened it. */
   readonly unread?: boolean;
+  /** The words of the latest message, or of the submission. */
+  readonly preview?: string | null;
 }
 
 export interface PortalTicket {
@@ -59,4 +61,14 @@ export interface PortalMessage {
 /** What the list passes to the pages over it (the create dialog, a ticket): reload the rows behind. */
 export interface PortalListContext {
   readonly reload: () => void;
+}
+
+/** What stands beside the list: the company's services not yet over, and how the customer's own tickets stand. */
+export interface PortalOverview {
+  readonly services: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly status: 'notStarted' | 'active' | 'expiring';
+  }[];
+  readonly counts: Readonly<Record<CustomerStatus, number>>;
 }

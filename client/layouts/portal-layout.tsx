@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
+import { BrandWatermark } from '#components/brand-watermark';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -116,7 +117,9 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
                 </div>
               </TooltipProvider>
             </LayoutHeader>
-            <main className='relative isolate min-w-0 flex-1'>
+            <main className='app-brand-surface relative isolate min-w-0 flex-1'>
+              {/* The brand's corner gradient and faint mark behind the page, as the staff's layout has them. */}
+              <BrandWatermark className='-z-10' />
               {closed ? (
                 <PortalClosed onRetry={reopened} />
               ) : denied ? (

@@ -696,6 +696,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
       'lastActivityAt',
       'lastSupportReplyAt',
       'unread',
+      'preview',
       'number',
       'title',
     ].sort(),
@@ -1154,6 +1155,123 @@ test('a contact created with portal access signs in with the password answered o
   expect(
     (await send(lead, 'GET', `/contacts/${alice.id}`)).body.data.primary,
   ).toBe(false);
+});
+
+test('a row previews the latest thing said to the customer, as plain words, never internal work', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const id = (
+    await send(customer, 'POST', '/portal/tickets', {
+      title: 'Export fails',
+      description: 'It **stops** halfway.',
+    })
+  ).body.data.id as string;
+  const preview = async () =>
+    (await send(customer, 'GET', '/portal/tickets?scope=mine')).body.data.find(
+      (row: Body) => row.id === id,
+    ).preview as string | null;
+  // The submission, until someone says more.
+  expect(await preview()).toBe('It stops halfway.');
+
+  await send(lead, 'POST', `/tickets/${id}/entries`, {
+    type: 'reply',
+    content: 'See [the guide](https://example.test/guide) and\n\n- try again',
+  });
+  expect(await preview()).toBe('See the guide and try again');
+
+  await send(lead, 'POST', `/tickets/${id}/entries`, {
+    type: 'note',
+    content: 'Internal: their contract is at risk',
+  });
+  expect(await preview()).toBe('See the guide and try again');
+
+  // Only on the list: a ticket's page has the messages.
+  const page = await send(customer, 'GET', `/portal/tickets/${id}`);
+  expect(page.body.data).not.toHaveProperty('preview');
+});
+
+test('the overview shows the company’s services not yet over, and the caller’s own tickets', async ({
+  testApp,
+  request,
+}) => {
+  const { lead, company, alice, bob } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const { session: colleague } = await admit(testApp, lead, bob);
+  const today = new Date();
+  const day = (offset: number) =>
+    new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+  const services = (await send(lead, 'GET', '/services?pageSize=100')).body
+    .data as Body[];
+  const term = (serviceId: string, startDate: string, endDate: string) =>
+    send(lead, 'POST', `/companies/${company.id}/services`, {
+      serviceId,
+      startDate,
+      endDate,
+    });
+  const live = await term(services[0].id, day(-10), day(300));
+  expect(live.status).toBe(201);
+  const over = await term(services[0].id, day(-100), day(-20));
+  expect(over.status).toBe(201);
+
+  const mine = await send(customer, 'POST', '/portal/tickets', {
+    title: 'Mine',
+    description: 'Mine.',
+  });
+  expect(mine.status).toBe(201);
+  await send(colleague, 'POST', '/portal/tickets', {
+    title: 'Theirs',
+    description: 'Theirs.',
+  });
+
+  const { status, body } = await send(customer, 'GET', '/portal/overview');
+  expect(status).toBe(200);
+  expect(body.data.services).toEqual([
+    {
+      id: live.body.data.id,
+      name: services[0].name,
+      status: 'active',
+    },
+  ]);
+  // Their own, not the colleague's.
+  expect(body.data.counts).toEqual({
+    inProgress: 1,
+    waitingForYou: 0,
+    resolved: 0,
+    closed: 0,
+  });
+
+  // The list narrows to the status the customer is told, and an empty one is empty rather than refused.
+  const list = async (status: string) =>
+    (
+      await send(customer, 'GET', `/portal/tickets?scope=mine&status=${status}`)
+    ).body.data.map((row: Body) => row.id);
+  expect(await list('inProgress')).toEqual([mine.body.data.id]);
+  expect(await list('waitingForYou')).toEqual([]);
+
+  // The company's on asking, once it shares them.
+  const overviewOfCompany = () =>
+    send(customer, 'GET', '/portal/overview?scope=company');
+  expect((await overviewOfCompany()).body.error.reason).toBe(
+    'PORTAL_SHARING_OFF',
+  );
+  const companyRow = (await send(lead, 'GET', `/companies/${company.id}`)).body
+    .data;
+  await send(lead, 'PATCH', `/companies/${company.id}`, {
+    version: companyRow.version,
+    shareTickets: true,
+  });
+  expect((await overviewOfCompany()).body.data.counts).toEqual({
+    inProgress: 2,
+    waitingForYou: 0,
+    resolved: 0,
+    closed: 0,
+  });
+
+  // Customers only, with a session.
+  expect((await send(lead, 'GET', '/portal/overview')).status).toBe(403);
+  expect((await request('/portal/overview')).status).toBe(401);
 });
 
 test('a support reply is unread to each customer until they open the ticket', async ({

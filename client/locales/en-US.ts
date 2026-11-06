@@ -1793,7 +1793,22 @@ const enUS = {
     retry: 'Retry',
     back: 'Back',
     list: {
-      contact: 'Contact: {{name}}',
+      showUnfinished: 'View unfinished tickets ({{count}})',
+      showUnfinishedAll: 'View unfinished tickets',
+      showFinished: 'View finished tickets ({{count}})',
+      noUnfinished: 'No unfinished tickets',
+      greeting: {
+        morning: 'Good morning, {{name}}',
+        afternoon: 'Good afternoon, {{name}}',
+        evening: 'Good evening, {{name}}',
+      },
+      waitingCount: 'Tickets waiting for your reply: {{count}}.',
+      overview: 'My tickets',
+      overviewAll: 'All tickets',
+      services: {
+        title: 'Support services',
+        none: 'No services in force',
+      },
       unread: 'New reply',
       title: 'Tickets',
       description:
@@ -1801,7 +1816,7 @@ const enUS = {
       descriptionNoCompany: 'Submit problems here and follow their progress.',
       tabs: { label: 'Ticket views', mine: 'Mine', company: "My company's" },
       new: 'New ticket',
-      status: { field: 'Status', open: 'Open', done: 'Done' },
+      status: { field: 'Status', open: 'Open', done: 'Done', all: 'All' },
       group: {
         label: 'Group',
         status: 'By status',
