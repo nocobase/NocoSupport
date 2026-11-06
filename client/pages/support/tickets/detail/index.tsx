@@ -584,6 +584,7 @@ function TicketPageContent({
             <TicketImPanel
               ticketId={ticket.id}
               source={ticket.source}
+              onPosted={onPosted}
               canHandle={ticket.can.handle}
               revision={`${request.revision}:${ticket.version}`}
             />

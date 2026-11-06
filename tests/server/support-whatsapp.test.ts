@@ -28,6 +28,80 @@ interface Sent {
   readonly text: string;
 }
 const sent: Sent[] = [];
+const sentTemplates: Record<string, any>[] = [];
+const WABA = '2000000002';
+const META_TEMPLATES = [
+  {
+    id: 't-positional',
+    name: 'order_update',
+    language: 'en_US',
+    category: 'UTILITY',
+    status: 'APPROVED',
+    components: [
+      { type: 'HEADER', format: 'TEXT', text: 'Update' },
+      { type: 'BODY', text: 'Hi {{1}}, ticket {{2}} is {{2}} ready' },
+      { type: 'FOOTER', text: 'Acme' },
+    ],
+  },
+  {
+    id: 't-named',
+    name: 'follow_up',
+    language: 'zh_CN',
+    category: 'UTILITY',
+    status: 'APPROVED',
+    parameter_format: 'NAMED',
+    components: [{ type: 'BODY', text: '{{first_name}} 你好' }],
+  },
+  {
+    id: 't-plain',
+    name: 'plain',
+    language: 'en_US',
+    category: 'UTILITY',
+    status: 'APPROVED',
+    components: [{ type: 'BODY', text: 'We tried to reach you.' }],
+  },
+  {
+    id: 't-marketing',
+    name: 'promo',
+    language: 'en_US',
+    category: 'MARKETING',
+    status: 'APPROVED',
+    components: [{ type: 'BODY', text: 'Sale' }],
+  },
+  {
+    id: 't-pending',
+    name: 'waiting',
+    language: 'en_US',
+    category: 'UTILITY',
+    status: 'PENDING',
+    components: [{ type: 'BODY', text: 'Soon' }],
+  },
+  {
+    id: 't-image',
+    name: 'picture',
+    language: 'en_US',
+    category: 'UTILITY',
+    status: 'APPROVED',
+    components: [
+      { type: 'HEADER', format: 'IMAGE' },
+      { type: 'BODY', text: 'Look' },
+    ],
+  },
+  {
+    id: 't-button',
+    name: 'tracked',
+    language: 'en_US',
+    category: 'UTILITY',
+    status: 'APPROVED',
+    components: [
+      { type: 'BODY', text: 'Track' },
+      {
+        type: 'BUTTONS',
+        buttons: [{ type: 'URL', text: 'Open', url: 'https://a.test/{{1}}' }],
+      },
+    ],
+  },
+];
 let sendError: { status: number; code: number } | null = null;
 
 beforeAll(async () => {
@@ -54,6 +128,20 @@ beforeAll(async () => {
         });
         return;
       }
+      if (path === `/${WABA}/message_templates`) {
+        // Two pages, so following the cursor is what finds the rest.
+        const query = new URL(request.url ?? '', 'http://x').searchParams;
+        answer(
+          200,
+          query.get('after')
+            ? { data: META_TEMPLATES.slice(2), paging: { cursors: {} } }
+            : {
+                data: META_TEMPLATES.slice(0, 2),
+                paging: { cursors: { after: 'next' }, next: 'more' },
+              },
+        );
+        return;
+      }
       if (path === `/${NUMBER}/messages`) {
         if (sendError) {
           answer(sendError.status, { error: { code: sendError.code } });
@@ -61,8 +149,16 @@ beforeAll(async () => {
         }
         const body = JSON.parse(raw) as {
           to: string;
+          type: string;
           text: { body: string };
         };
+        if (body.type === 'template') {
+          sentTemplates.push(body);
+          answer(200, {
+            messages: [{ id: `wamid.tpl.${sentTemplates.length}` }],
+          });
+          return;
+        }
         sent.push({ to: body.to, text: body.text.body });
         answer(200, { messages: [{ id: `wamid.out.${sent.length}` }] });
         return;
@@ -695,4 +791,172 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
     .where('id', '=', later.id as string)
     .executeTakeFirstOrThrow();
   expect(failed).toEqual({ state: 'failed', lastError: 'meta_131026' });
+});
+
+test('templates come from Meta; only approved utility ones go out from a ticket, past the window too', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  // Without the business account nothing can be read, and saying so is not an error for a save.
+  const noWaba = await send(w.lead, 'POST', '/supportWhatsapp/templates/sync');
+  expect(noWaba.body.error.reason).toBe('WHATSAPP_WABA_NOT_SET');
+
+  const saved = await send(w.lead, 'PUT', '/supportWhatsapp', {
+    phoneNumberId: NUMBER,
+    wabaId: WABA,
+    locale: 'zh-CN',
+    enabled: true,
+  });
+  expect(saved.body.data).toMatchObject({
+    wabaId: WABA,
+    templatesSyncedAt: expect.any(String),
+    templatesSyncError: null,
+  });
+  expect(
+    (await send(w.agent, 'GET', '/supportWhatsapp/templates')).status,
+  ).toBe(403);
+  const listed = (await send(w.lead, 'GET', '/supportWhatsapp/templates')).body
+    .data as Body[];
+  const obstacle = (name: string) =>
+    listed.find((item) => item.name === name)!.obstacle;
+  expect(listed).toHaveLength(META_TEMPLATES.length);
+  expect(obstacle('order_update')).toBeNull();
+  expect(obstacle('promo')).toBe('NOT_UTILITY');
+  expect(obstacle('waiting')).toBe('NOT_APPROVED');
+  expect(obstacle('picture')).toBe('MEDIA_HEADER');
+  expect(obstacle('tracked')).toBe('BUTTON_VARIABLE');
+
+  const opening = textMessage(w.waId, '模板');
+  await w.deliver(delivery([opening]));
+  const { ticketId } = await messageRow(connection, opening.id);
+  await connection.query
+    .updateTable('supportImMessages')
+    .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
+    .where('messageId', '=', opening.id)
+    .execute();
+
+  // A ticket offers only what it may send, and only to who may handle it.
+  const offered = await send(
+    w.agent,
+    'GET',
+    `/tickets/${ticketId}/imThread/templates`,
+  );
+  const leadOffered = await send(
+    w.lead,
+    'GET',
+    `/tickets/${ticketId}/imThread/templates`,
+  );
+  expect(offered.status).toBeLessThan(500);
+  expect(
+    (leadOffered.body.data as Body[]).map(({ name }) => name).sort(),
+  ).toEqual(['follow_up', 'order_update', 'plain']);
+
+  const entry = (body: unknown) =>
+    send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      ...(body as object),
+    });
+  const refused = await entry({
+    whatsappTemplate: { templateId: 't-marketing', values: {} },
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('TEMPLATE_UNAVAILABLE');
+  const missing = await entry({
+    whatsappTemplate: { templateId: 't-positional', values: { 1: 'Sam' } },
+  });
+  expect(missing.body.error.reason).toBe('TEMPLATE_VALUES_MISSING');
+
+  // Numbered variables go by number, each once; what the timeline keeps is what the customer reads.
+  const before = sentTemplates.length;
+  const replied = await entry({
+    content: 'ignored',
+    whatsappTemplate: {
+      templateId: 't-positional',
+      values: { 2: 'T-9', 1: ' Sam \n  Lee ' },
+    },
+  });
+  expect(replied.status).toBe(201);
+  expect(replied.body.data.entries[0]).toMatchObject({
+    type: 'reply',
+    content: 'Update\n\nHi Sam Lee, ticket T-9 is T-9 ready\n\nAcme',
+  });
+  await w.service.drain();
+  expect(sentTemplates.length).toBe(before + 1);
+  expect(sentTemplates.at(-1)).toMatchObject({
+    to: w.waId,
+    type: 'template',
+    template: {
+      name: 'order_update',
+      language: { code: 'en_US' },
+      components: [
+        {
+          type: 'body',
+          parameters: [
+            { type: 'text', text: 'Sam Lee' },
+            { type: 'text', text: 'T-9' },
+          ],
+        },
+      ],
+    },
+  });
+
+  // Named variables say their names; a template with none carries no components.
+  await entry({
+    whatsappTemplate: {
+      templateId: 't-named',
+      values: { first_name: '王' },
+    },
+  });
+  await entry({ whatsappTemplate: { templateId: 't-plain', values: {} } });
+  await w.service.drain();
+  expect(sentTemplates.at(-2)!.template.components[0].parameters).toEqual([
+    { type: 'text', parameter_name: 'first_name', text: '王' },
+  ]);
+  expect(sentTemplates.at(-1)!.template.components).toBeUndefined();
+
+  // Paused at Meta since the last sync: no retries, the owner's to deal with; a rate limit, though, is tried again.
+  sendError = { status: 400, code: 132015 };
+  await entry({ whatsappTemplate: { templateId: 't-plain', values: {} } });
+  await w.service.drain();
+  sendError = { status: 400, code: 131056 };
+  await entry({
+    whatsappTemplate: {
+      templateId: 't-named',
+      values: { first_name: '李' },
+    },
+  });
+  await w.service.drain();
+  const rows = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'lastError', 'content'])
+    .where('ticketId', '=', ticketId)
+    .where('lastError', 'is not', null)
+    .execute();
+  expect(rows.map(({ state, lastError }) => [state, lastError]).sort()).toEqual(
+    [
+      ['failed', 'meta_132015'],
+      ['pending', 'meta_131056'],
+    ],
+  );
+  sendError = null;
+
+  // Other channels' tickets take no template.
+  const manual = await send(w.lead, 'POST', '/tickets', {
+    title: '手动',
+    companyId: w.company.id,
+    contactId: w.contact.id,
+    priority: 'normal',
+  });
+  const notHere = await send(
+    w.lead,
+    'POST',
+    `/tickets/${manual.body.data.id as string}/entries`,
+    {
+      type: 'reply',
+      whatsappTemplate: { templateId: 't-plain', values: {} },
+    },
+  );
+  expect(notHere.body.error.reason).toBe('TEMPLATE_WHATSAPP_ONLY');
 });

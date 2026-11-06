@@ -1,4 +1,5 @@
 import type { SupportMailService } from '../../providers/support-mail/service.js';
+import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { randomUUID } from 'node:crypto';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -169,6 +170,7 @@ export interface TicketRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
   mail?: () => SupportMailService;
+  whatsapp?: () => SupportWhatsappService;
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -1234,6 +1236,46 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           'Only a reply can change the ticket.',
         );
 
+      // A template's words are what Meta will send, whatever else was typed, and it may carry nothing more.
+      let template: { content: string; payload: unknown } | null = null;
+      if (input.whatsappTemplate) {
+        const ticket = await database
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        if (input.type !== 'reply' || ticket?.source !== 'whatsapp')
+          throw fieldError(
+            'whatsappTemplate',
+            'TEMPLATE_WHATSAPP_ONLY',
+            'A template is a reply on a WhatsApp ticket.',
+          );
+        if (input.fileIds?.length)
+          throw fieldError(
+            'fileIds',
+            'TEMPLATE_NO_FILES',
+            'A template carries no files.',
+          );
+        const reply = await deps
+          .whatsapp?.()
+          .templateReply(
+            input.whatsappTemplate.templateId,
+            input.whatsappTemplate.values,
+          );
+        if (!reply)
+          throw fieldError(
+            'whatsappTemplate',
+            'TEMPLATE_UNAVAILABLE',
+            'This template cannot be sent from a ticket.',
+          );
+        if (reply.missing.length)
+          throw fieldError(
+            'whatsappTemplate',
+            'TEMPLATE_VALUES_MISSING',
+            `Fill in: ${reply.missing.join(', ')}.`,
+          );
+        template = reply;
+      }
+      const content = template?.content ?? input.content;
+
       const runtime = deps.runtime();
       let result;
       try {
@@ -1261,7 +1303,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               type: input.type,
               actorType: 'person',
               actorId: me,
-              content: input.content || null,
+              content: content || null,
               customerVisible: input.type !== 'note',
               // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
               fileIds: input.fileIds,
@@ -1270,8 +1312,9 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               await queueImReply(transaction, {
                 ticketId,
                 entryId: str(entry.id),
-                content: input.content || '',
+                content: content || '',
                 fileCount: input.fileIds?.length ?? 0,
+                payload: template?.payload,
               });
             if (input.type === 'reply')
               await deps

@@ -589,6 +589,16 @@ export const CreateEntryInput = z
       description: 'May be empty when files are sent.',
     }),
     fileIds: FileIds,
+    whatsappTemplate: z
+      .strictObject({
+        templateId: Id,
+        values: z.record(z.string(), z.string().max(1024)),
+      })
+      .optional()
+      .meta({
+        description:
+          'With a reply on a WhatsApp ticket: send this approved template with these variables. The words come from the template, so `content` is ignored.',
+      }),
     then: z
       .strictObject({
         transition: z.enum(['pause', 'complete']),
@@ -601,10 +611,16 @@ export const CreateEntryInput = z
           'With a reply: pause or complete the ticket in the same transaction. Refused, nothing is written.',
       }),
   })
-  .refine((input) => input.content !== '' || Boolean(input.fileIds?.length), {
-    message: 'Write something or attach a file.',
-    path: ['content'],
-  });
+  .refine(
+    (input) =>
+      input.content !== '' ||
+      Boolean(input.fileIds?.length) ||
+      Boolean(input.whatsappTemplate),
+    {
+      message: 'Write something or attach a file.',
+      path: ['content'],
+    },
+  );
 
 export const EntryParams = z.object({ ticketId: Id, entryId: Id });
 

@@ -60,6 +60,8 @@ export async function queueImDelivery(
     readonly content: string;
     readonly ticketId?: string | null;
     readonly entryId?: string | null;
+    /** What the channel needs besides the words, such as the template a message is sent as. */
+    readonly payload?: unknown;
   },
 ): Promise<void> {
   const now = new Date();
@@ -74,6 +76,7 @@ export async function queueImDelivery(
       chatId: delivery.chatId,
       targetMessageId: delivery.targetMessageId,
       content: delivery.content,
+      payload: delivery.payload ?? null,
       state: 'pending',
       attempts: 0,
       nextAttemptAt: now,
@@ -90,6 +93,7 @@ export async function queueImReply(
     readonly entryId: string;
     readonly content: string;
     readonly fileCount: number;
+    readonly payload?: unknown;
   },
 ): Promise<void> {
   const thread = await connection.query
@@ -119,5 +123,6 @@ export async function queueImReply(
     content: [input.content, note].filter(Boolean).join('\n\n'),
     ticketId: input.ticketId,
     entryId: input.entryId,
+    payload: input.payload,
   });
 }

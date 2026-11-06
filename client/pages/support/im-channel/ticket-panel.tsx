@@ -7,6 +7,8 @@ import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
 import { useTicketFormat } from '../tickets/format.js';
+import type { Entry, TicketDetail } from '../tickets/types.js';
+import { TemplateDialog } from '../whatsapp/template-dialog.js';
 
 interface Delivery {
   readonly id: string;
@@ -28,7 +30,10 @@ export function TicketImPanel({
   source,
   canHandle,
   revision,
+  onPosted,
 }: {
+  /** A template sent from here joins the timeline like any reply. */
+  readonly onPosted?: (entries: readonly Entry[], saved: TicketDetail) => void;
   readonly source: 'feishu' | 'slack' | 'whatsapp';
   readonly ticketId: string;
   readonly canHandle: boolean;
@@ -98,6 +103,17 @@ export function TicketImPanel({
         </p>
       ) : null}
       <p className='text-muted-foreground'>{t('imChannel.panel.filesNote')}</p>
+      {source === 'whatsapp' && canHandle ? (
+        <div>
+          <TemplateDialog
+            ticketId={ticketId}
+            onSent={(entries, saved) => {
+              onPosted?.(entries, saved);
+              reload();
+            }}
+          />
+        </div>
+      ) : null}
       {open.map((delivery) => (
         <div
           key={delivery.id}
@@ -118,7 +134,11 @@ export function TicketImPanel({
               <span className='text-xs text-muted-foreground'>
                 {delivery.error === 'meta_131047'
                   ? t('imChannel.panel.windowClosed')
-                  : delivery.error}
+                  : delivery.error === 'meta_132001' ||
+                      delivery.error === 'meta_132015' ||
+                      delivery.error === 'meta_132016'
+                    ? t('imChannel.panel.templateUnavailable')
+                    : delivery.error}
               </span>
             ) : null}
           </span>

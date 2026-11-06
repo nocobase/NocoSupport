@@ -77,6 +77,8 @@ const enUS = {
       windowOpen: 'Replies reach them until {{time}}.',
       windowClosed:
         'Past the 24-hour window: a reply will not arrive until the customer writes again.',
+      templateUnavailable:
+        'The template is not available now. Sync in settings and try again.',
       failed: 'Failed',
       pending: 'Sending',
       sent: 'Sent',
@@ -98,6 +100,49 @@ const enUS = {
     title: 'WhatsApp',
     description:
       'A customer writing to your WhatsApp number opens a ticket, further messages continue it, and support replies from the ticket.',
+    wabaId: 'WhatsApp business account ID',
+    wabaIdHint:
+      'Used to read the message templates. Without it, no template can be sent.',
+    templates: {
+      title: 'Message templates',
+      hint: 'Templates are created and reviewed in Meta’s dashboard and copied here hourly. A ticket can send only approved utility templates.',
+      sync: 'Sync now',
+      synced: 'Synced',
+      syncFailed: 'Sync failed ({{code}})',
+      lastSync: 'Last synced: {{time}}',
+      neverSynced: 'Not synced yet',
+      empty: 'No templates yet.',
+      usable: 'Usable',
+      fields: {
+        name: 'Name',
+        language: 'Language',
+        category: 'Category',
+        status: 'Review status',
+        usable: 'From a ticket',
+      },
+      obstacles: {
+        NOT_APPROVED: 'Not approved',
+        NOT_UTILITY: 'Not a utility template',
+        MEDIA_HEADER: 'Media headers are not supported yet',
+        HEADER_VARIABLE: 'Header variables are not supported yet',
+        BUTTON_VARIABLE: 'Button variables are not supported yet',
+        UNSUPPORTED_COMPONENT: 'This content is not supported yet',
+        NO_BODY: 'No body',
+      },
+      send: 'Send a template',
+      dialogTitle: 'Send a message template',
+      dialogHint:
+        'Past the 24-hour window, a template is the only way to reach the customer. Meta charges by its category.',
+      choose: 'Template',
+      choosePlaceholder: 'Choose a template',
+      chooseRequired: 'Choose a template first',
+      none: 'No template is usable. Sync in settings, or create a utility template in Meta’s dashboard.',
+      valueRequired: 'Fill this in',
+      preview: 'The customer will see',
+      sent: 'Queued to send',
+      submit: 'Send',
+      refused: 'This template cannot be sent now. Sync and try again.',
+    },
     connection: 'Connection',
     connectionHint:
       'This uses Meta’s official Cloud API. Prepare a dedicated number in Meta’s developer dashboard, and enter its phone number ID, a system user’s permanent access token and the app secret. The application needs a public HTTPS address for Meta to deliver messages.',

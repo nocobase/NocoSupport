@@ -96,6 +96,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       '/',
       ticketRoutes({
         mail: () => app.container.resolve(supportMailToken),
+        whatsapp: () => app.container.resolve(supportWhatsappToken),
         database,
         runtime,
         appName: app.appName,
@@ -150,6 +151,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           slack: app.container.resolve(supportSlackToken),
           whatsapp: app.container.resolve(supportWhatsappToken),
         }),
+        whatsapp: () => app.container.resolve(supportWhatsappToken),
       }),
     );
     // The API channel authorizes by the key's company, not by business permissions.

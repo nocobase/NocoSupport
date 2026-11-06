@@ -95,6 +95,7 @@ it('asks for the number and both tokens before saving, and sends what was typed'
     api.mock.calls.find(([call]) => call.method === 'PUT')![0].json,
   ).toEqual({
     phoneNumberId: '1000',
+    wabaId: '',
     accessToken: 'token',
     appSecret: 'secret',
     locale: 'en-US',
@@ -148,7 +149,11 @@ it('says on a ticket whether a reply can still reach the customer', async () => 
     },
   });
   let open = true;
-  const api = vi.fn(() => answer(open));
+  const api = vi.fn((call: ApiCall) =>
+    call.path === 'tickets/ticket-1/imThread'
+      ? answer(open)
+      : new Response(null, { status: 404 }),
+  );
   await renderSupport(
     <TicketImPanel
       ticketId='ticket-1'
@@ -171,4 +176,171 @@ it('says on a ticket whether a reply can still reach the customer', async () => 
     { api, grants: {}, route: '/' },
   );
   expect(await screen.findByText(/Past the 24-hour window/)).toBeTruthy();
+});
+
+const usableTemplates = [
+  {
+    id: 't-1',
+    name: 'order_update',
+    language: 'en_US',
+    variables: ['1', '2'],
+    components: [{ type: 'BODY', text: 'Hi {{1}}, ticket {{2}}' }],
+  },
+];
+
+async function panel(respond: (call: ApiCall) => unknown, onPosted = vi.fn()) {
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path === 'tickets/ticket-1/imThread')
+      return {
+        data: {
+          group: { name: 'Sam' },
+          replyWindowUntil: '2026-11-07T10:00:00.000Z',
+          replyWindowOpen: false,
+          deliveries: [],
+        },
+      };
+    return respond(call) ?? new Response(null, { status: 404 });
+  });
+  await renderSupport(
+    <TicketImPanel
+      ticketId='ticket-1'
+      source='whatsapp'
+      canHandle
+      revision={0}
+      onPosted={onPosted}
+    />,
+    { api, grants: {}, route: '/' },
+  );
+  return { api, onPosted };
+}
+
+it('sends a template from a ticket, asking for every variable and showing what the customer will read', async () => {
+  const user = userEvent.setup();
+  const { api, onPosted } = await panel((call) => {
+    if (call.path === 'tickets/ticket-1/imThread/templates')
+      return { data: usableTemplates, meta: { total: 1 } };
+    if (call.path === 'tickets/ticket-1/entries')
+      return { data: { entries: [{ id: 'e-1' }], ticket: { id: 'ticket-1' } } };
+    return undefined;
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Send a template' }),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('Choose a template first')).toBeTruthy();
+  await user.click(screen.getByRole('combobox', { name: 'Template' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'order_update (en_US)' }),
+  );
+  expect(await screen.findByText('Hi {{1}}, ticket {{2}}')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findAllByText('Fill this in')).toHaveLength(2);
+  expect(
+    api.mock.calls.some(([call]) => call.path === 'tickets/ticket-1/entries'),
+  ).toBe(false);
+
+  await user.type(screen.getByRole('textbox', { name: '{{1}}' }), 'Sam');
+  expect(screen.getAllByText('Fill this in')).toHaveLength(1);
+  await user.type(screen.getByRole('textbox', { name: '{{2}}' }), 'T-9');
+  expect(screen.queryByText('Fill this in')).toBeNull();
+  expect(await screen.findByText('Hi Sam, ticket T-9')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(onPosted).toHaveBeenCalled());
+  expect(
+    api.mock.calls.find(
+      ([call]) => call.path === 'tickets/ticket-1/entries',
+    )![0].json,
+  ).toEqual({
+    type: 'reply',
+    whatsappTemplate: { templateId: 't-1', values: { 1: 'Sam', 2: 'T-9' } },
+  });
+});
+
+it('says plainly when no template can be used', async () => {
+  const user = userEvent.setup();
+  await panel((call) =>
+    call.path === 'tickets/ticket-1/imThread/templates'
+      ? { data: [], meta: { total: 0 } }
+      : undefined,
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Send a template' }),
+  );
+  expect(await screen.findByText(/No template is usable/)).toBeTruthy();
+});
+
+it('shows only who may handle a WhatsApp ticket the way to send a template', async () => {
+  const api = vi.fn(() => ({
+    data: {
+      group: null,
+      replyWindowUntil: null,
+      replyWindowOpen: null,
+      deliveries: [],
+    },
+  }));
+  await renderSupport(
+    <TicketImPanel
+      ticketId='ticket-1'
+      source='whatsapp'
+      canHandle={false}
+      revision={0}
+    />,
+    { api, grants: {}, route: '/' },
+  );
+  expect(await screen.findByText(/Attachments are not sent/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
+  cleanup();
+  await renderSupport(
+    <TicketImPanel ticketId='ticket-1' source='slack' canHandle revision={0} />,
+    { api, grants: {}, route: '/' },
+  );
+  expect(await screen.findByText(/Attachments are not sent/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
+});
+
+it('lists templates with why one cannot be sent, and syncs on request', async () => {
+  const user = userEvent.setup();
+  const api = await setup(
+    manager,
+    { ...connected, wabaId: '200', templatesSyncedAt: null },
+    [],
+    (call) => {
+      if (call.path === 'supportWhatsapp/templates')
+        return {
+          data: [
+            {
+              id: 't-1',
+              name: 'order_update',
+              language: 'en_US',
+              category: 'UTILITY',
+              status: 'APPROVED',
+              obstacle: null,
+            },
+            {
+              id: 't-2',
+              name: 'promo',
+              language: 'en_US',
+              category: 'MARKETING',
+              status: 'APPROVED',
+              obstacle: 'NOT_UTILITY',
+            },
+          ],
+          meta: { total: 2 },
+        };
+      if (call.path === 'supportWhatsapp/templates/sync')
+        return { data: connected };
+      return undefined;
+    },
+  );
+  expect(await screen.findByText('order_update')).toBeTruthy();
+  expect(screen.getByText('Usable')).toBeTruthy();
+  expect(screen.getByText('Not a utility template')).toBeTruthy();
+  await user.click(await screen.findByRole('button', { name: 'Sync now' }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) => call.path === 'supportWhatsapp/templates/sync',
+      ),
+    ).toBe(true),
+  );
 });

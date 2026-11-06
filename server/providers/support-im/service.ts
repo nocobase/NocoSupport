@@ -16,6 +16,7 @@ import {
   ticketLabel,
 } from '../../support/inbox.js';
 import { myTicketPath } from '../../support/inbox-senders.js';
+import { parseJson } from '../../support/ticket-rows.js';
 import { titleOf } from './title.js';
 import {
   appendEntry,
@@ -75,6 +76,7 @@ export interface ImGroupDetails {
 export abstract class ImChannelService {
   abstract readonly provider: ImProvider;
   private draining: Promise<void> | null = null;
+  private drainAgain = false;
   protected connection: { state: ImConnectionState; error: string | null } = {
     state: 'off',
     error: null,
@@ -99,7 +101,13 @@ export abstract class ImChannelService {
   /** Sends a text into a thread and answers the sent message's id; `uuid` stays the same across attempts. */
   protected abstract send(
     app: Row,
-    target: { chatId: string; messageId: string; text: string; uuid: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload: unknown;
+    },
   ): Promise<string>;
   /** What the service says about a group; a channel that can tell who it is names its company and contact too. */
   protected abstract groupDetails(
@@ -231,10 +239,19 @@ export abstract class ImChannelService {
 
   /** Handles what arrived and sends what is owed. Concurrent calls in this process share one run. */
   drain(): Promise<void> {
-    this.draining ??= this.run().finally(() => {
+    // What arrives during a run may be behind what it has already read, so a call during one asks for another after it.
+    this.drainAgain = this.draining !== null;
+    this.draining ??= this.runUntilSettled().finally(() => {
       this.draining = null;
     });
     return this.draining;
+  }
+
+  private async runUntilSettled(): Promise<void> {
+    do {
+      this.drainAgain = false;
+      await this.run();
+    } while (this.drainAgain);
   }
 
   private async run(): Promise<void> {
@@ -612,6 +629,7 @@ export abstract class ImChannelService {
         messageId: str(row.targetMessageId),
         text: str(row.content),
         uuid: id,
+        payload: parseJson<unknown>(row.payload),
       });
       await finish({
         state: 'sent',

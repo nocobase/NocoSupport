@@ -286,6 +286,7 @@ it('shows Slack by its own item: how many channels are bound', async () => {
   const row = (await screen.findByText(enUS.tickets.source.slack)).closest(
     'li',
   )!;
+  expect(row.querySelector('svg [fill="#E01E5A"]')).not.toBeNull();
   expect(
     await within(row).findByText(copy.status.configured),
   ).toBeInTheDocument();
@@ -307,6 +308,8 @@ it('shows WhatsApp by its own item: how many customers are matched', async () =>
   const row = (await screen.findByText(enUS.tickets.source.whatsapp)).closest(
     'li',
   )!;
+  // On its own card it wears its own colour.
+  expect(row.querySelector('svg [fill="#25D366"]')).not.toBeNull();
   expect(
     await within(row).findByText(
       copy.whatsapp.summary_one.replace('{{count}}', '1'),

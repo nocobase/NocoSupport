@@ -13,6 +13,7 @@ import {
 } from '../../support/files.js';
 import { imCopy } from '../../support/im-outbox.js';
 import { readSetting } from '../../support/settings.js';
+import { parseJson } from '../../support/ticket-rows.js';
 import { reopenUntil } from '../../lifecycles/tickets.js';
 import { reopenWithinDays } from '../../support/tickets.js';
 import {
@@ -31,6 +32,18 @@ import {
   type WhatsAppChannel,
 } from './channel.js';
 import { phoneDigits, samePhone, whatsappText } from './content.js';
+import {
+  fetchTemplates,
+  renderTemplate,
+  sendTemplateMessage,
+  templateMessage,
+  templateObstacle,
+  templateValue,
+  templateVariables,
+  type MetaTemplate,
+  type TemplateComponent,
+  type TemplateObstacle,
+} from './templates.js';
 
 // WhatsApp as a channel. There is no group and no thread: one customer's number stands as the group, known by their phone
 // when a contact has it and bound by hand when none or several do. A message continues their open ticket, reopens a
@@ -39,12 +52,13 @@ import { phoneDigits, samePhone, whatsappText } from './content.js';
 
 export const WHATSAPP_SECRET_PURPOSE = 'support.whatsapp';
 export const WHATSAPP_APP_ID = 'default';
-/** Meta's code for a reply outside the customer service window, and others that a retry cannot mend. */
-const PERMANENT_CODES = new Set([
-  'meta_131047',
-  'meta_131026',
-  'meta_131021',
-  'meta_100',
+/** Meta's codes that say to try later, which it can answer with a 400: rate limits and a passing failure. */
+const RETRYABLE_CODES = new Set([
+  'meta_4',
+  'meta_80007',
+  'meta_130429',
+  'meta_131000',
+  'meta_131056',
 ]);
 const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/jpeg': 'jpg',
@@ -301,10 +315,25 @@ export class SupportWhatsappService extends ImChannelService {
     );
   }
 
+  private connectionOf(app: Row) {
+    return {
+      base: this.options.graphBase ?? GRAPH_BASE,
+      accessToken: this.open(str(app.accessToken)),
+    };
+  }
+
   protected send(
     app: Row,
-    target: { chatId: string; text: string },
+    target: { chatId: string; text: string; payload: unknown },
   ): Promise<string> {
+    const template = (target.payload as { template?: unknown } | null)
+      ?.template;
+    if (template)
+      return sendTemplateMessage(this.connectionOf(app), {
+        phoneNumberId: str(app.phoneNumberId),
+        to: target.chatId,
+        template,
+      });
     return this.channelOf(app)
       .send(str(app.phoneNumberId), {
         to: target.chatId,
@@ -320,7 +349,8 @@ export class SupportWhatsappService extends ImChannelService {
   protected override isPermanent(error: unknown): boolean {
     return (
       error instanceof ChannelError &&
-      (PERMANENT_CODES.has(error.reason) || !error.transient)
+      !error.transient &&
+      !RETRYABLE_CODES.has(error.reason)
     );
   }
 
@@ -375,5 +405,116 @@ export class SupportWhatsappService extends ImChannelService {
         },
       });
     }
+  }
+
+  /** Copies the account's templates from Meta. A failure is kept for settings to show, and what was copied stays usable. */
+  async syncTemplates(): Promise<void> {
+    const app = await this.app();
+    if (!app?.wabaId) return;
+    const now = new Date();
+    const record = (values: Row) =>
+      this.root()
+        .query.updateTable('supportWhatsappApps')
+        .set(values)
+        .where('id', '=', WHATSAPP_APP_ID)
+        .execute();
+    let found;
+    try {
+      found = await fetchTemplates(this.connectionOf(app), str(app.wabaId));
+    } catch (error) {
+      await record({
+        templatesSyncError: (error instanceof ChannelError
+          ? error.reason
+          : 'SYNC_FAILED'
+        ).slice(0, 64),
+      });
+      throw error;
+    }
+    await this.root().transaction(async (connection) => {
+      await connection.query
+        .deleteFrom('supportWhatsappTemplates')
+        .allowAllRows()
+        .execute();
+      for (const template of found)
+        await connection.query
+          .insertInto('supportWhatsappTemplates')
+          .values({ ...template, syncedAt: now })
+          .execute();
+    });
+    await record({ templatesSyncedAt: now, templatesSyncError: null });
+  }
+
+  /** The hourly copy: a failure shows in settings, and is tried again next time. */
+  async syncTemplatesQuietly(): Promise<void> {
+    try {
+      await this.syncTemplates();
+    } catch (error) {
+      this.logger.warn(
+        { error: String(error) },
+        'WhatsApp templates could not be read.',
+      );
+    }
+  }
+
+  async templates(): Promise<
+    (MetaTemplate & {
+      readonly variables: string[];
+      readonly obstacle: TemplateObstacle | null;
+    })[]
+  > {
+    const rows = await this.root()
+      .query.selectFrom('supportWhatsappTemplates')
+      .selectAll()
+      .orderBy('name', 'asc')
+      .orderBy('language', 'asc')
+      .execute();
+    return rows.map((row) => {
+      const stored = parseJson<unknown>(row.components);
+      const template: MetaTemplate = {
+        id: str(row.id),
+        name: str(row.name),
+        language: str(row.language),
+        category: str(row.category),
+        status: str(row.status),
+        parameterFormat:
+          row.parameterFormat === 'NAMED' ? 'NAMED' : 'POSITIONAL',
+        components: (Array.isArray(stored)
+          ? stored
+          : []) as TemplateComponent[],
+      };
+      return {
+        ...template,
+        variables: templateVariables(template.components),
+        obstacle: templateObstacle(template),
+      };
+    });
+  }
+
+  /** A template filled in: the words for the timeline, and what the delivery sends. Null when it may not be sent. */
+  async templateReply(
+    templateId: string,
+    given: Readonly<Record<string, string>>,
+  ): Promise<{
+    content: string;
+    payload: unknown;
+    missing: readonly string[];
+  } | null> {
+    const template = (await this.templates()).find(
+      ({ id }) => id === templateId,
+    );
+    if (!template || template.obstacle) return null;
+    const values = Object.fromEntries(
+      template.variables.map((name) => [
+        name,
+        templateValue(given[name] ?? ''),
+      ]),
+    );
+    return {
+      content: renderTemplate(template.components, values),
+      payload: {
+        template: templateMessage(template, template.variables, values),
+      },
+      missing: template.variables.filter((name) => !values[name]),
+    };
   }
 }

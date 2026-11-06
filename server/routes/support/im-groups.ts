@@ -13,6 +13,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import type { ImChannelService } from '../../providers/support-im/service.js';
+import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { toDate } from '../../support/ticket-rows.js';
 import {
   requireSettings,
@@ -86,6 +87,23 @@ const TicketThread = z
     deliveries: z.array(DeliveryView),
   })
   .meta({ ref: 'SupportTicketImThread' });
+
+const TemplateComponents = z.array(
+  z.object({
+    type: z.string().optional(),
+    format: z.string().optional(),
+    text: z.string().optional(),
+  }),
+);
+const TicketTemplate = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    language: z.string(),
+    variables: z.array(z.string()),
+    components: TemplateComponents,
+  })
+  .meta({ ref: 'SupportTicketTemplate' });
 
 const groupNotFound = () =>
   new ApiError({
@@ -392,6 +410,7 @@ export interface ImTicketRouteDeps {
   authorization: MiddlewareHandler;
   /** The channels by their ticket source. */
   services: () => Readonly<Record<string, ImChannelService>>;
+  whatsapp: () => SupportWhatsappService;
 }
 
 /** A ticket's group, and how its replies fared, whichever channel it came through. */
@@ -496,6 +515,41 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             sentAt: iso(row.sentAt),
           })),
         },
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/imThread/templates',
+    authenticate,
+    authorization,
+    ticketAccess('handle'),
+    describeRoute({
+      tags,
+      summary: 'List the templates a reply may use',
+      operationId: 'listTicketImTemplates',
+      description:
+        'On WhatsApp, the approved utility templates that need only body variables. A bounded list.',
+      responses: {
+        '200': dataResponse(z.array(TicketTemplate)),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const usable = (await deps.whatsapp().templates()).filter(
+        ({ obstacle }) => !obstacle,
+      );
+      return c.json({
+        data: usable.map(({ id, name, language, variables, components }) => ({
+          id,
+          name,
+          language,
+          variables,
+          components,
+        })),
+        meta: { total: usable.length },
       });
     },
   );

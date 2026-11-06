@@ -42,6 +42,8 @@ Everything asked of a service goes through its gateway. Keep `FeishuGateway`'s p
 
 WhatsApp fits the same flow with a customer's number standing as the group: `groupDetails` binds it when a contact's phone matches exactly one, `rootOf` decides which ticket a message continues when it is handled, and `fetchFiles` and `storeFiles` keep files because Meta does not. `server/providers/support-whatsapp/channel.ts` is NocoCRM's file unchanged but for its note: keep it free of anything particular to support, since it is the layer both Solutions should share as a plugin. Change it upstream too, or better, extract it.
 
+Templates live in `support-whatsapp/templates.ts`, apart from that file. A reply with `whatsappTemplate` goes through the ordinary entries route, so the timeline and SLA treat it as any reply: the words come from the template and what the delivery sends is its `payload`. `templateObstacle` keeps out what Meta's documentation does not confirm how to send and what support should not send. Lifting either means checking the shape against Meta first, not guessing.
+
 ## Deleting
 
 A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows and their delivery logs go with it. Demo removal revokes the keys and deletes the rows and delivery logs of demo companies in `server/support/demo/clear.ts`.

@@ -83,7 +83,10 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
       name: 'prune',
       options: { every: PRUNE_EVERY_MS },
       payload: {},
-      execute: () => service.prune(),
+      execute: async () => {
+        await service.prune();
+        await service.syncTemplatesQuietly();
+      },
     });
     await this.schedule.setup();
   }

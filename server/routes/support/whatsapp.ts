@@ -77,6 +77,9 @@ export const whatsappWebhookRoutes: AppRootRouteContribution<Application> =
 
 const AppInput = z.strictObject({
   phoneNumberId: z.string().trim().min(1).max(255),
+  wabaId: z.string().trim().max(255).optional().meta({
+    description: 'The business account the templates are read from.',
+  }),
   accessToken: z.string().trim().min(1).max(4096).optional().meta({
     description: 'Required the first time; left out, the saved one stays.',
   }),
@@ -90,6 +93,9 @@ const AppView = z
   .strictObject({
     configured: z.boolean(),
     phoneNumberId: z.string().nullable(),
+    wabaId: z.string().nullable(),
+    templatesSyncedAt: z.string().nullable(),
+    templatesSyncError: z.string().nullable(),
     displayPhone: z.string().nullable(),
     displayName: z.string().nullable(),
     locale: z.enum(['zh-CN', 'en-US']),
@@ -110,6 +116,19 @@ const WebhookSetup = z
   })
   .meta({ ref: 'SupportWhatsappWebhookSetup' });
 
+const TemplateView = z
+  .strictObject({
+    id: z.string(),
+    name: z.string(),
+    language: z.string(),
+    category: z.string(),
+    status: z.string(),
+    obstacle: z.string().nullable().meta({
+      description: 'Why it cannot be sent from a ticket; null when it can.',
+    }),
+  })
+  .meta({ ref: 'SupportWhatsappTemplate' });
+
 export interface WhatsappRouteDeps {
   database: DatabaseManager;
   authenticate: MiddlewareHandler;
@@ -127,6 +146,11 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
   const appView = (app: Row | undefined) => ({
     configured: Boolean(app),
     phoneNumberId: app ? str(app.phoneNumberId) : null,
+    wabaId: app?.wabaId ? str(app.wabaId) : null,
+    templatesSyncedAt: toDate(app?.templatesSyncedAt)?.toISOString() ?? null,
+    templatesSyncError: app?.templatesSyncError
+      ? str(app.templatesSyncError)
+      : null,
     displayPhone: app?.displayPhone ? str(app.displayPhone) : null,
     displayName: app?.displayName ? str(app.displayName) : null,
     locale: app?.locale === 'zh-CN' ? 'zh-CN' : 'en-US',
@@ -257,6 +281,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       const now = new Date();
       const values = {
         phoneNumberId: input.phoneNumberId,
+        wabaId: input.wabaId || null,
         accessToken: service.seal(accessToken),
         appSecret: service.seal(appSecret),
         enabled: input.enabled,
@@ -286,6 +311,88 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
             ...values,
           })
           .execute();
+      }
+      // A first look at the templates; a failure shows beside them, and does not undo the save.
+      await service.syncTemplatesQuietly();
+      return c.json({ data: appView(await service.app()) });
+    },
+  );
+
+  routes.get(
+    '/supportWhatsapp/templates',
+    authenticate,
+    authorization,
+    requireSettings(WHATSAPP_SETTINGS, 'read'),
+    describeRoute({
+      tags,
+      summary: 'List the message templates',
+      operationId: 'listSupportWhatsappTemplates',
+      description:
+        'As last read from Meta, with why one cannot be sent from a ticket. A bounded list. Requires `support.whatsapp` `read`.',
+      responses: {
+        '200': dataResponse(z.array(TemplateView)),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const templates = await whatsapp().templates();
+      return c.json({
+        data: templates.map(
+          ({ id, name, language, category, status, obstacle }) => ({
+            id,
+            name,
+            language,
+            category,
+            status,
+            obstacle,
+          }),
+        ),
+        meta: { total: templates.length },
+      });
+    },
+  );
+
+  routes.post(
+    '/supportWhatsapp/templates/sync',
+    authenticate,
+    authorization,
+    requireSettings(WHATSAPP_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Read the templates from Meta now',
+      operationId: 'syncSupportWhatsappTemplates',
+      description:
+        'They are also read hourly. Requires `support.whatsapp` `update`.',
+      responses: {
+        '200': dataResponse(AppView),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'Meta refused (`WHATSAPP_TEMPLATES_REFUSED`; `metadata.code` is the reason), or no business account is set (`WHATSAPP_WABA_NOT_SET`).',
+        ),
+      },
+    }),
+    async (c) => {
+      const service = whatsapp();
+      const app = await service.app();
+      if (!app?.wabaId)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'WHATSAPP_WABA_NOT_SET',
+          domain: SUPPORT_DOMAIN,
+          message: 'Enter the WhatsApp business account ID first.',
+        });
+      try {
+        await service.syncTemplates();
+      } catch (error) {
+        if (!(error instanceof ChannelError)) throw error;
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'WHATSAPP_TEMPLATES_REFUSED',
+          domain: SUPPORT_DOMAIN,
+          message: 'Meta would not give the templates.',
+          metadata: { code: error.reason },
+        });
       }
       return c.json({ data: appView(await service.app()) });
     },

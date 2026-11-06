@@ -1,11 +1,13 @@
 import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
 import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { DataTable } from '#components/data-table';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -42,6 +44,9 @@ const LOCALES = ['en-US', 'zh-CN'] as const;
 interface WhatsappApp {
   readonly configured: boolean;
   readonly phoneNumberId: string | null;
+  readonly wabaId: string | null;
+  readonly templatesSyncedAt: string | null;
+  readonly templatesSyncError: string | null;
   readonly displayPhone: string | null;
   readonly displayName: string | null;
   readonly locale: 'zh-CN' | 'en-US';
@@ -87,6 +92,13 @@ export default function WhatsappPage(): ReactElement {
         {can.can && app.data?.data.configured ? (
           <WebhookSetup lastWebhookAt={app.data.data.lastWebhookAt} />
         ) : null}
+        {app.data?.data.configured ? (
+          <TemplatesSection
+            app={app.data.data}
+            editable={can.can}
+            onSynced={app.reload}
+          />
+        ) : null}
         <ImGroupsSection
           request={groups}
           editable={can.can}
@@ -114,6 +126,7 @@ function AppForm({
   const api = useApiClient();
   const toaster = useToaster();
   const [phoneNumberId, setPhoneNumberId] = useState(app.phoneNumberId ?? '');
+  const [wabaId, setWabaId] = useState(app.wabaId ?? '');
   const [accessToken, setAccessToken] = useState('');
   const [appSecret, setAppSecret] = useState('');
   const [locale, setLocale] = useState(app.locale);
@@ -152,6 +165,7 @@ function AppForm({
         method: 'PUT',
         json: {
           phoneNumberId: phoneNumberId.trim(),
+          wabaId: wabaId.trim(),
           ...(accessToken ? { accessToken } : {}),
           ...(appSecret ? { appSecret } : {}),
           locale,
@@ -225,6 +239,19 @@ function AppForm({
                   : undefined,
               ]}
             />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${FORM_ID}-waba`}>
+              {t('whatsapp.wabaId')}
+            </FieldLabel>
+            <Input
+              id={`${FORM_ID}-waba`}
+              autoComplete='off'
+              disabled={!editable}
+              value={wabaId}
+              onChange={(event) => setWabaId(event.target.value)}
+            />
+            <FieldDescription>{t('whatsapp.wabaIdHint')}</FieldDescription>
           </Field>
           {(
             [
@@ -366,4 +393,142 @@ function codeOf(failure: unknown): string {
     | undefined;
   const code = payload?.error?.metadata?.code;
   return typeof code === 'string' ? code : '—';
+}
+
+interface TemplateRow {
+  readonly id: string;
+  readonly name: string;
+  readonly language: string;
+  readonly category: string;
+  readonly status: string;
+  readonly obstacle: string | null;
+}
+
+/** The templates as last read from Meta, and whether each can be sent from a ticket. */
+function TemplatesSection({
+  app,
+  editable,
+  onSynced,
+}: {
+  readonly app: WhatsappApp;
+  readonly editable: boolean;
+  readonly onSynced: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const format = useTicketFormat();
+  const request = useListData<{ data: TemplateRow[] }>(
+    'supportWhatsapp/templates',
+  );
+  const [busy, setBusy] = useState(false);
+
+  async function sync(): Promise<void> {
+    setBusy(true);
+    try {
+      await api.request({
+        path: 'supportWhatsapp/templates/sync',
+        method: 'POST',
+      });
+      toaster.show({ type: 'success', title: t('whatsapp.templates.synced') });
+    } catch (failure: unknown) {
+      toaster.show({
+        type: 'error',
+        title: t('whatsapp.templates.syncFailed', { code: codeOf(failure) }),
+      });
+    } finally {
+      setBusy(false);
+      request.reload();
+      onSynced();
+    }
+  }
+
+  const columns: ColumnDef<TemplateRow>[] = [
+    {
+      id: 'name',
+      header: t('whatsapp.templates.fields.name'),
+      cell: ({ row }) => (
+        <span className='font-medium'>{row.original.name}</span>
+      ),
+    },
+    {
+      id: 'language',
+      header: t('whatsapp.templates.fields.language'),
+      cell: ({ row }) => row.original.language,
+    },
+    {
+      id: 'category',
+      header: t('whatsapp.templates.fields.category'),
+      cell: ({ row }) => row.original.category,
+    },
+    {
+      id: 'status',
+      header: t('whatsapp.templates.fields.status'),
+      cell: ({ row }) => row.original.status,
+    },
+    {
+      id: 'usable',
+      header: t('whatsapp.templates.fields.usable'),
+      cell: ({ row }) =>
+        row.original.obstacle ? (
+          <span className='text-muted-foreground'>
+            {t(`whatsapp.templates.obstacles.${row.original.obstacle}`)}
+          </span>
+        ) : (
+          <Badge variant='outline'>{t('whatsapp.templates.usable')}</Badge>
+        ),
+    },
+  ];
+
+  return (
+    <section className='mb-8 flex flex-col gap-3'>
+      <div className='flex flex-wrap items-start justify-between gap-2'>
+        <div>
+          <h2 className='text-base font-medium'>
+            {t('whatsapp.templates.title')}
+          </h2>
+          <p className='text-sm text-muted-foreground'>
+            {t('whatsapp.templates.hint')}
+          </p>
+          <p className='text-sm text-muted-foreground'>
+            {app.templatesSyncedAt
+              ? t('whatsapp.templates.lastSync', {
+                  time: format.dateTime(app.templatesSyncedAt),
+                })
+              : t('whatsapp.templates.neverSynced')}
+          </p>
+          {app.templatesSyncError ? (
+            <p className='text-sm text-destructive'>
+              {t('whatsapp.templates.syncFailed', {
+                code: app.templatesSyncError,
+              })}
+            </p>
+          ) : null}
+        </div>
+        {editable && app.wabaId ? (
+          <Button
+            type='button'
+            variant='outline'
+            disabled={busy}
+            onClick={() => void sync()}
+          >
+            {busy ? <Spinner data-icon='inline-start' /> : null}
+            {t('whatsapp.templates.sync')}
+          </Button>
+        ) : null}
+      </div>
+      {request.error ? (
+        <LoadError error={request.error} onRetry={request.reload} />
+      ) : request.loading ? (
+        <TableSkeleton />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={request.data?.data ?? []}
+          pagination={false}
+          emptyMessage={t('whatsapp.templates.empty')}
+        />
+      )}
+    </section>
+  );
 }
