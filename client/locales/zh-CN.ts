@@ -4,6 +4,84 @@ import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  feishu: {
+    title: '飞书',
+    description:
+      '客户在群里 @机器人 发起工单，在对应话题里继续沟通，客服在工单里回复。',
+    connection: '连接',
+    connectionHint:
+      '在飞书开放平台创建企业自建应用，开启机器人能力，事件订阅选“长连接”并订阅“接收消息”。要进客户的外部群，还需在版本详情里开启“对外共享”。',
+    appId: 'App ID',
+    appSecret: 'App Secret',
+    appSecretSaved: '已保存，不修改请留空',
+    appIdRequired: '请填写 App ID',
+    appSecretRequired: '请填写 App Secret',
+    domain: '版本',
+    domains: { feishu: '飞书', lark: 'Lark（国际版）' },
+    enabled: '开启',
+    save: '保存并连接',
+    saved: '已保存',
+    refused:
+      '飞书拒绝了这组凭据（错误码 {{code}}），请检查 App ID 和 App Secret。',
+    unreachable: '这台服务器连不上飞书，请检查网络。',
+    secretsNotConfigured: '应用没有配置主密钥，无法保存 App Secret。',
+    state: {
+      off: '未连接',
+      connecting: '连接中',
+      connected: '已连接',
+      error: '连接失败',
+    },
+    bot: '机器人：{{name}}',
+    groups: '群',
+    groupsHint:
+      '把机器人拉进群，在群里 @它 发一句话，群就会出现在这里。绑定公司后才会建工单，绑定前的消息会保留。',
+    noGroups: '还没有群。',
+    unnamed: '未命名群',
+    external: '外部群',
+    internal: '内部群',
+    unbound: '未绑定',
+    fields: {
+      name: '群',
+      kind: '类型',
+      company: '公司',
+      contact: '默认联系人',
+      messages: '待处理消息',
+      actions: '操作',
+    },
+    waiting: '{{count}} 条等待绑定',
+    failed: '{{count}} 条处理失败',
+    bind: '绑定',
+    rebind: '修改绑定',
+    unbind: '解除绑定',
+    retry: '重试',
+    retried: '已重新排队',
+    unbindTitle: '解除 {{name}} 的绑定？',
+    unbindDescription:
+      '之后这个群的新消息会等待重新绑定。已有工单不受影响，回复仍会发到群里。',
+    bindTitle: '绑定 {{name}}',
+    bindHint:
+      '这个群里发起的工单都属于这家公司，并记在默认联系人名下。飞书不提供外部用户的通讯录信息，所以不按发言人区分联系人。',
+    company: '公司',
+    companyPlaceholder: '选择公司',
+    companyRequired: '请选择一家启用中的公司',
+    contact: '默认联系人',
+    contactPlaceholder: '选择联系人',
+    contactRequired: '请选择这家公司的联系人',
+    locale: '机器人说话的语言',
+    locales: { 'zh-CN': '中文', 'en-US': 'English' },
+    panel: {
+      title: '飞书',
+      group: '群：{{name}}',
+      failed: '发送失败',
+      pending: '发送中',
+      sent: '已发送',
+      reply: '回复',
+      retry: '重发',
+      queued: '已重新排队',
+      none: '还没有回复发到飞书。',
+      filesNote: '附件不会发到飞书，客户只会看到附件数量的提示。',
+    },
+  },
   apiClients: {
     title: 'API 接入',
     description:
@@ -264,6 +342,7 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     apiClients: 'API 接入',
+    feishu: '飞书',
     support: '服务',
     companies: '公司',
     contacts: '联系人',
@@ -354,6 +433,7 @@ const zhCN: AppResource = {
     },
     settings: {
       apiClients: 'API 接入',
+      feishu: '飞书',
       mailboxes: '客服邮箱',
       pendingMail: '待认领邮件',
       mailOperations: '工单邮件操作',
@@ -1061,6 +1141,7 @@ const zhCN: AppResource = {
     source: {
       api: 'API',
       email: '邮件',
+      feishu: '飞书',
       manual: '手动录入',
       portal: '客户工单中心',
     },
@@ -2235,6 +2316,10 @@ const zhCN: AppResource = {
       date: '{{date}} {{time}}',
     },
     types: {
+      ticketReplyUndelivered: {
+        label: '回复没有发到飞书',
+        sentence: '回复没有发到飞书群，请到工单里重新发送。',
+      },
       ticketAssigned: {
         label: '工单分给我',
         byActor: '{{actor}}分给了你',
@@ -2293,6 +2378,7 @@ const zhCN: AppResource = {
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
+      ticketReplyUndelivered: '你负责的工单有回复未能发到飞书群时',
       ticketAssigned: '别人或分配规则把工单分给你时',
       taskAssigned: '别人把任务分给你时',
       ticketCustomerMessage: '你负责或参与的工单收到客户消息时',
@@ -2723,6 +2809,7 @@ const zhCN: AppResource = {
     source: {
       api: 'API',
       email: '邮件',
+      feishu: '飞书',
       manual: '人工录入',
       portal: '客户工单中心',
     },

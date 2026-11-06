@@ -1,0 +1,114 @@
+// What a support reply owes a Feishu group, written in the transaction of the reply; the Feishu service sends it. Kept
+// apart from the service so writing a reply needs no connection to Feishu.
+
+import { randomUUID } from 'node:crypto';
+
+import type { DatabaseConnection } from '@nocobase/db';
+
+export type FeishuLocale = 'zh-CN' | 'en-US';
+export type FeishuDeliveryKind = 'reply' | 'ack' | 'notice';
+
+const COPY = {
+  'zh-CN': {
+    ack: '已收到，工单 #{{number}} 已创建。我们会在这里回复你。',
+    unbound: '已收到你的消息。这个群还没有开通工单，开通后我们会继续处理。',
+    finished:
+      '这张工单已经结束，这条消息没有记录。如需继续，请 @我 发起新的工单。',
+    filesNotSent: '（另有 {{count}} 个附件未随消息发送，请联系客服获取。）',
+    nonText: '[{{type}} 消息，内容未同步，请到飞书群查看]',
+    attachment: '[附件未同步，请到飞书群查看]',
+  },
+  'en-US': {
+    ack: 'Received. Ticket #{{number}} is open, and we will reply here.',
+    unbound:
+      'We received your message. This group is not set up for tickets yet; we will pick it up once it is.',
+    finished:
+      'This ticket is finished, so this message was not recorded. Mention me to open a new ticket.',
+    filesNotSent:
+      '({{count}} attachment(s) were not sent with this message; ask support for them.)',
+    nonText:
+      '[A {{type}} message whose content was not synced; see the Feishu group]',
+    attachment: '[Attachment not synced; see the Feishu group]',
+  },
+} as const;
+
+type CopyKey = keyof (typeof COPY)['zh-CN'];
+
+export function feishuCopy(
+  locale: unknown,
+  key: CopyKey,
+  params: Readonly<Record<string, string | number>> = {},
+): string {
+  const words = COPY[locale === 'en-US' ? 'en-US' : 'zh-CN'][key];
+  return Object.entries(params).reduce<string>(
+    (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),
+    words,
+  );
+}
+
+export async function queueFeishuDelivery(
+  connection: DatabaseConnection,
+  delivery: {
+    readonly kind: FeishuDeliveryKind;
+    readonly chatId: string;
+    readonly targetMessageId: string;
+    readonly content: string;
+    readonly ticketId?: string | null;
+    readonly entryId?: string | null;
+  },
+): Promise<void> {
+  const now = new Date();
+  await connection.query
+    .insertInto('supportFeishuDeliveries')
+    .values({
+      id: randomUUID(),
+      ticketId: delivery.ticketId ?? null,
+      entryId: delivery.entryId ?? null,
+      kind: delivery.kind,
+      chatId: delivery.chatId,
+      targetMessageId: delivery.targetMessageId,
+      content: delivery.content,
+      state: 'pending',
+      attempts: 0,
+      nextAttemptAt: now,
+      createdAt: now,
+    })
+    .execute();
+}
+
+/** Queues a reply into the ticket's thread; a ticket with no Feishu thread owes nothing. */
+export async function queueFeishuReply(
+  connection: DatabaseConnection,
+  input: {
+    readonly ticketId: string;
+    readonly entryId: string;
+    readonly content: string;
+    readonly fileCount: number;
+  },
+): Promise<void> {
+  const thread = await connection.query
+    .selectFrom('supportFeishuThreads')
+    .select(['chatId', 'rootMessageId'])
+    .where('ticketId', '=', input.ticketId)
+    .orderBy('createdAt', 'asc')
+    .limit(1)
+    .executeTakeFirst();
+  if (!thread) return;
+  const chatId = String(thread.chatId);
+  const group = await connection.query
+    .selectFrom('supportFeishuGroups')
+    .select('locale')
+    .where('chatId', '=', chatId)
+    .executeTakeFirst();
+  const note = input.fileCount
+    ? feishuCopy(group?.locale, 'filesNotSent', { count: input.fileCount })
+    : '';
+  await queueFeishuDelivery(connection, {
+    kind: 'reply',
+    chatId,
+    targetMessageId: String(thread.rootMessageId),
+    content: [input.content, note].filter(Boolean).join('\n\n'),
+    ticketId: input.ticketId,
+    entryId: input.entryId,
+  });
+}

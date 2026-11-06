@@ -9,6 +9,7 @@ import {
   KeyRound,
   ListTree,
   Mail,
+  MessagesSquare,
   Paperclip,
   Route,
   Shuffle,
@@ -936,6 +937,31 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         breadcrumb: { title: 'attachmentSettings.tabs.files' },
         componentLoader: () =>
           import('./pages/support/attachment-settings/files.js'),
+      },
+    ],
+  },
+  {
+    // The Feishu connection, and which group is which company: /settings/feishu.
+    parent: 'settings',
+    name: 'supportFeishu',
+    path: '/feishu',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.feishu' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.feishu', icon: MessagesSquare },
+    componentLoader: () => import('./pages/support/feishu/index.js'),
+    children: [
+      {
+        name: 'supportFeishuGroupBinding',
+        path: 'groups/:groupId/binding',
+        authz: {
+          resource: { type: 'settings', id: 'support.feishu' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'feishu.bind' },
+        componentLoader: () => import('./pages/support/feishu/binding.js'),
       },
     ],
   },

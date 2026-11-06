@@ -91,6 +91,19 @@ function slaText(
 }
 
 const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
+  ticketReplyUndelivered: {
+    icon: TicketIcon,
+    open: 'ticket',
+    Body: TicketBody,
+    text: (entry, { t }) => {
+      const title = ticketTitle(entry);
+      if (!title) return null;
+      return {
+        title,
+        sentence: t('supportInbox.types.ticketReplyUndelivered.sentence'),
+      };
+    },
+  },
   ticketAssigned: {
     icon: TicketIcon,
     open: 'ticket',

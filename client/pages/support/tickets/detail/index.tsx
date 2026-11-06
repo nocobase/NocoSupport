@@ -1,3 +1,4 @@
+import { TicketFeishuPanel } from '../../feishu/ticket-panel.js';
 import { TicketMailPanel } from '../../mail/ticket-panel.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -577,6 +578,13 @@ function TicketPageContent({
             optionsError={Boolean(ticketOptions.error)}
             onRetryOptions={ticketOptions.reload}
           />
+          {ticket.source === 'feishu' ? (
+            <TicketFeishuPanel
+              ticketId={ticket.id}
+              canHandle={ticket.can.handle}
+              revision={`${request.revision}:${ticket.version}`}
+            />
+          ) : null}
           <TicketMailPanel
             ticketId={ticket.id}
             canHandle={ticket.can.handle}

@@ -7,6 +7,87 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  feishu: {
+    title: 'Feishu',
+    description:
+      'Customers mention the bot in a group to open a ticket and carry on in its thread; support replies from the ticket.',
+    connection: 'Connection',
+    connectionHint:
+      'Create a custom app on the Feishu Open Platform, enable the bot capability, choose the long connection under event subscription and subscribe to receiving messages. To join a customer’s external group, also turn on external sharing in the version details.',
+    appId: 'App ID',
+    appSecret: 'App Secret',
+    appSecretSaved: 'Saved; leave empty to keep it',
+    appIdRequired: 'Enter the App ID',
+    appSecretRequired: 'Enter the App Secret',
+    domain: 'Edition',
+    domains: { feishu: 'Feishu', lark: 'Lark (international)' },
+    enabled: 'On',
+    save: 'Save and connect',
+    saved: 'Saved',
+    refused:
+      'Feishu refused these credentials (code {{code}}). Check the App ID and App Secret.',
+    unreachable:
+      'Feishu could not be reached from this server. Check its network access.',
+    secretsNotConfigured:
+      'The application has no master keys to keep the App Secret with.',
+    state: {
+      off: 'Not connected',
+      connecting: 'Connecting',
+      connected: 'Connected',
+      error: 'Connection failed',
+    },
+    bot: 'Bot: {{name}}',
+    groups: 'Groups',
+    groupsHint:
+      'Add the bot to a group and mention it there: the group then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+    noGroups: 'No groups yet.',
+    unnamed: 'Unnamed group',
+    external: 'External',
+    internal: 'Internal',
+    unbound: 'Not bound',
+    fields: {
+      name: 'Group',
+      kind: 'Type',
+      company: 'Company',
+      contact: 'Default contact',
+      messages: 'Messages to deal with',
+      actions: 'Actions',
+    },
+    waiting: '{{count}} waiting for a binding',
+    failed: '{{count}} failed',
+    bind: 'Bind',
+    rebind: 'Change binding',
+    unbind: 'Unbind',
+    retry: 'Try again',
+    retried: 'Queued again',
+    unbindTitle: 'Unbind {{name}}?',
+    unbindDescription:
+      'New messages from this group wait for a new binding. Its tickets stay, and replies still reach the group.',
+    bindTitle: 'Bind {{name}}',
+    bindHint:
+      'Tickets from this group belong to this company and go under the default contact. Feishu gives no directory details for external people, so senders are not told apart as contacts.',
+    company: 'Company',
+    companyPlaceholder: 'Choose a company',
+    companyRequired: 'Choose an active company',
+    contact: 'Default contact',
+    contactPlaceholder: 'Choose a contact',
+    contactRequired: 'Choose a contact of this company',
+    locale: 'The bot’s language',
+    locales: { 'zh-CN': '中文', 'en-US': 'English' },
+    panel: {
+      title: 'Feishu',
+      group: 'Group: {{name}}',
+      failed: 'Failed',
+      pending: 'Sending',
+      sent: 'Sent',
+      reply: 'Reply',
+      retry: 'Send again',
+      queued: 'Queued again',
+      none: 'No reply has been sent to Feishu yet.',
+      filesNote:
+        'Attachments are not sent to Feishu; the customer only sees a note saying how many there were.',
+    },
+  },
   apiClients: {
     title: 'API access',
     description:
@@ -319,6 +400,7 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     apiClients: 'API access',
+    feishu: 'Feishu',
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
@@ -412,6 +494,7 @@ const enUS = {
     },
     settings: {
       apiClients: 'API access',
+      feishu: 'Feishu',
       mailboxes: 'Support mailboxes',
       pendingMail: 'Pending mail',
       mailOperations: 'Ticket mail operations',
@@ -1164,6 +1247,7 @@ const enUS = {
     source: {
       api: 'API',
       email: 'Email',
+      feishu: 'Feishu',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },
@@ -2390,6 +2474,11 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      ticketReplyUndelivered: {
+        label: 'Reply not delivered to Feishu',
+        sentence:
+          'Your reply did not reach the Feishu group. Send it again from the ticket.',
+      },
       ticketAssigned: {
         label: 'Ticket assigned to me',
         byActor: '{{actor}} assigned it to you',
@@ -2453,6 +2542,8 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
+      ticketReplyUndelivered:
+        'When a reply on a ticket you own could not be sent to its Feishu group',
       ticketAssigned:
         'When someone else or an assignment rule makes you a ticket’s owner',
       taskAssigned: 'When someone else makes you a task’s owner',
@@ -2915,6 +3006,7 @@ const enUS = {
     source: {
       api: 'API',
       email: 'Email',
+      feishu: 'Feishu',
       manual: 'Entered by staff',
       portal: 'Customer portal',
     },

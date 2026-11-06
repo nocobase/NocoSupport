@@ -157,7 +157,13 @@ export function normalizePhone(value: string): string | null {
 // Tickets
 
 export const TICKET_STATES = ['open', 'paused', 'done'] as const;
-export const TICKET_SOURCES = ['manual', 'portal', 'email', 'api'] as const;
+export const TICKET_SOURCES = [
+  'manual',
+  'portal',
+  'email',
+  'api',
+  'feishu',
+] as const;
 export const ENTRY_TYPES = [
   'customerMessage',
   'reply',

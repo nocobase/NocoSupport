@@ -11,7 +11,13 @@ import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
 
 export const TICKET_STATES = ['open', 'paused', 'done'] as const;
-export const TICKET_SOURCES = ['manual', 'portal', 'email', 'api'] as const;
+export const TICKET_SOURCES = [
+  'manual',
+  'portal',
+  'email',
+  'api',
+  'feishu',
+] as const;
 export const TICKET_VIEWS = [
   'mine',
   'all',

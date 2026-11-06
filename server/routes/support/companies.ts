@@ -589,30 +589,36 @@ export function companyRoutes(
         if (!(await companies.exists({ filter: { id: companyId } })))
           throw companyNotFound(companyId);
         // Whether anything still belongs to the company, whoever may see it: the rows are not disclosed.
-        const [contact, service, ticket, apiClient] = await Promise.all([
-          connection.query
-            .selectFrom('contacts')
-            .select('id')
-            .where('companyId', '=', companyId)
-            .executeTakeFirst(),
-          connection.query
-            .selectFrom('companyServices')
-            .select('id')
-            .where('companyId', '=', companyId)
-            .executeTakeFirst(),
-          connection.query
-            .selectFrom('tickets')
-            .select('id')
-            .where('companyId', '=', companyId)
-            .executeTakeFirst(),
-          connection.query
-            .selectFrom('supportApiClients')
-            .select('id')
-            .where('companyId', '=', companyId)
-            .where('revokedAt', 'is', null)
-            .executeTakeFirst(),
-        ]);
-        if (contact || service || ticket || apiClient)
+        const [contact, service, ticket, apiClient, feishuGroup] =
+          await Promise.all([
+            connection.query
+              .selectFrom('contacts')
+              .select('id')
+              .where('companyId', '=', companyId)
+              .executeTakeFirst(),
+            connection.query
+              .selectFrom('companyServices')
+              .select('id')
+              .where('companyId', '=', companyId)
+              .executeTakeFirst(),
+            connection.query
+              .selectFrom('tickets')
+              .select('id')
+              .where('companyId', '=', companyId)
+              .executeTakeFirst(),
+            connection.query
+              .selectFrom('supportApiClients')
+              .select('id')
+              .where('companyId', '=', companyId)
+              .where('revokedAt', 'is', null)
+              .executeTakeFirst(),
+            connection.query
+              .selectFrom('supportFeishuGroups')
+              .select('id')
+              .where('companyId', '=', companyId)
+              .executeTakeFirst(),
+          ]);
+        if (contact || service || ticket || apiClient || feishuGroup)
           throw precondition(
             'COMPANY_IN_USE',
             'The company still has contacts, services, tickets or API access.',

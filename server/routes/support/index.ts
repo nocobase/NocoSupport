@@ -24,6 +24,7 @@ import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
+import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
@@ -34,6 +35,7 @@ import { workflowRoutes } from './workflows.js';
 import { taskRoutes } from './tasks.js';
 import { portalRoutes } from './portal.js';
 import { apiClientRoutes } from './api-clients.js';
+import { feishuRoutes } from './feishu.js';
 import { integrationRoutes } from './integration.js';
 import {
   lifecycleParametersToken,
@@ -100,6 +102,16 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       portalRoutes({ database, runtime, appName: app.appName, authenticate }),
+    );
+    router.route(
+      '/',
+      feishuRoutes({
+        database,
+        authenticate,
+        authorization,
+        accounts,
+        feishu: () => app.container.resolve(supportFeishuToken),
+      }),
     );
     // The API channel authorizes by the key's company, not by business permissions.
     router.route(

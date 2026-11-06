@@ -9,7 +9,13 @@ export const ASSIGNMENT_STRATEGIES = [
   'leastLoad',
 ] as const;
 export type AssignmentStrategy = (typeof ASSIGNMENT_STRATEGIES)[number];
-export const TICKET_SOURCES = ['manual', 'portal', 'email', 'api'] as const;
+export const TICKET_SOURCES = [
+  'manual',
+  'portal',
+  'email',
+  'api',
+  'feishu',
+] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export const RULE_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type RulePriority = (typeof RULE_PRIORITIES)[number];

@@ -25,6 +25,7 @@ import database from './database.js';
 import snowflake from './snowflake.js';
 import users from './users.js';
 import knowledge from './knowledge.js';
+import supportFeishu from './support-feishu.js';
 import supportWebhooks from './support-webhooks.js';
 
 const defaultConfigs: AppConfigFactory<{
@@ -51,6 +52,7 @@ const defaultConfigs: AppConfigFactory<{
   snowflake: ReturnType<typeof snowflake>;
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
+  supportFeishu: ReturnType<typeof supportFeishu>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
 }> = defaultAppConfigs({
   mailers,
@@ -76,6 +78,7 @@ const defaultConfigs: AppConfigFactory<{
   snowflake,
   users,
   knowledge,
+  supportFeishu,
   supportWebhooks,
 });
 

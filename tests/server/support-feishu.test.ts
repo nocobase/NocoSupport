@@ -1,0 +1,729 @@
+import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import { supportFeishuToken } from '../../server/providers/support-feishu.js';
+import type { FeishuMessageEvent } from '../../server/providers/support-feishu/gateway.js';
+
+// Feishu is played by a local server, so the official SDK's real requests are what is tested; only the long connection,
+// which needs Feishu itself, is left out and hands its events to `receive` directly.
+const BOT = 'ou_bot';
+const OWN_TENANT = 'tenant_ours';
+const CUSTOMER_TENANT = 'tenant_customer';
+
+let feishu: Server;
+const PORT = 41000 + Math.floor(Math.random() * 9000);
+const base = `http://127.0.0.1:${PORT}`;
+interface Sent {
+  readonly messageId: string;
+  readonly body: Record<string, any>;
+}
+const sent: Sent[] = [];
+let replyStatus = { code: 0, msg: 'ok' };
+let threadsSupported = true;
+const chats = new Map<string, { name: string; external: boolean }>();
+
+beforeAll(async () => {
+  feishu = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    request.on('end', () => {
+      const url = new URL(request.url ?? '/', 'http://x');
+      const answer = (body: unknown) => {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(body));
+      };
+      if (url.pathname.endsWith('/tenant_access_token/internal')) {
+        const { app_secret: secret } = JSON.parse(raw) as {
+          app_secret: string;
+        };
+        if (secret !== 'good-secret') {
+          answer({ code: 10014, msg: 'app secret invalid' });
+          return;
+        }
+        answer({ code: 0, tenant_access_token: 't-token', expire: 7200 });
+        return;
+      }
+      if (request.headers.authorization !== 'Bearer t-token') {
+        response.statusCode = 400;
+        answer({ code: 99991663, msg: 'token invalid' });
+        return;
+      }
+      if (url.pathname === '/open-apis/bot/v3/info') {
+        answer({ code: 0, bot: { open_id: BOT, app_name: 'Support Bot' } });
+        return;
+      }
+      const reply = /\/im\/v1\/messages\/([^/]+)\/reply$/.exec(url.pathname);
+      if (reply) {
+        const body = JSON.parse(raw) as Record<string, any>;
+        if (replyStatus.code) {
+          answer(replyStatus);
+          return;
+        }
+        if (body.reply_in_thread && !threadsSupported) {
+          answer({ code: 230071, msg: 'no threads here' });
+          return;
+        }
+        sent.push({ messageId: decodeURIComponent(reply[1]), body });
+        answer({ code: 0, data: { message_id: `om_sent_${sent.length}` } });
+        return;
+      }
+      const members = /\/im\/v1\/chats\/([^/]+)\/members$/.exec(url.pathname);
+      if (members) {
+        answer({
+          code: 0,
+          data: {
+            items: [{ member_id: 'ou_named', name: '张三' }],
+            has_more: false,
+          },
+        });
+        return;
+      }
+      const chat = /\/im\/v1\/chats\/([^/]+)$/.exec(url.pathname);
+      if (chat) {
+        const found = chats.get(decodeURIComponent(chat[1]));
+        answer({
+          code: 0,
+          data: { name: found?.name, external: found?.external ?? false },
+        });
+        return;
+      }
+      response.statusCode = 404;
+      answer({ code: 404, msg: 'not found' });
+    });
+  });
+  await new Promise<void>((resolve) => {
+    feishu.listen(PORT, '127.0.0.1', resolve);
+  });
+});
+afterAll(async () => {
+  await new Promise((resolve) => feishu.close(resolve));
+});
+beforeEach(() => {
+  replyStatus = { code: 0, msg: 'ok' };
+  threadsSupported = true;
+});
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+    supportFeishu: { longConnection: false, baseUrl: base },
+  },
+});
+
+type TestApp = Parameters<typeof signIn>[0];
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Body }> {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+async function person(
+  testApp: TestApp,
+  admin: Session,
+  username: string,
+  sets: string[],
+): Promise<Session> {
+  const credentials = {
+    name: username,
+    username,
+    email: `${username}@example.test`,
+    password: 'Support-test-123!',
+  };
+  const created = await send(admin, 'POST', '/users', {
+    ...credentials,
+    roleScopes: { app: sets },
+  });
+  expect(created.status).toBe(201);
+  return signIn(testApp, { username, password: credentials.password });
+}
+
+let worlds = 0;
+let messages = 0;
+
+async function world(testApp: TestApp, app: { container: any }) {
+  const n = ++worlds;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, `fslead${n}`, [
+    'support-supervisor',
+  ]);
+  const agent = await person(testApp, admin, `fsagent${n}`, ['support-agent']);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `飞书客户${n}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: `Fay${n}`,
+      companyId: company.id,
+      email: `fay${n}@customer.test`,
+    })
+  ).body.data as Body;
+  const saved = await send(lead, 'PUT', '/supportFeishu', {
+    appId: 'cli_test',
+    appSecret: 'good-secret',
+    domain: 'feishu',
+    enabled: true,
+  });
+  expect(saved.status).toBe(200);
+  const service = app.container.resolve(supportFeishuToken);
+  const chatId = `oc_${n}`;
+  chats.set(chatId, { name: `群${n}`, external: false });
+  const say = async (
+    words: string,
+    options: {
+      mention?: boolean;
+      rootId?: string;
+      senderTenantKey?: string;
+      senderOpenId?: string;
+      id?: string;
+      chat?: string;
+      messageType?: string;
+      content?: string;
+      senderType?: string;
+    } = {},
+  ): Promise<string> => {
+    const messageId = options.id ?? `om_${++messages}`;
+    const mention = options.mention ?? false;
+    const event: FeishuMessageEvent = {
+      tenantKey: OWN_TENANT,
+      senderType: options.senderType ?? 'user',
+      senderOpenId: options.senderOpenId ?? 'ou_customer',
+      senderTenantKey: options.senderTenantKey ?? CUSTOMER_TENANT,
+      messageId,
+      rootId: options.rootId ?? null,
+      chatId: options.chat ?? chatId,
+      chatType: 'group',
+      messageType: options.messageType ?? 'text',
+      content:
+        options.content ??
+        JSON.stringify({ text: mention ? `@_user_1 ${words}` : words }),
+      mentions: mention
+        ? [{ key: '@_user_1', openId: BOT, name: 'Support Bot' }]
+        : [],
+    };
+    await service.receive(event);
+    await service.drain();
+    return messageId;
+  };
+  const groupOf = async (chat = chatId): Promise<Body> => {
+    const groups = await send(lead, 'GET', '/supportFeishu/groups');
+    return (groups.body.data as Body[]).find(
+      ({ chatId: id }) => id === chat,
+    ) as Body;
+  };
+  const bind = async (chat = chatId) => {
+    const group = await groupOf(chat);
+    const bound = await send(
+      lead,
+      'PUT',
+      `/supportFeishu/groups/${group.id as string}/binding`,
+      { companyId: company.id, contactId: contact.id, locale: 'zh-CN' },
+    );
+    expect(bound.status).toBe(200);
+    await service.drain();
+  };
+  /** Opens a bound group with its first ticket. */
+  const open = async (words = '打印机坏了') => {
+    await say('先开通', { mention: true });
+    await bind();
+    const root = await say(words, { mention: true });
+    await service.drain();
+    return root;
+  };
+  return {
+    admin,
+    lead,
+    agent,
+    company,
+    contact,
+    service,
+    chatId,
+    say,
+    groupOf,
+    bind,
+    open,
+  };
+}
+
+const ticketOfMessage = async (connection: any, messageId: string) => {
+  const row = await connection.query
+    .selectFrom('supportFeishuMessages')
+    .select(['ticketId', 'state', 'reason'])
+    .where('messageId', '=', messageId)
+    .executeTakeFirstOrThrow();
+  return row as { ticketId: string; state: string; reason: string | null };
+};
+
+test('only who may manage it connects Feishu; credentials are checked and the secret never comes back', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const path of ['/supportFeishu', '/supportFeishu/groups'])
+    expect((await request(path)).status).toBe(401);
+  const w = await world(testApp, app);
+  expect((await send(w.agent, 'GET', '/supportFeishu')).status).toBe(403);
+  expect(
+    (
+      await send(w.agent, 'PUT', '/supportFeishu', {
+        appId: 'x',
+        appSecret: 'y',
+        domain: 'feishu',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(403);
+
+  const view = await send(w.lead, 'GET', '/supportFeishu');
+  expect(view.body.data).toMatchObject({
+    configured: true,
+    appId: 'cli_test',
+    botName: 'Support Bot',
+  });
+  expect(JSON.stringify(view.body)).not.toContain('good-secret');
+  const stored = await connection.query
+    .selectFrom('supportFeishuApps')
+    .select('appSecret')
+    .executeTakeFirstOrThrow();
+  expect(String(stored.appSecret)).not.toContain('good-secret');
+
+  // A wrong secret is refused and changes nothing; leaving it out keeps the saved one.
+  const refused = await send(w.lead, 'PUT', '/supportFeishu', {
+    appId: 'cli_test',
+    appSecret: 'bad-secret',
+    domain: 'feishu',
+    enabled: true,
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('FEISHU_CREDENTIALS_REFUSED');
+  expect(refused.body.error.metadata.code).toBe('10014');
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportFeishu', {
+        appId: 'cli_test',
+        domain: 'feishu',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  const after = await connection.query
+    .selectFrom('supportFeishuApps')
+    .select('appSecret')
+    .executeTakeFirstOrThrow();
+  expect(after.appSecret).not.toBeNull();
+});
+
+test('what is not about a ticket is not stored, and a message from before the binding is kept and picked up', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const stored = () =>
+    connection.query
+      .selectFrom('supportFeishuMessages')
+      .select('messageId')
+      .where('chatId', '=', w.chatId)
+      .execute();
+  // Chatter, a bot, and a reply in a thread that is no ticket: gone without a trace.
+  await w.say('今天天气不错');
+  await w.say('机器人说话', { mention: true, senderType: 'bot' });
+  await w.say('别的话题', { rootId: 'om_unrelated' });
+  expect(await stored()).toEqual([]);
+
+  const sentBefore = sent.length;
+  const first = await w.say('打印机坏了', { mention: true });
+  const waiting = await ticketOfMessage(connection, first);
+  expect(waiting).toMatchObject({
+    state: 'waiting',
+    reason: 'GROUP_NOT_BOUND',
+    ticketId: null,
+  });
+  // They are told, and the group now shows in settings with what waits.
+  expect(sent.length).toBe(sentBefore + 1);
+  expect(sent.at(-1)!.body.content).toContain('还没有开通');
+  const group = await w.groupOf();
+  expect(group).toMatchObject({
+    name: expect.stringContaining('群'),
+    company: null,
+    waiting: 1,
+    external: false,
+  });
+
+  // Feishu sending it again changes nothing.
+  await w.say('打印机坏了', { mention: true, id: first });
+  expect(await stored()).toHaveLength(1);
+
+  await w.bind();
+  const done = await ticketOfMessage(connection, first);
+  expect(done.state).toBe('processed');
+  expect(done.ticketId).toBeTruthy();
+  const ticket = await send(w.lead, 'GET', `/tickets/${done.ticketId}`);
+  expect(ticket.body.data).toMatchObject({
+    title: '打印机坏了',
+    source: 'feishu',
+    company: { id: w.company.id },
+    contact: { id: w.contact.id },
+  });
+  expect((await w.groupOf()).waiting).toBe(0);
+  const ack = sent.at(-1)!;
+  expect(ack.messageId).toBe(first);
+  expect(ack.body.content).toContain(`#${ticket.body.data.number as number}`);
+});
+
+test('a thread continues its ticket both ways, and a finished ticket says so', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+
+  // A customer writing in the thread, with no mention, joins the ticket; it is signed when Feishu gives a name.
+  await w.say('型号 X100', { rootId: root, senderOpenId: 'ou_named' });
+  const entries = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`)).body
+      .data as Body[];
+  const customer = (await entries()).find(
+    (entry) => entry.type === 'customerMessage',
+  )!;
+  expect(customer.content).toBe('张三：型号 X100');
+
+  // A reply goes back into the thread, as the same one under a repeat.
+  const before = sent.length;
+  const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '**请确认**',
+    then: { transition: 'pause' },
+  });
+  expect(replied.status).toBe(201);
+  await w.service.drain();
+  expect(sent.length).toBe(before + 1);
+  const reply = sent.at(-1)!;
+  expect(reply.messageId).toBe(root);
+  expect(reply.body.reply_in_thread).toBe(true);
+  expect(reply.body.msg_type).toBe('post');
+  expect(JSON.parse(reply.body.content as string)).toEqual({
+    zh_cn: { content: [[{ tag: 'md', text: '**请确认**' }]] },
+  });
+  expect(reply.body.uuid).toBeTruthy();
+
+  // A note stays here.
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '内部',
+  });
+  await w.service.drain();
+  expect(sent.length).toBe(before + 1);
+
+  // The customer's answer resumes it.
+  await w.say('好的', { rootId: root });
+  let state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(state.status).toBe('open');
+
+  // Finished: a message within the period reopens it.
+  const done = await send(
+    w.lead,
+    'POST',
+    `/lifecycles/tickets/${ticketId}/fire`,
+    {
+      transition: 'complete',
+      requestId: randomUUID(),
+      expectVersion: state.version,
+    },
+  );
+  expect(done.status).toBe(200);
+  await w.say('还是不行', { rootId: root });
+  state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(state.status).toBe('open');
+
+  // Past the period it stays finished: refused, told, and the message kept.
+  state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  await send(w.lead, 'POST', `/lifecycles/tickets/${ticketId}/fire`, {
+    transition: 'complete',
+    requestId: randomUUID(),
+    expectVersion: state.version,
+  });
+  await connection.query
+    .updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 365 * 86_400_000) })
+    .where('id', '=', ticketId)
+    .execute();
+  const late = await w.say('一年后', { rootId: root });
+  expect(await ticketOfMessage(connection, late)).toMatchObject({
+    state: 'rejected',
+    reason: 'TICKET_FINISHED',
+  });
+  expect(sent.at(-1)!.messageId).toBe(late);
+  expect(sent.at(-1)!.body.content).toContain('已经结束');
+});
+
+test('in an external group our own colleagues are not the customer', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  chats.set(w.chatId, { name: '外部群', external: true });
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  expect((await w.groupOf()).external).toBe(true);
+  await w.say('我们看一下', {
+    rootId: root,
+    senderTenantKey: OWN_TENANT,
+    senderOpenId: 'ou_named',
+  });
+  const entries = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data as Body[];
+  const note = entries.find((entry) => entry.content === '张三：我们看一下')!;
+  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  expect(entries.some((entry) => entry.type === 'customerMessage')).toBe(false);
+});
+
+test('a reply that cannot be sent is retried, then tells the owner and can be sent again', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  const version = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data
+    .version as number;
+  const owned = await send(w.lead, 'PATCH', `/tickets/${ticketId}`, {
+    version,
+    ownerId: w.lead.user.id,
+  });
+  expect(owned.status).toBe(200);
+  replyStatus = { code: 230002, msg: 'bot not in chat' };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '发不出去',
+  });
+  await w.service.drain();
+  const row = () =>
+    connection.query
+      .selectFrom('supportFeishuDeliveries')
+      .selectAll()
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .executeTakeFirstOrThrow();
+  let delivery = await row();
+  expect(delivery).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    lastError: '230002',
+  });
+  for (let attempt = 2; attempt <= 5; attempt += 1) {
+    await connection.query
+      .updateTable('supportFeishuDeliveries')
+      .set({ nextAttemptAt: new Date(Date.now() - 1000) })
+      .where('id', '=', delivery.id as string)
+      .execute();
+    await w.service.drain();
+  }
+  delivery = await row();
+  expect(delivery).toMatchObject({ state: 'failed', attempts: 5 });
+
+  const notices = await connection.query
+    .selectFrom('supportNotices')
+    .select('type')
+    .where('factKey', '=', `ticketReplyUndelivered:${delivery.id as string}`)
+    .execute();
+  expect(notices).toEqual([{ type: 'ticketReplyUndelivered' }]);
+
+  const panel = await send(w.agent, 'GET', `/tickets/${ticketId}/feishu`);
+  expect(panel.status).toBe(200);
+  const leadPanel = await send(w.lead, 'GET', `/tickets/${ticketId}/feishu`);
+  expect(leadPanel.body.data.deliveries[0]).toMatchObject({
+    state: 'failed',
+    error: '230002',
+  });
+
+  replyStatus = { code: 0, msg: 'ok' };
+  const before = sent.length;
+  const retried = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticketId}/feishu/deliveries/${delivery.id as string}/retry`,
+  );
+  expect(retried.status).toBe(204);
+  await w.service.drain();
+  expect(sent.length).toBe(before + 1);
+  expect((await row()).state).toBe('sent');
+  const again = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticketId}/feishu/deliveries/${delivery.id as string}/retry`,
+  );
+  expect(again.status).toBe(409);
+});
+
+test('a group without threads is answered plainly, rich text and files read sensibly, and binding is checked', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  threadsSupported = false;
+  const root = await w.open();
+  expect(sent.at(-1)!.messageId).toBe(root);
+  expect(sent.at(-1)!.body.reply_in_thread).toBe(false);
+  threadsSupported = true;
+
+  const post = await w.say('', {
+    mention: true,
+    messageType: 'post',
+    content: JSON.stringify({
+      title: '标题',
+      content: [
+        [
+          { tag: 'at', user_id: BOT, user_name: 'Support Bot' },
+          { tag: 'text', text: '正文' },
+        ],
+        [{ tag: 'img', image_key: 'img_1' }],
+      ],
+    }),
+  });
+  const postTicket = (await ticketOfMessage(connection, post)).ticketId;
+  const posted = (await send(w.lead, 'GET', `/tickets/${postTicket}`)).body
+    .data;
+  expect(posted.title).toBe('标题');
+  expect(posted.description).toContain('正文');
+  expect(posted.description).toContain('附件未同步');
+
+  const image = await w.say('', {
+    mention: true,
+    messageType: 'image',
+    content: JSON.stringify({ image_key: 'img_2' }),
+  });
+  const imageTicket = (await ticketOfMessage(connection, image)).ticketId;
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${imageTicket}`)).body.data
+      .description,
+  ).toContain('image');
+
+  // Only a mention says nothing: no ticket from it.
+  const empty = await w.say('', { mention: true });
+  expect(await ticketOfMessage(connection, empty)).toMatchObject({
+    state: 'processed',
+    reason: 'EMPTY',
+    ticketId: null,
+  });
+
+  const group = await w.groupOf();
+  const otherCompany = (
+    await send(w.lead, 'POST', '/companies', {
+      name: `别家${randomUUID()}`,
+      ownerId: w.lead.user.id,
+    })
+  ).body.data as Body;
+  const wrong = await send(
+    w.lead,
+    'PUT',
+    `/supportFeishu/groups/${group.id as string}/binding`,
+    {
+      companyId: otherCompany.id,
+      contactId: w.contact.id,
+      locale: 'zh-CN',
+    },
+  );
+  expect(wrong.status).toBe(400);
+  expect(wrong.body.error.reason).toBe('FEISHU_BINDING_INVALID');
+  expect(
+    (
+      await send(
+        w.agent,
+        'DELETE',
+        `/supportFeishu/groups/${group.id as string}/binding`,
+      )
+    ).status,
+  ).toBe(403);
+
+  // A company with a bound group cannot go; unbound, new messages wait again and the old tickets stand.
+  await connection.query
+    .updateTable('supportFeishuGroups')
+    .set({ companyId: otherCompany.id as string })
+    .where('id', '=', group.id as string)
+    .execute();
+  const inUse = await send(w.lead, 'DELETE', `/companies/${otherCompany.id}`);
+  expect(inUse.status).toBe(400);
+  expect(inUse.body.error.reason).toBe('COMPANY_IN_USE');
+  expect(
+    (
+      await send(
+        w.lead,
+        'DELETE',
+        `/supportFeishu/groups/${group.id as string}/binding`,
+      )
+    ).status,
+  ).toBe(204);
+  const later = await w.say('解绑后', { mention: true });
+  expect((await ticketOfMessage(connection, later)).state).toBe('waiting');
+});
+
+test('handled messages go after a month; what still needs a person stays', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const waiting = await w.say('等绑定', { mention: true });
+  await w.service.prune(new Date(Date.now() + 40 * 86_400_000));
+  expect((await ticketOfMessage(connection, waiting)).state).toBe('waiting');
+  await w.bind();
+  await w.service.prune(new Date(Date.now() + 40 * 86_400_000));
+  expect(
+    await connection.query
+      .selectFrom('supportFeishuMessages')
+      .select('id')
+      .where('messageId', '=', waiting)
+      .execute(),
+  ).toEqual([]);
+});

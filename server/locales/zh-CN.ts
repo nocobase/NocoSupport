@@ -2,6 +2,10 @@ import type { AppServerResource } from './en-US.js';
 
 const zhCN: AppServerResource = {
   inbox: {
+    ticketReplyUndelivered: {
+      title: '{{label}} 的回复没有发到飞书',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} 把 {{label}} 分给了你',
       body: '{{title}}',

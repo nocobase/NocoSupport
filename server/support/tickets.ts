@@ -545,7 +545,7 @@ export interface NewTicket {
   tagIds: readonly string[];
   ownerId: string | null;
   /** `portal` when the customer submitted it; `manual` by default. */
-  source?: 'manual' | 'portal' | 'email' | 'api';
+  source?: 'manual' | 'portal' | 'email' | 'api' | 'feishu';
   /** The API caller's own reference to it, unique within the company. */
   externalId?: string | null;
   /** How far the problem reaches, as the customer said in the portal. */
@@ -794,7 +794,7 @@ export interface TicketSummaryView {
   status: TicketState;
   substatus: SubstatusView | null;
   priority: Priority;
-  source: 'manual' | 'portal' | 'email' | 'api';
+  source: 'manual' | 'portal' | 'email' | 'api' | 'feishu';
   company: CompanyRef | null;
   contact: Named | null;
   serviceId: string;
@@ -866,7 +866,8 @@ export async function ticketSummaries(
       source:
         row.source === 'email' ||
         row.source === 'portal' ||
-        row.source === 'api'
+        row.source === 'api' ||
+        row.source === 'feishu'
           ? row.source
           : 'manual',
       company: companyRef(companies.get(str(row.companyId)), logos),

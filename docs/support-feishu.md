@@ -1,0 +1,30 @@
+# Support in Feishu
+
+Customers open and follow tickets from a Feishu group, and support answers from the ticket. One deployment connects one Feishu custom app.
+
+## How it works
+
+- Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number.
+- Whatever is written in that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket, reopens a finished one within the reopen period, and is refused with a note after it.
+- A support reply on the ticket goes back into the thread. Internal notes do not.
+- Other conversation in the group is dropped on arrival and never stored.
+
+## Setting it up
+
+1. On the Feishu Open Platform, create a custom app and enable the bot capability.
+2. Grant `im:message.group_at_msg:readonly` to receive mentions, `im:message:send_as_bot` to reply, and `im:chat:readonly` to read the group's name.
+3. Grant `im:message.group_msg` as well if customers should be able to write in a thread without mentioning the bot. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.
+4. Under event subscription, choose the long connection and subscribe to `im.message.receive_v1`. Feishu saves this only while a connection is live, so save the app in Settings → Feishu first.
+5. To join a customer's external group, turn on external sharing in the version's details. This is for custom apps of a certified organization, and the person adding the bot must belong to your organization.
+6. Publish the version.
+7. In Settings → Feishu (`/settings/feishu`), enter the App ID and App Secret. They are checked with Feishu before saving, and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
+
+Then add the bot to a group and mention it. The group appears in settings; bind it to a company and a default contact. Messages from before the binding are kept and picked up then.
+
+## What to expect
+
+- **Contacts.** Every ticket from a group goes under its default contact, because Feishu gives no directory details for external people. A message is signed with its sender's name when Feishu's member list includes them.
+- **Colleagues in an external group.** Someone from your own organization writing in a ticket's thread is recorded as an internal note, not as the customer. In an internal group everyone counts as the customer, which also makes it a simple place to try this out.
+- **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
+- **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows in settings with a way to try again. A reply that cannot be sent is retried the same way, then tells the ticket's owner and can be sent again from the ticket.
+- **Several processes.** Each opens a connection and Feishu delivers each event to one of them; a repeated event is dropped by its message id. `SUPPORT_FEISHU_LONG_CONNECTION=false` keeps a process off the connection.

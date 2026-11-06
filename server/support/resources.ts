@@ -40,6 +40,8 @@ export const FILES_SETTINGS = 'support.attachments';
 export const WORKFLOWS_SETTINGS = 'support.workflows';
 /** API access: the external systems that may call the API for a company, and their keys. */
 export const API_CLIENTS_SETTINGS = 'support.apiClients';
+/** The Feishu channel: the connection, and which group is which company. */
+export const FEISHU_SETTINGS = 'support.feishu';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

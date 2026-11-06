@@ -1,0 +1,282 @@
+// Everything this application asks of Feishu, in one place, over the official SDK. The long connection needs no public
+// address, which is why the channel uses it: the SDK verifies and decrypts what arrives over it.
+
+import * as lark from '@larksuiteoapi/node-sdk';
+
+export const FEISHU_DOMAINS = {
+  feishu: 'https://open.feishu.cn',
+  lark: 'https://open.larksuite.com',
+} as const;
+export type FeishuDomain = keyof typeof FEISHU_DOMAINS;
+
+/** The group does not support replying in a thread. */
+const THREAD_UNSUPPORTED = 230071;
+
+export const FEISHU_UNREACHABLE = 'UNREACHABLE';
+
+export class FeishuApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface FeishuCredentials {
+  readonly appId: string;
+  readonly appSecret: string;
+  readonly domain: FeishuDomain;
+}
+
+export interface FeishuMessageEvent {
+  readonly tenantKey: string | null;
+  readonly senderType: string | null;
+  readonly senderOpenId: string | null;
+  readonly senderTenantKey: string | null;
+  readonly messageId: string;
+  readonly rootId: string | null;
+  readonly chatId: string;
+  readonly chatType: string;
+  readonly messageType: string;
+  readonly content: string;
+  readonly mentions: readonly {
+    readonly key: string;
+    readonly openId: string | null;
+    readonly name: string;
+  }[];
+}
+
+export interface FeishuConnectionCallbacks {
+  readonly onMessage: (event: FeishuMessageEvent) => Promise<void>;
+  readonly onReady: () => void;
+  readonly onError: (error: Error) => void;
+}
+
+interface ApiBody {
+  readonly code?: number;
+  readonly msg?: string;
+  readonly data?: Record<string, unknown>;
+  readonly bot?: Record<string, unknown>;
+}
+
+function failure(error: unknown): FeishuApiError {
+  if (error instanceof FeishuApiError) return error;
+  const body = (error as { response?: { data?: ApiBody } }).response?.data;
+  if (body?.code !== undefined)
+    return new FeishuApiError(
+      String(body.code),
+      body.msg ?? 'Feishu refused the request.',
+    );
+  // The SDK reports a refused token only in its message, as `failed to get tenant_access_token, code: 10014, ...`.
+  const message = error instanceof Error ? error.message : '';
+  const token = /tenant_access_token, code: (\d+)/u.exec(message);
+  if (token) return new FeishuApiError(token[1], message);
+  return new FeishuApiError(
+    FEISHU_UNREACHABLE,
+    error instanceof Error ? error.message : 'Feishu could not be reached.',
+  );
+}
+
+/**
+ * The token of one set of credentials. The SDK's default cache is shared by the whole process and keyed by app id alone,
+ * so a wrong secret for an app id already seen would pass as right.
+ */
+function tokenCache(): lark.Cache {
+  const values = new Map<unknown, { value: unknown; expiresAt: number }>();
+  return {
+    set: (key, value, expire) => {
+      values.set(key, { value, expiresAt: expire ?? Infinity });
+      return Promise.resolve(true);
+    },
+    get: (key) => {
+      const found = values.get(key);
+      return Promise.resolve(
+        found && found.expiresAt > Date.now() ? found.value : undefined,
+      );
+    },
+  };
+}
+
+export class FeishuGateway {
+  private readonly client: lark.Client;
+
+  constructor(
+    private readonly credentials: FeishuCredentials,
+    private readonly baseUrl: string | undefined,
+  ) {
+    this.client = new lark.Client({
+      appId: credentials.appId,
+      appSecret: credentials.appSecret,
+      domain: this.domain,
+      loggerLevel: lark.LoggerLevel.error,
+      cache: tokenCache(),
+    });
+  }
+
+  private get domain(): string {
+    return this.baseUrl ?? FEISHU_DOMAINS[this.credentials.domain];
+  }
+
+  private async call(
+    method: 'GET' | 'POST',
+    url: string,
+    data?: unknown,
+    params?: Record<string, string>,
+  ): Promise<ApiBody> {
+    let body: ApiBody;
+    try {
+      body = await this.client.request<ApiBody>({ method, url, data, params });
+    } catch (error) {
+      throw failure(error);
+    }
+    if (body.code)
+      throw new FeishuApiError(
+        String(body.code),
+        body.msg ?? 'Feishu refused the request.',
+      );
+    return body;
+  }
+
+  /** Proves the credentials work, and says who the bot is. */
+  async bot(): Promise<{ openId: string; name: string }> {
+    const body = await this.call('GET', '/open-apis/bot/v3/info');
+    const openId = body.bot?.open_id;
+    if (typeof openId !== 'string' || !openId)
+      throw new FeishuApiError(
+        'BOT_NOT_ENABLED',
+        'The app has no bot: enable the bot capability.',
+      );
+    return {
+      openId,
+      name: typeof body.bot?.app_name === 'string' ? body.bot.app_name : '',
+    };
+  }
+
+  async chat(
+    chatId: string,
+  ): Promise<{ name: string | null; external: boolean }> {
+    const body = await this.call(
+      'GET',
+      `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}`,
+    );
+    return {
+      name: typeof body.data?.name === 'string' ? body.data.name : null,
+      external: body.data?.external === true,
+    };
+  }
+
+  /** The names Feishu will say for a group's members, as far as it says them; external members may not be included. */
+  async memberNames(chatId: string): Promise<ReadonlyMap<string, string>> {
+    const names = new Map<string, string>();
+    let pageToken: string | undefined;
+    for (let page = 0; page < 10; page += 1) {
+      const body = await this.call(
+        'GET',
+        `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}/members`,
+        undefined,
+        {
+          member_id_type: 'open_id',
+          page_size: '100',
+          ...(pageToken ? { page_token: pageToken } : {}),
+        },
+      );
+      const items = body.data?.items;
+      for (const item of (Array.isArray(items) ? items : []) as Record<
+        string,
+        unknown
+      >[])
+        if (typeof item.member_id === 'string' && typeof item.name === 'string')
+          names.set(item.member_id, item.name);
+      if (
+        body.data?.has_more !== true ||
+        typeof body.data.page_token !== 'string'
+      )
+        break;
+      pageToken = body.data.page_token;
+    }
+    return names;
+  }
+
+  /**
+   * Replies to a message, in its thread. `uuid` keeps a repeated attempt to one message for an hour, which is what
+   * keeps a retry after a lost answer from saying it twice.
+   */
+  async reply(input: {
+    readonly messageId: string;
+    readonly text: string;
+    readonly uuid: string;
+  }): Promise<string> {
+    const send = (replyInThread: boolean) =>
+      this.call(
+        'POST',
+        `/open-apis/im/v1/messages/${encodeURIComponent(input.messageId)}/reply`,
+        {
+          msg_type: 'post',
+          content: JSON.stringify({
+            zh_cn: { content: [[{ tag: 'md', text: input.text }]] },
+          }),
+          reply_in_thread: replyInThread,
+          uuid: input.uuid.slice(0, 50),
+        },
+      );
+    let body: ApiBody;
+    try {
+      body = await send(true);
+    } catch (error) {
+      if (
+        !(error instanceof FeishuApiError) ||
+        error.code !== String(THREAD_UNSUPPORTED)
+      )
+        throw error;
+      body = await send(false);
+    }
+    return typeof body.data?.message_id === 'string'
+      ? body.data.message_id
+      : '';
+  }
+
+  /** Opens the long connection; what it answers closes it. */
+  connect(callbacks: FeishuConnectionCallbacks): () => void {
+    const socket = new lark.WSClient({
+      appId: this.credentials.appId,
+      appSecret: this.credentials.appSecret,
+      domain: this.domain,
+      loggerLevel: lark.LoggerLevel.error,
+      onReady: callbacks.onReady,
+      onReconnected: callbacks.onReady,
+      onError: callbacks.onError,
+    });
+    const dispatcher = new lark.EventDispatcher({}).register({
+      'im.message.receive_v1': async (data) => {
+        await callbacks.onMessage({
+          tenantKey: data.tenant_key ?? null,
+          senderType: data.sender.sender_type ?? null,
+          senderOpenId: data.sender.sender_id?.open_id ?? null,
+          senderTenantKey: data.sender.tenant_key ?? null,
+          messageId: data.message.message_id,
+          rootId: data.message.root_id || null,
+          chatId: data.message.chat_id,
+          chatType: data.message.chat_type,
+          messageType: data.message.message_type,
+          content: data.message.content,
+          mentions: (data.message.mentions ?? []).map((mention) => ({
+            key: mention.key,
+            openId: mention.id.open_id ?? null,
+            name: mention.name,
+          })),
+        });
+      },
+    });
+    void socket
+      .start({ eventDispatcher: dispatcher })
+      .catch((error: unknown) => {
+        callbacks.onError(
+          error instanceof Error ? error : new Error('The connection failed.'),
+        );
+      });
+    return () => {
+      socket.close();
+    };
+  }
+}

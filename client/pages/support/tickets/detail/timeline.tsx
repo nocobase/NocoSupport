@@ -127,6 +127,7 @@ export function Timeline({
     entry.type === 'reply' ||
     (entry.type === 'note' &&
       ticket.source !== 'api' &&
+      ticket.source !== 'feishu' &&
       !ticket.portalVisible &&
       !ticket.hasMailThread);
   const shown = (
@@ -305,7 +306,8 @@ function EntryItem({
         meta={
           ticket.portalVisible ||
           ticket.hasMailThread ||
-          ticket.source === 'api'
+          ticket.source === 'api' ||
+          ticket.source === 'feishu'
             ? []
             : [t('tickets.timeline.replyManual')]
         }

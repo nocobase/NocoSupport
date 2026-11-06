@@ -5,6 +5,10 @@ import type { LocaleResource } from '@nocobase/i18n';
 // each type from its data in the viewer's language). Use `overrides` to reword a plugin's strings.
 const enUS = {
   inbox: {
+    ticketReplyUndelivered: {
+      title: 'A reply on {{label}} did not reach Feishu',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} assigned {{label}} to you',
       body: '{{title}}',

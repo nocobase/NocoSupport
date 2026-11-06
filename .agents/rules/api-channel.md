@@ -20,7 +20,7 @@ Responses list every field by name, as the portal's do. Do not spread a row into
 
 ## Adding a ticket source
 
-A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel: the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
+A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel (`feishu` and `api` always do): the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
 
 ## Webhooks
 
@@ -29,6 +29,12 @@ A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/supp
 Notices carry references and the customer's status words, never content: keep it that way, so a revoked key stops the content too and the log holds no customer text. A new event belongs in `WEBHOOK_EVENTS` on the server and in `client/pages/support/api-clients/types.ts`, with its name in `EVENT_NAMES` in `webhook.tsx`.
 
 Every outbound request goes through `SupportWebhookService.send`, which applies `targetProblem` and `guardedLookup`. Do not call a configured URL any other way: this is what keeps a webhook from reaching what only the server can reach. `allowPrivateTargets` is for development and tests.
+
+## Feishu
+
+`docs/support-feishu.md` describes the channel as an administrator sees it. `SupportFeishuService.receive` runs inside Feishu's three-second window, so it only stores; `drain` does the work. It stores nothing that does not concern a ticket, and the sensitive scope for all group messages depends on that staying true.
+
+Everything asked of Feishu goes through `FeishuGateway`. Keep its per-instance token cache: the SDK's default is process-wide and keyed by app id, so a wrong secret for a known app id would pass the check on save. A support reply queues through `queueFeishuReply` in the entries route, in the reply's transaction.
 
 ## Deleting
 

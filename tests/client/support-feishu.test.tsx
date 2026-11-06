@@ -1,0 +1,250 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import FeishuBindingPage from '../../client/pages/support/feishu/binding.js';
+import FeishuPage from '../../client/pages/support/feishu/index.js';
+import { TicketFeishuPanel } from '../../client/pages/support/feishu/ticket-panel.js';
+import {
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const manager: Grants = { 'settings:support.feishu': ['read', 'update'] };
+const reader: Grants = { 'settings:support.feishu': ['read'] };
+const unset = {
+  configured: false,
+  appId: null,
+  domain: 'feishu',
+  enabled: false,
+  botName: null,
+  connection: { state: 'off', error: null },
+};
+const connected = {
+  configured: true,
+  appId: 'cli_1',
+  domain: 'feishu',
+  enabled: true,
+  botName: 'Support Bot',
+  connection: { state: 'connected', error: null },
+};
+const waitingGroup = {
+  id: 'group-1',
+  chatId: 'oc_1',
+  name: '客户群',
+  external: true,
+  company: null,
+  contact: null,
+  locale: 'zh-CN',
+  waiting: 2,
+  failed: 0,
+  createdAt: '2026-11-06T10:00:00.000Z',
+};
+
+function Pages() {
+  return (
+    <Routes>
+      <Route path='/settings/feishu' element={<FeishuPage />}>
+        <Route path='groups/:groupId/binding' element={<FeishuBindingPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+async function setup(
+  grants: Grants,
+  app: unknown,
+  groups: unknown[],
+  respond?: (call: ApiCall) => unknown,
+  route = '/settings/feishu',
+) {
+  const api = vi.fn((call: ApiCall) => {
+    const answer = respond?.(call);
+    if (answer !== undefined) return answer;
+    if (call.method === 'GET' && call.path === 'supportFeishu')
+      return { data: app };
+    if (call.method === 'GET' && call.path === 'supportFeishu/groups')
+      return { data: groups, meta: { total: groups.length } };
+    if (call.path === 'supportFeishu/companyOptions')
+      return { data: [{ id: 'company-1', name: 'Acme' }], meta: { total: 1 } };
+    if (call.path === 'supportFeishu/contactOptions')
+      return { data: [{ id: 'contact-1', name: 'Fay' }], meta: { total: 1 } };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(<Pages />, { api, grants, route });
+  return api;
+}
+
+it('asks for credentials before connecting, and sends them once', async () => {
+  const user = userEvent.setup();
+  const api = await setup(manager, unset, [], (call) =>
+    call.method === 'PUT' && call.path === 'supportFeishu'
+      ? { data: connected }
+      : undefined,
+  );
+  // The form is read-only until the permissions have loaded.
+  await user.click(
+    await screen.findByRole('button', { name: 'Save and connect' }),
+  );
+  expect(await screen.findByText('Enter the App ID')).toBeTruthy();
+  expect(screen.getByText('Enter the App Secret')).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+
+  await user.type(screen.getByLabelText(/App ID/), 'cli_1');
+  await user.type(screen.getByLabelText(/App Secret/), 'the-secret');
+  await user.click(screen.getByRole('button', { name: 'Save and connect' }));
+  await waitFor(() =>
+    expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(true),
+  );
+  expect(
+    api.mock.calls.find(([call]) => call.method === 'PUT')![0].json,
+  ).toEqual({
+    appId: 'cli_1',
+    appSecret: 'the-secret',
+    domain: 'feishu',
+    enabled: true,
+  });
+});
+
+it('keeps a saved secret unless a new one is typed, and says when Feishu refuses', async () => {
+  const user = userEvent.setup();
+  const api = await setup(manager, connected, [], (call) =>
+    call.method === 'PUT'
+      ? apiError(400, 'FEISHU_CREDENTIALS_REFUSED', {
+          metadata: { code: '10014' },
+        })
+      : undefined,
+  );
+  expect(await screen.findByText('Connected')).toBeTruthy();
+  expect(screen.getByText('Bot: Support Bot')).toBeTruthy();
+  await user.click(
+    await screen.findByRole('button', { name: 'Save and connect' }),
+  );
+  expect(
+    await screen.findByText(/Feishu refused these credentials \(code 10014\)/),
+  ).toBeTruthy();
+  const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
+  expect(put.json).not.toHaveProperty('appSecret');
+});
+
+it('shows a group’s waiting messages, and only a manager may change anything', async () => {
+  await setup(reader, connected, [waitingGroup]);
+  expect(await screen.findByText('客户群')).toBeTruthy();
+  expect(screen.getByText('External')).toBeTruthy();
+  expect(screen.getByText('Not bound')).toBeTruthy();
+  expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
+  expect(screen.getByLabelText(/App ID/)).toHaveProperty('disabled', true);
+  expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '客户群' })).toBeNull();
+});
+
+it('binds a group: the contact waits for the company, and both are required', async () => {
+  const user = userEvent.setup();
+  const api = await setup(
+    manager,
+    connected,
+    [waitingGroup],
+    (call) =>
+      call.method === 'PUT' &&
+      call.path === 'supportFeishu/groups/group-1/binding'
+        ? { data: { ...waitingGroup, waiting: 0 } }
+        : undefined,
+    '/settings/feishu/groups/group-1/binding',
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Choose an active company')).toBeTruthy();
+  expect(screen.getByText('Choose a contact of this company')).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+});
+
+it('unbinds after confirming', async () => {
+  const user = userEvent.setup();
+  const bound = {
+    ...waitingGroup,
+    company: { id: 'company-1', name: 'Acme' },
+    contact: { id: 'contact-1', name: 'Fay' },
+    waiting: 0,
+  };
+  const api = await setup(manager, connected, [bound], (call) =>
+    call.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined,
+  );
+  await user.click(await screen.findByRole('button', { name: '客户群' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Unbind' }));
+  const confirm = await screen.findByRole('alertdialog');
+  expect(api.mock.calls.some(([call]) => call.method === 'DELETE')).toBe(false);
+  await user.click(within(confirm).getByRole('button', { name: 'Unbind' }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'DELETE' &&
+          call.path === 'supportFeishu/groups/group-1/binding',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('shows a reply that did not get through, and sends it again only for who may handle the ticket', async () => {
+  const user = userEvent.setup();
+  const answer = {
+    group: { name: '客户群' },
+    deliveries: [
+      {
+        id: 'delivery-1',
+        kind: 'reply',
+        state: 'failed',
+        attempts: 5,
+        error: '230002',
+        createdAt: '2026-11-06T10:00:00.000Z',
+        sentAt: null,
+      },
+      {
+        id: 'delivery-2',
+        kind: 'reply',
+        state: 'sent',
+        attempts: 1,
+        error: null,
+        createdAt: '2026-11-06T09:00:00.000Z',
+        sentAt: '2026-11-06T09:00:01.000Z',
+      },
+    ],
+  };
+  const api = vi.fn((call: ApiCall) =>
+    call.method === 'GET' && call.path === 'tickets/ticket-1/feishu'
+      ? { data: answer }
+      : call.path === 'tickets/ticket-1/feishu/deliveries/delivery-1/retry'
+        ? new Response(null, { status: 204 })
+        : new Response(null, { status: 404 }),
+  );
+  await renderSupport(
+    <TicketFeishuPanel ticketId='ticket-1' canHandle revision={0} />,
+    { api, grants: {}, route: '/' },
+  );
+  expect(await screen.findByText('Group: 客户群')).toBeTruthy();
+  expect(screen.getByText('Failed')).toBeTruthy();
+  // A sent reply needs no line of its own.
+  expect(screen.queryByText('Sent')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Send again' }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' &&
+          call.path === 'tickets/ticket-1/feishu/deliveries/delivery-1/retry',
+      ),
+    ).toBe(true),
+  );
+  cleanup();
+  await renderSupport(
+    <TicketFeishuPanel ticketId='ticket-1' canHandle={false} revision={0} />,
+    { api, grants: {}, route: '/' },
+  );
+  expect(await screen.findByText('Failed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+});

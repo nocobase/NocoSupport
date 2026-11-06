@@ -214,7 +214,8 @@ it('saves a webhook after checking it, and shows the signing secret once', async
         : undefined),
     HOOK_ROUTE,
   );
-  const url = await screen.findByLabelText(/Receiving address/);
+  await screen.findByRole('button', { name: 'Save' });
+  const url = screen.getByLabelText(/Receiving address/);
   // Nothing to test or remove until it is saved.
   expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -245,8 +246,10 @@ it('says plainly when the address cannot receive webhooks', async () => {
         : undefined),
     HOOK_ROUTE,
   );
+  // The form is read-only until the permissions have loaded.
+  await screen.findByRole('button', { name: 'Save' });
   await user.type(
-    await screen.findByLabelText(/Receiving address/),
+    screen.getByLabelText(/Receiving address/),
     'http://10.0.0.1/in',
   );
   await user.click(screen.getByRole('button', { name: 'Save' }));
