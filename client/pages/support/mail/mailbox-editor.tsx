@@ -4,13 +4,23 @@ import { MailAccountConnector } from '@nocobase/app-plugin-mail/client/component
 import type { MailProviderView } from '@nocobase/app-plugin-mail/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState } from 'react';
-import { useNavigate, useOutletContext, useParams } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useOutlet,
+  useOutletContext,
+  useParams,
+} from 'react-router';
+import { PlusIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { Button } from '#components/ui/button';
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -85,6 +95,7 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
   const { t } = useTranslation();
   const api = useApiClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const toaster = useToaster();
   const parent = useOutletContext<{ reload(): void }>();
   const [draft, setDraft] = useState(initial);
@@ -104,8 +115,10 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     `support-mailbox:${initial.id || 'new'}`,
   );
   const locked = busy || outcome.submission.submitting || outcome.unknown;
+  // The mail server dialog opens over this form, which stays mounted with its draft: that is not leaving.
+  const dialogOpen = useOutlet() !== null;
   const leave = useSettingsLeave(
-    JSON.stringify(initial) !== JSON.stringify(draft),
+    !dialogOpen && JSON.stringify(initial) !== JSON.stringify(draft),
     busy || outcome.submission.submitting,
   );
   const accounts = useListData<{ data: AccountOptions }>(
@@ -463,6 +476,19 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           <CardHeader>
             <CardTitle>{t('mail.connect')}</CardTitle>
             <CardDescription>{t('mail.connectHint')}</CardDescription>
+            <CardAction>
+              <Button
+                variant='outline'
+                render={
+                  <Link to={{ pathname: 'server', search: location.search }} />
+                }
+                nativeButton={false}
+                onClick={leave.allow}
+              >
+                <PlusIcon data-icon='inline-start' />
+                {t('mail.addServer')}
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent>
             <MailAccountConnector
@@ -498,6 +524,7 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
         </Card>
       ) : null}
       {leave.dialog}
+      <Outlet context={{ reload: accounts.reload }} />
     </PageContainer>
   );
 }

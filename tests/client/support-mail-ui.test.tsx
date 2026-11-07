@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   renderSupport,
@@ -16,6 +16,8 @@ import {
 } from '../helpers/support-client.js';
 import MailboxesPage from '../../client/pages/support/mail/mailboxes.js';
 import MailboxEditor from '../../client/pages/support/mail/mailbox-editor.js';
+import MailServerDialog from '../../client/pages/support/mail/mail-server-dialog.js';
+import MailServersPage from '../../client/pages/support/mail/mail-servers.js';
 import PendingMailPage from '../../client/pages/support/mail/pending.js';
 import PendingMailDetail from '../../client/pages/support/mail/pending-detail.js';
 import { TicketMailPanel } from '../../client/pages/support/mail/ticket-panel.js';
@@ -23,6 +25,9 @@ import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
 afterEach(cleanup);
+const OutletWith = ({ reload }: { reload(): void }) => (
+  <Outlet context={{ reload }} />
+);
 const mailbox = {
   id: 'box-1',
   serviceUserId: 'service-1',
@@ -60,7 +65,9 @@ function Pages() {
   return (
     <Routes>
       <Route path='/mailboxes' element={<MailboxesPage />}>
-        <Route path='new' element={<MailboxEditor />} />
+        <Route path='new' element={<MailboxEditor />}>
+          <Route path='server' element={<MailServerDialog />} />
+        </Route>
         <Route path=':mailboxId/edit' element={<MailboxEditor />} />
       </Route>
       <Route path='/pending-mail' element={<PendingMailPage />}>
@@ -344,4 +351,148 @@ it('retains the claim form after a rejected mutation', async () => {
   expect(
     screen.getByRole('dialog', { name: pending.subject }),
   ).toBeInTheDocument();
+});
+
+const server = {
+  id: 'server-1',
+  key: 'imap-example-test',
+  name: 'Example Mail',
+  imapHost: 'imap.example.test',
+  imapPort: 993,
+  imapSecure: true,
+  smtpHost: 'smtp.example.test',
+  smtpPort: 465,
+  smtpSecure: true,
+  sentCopyMode: 'server',
+};
+
+it('fills a new mail server from a common service and saves it', async () => {
+  const user = userEvent.setup();
+  const posted: unknown[] = [];
+  const reload = vi.fn();
+  await renderSupport(
+    <Routes>
+      <Route path='/' element={<OutletWith reload={reload} />}>
+        <Route index element={<p>closed</p>} />
+        <Route path='server' element={<MailServerDialog />} />
+      </Route>
+    </Routes>,
+    {
+      route: '/server',
+      grants,
+      api: (call) => {
+        if (call.method === 'POST') {
+          posted.push(call.json);
+          return { data: server };
+        }
+        return apiError(404, 'NOT_HANDLED');
+      },
+    },
+  );
+  await user.click(
+    await screen.findByRole('combobox', { name: enUS.mail.serverPreset }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Gmail' }));
+  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('imap.gmail.com');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(posted).toEqual([
+      {
+        name: 'Gmail',
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSecure: true,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 465,
+        smtpSecure: true,
+        sentCopyMode: 'server',
+      },
+    ]),
+  );
+  await waitFor(() => expect(reload).toHaveBeenCalled());
+});
+
+it('offers no common services when editing, and explains a server still in use', async () => {
+  const user = userEvent.setup();
+  await renderSupport(
+    <Routes>
+      <Route path='/servers' element={<MailServersPage />}>
+        <Route path=':serverId/edit' element={<MailServerDialog />} />
+      </Route>
+    </Routes>,
+    {
+      route: '/servers/server-1/edit',
+      grants,
+      api: (call) => {
+        if (call.method === 'GET' && call.path === 'supportMailServers')
+          return { data: [server] };
+        if (call.method === 'DELETE')
+          return apiError(400, 'MAIL_SERVER_IN_USE');
+        return apiError(404, 'NOT_HANDLED');
+      },
+    },
+  );
+  expect(
+    await screen.findByDisplayValue('imap.example.test'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('combobox', { name: enUS.mail.serverPreset }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: /Delete/,
+    }),
+  );
+  expect(
+    await screen.findByText(enUS.mail.reasons.MAIL_SERVER_IN_USE),
+  ).toBeInTheDocument();
+});
+
+it('adds a mail server over the unsaved mailbox form, without asking to discard it', async () => {
+  const user = userEvent.setup();
+  const reloads: string[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new',
+    grants,
+    api: (call) => {
+      if (
+        call.path === 'supportMailboxes/serviceUsers' &&
+        call.method === 'POST'
+      )
+        return { data: { id: 'service-1', name: 'Atlas' } };
+      if (call.path === 'supportMailServers' && call.method === 'POST')
+        return { data: server };
+      if (call.path === 'supportMailboxes/accounts') {
+        reloads.push(call.path);
+        return { data: { accounts: [], identities: [], providers: [] } };
+      }
+      return answers(call);
+    },
+  });
+  const name = await screen.findByLabelText(enUS.mail.displayName);
+  await user.type(name, 'Draft');
+  await user.click(
+    screen.getByRole('button', { name: enUS.mail.createServiceUser }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.addServer }),
+  );
+  await screen.findByRole('combobox', { name: enUS.mail.serverPreset });
+  expect(
+    screen.queryByText(enUS.settings.discardTitle),
+  ).not.toBeInTheDocument();
+  const before = reloads.length;
+  await user.click(screen.getByRole('button', { name: enUS.actions.cancel }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('combobox', { name: enUS.mail.serverPreset }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByText(enUS.settings.discardTitle),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Draft');
+  expect(reloads.length).toBe(before);
 });

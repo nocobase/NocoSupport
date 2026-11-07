@@ -22,6 +22,20 @@ export interface Mailbox {
   locale: 'en-US' | 'zh-CN';
   syncError: string | null;
 }
+export interface MailServerInput {
+  name: string;
+  imapHost: string;
+  imapPort: number;
+  imapSecure: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  sentCopyMode: 'server' | 'client';
+}
+export interface MailServer extends MailServerInput {
+  id: string;
+  key: string;
+}
 export interface AccountOptions {
   accounts: MailAccountView[];
   identities: MailIdentity[];

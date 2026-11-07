@@ -658,6 +658,37 @@ const enUS = {
     connect: 'Connect mailbox',
     connectHint:
       'Connect the shared mailbox to the selected dedicated service account.',
+    servers: 'Mail servers',
+    serversHint:
+      'The IMAP and SMTP servers support mailboxes connect through. A change applies to mailboxes already connected.',
+    addServer: 'Add mail server',
+    editServer: 'Edit mail server',
+    noServers: 'No mail servers yet',
+    serverPreset: 'Service',
+    serverName: 'Name',
+    imapHost: 'IMAP server',
+    imapPort: 'IMAP port',
+    imapSecure: 'IMAP uses TLS from the start',
+    smtpHost: 'SMTP server',
+    smtpPort: 'SMTP port',
+    smtpSecure: 'SMTP uses TLS from the start',
+    sentCopies: 'Sent copies',
+    sentCopyServer: 'The mail server saves them',
+    sentCopyClient: 'NocoSupport saves them',
+    sentCopiesHint:
+      'Replies from customers are matched to tickets through sent copies. Choose NocoSupport when the server does not keep what is sent over SMTP.',
+    deleteServerTitle: 'Delete {{name}}?',
+    deleteServerDescription:
+      'Mailboxes can no longer connect through this server.',
+    serverDeleted: '{{name}} deleted',
+    presets: {
+      custom: 'Other (enter the servers)',
+      gmail: 'Gmail',
+      qq: 'QQ Mail',
+      netease163: 'NetEase 163',
+      feishu: 'Feishu Mail',
+      exmail: 'Tencent Exmail',
+    },
     provider: 'Email provider',
     chooseProvider: 'Choose an email provider',
     connecting: 'Connecting…',
@@ -715,6 +746,9 @@ const enUS = {
     failed:
       'Could not complete this action. Check the current state and try again.',
     reasons: {
+      MAIL_SERVER_IN_USE:
+        'A mailbox is connected through this server. Remove that connection first.',
+      MAIL_SERVER_NOT_FOUND: 'This mail server no longer exists.',
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
       MAIL_CONTENT_INCOMPLETE:

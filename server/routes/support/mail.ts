@@ -20,7 +20,10 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { supportMailToken } from '../../providers/support-mail.js';
+import {
+  supportMailServersToken,
+  supportMailToken,
+} from '../../providers/support-mail.js';
 import {
   mailError,
   type MailboxInput,
@@ -339,9 +342,16 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           identities.push(
             ...(await mail.listIdentities({ actorId }, account.id)),
           );
-        return c.json({
-          data: { accounts, identities, providers: await mail.listProviders() },
-        });
+        const servers = await app.container
+          .resolve(supportMailServersToken)
+          .refresh();
+        const names = new Map(servers.map((s) => [s.key, s.name]));
+        // A provider nobody configured is left out: IMAP/SMTP is set up by adding a server beside this list, and
+        // telling an administrator about the rest asks for what only the configuration file can give.
+        const providers = (await mail.listProviders())
+          .filter((p) => p.configured !== false)
+          .map((p) => ({ ...p, label: names.get(p.name) ?? p.label }));
+        return c.json({ data: { accounts, identities, providers } });
       },
     );
     const Provider = z.object({

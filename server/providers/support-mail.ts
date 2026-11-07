@@ -12,6 +12,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { supportTitle } from '../support/resources.js';
+import { SupportMailServers } from './support-mail/servers.js';
 import { SupportMailService } from './support-mail/service.js';
 import {
   MAILBOX_SETTINGS,
@@ -25,11 +26,26 @@ import {
 
 export const supportMailToken =
   createServiceToken<SupportMailService>('app/support-mail');
+export const supportMailServersToken = createServiceToken<SupportMailServers>(
+  'app/support-mail-servers',
+);
+
+// How soon another process sees a server set up in this one.
+const SERVERS_REFRESH_MS = 60_000;
 
 export default class SupportMailProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-mail';
   private schedule?: ScheduleExecutor;
+  private serversTimer?: ReturnType<typeof setInterval>;
   override register(): void {
+    this.app.container.singleton(
+      supportMailServersToken,
+      () =>
+        new SupportMailServers(
+          this.app.container.resolve(databaseManagerToken),
+          this.app.config,
+        ),
+    );
     this.app.container.singleton(
       supportMailToken,
       () =>
@@ -63,6 +79,17 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
     return Promise.resolve();
   }
   override async start(): Promise<void> {
+    const servers = this.app.container.resolve(supportMailServersToken);
+    await servers.refresh();
+    this.serversTimer = setInterval(() => {
+      servers.refresh().catch(() => {
+        this.app.container
+          .resolve(loggingToken)
+          .getLogger('support-mail')
+          .warn('Refreshing the mail servers failed; will try again.');
+      });
+    }, SERVERS_REFRESH_MS);
+    this.serversTimer.unref();
     const poll = async (accountId?: string) => {
       try {
         await this.app.container.resolve(supportMailToken).poll(accountId);
@@ -85,6 +112,7 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
     await this.schedule.setup();
   }
   override async shutdown(): Promise<void> {
+    clearInterval(this.serversTimer);
     await this.schedule?.shutdown();
     await this.app.container.resolve(supportMailToken).drain();
   }

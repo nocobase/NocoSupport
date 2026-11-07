@@ -22,6 +22,8 @@ export const MAIL_REASONS = new Set([
   'MAIL_SERVICE_USER_REQUIRED',
   'MAIL_TOO_MANY_ATTACHMENTS',
   'FILE_TOO_LARGE',
+  'MAIL_SERVER_IN_USE',
+  'MAIL_SERVER_NOT_FOUND',
 ]);
 export function useMailReason() {
   const { t } = useTranslation();

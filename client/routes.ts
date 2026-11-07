@@ -1206,6 +1206,44 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'mail.addMailbox' },
             componentLoader: () =>
               import('./pages/support/mail/mailbox-editor.js'),
+            children: [
+              {
+                // Over the unsaved mailbox form, which needs a server to connect through.
+                name: 'supportMailboxNewServer',
+                path: 'server',
+                authz: {
+                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  action: 'connect',
+                },
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+            ],
+          },
+          {
+            name: 'supportMailServers',
+            path: 'servers',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'connect',
+            },
+            breadcrumb: { title: 'mail.servers' },
+            componentLoader: () =>
+              import('./pages/support/mail/mail-servers.js'),
+            children: [
+              {
+                name: 'supportMailServerNew',
+                path: 'new',
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+              {
+                name: 'supportMailServerEdit',
+                path: ':serverId/edit',
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+            ],
           },
           {
             name: 'supportMailboxEdit',

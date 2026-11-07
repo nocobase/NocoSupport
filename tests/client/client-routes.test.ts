@@ -213,9 +213,15 @@ describe('app client routes', () => {
         'supportApiClientNew',
         'supportApiClientWebhook',
       ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
-      ...['supportMailboxes', 'supportMailboxNew', 'supportMailboxEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
-      ),
+      ...[
+        'supportMailboxes',
+        'supportMailboxNew',
+        'supportMailboxNewServer',
+        'supportMailServers',
+        'supportMailServerNew',
+        'supportMailServerEdit',
+        'supportMailboxEdit',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       { name: 'models', authorizedAs: 'settings:agents.services' },

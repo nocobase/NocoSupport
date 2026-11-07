@@ -12,6 +12,14 @@ The application includes permission-controlled mailbox settings, bilingual ackno
 - Every endpoint authenticates and authorizes its own path. Ticket mail requires ticket view/handling scope; merge requires handling scope on both records. Mailbox settings are global administrative operations, and pending mail is a shared agent inbox.
 - Account/service ownership is fixed after configuration. Disabling remains possible when a native account or service user is unavailable. Re-enabling starts a fresh date boundary and skips the disabled interval.
 
+## Mail servers
+
+Administrators who may connect mailboxes set up IMAP/SMTP servers under Support mailboxes → Mail servers, or from the connect card while adding a mailbox. Common services (Gmail, QQ Mail, NetEase 163, Feishu Mail, Tencent Exmail) fill the form; any other server is entered by hand, including one on a private network, since only those trusted with this permission reach it. Only Gmail's values have been tried against the real service. Microsoft 365 is not offered: it accepts only OAuth.
+
+Mail reads providers from `mail.providers` each time it needs one, so `SupportMailServers` merges the `supportMailServers` table into the configuration defaults through the public `mergeDefaults`, with no change to Mail and no restart. A provider of the same name in `config.yml` wins. Merging cannot remove a key, so a deleted server stays disabled until the process restarts. Another process picks up a change within 60 seconds, or sooner when someone opens the connect list. `key` is the provider name each connected account stores, derived from the IMAP host once and never changed. A server with a connected account cannot be deleted. Changing one applies to its connected accounts.
+
+OAuth clients for Gmail and Microsoft 365 still live in `config.yml`. A provider nobody configured is left out of the connect list.
+
 ## HTTP handoff
 
 All paths below are relative to the application API base. Mutations require `Idempotency-Key`; success uses `{ data }`. The application OpenAPI document includes request/response schemas.
@@ -22,6 +30,8 @@ All paths below are relative to the application API base. Mutations require `Ide
 | `GET /supportMailboxes/defaults`                                            | Enabled service and tag choices (requires configuration permission)                                                |
 | `GET /supportMailboxes/serviceUsers`, `POST /supportMailboxes/serviceUsers` | Search or create dedicated service accounts (requires connection permission; creates no role assignment)           |
 | `GET /supportMailboxes/accounts?serviceUserId=...`                          | Public providers, accounts and sending identities belonging to a service user                                      |
+| `GET /supportMailServers`, `POST /supportMailServers`                       | List or set up IMAP/SMTP servers (requires connection permission)                                                  |
+| `PUT /supportMailServers/:id`, `DELETE /supportMailServers/:id`             | Change a server, or remove one no account is connected through                                                     |
 | `POST /supportMailboxes/connect`                                            | Native password connection under the service identity; password is never stored by the application                 |
 | `POST /supportMailboxes/authorize`                                          | Native OAuth flow under the service identity                                                                       |
 | `POST /supportMailboxes`, `PUT /supportMailboxes/:id`                       | Save configuration, defaults, localized acknowledgement templates and enable/disable                               |

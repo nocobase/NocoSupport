@@ -3,7 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Link, Outlet, useLocation } from 'react-router';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { PlusIcon, RefreshCwIcon, ServerIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { DataTable } from '#components/data-table';
@@ -20,6 +20,10 @@ export default function MailboxesPage() {
   const can = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
     action: 'update',
+  });
+  const connect = useCan({
+    resource: { type: 'settings', id: 'support.mailboxes' },
+    action: 'connect',
   });
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
   const columns: ColumnDef<Mailbox>[] = [
@@ -78,6 +82,20 @@ export default function MailboxesPage() {
                 <RefreshCwIcon data-icon='inline-start' />
                 {t('mail.refresh')}
               </Button>
+              {connect.can ? (
+                <Button
+                  variant='outline'
+                  render={
+                    <Link
+                      to={{ pathname: 'servers', search: location.search }}
+                    />
+                  }
+                  nativeButton={false}
+                >
+                  <ServerIcon data-icon='inline-start' />
+                  {t('mail.servers')}
+                </Button>
+              ) : null}
               {can.can ? (
                 <Button
                   render={
