@@ -5,8 +5,6 @@ import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import ApprovalRuleDialogPage from '../../client/pages/support/approval-rules/dialog.js';
-import ApprovalRulesPage from '../../client/pages/support/approval-rules/index.js';
 import ApprovalPage from '../../client/pages/support/approvals/detail/index.js';
 import EditApprovalPage from '../../client/pages/support/approvals/edit.js';
 import ApprovalsPage from '../../client/pages/support/approvals/index.js';
@@ -26,7 +24,6 @@ import {
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
 const refund = { id: 'i-refund', key: 'refund', name: null };
-const rule = { id: 'r-1', item: refund, minAmount: '1000.00' };
 const row = {
   id: 'a-1',
   number: 12,
@@ -56,11 +53,10 @@ const draft = {
   ticket: { ...row.ticket, status: 'pending', company: null, canOpen: true },
   description: 'Refund the March fee.',
   approverSource: 'rule',
-  rule: null,
   decisionComment: null,
   statusChangedAt: '2026-10-29T07:00:00.000Z',
   version: 1,
-  suggestedApprover: { approver: wang, rule },
+  approverChoices: { approvers: [wang] },
   isApplicant: true,
   isApprover: false,
   available: [transition('submit')],
@@ -89,9 +85,8 @@ const pending = {
   status: 'pending',
   approver: wang,
   approverSource: 'rule',
-  rule,
   version: 2,
-  suggestedApprover: null,
+  approverChoices: null,
   isApplicant: false,
   isApprover: true,
   available: [transition('approve'), transition('reject')],
@@ -126,33 +121,6 @@ const items = [
     version: 1,
   },
 ];
-const rules = [
-  {
-    id: 'r-1',
-    itemId: refund.id,
-    item: { ...refund, enabled: true },
-    minAmount: '1000.00',
-    approverId: wang.id,
-    approver: { ...wang, enabled: true },
-    sort: 10,
-    enabled: true,
-    updatedAt: '2026-10-29T07:00:00.000Z',
-    version: 1,
-  },
-  {
-    id: 'r-2',
-    itemId: null,
-    item: null,
-    minAmount: null,
-    approverId: 'u-old',
-    approver: { id: 'u-old', name: 'Old Boss', enabled: false },
-    sort: 20,
-    enabled: true,
-    updatedAt: '2026-10-29T07:00:00.000Z',
-    version: 3,
-  },
-];
-
 const all: Grants = {
   'page:support.approvals': ['access'],
   'composite:support.approvals': ['view', 'create', 'decide', 'delete'],
@@ -179,10 +147,6 @@ const api = vi.fn((call: ApiCall) => {
     return previewAnswer();
   if (call.method === 'GET' && call.path === 'approvalItems')
     return { data: items };
-  if (call.method === 'GET' && call.path === 'approvalRules')
-    return { data: rules };
-  if (call.method === 'POST' && call.path === 'approvalRules/reorder')
-    return { data: [...rules].reverse() };
   if (call.method === 'GET' && call.path === 'tickets/t-1/approvals')
     return { data: [{ ...row, canOpen: true }] };
   return apiError(404, 'NOT_HANDLED');
@@ -230,9 +194,6 @@ function Pages() {
           />
         }
       />
-      <Route path='/settings/approval-rules' element={<ApprovalRulesPage />}>
-        <Route path='new' element={<ApprovalRuleDialogPage />} />
-      </Route>
     </Routes>
   );
 }
@@ -248,7 +209,7 @@ beforeEach(() => {
   fireAnswer = () => apiError(500);
   createAnswer = () => apiError(500);
   patchAnswer = () => apiError(500);
-  previewAnswer = () => ({ data: { approver: wang, rule } });
+  previewAnswer = () => ({ data: { approvers: [wang] } });
 });
 
 describe('approvals list', () => {
@@ -396,7 +357,7 @@ describe('approvals list', () => {
 });
 
 describe('approval page', () => {
-  it('submits a draft after a confirmation naming the approver the rules pick now', async () => {
+  it('submits a draft after a confirmation naming the approver the setting gives now', async () => {
     let submitted = false;
     detailAnswer = () => ({ data: submitted ? pending : draft });
     fireAnswer = (call) => {
@@ -449,8 +410,12 @@ describe('approval page', () => {
     );
   });
 
-  it('offers 编辑 instead of 提交 when no rule matches now and nobody was picked', async () => {
-    const orphan = { ...draft, approverSource: null, suggestedApprover: null };
+  it('offers 编辑 instead of 提交 when no approver is set now and nobody was picked', async () => {
+    const orphan = {
+      ...draft,
+      approverSource: null,
+      approverChoices: { approvers: [] },
+    };
     let reads = 0;
     // The page saw a suggestion; the fresh read when the confirmation opens finds none.
     detailAnswer = () => {
@@ -684,16 +649,16 @@ describe('new approval from a ticket', () => {
       within(dialog).getByLabelText(/Description/u),
       'Refund the March fee.',
     );
-    // The rules' approver fills the field once the item and amount settle.
+    // The item's one configured approver fills the field once the item settles.
     expect(
-      await within(dialog).findByText(/By rule: Refund, amount ≥ 1,000.00/u),
+      await within(dialog).findByText(enUS.approvals.approverHint.rule),
     ).toBeInTheDocument();
     return dialog;
   }
 
   // Enter saving the draft (the footer's first submit button is the form's default) is checked in the browser:
   // jsdom's implicit submission ignores buttons associated through the `form` attribute.
-  it('saves a draft, following the rules for the approver', async () => {
+  it('saves a draft, following the approvers setting', async () => {
     createAnswer = () => ({ data: draft });
     await fill();
     await userEvent.click(
@@ -757,69 +722,6 @@ describe('ticket page 审批 card', () => {
     expect(
       screen.getByRole('button', { name: enUS.approvals.new }),
     ).toHaveAttribute('href', '/card/new-approval');
-  });
-});
-
-describe('approval settings', () => {
-  const settings: Grants = {
-    'settings:support.approvalRules': ['read', 'update'],
-  };
-
-  it('shows rules in matching order with disabled approvers in words, and moves through the atomic reorder', async () => {
-    await render('/settings/approval-rules', settings);
-    expect(
-      await screen.findByText(enUS.approvalRules.approverDisabled),
-    ).toBeInTheDocument();
-    expect(screen.getByText(enUS.approvals.anyItem)).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: enUS.approvalRules.rowActions.replace('{{order}}', '1'),
-      }),
-    );
-    expect(
-      await screen.findByRole('menuitem', { name: enUS.approvalRules.moveUp }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(
-      screen.getByRole('menuitem', { name: enUS.approvalRules.moveDown }),
-    );
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: 'POST',
-          path: 'approvalRules/reorder',
-          json: {
-            order: [
-              { id: 'r-2', version: 3 },
-              { id: 'r-1', version: 1 },
-            ],
-          },
-        }),
-      ),
-    );
-  });
-});
-
-describe('approval settings dialogs', () => {
-  const settings: Grants = {
-    'settings:support.approvalRules': ['read', 'update'],
-  };
-
-  it('opens the new-rule dialog and checks its fields on 创建', async () => {
-    await render('/settings/approval-rules/new', settings);
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.type(
-      within(dialog).getByLabelText(/Minimum amount/u),
-      '1.234',
-    );
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: enUS.actions.create }),
-    );
-    expect(
-      await within(dialog).findByText(enUS.approvalRules.form.amountInvalid),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(enUS.approvalRules.form.approverRequired),
-    ).toBeInTheDocument();
   });
 });
 

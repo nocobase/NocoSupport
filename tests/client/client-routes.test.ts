@@ -157,9 +157,6 @@ describe('app client routes', () => {
         authorizedAs: 'settings:support.tags',
       })),
       ...systemSettingsAuthorizations,
-      ...['approvalRules', 'approvalRulesNew', 'approvalRulesEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.approvalRules' }),
-      ),
       // Assignment rules (preset workflows design §5): read opens it, update the editor pages.
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
@@ -246,7 +243,6 @@ describe('app client routes', () => {
         '/settings/default-access',
         '/settings/services',
         '/settings/tags',
-        '/settings/approval-rules',
         '/settings/assignment-rules',
         '/settings/workflows',
         '/settings/attachments',

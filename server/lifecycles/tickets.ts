@@ -51,7 +51,6 @@ export interface TicketParameters {
   readonly remindAfterDays: number;
   /** Calendar days of waiting for the customer after which the ticket closes; more than `remindAfterDays`. */
   readonly closeAfterDays: number;
-  /** Whether a completed task brings its linked tickets back to their owners. */
 }
 
 export interface SubstatusRef {

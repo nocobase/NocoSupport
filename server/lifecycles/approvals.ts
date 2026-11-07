@@ -1,10 +1,14 @@
 import {
   defineLifecycle,
   LifecycleError,
+  normalizeReviewerSelections,
   type JsonObject,
+  type JsonValue,
   type Lifecycle,
   type LifecycleActor,
   type LifecycleRecord,
+  type ParameterGroup,
+  type ReviewerSelection,
   type TransitionContext,
   type TransitionHookContext,
 } from '@nocobase/lifecycle';
@@ -15,11 +19,61 @@ import {
 // that is here; adopting the plugin later means migrating these records. Approving records the decision only: it
 // pays, discounts or extends nothing, which stays a separate act of whoever carries it out.
 //
-// The approver is fixed when the approval is submitted, from the approval rules (a settings collection) or as the
-// applicant chose; later rule changes do not touch it. The lifecycle, transition and state names are stored in the
-// log: never rename them.
+// The approver is fixed when the approval is submitted. Each approval item has its approvers in this lifecycle's
+// `approvers` parameters, people or roles: when they come to one person, that person decides; to several, the
+// applicant picks one of them; to nobody, the applicant picks any colleague. Later changes to the setting do not touch
+// a submitted approval. The lifecycle, transition and state names are stored in the log: never rename them.
 
 export const APPROVAL_LIFECYCLE = 'approvals';
+
+/** The approval items, fixed in code (the seeds write them); never rename a key, approvals and parameters name it. */
+export const APPROVAL_ITEM_KEYS = [
+  'refund',
+  'discount',
+  'extendService',
+  'outOfScope',
+  'other',
+] as const;
+export type ApprovalItemKey = (typeof APPROVAL_ITEM_KEYS)[number];
+
+/** What an approver can be named as: one person, or everyone who holds a role. */
+export const APPROVER_SELECTION_TYPES = ['user', 'role'] as const;
+
+export const APPROVERS_GROUP = 'approvers';
+
+/** Each item's approvers, as reviewer selections. */
+export type ApprovalParameters = Readonly<
+  Record<ApprovalItemKey, readonly ReviewerSelection[]>
+>;
+
+/**
+ * An item's approvers as reviewer selections (groups from 1: the same group must all hold, separate groups are
+ * alternatives). Stored as an `object` field rather than the `reviewers` type, which needs at least one selection:
+ * here an empty list is a real value, "nobody set, the applicant chooses".
+ */
+function parseApprovers(value: unknown): JsonValue {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value) && value.length === 0) return [];
+  return normalizeReviewerSelections(value, APPROVER_SELECTION_TYPES);
+}
+
+const approvers: ParameterGroup = {
+  key: APPROVERS_GROUP,
+  title: 'Approvers',
+  schemaVersion: 1,
+  fields: Object.fromEntries(
+    APPROVAL_ITEM_KEYS.map((key) => [
+      key,
+      {
+        type: 'object',
+        title: `Approvers of ${key}`,
+        readMode: 'live',
+        bindings: [{ transition: 'submit' }],
+        parse: parseApprovers,
+      },
+    ]),
+  ),
+};
 
 export const APPROVAL_STATES = [
   'draft',
@@ -49,9 +103,9 @@ export interface ApprovalItemRef {
   readonly enabled: boolean;
 }
 
+/** `rule`: the item's approvers setting named this one person (the stored word predates the setting). */
 export interface ApproverChoice {
   readonly approverId: string;
-  readonly ruleId: string | null;
   readonly source: 'rule' | 'manual';
 }
 
@@ -74,12 +128,11 @@ export interface ApprovalLifecycleServices {
     eligibleApprover(userId: string): Promise<boolean>;
     /** A person's display name, for the ticket's timeline. */
     personName(userId: string): Promise<string | null>;
-    /** The approver the rules give this approval, skipping rules whose approver is the applicant. */
-    ruleApprover(input: {
-      itemId: string;
-      amount: number | null;
+    /** Whom the item's approvers setting names, without the applicant and anyone who can no longer decide. */
+    configuredApprovers(input: {
+      itemKey: string;
       applicantId: string;
-    }): Promise<ApproverChoice | null>;
+    }): Promise<readonly string[]>;
   };
   readonly timeline: {
     /** Writes an activity entry on the approval's ticket, and moves the ticket's `updatedAt`. */
@@ -101,6 +154,7 @@ export interface ApprovalLifecycleServices {
 export interface ApprovalTypes {
   record: Approval;
   state: ApprovalState;
+  parameters: ApprovalParameters;
   services: ApprovalLifecycleServices;
 }
 
@@ -117,7 +171,8 @@ export interface SubmitProblem {
     | 'DESCRIPTION_REQUIRED'
     | 'APPROVER_REQUIRED'
     | 'APPROVER_IS_APPLICANT'
-    | 'APPROVER_INVALID';
+    | 'APPROVER_INVALID'
+    | 'APPROVER_NOT_CONFIGURED';
   readonly message: string;
 }
 
@@ -252,6 +307,10 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
   defineLifecycle<ApprovalTypes>({
     name: APPROVAL_LIFECYCLE,
     initial: 'draft',
+    parameters: Object.fromEntries(
+      APPROVAL_ITEM_KEYS.map((key) => [key, []]),
+    ) as unknown as ApprovalParameters,
+    parameterConfiguration: { readMode: 'live', groups: [approvers] },
     states: [
       'draft',
       'pending',
@@ -265,7 +324,8 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
         from: 'draft',
         to: 'pending',
         guard: applicantOnly,
-        // The draft must be complete; the approver is fixed now: the rules' choice unless the applicant chose one.
+        // The draft must be complete; the approver is fixed now: the applicant's choice, which must be one of the item's
+        // approvers when any are set, or else the one person they come to.
         set: async ({ record, services, now }) => {
           const problems: SubmitProblem[] = [];
           const item = await services.approvals.item(record.itemId);
@@ -288,24 +348,28 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
               reason: 'DESCRIPTION_REQUIRED',
               message: 'Describe what needs approving.',
             });
-          const choice: ApproverChoice | null =
+          const configured = item
+            ? await services.approvals.configuredApprovers({
+                itemKey: item.key,
+                applicantId: record.applicantId,
+              })
+            : [];
+          const chosen =
             record.approverSource === 'manual' && record.approverId
-              ? {
-                  approverId: record.approverId,
-                  ruleId: null,
-                  source: 'manual',
-                }
-              : await services.approvals.ruleApprover({
-                  itemId: record.itemId,
-                  amount: amountOf(record.amount),
-                  applicantId: record.applicantId,
-                });
+              ? record.approverId
+              : null;
+          const choice: ApproverChoice | null = chosen
+            ? { approverId: chosen, source: 'manual' }
+            : configured.length === 1
+              ? { approverId: configured[0], source: 'rule' }
+              : null;
           if (!choice)
             problems.push({
               field: 'approverId',
               reason: 'APPROVER_REQUIRED',
-              message:
-                'No rule names an approver for this request: choose one.',
+              message: configured.length
+                ? 'Choose one of the approvers set for this item.'
+                : 'No approver is set for this item: choose one.',
             });
           else if (choice.approverId === record.applicantId)
             problems.push({
@@ -322,11 +386,16 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
               message:
                 'The approver does not exist, is disabled or is not a colleague.',
             });
+          else if (configured.length && !configured.includes(choice.approverId))
+            problems.push({
+              field: 'approverId',
+              reason: 'APPROVER_NOT_CONFIGURED',
+              message: 'Choose one of the approvers set for this item.',
+            });
           if (problems.length || !choice) throw new SubmitRefused(problems);
           return {
             approverId: choice.approverId,
             approverSource: choice.source,
-            ruleId: choice.ruleId,
             submittedAt: now,
             updatedAt: now,
           };

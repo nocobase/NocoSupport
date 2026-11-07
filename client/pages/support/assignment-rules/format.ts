@@ -15,7 +15,7 @@ export function useRuleFormat() {
         new Date(2024, 0, iso),
       );
     const person = (assignee: AssignmentRule['assignees'][number]) =>
-      `${assignee.name ?? t('approvalRules.unknownPerson')}${
+      `${assignee.name ?? t('assignmentRules.unknownPerson')}${
         assignee.enabled ? '' : t('assignmentRules.disabledPerson')
       }`;
     return {

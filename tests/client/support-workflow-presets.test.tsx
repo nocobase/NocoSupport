@@ -156,6 +156,13 @@ const api = vi.fn((call: ApiCall): unknown => {
         updatedBy: null,
       },
     };
+  if (method === 'GET' && path.startsWith('approvalApproverOptions'))
+    return {
+      data: [
+        { id: 'role:support-agent', type: 'role', name: null, title: 'Agent' },
+        { id: 'user:u-1', type: 'user', name: 'Wang', title: null },
+      ],
+    };
   if (method === 'GET' && path === 'assignmentRules') return rulesAnswer();
   if (path.startsWith('assignmentRules')) return ruleWrite(call);
   if (method === 'GET' && path === 'assignmentCandidates')
@@ -205,6 +212,29 @@ function Pages() {
         <Route path='new' element={<AssignmentRuleEditorPage />} />
         <Route path=':ruleId/edit' element={<AssignmentRuleEditorPage />} />
       </Route>
+      <Route
+        path='/approvers'
+        element={
+          <ParameterGroupDialog
+            workflow='approvals'
+            group={{
+              key: 'approvers',
+              title: 'Approvers',
+              revision: 2,
+              values: {
+                refund: [{ group: 1, type: 'user', referenceId: 'u-1' }],
+                discount: [],
+                extendService: [],
+                outOfScope: [],
+                other: [],
+              },
+            }}
+            canUpdate
+            onSaved={() => undefined}
+            onClose={() => undefined}
+          />
+        }
+      />
       <Route path='/card' element={<Outlet />}>
         <Route
           index
@@ -529,6 +559,55 @@ describe('parameter group Card', () => {
         (puts[0]?.json as { requestId: string }).requestId,
       );
     });
+  });
+});
+
+describe('approvers dialog', () => {
+  it('names what each item has, adds a role, and saves every item with groups from one', async () => {
+    const user = userEvent.setup();
+    putAnswer = (call) => ({
+      data: {
+        key: 'approvers',
+        title: 'Approvers',
+        revision: 3,
+        values: (call.json as { values: unknown }).values,
+      },
+    });
+    await render('/approvers');
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.workflows.params.groups.approvers,
+    });
+    expect(await within(dialog).findByText('Wang')).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByLabelText(enUS.approvals.items.discount),
+    );
+    await user.click(await screen.findByRole('option', { name: /Agent/u }));
+    // The picker's list stays open after a choice; leaving the field closes it.
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByText('Agent (role)')).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', { name: enUS.actions.save }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PUT',
+          path: 'workflows/approvals/parameters/approvers',
+          json: expect.objectContaining({
+            revision: 2,
+            values: {
+              refund: [{ group: 1, type: 'user', referenceId: 'u-1' }],
+              discount: [
+                { group: 1, type: 'role', referenceId: 'support-agent' },
+              ],
+              extendService: [],
+              outOfScope: [],
+              other: [],
+            },
+          }),
+        }),
+      ),
+    );
   });
 });
 

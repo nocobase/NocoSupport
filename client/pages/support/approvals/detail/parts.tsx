@@ -7,7 +7,7 @@ import { EmptyValue } from '../../empty-value.js';
 
 import { ApprovalStatusBadge } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
-import type { ApprovalDetail } from '../types.js';
+import { soleApprover, type ApprovalDetail } from '../types.js';
 
 // The parts of an approval's page that the inbox's decision pane shows too (inbox design §5.2), so both read alike.
 
@@ -36,23 +36,20 @@ export function ApproverValue({
   readonly approval: ApprovalDetail;
 }): ReactElement {
   const { t } = useTranslation();
-  const format = useApprovalFormat();
   const draft = approval.status === 'draft';
   let name: string | undefined = approval.approver?.name;
   let hint: string | undefined;
   if (draft && approval.approverSource !== 'manual') {
-    // A draft's rule-picked approver is matched again at submission: show whom the rules pick now.
-    const suggested = approval.suggestedApprover?.approver;
+    // A draft's approver from the setting is settled again at submission: show whom the setting gives now.
+    const suggested = soleApprover(approval.approverChoices);
     name = suggested?.name;
     hint = suggested
       ? t('approvals.approverHint.rematch')
       : t('approvals.approverHint.none');
   } else if (approval.approverSource === 'manual')
     hint = t('approvals.approverHint.manual');
-  else if (approval.approverSource === 'rule' && approval.rule)
-    hint = t('approvals.approverHint.rule', {
-      rule: format.ruleSummary(approval.rule),
-    });
+  else if (approval.approverSource === 'rule')
+    hint = t('approvals.approverHint.rule');
   return (
     <span className='flex flex-col gap-0.5'>
       <span>{name ?? <EmptyValue />}</span>

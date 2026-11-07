@@ -44,6 +44,7 @@ import { UnknownOutcome } from '../../unknown-outcome.js';
 import { usePendingOutcome } from '../../use-pending-outcome.js';
 import { useApprovalFormat } from '../format.js';
 import {
+  soleApprover,
   type ApprovalDetail,
   type ApprovalTransition,
   MAX_COMMENT,
@@ -61,6 +62,7 @@ const SUBMIT_GAPS = new Set([
   'APPROVER_REQUIRED',
   'APPROVER_IS_APPLICANT',
   'APPROVER_INVALID',
+  'APPROVER_NOT_CONFIGURED',
   'DESCRIPTION_REQUIRED',
   'ITEM_DISABLED',
   'ITEM_INVALID',
@@ -181,13 +183,13 @@ export function SubmitConfirm({
     return () => controller.abort();
   }, [attempt, api, approval.id]);
 
-  // Who decides once it is submitted: a hand-picked approver stays; otherwise the current rules pick (§3.4).
+  // Who decides once it is submitted: a hand-picked approver stays; otherwise the setting's one approver (§3.4).
   const manual =
     fresh?.approverSource === 'manual' && fresh.approver
       ? fresh.approver
       : null;
-  const suggested = fresh?.suggestedApprover;
-  const approverName = manual?.name ?? suggested?.approver?.name;
+  const suggested = soleApprover(fresh?.approverChoices);
+  const approverName = manual?.name ?? suggested?.name;
   const missingDescription = fresh !== undefined && !fresh.description?.trim();
   const missingApprover = fresh !== undefined && !approverName;
 
@@ -218,7 +220,9 @@ export function SubmitConfirm({
             ? t('approvals.form.itemDisabled')
             : reason === 'APPROVER_REQUIRED'
               ? t('approvals.submitConfirm.noApprover')
-              : t('approvals.form.approverInvalid'),
+              : reason === 'APPROVER_NOT_CONFIGURED'
+                ? t('approvals.form.approverNotConfigured')
+                : t('approvals.form.approverInvalid'),
       );
     else if (status === 404) {
       onClose();
@@ -255,9 +259,7 @@ export function SubmitConfirm({
             source: manual
               ? t('approvals.approverHint.manual')
               : suggested
-                ? t('approvals.approverHint.rule', {
-                    rule: format.ruleSummary(suggested.rule),
-                  })
+                ? t('approvals.approverHint.rule')
                 : '',
           })}
         </span>

@@ -1036,7 +1036,6 @@ const enUS = {
     workflows: 'Workflow management',
     tasks: 'Tasks',
     approvals: 'Approvals',
-    approvalRules: 'Approval rules',
     assignmentRules: 'Assignment rules',
     attachments: 'Attachments',
     demoData: 'Demo data',
@@ -1133,7 +1132,6 @@ const enUS = {
       mailOperations: 'Ticket mail operations',
       services: 'Service catalog',
       tags: 'Tags',
-      approvalRules: 'Approval rules',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
       attachments: 'Attachments',
@@ -2592,9 +2590,6 @@ const enUS = {
       updatedAt: 'Updated',
       comment: 'Comment',
     },
-    anyItem: 'Any item',
-    anyAmount: 'Any amount',
-    ruleWithAmount: '{{item}}, amount ≥ {{amount}}',
     empty: {
       approverTitle: 'No approvals assigned to you',
       approverDescription: 'Approvals submitted to you appear here.',
@@ -2627,15 +2622,18 @@ const enUS = {
       someone: 'Someone',
     },
     approverHint: {
-      rule: 'By rule: {{rule}}',
+      rule: 'Set by the approvers setting',
       manual: 'Picked by hand',
-      atSubmit: 'Chosen by the rules at submission: {{name}}',
-      rematch: 'The rules are applied again when you submit.',
+      atSubmit: 'Set by the approvers setting at submission: {{name}}',
+      rematch:
+        'The approver is settled again from the latest approvers setting at submission.',
       none: 'No approver yet',
-      matching: 'Matching the approval rules…',
-      noRule: 'No rule matches; pick an approver.',
-      ruleFailed: 'The approval rules could not be read.',
-      useRule: 'Use the rule ({{name}})',
+      matching: 'Reading the approvers setting…',
+      noRule: 'No approver is set for this item: choose one.',
+      ruleFailed: "Couldn't read the approvers setting.",
+      useRule: 'Use the approvers setting ({{name}})',
+      choose_one: 'Choose the approver set for this item.',
+      choose_other: 'Choose one of the {{count}} approvers set for this item.',
     },
     actions: {
       submit: 'Submit',
@@ -2647,14 +2645,14 @@ const enUS = {
     },
     submitBlocked: {
       description: 'Add a description first',
-      approver: 'Pick an approver, or add a matching approval rule',
+      approver: 'Choose an approver first',
     },
     submitConfirm: {
       title: 'Submit approval "{{number}}"?',
       description:
         '{{name}} will decide it ({{source}}). It cannot be changed while pending, but you can withdraw it.',
-      ruleNote: 'The approver follows the current approval rules.',
-      noApprover: 'No rule matches now; edit the draft to pick an approver.',
+      ruleNote: 'The approver is settled from the latest approvers setting.',
+      noApprover: 'No approver is settled: edit the draft and choose one.',
       noDescription: 'Add a description first.',
       loadFailed: 'Could not read the approver. Try again.',
       edit: 'Edit',
@@ -2706,6 +2704,7 @@ const enUS = {
       approverRequired: 'Pick an approver before submitting',
       approverSelf: 'You cannot approve your own request',
       approverInvalid: 'This person cannot approve; pick someone else',
+      approverNotConfigured: 'Choose one of the approvers set for this item',
       itemDisabled: 'This item is disabled; pick another',
       sourceItemDisabled: 'The original item is disabled; pick another',
       requiredToSubmit: 'Required to submit',
@@ -2765,65 +2764,6 @@ const enUS = {
         reject: 'Reject',
         withdraw: 'Withdraw',
       },
-    },
-  },
-
-  approvalRules: {
-    title: 'Approval rules',
-    description:
-      'On submission, the first matching rule from the top decides who approves.',
-    note: 'Rules apply only when an approval is submitted; submitted approvals are not affected by changes.',
-    new: 'New rule',
-    newTitle: 'New approval rule',
-    editTitle: 'Edit approval rule',
-    readOnly: 'You can only view this; ask an administrator to change it.',
-    fields: {
-      order: 'Order',
-      item: 'Item',
-      minAmount: 'Minimum amount',
-      approver: 'Approver',
-      enabled: 'Enabled',
-    },
-    minAmountValue: '≥ {{amount}}',
-    minAmountHint:
-      'Applies when the amount is at least this; leave empty for any amount (including none).',
-    orderHint: 'New rules go last; reorder them in the list.',
-    approverDisabled: 'Approver disabled',
-    approverDisabledHint: 'This rule is skipped.',
-    itemDisabled: 'Item disabled',
-    unknownPerson: 'Deleted user',
-    moveUp: 'Move up',
-    moveDown: 'Move down',
-    moveFailed: 'The order did not change. Try again later.',
-    moveChanged: 'The rules just changed; they have been refreshed.',
-    created: 'Created rule {{order}}',
-    createdLast: 'Created approval rule',
-    saved: 'Saved rule {{order}}',
-    enabledToast: 'Enabled rule {{order}}',
-    disabledToast: 'Disabled rule {{order}}',
-    rowActions: 'Actions for rule {{order}}',
-    enableRule: 'Enable rule {{order}}',
-    disable: {
-      title: 'Disable rule {{order}}?',
-      description:
-        'Approvals will no longer get their approver from this rule.',
-      confirm: 'Disable',
-    },
-    empty: {
-      title: 'No approval rules yet',
-      description:
-        'Add a rule so submitted approvals get their approver automatically.',
-      readOnly: 'Ask an administrator to add approval rules.',
-    },
-    delete: {
-      title: 'Delete rule {{order}}?',
-      description:
-        'Submissions will no longer use this rule to choose an approver.',
-      done: 'Deleted rule {{order}}',
-    },
-    form: {
-      approverRequired: 'Pick an approver',
-      amountInvalid: 'Enter an amount of 0 or more with at most two decimals',
     },
   },
 
@@ -2936,10 +2876,8 @@ const enUS = {
     approvals: {
       title: 'Approval process',
       description:
-        'Approvals go from draft to pending, then approved, rejected or withdrawn. The approver is chosen by the approval rules on submission.',
+        'Approvals go from draft to pending, then approved, rejected or withdrawn. The approver is chosen by the approvers setting on submission.',
       diagramLabel: 'Approval process diagram',
-      approverCard: 'Approver',
-      rulesLink: 'Set approval rules',
     },
 
     empty: 'No workflows yet',
@@ -3014,8 +2952,14 @@ const enUS = {
       groups: {
         waitingCustomer: 'Waiting for the customer',
         reopening: 'Reopening',
+        approvers: 'Approvers',
       },
       enabled: 'Enabled',
+      approversDescription:
+        'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone.',
+      approversPlaceholder: 'Choose people or roles',
+      approversNone: 'None set: the applicant chooses',
+      roleOption: '{{title}} (role)',
       remindAfterDays: 'Remind the owner after',
       closeAfterDays: 'Close after',
       closeAfterRemind: 'The closing day must come after the reminder.',
@@ -3608,6 +3552,7 @@ const enUS = {
     readOnly: 'You can view presets; changing them needs an administrator.',
   },
   assignmentRules: {
+    unknownPerson: 'Deleted user',
     title: 'Assignment rules',
     description:
       'Tickets created without an owner are assigned by these rules.',

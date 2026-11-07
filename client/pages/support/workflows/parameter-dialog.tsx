@@ -30,6 +30,7 @@ import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { type ApproverChoice, ApproversField } from './approvers-field.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { wholeNumber } from './numbers.js';
@@ -41,7 +42,27 @@ import {
   parameterHeadingId,
 } from './parameter-specs.js';
 
-type Draft = Readonly<Record<string, string | boolean>>;
+type Draft = Readonly<
+  Record<string, string | boolean | readonly ApproverChoice[]>
+>;
+
+/** Reviewer selections as stored: each choice in a group of its own, so any one of them may decide. */
+function choicesOf(value: unknown): ApproverChoice[] {
+  return Array.isArray(value)
+    ? (value as { type?: unknown; referenceId?: unknown }[]).map((item) => ({
+        type: item.type === 'role' ? 'role' : 'user',
+        referenceId:
+          typeof item.referenceId === 'string' ? item.referenceId : '',
+      }))
+    : [];
+}
+
+/** A days field's text; the other kinds have none. */
+const textOf = (value: Draft[string] | undefined): string =>
+  typeof value === 'string' ? value : '';
+
+const choiceList = (value: Draft[string] | undefined): ApproverChoice[] =>
+  Array.isArray(value) ? [...(value as readonly ApproverChoice[])] : [];
 
 function draftOf(group: ParameterGroup, spec: GroupSpec): Draft {
   return Object.fromEntries(
@@ -51,9 +72,11 @@ function draftOf(group: ParameterGroup, spec: GroupSpec): Draft {
         field.key,
         field.kind === 'switch'
           ? value === true
-          : typeof value === 'number'
-            ? String(value)
-            : '',
+          : field.kind === 'reviewers'
+            ? choicesOf(value)
+            : typeof value === 'number'
+              ? String(value)
+              : '',
       ];
     }),
   );
@@ -69,7 +92,12 @@ function valuesOf(
     values[field.key] =
       field.kind === 'switch'
         ? draft[field.key] === true
-        : wholeNumber(String(draft[field.key] ?? ''));
+        : field.kind === 'reviewers'
+          ? choiceList(draft[field.key]).map((choice, index) => ({
+              group: index + 1,
+              ...choice,
+            }))
+          : wholeNumber(textOf(draft[field.key]));
   return values;
 }
 
@@ -77,8 +105,11 @@ function sameDraft(a: Draft, b: Draft, spec: GroupSpec): boolean {
   return spec.fields.every((field) =>
     field.kind === 'switch'
       ? a[field.key] === b[field.key]
-      : wholeNumber(String(a[field.key] ?? '')) ===
-        wholeNumber(String(b[field.key] ?? '')),
+      : field.kind === 'reviewers'
+        ? JSON.stringify(choiceList(a[field.key])) ===
+          JSON.stringify(choiceList(b[field.key]))
+        : wholeNumber(textOf(a[field.key])) ===
+          wholeNumber(textOf(b[field.key])),
   );
 }
 
@@ -93,6 +124,7 @@ type Problem =
 const GROUP_DESCRIPTION: Readonly<Record<string, string>> = {
   waitingCustomer: 'workflowPresets.waiting.description',
   reopening: 'workflowPresets.reopen.description',
+  approvers: 'workflows.params.approversDescription',
 };
 
 /**
@@ -149,7 +181,7 @@ export function ParameterGroupDialog({
     const found: Record<string, string> = {};
     for (const field of groupSpec.fields) {
       if (field.kind !== 'days') continue;
-      const number = wholeNumber(String(value[field.key] ?? ''));
+      const number = wholeNumber(textOf(value[field.key]));
       if (number === null || number < field.min || number > field.max)
         found[field.key] = t('workflows.params.daysRange', {
           min: field.min,
@@ -163,7 +195,7 @@ export function ParameterGroupDialog({
     return found;
   }
 
-  function change(key: string, value: string | boolean): void {
+  function change(key: string, value: Draft[string]): void {
     const next = { ...draft, [key]: value };
     setDraft(next);
     if (Object.keys(errors).length > 0) setErrors(validate(next));
@@ -383,7 +415,19 @@ export function ParameterGroupDialog({
               </p>
             ) : null}
             {spec.fields.map((field) =>
-              field.kind === 'switch' ? (
+              field.kind === 'reviewers' ? (
+                <Field key={field.key}>
+                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
+                    {t(`approvals.items.${field.key}`)}
+                  </FieldLabel>
+                  <ApproversField
+                    id={parameterFieldId(group.key, field.key)}
+                    value={choiceList(draft[field.key])}
+                    readOnly={readOnly}
+                    onChange={(next) => change(field.key, next)}
+                  />
+                </Field>
+              ) : field.kind === 'switch' ? (
                 <Field key={field.key} orientation='horizontal'>
                   <Switch
                     id={parameterFieldId(group.key, field.key)}
@@ -407,7 +451,7 @@ export function ParameterGroupDialog({
                     <InputGroupInput
                       id={parameterFieldId(group.key, field.key)}
                       inputMode='numeric'
-                      value={String(draft[field.key] ?? '')}
+                      value={textOf(draft[field.key])}
                       disabled={readOnly}
                       aria-invalid={errors[field.key] ? true : undefined}
                       onChange={(event) =>

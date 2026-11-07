@@ -21,16 +21,15 @@ import {
   SubmitRefused,
 } from '../../lifecycles/approvals.js';
 import {
-  APPROVAL_RULES_SETTINGS,
+  WORKFLOWS_SETTINGS,
   APPROVALS_RESOURCE,
   TICKETS_RESOURCE,
 } from '../../support/resources.js';
 import {
   approvalDetail,
   approvalSummaries,
-  approverSuggestion,
+  approverOptions,
   createApproval,
-  ruleApprover,
   submitApproval,
   updateApprovalIf,
   type ApprovalDetailView,
@@ -369,10 +368,10 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     creating,
     describeRoute({
       tags,
-      summary: 'Preview whom the rules pick as approver',
+      summary: "Preview whom an item's approvers setting offers",
       operationId: 'previewApprover',
       description:
-        'Requires `support.approvals` `create`. The approver the current rules give the caller’s request for this item and amount, with the rule that matched, skipping a rule whose approver is the caller; null when no rule applies. Writes nothing.',
+        "Requires `support.approvals` `create`. The people the item's approvers setting offers the caller, by name, without the caller and anyone who can no longer decide. Writes nothing.",
       responses: {
         '200': dataResponse(ApproverPreview),
         ...apiErrorResponses,
@@ -380,11 +379,10 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     }),
     apiValidator('query', ApproverPreviewQuery),
     async (c) => {
-      const { itemId, amount } = c.req.valid('query');
+      const { itemId } = c.req.valid('query');
       return c.json({
-        data: await approverSuggestion(root(), {
+        data: await approverOptions(root(), {
           itemId,
-          amount: amount ?? null,
           applicantId: userIdOf(c),
         }),
       });
@@ -396,14 +394,14 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authenticate,
     authorization,
     requireActionOrSettings([create], {
-      id: APPROVAL_RULES_SETTINGS,
+      id: WORKFLOWS_SETTINGS,
       action: 'read',
     }),
     describeRoute({
       tags,
       summary: 'List the people who can be approvers',
       operationId: 'listApprovalApprovers',
-      description: `Requires \`support.approvals\` \`create\` or the \`${APPROVAL_RULES_SETTINGS}\` settings item's \`read\`. Enabled people by name, never customer (portal) accounts, matching \`q\` by name or email, at most \`limit\` (50 by default). The caller is left out unless \`includeSelf=true\` (the rules editor); nobody approves their own request.`,
+      description: `Requires \`support.approvals\` \`create\` or the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`. Enabled people by name, never customer (portal) accounts, matching \`q\` by name or email, at most \`limit\` (50 by default). The caller is left out unless \`includeSelf=true\` (the approvers setting); nobody approves their own request. \`itemId\` keeps to the people that item's approvers setting offers, when it offers any.`,
       responses: {
         '200': dataResponse(Assignee.array()),
         ...apiErrorResponses,
@@ -411,7 +409,11 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     }),
     apiValidator('query', ApproversQuery),
     async (c) => {
-      const { q, limit, includeSelf } = c.req.valid('query');
+      const { q, limit, includeSelf, itemId } = c.req.valid('query');
+      const offered = itemId
+        ? (await approverOptions(root(), { itemId, applicantId: userIdOf(c) }))
+            .approvers
+        : [];
       let query = database
         .query()
         .selectFrom('user')
@@ -421,6 +423,12 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         .where('deletedAt', 'is', null)
         .where(notCustomer);
       if (includeSelf !== 'true') query = query.where('id', '!=', userIdOf(c));
+      if (offered.length)
+        query = query.where(
+          'id',
+          'in',
+          offered.map((person) => person.id),
+        );
       if (q) {
         // A `%` or `_` the person typed widens the match a little; it reveals nothing beyond the list itself.
         const pattern = `%${q}%`;
@@ -707,10 +715,6 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             values.description = input.description;
           const itemId =
             (values.itemId as string | undefined) ?? str(row.itemId);
-          const amount =
-            input.amount !== undefined
-              ? amountOf(input.amount)
-              : amountOf(row.amount);
           const manual =
             input.approverId !== undefined
               ? input.approverId !== null
@@ -720,19 +724,17 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             Object.assign(values, {
               approverId: input.approverId,
               approverSource: 'manual',
-              ruleId: null,
             });
           } else if (!manual) {
-            // Following the rules: ask them again for the item and amount as they now are.
-            const choice = await ruleApprover(connection, {
+            // Following the setting: the item's one configured approver, if it has exactly one.
+            const { approvers } = await approverOptions(connection, {
               itemId,
-              amount,
               applicantId: me,
             });
+            const only = approvers.length === 1 ? approvers[0] : null;
             Object.assign(values, {
-              approverId: choice?.approverId ?? null,
-              approverSource: choice ? 'rule' : null,
-              ruleId: choice?.ruleId ?? null,
+              approverId: only?.id ?? null,
+              approverSource: only ? 'rule' : null,
             });
           }
           if (

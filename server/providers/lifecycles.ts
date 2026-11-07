@@ -30,7 +30,7 @@ import {
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
 import { emitTicketWebhooks } from '../support/webhook-events.js';
-import { ruleApprover } from '../support/approvals.js';
+import { configuredApprovers } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
@@ -255,7 +255,7 @@ export function approvalLifecycleServices(
         (await activeUsers(connection, [userId])).has(userId),
       personName: async (userId) =>
         (await userNames(connection, [userId])).get(userId)?.name ?? null,
-      ruleApprover: (input) => ruleApprover(connection, input),
+      configuredApprovers: (input) => configuredApprovers(connection, input),
     },
     timeline: {
       ticket: async (ticketId, { at, actor, action, changes }) => {
@@ -311,6 +311,10 @@ export function registerLifecycles(
       approvalLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
       ),
+    parameterConfiguration: {
+      store: parameters,
+      scope: () => LIFECYCLE_PARAMETER_SCOPE,
+    },
   });
   runtime.register(taskLifecycle, {
     services: (handle) =>
@@ -355,12 +359,15 @@ export default class LifecycleProvider extends ServiceProvider<Application> {
       this.parameters(),
     );
     // The preset workflows read the tickets lifecycle's saved groups where no transition runs (the reminder sweep).
+    // A caller may hand the root connection, which is no transaction: the store reads on its own then.
     presetParameters.current = async (groupKey, transaction) =>
       (
         await this.parameters().read(
           LIFECYCLE_PARAMETER_SCOPE,
           groupKey,
-          transaction,
+          transaction && transaction !== this.database().connection()
+            ? transaction
+            : undefined,
         )
       )?.values;
   }

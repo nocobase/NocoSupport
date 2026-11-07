@@ -73,7 +73,8 @@ import {
   type ApprovalDetail,
   type ApprovalItem,
   type ApprovalSummary,
-  type ApproverSuggestion,
+  type ApproverChoices,
+  soleApprover,
   MAX_DESCRIPTION,
 } from './types.js';
 
@@ -349,7 +350,9 @@ function ApprovalForm({
   // Closed without saving: new uploads go (best effort); saved and copied files are kept.
   const savedFilesRef = useRef(false);
   const discardRef = useRef(pending.discard);
-  discardRef.current = pending.discard;
+  useEffect(() => {
+    discardRef.current = pending.discard;
+  });
   useEffect(
     () => () => {
       if (!savedFilesRef.current) discardRef.current();
@@ -433,26 +436,23 @@ function ApprovalForm({
       filesChanged,
   );
 
-  // The rules' approver for the item and amount, 300 ms after they settle (design §3.5).
-  const parsedAmount = parseAmount(values.amount);
-  const previewQuery =
-    values.itemId && parsedAmount !== undefined
-      ? `approvals/approverPreview?itemId=${encodeURIComponent(values.itemId)}${
-          parsedAmount === null ? '' : `&amount=${parsedAmount}`
-        }`
-      : '';
+  // Whom the item's approvers setting offers, 300 ms after the item settles (design §3.5).
+  const previewQuery = values.itemId
+    ? `approvals/approverPreview?itemId=${encodeURIComponent(values.itemId)}`
+    : '';
   const [previewPath, setPreviewPath] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => setPreviewPath(previewQuery), 300);
     return () => window.clearTimeout(timer);
   }, [previewQuery]);
-  const preview = useListData<{ data: ApproverSuggestion | null }>(
-    previewPath,
-    { active: previewPath !== '' },
-  );
-  const suggestion = previewPath ? preview.data?.data : undefined;
-  const suggestedPerson = suggestion?.approver ?? null;
-  // A rule-filled (or empty) approver follows the rules; a hand-picked one stays.
+  const preview = useListData<{ data: ApproverChoices }>(previewPath, {
+    active: previewPath !== '',
+  });
+  const choices = previewPath ? preview.data?.data : undefined;
+  const suggestedPerson = soleApprover(choices);
+  // Several approvers set: the applicant picks one of them, so the picker lists only them.
+  const offered = (choices?.approvers.length ?? 0) > 1 ? choices : undefined;
+  // A setting-filled (or empty) approver follows the setting; a hand-picked one stays.
   const followsRules = values.approver.source !== 'manual';
   const shownApprover: Named | null = followsRules
     ? previewPath && !preview.loading
@@ -623,6 +623,9 @@ function ApprovalForm({
       APPROVER_REQUIRED: { approver: t('approvals.form.approverRequired') },
       APPROVER_IS_APPLICANT: { approver: t('approvals.form.approverSelf') },
       APPROVER_INVALID: { approver: t('approvals.form.approverInvalid') },
+      APPROVER_NOT_CONFIGURED: {
+        approver: t('approvals.form.approverNotConfigured'),
+      },
     };
     const mapped = byReason[reason];
     if (reason === 'FILE_NOT_ATTACHABLE')
@@ -786,15 +789,19 @@ function ApprovalForm({
         </Button>
       </span>
     );
-  else if (followsRules && suggestion)
+  else if (followsRules && suggestedPerson)
     hint = (
       <span className='flex flex-col gap-1'>
-        <span>
-          {t('approvals.approverHint.rule', {
-            rule: format.ruleSummary(suggestion.rule),
-          })}
-        </span>
+        <span>{t('approvals.approverHint.rule')}</span>
         <span>{t('approvals.approverHint.rematch')}</span>
+      </span>
+    );
+  else if (offered)
+    hint = (
+      <span>
+        {t('approvals.approverHint.choose', {
+          count: offered.approvers.length,
+        })}
       </span>
     );
   else if (followsRules)
@@ -1038,6 +1045,9 @@ function ApprovalForm({
             id={fieldId('approver')}
             name='approver'
             path='approvalApprovers'
+            query={
+              offered && values.itemId ? { itemId: values.itemId } : undefined
+            }
             mark={personMark}
             value={shownApprover}
             onChange={(person) =>

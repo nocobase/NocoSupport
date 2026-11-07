@@ -2,11 +2,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useMemo } from 'react';
 
 import { useTicketFormat } from '../tickets/format.js';
-import {
-  type ApprovalItemRef,
-  type ApprovalRuleRef,
-  BUILT_IN_ITEMS,
-} from './types.js';
+import { type ApprovalItemRef, BUILT_IN_ITEMS } from './types.js';
 
 export interface ApprovalFormat {
   /** `A-12`. */
@@ -15,8 +11,6 @@ export interface ApprovalFormat {
   readonly itemName: (item: ApprovalItemRef | null | undefined) => string;
   /** An amount as `1,000.00` in the current language, without a currency (phase one). */
   readonly amount: (amount: string | number) => string;
-  /** "Refund, amount ≥ 1,000.00" / "Any item" — what a rule matches. */
-  readonly ruleSummary: (rule: ApprovalRuleRef) => string;
   readonly dateTime: (iso: string) => string;
   readonly fullDateTime: (iso: string) => string;
   /** A ticket's `#1009`. */
@@ -49,15 +43,6 @@ export function useApprovalFormat(): ApprovalFormat {
       number: (number) => t('approvals.numberLabel', { number }),
       itemName,
       amount,
-      ruleSummary: (rule) => {
-        const item = rule.item ? itemName(rule.item) : t('approvals.anyItem');
-        return rule.minAmount === null
-          ? item
-          : t('approvals.ruleWithAmount', {
-              item,
-              amount: amount(rule.minAmount),
-            });
-      },
       dateTime: ticketFormat.dateTime,
       fullDateTime: ticketFormat.fullDateTime,
       ticketNumber: ticketFormat.number,

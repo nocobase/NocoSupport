@@ -18,7 +18,6 @@ import {
   MessageCircle,
   MessagesSquare,
   Paperclip,
-  Route,
   Shuffle,
   Slack,
   SquareCheckBig,
@@ -807,43 +806,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Who approves what, in matching order: /settings/approval-rules (approvals design §3.10).
-    parent: 'settings',
-    name: 'approvalRules',
-    path: '/approval-rules',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.approvalRules' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.approvalRules', icon: Route },
-    componentLoader: () => import('./pages/support/approval-rules/index.js'),
-    children: [
-      {
-        name: 'approvalRulesNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalRules' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-rules/dialog.js'),
-      },
-      {
-        name: 'approvalRulesEdit',
-        path: ':ruleId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalRules' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-rules/dialog.js'),
-      },
-    ],
-  },
-  {
-    // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5), right
-    // after Approval rules. `read` opens it; the editor pages and every change need `update`.
+    // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5). `read` opens it; the editor pages and every change need `update`.
     parent: 'settings',
     name: 'assignmentRules',
     path: '/assignment-rules',

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
-import { Page, PageSize, Search, Version } from './shared.js';
+import { Page, PageSize, Search } from './shared.js';
 import { AvailableTransition, FileIds, SupportFile } from './ticket-schemas.js';
 
 // Request and response schemas of the approvals feature's endpoints.
@@ -62,14 +62,6 @@ export const ApprovalSummary = z
   })
   .meta({ ref: 'SupportApprovalSummary' });
 
-export const ApprovalRuleRef = z
-  .object({
-    id: z.string(),
-    item: ApprovalItemRef.nullable().meta({ description: 'Null: any item.' }),
-    minAmount: AmountText.nullable(),
-  })
-  .meta({ ref: 'SupportApprovalRuleRef' });
-
 export const ApprovalHistoryEntry = z
   .object({
     transition: z.string().meta({
@@ -103,11 +95,7 @@ export const ApprovalDetail = ApprovalSummary.extend({
   description: z.string().nullable(),
   approverSource: z.enum(['rule', 'manual']).nullable().meta({
     description:
-      '`rule` when a rule picked the approver (`ruleId`), `manual` when the applicant did.',
-  }),
-  rule: ApprovalRuleRef.nullable().meta({
-    description:
-      'The rule that picked the approver, as it is now; null when the applicant chose, or it was deleted.',
+      "`rule` when the item's approvers setting named this one person, `manual` when the applicant chose.",
   }),
   decisionComment: z.string().nullable(),
   statusChangedAt: Instant,
@@ -115,13 +103,10 @@ export const ApprovalDetail = ApprovalSummary.extend({
     description:
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
-  suggestedApprover: z
-    .object({ approver: Named.nullable(), rule: ApprovalRuleRef })
-    .nullable()
-    .meta({
-      description:
-        'For a draft: whom the current rules would pick, skipping the applicant. Null when no rule applies.',
-    }),
+  approverChoices: z.object({ approvers: Named.array() }).nullable().meta({
+    description:
+      "For a draft: whom the item's approvers setting offers, without the applicant; empty means anyone. Null after submission.",
+  }),
   isApplicant: z.boolean(),
   isApprover: z.boolean(),
   available: AvailableTransition.array(),
@@ -214,14 +199,41 @@ export const UpdateApprovalInput = z
     message: 'Send at least one field to change.',
   });
 
-export const ApproverPreviewQuery = z.object({
-  itemId: Id,
-  amount: z.coerce.number().finite().min(0).optional(),
+export const ApproverOption = z
+  .object({
+    id: z.string().meta({ description: '`user:<id>` or `role:<key>`.' }),
+    type: z.enum(['user', 'role']),
+    name: z.string().nullable().meta({ description: "A person's name." }),
+    title: z
+      .union([
+        z.string(),
+        z.object({ key: z.string(), ns: z.string().optional() }),
+      ])
+      .nullable()
+      .meta({
+        description:
+          "A role's title as stored: text, or a translation reference; null without one.",
+      }),
+  })
+  .meta({ ref: 'SupportApproverOption' });
+
+export const ApproverOptionsQuery = z.object({
+  q: Search,
+  ids: z.string().max(4000).optional().meta({
+    description:
+      'Comma-separated `user:<id>` and `role:<key>`: these, for showing what is already chosen.',
+  }),
 });
 
+export const ApproverPreviewQuery = z.object({ itemId: Id });
+
 export const ApproverPreview = z
-  .object({ approver: Named.nullable(), rule: ApprovalRuleRef })
-  .nullable()
+  .object({
+    approvers: Named.array().meta({
+      description:
+        'One person: they decide. Several: the applicant picks one of them. None: the applicant picks anyone.',
+    }),
+  })
   .meta({ ref: 'SupportApproverPreview' });
 
 export const ApproversQuery = z.object({
@@ -229,7 +241,11 @@ export const ApproversQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(50),
   includeSelf: z.enum(['true', 'false']).optional().meta({
     description:
-      'The rules editor lists the caller too; the approval form leaves it out.',
+      'The approvers setting lists the caller too; the approval form leaves it out.',
+  }),
+  itemId: Id.optional().meta({
+    description:
+      "Only the people this item's approvers setting offers the caller, when it offers any.",
   }),
 });
 
@@ -270,61 +286,6 @@ export const ApprovalItem = z
 
 export const ApprovalItemsQuery = z.object({
   enabled: z.enum(['true', 'false']).optional(),
-});
-
-export const ApprovalRule = z
-  .object({
-    id: z.string(),
-    itemId: z.string().nullable().meta({ description: 'Null: any item.' }),
-    item: ApprovalItemRef.extend({ enabled: z.boolean() }).nullable(),
-    minAmount: AmountText.nullable().meta({
-      description:
-        'The rule applies from this amount on; null: any amount, and requests without one.',
-    }),
-    approverId: z.string(),
-    approver: NamedOrNull.extend({
-      enabled: z.boolean().meta({
-        description:
-          'False when the approver is disabled, gone or not a colleague: matching skips the rule.',
-      }),
-    }),
-    sort: z.number().int(),
-    enabled: z.boolean(),
-    updatedAt: Instant,
-    version: z.number().int(),
-  })
-  .meta({ ref: 'SupportApprovalRule' });
-
-export const ApprovalRuleParams = z.object({ ruleId: Id });
-
-export const ApprovalRuleInput = z.strictObject({
-  itemId: Id.nullable().default(null),
-  minAmount: Amount.nullable().default(null),
-  approverId: Id,
-  sort: z.number().int().min(-100000).max(100000).optional().meta({
-    description: 'Leave it out to put the rule last.',
-  }),
-  enabled: z.boolean().default(true),
-});
-
-export const ReorderApprovalRulesInput = z.strictObject({
-  order: z
-    .array(z.strictObject({ id: Id, version: Version }))
-    .min(1)
-    .max(1000)
-    .meta({
-      description:
-        'Every rule, in the new matching order, with the version that was read.',
-    }),
-});
-
-export const UpdateApprovalRuleInput = z.strictObject({
-  version: Version,
-  itemId: Id.nullable().optional(),
-  minAmount: Amount.nullable().optional(),
-  approverId: Id.optional(),
-  sort: z.number().int().min(-100000).max(100000).optional(),
-  enabled: z.boolean().optional(),
 });
 
 export const DecisionInput = z.object({

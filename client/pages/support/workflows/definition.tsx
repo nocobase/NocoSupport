@@ -48,10 +48,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
   const { lifecycle = '' } = useParams();
   const title = useWorkflowTitle();
   const labels = useLifecycleLabels(lifecycle);
-  const rulesRead = useCan({
-    resource: { type: 'settings', id: 'support.approvalRules' },
-    action: 'read',
-  });
   const update = useCan({
     resource: { type: 'settings', id: 'support.workflows' },
     action: 'update',
@@ -201,23 +197,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
                     ? t('workflows.approvals.diagramLabel')
                     : t('workflows.diagramLabel')
               }
-              // The approver comes from the approval rules, an app-owned editor rather than a lifecycle parameter:
-              // the Pending node links there for who may read them (approvals design §3.11, Lifecycle UI stateActions).
-              stateActions={
-                workflow.name === 'approvals' && rulesRead.can
-                  ? (state) =>
-                      state.name === 'pending' ? (
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          nativeButton={false}
-                          render={<Link to='/settings/approval-rules' />}
-                        >
-                          {t('workflows.approvals.rulesLink')}
-                        </Button>
-                      ) : null
-                  : undefined
-              }
               presentation='process'
               stateKind={() => 'work'}
               stateLabel={(state) => labels.state(state.name)}
@@ -247,9 +226,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
         }
         // Left out when its parameters open from the diagram, which then takes the whole width.
         parameters={
-          workflow.name === 'approvals' ? (
-            <ApproverCard canRead={rulesRead.can} />
-          ) : groups.length > 0 ? undefined : (
+          groups.length > 0 ? undefined : (
             <Empty className='min-h-40 border border-dashed p-6 md:p-6'>
               <EmptyDescription>{t('workflows.noParameters')}</EmptyDescription>
             </Empty>
@@ -265,36 +242,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
           onSaved={request.reload}
           onClose={closeGroup}
         />
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The approval process has no lifecycle parameters: its approver comes from the approval rules (design §3.11). This
- * card says so in the parameters slot and links there for who may read them.
- */
-function ApproverCard({
-  canRead,
-}: {
-  readonly canRead: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div className='flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 text-sm'>
-      <h3 className='font-medium'>{t('workflows.approvals.approverCard')}</h3>
-      <p className='text-muted-foreground'>
-        {t('workflows.approvals.description')}
-      </p>
-      {canRead ? (
-        <Button
-          variant='outline'
-          size='sm'
-          nativeButton={false}
-          render={<Link to='/settings/approval-rules' />}
-        >
-          {t('workflows.approvals.rulesLink')}
-        </Button>
       ) : null}
     </div>
   );

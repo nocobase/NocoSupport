@@ -1,4 +1,4 @@
-// The ticket workflow's parameter groups as the definition page edits them (preset workflows design §4.1).
+// The workflows' parameter groups as the definition page edits them (preset workflows design §4.1).
 
 export interface ParameterGroup {
   readonly key: string;
@@ -9,6 +9,8 @@ export interface ParameterGroup {
 
 export type FieldSpec =
   | { readonly key: string; readonly kind: 'switch' }
+  /** An approval item's approvers: people and roles, its key the item's. */
+  | { readonly key: string; readonly kind: 'reviewers' }
   | {
       readonly key: string;
       readonly kind: 'days';
@@ -29,8 +31,8 @@ export interface GroupSpec {
 }
 
 /**
- * The ticket workflow's parameter groups, in the page's order (preset workflows design §4.1). A group the server
- * declares that is not listed here is not shown.
+ * The workflows' parameter groups, in the page's order (preset workflows design §4.1). A group the server declares
+ * that is not listed here is not shown.
  */
 export const GROUP_SPECS: Readonly<Record<string, GroupSpec>> = {
   waitingCustomer: {
@@ -53,9 +55,20 @@ export const GROUP_SPECS: Readonly<Record<string, GroupSpec>> = {
     anchor: 'reopening',
     fields: [{ key: 'reopenWithinDays', kind: 'days', min: 1, max: 90 }],
   },
+  // The approval workflow's: each item's approvers, the item keys fixed in code (server/lifecycles/approvals.ts).
+  approvers: {
+    anchor: 'approvers',
+    fields: [
+      { key: 'refund', kind: 'reviewers' },
+      { key: 'discount', kind: 'reviewers' },
+      { key: 'extendService', kind: 'reviewers' },
+      { key: 'outOfScope', kind: 'reviewers' },
+      { key: 'other', kind: 'reviewers' },
+    ],
+  },
 };
 
-export const GROUP_ORDER = ['waitingCustomer', 'reopening'];
+export const GROUP_ORDER = ['waitingCustomer', 'reopening', 'approvers'];
 
 /** The id of a field's control, for focusing it from the diagram or a link. */
 export function parameterFieldId(group: string, field: string): string {

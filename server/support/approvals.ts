@@ -1,4 +1,4 @@
-// Business approvals: matching the approval rules, and the read models the routes answer with.
+// Business approvals: whom an item's approvers setting names, and the read models the routes answer with.
 
 import { randomUUID } from 'node:crypto';
 
@@ -10,12 +10,18 @@ import type {
 } from '@nocobase/lifecycle';
 
 import {
+  resolveReviewerSelections,
+  type ReviewerSelection,
+} from '@nocobase/lifecycle';
+
+import {
   amountOf,
   APPROVAL_LIFECYCLE,
+  APPROVERS_GROUP,
   type ApprovalState,
-  type ApproverChoice,
 } from '../lifecycles/approvals.js';
 import { filesOf } from './files.js';
+import { presetParameters } from './presets.js';
 import { toDate } from './ticket-rows.js';
 import {
   activeUsers,
@@ -47,134 +53,81 @@ export function amountText(value: unknown): string | null {
   return amount === null ? null : amount.toFixed(2);
 }
 
-// Rules.
+// Approvers.
 
-export interface ApprovalRule {
-  readonly id: string;
-  readonly itemId: string | null;
-  readonly minAmount: number | null;
-  readonly approverId: string;
-  readonly sort: number;
-  readonly enabled: boolean;
-}
-
-export function ruleOf(row: Row): ApprovalRule {
-  return {
-    id: str(row.id),
-    itemId: text(row.itemId),
-    minAmount: amountOf(row.minAmount),
-    approverId: str(row.approverId),
-    sort: Number(row.sort ?? 0),
-    enabled: Boolean(row.enabled),
-  };
+/** An approval item's key, which its approvers setting is kept under. */
+async function itemKeyOf(
+  connection: DatabaseConnection,
+  itemId: string,
+): Promise<string | null> {
+  const row = await connection.query
+    .selectFrom('approvalItems')
+    .select('key')
+    .where('id', '=', itemId)
+    .executeTakeFirst();
+  return row ? str(row.key) : null;
 }
 
 /**
- * The first enabled rule, by `sort` then id, whose item matches (or is any item) and whose minimum amount the amount
- * reaches (a request without an amount matches only rules without a minimum), skipping a rule whose approver is the
- * applicant or can no longer decide. Null when none is left: the applicant chooses the approver.
+ * Whom the item's approvers setting names: the people it names and everyone holding a role it names, without the
+ * applicant and anyone who can no longer decide (a disabled or customer account). Empty when nothing is set.
  */
-export function matchApprovalRule(
-  rules: readonly ApprovalRule[],
-  request: {
-    readonly itemId: string;
-    readonly amount: number | null;
-    readonly applicantId: string;
-  },
-  eligible: (userId: string) => boolean,
-): ApprovalRule | null {
-  const ordered = [...rules].sort(
-    (a, b) => a.sort - b.sort || a.id.localeCompare(b.id),
-  );
-  for (const rule of ordered) {
-    if (!rule.enabled) continue;
-    if (rule.itemId !== null && rule.itemId !== request.itemId) continue;
-    if (
-      rule.minAmount !== null &&
-      (request.amount === null || request.amount < rule.minAmount)
-    )
-      continue;
-    if (rule.approverId === request.applicantId) continue;
-    if (!eligible(rule.approverId)) continue;
-    return rule;
-  }
-  return null;
-}
-
-/** The approver the current rules give a request, read through `connection`. */
-export async function ruleApprover(
+export async function configuredApprovers(
   connection: DatabaseConnection,
-  request: { itemId: string; amount: number | null; applicantId: string },
-): Promise<ApproverChoice | null> {
-  const rules = (
-    await connection.query.selectFrom('approvalRules').selectAll().execute()
-  ).map(ruleOf);
-  const eligible = await activeUsers(connection, [
-    ...new Set(
-      rules.filter((rule) => rule.enabled).map((rule) => rule.approverId),
-    ),
-  ]);
-  const rule = matchApprovalRule(rules, request, (id) => eligible.has(id));
-  return rule
-    ? { approverId: rule.approverId, ruleId: rule.id, source: 'rule' }
-    : null;
+  input: { readonly itemKey: string; readonly applicantId: string },
+): Promise<string[]> {
+  const read = presetParameters.current;
+  const stored = read ? await read(APPROVERS_GROUP, connection) : undefined;
+  const selections = (stored?.[input.itemKey] ??
+    []) as unknown as ReviewerSelection[];
+  if (!selections.length) return [];
+  const people = await resolveReviewerSelections(
+    selections,
+    {
+      scope: 'approvals',
+      applicantId: input.applicantId,
+      transactionHandle: connection,
+    },
+    {
+      selectors: {
+        user: async (id) => [id],
+        role: async (key) =>
+          (
+            await connection.query
+              .selectFrom('authorizationPermissionSetAssignments')
+              .select('subjectId')
+              .where('subjectType', '=', 'user')
+              .where('permissionSetKey', '=', key)
+              .execute()
+          ).map((row) => str(row.subjectId)),
+      },
+      eligible: async (userId) =>
+        userId !== input.applicantId &&
+        (await activeUsers(connection, [userId])).has(userId),
+    },
+  );
+  return [...people];
 }
 
-export interface ApprovalRuleRefView {
-  id: string;
-  item: ApprovalItemView | null;
-  minAmount: string | null;
-}
-
-/** Rules by id as an approval shows them: item and minimum, as they are now. */
-export async function ruleRefs(
+/** The people an item's approvers setting gives the caller to choose from, by name; empty means anyone. */
+export async function approverOptions(
   connection: DatabaseConnection,
-  ids: readonly (string | null | undefined)[],
-): Promise<Map<string, ApprovalRuleRefView>> {
-  const rules = await byIds(
-    connection,
-    'approvalRules',
-    ['id', 'itemId', 'minAmount'],
-    ids.filter(Boolean),
-  );
-  const items = await byIds(
-    connection,
-    'approvalItems',
-    ['id', 'key', 'name'],
-    [...rules.values()].map((rule) => rule.itemId),
-  );
-  return new Map(
-    [...rules.values()].map((rule) => {
-      const item = rule.itemId ? items.get(str(rule.itemId)) : undefined;
-      return [
-        str(rule.id),
-        {
-          id: str(rule.id),
-          item: item
-            ? { id: str(item.id), key: str(item.key), name: text(item.name) }
-            : null,
-          minAmount: amountText(rule.minAmount),
-        },
-      ];
-    }),
-  );
-}
-
-/** Whom the current rules pick for a request, with the rule; null when none applies. */
-export async function approverSuggestion(
-  connection: DatabaseConnection,
-  request: { itemId: string; amount: number | null; applicantId: string },
-): Promise<{ approver: Named | null; rule: ApprovalRuleRefView } | null> {
-  const choice = await ruleApprover(connection, request);
-  if (!choice?.ruleId) return null;
-  const [people, rules] = await Promise.all([
-    userNames(connection, [choice.approverId]),
-    ruleRefs(connection, [choice.ruleId]),
-  ]);
-  const rule = rules.get(choice.ruleId);
-  return rule
-    ? { approver: people.get(choice.approverId) ?? null, rule }
-    : null;
+  request: { itemId: string; applicantId: string },
+): Promise<{ approvers: Named[] }> {
+  const itemKey = await itemKeyOf(connection, request.itemId);
+  const ids = itemKey
+    ? await configuredApprovers(connection, {
+        itemKey,
+        applicantId: request.applicantId,
+      })
+    : [];
+  const names = await userNames(connection, ids);
+  return {
+    approvers: ids
+      .map((id) => names.get(id))
+      .filter((person): person is Named => Boolean(person))
+      .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')),
+  };
 }
 
 // Writes.
@@ -184,7 +137,7 @@ export interface NewApproval {
   itemId: string;
   amount: number | null;
   description: string | null;
-  /** Chosen by the applicant; null to follow the rules. */
+  /** Chosen by the applicant; null to take the item's one configured approver, if it has one. */
   approverId: string | null;
 }
 
@@ -199,13 +152,13 @@ export async function createApproval(
 ): Promise<{ id: string; number: number }> {
   const id = randomUUID();
   const number = await allocateNumber(connection, APPROVAL_NUMBER_COUNTER);
-  const suggested = input.approverId
+  const itemKey = input.approverId
     ? null
-    : await ruleApprover(connection, {
-        itemId: input.itemId,
-        amount: input.amount,
-        applicantId,
-      });
+    : await itemKeyOf(connection, input.itemId);
+  const configured = itemKey
+    ? await configuredApprovers(connection, { itemKey, applicantId })
+    : [];
+  const suggested = configured.length === 1 ? configured[0] : null;
   await runtime.create(
     APPROVAL_LIFECYCLE,
     {
@@ -216,9 +169,8 @@ export async function createApproval(
       amount: input.amount,
       description: input.description,
       applicantId,
-      approverId: input.approverId ?? suggested?.approverId ?? null,
+      approverId: input.approverId ?? suggested,
       approverSource: input.approverId ? 'manual' : suggested ? 'rule' : null,
-      ruleId: suggested?.ruleId ?? null,
       submittedAt: null,
       decidedAt: null,
       decisionComment: null,
@@ -379,22 +331,18 @@ export async function approvalDetail(
         .executeTakeFirst()
     : undefined;
   const status = str(row.status) as ApprovalState;
-  // A draft shows whom the current rules would pick, so the form can offer it.
-  const suggestedApprover =
+  // A draft shows whom the item's approvers setting offers, so the form can offer it.
+  const approverChoices =
     status === 'draft'
-      ? await approverSuggestion(connection, {
+      ? await approverOptions(connection, {
           itemId: str(row.itemId),
-          amount: amountOf(row.amount),
           applicantId: str(row.applicantId),
         })
       : null;
-  const [rules, actors] = await Promise.all([
-    ruleRefs(connection, [text(row.ruleId)]),
-    userNames(
-      connection,
-      extras.transitions.map((entry) => entry.actorId),
-    ),
-  ]);
+  const actors = await userNames(
+    connection,
+    extras.transitions.map((entry) => entry.actorId),
+  );
   const approver = summary.approver;
   const history = extras.transitions.map((entry) => {
     const comment =
@@ -429,11 +377,10 @@ export async function approvalDetail(
     description: text(row.description),
     approverSource: (text(row.approverSource) ?? null) as
       'rule' | 'manual' | null,
-    rule: rules.get(str(row.ruleId)) ?? null,
     decisionComment: text(row.decisionComment),
     statusChangedAt: iso(row.statusChangedAt) ?? '',
     version: Number(row.lifecycleVersion ?? 0),
-    suggestedApprover,
+    approverChoices,
     isApplicant: str(row.applicantId) === extras.userId,
     isApprover:
       Boolean(row.approverId) && str(row.approverId) === extras.userId,

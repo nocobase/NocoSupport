@@ -28,8 +28,6 @@ export const SERVICES_SETTINGS = 'support.services';
 /** The tag dictionary settings item. */
 export const TAGS_SETTINGS = 'support.tags';
 /** The ticket sub-status dictionary settings item. */
-/** The approval rules settings item: who approves what. */
-export const APPROVAL_RULES_SETTINGS = 'support.approvalRules';
 /** The auto-assignment rules settings item: who gets a ticket created without an owner. */
 export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
 /** Attachments: the upload policy, the storage status and the file list (metadata only). */
