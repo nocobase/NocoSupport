@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
+import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
 import AgentRunsPage from '../../client/pages/support/agent/runs.js';
 import {
   apiError,
@@ -59,6 +60,7 @@ function settingsApi(
     customerAgent: 'off',
     followUp: 'suggest',
     grouping: 'suggest',
+    review: 'off',
     customerTrust: bar,
     ...given,
   };
@@ -135,6 +137,7 @@ it('saves the switch with the model and the version it read', async () => {
         customerAgent: 'off',
         followUp: 'suggest',
         grouping: 'suggest',
+        review: 'off',
         customerTrust: bar,
       },
     });
@@ -265,4 +268,54 @@ it('says when sending was turned on but the figures have since fallen, and when 
   );
   await user.click(screen.getByRole('button', { name: copy.save }));
   expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
+});
+
+it('lists reviews with their issues and the averages, and narrows to poor ones by agents', async () => {
+  const reviews = enUS.replyReviews;
+  const api = vi.fn((_call: ApiCall) => ({
+    data: [
+      {
+        id: 'v-1',
+        ticket: { id: 't-1', number: 1024, title: 'Refund' },
+        entryId: 'e-1',
+        author: { type: 'agent', id: null, name: null },
+        excerpt: 'It will arrive tomorrow for sure.',
+        score: 2,
+        issues: [{ kind: 'promise', note: 'Nothing backs “for sure”.' }],
+        createdAt: '2026-11-07T08:00:00.000Z',
+      },
+    ],
+    meta: {
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      average: { person: 4.2, agent: null },
+    },
+  }));
+  renderSupport(<ReplyReviewsPage />, { api, grants: reader });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(/Refund/)).toBeTruthy();
+  expect(screen.getByText('Nothing backs “for sure”.')).toBeTruthy();
+  expect(screen.getByText(reviews.kinds.promise)).toBeTruthy();
+  expect(
+    screen.getByText(
+      reviews.averages.replace('{{person}}', '4.2').replace('{{agent}}', '—'),
+    ),
+  ).toBeTruthy();
+  await user.click(screen.getByRole('checkbox', { name: reviews.poorOnly }));
+  await user.click(screen.getByRole('combobox', { name: reviews.author }));
+  await user.click(
+    await screen.findByRole('option', { name: reviews.authors.agent }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path === 'supportReplyReviews' &&
+          call.query?.author === 'agent' &&
+          call.query.poor === 'true',
+      ),
+    ).toBe(true),
+  );
 });

@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import { agentRunResult } from '../../providers/support-agents/service.js';
+import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
 import {
   conversationOf,
   worthSummarizing,
@@ -26,6 +27,7 @@ import {
   customerTrustOf,
   HANDOFF_REASONS,
   HELD_REASONS,
+  POOR_REVIEW_SCORE,
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
   type AgentAction,
@@ -37,7 +39,7 @@ import {
   TICKETS_RESOURCE,
 } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
-import { sortableId, toDate } from '../../support/ticket-rows.js';
+import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import { createTask, linkTask } from '../../support/tasks.js';
 import { byIds, userNames } from '../../support/tickets.js';
 import { PRIORITIES } from '../../support/values.js';
@@ -119,6 +121,12 @@ const AgentRun = z
               'For a grouping, what it found; `proposed` of them were put to owners.',
           }),
         proposed: z.number().int().optional(),
+        score: z.number().int().optional().meta({
+          description: 'For a review, the score from 1 to 5, and its issues.',
+        }),
+        issues: z
+          .array(z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }))
+          .optional(),
         sent: z.boolean().optional().meta({
           description: 'Whether the customer agent sent the reply itself.',
         }),
@@ -415,6 +423,14 @@ export function agentRunRoutes(
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
+        if (typeof result.score === 'number')
+          return {
+            score: result.score,
+            issues: (result.issues ?? []) as {
+              kind: (typeof REVIEW_ISSUES)[number];
+              note: string;
+            }[],
+          };
         if (Array.isArray(result.groups))
           return {
             groups: (result.groups as Record<string, unknown>[]).map(
@@ -540,6 +556,151 @@ export function agentRunRoutes(
         })),
       );
       return c.json({ data });
+    },
+  );
+
+  const ReplyReview = z
+    .object({
+      id: z.string(),
+      ticket: z
+        .object({ id: z.string(), number: z.number(), title: z.string() })
+        .nullable(),
+      entryId: z.string(),
+      author: z.object({
+        type: z.enum(['person', 'agent']),
+        id: z.string().nullable(),
+        name: z.string().nullable().meta({
+          description: 'The colleague’s name; null for an agent.',
+        }),
+      }),
+      excerpt: z.string().meta({
+        description: 'The start of the reply, for telling which it was.',
+      }),
+      score: z.number().int(),
+      issues: z.array(
+        z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }),
+      ),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportReplyReview' });
+
+  routes.get(
+    '/supportReplyReviews',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the reviews of replies customers were sent',
+      operationId: 'listSupportReplyReviews',
+      description: `Newest first, with the average score of the last 30 days by colleagues and by agents. \`poor\` keeps those at ${POOR_REVIEW_SCORE} or under, which for an agent's reply count against letting it send. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z.object({
+            data: z.array(ReplyReview),
+            meta: z.object({
+              total: z.number().int(),
+              page: z.number().int(),
+              pageSize: z.number().int(),
+              average: z.object({
+                person: z.number().nullable(),
+                agent: z.number().nullable(),
+              }),
+            }),
+          }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        author: z.enum(['person', 'agent']).optional(),
+        poor: z.enum(['true', 'false']).optional(),
+      }),
+    ),
+    async (c) => {
+      const { page, pageSize, author, poor } = c.req.valid('query');
+      let listQuery = root().query.selectFrom('supportReplyReviews');
+      if (author) listQuery = listQuery.where('authorType', '=', author);
+      if (poor === 'true')
+        listQuery = listQuery.where('score', '<=', POOR_REVIEW_SCORE);
+      const [{ total }] = await listQuery
+        .select((eb) => [eb.fn.countAll<number>().as('total')])
+        .execute();
+      const rows = await listQuery
+        .selectAll()
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const averages = await root()
+        .query.selectFrom('supportReplyReviews')
+        .select((eb) => [
+          'authorType',
+          eb.fn.avg<number>('score').as('average'),
+        ])
+        .where('createdAt', '>=', since)
+        .groupBy('authorType')
+        .execute();
+      const averageOf = (type: string) => {
+        const row = averages.find((item) => item.authorType === type);
+        return row ? Math.round(Number(row.average) * 10) / 10 : null;
+      };
+      const [tickets, people, entries] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          rows.map((row) => str(row.ticketId)),
+        ),
+        userNames(root(), rows.map((row) => str(row.authorId)).filter(Boolean)),
+        byIds(
+          root(),
+          'ticketEntries',
+          ['id', 'content'],
+          rows.map((row) => str(row.entryId)),
+        ),
+      ]);
+      return c.json({
+        data: rows.map((row) => {
+          const ticket = tickets.get(str(row.ticketId));
+          const authorId = str(row.authorId) || null;
+          return {
+            id: str(row.id),
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            entryId: str(row.entryId),
+            author: {
+              type: row.authorType === 'agent' ? 'agent' : 'person',
+              id: authorId,
+              name: authorId ? (people.get(authorId)?.name ?? null) : null,
+            },
+            excerpt: str(entries.get(str(row.entryId))?.content).slice(0, 200),
+            score: Number(row.score),
+            issues:
+              parseJson<
+                { kind: (typeof REVIEW_ISSUES)[number]; note: string }[]
+              >(row.issues) ?? [],
+            createdAt: toDate(row.createdAt)!.toISOString(),
+          };
+        }),
+        meta: {
+          total: Number(total),
+          page,
+          pageSize,
+          average: { person: averageOf('person'), agent: averageOf('agent') },
+        },
+      });
     },
   );
 

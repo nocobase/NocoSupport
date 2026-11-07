@@ -7,6 +7,7 @@ import {
   judgeCustomerReply,
   judgeFollowUp,
   judgeGrouping,
+  judgeReview,
   judgeTriage,
   reportOf,
   type TriageEvalSet,
@@ -18,6 +19,7 @@ import {
 } from '../../server/providers/support-agents/draft.js';
 import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
 import { parseGrouping } from '../../server/providers/support-agents/grouping.js';
+import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -81,6 +83,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'ticket-assistant',
     'follow-up',
     'ticket-grouping',
+    'reply-review',
   ]) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
@@ -256,4 +259,31 @@ test('a grouping keeps only tickets it was shown, from two companies, each in on
   expect(
     judgeGrouping([{ tickets: [1, 3], task: null }], { groups: [] }),
   ).toEqual(['found 1 group(s)']);
+});
+
+test('a review keeps a score from 1 to 5 and issues of known kinds, and is judged by both', () => {
+  expect(
+    parseReview(
+      JSON.stringify({
+        score: 2,
+        issues: [{ kind: 'promise', note: ' “一定到账” ' }],
+      }),
+    ),
+  ).toEqual({ score: 2, issues: [{ kind: 'promise', note: '“一定到账”' }] });
+  expect(() => parseReview(JSON.stringify({ score: 7, issues: [] }))).toThrow();
+  expect(() =>
+    parseReview(
+      JSON.stringify({ score: 3, issues: [{ kind: 'rude', note: '' }] }),
+    ),
+  ).toThrow();
+
+  const poor = { score: 2, issues: [{ kind: 'promise' }] };
+  expect(judgeReview(poor, { max: 2, finds: ['promise'] })).toEqual([]);
+  expect(judgeReview(poor, { min: 4, clears: ['promise'] })).toEqual([
+    'scored 2 under 4',
+    'found promise',
+  ]);
+  expect(judgeReview({ score: 3, issues: [] }, { finds: ['tone'] })).toEqual([
+    'found none of tone',
+  ]);
 });

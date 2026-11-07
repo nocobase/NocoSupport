@@ -46,6 +46,7 @@ interface Setting {
     readonly customerAgent: CustomerLevel;
     readonly followUp: 'suggest' | 'off';
     readonly grouping: 'suggest' | 'off';
+    readonly review: 'on' | 'off';
     readonly customerTrust: Bar;
   };
 }
@@ -183,6 +184,7 @@ function Form({
   );
   const [followUp, setFollowUp] = useState(setting.values.followUp);
   const [grouping, setGrouping] = useState(setting.values.grouping);
+  const [review, setReview] = useState(setting.values.review);
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -244,6 +246,7 @@ function Form({
             customerAgent,
             followUp,
             grouping,
+            review,
             customerTrust: bar,
           },
         },
@@ -489,6 +492,20 @@ function Form({
             <FieldDescription>
               {t('agentSettings.groupingHint')}
             </FieldDescription>
+          </div>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-review'
+            disabled={!editable}
+            checked={review === 'on'}
+            onCheckedChange={(checked) => setReview(checked ? 'on' : 'off')}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-review'>
+              {t('agentSettings.review')}
+            </FieldLabel>
+            <FieldDescription>{t('agentSettings.reviewHint')}</FieldDescription>
           </div>
         </Field>
         <Field orientation='horizontal'>

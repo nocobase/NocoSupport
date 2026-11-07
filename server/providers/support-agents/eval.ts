@@ -197,3 +197,37 @@ export function judgeGrouping(
     problems.push(`found ${found.length} group(s)`);
   return problems;
 }
+
+/** What a review should come to. */
+export interface ReviewExpectation {
+  readonly min?: number;
+  readonly max?: number;
+  /** Kinds of issue, any one of which it must find. */
+  readonly finds?: readonly string[];
+  /** Kinds of issue it must not find. */
+  readonly clears?: readonly string[];
+}
+
+/** What is wrong with a review; empty when it is right. */
+export function judgeReview(
+  result: {
+    readonly score: number;
+    readonly issues: readonly { readonly kind: string }[];
+  },
+  expect: ReviewExpectation,
+): string[] {
+  const problems: string[] = [];
+  if (expect.min !== undefined && result.score < expect.min)
+    problems.push(`scored ${result.score} under ${expect.min}`);
+  if (expect.max !== undefined && result.score > expect.max)
+    problems.push(`scored ${result.score} over ${expect.max}`);
+  const kinds = result.issues.map((issue) => issue.kind);
+  if (
+    expect.finds?.length &&
+    !expect.finds.some((kind) => kinds.includes(kind))
+  )
+    problems.push(`found none of ${expect.finds.join(', ')}`);
+  for (const kind of expect.clears ?? [])
+    if (kinds.includes(kind)) problems.push(`found ${kind}`);
+  return problems;
+}

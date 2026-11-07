@@ -3,6 +3,7 @@ import {
   Bot,
   Building2,
   CircleHelp,
+  ClipboardCheck,
   ClipboardList,
   Contact,
   Cpu,
@@ -757,6 +758,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.agentRuns', icon: History },
         componentLoader: () => import('./pages/support/agent/runs.js'),
+      },
+      {
+        // How the replies customers were sent were reviewed. Read like the runs: the team's view of how agents and
+        // colleagues answer, which also decides how far the customer agent may go.
+        name: 'replyReviews',
+        path: '/agent-reviews',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.replyReviews', icon: ClipboardCheck },
+        componentLoader: () => import('./pages/support/agent/reviews.js'),
       },
     ],
   },

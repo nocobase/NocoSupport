@@ -424,12 +424,41 @@ const zhCN: AppResource = {
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
+    review: '回复质检',
+    reviewHint:
+      '每小时抽查发给客户的回复：Agent 直接发送的全部检查，同事的抽几条。看有没有答非所问、说错、没依据的承诺和语气问题，并打分。结果只给团队看；Agent 的回复得分低，会计入是否允许它直接发送。会评价同事的工作，请确认团队知情后再开启。',
     grouping: '发现同类问题',
     groupingHint:
       'Agent 定期查看两周内未结束的工单，发现多家客户在报同一件事时，建议各工单的负责人把工单关联到同一个任务。有新工单时才查看，最多每小时一次。',
     save: '保存',
     saved: 'Agent 设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',
+  },
+  replyReviews: {
+    title: '回复质检',
+    description:
+      '抽查发给客户的回复：有没有答非所问、说错、没依据的承诺，语气是否得当。只给团队看。',
+    ticket: '工单',
+    author: '回复人',
+    agent: 'Agent',
+    someone: '已删除的用户',
+    reply: '回复',
+    score: '评分',
+    scoreValue: '{{score}} 分',
+    issues: '问题',
+    noIssues: '没有发现问题',
+    createdAt: '质检时间',
+    poorOnly: '只看低分（2 分及以下）',
+    averages: '近 30 天平均：同事 {{person}} 分，Agent {{agent}} 分',
+    empty:
+      '还没有质检记录。在 Agent 设置里开启“回复质检”后，每小时会抽查一次。',
+    authors: { all: '全部回复', person: '同事的回复', agent: 'Agent 的回复' },
+    kinds: {
+      unanswered: '没回答',
+      wrong: '说错了',
+      promise: '没依据的承诺',
+      tone: '语气',
+    },
   },
   agentRuns: {
     title: '运行记录',
@@ -462,6 +491,7 @@ const zhCN: AppResource = {
       reply: '客户 Agent',
       followUp: '跟进',
       grouping: '同类归并',
+      review: '质检',
     },
     statuses: {
       queued: '排队中',
@@ -988,6 +1018,7 @@ const zhCN: AppResource = {
     agent: 'Agent',
     agentTeam: 'Agent 团队',
     agentRuns: '运行记录',
+    replyReviews: '回复质检',
     knowledge: '知识库',
     knowledgeGaps: '知识缺口',
     helpCenter: '帮助中心',

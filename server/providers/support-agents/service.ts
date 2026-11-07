@@ -6,10 +6,12 @@ import {
   customerTrustOf,
   markedAsAgents,
   queueGrouping,
+  queueReviews,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
   writeGroupingOutcome,
+  writeReviewOutcome,
   writeTriageSuggestions,
   type AgentAction,
   type AgentRunStatus,
@@ -55,6 +57,7 @@ import {
   parseGrouping,
   type FoundGroup,
 } from './grouping.js';
+import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
@@ -139,6 +142,11 @@ export class SupportAgentService {
   /** Asks for a grouping run when one is due; the drain then takes it up. */
   async group(now: Date = new Date()): Promise<boolean> {
     return queueGrouping(this.root(), now);
+  }
+
+  /** Samples replies for review when a pass is due; the drain then takes them up. */
+  async review(now: Date = new Date()): Promise<number> {
+    return queueReviews(this.root(), now);
   }
 
   /** Takes up what is due without waiting for the schedule, for someone looking at the page. */
@@ -359,6 +367,28 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
+      };
+    }
+    if (run.capability === 'review') {
+      const entryId = str(run.sourceEntryId);
+      const skill = await readSkill('reply-review');
+      const subject = await reviewSubject(this.root(), ticketId, entryId);
+      if (!subject) return null;
+      return {
+        ...reviewRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: entryId,
+        finish: async (tx, text) => {
+          const review = parseReview(text);
+          await this.finish(id, 'succeeded', null, review, tx);
+          await writeReviewOutcome(
+            tx,
+            { id, ticketId, entryId },
+            subject,
+            review,
+            new Date(),
+          );
+        },
       };
     }
     if (run.capability === 'grouping') {

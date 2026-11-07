@@ -20,6 +20,7 @@ export const AGENT_CAPABILITIES = [
   'reply',
   'followUp',
   'grouping',
+  'review',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -752,4 +753,121 @@ export async function writeGroupingOutcome(
     written += 1;
   }
   return written;
+}
+
+/** How often replies are sampled for review, at most, and how many colleagues' replies each time. */
+export const REVIEW_EVERY_MS = 60 * 60 * 1000;
+const PERSON_REPLIES_PER_PASS = 3;
+const MOST_REVIEWS_PER_PASS = 10;
+const REVIEW_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Queues reviews of replies customers were sent in the last day and nobody has reviewed: every reply an agent sent, and a
+ * few of colleagues' each hour. Only while the agents and reviewing are on.
+ */
+export async function queueReviews(
+  connection: DatabaseConnection,
+  now: Date,
+): Promise<number> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.review === 'off') return 0;
+  const last = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('createdAt')
+    .where('capability', '=', 'review' satisfies AgentCapability)
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const lastAt = toDate(last?.createdAt);
+  if (lastAt && now.getTime() - lastAt.getTime() < REVIEW_EVERY_MS) return 0;
+  const recent = async (actorType: string, limit: number) => {
+    if (limit <= 0) return [];
+    const candidates = await connection.query
+      .selectFrom('ticketEntries')
+      .select(['id', 'ticketId'])
+      .where('type', '=', 'reply')
+      .where('customerVisible', '=', true)
+      .where('actorType', '=', actorType)
+      .where('at', '>=', new Date(now.getTime() - REVIEW_LOOKBACK_MS))
+      .orderBy('id', 'desc')
+      .limit(limit * 5)
+      .execute();
+    if (!candidates.length) return [];
+    const done = await connection.query
+      .selectFrom('supportAgentRuns')
+      .select('sourceEntryId')
+      .where('capability', '=', 'review' satisfies AgentCapability)
+      .where(
+        'sourceEntryId',
+        'in',
+        candidates.map((row) => str(row.id)),
+      )
+      .execute();
+    const seen = new Set(done.map((row) => str(row.sourceEntryId)));
+    return candidates.filter((row) => !seen.has(str(row.id))).slice(0, limit);
+  };
+  const agents = await recent('agent', MOST_REVIEWS_PER_PASS);
+  const people = await recent(
+    'person',
+    Math.min(PERSON_REPLIES_PER_PASS, MOST_REVIEWS_PER_PASS - agents.length),
+  );
+  for (const entry of [...agents, ...people])
+    await insertRun(connection, {
+      capability: 'review',
+      ticketId: str(entry.ticketId),
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      sourceEntryId: str(entry.id),
+      now,
+    });
+  return agents.length + people.length;
+}
+
+/** A review at or under this counts against letting the agent send, as a reply marked wrong does. */
+export const POOR_REVIEW_SCORE = 2;
+
+/** Keeps the review; a poor one of a reply the agent sent itself counts against it sending again. */
+export async function writeReviewOutcome(
+  connection: DatabaseConnection,
+  run: {
+    readonly id: string;
+    readonly ticketId: string;
+    readonly entryId: string;
+  },
+  subject: {
+    readonly authorType: 'person' | 'agent';
+    readonly authorId: string | null;
+    readonly agentRunId: string | null;
+  },
+  review: {
+    readonly score: number;
+    readonly issues: readonly {
+      readonly kind: string;
+      readonly note: string;
+    }[];
+  },
+  now: Date,
+): Promise<void> {
+  await connection.query
+    .insertInto('supportReplyReviews')
+    .values({
+      id: sortableId(),
+      runId: run.id,
+      ticketId: run.ticketId,
+      entryId: run.entryId,
+      authorType: subject.authorType,
+      authorId: subject.authorId,
+      score: review.score,
+      issues: JSON.stringify(review.issues),
+      createdAt: now,
+    })
+    .execute();
+  if (subject.agentRunId && review.score <= POOR_REVIEW_SCORE)
+    await connection.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status: 'rejected' satisfies SuggestionStatus, decidedAt: now })
+      .where('runId', '=', subject.agentRunId)
+      .where('action', '=', 'customerReply' satisfies AgentAction)
+      .where('status', '=', 'sent' satisfies SuggestionStatus)
+      .execute();
 }

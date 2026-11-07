@@ -79,6 +79,15 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         await service.group();
       },
     });
+    // Whether replies are due to be sampled for review; `queueReviews` decides.
+    await this.schedule.addJob({
+      name: 'review',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.review();
+      },
+    });
     await this.schedule.setup();
   }
 

@@ -451,6 +451,9 @@ const enUS = {
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    review: 'Review replies',
+    reviewHint:
+      'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem across customers',
     groupingHint:
       'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
@@ -459,6 +462,36 @@ const enUS = {
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
+  },
+  replyReviews: {
+    title: 'Reply review',
+    description:
+      'Replies customers were sent, checked for answering what was asked, being right, promising nothing unbacked and their tone. Only the team sees this.',
+    ticket: 'Ticket',
+    author: 'Written by',
+    agent: 'Agent',
+    someone: 'Deleted user',
+    reply: 'Reply',
+    score: 'Score',
+    scoreValue: '{{score}} / 5',
+    issues: 'Issues',
+    noIssues: 'Nothing found',
+    createdAt: 'Reviewed',
+    poorOnly: 'Poor only (2 or under)',
+    averages: 'Last 30 days: colleagues {{person}}, agents {{agent}}',
+    empty:
+      'Nothing has been reviewed yet. Turn on Review replies in the Agent settings, and replies are checked every hour.',
+    authors: {
+      all: 'All replies',
+      person: 'Colleagues’ replies',
+      agent: 'Agents’ replies',
+    },
+    kinds: {
+      unanswered: 'Unanswered',
+      wrong: 'Wrong',
+      promise: 'Unbacked promise',
+      tone: 'Tone',
+    },
   },
   agentRuns: {
     title: 'Runs',
@@ -492,6 +525,7 @@ const enUS = {
       reply: 'Customer agent',
       followUp: 'Follow-up',
       grouping: 'Grouping',
+      review: 'Review',
     },
     statuses: {
       queued: 'Queued',
@@ -1097,6 +1131,7 @@ const enUS = {
     agent: 'Agent',
     agentTeam: 'Agent team',
     agentRuns: 'Runs',
+    replyReviews: 'Reply review',
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
     helpCenter: 'Help center',

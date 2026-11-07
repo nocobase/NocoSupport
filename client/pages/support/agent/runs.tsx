@@ -24,7 +24,13 @@ type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 interface AgentRun {
   readonly id: string;
   readonly capability:
-    'triage' | 'summary' | 'draft' | 'reply' | 'followUp' | 'grouping';
+    | 'triage'
+    | 'summary'
+    | 'draft'
+    | 'reply'
+    | 'followUp'
+    | 'grouping'
+    | 'review';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -51,6 +57,8 @@ interface AgentRun {
       readonly tickets: number;
     }[];
     readonly proposed?: number;
+    /** For a review: its score from 1 to 5. */
+    readonly score?: number;
     readonly handoff?: {
       readonly reason: string;
       readonly note: string;
@@ -72,6 +80,12 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
+  if (typeof run.result?.score === 'number')
+    return (
+      <p className='text-xs text-muted-foreground'>
+        {t('replyReviews.scoreValue', { score: run.result.score })}
+      </p>
+    );
   if (run.result?.groups)
     return (
       <ul className='flex w-72 flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>

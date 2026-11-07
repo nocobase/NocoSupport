@@ -179,6 +179,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     customerAgent: 'off',
     followUp: 'suggest',
     grouping: 'suggest',
+    review: 'off',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -1688,4 +1689,106 @@ test('one problem reported by several customers is put to each owner, and the fi
   expect(await service.group(later(120))).toBe(false);
   await newTicket();
   expect(await service.group(later(120))).toBe(true);
+});
+
+test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'off');
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  // Earlier tests leave reviews and replies about: this one samples afresh.
+  await connection.query
+    .deleteFrom('supportAgentRuns')
+    .where('capability', '=', 'review')
+    .execute();
+  await connection.query
+    .deleteFrom('supportReplyReviews')
+    .allowAllRows()
+    .execute();
+  await connection.query
+    .updateTable('ticketEntries')
+    .set({ at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) })
+    .where('type', '=', 'reply')
+    .execute();
+  const service = app.container.resolve(supportAgentsToken);
+  const ticketId = await newTicket();
+  await customerWrites(app, ticketId, '退款什么时候到？');
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '明天一定到账。',
+  });
+  const agentRunId = randomUUID();
+  await appendEntry(connection, {
+    ticketId,
+    at: new Date(),
+    type: 'reply',
+    actorType: 'agent',
+    actorId: null,
+    content: '已为您处理，三天内到账。',
+    customerVisible: true,
+    agentRunId,
+  });
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values({
+      id: randomUUID(),
+      runId: agentRunId,
+      ticketId,
+      action: 'customerReply',
+      value: agentRunId,
+      reason: '',
+      status: 'sent',
+      createdAt: new Date(),
+      decidedAt: new Date(),
+    })
+    .execute();
+
+  // Off by default: it judges colleagues' work, so someone has to turn it on.
+  expect(await service.review(later(1))).toBe(0);
+  const current = await send(lead, 'GET', '/supportSettings/agent');
+  await send(lead, 'PUT', '/supportSettings/agent', {
+    version: current.body.data.version,
+    values: { ...current.body.data.values, review: 'on' },
+  });
+  expect(await service.review(later(1))).toBe(2);
+  // Not again within the hour, and not the same reply twice.
+  expect(await service.review(later(2))).toBe(0);
+  model.answer = {
+    text: JSON.stringify({
+      score: 2,
+      issues: [{ kind: 'promise', note: '“一定到账”没有依据。' }],
+    }),
+  };
+  await service.drain(later(3));
+  model.answer = { text: '' };
+
+  const list = (await send(lead, 'GET', '/supportReplyReviews')).body;
+  expect(list.data).toHaveLength(2);
+  expect(list.meta.average).toEqual({ person: 2, agent: 2 });
+  const byAgent = (
+    await send(lead, 'GET', '/supportReplyReviews?author=agent&poor=true')
+  ).body.data;
+  expect(byAgent).toEqual([
+    expect.objectContaining({
+      author: { type: 'agent', id: null, name: null },
+      score: 2,
+      issues: [{ kind: 'promise', note: '“一定到账”没有依据。' }],
+    }),
+  ]);
+  expect(
+    (await send(lead, 'GET', '/supportReplyReviews?author=person')).body.data[0]
+      .author,
+  ).toMatchObject({ type: 'person', name: agent.user.name });
+  // The agent's poor reply counts against it sending, as one marked wrong does.
+  const [suggestion] = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select('status')
+    .where('runId', '=', agentRunId)
+    .execute();
+  expect(suggestion?.status).toBe('rejected');
+  // Only for the team.
+  expect((await send(agent, 'GET', '/supportReplyReviews')).status).toBe(403);
 });
