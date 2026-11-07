@@ -5,7 +5,7 @@ import { LinkIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FIELD_GRID } from '#components/form-grid';
 import { Button } from '#components/ui/button';
-import { FieldDescription, FieldGroup } from '#components/ui/field';
+import { FieldGroup } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
 import {
   BLANK_SERVER,
@@ -134,20 +134,18 @@ export function ConnectForm({
       );
   return (
     <FieldGroup className={FIELD_GRID}>
-      <div>
-        <TextField
-          label={t('mail.address')}
-          value={address}
-          onChange={(v) => {
-            setAddress(v);
-            if (domainOf(v) !== domain) setManual(null);
-          }}
-          type='email'
-          required
-          disabled={busy}
-        />
-        <FieldDescription className='mt-3' aria-live='polite'>
-          {detecting ? (
+      <TextField
+        label={t('mail.address')}
+        value={address}
+        onChange={(v) => {
+          setAddress(v);
+          if (domainOf(v) !== domain) setManual(null);
+        }}
+        type='email'
+        required
+        disabled={busy}
+        description={
+          detecting ? (
             t('mail.detecting')
           ) : result?.kind === 'server' && !manual ? (
             <>
@@ -168,23 +166,19 @@ export function ConnectForm({
             })
           ) : result?.kind === 'unknown' ? (
             t('mail.notDetected')
-          ) : null}
-        </FieldDescription>
-      </div>
+          ) : null
+        }
+      />
       {result?.kind === 'oauth' ? null : (
-        <div>
-          <TextField
-            label={t('mail.password')}
-            value={password}
-            onChange={setPassword}
-            type='password'
-            required
-            disabled={busy}
-          />
-          <FieldDescription className='mt-3'>
-            {t('mail.passwordHint')}
-          </FieldDescription>
-        </div>
+        <TextField
+          label={t('mail.password')}
+          value={password}
+          onChange={setPassword}
+          type='password'
+          required
+          disabled={busy}
+          description={t('mail.passwordHint')}
+        />
       )}
       {editing && endpoints ? (
         <>
