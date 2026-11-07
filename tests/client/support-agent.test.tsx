@@ -24,9 +24,16 @@ const services = [
 ];
 
 function settingsApi(
-  values: { enabled: boolean; model: unknown } = {
+  values: {
+    enabled: boolean;
+    model: unknown;
+    triage?: string;
+    summary?: string;
+  } = {
     enabled: false,
     model: null,
+    triage: 'suggest',
+    summary: 'on',
   },
   options: { services?: typeof services; onSave?: () => unknown } = {},
 ) {
@@ -35,6 +42,25 @@ function settingsApi(
       return options.onSave?.() ?? { data: { version: 2, values } };
     if (call.path === 'supportSettings/agent')
       return { data: { version: 1, values } };
+    if (call.path === 'supportAgentStats')
+      return {
+        data: [
+          {
+            action: 'addTag',
+            pending: 1,
+            accepted: 3,
+            rejected: 1,
+            expired: 2,
+          },
+          {
+            action: 'setPriority',
+            pending: 0,
+            accepted: 0,
+            rejected: 0,
+            expired: 0,
+          },
+        ],
+      };
     if (call.path.startsWith('agents/models'))
       return { data: options.services ?? services };
     throw new Error(`Unexpected call: ${call.path}`);
@@ -56,7 +82,12 @@ it('asks for a model before the agent can be turned on, and says where ticket co
 
 it('saves the switch with the model and the version it read', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
-  const api = settingsApi({ enabled: false, model });
+  const api = settingsApi({
+    enabled: false,
+    model,
+    triage: 'suggest',
+    summary: 'on',
+  });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
 
@@ -67,7 +98,7 @@ it('saves the switch with the model and the version it read', async () => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
     expect(saved?.[0].json).toEqual({
       version: 1,
-      values: { enabled: true, model },
+      values: { enabled: true, model, triage: 'suggest', summary: 'on' },
     });
   });
 });
@@ -130,4 +161,10 @@ it('lists what the agents did, what came of it and why it failed', async () => {
   expect(screen.getByText(runs.statuses.failed)).toBeTruthy();
   expect(screen.getByText(runs.failure.auth)).toBeTruthy();
   expect(screen.getByText(runs.ticketGone)).toBeTruthy();
+});
+
+it('shows acceptance per action, counting only what was decided', async () => {
+  renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
+  expect(await screen.findByText(/75%/)).toBeTruthy();
+  expect(screen.getByText(copy.noDecisions)).toBeTruthy();
 });

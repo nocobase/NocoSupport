@@ -1,7 +1,10 @@
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
-import type { AgentRunStatus } from '../../support/agent-runs.js';
+import {
+  writeTriageSuggestions,
+  type AgentRunStatus,
+} from '../../support/agent-runs.js';
 import { myTicketPath } from '../../support/inbox-senders.js';
 import {
   noticeSafely,
@@ -10,11 +13,17 @@ import {
 } from '../../support/inbox.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import { InvalidModelOutput, readTriage, triageRequest } from './triage.js';
+import { readSkill, SkillMissing } from './skills.js';
+import { parseSummary, summaryRequest } from './summary.js';
+import {
+  InvalidModelOutput,
+  parseTriage,
+  triagePrompt,
+  triageSubject,
+} from './triage.js';
 
 type Row = Record<string, unknown>;
 
-const SOURCE = 'nocosupport.triage';
 /** Runs taken at each turn of the schedule: a burst of tickets waits rather than hitting a provider's limits at once. */
 const BATCH = 5;
 export const MOST_ATTEMPTS = 3;
@@ -25,7 +34,12 @@ const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
 const MOST_OUTPUT_TOKENS = 1000;
 
 /** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
-const INSTALLATION_FAILURES = new Set(['config', 'auth', 'quota']);
+const INSTALLATION_FAILURES = new Set([
+  'config',
+  'auth',
+  'quota',
+  'skillMissing',
+]);
 /** Failures that end a run at once: the same request would fail the same way. */
 const FINAL_FAILURES = new Set([
   ...INSTALLATION_FAILURES,
@@ -38,6 +52,7 @@ const str = (value: unknown): string =>
 
 function failureCodeOf(error: unknown): string {
   if (error instanceof InvalidModelOutput) return 'invalidOutput';
+  if (error instanceof SkillMissing) return 'skillMissing';
   // By name and code rather than by class: the plugin's class may reach us through another copy of its module.
   const code = (error as { readonly code?: unknown } | null)?.code;
   return typeof code === 'string' ? code : 'unknown';
@@ -63,6 +78,16 @@ export class SupportAgentService {
 
   private root(): DatabaseConnection {
     return this.databases.connection();
+  }
+
+  /** Takes up what is due without waiting for the schedule, for someone looking at the page. */
+  kick(): void {
+    this.drain().catch((error: unknown) => {
+      this.logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'Agent runs could not be taken up.',
+      );
+    });
   }
 
   /** Takes up what is due. Answers how many runs it took. */
@@ -121,26 +146,29 @@ export class SupportAgentService {
     // Turned off since it was queued: no more calls are made in its name.
     if (!values.enabled) return this.finish(id, 'skipped', 'agentDisabled');
     if (!values.model) return this.fail(run, 'config', new Date());
-    const request = await triageRequest(this.root(), str(run.ticketId));
-    if (!request) return this.finish(id, 'skipped', 'ticketGone');
-    await this.root()
-      .query.updateTable('supportAgentRuns')
-      .set({
-        modelService: values.model.modelService,
-        model: values.model.model,
-      })
-      .where('id', '=', id)
-      .execute();
+    const { model } = values;
     try {
+      const work = await this.prepare(run);
+      if (!work) return await this.finish(id, 'skipped', 'ticketGone');
+      await this.root()
+        .query.updateTable('supportAgentRuns')
+        .set({
+          modelService: model.modelService,
+          model: model.model,
+          skillVersion: work.skillVersion,
+          sourceEntryId: work.sourceEntryId ?? null,
+        })
+        .where('id', '=', id)
+        .execute();
       const { text } = await this.gateway().generate({
-        ...request,
-        model: values.model,
-        source: SOURCE,
+        system: work.system,
+        prompt: work.prompt,
+        model,
+        source: `nocosupport.${str(run.capability)}`,
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
-      const result = await readTriage(this.root(), text);
-      await this.finish(id, 'succeeded', null, result);
+      await this.root().transaction((tx) => work.finish(tx, text));
     } catch (error) {
       const code = failureCodeOf(error);
       // A provider's own words may hold anything: they go to the log, and the run keeps the code.
@@ -165,6 +193,44 @@ export class SupportAgentService {
         .where('id', '=', id)
         .execute();
     }
+  }
+
+  /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
+  private async prepare(run: Row): Promise<{
+    readonly system?: string;
+    readonly prompt: string;
+    readonly skillVersion: string;
+    readonly sourceEntryId?: string | null;
+    readonly finish: (tx: DatabaseConnection, text: string) => Promise<void>;
+  } | null> {
+    const id = str(run.id);
+    const ticketId = str(run.ticketId);
+    if (run.capability === 'summary') {
+      const skill = await readSkill('ticket-summary');
+      const request = await summaryRequest(this.root(), ticketId, skill.text);
+      if (!request) return null;
+      return {
+        ...request,
+        skillVersion: skill.version,
+        finish: (tx, text) =>
+          this.finish(id, 'succeeded', null, parseSummary(text), tx),
+      };
+    }
+    const skill = await readSkill('ticket-triage');
+    const subject = await triageSubject(this.root(), ticketId);
+    if (!subject) return null;
+    return {
+      ...triagePrompt(skill.text, subject.tags, subject.ticket),
+      skillVersion: skill.version,
+      finish: async (tx, text) => {
+        const result = parseTriage(
+          text,
+          subject.tags.map((tag) => str(tag.id)),
+        );
+        await this.finish(id, 'succeeded', null, result, tx);
+        await writeTriageSuggestions(tx, { id, ticketId }, result, new Date());
+      },
+    };
   }
 
   private async finish(
@@ -213,6 +279,8 @@ export class SupportAgentService {
       .executeTakeFirst();
     if (!ticket) return;
     const installation = INSTALLATION_FAILURES.has(code);
+    // Whoever asked for a summary is looking at the ticket, which says so in its place.
+    if (!installation && run.capability === 'summary') return;
     const authorizer = str(run.authorizedById);
     const userId = installation
       ? authorizer

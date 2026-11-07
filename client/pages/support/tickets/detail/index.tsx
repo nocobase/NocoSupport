@@ -70,6 +70,7 @@ import {
   TICKET_TASKS_TITLE_ID,
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
+import { TicketAgentCard } from './agent-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -568,6 +569,12 @@ function TicketPageContent({
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
         <aside className={ASIDE}>
+          <TicketAgentCard
+            ticket={ticket}
+            onSaved={onSaved}
+            onNotFound={onNotFound}
+            revision={request.revision}
+          />
           <PropertiesCard
             ticket={ticket}
             onSaved={onSaved}

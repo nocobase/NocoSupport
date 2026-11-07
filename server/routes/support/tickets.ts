@@ -21,6 +21,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { settleSuggestionsOnUpdate } from '../../support/agent-runs.js';
 import { queueImReply } from '../../support/im-outbox.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { recordEndedNextResponse } from '../../support/next-responses.js';
@@ -1006,6 +1007,17 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
+        const { runId } = await settleSuggestionsOnUpdate(
+          connection,
+          ticketId,
+          {
+            suggestionIds: input.suggestionIds ?? [],
+            ...(input.tagIds ? { tagIds: input.tagIds } : {}),
+            ...(input.priority ? { priority: input.priority } : {}),
+          },
+          me,
+          now,
+        );
         if (!activities.length) return 'unchanged' as const;
         if (
           !(await updateTicketIf(connection, ticketId, input.version, {
@@ -1021,6 +1033,11 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             type: 'activity',
             actorType: 'person',
             actorId: me,
+            agentRunId:
+              activity.action === 'tagsChanged' ||
+              activity.action === 'priorityChanged'
+                ? runId
+                : null,
             ...activity,
           });
         return 'saved' as const;

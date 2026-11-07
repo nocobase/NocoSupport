@@ -242,6 +242,8 @@ export interface Entry {
   readonly customerVisible: boolean;
   /** When its author last corrected it; only an internal note can change. */
   readonly editedAt?: string | null;
+  /** Whether a person made this change by accepting an agent's suggestion. */
+  readonly viaAgent?: boolean;
   /** Sent with the entry; entries are append-only, so are their files (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
 }

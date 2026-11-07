@@ -40,7 +40,17 @@ interface Setting {
   readonly values: {
     readonly enabled: boolean;
     readonly model: ModelRef | null;
+    readonly triage: 'suggest' | 'off';
+    readonly summary: 'on' | 'off';
   };
+}
+/** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
+interface ActionStats {
+  readonly action: 'addTag' | 'setPriority';
+  readonly pending: number;
+  readonly accepted: number;
+  readonly rejected: number;
+  readonly expired: number;
 }
 /** `GET /api/agents/models`: the enabled services with their chat models. */
 interface ModelService {
@@ -72,6 +82,7 @@ export default function AgentSettingsPage(): ReactElement {
   const services = useListData<{ data: ModelService[] }>(
     'agents/models?kind=chat',
   );
+  const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
   const failure = setting.error ?? services.error;
   return (
     <PageContainer>
@@ -93,6 +104,7 @@ export default function AgentSettingsPage(): ReactElement {
           setting={setting.data.data}
           services={services.data.data}
           editable={can.can}
+          stats={stats.data?.data ?? []}
           onSaved={setting.reload}
         />
       ) : (
@@ -105,11 +117,13 @@ export default function AgentSettingsPage(): ReactElement {
 function Form({
   setting,
   services,
+  stats,
   editable,
   onSaved,
 }: {
   readonly setting: Setting;
   readonly services: readonly ModelService[];
+  readonly stats: readonly ActionStats[];
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
@@ -122,6 +136,8 @@ function Form({
   });
   const [enabled, setEnabled] = useState(setting.values.enabled);
   const [model, setModel] = useState(setting.values.model);
+  const [triage, setTriage] = useState(setting.values.triage);
+  const [summary, setSummary] = useState(setting.values.summary);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -148,7 +164,10 @@ function Form({
       await api.request({
         path: 'supportSettings/agent',
         method: 'PUT',
-        json: { version: setting.version, values: { enabled, model } },
+        json: {
+          version: setting.version,
+          values: { enabled, model, triage, summary },
+        },
       });
       toaster.show({ type: 'success', title: t('agentSettings.saved') });
       onSaved();
@@ -243,6 +262,56 @@ function Form({
             </FieldDescription>
           </div>
         </Field>
+        <Field>
+          <FieldLabel htmlFor='agent-triage'>
+            {t('agentSettings.triage')}
+          </FieldLabel>
+          <Select
+            value={triage}
+            disabled={!editable}
+            items={{
+              suggest: t('agentSettings.levels.suggest'),
+              off: t('agentSettings.levels.off'),
+            }}
+            onValueChange={(value) => {
+              if (value === 'suggest' || value === 'off') setTriage(value);
+            }}
+          >
+            <SelectTrigger id='agent-triage' className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value='suggest'>
+                  {t('agentSettings.levels.suggest')}
+                </SelectItem>
+                <SelectItem value='auto' disabled>
+                  {t('agentSettings.levels.auto')}
+                </SelectItem>
+                <SelectItem value='off'>
+                  {t('agentSettings.levels.off')}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('agentSettings.boundaryHint')}</FieldDescription>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-summary'
+            disabled={!editable}
+            checked={summary === 'on'}
+            onCheckedChange={(checked) => setSummary(checked ? 'on' : 'off')}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-summary'>
+              {t('agentSettings.summary')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.summaryHint')}
+            </FieldDescription>
+          </div>
+        </Field>
         {error ? <FieldError errors={[{ message: error }]} /> : null}
         {editable ? (
           <div>
@@ -253,6 +322,33 @@ function Form({
           </div>
         ) : null}
       </FieldGroup>
+      <section className='flex flex-col gap-2'>
+        <h2 className='text-sm font-medium'>{t('agentSettings.acceptance')}</h2>
+        <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+          {stats.map((row) => {
+            const decided = row.accepted + row.rejected;
+            return (
+              <div
+                key={row.action}
+                className='flex items-center justify-between gap-4 px-3 py-2'
+              >
+                <dt>{t(`agentSettings.actions.${row.action}`)}</dt>
+                <dd className='text-muted-foreground tabular-nums'>
+                  {decided
+                    ? `${Math.round((row.accepted / decided) * 100)}% · ${t(
+                        'agentSettings.decided',
+                        {
+                          accepted: row.accepted,
+                          rejected: row.rejected,
+                        },
+                      )}`
+                    : t('agentSettings.noDecisions')}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
     </form>
   );
 }

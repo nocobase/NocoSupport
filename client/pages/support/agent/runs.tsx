@@ -23,7 +23,7 @@ type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 /** One run as `GET /supportAgentRuns` answers it. */
 interface AgentRun {
   readonly id: string;
-  readonly capability: 'triage';
+  readonly capability: 'triage' | 'summary';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -33,13 +33,14 @@ interface AgentRun {
   readonly authorizedBy: { readonly name: string } | null;
   readonly failureCode: string | null;
   readonly result: {
-    readonly tags: readonly {
+    readonly tags?: readonly {
       readonly id: string;
       readonly name: string;
       readonly color: TagRef['color'];
     }[];
-    readonly priority: Priority;
-    readonly reason: string;
+    readonly priority?: Priority;
+    readonly reason?: string;
+    readonly text?: string;
   } | null;
   readonly createdAt: string;
 }
@@ -57,13 +58,19 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
-  if (run.result)
+  if (run.result?.text)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.text}
+      </p>
+    );
+  if (run.result?.priority)
     return (
       // Wide enough for its one sentence to read as a sentence: the table scrolls before it squeezes this.
       <div className='flex w-72 flex-col gap-1'>
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <PriorityBadge priority={run.result.priority} />
-          {run.result.tags.length ? (
+          {run.result.tags?.length ? (
             run.result.tags.map((tag) => <TagBadge key={tag.id} tag={tag} />)
           ) : (
             <span className='text-xs text-muted-foreground'>

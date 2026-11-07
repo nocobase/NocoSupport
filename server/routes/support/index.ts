@@ -25,6 +25,7 @@ import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
+import { supportAgentsToken } from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
@@ -248,7 +249,12 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
-    router.route('/', agentRunRoutes(database, authenticate, authorization));
+    router.route(
+      '/',
+      agentRunRoutes(database, authenticate, authorization, () =>
+        app.container.resolve(supportAgentsToken),
+      ),
+    );
     router.route(
       '/',
       demoDataRoutes(

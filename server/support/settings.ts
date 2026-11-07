@@ -59,6 +59,10 @@ export const AgentSettings = z.strictObject({
       model: z.string().min(1).max(255),
     })
     .nullable(),
+  /** The boundary: whether triage proposes tags and a priority for a person to decide, or does nothing. */
+  triage: z.enum(['suggest', 'off']).default('suggest'),
+  /** Whether a ticket's page offers a summary of it. */
+  summary: z.enum(['on', 'off']).default('on'),
 });
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
@@ -142,7 +146,12 @@ export const SETTINGS = {
   },
   agent: {
     schema: AgentSettings,
-    defaults: { enabled: false, model: null } satisfies AgentSettings,
+    defaults: {
+      enabled: false,
+      model: null,
+      triage: 'suggest',
+      summary: 'on',
+    } satisfies AgentSettings,
   },
   webForm: {
     schema: WebFormSettings,

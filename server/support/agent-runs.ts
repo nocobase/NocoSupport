@@ -1,5 +1,6 @@
-// Giving an agent work on a ticket. The run is written in the transaction of the change that caused it, so it exists
-// exactly when the change does, and it records whose setting started it: an agent never starts on its own authority.
+// Giving an agent work on a ticket, and what it proposes. A run is written in the transaction of the change that caused
+// it, so it exists exactly when the change does, and it records whose word started it: an agent never starts on its own
+// authority. Nothing an agent proposes changes a ticket until a person accepts it, through the ticket's ordinary update.
 
 import type { DatabaseConnection } from '@nocobase/db';
 
@@ -7,7 +8,7 @@ import { inboxRuntime } from './inbox.js';
 import { readSetting } from './settings.js';
 import { sortableId } from './ticket-rows.js';
 
-export const AGENT_CAPABILITIES = ['triage'] as const;
+export const AGENT_CAPABILITIES = ['triage', 'summary'] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
 export const AGENT_RUN_STATUSES = [
@@ -19,38 +20,241 @@ export const AGENT_RUN_STATUSES = [
 ] as const;
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
-/**
- * Queues the work a new ticket owes the agents, if they are on. Never fails the ticket: whatever goes wrong here is
- * contained in a savepoint and reported, because support must keep working without the agents.
- */
+/** What a person can accept or reject. The boundary's vocabulary, and how acceptance is counted. */
+export const AGENT_ACTIONS = ['addTag', 'setPriority'] as const;
+export type AgentAction = (typeof AGENT_ACTIONS)[number];
+
+export const SUGGESTION_STATUSES = [
+  'pending',
+  'accepted',
+  'rejected',
+  'expired',
+] as const;
+export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
+
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+async function insertRun(
+  connection: DatabaseConnection,
+  values: {
+    readonly capability: AgentCapability;
+    readonly ticketId: string;
+    readonly settingVersion: number;
+    readonly authorizedById: string | null;
+    readonly sourceEntryId?: string | null;
+    readonly now: Date;
+  },
+): Promise<void> {
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: sortableId(),
+      capability: values.capability,
+      ticketId: values.ticketId,
+      status: 'queued' satisfies AgentRunStatus,
+      settingVersion: values.settingVersion,
+      authorizedById: values.authorizedById,
+      sourceEntryId: values.sourceEntryId ?? null,
+      attempts: 0,
+      nextAttemptAt: values.now,
+      createdAt: values.now,
+    })
+    .execute();
+}
+
+/** Runs `work` so that nothing in it can fail the write around it: support must keep working without the agents. */
+async function contained(
+  connection: DatabaseConnection,
+  ticketId: string,
+  work: (savepoint: DatabaseConnection) => Promise<void>,
+): Promise<void> {
+  try {
+    await connection.transaction(work);
+  } catch (error) {
+    inboxRuntime.current?.warn('An agent step failed on a ticket.', {
+      ticketId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function queueTriage(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.triage === 'off') return;
+  await insertRun(connection, {
+    capability: 'triage',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
+  });
+}
+
+/** Queues the work a new ticket owes the agents, if they are on. */
 export async function queueTicketAgentRuns(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
 ): Promise<void> {
-  try {
-    await connection.transaction(async (savepoint) => {
-      const setting = await readSetting(savepoint, 'agent');
-      if (!setting.values.enabled) return;
-      await savepoint.query
-        .insertInto('supportAgentRuns')
-        .values({
-          id: sortableId(),
-          capability: 'triage' satisfies AgentCapability,
-          ticketId,
-          status: 'queued' satisfies AgentRunStatus,
-          settingVersion: setting.version,
-          authorizedById: setting.updatedById,
-          attempts: 0,
-          nextAttemptAt: now,
-          createdAt: now,
-        })
-        .execute();
-    });
-  } catch (error) {
-    inboxRuntime.current?.warn('Could not queue the agent run for a ticket.', {
-      ticketId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  await contained(connection, ticketId, (savepoint) =>
+    queueTriage(savepoint, ticketId, now),
+  );
+}
+
+/**
+ * The customer wrote again: what was proposed was proposed without it, so it no longer stands, and triage reads the
+ * ticket afresh. Only a ticket with something undecided is read again, so an ordinary conversation costs nothing.
+ */
+export async function reconsiderAfterCustomerMessage(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+): Promise<void> {
+  await contained(connection, ticketId, async (savepoint) => {
+    const { updatedCount } = await savepoint.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+      .where('ticketId', '=', ticketId)
+      .where('status', '=', 'pending')
+      .execute();
+    if (updatedCount) await queueTriage(savepoint, ticketId, now);
+  });
+}
+
+/**
+ * Records what a triage found as suggestions, leaving out what the ticket already has, what a person has already
+ * rejected on this ticket, and a priority a person has already set by hand. Replaces what was still undecided.
+ */
+export async function writeTriageSuggestions(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  result: {
+    readonly tagIds: readonly string[];
+    readonly priority: string;
+    readonly reason: string;
+  },
+  now: Date,
+): Promise<void> {
+  const { id: runId, ticketId } = run;
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .select('priority')
+    .where('id', '=', ticketId)
+    .executeTakeFirst();
+  if (!ticket) return;
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+    .where('ticketId', '=', ticketId)
+    .where('status', '=', 'pending')
+    .execute();
+  const [tags, rejected, setByHand] = await Promise.all([
+    connection.query
+      .selectFrom('ticketTags')
+      .select('tagId')
+      .where('ticketId', '=', ticketId)
+      .execute(),
+    connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select(['action', 'value'])
+      .where('ticketId', '=', ticketId)
+      .where('status', '=', 'rejected' satisfies SuggestionStatus)
+      .execute(),
+    connection.query
+      .selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .where('action', '=', 'priorityChanged')
+      .where('actorType', '=', 'person')
+      .limit(1)
+      .execute(),
+  ]);
+  const has = new Set(tags.map((tag) => str(tag.tagId)));
+  const refused = (action: AgentAction, value: string) =>
+    rejected.some((row) => row.action === action && row.value === value);
+  const wanted: { action: AgentAction; value: string }[] = [
+    ...result.tagIds
+      .filter((id) => !has.has(id) && !refused('addTag', id))
+      .map((value) => ({ action: 'addTag' as const, value })),
+    ...(result.priority !== ticket.priority &&
+    !setByHand.length &&
+    !refused('setPriority', result.priority)
+      ? [{ action: 'setPriority' as const, value: result.priority }]
+      : []),
+  ];
+  for (const { action, value } of wanted)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId,
+        ticketId,
+        action,
+        value,
+        reason: result.reason,
+        status: 'pending' satisfies SuggestionStatus,
+        createdAt: now,
+      })
+      .execute();
+}
+
+/**
+ * Settles what an update of a ticket means for what was suggested. Suggestions it names and carries out are accepted, and
+ * the run behind them answered for the timeline. Anything else it changes by hand makes a suggestion for that field moot.
+ */
+export async function settleSuggestionsOnUpdate(
+  connection: DatabaseConnection,
+  ticketId: string,
+  update: {
+    readonly suggestionIds: readonly string[];
+    readonly tagIds?: readonly string[];
+    readonly priority?: string;
+  },
+  actorId: string,
+  now: Date,
+): Promise<{ readonly runId: string | null }> {
+  const pending = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['id', 'runId', 'action', 'value'])
+    .where('ticketId', '=', ticketId)
+    .where('status', '=', 'pending')
+    .execute();
+  const carriedOut = (row: Record<string, unknown>) =>
+    row.action === 'addTag'
+      ? update.tagIds?.includes(str(row.value))
+      : update.priority === row.value;
+  const accepted = pending.filter(
+    (row) => update.suggestionIds.includes(str(row.id)) && carriedOut(row),
+  );
+  const moot = pending.filter(
+    (row) =>
+      !accepted.includes(row) &&
+      (row.action === 'addTag'
+        ? update.tagIds?.includes(str(row.value))
+        : update.priority !== undefined),
+  );
+  const settle = async (
+    rows: readonly Record<string, unknown>[],
+    status: SuggestionStatus,
+    decidedById: string | null,
+  ) => {
+    if (!rows.length) return;
+    await connection.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status, decidedById, decidedAt: now })
+      .where(
+        'id',
+        'in',
+        rows.map((row) => str(row.id)),
+      )
+      .execute();
+  };
+  await settle(accepted, 'accepted', actorId);
+  await settle(moot, 'expired', null);
+  return { runId: accepted.length ? str(accepted[0]?.runId) : null };
 }

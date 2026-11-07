@@ -264,6 +264,7 @@ function EntryItem({
         <div className='flex min-w-0 flex-1 items-start gap-2.5 px-3'>
           <p className='min-w-0 break-words'>
             {sentences.join(t('tickets.activity.separator'))}
+            {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
           </p>
           <RelativeTime
             at={entry.at}
