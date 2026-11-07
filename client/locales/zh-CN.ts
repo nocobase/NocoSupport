@@ -331,6 +331,15 @@ const zhCN: AppResource = {
     drafting: '正在起草…',
     draftTitle: 'Agent 起草的回复',
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
+    groupTitle: '同类问题：{{theme}}',
+    groupOthers_one: '另有 {{count}} 张其他客户的工单在报同一件事。',
+    groupOthers_other: '另有 {{count}} 张其他客户的工单在报同一件事。',
+    groupLink: '关联到任务 #{{number}} {{title}}',
+    groupCreate: '新建任务并关联',
+    groupReject: '不是同一件事',
+    groupLinked: '已关联到任务 #{{number}}',
+    groupCreated: '已新建任务 #{{number}} 并关联',
+    groupFailed: '没有处理成功，请稍后重试。',
     draftUse: '放入编辑器',
     draftFailed: '草稿没有生成出来，可以再试一次。',
     draftStale: '客户又发了新消息，这份草稿已经过时。',
@@ -393,6 +402,7 @@ const zhCN: AppResource = {
       draftReply: '起草回复',
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',
+      linkTask: '同类归并',
     },
     levels: {
       suggest: '需确认',
@@ -414,6 +424,9 @@ const zhCN: AppResource = {
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
+    grouping: '发现同类问题',
+    groupingHint:
+      'Agent 定期查看两周内未结束的工单，发现多家客户在报同一件事时，建议各工单的负责人把工单关联到同一个任务。有新工单时才查看，最多每小时一次。',
     save: '保存',
     saved: 'Agent 设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',
@@ -431,6 +444,10 @@ const zhCN: AppResource = {
     createdAt: '开始时间',
     ticketGone: '工单已删除',
     testMode: '试运行',
+    openTickets: '未结束的工单',
+    group_one: '{{theme}}（{{count}} 张工单）',
+    group_other: '{{theme}}（{{count}} 张工单）',
+    noGroups: '没有发现同类问题',
     sent: '已直接发送',
     held: {
       trust: '数据未达标，改为起草',
@@ -444,6 +461,7 @@ const zhCN: AppResource = {
       draft: '起草回复',
       reply: '客户 Agent',
       followUp: '跟进',
+      grouping: '同类归并',
     },
     statuses: {
       queued: '排队中',

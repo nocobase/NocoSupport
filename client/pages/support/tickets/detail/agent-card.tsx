@@ -41,6 +41,19 @@ interface Insights {
     readonly flagged: boolean;
   } | null;
   readonly suggestions: readonly Suggestion[];
+  /** The same problem reported by other customers, for this ticket's owner to link to one task. */
+  readonly groups: readonly Group[];
+}
+interface Group {
+  readonly suggestionId: string;
+  readonly theme: string;
+  readonly reason: string;
+  readonly others: number;
+  readonly task: {
+    readonly id: string;
+    readonly number: number;
+    readonly title: string;
+  } | null;
 }
 interface Suggestion {
   readonly id: string;
@@ -97,6 +110,7 @@ export function TicketAgentCard({
   });
   const [rejecting, setRejecting] = useState<string>();
   const [flagging, setFlagging] = useState(false);
+  const [grouping, setGrouping] = useState<string>();
 
   // The ticket moved: read again. The first read is the hook's own.
   const seenRevisionRef = useRef(revision);
@@ -133,6 +147,7 @@ export function TicketAgentCard({
   if (!insights) return null;
   const suggestions = insights.suggestions;
   const handedOver = Boolean(insights.customerReply?.handoff);
+  const groups = insights.groups ?? [];
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
     : null;
@@ -144,6 +159,7 @@ export function TicketAgentCard({
     !insights.enabled &&
     !handedOver &&
     !sentReply &&
+    !groups.length &&
     !hasSummary &&
     !suggestions.length &&
     !insights.triagePending
@@ -189,6 +205,37 @@ export function TicketAgentCard({
       toaster.show({ type: 'error', title: t('ticketAgent.flagFailed') });
     } finally {
       setFlagging(false);
+      reload();
+    }
+  };
+  // Linking writes what linking by hand does, and a task the grouping has not got yet is created by whoever accepts first.
+  const decideGroup = async (group: Group, accept: boolean): Promise<void> => {
+    setGrouping(group.suggestionId);
+    const id = encodeURIComponent(group.suggestionId);
+    try {
+      if (accept) {
+        const { data } = await api.request<{
+          data: { task: { number: number }; created: boolean };
+        }>({ path: `${path}/agentGroups/${id}/accept`, method: 'POST' });
+        toaster.show({
+          type: 'success',
+          title: t(
+            data.created
+              ? 'ticketAgent.groupCreated'
+              : 'ticketAgent.groupLinked',
+            { number: data.task.number },
+          ),
+        });
+        onAssisted();
+      } else
+        await api.request({
+          path: `${path}/agentSuggestions/${id}/reject`,
+          method: 'POST',
+        });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
+    } finally {
+      setGrouping(undefined);
       reload();
     }
   };
@@ -251,6 +298,45 @@ export function TicketAgentCard({
           )}
         </div>
       ) : null}
+      {groups.map((group) => (
+        <div
+          key={group.suggestionId}
+          role='note'
+          className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
+        >
+          <p className='font-medium'>
+            {t('ticketAgent.groupTitle', { theme: group.theme })}
+          </p>
+          <p className='text-muted-foreground'>
+            {t('ticketAgent.groupOthers', { count: group.others })}
+            {group.reason ? ` ${group.reason}` : ''}
+          </p>
+          {ticket.can.handle ? (
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button
+                size='xs'
+                disabled={grouping !== undefined}
+                onClick={() => void decideGroup(group, true)}
+              >
+                {group.task
+                  ? t('ticketAgent.groupLink', {
+                      number: group.task.number,
+                      title: group.task.title,
+                    })
+                  : t('ticketAgent.groupCreate')}
+              </Button>
+              <Button
+                variant='ghost'
+                size='xs'
+                disabled={grouping !== undefined}
+                onClick={() => void decideGroup(group, false)}
+              >
+                {t('ticketAgent.groupReject')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ))}
       {insights.summary.text ? (
         <p className='text-sm' title={t('ticketAgent.source')}>
           {insights.summary.text}

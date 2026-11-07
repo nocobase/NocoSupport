@@ -178,6 +178,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     summary: 'on',
     customerAgent: 'off',
     followUp: 'suggest',
+    grouping: 'suggest',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -1567,4 +1568,124 @@ test('a task done for a ticket has the customer’s follow-up drafted for its ow
     (row) => row.capability === 'followUp' && row.status === 'queued',
   );
   expect(queued).toEqual([]);
+});
+
+test('one problem reported by several customers is put to each owner, and the first to accept creates the task', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'off');
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  // Earlier tests leave runs and tickets about: start this one's grouping afresh.
+  await connection.query
+    .deleteFrom('supportAgentRuns')
+    .where('capability', '=', 'grouping')
+    .execute();
+  const other = (
+    await send(lead, 'POST', '/companies', {
+      name: `近海物流${worlds}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const otherContact = (
+    await send(lead, 'POST', '/contacts', {
+      name: '韩梅梅',
+      companyId: other.id,
+    })
+  ).body.data;
+  const first = await newTicket();
+  const sameCompany = await newTicket();
+  const second = (
+    await send(lead, 'POST', '/tickets', {
+      title: '报表下载不了',
+      companyId: other.id,
+      contactId: otherContact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const numberOf = async (id: string) =>
+    (await send(agent, 'GET', `/tickets/${id}`)).body.data.number as number;
+  const service = app.container.resolve(supportAgentsToken);
+
+  expect(await service.group()).toBe(true);
+  // One waits: no second.
+  expect(await service.group()).toBe(false);
+  model.script = [
+    {
+      text: JSON.stringify({
+        groups: [
+          {
+            theme: '报表导出超时',
+            reason: '两家客户都在报导出时转圈后失败。',
+            tickets: [await numberOf(first), await numberOf(second), 999999],
+            task: null,
+          },
+          // One company alone is that customer's own matter.
+          {
+            theme: '同一家',
+            reason: '',
+            tickets: [await numberOf(sameCompany), await numberOf(first)],
+            task: null,
+          },
+        ],
+      }),
+    },
+  ];
+  await service.drain(later(1));
+  // What it read: companies by letter, never by name.
+  const prompt = JSON.stringify(model.requests.at(-1)?.messages);
+  expect(prompt).not.toContain('近海物流');
+
+  const [group] = (await insightsOf(agent, first)).groups;
+  expect(group).toMatchObject({
+    theme: '报表导出超时',
+    others: 1,
+    task: null,
+  });
+  expect((await insightsOf(agent, sameCompany)).groups).toEqual([]);
+
+  const accepted = await send(
+    agent,
+    'POST',
+    `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
+  );
+  expect(accepted.status).toBe(200);
+  expect(accepted.body.data).toMatchObject({
+    created: true,
+    task: { title: '报表导出超时' },
+  });
+  const links = await connection.query
+    .selectFrom('ticketTaskLinks')
+    .select('ticketId')
+    .where('taskId', '=', accepted.body.data.task.id)
+    .execute();
+  expect(links.map((row: Body) => row.ticketId)).toEqual([first]);
+  // Decided once.
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
+      )
+    ).body.error.reason,
+  ).toBe('SUGGESTION_DECIDED');
+
+  // The other owner now links to the task the first created.
+  const [theirs] = (await insightsOf(agent, second)).groups;
+  expect(theirs.task).toMatchObject({ id: accepted.body.data.task.id });
+  const linked = await send(
+    agent,
+    'POST',
+    `/tickets/${second}/agentGroups/${theirs.suggestionId}/accept`,
+  );
+  expect(linked.body.data.created).toBe(false);
+  expect((await insightsOf(agent, second)).groups).toEqual([]);
+
+  // Nothing new since: not read again, however long it has been.
+  expect(await service.group(later(120))).toBe(false);
+  await newTicket();
+  expect(await service.group(later(120))).toBe(true);
 });

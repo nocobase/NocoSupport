@@ -4,7 +4,7 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 
 ## What exists
 
-`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage`, `summary`, `draft`, `reply` or `followUp`.
+`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage`, `summary`, `draft`, `reply`, `followUp` or `grouping`.
 
 - **Triage** is queued by `createTicket` while the `agent` settings record has it on, in the ticket's transaction. What it finds becomes rows of `supportAgentSuggestions`, shown by `TicketAgentCard` at the top of the ticket's side column.
 - **Summary** is asked for by the card when someone opens a ticket, on that person's word (`POST /tickets/:ticketId/agentSummary`). `summaryOf` decides whether one is needed; `sourceEntryId` is the last entry a summary read.
@@ -17,6 +17,7 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 
 - **Sending directly** is the fourth level, `auto`, earned by the figures in `customerTrust`: of the latest `sample` decided customer replies, at least `unchangedPercent` went out as drafted (`customerTrustOf`). Saving `auto` is refused below the bar (`AGENT_TRUST_NOT_MET`), and every reply reads the figures again, so it drafts for a person while they fall short, without the saved level changing. It sends only a reply that cites the help center, on a ticket no person has replied on, since a conversation a person has taken up is theirs; anything else waits in the reply box as under `suggest`, with the reason in the run's `held`. A sent reply goes through `writeTicketEntry` (`server/support/ticket-reply.ts`), the same write a person's reply makes, with `actorType` `agent`, and its text ends with `markedAsAgents`'s note, because email and chat show no badge; the portal and the API say `byAgent`. Its suggestion is `sent`, which counts neither way: it becomes `rejected`, and counts against sending, when a person marks it wrong (`agentReplies/:runId/flag`) or the customer is handed over after it. So sending can only lower the figures, and drafting for people is what raises them.
 
+- **Grouping** runs over the open tickets of the last two weeks rather than one ticket, so its run has no `ticketId`. The provider asks `queueGrouping` every five minutes, which queues one only when tickets have come in since the last, at most hourly. Companies reach the model as letters, and `parseGrouping` keeps only tickets and tasks it was shown, two companies at least. Each group is a row of `supportAgentGroups`, and each member ticket a `linkTask` suggestion for its owner, shown on the Agent card. Accepting (`agentGroups/:suggestionId/accept`) links through `linkTask`, or, while the group has no task, creates one through `createTask` owned by whoever accepts first, and the rest link to it. A ticket whose owner turned a grouping down is not proposed again.
 - **Follow-up** is queued for each open ticket a task was done for (`queueFollowUps`, from the task lifecycle's `taskCompleted`), while the `followUp` setting is on. It reads the ticket and the latest done task linked to it, including the task's notes, and drafts what that means for the customer (`server/providers/support-agents/follow-up.ts`). The notes are written for colleagues, so its rules forbid quoting them; the draft waits in the reply box as a `followUpReply` and goes nowhere until the owner sends it. When the task gives the customer nothing to hear, it drafts nothing.
 
 The knowledge base has two spaces (`server/support/knowledge-spaces.ts`), bound in `server/providers/support-knowledge.ts`. The help space is readable by anyone, and the help center (`/help`, `publicHelp` routes, off until `helpCenter` is turned on) reads as nobody in particular, so it cannot reach the internal space whatever its routes do. A draft may read internal articles, but its skill says not to quote them; a customer-facing agent must search the help space only.
@@ -46,6 +47,7 @@ Before changing a skill or the model, run the eval set and compare with the last
 pnpm nocobase app eval-triage --runs 3
 pnpm nocobase app eval-customer-reply --runs 3
 pnpm nocobase app eval-follow-up --runs 3
+pnpm nocobase app eval-grouping --runs 3
 ```
 
 `ai/evals/ticket-triage.json` compares the end result rather than the words, and a case passes only if every attempt does. It calls the real model and is charged, so it is not part of the test suite. Add a case for each mistake found in use.

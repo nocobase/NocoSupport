@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import {
   judgeCustomerReply,
   judgeFollowUp,
+  judgeGrouping,
   judgeTriage,
   reportOf,
   type TriageEvalSet,
@@ -16,6 +17,7 @@ import {
   parseDraft,
 } from '../../server/providers/support-agents/draft.js';
 import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
+import { parseGrouping } from '../../server/providers/support-agents/grouping.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -78,6 +80,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'customer-reply',
     'ticket-assistant',
     'follow-up',
+    'ticket-grouping',
   ]) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
@@ -209,4 +212,48 @@ test('a follow-up is judged by whether it had something to say, and kept the not
   expect(
     parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), 't').ready,
   ).toBe(false);
+});
+
+test('a grouping keeps only tickets it was shown, from two companies, each in one group, under a task it was shown', () => {
+  const subject = {
+    tickets: [
+      { id: 't1', number: 1, companyId: 'a' },
+      { id: 't2', number: 2, companyId: 'b' },
+      { id: 't3', number: 3, companyId: 'a' },
+    ],
+    tasks: [{ id: 'k7', number: 7 }],
+  };
+  const answer = (groups: unknown[]) => JSON.stringify({ groups });
+  expect(
+    parseGrouping(
+      answer([
+        { theme: ' 导出超时 ', reason: 'r', tickets: [1, 2, 99], task: 7 },
+        // Ticket 1 is taken, and what is left is one company's.
+        { theme: '再来', reason: '', tickets: [1, 3], task: null },
+        { theme: '一家', reason: '', tickets: [3], task: 8 },
+      ]),
+      subject,
+    ),
+  ).toEqual([
+    { theme: '导出超时', reason: 'r', ticketIds: ['t1', 't2'], taskId: 'k7' },
+  ]);
+  expect(
+    parseGrouping(
+      answer([{ theme: 'x', reason: '', tickets: [1, 2], task: 8 }]),
+      subject,
+    )[0]?.taskId,
+  ).toBe(null);
+  expect(() => parseGrouping('{"groups": 1}', subject)).toThrow();
+
+  const wanted = { groups: [{ tickets: [1, 2], task: 7 }], apart: [[1, 3]] };
+  expect(judgeGrouping([{ tickets: [1, 2, 4], task: 7 }], wanted)).toEqual([]);
+  expect(judgeGrouping([{ tickets: [1, 2], task: null }], wanted)).toEqual([
+    'grouped 1+2 under no task',
+  ]);
+  expect(judgeGrouping([{ tickets: [1, 2, 3], task: 7 }], wanted)).toEqual([
+    'grouped 1+3',
+  ]);
+  expect(
+    judgeGrouping([{ tickets: [1, 3], task: null }], { groups: [] }),
+  ).toEqual(['found 1 group(s)']);
 });

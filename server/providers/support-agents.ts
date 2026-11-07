@@ -21,6 +21,7 @@ export const supportAgentsToken =
   createServiceToken<SupportAgentService>('app/support-agents');
 
 const DRAIN_EVERY_MS = 10_000;
+const GROUP_CHECK_EVERY_MS = 5 * 60_000;
 
 /** Carries out the agents' queued work on a short schedule; see `.agents/rules/agent-runs.md`. */
 export default class SupportAgentsProvider extends ServiceProvider<Application> {
@@ -67,6 +68,15 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       payload: {},
       execute: async () => {
         await service.drain();
+      },
+    });
+    // Whether the open tickets are due to be read for one problem from several customers; `queueGrouping` decides.
+    await this.schedule.addJob({
+      name: 'group',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.group();
       },
     });
     await this.schedule.setup();

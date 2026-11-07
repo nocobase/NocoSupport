@@ -23,7 +23,8 @@ type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 /** One run as `GET /supportAgentRuns` answers it. */
 interface AgentRun {
   readonly id: string;
-  readonly capability: 'triage' | 'summary' | 'draft' | 'reply';
+  readonly capability:
+    'triage' | 'summary' | 'draft' | 'reply' | 'followUp' | 'grouping';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -44,6 +45,12 @@ interface AgentRun {
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
     readonly held?: 'trust' | 'personReplied' | 'notGrounded';
+    /** For a grouping: what it found, and how many were put to owners. */
+    readonly groups?: readonly {
+      readonly theme: string;
+      readonly tickets: number;
+    }[];
+    readonly proposed?: number;
     readonly handoff?: {
       readonly reason: string;
       readonly note: string;
@@ -65,6 +72,23 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
+  if (run.result?.groups)
+    return (
+      <ul className='flex w-72 flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.groups.length ? (
+          run.result.groups.map((group) => (
+            <li key={group.theme}>
+              {t('agentRuns.group', {
+                theme: group.theme,
+                count: group.tickets,
+              })}
+            </li>
+          ))
+        ) : (
+          <li>{t('agentRuns.noGroups')}</li>
+        )}
+      </ul>
+    );
   if (run.result?.handoff)
     return (
       <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
@@ -127,7 +151,14 @@ export default function AgentRunsPage(): ReactElement {
       id: 'ticket',
       header: t('agentRuns.ticket'),
       cell: ({ row }) => {
-        const { ticket } = row.original;
+        const { ticket, capability } = row.original;
+        // A grouping reads the open tickets at large.
+        if (capability === 'grouping')
+          return (
+            <span className='text-muted-foreground'>
+              {t('agentRuns.openTickets')}
+            </span>
+          );
         if (!ticket)
           return (
             <span className='text-muted-foreground'>

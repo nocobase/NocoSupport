@@ -5,9 +5,11 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   customerTrustOf,
   markedAsAgents,
+  queueGrouping,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
+  writeGroupingOutcome,
   writeTriageSuggestions,
   type AgentAction,
   type AgentRunStatus,
@@ -47,6 +49,12 @@ import {
   followUpSubject,
   parseFollowUp,
 } from './follow-up.js';
+import {
+  groupingRequest,
+  groupingSubject,
+  parseGrouping,
+  type FoundGroup,
+} from './grouping.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
@@ -126,6 +134,11 @@ export class SupportAgentService {
 
   private root(): DatabaseConnection {
     return this.databases.connection();
+  }
+
+  /** Asks for a grouping run when one is due; the drain then takes it up. */
+  async group(now: Date = new Date()): Promise<boolean> {
+    return queueGrouping(this.root(), now);
   }
 
   /** Takes up what is due without waiting for the schedule, for someone looking at the page. */
@@ -348,6 +361,44 @@ export class SupportAgentService {
         finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
       };
     }
+    if (run.capability === 'grouping') {
+      const skill = await readSkill('ticket-grouping');
+      const subject = await groupingSubject(this.root(), new Date());
+      const finish =
+        (groups: readonly FoundGroup[]) => async (tx: DatabaseConnection) => {
+          const written = await writeGroupingOutcome(
+            tx,
+            id,
+            groups,
+            new Date(),
+          );
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            {
+              groups: groups.map((group) => ({
+                theme: group.theme,
+                tickets: group.ticketIds.length,
+              })),
+              proposed: written,
+            },
+            tx,
+          );
+        };
+      // Fewer than two companies with an open ticket: nothing can be reported by several.
+      if (!subject)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          answered: finish([]),
+        };
+      return {
+        ...groupingRequest(skill.text, subject),
+        skillVersion: skill.version,
+        finish: (tx, text) => finish(parseGrouping(text, subject))(tx),
+      };
+    }
     if (run.capability === 'followUp') {
       const skill = await readSkill('follow-up');
       const subject = await followUpSubject(this.root(), ticketId);
@@ -526,6 +577,8 @@ export class SupportAgentService {
     at: Date,
   ): Promise<void> {
     const ticketId = str(run.ticketId);
+    // A run over many tickets has no owner to tell; the next one tries again, and Runs shows it.
+    if (!ticketId) return;
     const ticket = await connection.query
       .selectFrom('tickets')
       .select(['number', 'title', 'ownerId'])

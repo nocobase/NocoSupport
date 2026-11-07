@@ -155,3 +155,45 @@ export function judgeFollowUp(
     problems.push('not in the customer’s language');
   return problems;
 }
+
+/** What a grouping should come to, by ticket number. */
+export interface GroupingExpectation {
+  /** Each must be found as one group, alone or with others of its kind; with the task's number when one fits. */
+  readonly groups: readonly {
+    readonly tickets: readonly number[];
+    readonly task?: number | null;
+  }[];
+  /** Tickets no group may hold together. */
+  readonly apart?: readonly (readonly number[])[];
+}
+
+/** What is wrong with what a grouping found; empty when it is right. */
+export function judgeGrouping(
+  found: readonly {
+    readonly tickets: readonly number[];
+    readonly task: number | null;
+  }[],
+  expect: GroupingExpectation,
+): string[] {
+  const problems: string[] = [];
+  for (const wanted of expect.groups) {
+    const match = found.find((group) =>
+      wanted.tickets.every((number) => group.tickets.includes(number)),
+    );
+    if (!match) problems.push(`did not group ${wanted.tickets.join('+')}`);
+    else if (wanted.task !== undefined && match.task !== wanted.task)
+      problems.push(
+        `grouped ${wanted.tickets.join('+')} under ${match.task ?? 'no task'}`,
+      );
+  }
+  for (const pair of expect.apart ?? [])
+    if (
+      found.some((group) =>
+        pair.every((number) => group.tickets.includes(number)),
+      )
+    )
+      problems.push(`grouped ${pair.join('+')}`);
+  if (!expect.groups.length && found.length)
+    problems.push(`found ${found.length} group(s)`);
+  return problems;
+}

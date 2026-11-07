@@ -58,6 +58,7 @@ function settingsApi(
   const values = {
     customerAgent: 'off',
     followUp: 'suggest',
+    grouping: 'suggest',
     customerTrust: bar,
     ...given,
   };
@@ -133,6 +134,7 @@ it('saves the switch with the model and the version it read', async () => {
         summary: 'on',
         customerAgent: 'off',
         followUp: 'suggest',
+        grouping: 'suggest',
         customerTrust: bar,
       },
     });

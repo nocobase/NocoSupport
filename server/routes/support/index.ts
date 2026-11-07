@@ -268,8 +268,12 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
-      agentRunRoutes(database, authenticate, authorization, () =>
-        app.container.resolve(supportAgentsToken),
+      agentRunRoutes(
+        database,
+        authenticate,
+        authorization,
+        () => app.container.resolve(supportAgentsToken),
+        runtime,
       ),
     );
     router.route(

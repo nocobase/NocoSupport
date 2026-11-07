@@ -45,6 +45,7 @@ interface Setting {
     readonly summary: 'on' | 'off';
     readonly customerAgent: CustomerLevel;
     readonly followUp: 'suggest' | 'off';
+    readonly grouping: 'suggest' | 'off';
     readonly customerTrust: Bar;
   };
 }
@@ -71,7 +72,12 @@ const PERCENT = { min: 70, max: 100 } as const;
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
   readonly action:
-    'addTag' | 'setPriority' | 'draftReply' | 'customerReply' | 'followUpReply';
+    | 'addTag'
+    | 'setPriority'
+    | 'draftReply'
+    | 'customerReply'
+    | 'followUpReply'
+    | 'linkTask';
   readonly pending: number;
   readonly accepted: number;
   readonly edited: number;
@@ -176,6 +182,7 @@ function Form({
     setting.values.customerAgent,
   );
   const [followUp, setFollowUp] = useState(setting.values.followUp);
+  const [grouping, setGrouping] = useState(setting.values.grouping);
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -236,6 +243,7 @@ function Form({
             summary,
             customerAgent,
             followUp,
+            grouping,
             customerTrust: bar,
           },
         },
@@ -462,6 +470,24 @@ function Form({
             </FieldLabel>
             <FieldDescription>
               {t('agentSettings.followUpHint')}
+            </FieldDescription>
+          </div>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-grouping'
+            disabled={!editable}
+            checked={grouping === 'suggest'}
+            onCheckedChange={(checked) =>
+              setGrouping(checked ? 'suggest' : 'off')
+            }
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-grouping'>
+              {t('agentSettings.grouping')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.groupingHint')}
             </FieldDescription>
           </div>
         </Field>

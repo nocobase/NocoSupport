@@ -8,6 +8,8 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -29,12 +31,18 @@ import {
   type AgentAction,
   type SuggestionStatus,
 } from '../../support/agent-runs.js';
-import { AGENT_SETTINGS, TICKETS_RESOURCE } from '../../support/resources.js';
+import {
+  AGENT_SETTINGS,
+  TASKS_RESOURCE,
+  TICKETS_RESOURCE,
+} from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { sortableId, toDate } from '../../support/ticket-rows.js';
+import { createTask, linkTask } from '../../support/tasks.js';
 import { byIds, userNames } from '../../support/tickets.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
+  authorizeAction,
   Page,
   PageSize,
   requireAction,
@@ -43,6 +51,7 @@ import {
   userIdOf,
   type SupportEnv,
 } from './shared.js';
+import { reachesTask, taskHandleDenied } from './task-access.js';
 import {
   handleDenied,
   reachesTicket,
@@ -102,6 +111,14 @@ const AgentRun = z
           .nullable()
           .optional(),
         mode: z.enum(['test', 'suggest', 'auto']).optional(),
+        groups: z
+          .array(z.object({ theme: z.string(), tickets: z.number().int() }))
+          .optional()
+          .meta({
+            description:
+              'For a grouping, what it found; `proposed` of them were put to owners.',
+          }),
+        proposed: z.number().int().optional(),
         sent: z.boolean().optional().meta({
           description: 'Whether the customer agent sent the reply itself.',
         }),
@@ -164,6 +181,29 @@ const Insights = z
         description:
           'What the customer agent prepared for the latest customer message; null while it is off or trying.',
       }),
+    groups: z
+      .array(
+        z.object({
+          suggestionId: z.string(),
+          theme: z.string(),
+          reason: z.string(),
+          others: z.number().int().meta({
+            description:
+              'How many other tickets the agent found reporting it, whatever their owners decided.',
+          }),
+          task: z
+            .object({ id: z.string(), number: z.number(), title: z.string() })
+            .nullable()
+            .meta({
+              description:
+                'The task to link to; null when accepting creates one.',
+            }),
+        }),
+      )
+      .meta({
+        description:
+          'The same problem reported by other customers, waiting for this ticket’s owner to link it to one task.',
+      }),
     suggestions: z.array(
       z.object({
         id: z.string(),
@@ -225,9 +265,70 @@ export function agentRunRoutes(
   authenticate: MiddlewareHandler,
   authorization: MiddlewareHandler,
   service: () => SupportAgentService,
+  /** Creates the task a grouping proposes, through the task lifecycle. */
+  runtime: () => LifecycleRuntime,
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const root = () => database.connection();
+
+  /** The groupings waiting on a ticket, each with its task and how many other tickets share it. */
+  const groupsWaitingOn = async (ticketId: string) => {
+    const waiting = await root()
+      .query.selectFrom('supportAgentSuggestions')
+      .innerJoin(
+        'supportAgentGroups',
+        'supportAgentGroups.id',
+        'supportAgentSuggestions.value',
+      )
+      .select([
+        'supportAgentSuggestions.id as suggestionId',
+        'supportAgentGroups.id as groupId',
+        'supportAgentGroups.theme as theme',
+        'supportAgentGroups.reason as reason',
+        'supportAgentGroups.taskId as taskId',
+      ])
+      .where('supportAgentSuggestions.ticketId', '=', ticketId)
+      .where('supportAgentSuggestions.action', '=', 'linkTask')
+      .where('supportAgentSuggestions.status', '=', 'pending')
+      .orderBy('supportAgentSuggestions.id')
+      .execute();
+    if (!waiting.length) return [];
+    const [members, tasks] = await Promise.all([
+      root()
+        .query.selectFrom('supportAgentSuggestions')
+        .select('value')
+        .where('action', '=', 'linkTask')
+        .where(
+          'value',
+          'in',
+          waiting.map((row) => str(row.groupId)),
+        )
+        .execute(),
+      byIds(
+        root(),
+        'tasks',
+        ['id', 'number', 'title'],
+        waiting.map((row) => row.taskId).filter(Boolean),
+      ),
+    ]);
+    return waiting.map((row) => {
+      const task = tasks.get(str(row.taskId));
+      return {
+        suggestionId: str(row.suggestionId),
+        theme: str(row.theme),
+        reason: str(row.reason),
+        others:
+          members.filter((member) => member.value === row.groupId).length - 1,
+        task: task
+          ? {
+              id: str(task.id),
+              number: Number(task.number),
+              title: str(task.title),
+            }
+          : null,
+      };
+    });
+  };
 
   /** The ticket a staff member may see, or not found: its existence is no more theirs to learn than its content. */
   const viewable = async (c: Context<SupportEnv>, ticketId: string) => {
@@ -314,6 +415,16 @@ export function agentRunRoutes(
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
+        if (Array.isArray(result.groups))
+          return {
+            groups: (result.groups as Record<string, unknown>[]).map(
+              (group) => ({
+                theme: str(group.theme),
+                tickets: Number(group.tickets),
+              }),
+            ),
+            proposed: Number(result.proposed ?? 0),
+          };
         if (typeof result.text === 'string')
           return {
             text: result.text,
@@ -461,7 +572,7 @@ export function agentRunRoutes(
           .selectAll()
           .where('ticketId', '=', ticketId)
           .where('status', '=', 'pending')
-          .where('action', 'not in', [...REPLY_ACTIONS])
+          .where('action', 'not in', [...REPLY_ACTIONS, 'linkTask'])
           .orderBy('id')
           .execute(),
         root()
@@ -532,6 +643,7 @@ export function agentRunRoutes(
             .orderBy('id', 'desc')
             .executeTakeFirst()
         : undefined;
+      const groups = await groupsWaitingOn(ticketId);
       const tagRows = await byIds(
         root(),
         'tags',
@@ -550,6 +662,7 @@ export function agentRunRoutes(
               ? { runId: str(followUp.runId) }
               : null,
           customerReply: ticket.status === 'done' ? null : shownReply,
+          groups: ticket.status === 'done' ? [] : groups,
           // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
           suggestions:
             ticket.status === 'done'
@@ -924,6 +1037,153 @@ export function agentRunRoutes(
       return c.json({
         data: await customerTrustOf(root(), values.customerTrust),
       });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentGroups/:suggestionId/accept',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Link a ticket to the task its grouping proposes',
+      operationId: 'acceptTicketAgentGroup',
+      description:
+        'Requires `support.tickets` `handle` on this ticket, and `support.tasks` `handle` on the task to link to, or `support.tasks` `create` when the grouping has no task yet: the first owner to accept creates it, owned by them and titled by the grouping, and the others link to it. Linking writes what linking by hand does. Turn it down with the suggestion’s `reject`.',
+      responses: {
+        '200': dataResponse(
+          z.object({
+            task: z.object({
+              id: z.string(),
+              number: z.number(),
+              title: z.string(),
+            }),
+            created: z.boolean(),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'It was decided already (`SUGGESTION_DECIDED`).',
+        ),
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      const authz = c.get('authz');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      const readGrouping = (connection: DatabaseConnection) =>
+        connection.query
+          .selectFrom('supportAgentSuggestions')
+          .innerJoin(
+            'supportAgentGroups',
+            'supportAgentGroups.id',
+            'supportAgentSuggestions.value',
+          )
+          .select([
+            'supportAgentSuggestions.status as status',
+            'supportAgentGroups.id as groupId',
+            'supportAgentGroups.theme as theme',
+            'supportAgentGroups.reason as reason',
+            'supportAgentGroups.taskId as taskId',
+          ])
+          .where('supportAgentSuggestions.id', '=', suggestionId)
+          .where('supportAgentSuggestions.ticketId', '=', ticketId)
+          .where('supportAgentSuggestions.action', '=', 'linkTask')
+          .executeTakeFirst();
+      const decided = () =>
+        new ApiError({
+          status: 'ABORTED',
+          reason: 'SUGGESTION_DECIDED',
+          domain: SUPPORT_DOMAIN,
+          message: 'This grouping was decided already.',
+        });
+      // Permissions first, outside the transaction: what they read is the caller's view, not the write's.
+      const asked = await readGrouping(root());
+      if (!asked) throw ticketNotFound(ticketId);
+      if (asked.status !== 'pending') throw decided();
+      const existing = asked.taskId
+        ? await root()
+            .query.selectFrom('tasks')
+            .select('id')
+            .where('id', '=', str(asked.taskId))
+            .executeTakeFirst()
+        : undefined;
+      if (existing) {
+        if (!(await reachesTask(database, authz, 'handle', str(existing.id))))
+          throw taskHandleDenied();
+      } else {
+        // A task deleted since is no task: the first to accept creates another.
+        const allowed = await authorizeAction(
+          authz,
+          { resource: TASKS_RESOURCE, action: 'create' },
+          [],
+        );
+        if (!allowed.policies)
+          throw new AuthorizationDeniedError(allowed.decision);
+      }
+      const result = await database.transaction(async (tx) => {
+        const suggestion = await readGrouping(tx);
+        if (suggestion?.status !== 'pending') throw decided();
+        const ticket = await tx
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        if (!ticket) throw ticketNotFound(ticketId);
+        const now = new Date();
+        let task = existing
+          ? await tx
+              .repository('tasks')
+              .findOne({ filter: { id: str(existing.id) } })
+          : null;
+        let created = false;
+        if (task) await linkTask(tx, ticket, task, me, now);
+        else {
+          const { id } = await createTask(
+            tx,
+            runtime(),
+            {
+              title: str(suggestion.theme),
+              description: str(suggestion.reason),
+              ownerId: me,
+              dueAt: null,
+              ticketIds: [ticketId],
+            },
+            me,
+            now,
+          );
+          created = true;
+          task = await tx.repository('tasks').findOne({ filter: { id } });
+          await tx.query
+            .updateTable('supportAgentGroups')
+            .set({ taskId: id })
+            .where('id', '=', str(suggestion.groupId))
+            .execute();
+        }
+        await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'accepted' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: now,
+          })
+          .where('id', '=', suggestionId)
+          .execute();
+        return {
+          task: {
+            id: str(task!.id),
+            number: Number(task!.number),
+            title: str(task!.title),
+          },
+          created,
+        };
+      });
+      return c.json({ data: result });
     },
   );
 

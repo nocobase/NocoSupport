@@ -11,7 +11,7 @@ import {
   ticketLabel,
 } from './inbox.js';
 import { readSetting } from './settings.js';
-import { parseJson, sortableId } from './ticket-rows.js';
+import { parseJson, sortableId, toDate } from './ticket-rows.js';
 
 export const AGENT_CAPABILITIES = [
   'triage',
@@ -19,6 +19,7 @@ export const AGENT_CAPABILITIES = [
   'draft',
   'reply',
   'followUp',
+  'grouping',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -38,6 +39,7 @@ export const AGENT_ACTIONS = [
   'draftReply',
   'customerReply',
   'followUpReply',
+  'linkTask',
 ] as const;
 /** Drafts of a reply, which a person decides by sending them, changed or not, from the composer. */
 export const REPLY_ACTIONS = [
@@ -68,7 +70,8 @@ async function insertRun(
   connection: DatabaseConnection,
   values: {
     readonly capability: AgentCapability;
-    readonly ticketId: string;
+    /** Null for a run over many tickets. */
+    readonly ticketId: string | null;
     readonly settingVersion: number;
     readonly authorizedById: string | null;
     readonly sourceEntryId?: string | null;
@@ -629,4 +632,124 @@ export async function writeFollowUpOutcome(
       createdAt: now,
     })
     .execute();
+}
+
+/** How often the open tickets are read for the same problem from several customers, at most. */
+export const GROUPING_EVERY_MS = 60 * 60 * 1000;
+
+/**
+ * Queues a grouping run when the agents and grouping are on, none is waiting, and a ticket has come in since the last
+ * one: with nothing new, the answer would be the same.
+ */
+export async function queueGrouping(
+  connection: DatabaseConnection,
+  now: Date,
+): Promise<boolean> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.grouping === 'off')
+    return false;
+  const last = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select(['status', 'createdAt'])
+    .where('capability', '=', 'grouping' satisfies AgentCapability)
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  if (last?.status === 'queued' || last?.status === 'running') return false;
+  if (last) {
+    const since = toDate(last.createdAt) ?? now;
+    if (now.getTime() - since.getTime() < GROUPING_EVERY_MS) return false;
+    const fresh = await connection.query
+      .selectFrom('tickets')
+      .select('id')
+      .where('createdAt', '>', since)
+      .limit(1)
+      .execute();
+    if (!fresh.length) return false;
+  }
+  await insertRun(connection, {
+    capability: 'grouping',
+    ticketId: null,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
+  });
+  return true;
+}
+
+/**
+ * Records each group and asks each ticket's owner whether to link it. A ticket already linked to the group's task, one
+ * already waiting on a grouping, or one whose owner turned grouping down before is left out; a group with no existing
+ * task needs two companies left to stand.
+ */
+export async function writeGroupingOutcome(
+  connection: DatabaseConnection,
+  runId: string,
+  groups: readonly {
+    readonly theme: string;
+    readonly reason: string;
+    readonly ticketIds: readonly string[];
+    readonly taskId: string | null;
+  }[],
+  now: Date,
+): Promise<number> {
+  let written = 0;
+  for (const group of groups) {
+    const [linked, asked, tickets] = await Promise.all([
+      group.taskId
+        ? connection.query
+            .selectFrom('ticketTaskLinks')
+            .select('ticketId')
+            .where('taskId', '=', group.taskId)
+            .execute()
+        : Promise.resolve([]),
+      connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select('ticketId')
+        .where('action', '=', 'linkTask' satisfies AgentAction)
+        .where('status', 'in', ['pending', 'rejected'])
+        .where('ticketId', 'in', [...group.ticketIds])
+        .execute(),
+      connection.query
+        .selectFrom('tickets')
+        .select(['id', 'companyId'])
+        .where('id', 'in', [...group.ticketIds])
+        .execute(),
+    ]);
+    const skip = new Set([
+      ...linked.map((row) => str(row.ticketId)),
+      ...asked.map((row) => str(row.ticketId)),
+    ]);
+    const members = tickets.filter((row) => !skip.has(str(row.id)));
+    const companies = new Set(members.map((row) => str(row.companyId)));
+    if (!members.length || (!group.taskId && companies.size < 2)) continue;
+    const groupId = sortableId();
+    await connection.query
+      .insertInto('supportAgentGroups')
+      .values({
+        id: groupId,
+        runId,
+        theme: group.theme,
+        reason: group.reason,
+        taskId: group.taskId,
+        createdAt: now,
+      })
+      .execute();
+    for (const member of members)
+      await connection.query
+        .insertInto('supportAgentSuggestions')
+        .values({
+          id: sortableId(),
+          runId,
+          ticketId: str(member.id),
+          action: 'linkTask' satisfies AgentAction,
+          value: groupId,
+          reason: group.reason,
+          status: 'pending' satisfies SuggestionStatus,
+          createdAt: now,
+        })
+        .execute();
+    written += 1;
+  }
+  return written;
 }

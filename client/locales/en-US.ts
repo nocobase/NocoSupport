@@ -352,6 +352,17 @@ const enUS = {
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by an agent',
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
+    groupTitle: 'Same problem: {{theme}}',
+    groupOthers_one:
+      '{{count}} other customer’s ticket reports the same thing.',
+    groupOthers_other:
+      '{{count}} other customers’ tickets report the same thing.',
+    groupLink: 'Link to task #{{number}} {{title}}',
+    groupCreate: 'Create a task and link',
+    groupReject: 'Not the same thing',
+    groupLinked: 'Linked to task #{{number}}',
+    groupCreated: 'Created task #{{number}} and linked it',
+    groupFailed: 'It did not go through. Try again shortly.',
     draftUse: 'Put in the editor',
     draftFailed: 'The draft could not be written. You can try again.',
     draftStale: 'The customer has written since, so this draft is out of date.',
@@ -419,6 +430,7 @@ const enUS = {
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
+      linkTask: 'Same-problem grouping',
     },
     levels: {
       suggest: 'Needs confirmation',
@@ -439,6 +451,9 @@ const enUS = {
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    grouping: 'Find the same problem across customers',
+    groupingHint:
+      'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
     save: 'Save',
@@ -459,6 +474,10 @@ const enUS = {
     createdAt: 'Started',
     ticketGone: 'Ticket deleted',
     testMode: 'trying',
+    openTickets: 'Open tickets',
+    group_one: '{{theme}} ({{count}} ticket)',
+    group_other: '{{theme}} ({{count}} tickets)',
+    noGroups: 'No shared problem found',
     sent: 'sent directly',
     held: {
       trust: 'drafted: the figures fall short',
@@ -472,6 +491,7 @@ const enUS = {
       draft: 'Reply draft',
       reply: 'Customer agent',
       followUp: 'Follow-up',
+      grouping: 'Grouping',
     },
     statuses: {
       queued: 'Queued',

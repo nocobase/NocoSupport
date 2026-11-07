@@ -71,6 +71,8 @@ export const AgentSettings = z.strictObject({
   customerAgent: z.enum(['off', 'test', 'suggest', 'auto']).default('off'),
   /** Whether a task done for a ticket has the customer's follow-up drafted, for its owner to send. */
   followUp: z.enum(['suggest', 'off']).default('suggest'),
+  /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
+  grouping: z.enum(['suggest', 'off']).default('suggest'),
   /**
    * What sending directly needs, read again before every reply: of the latest `sample` drafts a person decided, at least
    * `unchangedPercent` went out as drafted. Below it the agent drafts for a person again until the figures recover.
@@ -177,6 +179,7 @@ export const SETTINGS = {
       summary: 'on',
       customerAgent: 'off',
       followUp: 'suggest',
+      grouping: 'suggest',
       customerTrust: { sample: 30, unchangedPercent: 90 },
     } satisfies AgentSettings,
   },

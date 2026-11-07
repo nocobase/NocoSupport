@@ -260,3 +260,77 @@ it('says the agent replied by itself, and lets whoever handles the ticket mark i
   expect(await screen.findByText(copy.sentReply)).toBeTruthy();
   expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
 });
+
+it('puts the same problem from other customers to the owner, who links it or turns it down', async () => {
+  const group = {
+    suggestionId: 'g-1',
+    theme: 'Export times out',
+    reason: 'Both spin, then fail.',
+    others: 2,
+    task: { id: 'task-1', number: 12, title: 'Fix export' },
+  };
+  let decided = false;
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path.endsWith('/accept') || call.path.endsWith('/reject')) {
+      decided = true;
+      return { data: { task: { number: 12 }, created: false } };
+    }
+    return apiFor({ groups: decided ? [] : [group] })(call);
+  });
+  const onAssisted = vi.fn();
+  renderSupport(
+    <TicketAgentCard
+      ticket={ticket()}
+      onSaved={vi.fn()}
+      onNotFound={vi.fn()}
+      revision={0}
+      onAssisted={onAssisted}
+    />,
+    { api, grants: {} },
+  );
+  expect(
+    await screen.findByText(copy.groupTitle.replace('{{theme}}', group.theme)),
+  ).toBeTruthy();
+  await userEvent.setup().click(
+    screen.getByRole('button', {
+      name: copy.groupLink
+        .replace('{{number}}', '12')
+        .replace('{{title}}', 'Fix export'),
+    }),
+  );
+  await waitFor(() => expect(onAssisted).toHaveBeenCalled());
+  expect(
+    api.mock.calls.some(
+      ([call]) => call.path === 'tickets/t-1/agentGroups/g-1/accept',
+    ),
+  ).toBe(true);
+  cleanup();
+
+  // Turning it down is the suggestion's own reject; without a task, accepting creates one.
+  decided = false;
+  render(api);
+  await screen.findByRole('button', {
+    name: copy.groupLink
+      .replace('{{number}}', '12')
+      .replace('{{title}}', 'Fix export'),
+  });
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: copy.groupReject }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) => call.path === 'tickets/t-1/agentSuggestions/g-1/reject',
+      ),
+    ).toBe(true),
+  );
+  cleanup();
+  render(apiFor({ groups: [{ ...group, task: null }] }));
+  expect(
+    await screen.findByRole('button', { name: copy.groupCreate }),
+  ).toBeTruthy();
+  cleanup();
+  render(apiFor({ groups: [group] }), { handle: false });
+  await screen.findByText(copy.groupTitle.replace('{{theme}}', group.theme));
+  expect(screen.queryByRole('button', { name: copy.groupReject })).toBeNull();
+});
