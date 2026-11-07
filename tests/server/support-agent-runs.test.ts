@@ -177,6 +177,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     triage: 'suggest',
     summary: 'on',
     customerAgent: 'off',
+    followUp: 'suggest',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -1473,4 +1474,97 @@ test('while it may send, it drafts for a person once a person has replied, when 
     (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
       .customerAgent,
   ).toBe('auto');
+});
+
+/** A task for the ticket, owned by `session`, then done. */
+async function taskDone(session: Session, ticketId: string, title: string) {
+  const task = (
+    await send(session, 'POST', '/tasks', {
+      title,
+      description: '研发确认是缓存配置问题，已修复并发布 2.3.1。',
+      ownerId: session.user.id,
+      ticketIds: [ticketId],
+    })
+  ).body.data;
+  const done = await send(
+    session,
+    'POST',
+    `/lifecycles/tasks/${task.id}/fire`,
+    { transition: 'complete', input: {}, requestId: randomUUID() },
+  );
+  expect(done.status).toBe(200);
+  return task;
+}
+
+test('a task done for a ticket has the customer’s follow-up drafted for its owner, who decides it by sending', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  // Only following up is at work.
+  await customerAgent(app, lead, await modelOf(lead), 'off');
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+
+  model.script = [
+    {
+      text: JSON.stringify({
+        reply: '问题已修复，请升级到 2.3.1 后再试。',
+        ready: true,
+      }),
+    },
+  ];
+  const task = await taskDone(agent, ticketId, `修复缓存${worlds}`);
+  await service.drain(later(1));
+  // The task's own words were the model's to read, never the customer's to see.
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    '缓存配置问题',
+  );
+  const { followUp } = await insightsOf(agent, ticketId);
+  expect(followUp).toEqual({ runId: expect.any(String) });
+  const draft = (
+    await send(
+      agent,
+      'GET',
+      `/tickets/${ticketId}/agentDrafts/${followUp.runId}`,
+    )
+  ).body.data;
+  expect(draft).toMatchObject({
+    kind: 'followUp',
+    taskTitle: task.title,
+    draft: { text: '问题已修复，请升级到 2.3.1 后再试。' },
+  });
+  expect(await repliesOf(agent, ticketId)).toEqual([]);
+
+  const accepted = async () =>
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'followUpReply',
+    ).accepted;
+  const before = await accepted();
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '问题已修复，请升级到 2.3.1 后再试。',
+    agentDraftRunId: followUp.runId,
+  });
+  expect(await accepted()).toBe(before + 1);
+  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
+
+  // Nothing for the customer to hear: nothing waits.
+  model.script = [{ text: JSON.stringify({ reply: '', ready: false }) }];
+  await taskDone(agent, ticketId, `整理日志${worlds}`);
+  await service.drain(later(2));
+  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
+
+  // Turned off, a done task asks nothing of the agents.
+  const current = await send(lead, 'GET', '/supportSettings/agent');
+  await send(lead, 'PUT', '/supportSettings/agent', {
+    version: current.body.data.version,
+    values: { ...current.body.data.values, followUp: 'off' },
+  });
+  await taskDone(agent, ticketId, `复盘${worlds}`);
+  const queued = (await runsOf(app, ticketId)).filter(
+    (row) => row.capability === 'followUp' && row.status === 'queued',
+  );
+  expect(queued).toEqual([]);
 });

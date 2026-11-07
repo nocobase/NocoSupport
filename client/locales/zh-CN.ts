@@ -330,6 +330,7 @@ const zhCN: AppResource = {
     draft: '起草回复',
     drafting: '正在起草…',
     draftTitle: 'Agent 起草的回复',
+    followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
     draftUse: '放入编辑器',
     draftFailed: '草稿没有生成出来，可以再试一次。',
     draftStale: '客户又发了新消息，这份草稿已经过时。',
@@ -391,6 +392,7 @@ const zhCN: AppResource = {
       setPriority: '设优先级',
       draftReply: '起草回复',
       customerReply: '客户 Agent 的回复',
+      followUpReply: '跟进回复',
     },
     levels: {
       suggest: '需确认',
@@ -409,6 +411,9 @@ const zhCN: AppResource = {
       auto: '直接发送（注明由 AI 回复）',
     },
     summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
+    followUp: '任务完成后起草跟进',
+    followUpHint:
+      '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
     save: '保存',
     saved: 'Agent 设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',
@@ -438,6 +443,7 @@ const zhCN: AppResource = {
       summary: '摘要',
       draft: '起草回复',
       reply: '客户 Agent',
+      followUp: '跟进',
     },
     statuses: {
       queued: '排队中',

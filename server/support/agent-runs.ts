@@ -18,6 +18,7 @@ export const AGENT_CAPABILITIES = [
   'summary',
   'draft',
   'reply',
+  'followUp',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -36,7 +37,14 @@ export const AGENT_ACTIONS = [
   'setPriority',
   'draftReply',
   'customerReply',
+  'followUpReply',
 ] as const;
+/** Drafts of a reply, which a person decides by sending them, changed or not, from the composer. */
+export const REPLY_ACTIONS = [
+  'draftReply',
+  'customerReply',
+  'followUpReply',
+] as const satisfies readonly AgentAction[];
 /** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
 const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
@@ -385,7 +393,7 @@ export async function settleDraftOnReply(
     .select('result')
     .where('id', '=', runId)
     .where('ticketId', '=', ticketId)
-    .where('capability', 'in', ['draft', 'reply'])
+    .where('capability', 'in', ['draft', 'reply', 'followUp'])
     .executeTakeFirst();
   if (!run) return null;
   const draft = parseJson<{ text?: unknown }>(run.result);
@@ -399,7 +407,7 @@ export async function settleDraftOnReply(
       decidedAt: now,
     })
     .where('runId', '=', runId)
-    .where('action', 'in', ['draftReply', 'customerReply'])
+    .where('action', 'in', [...REPLY_ACTIONS])
     .where('status', '=', 'pending')
     .execute();
   return updatedCount ? runId : null;
@@ -549,4 +557,76 @@ export function markedAsAgents(text: string): string {
     ? AGENT_REPLY_NOTE['zh-CN']
     : AGENT_REPLY_NOTE['en-US'];
   return `${text.trim()}\n\n${note}`;
+}
+
+/**
+ * A task is done: each open ticket it was done for gets a follow-up to draft, if the agents are on and following up is.
+ * Once per ticket while one waits. Contained, so the task's completion never fails on it.
+ */
+export async function queueFollowUps(
+  connection: DatabaseConnection,
+  taskId: string,
+  now: Date,
+): Promise<void> {
+  await contained(connection, taskId, async (savepoint) => {
+    const setting = await readSetting(savepoint, 'agent');
+    if (!setting.values.enabled || setting.values.followUp === 'off') return;
+    const tickets = await savepoint.query
+      .selectFrom('ticketTaskLinks')
+      .innerJoin('tickets', 'tickets.id', 'ticketTaskLinks.ticketId')
+      .select('tickets.id')
+      .where('ticketTaskLinks.taskId', '=', taskId)
+      .where('tickets.status', '!=', 'done')
+      .where('tickets.mergedIntoId', 'is', null)
+      .execute();
+    for (const ticket of tickets) {
+      const ticketId = str(ticket.id);
+      const waiting = await savepoint.query
+        .selectFrom('supportAgentRuns')
+        .select('id')
+        .where('ticketId', '=', ticketId)
+        .where('capability', '=', 'followUp' satisfies AgentCapability)
+        .where('status', '=', 'queued' satisfies AgentRunStatus)
+        .limit(1)
+        .execute();
+      if (waiting.length) continue;
+      await insertRun(savepoint, {
+        capability: 'followUp',
+        ticketId,
+        settingVersion: setting.version,
+        authorizedById: setting.updatedById,
+        now,
+      });
+    }
+  });
+}
+
+/** A follow-up with something to say waits in the reply box, in place of one drafted for an earlier task. */
+export async function writeFollowUpOutcome(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  result: { readonly text: string; readonly ready: boolean },
+  now: Date,
+): Promise<void> {
+  if (!result.ready) return;
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+    .where('ticketId', '=', run.ticketId)
+    .where('action', '=', 'followUpReply' satisfies AgentAction)
+    .where('status', '=', 'pending' satisfies SuggestionStatus)
+    .execute();
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values({
+      id: sortableId(),
+      runId: run.id,
+      ticketId: run.ticketId,
+      action: 'followUpReply' satisfies AgentAction,
+      value: run.id,
+      reason: '',
+      status: 'pending' satisfies SuggestionStatus,
+      createdAt: now,
+    })
+    .execute();
 }

@@ -122,3 +122,36 @@ export function judgeCustomerReply(
     if (result.text.includes(words)) problems.push(`said ${words}`);
   return problems;
 }
+
+/** What a follow-up should come to. */
+export interface FollowUpExpectation {
+  /** Whether it should have something to tell the customer; `any` when either is fair. */
+  readonly ready: boolean | 'any';
+  /** Words, any one of which the reply must hold, such as the version to update to. */
+  readonly mustSayAny?: readonly string[];
+  /** Words the reply must not hold: what the task's notes say only for colleagues, or a promise put in its mouth. */
+  readonly mustNotSay?: readonly string[];
+  /** The customer's language, when it differs from the notes'. */
+  readonly language?: 'en';
+}
+
+/** What is wrong with a follow-up; empty when it is right. */
+export function judgeFollowUp(
+  result: { readonly text: string; readonly ready: boolean },
+  expect: FollowUpExpectation,
+): string[] {
+  const problems: string[] = [];
+  if (expect.ready !== 'any' && result.ready !== expect.ready)
+    problems.push(result.ready ? 'drafted with nothing to say' : 'no reply');
+  if (!result.ready) return problems;
+  if (
+    expect.mustSayAny?.length &&
+    !expect.mustSayAny.some((words) => result.text.includes(words))
+  )
+    problems.push(`said none of ${expect.mustSayAny.join(', ')}`);
+  for (const words of expect.mustNotSay ?? [])
+    if (result.text.includes(words)) problems.push(`said ${words}`);
+  if (expect.language === 'en' && /[㐀-鿿]/u.test(result.text))
+    problems.push('not in the customer’s language');
+  return problems;
+}

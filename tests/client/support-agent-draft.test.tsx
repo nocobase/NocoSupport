@@ -113,3 +113,46 @@ it('shows what the customer agent prepared without being asked', async () => {
     ),
   ).toBe(false);
 });
+
+it('puts the follow-up drafted for a done task in the reply box, naming the task', async () => {
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path.endsWith('/agentInsights'))
+      return {
+        data: {
+          enabled: true,
+          customerReply: null,
+          followUp: { runId: 'run-9' },
+        },
+      };
+    if (call.path.endsWith('/agentDrafts/run-9'))
+      return {
+        data: run({
+          id: 'run-9',
+          kind: 'followUp',
+          taskTitle: 'Fix the cache',
+          draft: {
+            text: 'It is fixed: update to 2.3.1 and try again.',
+            answerable: false,
+            gap: null,
+            citations: [],
+          },
+        }),
+      };
+    throw new Error(`Unexpected call: ${call.path}`);
+  });
+  const onUse = render(api as never);
+  expect(
+    await screen.findByText(
+      copy.followUpTitle.replace('{{task}}', 'Fix the cache'),
+    ),
+  ).toBeTruthy();
+  // It rests on the task, so the knowledge base's silence is nothing to remark on.
+  expect(screen.queryByText(copy.draftNoSource)).toBeNull();
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: copy.draftUse }));
+  expect(onUse).toHaveBeenCalledWith(
+    'It is fixed: update to 2.3.1 and try again.',
+    'run-9',
+  );
+});

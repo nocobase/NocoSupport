@@ -44,6 +44,7 @@ interface Setting {
     readonly triage: 'suggest' | 'off';
     readonly summary: 'on' | 'off';
     readonly customerAgent: CustomerLevel;
+    readonly followUp: 'suggest' | 'off';
     readonly customerTrust: Bar;
   };
 }
@@ -69,7 +70,8 @@ const SAMPLE = { min: 20, max: 500 } as const;
 const PERCENT = { min: 70, max: 100 } as const;
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
-  readonly action: 'addTag' | 'setPriority' | 'draftReply' | 'customerReply';
+  readonly action:
+    'addTag' | 'setPriority' | 'draftReply' | 'customerReply' | 'followUpReply';
   readonly pending: number;
   readonly accepted: number;
   readonly edited: number;
@@ -173,6 +175,7 @@ function Form({
   const [customerAgent, setCustomerAgent] = useState(
     setting.values.customerAgent,
   );
+  const [followUp, setFollowUp] = useState(setting.values.followUp);
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -232,6 +235,7 @@ function Form({
             triage,
             summary,
             customerAgent,
+            followUp,
             customerTrust: bar,
           },
         },
@@ -443,6 +447,24 @@ function Form({
             {t('agentSettings.trust.barHint')}
           </FieldDescription>
         </div>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-follow-up'
+            disabled={!editable}
+            checked={followUp === 'suggest'}
+            onCheckedChange={(checked) =>
+              setFollowUp(checked ? 'suggest' : 'off')
+            }
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-follow-up'>
+              {t('agentSettings.followUp')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.followUpHint')}
+            </FieldDescription>
+          </div>
+        </Field>
         <Field orientation='horizontal'>
           <Switch
             id='agent-summary'

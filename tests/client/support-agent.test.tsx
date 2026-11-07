@@ -55,7 +55,12 @@ function settingsApi(
   } = {},
 ) {
   // The server answers every value, merged over its defaults.
-  const values = { customerAgent: 'off', customerTrust: bar, ...given };
+  const values = {
+    customerAgent: 'off',
+    followUp: 'suggest',
+    customerTrust: bar,
+    ...given,
+  };
   return vi.fn((call: ApiCall) => {
     if (call.path === 'supportAgentTrust')
       return { data: trustFigures(options.trustMet ?? false) };
@@ -127,6 +132,7 @@ it('saves the switch with the model and the version it read', async () => {
         triage: 'suggest',
         summary: 'on',
         customerAgent: 'off',
+        followUp: 'suggest',
         customerTrust: bar,
       },
     });

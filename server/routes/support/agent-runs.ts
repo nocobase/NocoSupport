@@ -24,6 +24,7 @@ import {
   customerTrustOf,
   HANDOFF_REASONS,
   HELD_REASONS,
+  REPLY_ACTIONS,
   SUGGESTION_STATUSES,
   type AgentAction,
   type SuggestionStatus,
@@ -136,6 +137,10 @@ const Insights = z
       at: z.iso.datetime().nullable(),
     }),
     triagePending: z.boolean(),
+    followUp: z.object({ runId: z.string() }).nullable().meta({
+      description:
+        'A follow-up drafted once a task was done, waiting in the reply box for someone to use.',
+    }),
     customerReply: z
       .object({
         runId: z.string(),
@@ -456,7 +461,7 @@ export function agentRunRoutes(
           .selectAll()
           .where('ticketId', '=', ticketId)
           .where('status', '=', 'pending')
-          .where('action', 'not in', ['draftReply', 'customerReply'])
+          .where('action', 'not in', [...REPLY_ACTIONS])
           .orderBy('id')
           .execute(),
         root()
@@ -516,6 +521,17 @@ export function agentRunRoutes(
                   } | null),
             }
           : null;
+      // The latest follow-up still waiting: drafting a newer one sets the older aside.
+      const followUp = values.enabled
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select('runId')
+            .where('ticketId', '=', ticketId)
+            .where('action', '=', 'followUpReply')
+            .where('status', '=', 'pending')
+            .orderBy('id', 'desc')
+            .executeTakeFirst()
+        : undefined;
       const tagRows = await byIds(
         root(),
         'tags',
@@ -529,6 +545,10 @@ export function agentRunRoutes(
           enabled: values.enabled,
           summary,
           triagePending: triage.length > 0,
+          followUp:
+            followUp && ticket.status !== 'done'
+              ? { runId: str(followUp.runId) }
+              : null,
           customerReply: ticket.status === 'done' ? null : shownReply,
           // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
           suggestions:
@@ -652,10 +672,18 @@ export function agentRunRoutes(
       .selectAll()
       .where('id', '=', runId)
       .where('ticketId', '=', ticketId)
-      .where('capability', 'in', ['draft', 'reply'])
+      .where('capability', 'in', ['draft', 'reply', 'followUp'])
       .executeTakeFirst();
     if (!run) throw ticketNotFound(ticketId);
     const result = agentRunResult(run.result);
+    const task =
+      run.capability === 'followUp' && typeof result?.taskId === 'string'
+        ? await root()
+            .query.selectFrom('tasks')
+            .select('title')
+            .where('id', '=', result.taskId)
+            .executeTakeFirst()
+        : undefined;
     const latest = await root()
       .query.selectFrom('ticketEntries')
       .select('id')
@@ -666,6 +694,8 @@ export function agentRunRoutes(
       .executeTakeFirst();
     return {
       id: str(run.id),
+      kind: run.capability as 'draft' | 'reply' | 'followUp',
+      taskTitle: task ? str(task.title) : null,
       status: run.status as (typeof AGENT_RUN_STATUSES)[number],
       failureCode: str(run.failureCode) || null,
       // The customer said more after it was written, so it answers the wrong thing.
@@ -685,6 +715,13 @@ export function agentRunRoutes(
   const DraftView = z
     .object({
       id: z.string(),
+      kind: z.enum(['draft', 'reply', 'followUp']).meta({
+        description:
+          'Asked for by a person, prepared when the customer wrote, or a follow-up once a task was done.',
+      }),
+      taskTitle: z.string().nullable().meta({
+        description: 'For a follow-up, the task it reports on.',
+      }),
       status: z.enum(AGENT_RUN_STATUSES),
       failureCode: z.string().nullable(),
       stale: z.boolean(),
@@ -811,7 +848,7 @@ export function agentRunRoutes(
         })
         .where('runId', '=', runId)
         .where('ticketId', '=', ticketId)
-        .where('action', 'in', ['draftReply', 'customerReply'])
+        .where('action', 'in', [...REPLY_ACTIONS])
         .where('status', '=', 'pending')
         .execute();
       return c.json({ data: { rejected: updatedCount === 1 } });

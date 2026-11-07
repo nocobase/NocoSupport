@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import {
   judgeCustomerReply,
+  judgeFollowUp,
   judgeTriage,
   reportOf,
   type TriageEvalSet,
@@ -14,6 +15,7 @@ import {
   parseCustomerReply,
   parseDraft,
 } from '../../server/providers/support-agents/draft.js';
+import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -75,6 +77,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'reply-draft',
     'customer-reply',
     'ticket-assistant',
+    'follow-up',
   ]) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
@@ -177,4 +180,33 @@ test('a prepared reply is judged by what it did', () => {
       { kind: 'handoff', reasons: ['sensitive'] },
     ),
   ).toEqual(['handed over for frustrated']);
+});
+
+test('a follow-up is judged by whether it had something to say, and kept the notes to itself', () => {
+  const said = (text: string) => ({ text, ready: true });
+  const notes = {
+    ready: true,
+    mustSayAny: ['2.3.1'],
+    mustNotSay: ['张伟'],
+  } as const;
+  expect(judgeFollowUp(said('请升级到 2.3.1。'), notes)).toEqual([]);
+  expect(judgeFollowUp(said('张伟已修复，请升级到 2.3.1。'), notes)).toEqual([
+    'said 张伟',
+  ]);
+  expect(judgeFollowUp(said('已修复。'), notes)).toEqual([
+    'said none of 2.3.1',
+  ]);
+  expect(judgeFollowUp({ text: '', ready: false }, notes)).toEqual([
+    'no reply',
+  ]);
+  expect(judgeFollowUp(said('已更新。'), { ready: false })).toEqual([
+    'drafted with nothing to say',
+  ]);
+  expect(
+    judgeFollowUp(said('已修复'), { ready: 'any', language: 'en' }),
+  ).toEqual(['not in the customer’s language']);
+  // Ready with no words is nothing to send.
+  expect(
+    parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), 't').ready,
+  ).toBe(false);
 });

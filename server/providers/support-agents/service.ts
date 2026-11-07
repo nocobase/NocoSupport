@@ -7,6 +7,7 @@ import {
   markedAsAgents,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
+  writeFollowUpOutcome,
   writeTriageSuggestions,
   type AgentAction,
   type AgentRunStatus,
@@ -41,6 +42,11 @@ import {
   HELP_CENTER_READER,
   HELP_SPACE,
 } from '../../support/knowledge-spaces.js';
+import {
+  followUpRequest,
+  followUpSubject,
+  parseFollowUp,
+} from './follow-up.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
@@ -340,6 +346,21 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
+      };
+    }
+    if (run.capability === 'followUp') {
+      const skill = await readSkill('follow-up');
+      const subject = await followUpSubject(this.root(), ticketId);
+      if (!subject) return null;
+      return {
+        ...followUpRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseFollowUp(text, subject.taskId);
+          await this.finish(id, 'succeeded', null, result, tx);
+          await writeFollowUpOutcome(tx, { id, ticketId }, result, new Date());
+        },
       };
     }
     if (run.capability === 'draft') {

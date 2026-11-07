@@ -34,6 +34,7 @@ import { configuredApprovers } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
+import { queueFollowUps } from '../support/agent-runs.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
 import { approvalNotices } from '../support/inbox-senders.js';
 import {
@@ -216,6 +217,8 @@ export function taskLifecycleServices(
             actorId,
             entryId,
           });
+          // What the task means for each customer is drafted for the ticket's owner to send.
+          await queueFollowUps(connection, taskId, new Date());
         } catch (error) {
           inboxRuntime.current?.warn(
             "Telling tickets' owners about a task failed.",

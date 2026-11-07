@@ -16,6 +16,9 @@ interface Citation {
 /** `GET tickets/:id/agentDrafts/:runId`. */
 interface DraftRun {
   readonly id: string;
+  /** Asked for, prepared when the customer wrote, or a follow-up once a task was done. */
+  readonly kind: 'draft' | 'reply' | 'followUp';
+  readonly taskTitle: string | null;
   readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
   readonly stale: boolean;
   readonly draft: {
@@ -48,12 +51,21 @@ export function AgentDraft({
     data: {
       enabled: boolean;
       customerReply: { runId: string; waiting: boolean } | null;
+      followUp: { runId: string } | null;
     };
   }>(`${path}/agentInsights`);
   const [asked, setAsked] = useState<string>();
-  // What the customer agent prepared when the customer wrote waits here, until a draft is asked for.
+  // What was prepared without anyone asking waits here, the newer first, until a draft is asked for: the customer agent's
+  // answer to what the customer wrote, or a follow-up once a task was done. Run ids sort in the order they were made.
   const prepared = insights.data?.data.customerReply;
-  const runId = asked ?? (prepared?.waiting ? prepared.runId : undefined);
+  const waiting = [
+    prepared?.waiting ? prepared.runId : undefined,
+    insights.data?.data.followUp?.runId,
+  ]
+    .filter((id): id is string => Boolean(id))
+    .sort()
+    .at(-1);
+  const runId = asked ?? waiting;
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const run = useListData<{ data: DraftRun }>(
@@ -127,14 +139,17 @@ export function AgentDraft({
     >
       <h3 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
         <SparklesIcon className='size-3.5' aria-hidden />
-        {t('ticketAgent.draftTitle')}
+        {current.kind === 'followUp'
+          ? t('ticketAgent.followUpTitle', { task: current.taskTitle ?? '' })
+          : t('ticketAgent.draftTitle')}
       </h3>
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>
           {t('ticketAgent.draftStale')}
         </p>
       ) : null}
-      {!draft.answerable ? (
+      {/* A follow-up rests on the task, not on the knowledge base. */}
+      {!draft.answerable && current.kind !== 'followUp' ? (
         <p className='text-xs text-muted-foreground'>
           {t('ticketAgent.draftNoSource')}
           {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}

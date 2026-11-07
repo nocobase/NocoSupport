@@ -351,6 +351,7 @@ const enUS = {
     draft: 'Draft a reply',
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by an agent',
+    followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
     draftUse: 'Put in the editor',
     draftFailed: 'The draft could not be written. You can try again.',
     draftStale: 'The customer has written since, so this draft is out of date.',
@@ -417,6 +418,7 @@ const enUS = {
       setPriority: 'Set priority',
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
+      followUpReply: 'Follow-up reply',
     },
     levels: {
       suggest: 'Needs confirmation',
@@ -434,6 +436,9 @@ const enUS = {
       suggest: 'Needs confirmation (drafts in the reply box)',
       auto: 'Send directly (marked as written by AI)',
     },
+    followUp: 'Draft a follow-up when a task is done',
+    followUpHint:
+      'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
     save: 'Save',
@@ -466,6 +471,7 @@ const enUS = {
       summary: 'Summary',
       draft: 'Reply draft',
       reply: 'Customer agent',
+      followUp: 'Follow-up',
     },
     statuses: {
       queued: 'Queued',
