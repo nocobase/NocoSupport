@@ -450,6 +450,9 @@ it('finds the servers from the address, so a mailbox connects with its address a
   expect(screen.getByLabelText(enUS.mail.displayName)).not.toBeVisible();
   const connect = screen.getByRole('button', { name: enUS.mail.connect });
   expect(connect).toBeDisabled();
+  expect(
+    screen.queryByRole('button', { name: enUS.actions.save }),
+  ).not.toBeInTheDocument();
   await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
   expect(
     await screen.findByText(/Connects through Google Workspace/),

@@ -277,14 +277,17 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
             >
               {t('actions.cancel')}
             </Button>
-            <Button
-              type='submit'
-              form='mailbox-form'
-              disabled={busy || !draft.accountId || !draft.identityId}
-            >
-              {busy ? <Spinner data-icon='inline-start' /> : null}
-              {t('actions.save')}
-            </Button>
+            {/* Before the mailbox is connected there is nothing to save: connecting is the one thing to do. */}
+            {connecting ? null : (
+              <Button
+                type='submit'
+                form='mailbox-form'
+                disabled={busy || !draft.accountId || !draft.identityId}
+              >
+                {busy ? <Spinner data-icon='inline-start' /> : null}
+                {t('actions.save')}
+              </Button>
+            )}
           </>
         }
       />
