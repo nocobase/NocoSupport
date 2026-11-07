@@ -45,11 +45,13 @@ export function ConnectForm({
   busy,
   onConnect,
   onAuthorize,
+  onCancel,
 }: {
   readonly providers: readonly MailProviderView[];
   readonly busy: boolean;
   readonly onConnect: (request: ConnectRequest) => void;
   readonly onAuthorize: (provider: MailProviderView) => void;
+  readonly onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -144,7 +146,7 @@ export function ConnectForm({
           required
           disabled={busy}
         />
-        <FieldDescription className='mt-2' aria-live='polite'>
+        <FieldDescription className='mt-3' aria-live='polite'>
           {detecting ? (
             t('mail.detecting')
           ) : result?.kind === 'server' && !manual ? (
@@ -179,7 +181,7 @@ export function ConnectForm({
             required
             disabled={busy}
           />
-          <FieldDescription className='mt-2'>
+          <FieldDescription className='mt-3'>
             {t('mail.passwordHint')}
           </FieldDescription>
         </div>
@@ -199,7 +201,15 @@ export function ConnectForm({
           />
         </>
       ) : null}
-      <div data-wide className='flex justify-end'>
+      <div data-wide className='flex justify-end gap-2'>
+        <Button
+          type='button'
+          variant='outline'
+          disabled={busy}
+          onClick={onCancel}
+        >
+          {t('actions.cancel')}
+        </Button>
         <Button type='button' disabled={busy || !ready} onClick={submit}>
           {busy ? (
             <Spinner data-icon='inline-start' />

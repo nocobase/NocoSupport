@@ -453,6 +453,10 @@ it('finds the servers from the address, so a mailbox connects with its address a
   expect(
     screen.queryByRole('button', { name: enUS.actions.save }),
   ).not.toBeInTheDocument();
+  // The only Cancel is the one beside Connect.
+  expect(
+    screen.getAllByRole('button', { name: enUS.actions.cancel }),
+  ).toHaveLength(1);
   await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
   expect(
     await screen.findByText(/Connects through Google Workspace/),

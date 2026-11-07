@@ -268,17 +268,17 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
       <PageHeader
         title={t(initial.id ? 'mail.editMailbox' : 'mail.addMailbox')}
         description={t('mail.activationHint')}
+        // Before the mailbox is connected there is nothing to save: Cancel sits beside Connect in its card instead.
         actions={
-          <>
-            <Button
-              variant='outline'
-              disabled={busy}
-              onClick={() => void navigate('..')}
-            >
-              {t('actions.cancel')}
-            </Button>
-            {/* Before the mailbox is connected there is nothing to save: connecting is the one thing to do. */}
-            {connecting ? null : (
+          connecting ? null : (
+            <>
+              <Button
+                variant='outline'
+                disabled={busy}
+                onClick={() => void navigate('..')}
+              >
+                {t('actions.cancel')}
+              </Button>
               <Button
                 type='submit'
                 form='mailbox-form'
@@ -287,8 +287,8 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('actions.save')}
               </Button>
-            )}
-          </>
+            </>
+          )
         }
       />
       <MailFailure error={error} />
@@ -304,6 +304,7 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
               busy={busy}
               onConnect={(request) => void connectMailbox(request)}
               onAuthorize={(provider) => void authorize(provider)}
+              onCancel={() => void navigate('..')}
             />
           </CardContent>
         </Card>

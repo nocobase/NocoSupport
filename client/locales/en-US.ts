@@ -727,7 +727,7 @@ const enUS = {
     server: 'Mail server',
     serverHint: 'Changes apply to every mailbox connected through this server.',
     passwordHint:
-      'Gmail, QQ Mail and most others need an app password or authorization code here, not the sign-in password.',
+      'Most mailboxes need an app password or authorization code here, not the sign-in password.',
     detecting: 'Finding the mail servers…',
     detected: 'Connects through {{name}}.',
     changeServer: 'Change servers',

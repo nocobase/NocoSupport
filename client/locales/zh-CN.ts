@@ -678,8 +678,7 @@ const zhCN: AppResource = {
     changeMailbox: '更换邮箱',
     server: '邮箱服务器',
     serverHint: '修改后，所有通过这个服务器连接的邮箱都会使用新配置。',
-    passwordHint:
-      'Gmail、QQ 邮箱等大多需要填写应用专用密码或授权码，不是登录密码。',
+    passwordHint: '大多数邮箱需要填写应用专用密码或授权码，不是登录密码。',
     detecting: '正在识别邮箱服务器…',
     detected: '将通过 {{name}} 连接。',
     changeServer: '修改服务器',
