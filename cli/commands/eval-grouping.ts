@@ -112,7 +112,8 @@ export default class EvalGrouping extends AppCommand {
               ...groupingRequest(skill.text, subject),
               model,
               source: 'nocosupport.eval',
-              maxOutputTokens: 4000,
+              // As the run asks: the work reads many tickets at once.
+              maxOutputTokens: 16_000,
             });
             found = judgeGrouping(
               parseGrouping(text, subject).map((group) => ({

@@ -6,11 +6,13 @@ import {
   customerTrustOf,
   markedAsAgents,
   queueGrouping,
+  queueInsight,
   queueReviews,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
   writeGroupingOutcome,
+  writeInsightOutcome,
   writeReviewOutcome,
   writeTriageSuggestions,
   type AgentAction,
@@ -57,6 +59,13 @@ import {
   parseGrouping,
   type FoundGroup,
 } from './grouping.js';
+import {
+  insightRequest,
+  insightSubject,
+  parseThemes,
+  WEEK_MS,
+  type Theme,
+} from './insight.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
@@ -78,6 +87,13 @@ const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
 /** Roomy, because a reasoning model spends these on thinking before it says anything. */
 const MOST_OUTPUT_TOKENS = 4000;
+/**
+ * Work that reads many tickets at once: a reasoning model thinks for longer over them, and with 4000 tokens on a real
+ * week it was found to spend them all and answer nothing, and to take over 90 seconds with more. Within the lease.
+ */
+const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
+export const MOST_OUTPUT_TOKENS_OVER_MANY = 16_000;
+const MODEL_TIMEOUT_OVER_MANY_MS = 4 * 60_000;
 
 /** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
 const INSTALLATION_FAILURES = new Set([
@@ -142,6 +158,11 @@ export class SupportAgentService {
   /** Asks for a grouping run when one is due; the drain then takes it up. */
   async group(now: Date = new Date()): Promise<boolean> {
     return queueGrouping(this.root(), now);
+  }
+
+  /** Asks for the week's summary when one is due; the drain then takes it up. */
+  async summarize(now: Date = new Date()): Promise<boolean> {
+    return queueInsight(this.root(), now, WEEK_MS);
   }
 
   /** Samples replies for review when a pass is due; the drain then takes them up. */
@@ -239,8 +260,15 @@ export class SupportAgentService {
         prompt: work.prompt,
         model,
         source: `nocosupport.${str(run.capability)}`,
-        maxOutputTokens: MOST_OUTPUT_TOKENS,
-        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+        ...(OVER_MANY_TICKETS.has(str(run.capability))
+          ? {
+              maxOutputTokens: MOST_OUTPUT_TOKENS_OVER_MANY,
+              signal: AbortSignal.timeout(MODEL_TIMEOUT_OVER_MANY_MS),
+            }
+          : {
+              maxOutputTokens: MOST_OUTPUT_TOKENS,
+              signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+            }),
       });
       await this.root().transaction((tx) => finish!(tx, text));
       if (run.capability === 'reply') await this.submitMail(str(run.ticketId));
@@ -367,6 +395,42 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
+      };
+    }
+    if (run.capability === 'insight') {
+      const skill = await readSkill('weekly-insight');
+      const subject = await insightSubject(this.root(), new Date());
+      const finish =
+        (themes: readonly Theme[]) => async (tx: DatabaseConnection) => {
+          const insight = { ...subject, themes };
+          await writeInsightOutcome(tx, id, insight, new Date());
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            {
+              tickets: subject.tickets,
+              themes: themes.map((theme) => ({
+                theme: theme.theme,
+                tickets: theme.ticketIds.length,
+              })),
+              spikes: subject.spikes.length,
+            },
+            tx,
+          );
+        };
+      // Too few tickets to have themes: the counts stand alone.
+      if (!subject.prompt)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          answered: finish([]),
+        };
+      const { prompt } = subject;
+      return {
+        ...insightRequest(skill.text, prompt),
+        skillVersion: skill.version,
+        finish: (tx, text) => finish(parseThemes(text, subject.shown))(tx),
       };
     }
     if (run.capability === 'review') {

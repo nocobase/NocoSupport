@@ -121,6 +121,14 @@ const AgentRun = z
               'For a grouping, what it found; `proposed` of them were put to owners.',
           }),
         proposed: z.number().int().optional(),
+        themes: z
+          .array(z.object({ theme: z.string(), tickets: z.number().int() }))
+          .optional()
+          .meta({
+            description:
+              'For a weekly summary, its themes; `spikes` companies jumped.',
+          }),
+        spikes: z.number().int().optional(),
         score: z.number().int().optional().meta({
           description: 'For a review, the score from 1 to 5, and its issues.',
         }),
@@ -423,6 +431,16 @@ export function agentRunRoutes(
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
+        if (Array.isArray(result.themes))
+          return {
+            themes: (result.themes as Record<string, unknown>[]).map(
+              (theme) => ({
+                theme: str(theme.theme),
+                tickets: Number(theme.tickets),
+              }),
+            ),
+            spikes: Number(result.spikes ?? 0),
+          };
         if (typeof result.score === 'number')
           return {
             score: result.score,
@@ -700,6 +718,140 @@ export function agentRunRoutes(
           pageSize,
           average: { person: averageOf('person'), agent: averageOf('agent') },
         },
+      });
+    },
+  );
+
+  const WeekInsight = z
+    .object({
+      id: z.string(),
+      periodStart: z.iso.datetime(),
+      periodEnd: z.iso.datetime(),
+      tickets: z.number().int(),
+      previousTickets: z.number().int().meta({
+        description: 'How many came in the week before, to compare with.',
+      }),
+      themes: z.array(
+        z.object({
+          theme: z.string(),
+          note: z.string(),
+          tickets: z
+            .array(
+              z.object({
+                id: z.string(),
+                number: z.number(),
+                title: z.string(),
+              }),
+            )
+            .meta({ description: 'Those that still exist.' }),
+        }),
+      ),
+      spikes: z.array(
+        z.object({
+          company: z.object({ id: z.string(), name: z.string() }).nullable(),
+          tickets: z.number().int(),
+          usual: z.number().meta({
+            description: 'The company’s average week over the four before.',
+          }),
+        }),
+      ),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportWeekInsight' });
+
+  routes.get(
+    '/supportInsights',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the weekly summaries of tickets',
+      operationId: 'listSupportInsights',
+      description: `Newest first: each week's count against the week before, the themes its tickets ran to, and the companies whose tickets jumped, whose owners were told. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(WeekInsight),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const [{ total }] = await root()
+        .query.selectFrom('supportInsights')
+        .select((eb) => [eb.fn.countAll<number>().as('total')])
+        .execute();
+      const rows = await root()
+        .query.selectFrom('supportInsights')
+        .selectAll()
+        .orderBy('periodEnd', 'desc')
+        .orderBy('id', 'desc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      const parsed = rows.map((row) => ({
+        row,
+        themes:
+          parseJson<{ theme: string; note: string; ticketIds: string[] }[]>(
+            row.themes,
+          ) ?? [],
+        spikes:
+          parseJson<{ companyId: string; tickets: number; usual: number }[]>(
+            row.spikes,
+          ) ?? [],
+      }));
+      const [tickets, companies] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          parsed.flatMap((item) =>
+            item.themes.flatMap((theme) => theme.ticketIds),
+          ),
+        ),
+        byIds(
+          root(),
+          'companies',
+          ['id', 'name'],
+          parsed.flatMap((item) => item.spikes.map((spike) => spike.companyId)),
+        ),
+      ]);
+      return c.json({
+        data: parsed.map(({ row, themes, spikes }) => ({
+          id: str(row.id),
+          periodStart: toDate(row.periodStart)!.toISOString(),
+          periodEnd: toDate(row.periodEnd)!.toISOString(),
+          tickets: Number(row.tickets),
+          previousTickets: Number(row.previousTickets),
+          themes: themes.map((theme) => ({
+            theme: theme.theme,
+            note: theme.note,
+            tickets: theme.ticketIds.flatMap((id) => {
+              const ticket = tickets.get(id);
+              return ticket
+                ? [
+                    {
+                      id: str(ticket.id),
+                      number: Number(ticket.number),
+                      title: str(ticket.title),
+                    },
+                  ]
+                : [];
+            }),
+          })),
+          spikes: spikes.map((spike) => {
+            const company = companies.get(spike.companyId);
+            return {
+              company: company
+                ? { id: str(company.id), name: str(company.name) }
+                : null,
+              tickets: spike.tickets,
+              usual: spike.usual,
+            };
+          }),
+          createdAt: toDate(row.createdAt)!.toISOString(),
+        })),
+        meta: { total: Number(total), page, pageSize },
       });
     },
   );

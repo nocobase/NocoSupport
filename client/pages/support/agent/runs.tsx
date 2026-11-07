@@ -30,7 +30,8 @@ interface AgentRun {
     | 'reply'
     | 'followUp'
     | 'grouping'
-    | 'review';
+    | 'review'
+    | 'insight';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -59,6 +60,12 @@ interface AgentRun {
     readonly proposed?: number;
     /** For a review: its score from 1 to 5. */
     readonly score?: number;
+    /** For a weekly summary: its themes, and how many companies jumped. */
+    readonly themes?: readonly {
+      readonly theme: string;
+      readonly tickets: number;
+    }[];
+    readonly spikes?: number;
     readonly handoff?: {
       readonly reason: string;
       readonly note: string;
@@ -80,6 +87,15 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
+  if (run.result?.themes)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {t('agentRuns.insight', {
+          themes: run.result.themes.length,
+          spikes: run.result.spikes ?? 0,
+        })}
+      </p>
+    );
   if (typeof run.result?.score === 'number')
     return (
       <p className='text-xs text-muted-foreground'>
@@ -166,11 +182,15 @@ export default function AgentRunsPage(): ReactElement {
       header: t('agentRuns.ticket'),
       cell: ({ row }) => {
         const { ticket, capability } = row.original;
-        // A grouping reads the open tickets at large.
-        if (capability === 'grouping')
+        // A grouping and a weekly summary read the tickets at large.
+        if (capability === 'grouping' || capability === 'insight')
           return (
             <span className='text-muted-foreground'>
-              {t('agentRuns.openTickets')}
+              {t(
+                capability === 'insight'
+                  ? 'agentRuns.weekTickets'
+                  : 'agentRuns.openTickets',
+              )}
             </span>
           );
         if (!ticket)

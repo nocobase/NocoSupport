@@ -180,6 +180,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     followUp: 'suggest',
     grouping: 'suggest',
     review: 'off',
+    insights: 'on',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -1791,4 +1792,105 @@ test('replies customers were sent are sampled for review, for the team only, and
   expect(suggestion?.status).toBe('rejected');
   // Only for the team.
   expect((await send(agent, 'GET', '/supportReplyReviews')).status).toBe(403);
+});
+
+test('each week is summed up for the team, and a company whose tickets jumped has its owner told', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'off');
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.query
+    .deleteFrom('supportAgentRuns')
+    .where('capability', '=', 'insight')
+    .execute();
+  await connection.query.deleteFrom('supportInsights').allowAllRows().execute();
+  const service = app.container.resolve(supportAgentsToken);
+  const busy = (
+    await send(lead, 'POST', '/companies', {
+      name: `繁忙物流${worlds}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const busyContact = (
+    await send(lead, 'POST', '/contacts', { name: '王五', companyId: busy.id })
+  ).body.data;
+  const ticketOf = async (title: string) =>
+    (
+      await send(lead, 'POST', '/tickets', {
+        title,
+        companyId: busy.id,
+        contactId: busyContact.id,
+      })
+    ).body.data as Body;
+  const first = await ticketOf('导出报表超时');
+  const second = await ticketOf('报表下载失败');
+  await ticketOf('无法登录');
+  // Weeks before to compare with: without them every busy company would read as a jump.
+  await connection.query
+    .updateTable('tickets')
+    .set({ createdAt: new Date(Date.now() - 70 * 24 * 60 * 60 * 1000) })
+    .where('id', '=', await newTicket())
+    .execute();
+  await newTicket();
+
+  expect(await service.summarize()).toBe(true);
+  // One waits, and then a week must pass.
+  expect(await service.summarize()).toBe(false);
+  model.script = [
+    {
+      text: JSON.stringify({
+        themes: [
+          {
+            theme: '报表导出失败',
+            note: '写一篇导出的帮助文章。',
+            tickets: [first.number, second.number, 999999],
+          },
+          // One ticket is no theme.
+          { theme: '登录', note: '', tickets: [first.number] },
+        ],
+      }),
+    },
+  ];
+  await service.drain(later(1));
+  expect(await service.summarize(later(60))).toBe(false);
+
+  const [week] = (await send(lead, 'GET', '/supportInsights')).body.data;
+  expect(week.tickets).toBeGreaterThanOrEqual(4);
+  expect(week.themes).toEqual([
+    {
+      theme: '报表导出失败',
+      note: '写一篇导出的帮助文章。',
+      tickets: [
+        expect.objectContaining({ id: first.id }),
+        expect.objectContaining({ id: second.id }),
+      ],
+    },
+  ]);
+  expect(week.spikes).toContainEqual({
+    company: { id: busy.id, name: busy.name },
+    tickets: 3,
+    usual: 0,
+  });
+  const notices: Body[] = await connection.query
+    .selectFrom('supportNotices')
+    .selectAll()
+    .where('type', '=', 'customerSpike')
+    .where('subjectId', '=', busy.id)
+    .execute();
+  expect(notices.map((notice) => notice.userId)).toEqual([lead.user.id]);
+
+  // Turned off, no week is summed up.
+  await connection.query
+    .deleteFrom('supportAgentRuns')
+    .where('capability', '=', 'insight')
+    .execute();
+  const current = await send(lead, 'GET', '/supportSettings/agent');
+  await send(lead, 'PUT', '/supportSettings/agent', {
+    version: current.body.data.version,
+    values: { ...current.body.data.values, insights: 'off' },
+  });
+  expect(await service.summarize()).toBe(false);
 });

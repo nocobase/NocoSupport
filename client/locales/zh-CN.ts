@@ -424,6 +424,9 @@ const zhCN: AppResource = {
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
+    insights: '每周洞察',
+    insightsHint:
+      '每周汇总一次：本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
     review: '回复质检',
     reviewHint:
       '每小时抽查发给客户的回复：Agent 直接发送的全部检查，同事的抽几条。看有没有答非所问、说错、没依据的承诺和语气问题，并打分。结果只给团队看；Agent 的回复得分低，会计入是否允许它直接发送。会评价同事的工作，请确认团队知情后再开启。',
@@ -433,6 +436,23 @@ const zhCN: AppResource = {
     save: '保存',
     saved: 'Agent 设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',
+  },
+  agentInsights: {
+    title: '每周洞察',
+    description:
+      '每周的工单汇总：数量和上周对比、集中在哪些主题、哪些客户的工单突然变多。只给团队看。',
+    week: '{{start}} 至 {{end}}',
+    count_one: '{{count}} 张工单（上周 {{previous}} 张）',
+    count_other: '{{count}} 张工单（上周 {{previous}} 张）',
+    themes: '主题',
+    theme_one: '{{theme}}（{{count}} 张）',
+    theme_other: '{{theme}}（{{count}} 张）',
+    noThemes: '本周工单没有集中的主题。',
+    spikes: '工单突增的客户',
+    spike: '本周 {{tickets}} 张，平时每周约 {{usual}} 张',
+    companyGone: '已删除的公司',
+    emptyTitle: '还没有洞察',
+    empty: 'Agent 开启后，每周会汇总一次工单。',
   },
   replyReviews: {
     title: '回复质检',
@@ -474,6 +494,8 @@ const zhCN: AppResource = {
     ticketGone: '工单已删除',
     testMode: '试运行',
     openTickets: '未结束的工单',
+    weekTickets: '本周的工单',
+    insight: '{{themes}} 个主题，{{spikes}} 家客户工单突增',
     group_one: '{{theme}}（{{count}} 张工单）',
     group_other: '{{theme}}（{{count}} 张工单）',
     noGroups: '没有发现同类问题',
@@ -492,6 +514,7 @@ const zhCN: AppResource = {
       followUp: '跟进',
       grouping: '同类归并',
       review: '质检',
+      insight: '每周洞察',
     },
     statuses: {
       queued: '排队中',
@@ -1019,6 +1042,7 @@ const zhCN: AppResource = {
     agentTeam: 'Agent 团队',
     agentRuns: '运行记录',
     replyReviews: '回复质检',
+    agentInsights: '每周洞察',
     knowledge: '知识库',
     knowledgeGaps: '知识缺口',
     helpCenter: '帮助中心',
@@ -2964,6 +2988,12 @@ const zhCN: AppResource = {
       date: '{{date}} {{time}}',
     },
     types: {
+      customerSpike: {
+        label: '客户工单突增',
+        sentence: '本周提了 {{tickets}} 张工单，平时每周约 {{usual}} 张。',
+        thisWeek: '本周工单',
+        usual: '平时每周',
+      },
       agentHandoff: {
         label: 'Agent 建议转人工',
         sentence: '原因：{{reason}}。请你来处理这张工单。',
@@ -3036,6 +3066,7 @@ const zhCN: AppResource = {
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
       agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
+      customerSpike: '你负责的公司本周工单比平时多出一倍以上时',
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',
       ticketReplyUndelivered: '你负责的工单有回复未能发到客户的群或号码时',
       ticketAssigned: '别人或分配规则把工单分给你时',

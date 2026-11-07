@@ -19,6 +19,7 @@ import {
 } from '../../server/providers/support-agents/draft.js';
 import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
 import { parseGrouping } from '../../server/providers/support-agents/grouping.js';
+import { parseThemes } from '../../server/providers/support-agents/insight.js';
 import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
@@ -84,6 +85,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'follow-up',
     'ticket-grouping',
     'reply-review',
+    'weekly-insight',
   ]) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
@@ -286,4 +288,24 @@ test('a review keeps a score from 1 to 5 and issues of known kinds, and is judge
   expect(judgeReview({ score: 3, issues: [] }, { finds: ['tone'] })).toEqual([
     'found none of tone',
   ]);
+});
+
+test('a week’s themes keep only tickets it was shown, two at least, each in one theme, biggest first', () => {
+  const shown = [1, 2, 3, 4, 5].map((number) => ({
+    id: `t${number}`,
+    number,
+  }));
+  const answer = JSON.stringify({
+    themes: [
+      { theme: '发票', note: ' n ', tickets: [3, 4] },
+      // Ticket 3 is taken already, and 99 was never shown.
+      { theme: '导出', note: '', tickets: [1, 2, 3, 5, 99] },
+      { theme: '一张', note: '', tickets: [4] },
+    ],
+  });
+  expect(parseThemes(answer, shown)).toEqual([
+    { theme: '导出', note: '', ticketIds: ['t1', 't2', 't5'] },
+    { theme: '发票', note: 'n', ticketIds: ['t3', 't4'] },
+  ]);
+  expect(() => parseThemes('{"themes": {}}', shown)).toThrow();
 });

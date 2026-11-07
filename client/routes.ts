@@ -26,6 +26,7 @@ import {
   Tags,
   Tickets,
   Timer,
+  TrendingUp,
   UserRoundCheck,
   Waypoints,
   Workflow,
@@ -771,6 +772,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.replyReviews', icon: ClipboardCheck },
         componentLoader: () => import('./pages/support/agent/reviews.js'),
+      },
+      {
+        // Each week of tickets summed up: their themes, and the companies whose tickets jumped.
+        name: 'agentInsights',
+        path: '/agent-insights',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentInsights', icon: TrendingUp },
+        componentLoader: () => import('./pages/support/agent/insights.js'),
       },
     ],
   },

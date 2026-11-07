@@ -47,6 +47,7 @@ interface Setting {
     readonly followUp: 'suggest' | 'off';
     readonly grouping: 'suggest' | 'off';
     readonly review: 'on' | 'off';
+    readonly insights: 'on' | 'off';
     readonly customerTrust: Bar;
   };
 }
@@ -185,6 +186,7 @@ function Form({
   const [followUp, setFollowUp] = useState(setting.values.followUp);
   const [grouping, setGrouping] = useState(setting.values.grouping);
   const [review, setReview] = useState(setting.values.review);
+  const [insights, setInsights] = useState(setting.values.insights);
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -247,6 +249,7 @@ function Form({
             followUp,
             grouping,
             review,
+            insights,
             customerTrust: bar,
           },
         },
@@ -506,6 +509,22 @@ function Form({
               {t('agentSettings.review')}
             </FieldLabel>
             <FieldDescription>{t('agentSettings.reviewHint')}</FieldDescription>
+          </div>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-insights'
+            disabled={!editable}
+            checked={insights === 'on'}
+            onCheckedChange={(checked) => setInsights(checked ? 'on' : 'off')}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-insights'>
+              {t('agentSettings.insights')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.insightsHint')}
+            </FieldDescription>
           </div>
         </Field>
         <Field orientation='horizontal'>

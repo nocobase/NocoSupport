@@ -10,6 +10,10 @@ const zhCN: AppServerResource = {
       title: 'Agent 建议由你接手 {{label}}',
       body: '{{title}}',
     },
+    customerSpike: {
+      title: '{{company}} 本周提了 {{tickets}} 张工单',
+      body: '平时每周大约 {{usual}} 张。',
+    },
     agentRunFailed: {
       title: 'Agent 没能处理 {{label}}',
       body: '{{title}}',

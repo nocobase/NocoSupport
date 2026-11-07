@@ -88,6 +88,15 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         await service.review();
       },
     });
+    // Whether the week is due to be summed up; `queueInsight` decides.
+    await this.schedule.addJob({
+      name: 'insight',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.summarize();
+      },
+    });
     await this.schedule.setup();
   }
 

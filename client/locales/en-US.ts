@@ -451,6 +451,9 @@ const enUS = {
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    insights: 'Weekly insights',
+    insightsHint:
+      'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
     review: 'Review replies',
     reviewHint:
       'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
@@ -462,6 +465,23 @@ const enUS = {
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
+  },
+  agentInsights: {
+    title: 'Weekly insights',
+    description:
+      'Each week of tickets summed up: how many against the week before, the themes they ran to, and the customers whose tickets jumped. Only the team sees this.',
+    week: '{{start}} to {{end}}',
+    count_one: '{{count}} ticket ({{previous}} the week before)',
+    count_other: '{{count}} tickets ({{previous}} the week before)',
+    themes: 'Themes',
+    theme_one: '{{theme}} ({{count}} ticket)',
+    theme_other: '{{theme}} ({{count}} tickets)',
+    noThemes: 'This week’s tickets had no theme in common.',
+    spikes: 'Customers whose tickets jumped',
+    spike: '{{tickets}} this week, about {{usual}} in a usual week',
+    companyGone: 'Deleted company',
+    emptyTitle: 'No insights yet',
+    empty: 'Once the agents are on, each week of tickets is summed up here.',
   },
   replyReviews: {
     title: 'Reply review',
@@ -508,6 +528,8 @@ const enUS = {
     ticketGone: 'Ticket deleted',
     testMode: 'trying',
     openTickets: 'Open tickets',
+    weekTickets: 'This week’s tickets',
+    insight: '{{themes}} themes, {{spikes}} companies jumped',
     group_one: '{{theme}} ({{count}} ticket)',
     group_other: '{{theme}} ({{count}} tickets)',
     noGroups: 'No shared problem found',
@@ -526,6 +548,7 @@ const enUS = {
       followUp: 'Follow-up',
       grouping: 'Grouping',
       review: 'Review',
+      insight: 'Weekly insight',
     },
     statuses: {
       queued: 'Queued',
@@ -1132,6 +1155,7 @@ const enUS = {
     agentTeam: 'Agent team',
     agentRuns: 'Runs',
     replyReviews: 'Reply review',
+    agentInsights: 'Weekly insights',
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
     helpCenter: 'Help center',
@@ -3171,6 +3195,13 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      customerSpike: {
+        label: 'A customer’s tickets jumped',
+        sentence:
+          '{{tickets}} tickets this week; a usual week has about {{usual}}.',
+        thisWeek: 'This week',
+        usual: 'A usual week',
+      },
       agentHandoff: {
         label: 'Agent hands over',
         sentence: 'Because {{reason}}. Please take this ticket.',
@@ -3252,6 +3283,8 @@ const enUS = {
     hint: {
       agentHandoff:
         'When the customer agent thinks a person should take a ticket you own',
+      customerSpike:
+        'When a company you own sends more than twice its usual tickets in a week',
       agentRunFailed:
         'When an agent could not work on a ticket you own, or cannot call its model',
       ticketReplyUndelivered:

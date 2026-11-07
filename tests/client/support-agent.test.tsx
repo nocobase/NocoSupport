@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
+import InsightsPage from '../../client/pages/support/agent/insights.js';
 import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
 import AgentRunsPage from '../../client/pages/support/agent/runs.js';
 import {
@@ -61,6 +62,7 @@ function settingsApi(
     followUp: 'suggest',
     grouping: 'suggest',
     review: 'off',
+    insights: 'on',
     customerTrust: bar,
     ...given,
   };
@@ -138,6 +140,7 @@ it('saves the switch with the model and the version it read', async () => {
         followUp: 'suggest',
         grouping: 'suggest',
         review: 'off',
+        insights: 'on',
         customerTrust: bar,
       },
     });
@@ -318,4 +321,59 @@ it('lists reviews with their issues and the averages, and narrows to poor ones b
       ),
     ).toBe(true),
   );
+});
+
+it('shows each week with its themes, linked tickets and the customers whose tickets jumped', async () => {
+  const insights = enUS.agentInsights;
+  const api = vi.fn((_call: ApiCall) => ({
+    data: [
+      {
+        id: 'w-1',
+        periodStart: '2026-11-01T00:00:00.000Z',
+        periodEnd: '2026-11-08T00:00:00.000Z',
+        tickets: 12,
+        previousTickets: 8,
+        themes: [
+          {
+            theme: 'Export times out',
+            note: 'A help article would answer most.',
+            tickets: [
+              { id: 't-1', number: 1024, title: 'Export' },
+              { id: 't-2', number: 1025, title: 'Download' },
+            ],
+          },
+        ],
+        spikes: [
+          {
+            company: { id: 'c-1', name: 'Harbour Freight' },
+            tickets: 6,
+            usual: 1.5,
+          },
+        ],
+        createdAt: '2026-11-08T00:00:00.000Z',
+      },
+    ],
+    meta: { total: 1, page: 1, pageSize: 8 },
+  }));
+  renderSupport(<InsightsPage />, { api, grants: reader });
+
+  expect(
+    await screen.findByText(
+      insights.theme_other
+        .replace('{{theme}}', 'Export times out')
+        .replace('{{count}}', '2'),
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('A help article would answer most.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      insights.count_other
+        .replace('{{count}}', '12')
+        .replace('{{previous}}', '8'),
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Harbour Freight' }).getAttribute('href'),
+  ).toContain('/companies/c-1');
+  expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
 });

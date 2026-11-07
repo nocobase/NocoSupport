@@ -21,6 +21,7 @@ export const AGENT_CAPABILITIES = [
   'followUp',
   'grouping',
   'review',
+  'insight',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -870,4 +871,127 @@ export async function writeReviewOutcome(
       .where('action', '=', 'customerReply' satisfies AgentAction)
       .where('status', '=', 'sent' satisfies SuggestionStatus)
       .execute();
+}
+
+/**
+ * Queues the week's summary when the agents and insights are on, none is waiting, a week has passed since the last, and
+ * tickets came in meanwhile.
+ */
+export async function queueInsight(
+  connection: DatabaseConnection,
+  now: Date,
+  week: number,
+): Promise<boolean> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.insights === 'off')
+    return false;
+  const last = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select(['status', 'createdAt'])
+    .where('capability', '=', 'insight' satisfies AgentCapability)
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  if (last?.status === 'queued' || last?.status === 'running') return false;
+  const lastAt = toDate(last?.createdAt);
+  if (lastAt && now.getTime() - lastAt.getTime() < week) return false;
+  const fresh = await connection.query
+    .selectFrom('tickets')
+    .select('id')
+    .where('createdAt', '>=', new Date(now.getTime() - week))
+    .limit(1)
+    .execute();
+  if (!fresh.length) return false;
+  await insertRun(connection, {
+    capability: 'insight',
+    ticketId: null,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
+  });
+  return true;
+}
+
+/** Keeps the week's summary, and tells each company's owner when its tickets jumped. */
+export async function writeInsightOutcome(
+  connection: DatabaseConnection,
+  runId: string,
+  insight: {
+    readonly periodStart: Date;
+    readonly periodEnd: Date;
+    readonly tickets: number;
+    readonly previousTickets: number;
+    readonly themes: readonly {
+      readonly theme: string;
+      readonly note: string;
+      readonly ticketIds: readonly string[];
+    }[];
+    readonly spikes: readonly {
+      readonly companyId: string;
+      readonly tickets: number;
+      readonly usual: number;
+    }[];
+  },
+  now: Date,
+): Promise<void> {
+  await connection.query
+    .insertInto('supportInsights')
+    .values({
+      id: sortableId(),
+      runId,
+      periodStart: insight.periodStart,
+      periodEnd: insight.periodEnd,
+      tickets: insight.tickets,
+      previousTickets: insight.previousTickets,
+      themes: JSON.stringify(insight.themes),
+      spikes: JSON.stringify(insight.spikes),
+      createdAt: now,
+    })
+    .execute();
+  if (!insight.spikes.length) return;
+  const companies = await connection.query
+    .selectFrom('companies')
+    .select(['id', 'name', 'ownerId'])
+    .where(
+      'id',
+      'in',
+      insight.spikes.map((spike) => spike.companyId),
+    )
+    .execute();
+  const week = insight.periodEnd.toISOString().slice(0, 10);
+  await noticeSafely(connection, 'customerSpike', (savepoint) =>
+    recordNotices(
+      savepoint,
+      insight.spikes.flatMap((spike) => {
+        const company = companies.find(
+          (row) => str(row.id) === spike.companyId,
+        );
+        if (!company?.ownerId) return [];
+        const name = str(company.name);
+        return [
+          {
+            key: `customerSpike:${spike.companyId}:${week}`,
+            userId: str(company.ownerId),
+            type: 'customerSpike' as const,
+            subject: {
+              type: 'company' as const,
+              id: spike.companyId,
+              label: name,
+            },
+            data: {
+              company: { id: spike.companyId, name },
+              tickets: spike.tickets,
+              usual: spike.usual,
+            },
+            targetPath: `/companies/${spike.companyId}`,
+            params: {
+              company: name,
+              tickets: spike.tickets,
+              usual: spike.usual,
+            },
+          },
+        ];
+      }),
+    ),
+  );
 }

@@ -150,6 +150,7 @@ describe('app client routes', () => {
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
+      { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
