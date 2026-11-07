@@ -793,6 +793,29 @@ describe('portal ticket page', () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows a ticket made from a mail once, as the customer's message", async () => {
+    const body = 'The export says permission denied.';
+    ticketAnswer = () => ({ data: { ...ticket, description: body } });
+    messagesAnswer = () => ({
+      ...messages,
+      data: [
+        {
+          id: 'm-mail',
+          at: '2026-10-29T08:00:00.000Z',
+          kind: 'customer',
+          fromMe: true,
+          author: { name: 'Li Lei' },
+          content: body,
+        },
+        ...messages.data,
+      ],
+    });
+    await render('/portal/tickets/mine/t-1');
+
+    expect(await screen.findByText(body)).toBeInTheDocument();
+    expect(screen.getAllByText(body)).toHaveLength(1);
+  });
+
   it('keeps the text and says why when the ticket closed meanwhile', async () => {
     postMessage = () => apiError(409, 'STATE_CHANGED');
     await render('/portal/tickets/mine/t-1');

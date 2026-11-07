@@ -51,6 +51,8 @@ export interface PendingMail {
   createdAt: string;
   receivedAt?: string;
   ignoredAt?: string | null;
+  /** The ticket processed mail went into. */
+  ticket?: { id: string; number: number; title: string } | null;
   hasAttachments: boolean;
 }
 export interface PendingDetail extends PendingMail {

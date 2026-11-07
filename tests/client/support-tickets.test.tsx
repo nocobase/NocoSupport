@@ -1053,6 +1053,43 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it("shows a ticket made from a mail once, as the contact's message with its files", async () => {
+    const body = 'Login fails since this morning.';
+    detailAnswer = () => ({
+      data: { ...detail, source: 'email', description: body },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        {
+          id: 'e-mail',
+          ticketId: 't-1',
+          at: '2026-10-29T08:00:00.000Z',
+          // Mail has no account behind it: no actor.
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: null,
+          actor: null,
+          content: body,
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+
+    // Once, not as the description and again as the message.
+    await waitFor(() => expect(screen.getAllByText(body)).toHaveLength(1));
+    const message = screen.getByText(body).closest('article')!;
+    expect(message).toHaveAttribute(
+      'aria-label',
+      enUS.tickets.timeline.customerMessage,
+    );
+    // Named by the ticket's contact rather than "someone".
+    expect(within(message).getByRole('banner')).toHaveTextContent(/^Li Lei/u);
+  });
+
   const createdBy = (actorType: 'customer' | 'person') => ({
     id: 'e-created',
     ticketId: 't-1',
@@ -1195,6 +1232,48 @@ describe('ticket page', () => {
     });
     expect(unowned).toHaveTextContent(enUS.tickets.unassigned);
     expect(unowned).toHaveAttribute('href', '/tickets/all/t-2');
+  });
+
+  it('brings the open ticket into view in the list beside it, once', async () => {
+    listAnswer = () =>
+      page([
+        summary,
+        {
+          ...summary,
+          id: 't-2',
+          number: 1025,
+          title: 'Export times out',
+        },
+      ]);
+    // jsdom lays nothing out and has no scrollIntoView: record what is brought into view instead.
+    const shown: Element[] = [];
+    const before = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollIntoView',
+    );
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        shown.push(this);
+      },
+    });
+    try {
+      await render('/tickets/all/t-2');
+      const queue = await screen.findByRole('navigation', {
+        name: enUS.tickets.title,
+      });
+      const open = await within(queue).findByRole('link', {
+        current: 'page',
+      });
+      await waitFor(() => expect(shown).toContain(open));
+      expect(shown.filter((element) => element === open)).toHaveLength(1);
+    } finally {
+      if (before)
+        Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+      else
+        delete (Element.prototype as { scrollIntoView?: unknown })
+          .scrollIntoView;
+    }
   });
 
   it('keeps the list beside the tickets where it was when another of them opens', async () => {

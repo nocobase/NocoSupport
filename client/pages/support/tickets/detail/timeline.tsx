@@ -114,8 +114,16 @@ export function Timeline({
     );
 
   const contactName = ticket.contact?.name ?? t('tickets.timeline.customer');
+  // A ticket made from a mail keeps the mail twice: as its description, and as its first message, which carries the
+  // mail's attachments and its place in the thread. The message alone is shown then.
+  const firstMessage = entries.find((entry) => entry.type !== 'activity');
+  const repeatsDescription =
+    firstMessage?.type === 'customerMessage' &&
+    Boolean(ticket.description?.trim()) &&
+    firstMessage.content?.trim() === ticket.description?.trim();
   const opensWithDescription =
     !timeline.hasMore &&
+    !repeatsDescription &&
     Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
   // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
   // the description reads as the customer's, so that line is the only one saying who wrote it down.
@@ -231,7 +239,10 @@ function EntryItem({
       ? t('tickets.timeline.system')
       : entry.actorType === 'agent'
         ? t('tickets.timeline.agent')
-        : t('tickets.timeline.someone'));
+        : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
+          entry.actorType === 'customer'
+          ? contactName
+          : t('tickets.timeline.someone'));
   // A customer writing in the portal reads as one, in words (portal design §3.8).
   const customer = entry.actorType === 'customer';
   const actorName = customer

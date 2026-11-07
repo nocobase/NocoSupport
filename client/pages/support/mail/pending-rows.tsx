@@ -33,7 +33,8 @@ export function PendingMailRow({
   to,
 }: {
   readonly mail: PendingMail;
-  readonly to: To;
+  /** Where the row opens: the mail, or for processed mail its ticket; nothing when there is none. */
+  readonly to: To | null;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -55,13 +56,19 @@ export function PendingMailRow({
       <div className='flex min-w-0 flex-col gap-0.5 md:flex-1'>
         {/* The paperclip after the subject, as mail lists show it. */}
         <div className='flex min-w-0 items-center gap-1.5'>
-          <Link
-            to={to}
-            data-slot='pending-mail-link'
-            className='truncate text-sm leading-snug font-medium outline-none after:absolute after:inset-0'
-          >
-            {mail.subject || t('mail.noSubject')}
-          </Link>
+          {to ? (
+            <Link
+              to={to}
+              data-slot='pending-mail-link'
+              className='truncate text-sm leading-snug font-medium outline-none after:absolute after:inset-0'
+            >
+              {mail.subject || t('mail.noSubject')}
+            </Link>
+          ) : (
+            <span className='truncate text-sm leading-snug font-medium'>
+              {mail.subject || t('mail.noSubject')}
+            </span>
+          )}
           {mail.hasAttachments ? (
             <PaperclipIcon
               aria-label={t('mail.attachments')}
@@ -96,13 +103,32 @@ export function PendingMailRow({
         </div>
       </div>
       <div className={cn(REASON_COLUMN, 'min-w-0')}>
-        <StatusBadge
-          tone={ignored ? 'neutral' : 'warning'}
-          className='max-w-full'
-          title={reason(mail.reason)}
-        >
-          <span className='truncate'>{reason(mail.reason)}</span>
-        </StatusBadge>
+        {/* Processed mail names the ticket it went into instead of why it waited. */}
+        {mail.state === 'processed' ? (
+          mail.ticket ? (
+            <span
+              className='block truncate text-sm'
+              title={`#${mail.ticket.number} ${mail.ticket.title}`}
+            >
+              <span className='text-muted-foreground tabular-nums'>
+                #{mail.ticket.number}
+              </span>{' '}
+              {mail.ticket.title}
+            </span>
+          ) : (
+            <span className='text-sm text-muted-foreground'>
+              {t('mail.ticketGone')}
+            </span>
+          )
+        ) : (
+          <StatusBadge
+            tone={ignored ? 'neutral' : 'warning'}
+            className='max-w-full'
+            title={reason(mail.reason)}
+          >
+            <span className='truncate'>{reason(mail.reason)}</span>
+          </StatusBadge>
+        )}
       </div>
       <div
         className={cn(
@@ -136,19 +162,21 @@ export function PendingMailRow({
 
 /** The titles over the rows' parts, on wide screens where the parts sit side by side. */
 export function PendingMailRowsHeader({
-  ignored,
+  view,
 }: {
-  /** Showing ignored mail: a last column says when it was ignored. */
-  readonly ignored: boolean;
+  /** Ignored mail has a last column of when it was ignored; processed mail names its ticket instead of a reason. */
+  readonly view: 'pending' | 'ignored' | 'processed';
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <RowTitles>
       <span className='min-w-0 md:flex-1'>{t('mail.message')}</span>
       <span className={SENDER_COLUMN}>{t('mail.from')}</span>
-      <span className={REASON_COLUMN}>{t('mail.reason')}</span>
+      <span className={REASON_COLUMN}>
+        {t(view === 'processed' ? 'mail.ticket' : 'mail.reason')}
+      </span>
       <span className={RECEIVED_COLUMN}>{t('mail.received')}</span>
-      {ignored ? (
+      {view === 'ignored' ? (
         <span className={RECEIVED_COLUMN}>{t('mail.ignoredAt')}</span>
       ) : null}
     </RowTitles>

@@ -121,6 +121,10 @@ const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   receivedAt: z.unknown(),
   // When it was ignored, by a person or the automatic filter; null while it waits.
   ignoredAt: z.unknown(),
+  // The ticket processed mail went into; null otherwise or once that ticket is gone.
+  ticket: z
+    .object({ id: Id, number: z.number(), title: z.string() })
+    .nullable(),
   subject: z.string(),
   from: z.unknown(),
   preview: z.string(),
@@ -682,8 +686,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         z.object({
           page: Page,
           pageSize: PageSize,
-          // What waits for a person, or what was ignored, by a person or the automatic filter.
-          view: z.enum(['pending', 'ignored']).default('pending'),
+          // What waits for a person, what was ignored, by a person or the automatic filter, or what became part of a
+          // ticket.
+          view: z.enum(['pending', 'ignored', 'processed']).default('pending'),
         }),
       ),
       async (c) => {
@@ -692,10 +697,19 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const filter: Condition = (f) =>
           view === 'ignored'
             ? f.string('state').eq('ignored')
-            : f.or([
-                f.string('state').eq('pending'),
-                f.string('state').eq('retry'),
-              ]);
+            : view === 'processed'
+              ? // A support mailbox's own sent copies are processed too, to map replies; they are not mail that came in.
+                f.and([
+                  f.string('state').eq('processed'),
+                  f.or([
+                    f.string('reason').empty(),
+                    f.string('reason').ne('MAIL_FILTERED'),
+                  ]),
+                ])
+              : f.or([
+                  f.string('state').eq('pending'),
+                  f.string('state').eq('retry'),
+                ]);
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
@@ -711,6 +725,23 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
+        // The ticket each processed mail went into, by its number and title.
+        const ticketIds = [
+          ...new Set(rows.map((r) => str(r.ticketId)).filter(Boolean)),
+        ];
+        const tickets = new Map(
+          (ticketIds.length
+            ? await root()
+                .query.selectFrom('tickets')
+                .select(['id', 'number', 'title'])
+                .where('id', 'in', ticketIds)
+                .execute()
+            : []
+          ).map((t) => [
+            str(t.id),
+            { id: str(t.id), number: Number(t.number), title: str(t.title) },
+          ]),
+        );
         return c.json({
           data: rows.map((r) => {
             const item: unknown =
@@ -739,6 +770,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               createdAt: r.createdAt,
               receivedAt: message.receivedAt ?? r.createdAt,
               ignoredAt: r.ignoredAt ?? null,
+              ticket: tickets.get(str(r.ticketId)) ?? null,
               subject: message.subject,
               from: message.from ?? null,
               preview: (message.preview ?? message.text ?? '').slice(0, 500),

@@ -273,6 +273,32 @@ it("warns under a chosen contact's other address and does not claim for it", asy
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
   ).toBeDisabled();
 });
+it('lists processed mail with the ticket it went into, each row opening that ticket', async () => {
+  const processed = {
+    ...pending,
+    state: 'processed',
+    reason: null,
+    ticket: { id: 'ticket-1', number: 1679, title: 'Login help' },
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'processed'
+        ? { data: [processed], meta: { total: 1 } }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+  );
+  expect(await screen.findByText('Login help')).toBeInTheDocument();
+  expect(screen.getByText('#1679')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: pending.subject })).toHaveAttribute(
+    'href',
+    '/tickets/all/ticket-1',
+  );
+});
 it('lists ignored mail apart and processes one again from its page', async () => {
   const restore = vi.fn(() => ({ data: { id: pending.id } }));
   const ignored = {

@@ -600,6 +600,14 @@ function Conversation({
   const listRef = useRef<HTMLOListElement>(null);
   const firstRef = useRef<HTMLLIElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
+  // A ticket made from a mail keeps it as its description and as its first message, which carries the mail's files:
+  // the message alone is shown then.
+  const first = timeline.entries?.[0];
+  const description = ticket.description?.trim();
+  const repeatsDescription =
+    first?.kind === 'customer' &&
+    Boolean(description) &&
+    first.content.trim() === description;
 
   return (
     <section
@@ -617,6 +625,7 @@ function Conversation({
       />
       <ol ref={listRef} className='flex flex-col gap-3'>
         {!timeline.hasMore &&
+        !repeatsDescription &&
         (ticket.description?.trim() || ticket.descriptionFiles?.length) ? (
           <li
             ref={firstRef}

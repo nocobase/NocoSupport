@@ -331,6 +331,15 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   });
   expect(after!.state).toBe('processed');
   expect(after!.ticketId).toBeTruthy();
+  // Listed as processed, with the ticket it went into.
+  const [ticket] = await w.rows('tickets', { id: String(after!.ticketId) });
+  const processed = (await list('processed')).body.data.find(
+    (m: { id: string }) => m.id === filtered.id,
+  );
+  expect(processed).toMatchObject({
+    state: 'processed',
+    ticket: { id: after!.ticketId, number: Number(ticket!.number) },
+  });
 });
 
 test('unknown senders wait for claim, can create a contact, and ignored mail stays ignored', async ({

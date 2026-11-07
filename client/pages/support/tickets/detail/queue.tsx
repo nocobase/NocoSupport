@@ -53,8 +53,22 @@ export function TicketQueue({
   const shownTools = tools ?? parent?.queueTools;
   const shownMore = more ?? parent?.queueMore;
   const beside = currentId !== undefined;
+  // The open ticket brought into view once, when it opens or first appears in the list, as when it was opened from
+  // somewhere else and sits further down; later reloads and the person's own scrolling are left alone.
+  const navRef = useRef<HTMLElement>(null);
+  const shownRef = useRef<string | undefined>(undefined);
+  const listed =
+    currentId !== undefined &&
+    tickets.some((ticket) => ticket.id === currentId);
+  useLayoutEffect(() => {
+    if (!listed || shownRef.current === currentId) return;
+    shownRef.current = currentId;
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [currentId, listed]);
   return (
-    <nav aria-label={t('tickets.title')}>
+    <nav ref={navRef} aria-label={t('tickets.title')}>
       {shownTools ? (
         <QueueBar tools={shownTools} currentId={currentId} />
       ) : null}

@@ -43,7 +43,11 @@ export default function PendingMailPage(): ReactElement {
   const open = (id: string) => ({ pathname: id, search: location.search });
   // In the address, so a mail opened from either view returns to it.
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'ignored' ? 'ignored' : 'pending';
+  const requested = params.get('view');
+  const view =
+    requested === 'ignored' || requested === 'processed'
+      ? requested
+      : 'pending';
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{ data: PendingMail[]; meta: { total: number } }>(
     `pendingMail?view=${view}&page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
@@ -96,11 +100,21 @@ export default function PendingMailPage(): ReactElement {
             <MailIcon />
           </EmptyMedia>
           <EmptyTitle>
-            {t(view === 'ignored' ? 'mail.noIgnored' : 'mail.noPending')}
+            {t(
+              view === 'ignored'
+                ? 'mail.noIgnored'
+                : view === 'processed'
+                  ? 'mail.noProcessed'
+                  : 'mail.noPending',
+            )}
           </EmptyTitle>
           <EmptyDescription>
             {t(
-              view === 'ignored' ? 'mail.noIgnoredHint' : 'mail.noPendingHint',
+              view === 'ignored'
+                ? 'mail.noIgnoredHint'
+                : view === 'processed'
+                  ? 'mail.noProcessedHint'
+                  : 'mail.noPendingHint',
             )}
           </EmptyDescription>
         </EmptyHeader>
@@ -111,7 +125,7 @@ export default function PendingMailPage(): ReactElement {
       <div className='flex flex-col gap-4'>
         {/* The rows start right under the titles' rule. */}
         <div className='flex flex-col'>
-          <PendingMailRowsHeader ignored={view === 'ignored'} />
+          <PendingMailRowsHeader view={view} />
           <ul
             aria-label={t('mail.pending')}
             className={cn(
@@ -121,7 +135,18 @@ export default function PendingMailPage(): ReactElement {
             )}
           >
             {rows.map((mail) => (
-              <PendingMailRow key={mail.id} mail={mail} to={open(mail.id)} />
+              <PendingMailRow
+                key={mail.id}
+                mail={mail}
+                // Processed mail is in its ticket now: the row opens that.
+                to={
+                  view !== 'processed'
+                    ? open(mail.id)
+                    : mail.ticket
+                      ? `/tickets/all/${encodeURIComponent(mail.ticket.id)}`
+                      : null
+                }
+              />
             ))}
           </ul>
         </div>
@@ -147,17 +172,23 @@ export default function PendingMailPage(): ReactElement {
               {request.loading && rows !== undefined ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
-              {/* A segmented switch between the two lists, as the views of a page. */}
+              {/* A segmented switch between the lists, as the views of a page. */}
               <Tabs
                 value={view}
-                onValueChange={(value) => {
-                  if (value !== 'pending' && value !== 'ignored') return;
+                onValueChange={(chosen) => {
+                  const value = String(chosen);
+                  if (
+                    value !== 'pending' &&
+                    value !== 'ignored' &&
+                    value !== 'processed'
+                  )
+                    return;
                   setPagination((p) => ({ ...p, pageIndex: 0 }));
                   setParams(
                     (old) => {
                       const result = new URLSearchParams(old);
-                      if (value === 'ignored') result.set('view', 'ignored');
-                      else result.delete('view');
+                      if (value === 'pending') result.delete('view');
+                      else result.set('view', value);
                       return result;
                     },
                     { replace: true },
@@ -167,6 +198,9 @@ export default function PendingMailPage(): ReactElement {
                 <TabsList aria-label={t('mail.pendingView')}>
                   <TabsTrigger value='pending'>
                     {t('mail.pendingTab')}
+                  </TabsTrigger>
+                  <TabsTrigger value='processed'>
+                    {t('mail.processedTab')}
                   </TabsTrigger>
                   <TabsTrigger value='ignored'>
                     {t('mail.ignoredTab')}
