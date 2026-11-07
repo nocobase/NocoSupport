@@ -2082,7 +2082,7 @@ const zhCN: AppResource = {
       copyUnsent: '复制回复',
     },
     resolve: {
-      action: '确认问题已解决',
+      action: '确认已解决',
       title: '确认“{{title}}”的问题已解决？',
       description:
         '工单会标记为已解决。之后你仍可以补充信息，但不会重新打开工单。',

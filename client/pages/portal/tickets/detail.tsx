@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { CircleCheckIcon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -357,6 +357,10 @@ function PortalTicketContent({
                   setConfirming('open');
                 }}
               >
+                <CircleCheckIcon
+                  data-icon='inline-start'
+                  className='text-(--status-success)'
+                />
                 {t('portal.resolve.action')}
               </Button>
             ) : null}
