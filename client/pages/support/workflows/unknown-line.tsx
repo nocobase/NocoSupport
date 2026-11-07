@@ -11,7 +11,7 @@ import {
 
 /**
  * The line a preset's Card keeps while its last switch save's outcome is unknown, with Retry (design §3.3). Shared by
- * the Presets overview and the Auto-assignment Card on Assignment rules.
+ * the reminders on the Notifications page and the Auto-assignment Card on Assignment rules.
  */
 export function UnknownLine({
   preset,

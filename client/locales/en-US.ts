@@ -1074,6 +1074,7 @@ const enUS = {
     notificationPreferences: 'Notification settings',
     scheduledTasks: 'Scheduled tasks',
     notificationLogs: 'Notification logs',
+    notifications: 'Notifications',
   },
   // The application's name, read out for the logo on the sign-in pages.
   app: { ...systemEnUS.app, title: 'NocoSupport' },
@@ -2875,7 +2876,6 @@ const enUS = {
     title: 'Workflow management',
     description: 'Business processes and their runs.',
     tabs: {
-      presets: 'Presets',
       definitions: 'Definitions',
       executions: 'Executions',
     },
@@ -2993,7 +2993,7 @@ const enUS = {
         'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone.',
       approversPlaceholder: 'Choose people or roles',
       approversNone: 'None set: the applicant chooses',
-      roleOption: '{{title}} (role)',
+      optionGroups: { role: 'Roles', user: 'People' },
       remindAfterDays: 'Remind the owner after',
       closeAfterDays: 'Close after',
       closeAfterRemind: 'The closing day must come after the reminder.',
@@ -3313,6 +3313,8 @@ const enUS = {
     },
   },
   supportNotificationLogs: {
+    description:
+      'The reminders sent automatically, and the delivery record of every notification.',
     loadFailed: "Couldn't load the notification logs. Try again.",
     forbidden: "You don't have permission to view the notification logs.",
     sessionExpired: 'Your session has expired. Sign in again.',
@@ -3507,9 +3509,6 @@ const enUS = {
       title: 'Auto-assignment',
       description:
         'Assign new tickets without an owner by the assignment rules.',
-      summary:
-        '{{enabled}} of {{count}} rules enabled, checked in order; unmatched tickets stay unassigned',
-      summaryNone: 'No rules yet; new tickets stay unassigned',
       offConfirm:
         'New tickets will no longer be assigned automatically. Assigned tickets are not affected.',
     },
@@ -3517,15 +3516,11 @@ const enUS = {
       title: 'Waiting for the customer',
       description:
         'When a ticket waits too long for the customer, remind its owner, then close it.',
-      summary:
-        'Remind the owner after {{remindText}} without a reply; close after {{closeText}}',
-      offConfirm:
-        'Owners are no longer reminded and waiting tickets are no longer closed. Closed tickets are not reopened.',
     },
     portalImpact: {
-      title: 'Priority from the customer portal',
+      title: 'Priority by impact',
       description:
-        'Customers choose an impact when submitting a ticket in the portal, and the ticket starts with the priority set here. Staff can change it afterwards.',
+        'A ticket a customer submits in the portal, or one created through the API with an impact, starts with the priority set here. Staff can change it afterwards.',
       changed:
         'Someone just changed this setting. The latest is shown; choose again.',
       failed: "Couldn't save. Try again in a moment.",
@@ -3534,7 +3529,6 @@ const enUS = {
       title: 'Reopening window',
       description:
         'A done ticket can be reopened within the window; after it, open a new ticket.',
-      summary: 'Can be reopened within {{daysText}} of being done',
     },
     reminders: {
       title: 'Reminders',
@@ -3571,8 +3565,6 @@ const enUS = {
       check: 'Check',
       notSavedYet: 'Not saved yet; you can save again.',
     },
-    editParameters: 'Edit parameters',
-    manageRules: 'Manage assignment rules',
     edit: 'Edit',
     offTitle: 'Turn off "{{preset}}"?',
     offButton: 'Turn off',

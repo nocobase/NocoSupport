@@ -41,7 +41,7 @@ interface WorkflowDetail {
 
 /**
  * Route `definitions/:lifecycle`: a workflow's diagram, whose lines open their parameters in a dialog (Lifecycle UI).
- * The address's hash names the open group, so Edit parameters on Presets opens it directly and a refresh keeps it.
+ * The address's hash names the open group, so a link can open it directly and a refresh keeps it.
  */
 export default function WorkflowDefinitionPage(): ReactElement {
   const { t } = useTranslation();
@@ -71,20 +71,15 @@ export default function WorkflowDefinitionPage(): ReactElement {
       ) as Readonly<Record<string, unknown>>,
     [workflow?.parameterGroups],
   );
-  // The trail names the workflow under the tab it was opened from (Presets or Definitions) instead of a generic title.
+  // The trail names the workflow under Definitions instead of a generic title.
   const tabPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const rootPath = useResolvedPath('../..', { relative: 'path' }).pathname;
-  const fromPresets = /\/presets$/u.test(tabPath);
   usePageBreadcrumb(
     workflow
       ? [
           { label: t('navigation.workflows'), to: rootPath },
           {
-            label: t(
-              fromPresets
-                ? 'workflows.tabs.presets'
-                : 'workflows.tabs.definitions',
-            ),
+            label: t('workflows.tabs.definitions'),
             to: tabPath,
           },
           { label: title(workflow) },

@@ -33,7 +33,7 @@ function choiceOf(key: string): ApproverChoice {
 }
 
 /**
- * The people and roles an approval item's approvers setting names, in one picker: a role says so after its title.
+ * The people and roles an approval item's approvers setting names, in one picker whose list has a group for each.
  * What is already chosen is named by one read of just those entries.
  */
 export function ApproversField({
@@ -61,7 +61,7 @@ export function ApproversField({
                 ns: row.title.ns,
                 defaultValue: row.title.key,
               });
-      return { id: row.id, name: t('workflows.params.roleOption', { title }) };
+      return { id: row.id, name: title };
     },
     [t],
   );
@@ -101,6 +101,12 @@ export function ApproversField({
       path='approvalApproverOptions'
       value={options}
       toOption={toOption}
+      // The endpoint answers roles first, then people.
+      groupOf={(option) =>
+        option.id.startsWith('role:')
+          ? t('workflows.params.optionGroups.role')
+          : t('workflows.params.optionGroups.user')
+      }
       placeholder={t('workflows.params.approversPlaceholder')}
       onChange={(next) => {
         setPicked(

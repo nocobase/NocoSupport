@@ -163,9 +163,6 @@ describe('app client routes', () => {
       ),
       ...[
         'workflows',
-        'workflowPresets',
-        'workflowReminderSettings',
-        'workflowPresetDefinition',
         'workflowDefinitions',
         'workflowDefinition',
         'workflowExecutions',
@@ -227,6 +224,8 @@ describe('app client routes', () => {
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
+      // Edit reminder settings over the Notifications page; saving checks the workflow settings item.
+      { name: 'reminderSettings', authorizedAs: 'notification.logs' },
     ]);
   });
 

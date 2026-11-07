@@ -20,8 +20,8 @@ import {
 // pays, discounts or extends nothing, which stays a separate act of whoever carries it out.
 //
 // The approver is fixed when the approval is submitted. Each approval item has its approvers in this lifecycle's
-// `approvers` parameters, people or roles: when they come to one person, that person decides; to several, the
-// applicant picks one of them; to nobody, the applicant picks any colleague. Later changes to the setting do not touch
+// `approvers` parameters, people or roles, the supervisor role until changed: when they come to one person, that
+// person decides; to several, the applicant picks one of them; to nobody, the applicant picks any colleague. Later changes to the setting do not touch
 // a submitted approval. The lifecycle, transition and state names are stored in the log: never rename them.
 
 export const APPROVAL_LIFECYCLE = 'approvals';
@@ -40,6 +40,11 @@ export type ApprovalItemKey = (typeof APPROVAL_ITEM_KEYS)[number];
 export const APPROVER_SELECTION_TYPES = ['user', 'role'] as const;
 
 export const APPROVERS_GROUP = 'approvers';
+
+/** Every item's approvers before anyone sets them: whoever holds the supervisor role. */
+const DEFAULT_APPROVERS: readonly ReviewerSelection[] = [
+  { group: 1, type: 'role', referenceId: 'support-supervisor' },
+];
 
 /** Each item's approvers, as reviewer selections. */
 export type ApprovalParameters = Readonly<
@@ -307,8 +312,9 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
   defineLifecycle<ApprovalTypes>({
     name: APPROVAL_LIFECYCLE,
     initial: 'draft',
+    // Until an administrator changes them, every item goes to the supervisors (the permission set the seeds create).
     parameters: Object.fromEntries(
-      APPROVAL_ITEM_KEYS.map((key) => [key, []]),
+      APPROVAL_ITEM_KEYS.map((key) => [key, DEFAULT_APPROVERS]),
     ) as unknown as ApprovalParameters,
     parameterConfiguration: { readMode: 'live', groups: [approvers] },
     states: [

@@ -36,7 +36,7 @@ import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
-import { wholeNumber } from './numbers.js';
+import { wholeNumber } from '../workflows/numbers.js';
 
 const FORM_ID = 'reminder-settings-form';
 const PATH = 'supportSettings/reminders';
@@ -83,7 +83,7 @@ function sameDraft(a: Draft, b: Draft): boolean {
 }
 
 /**
- * Route `presets/reminders` (preset workflows design §6): Edit reminder settings over the overview — the service-ending window, the
+ * Route `/settings/notification-logs/reminders`: Edit reminder settings over the Notifications page — the service-ending window, the
  * SLA reminders and the task due reminders, one app-owned record saved whole with its version. While it saves it
  * cannot be closed; readers see the values and a single Close.
  */

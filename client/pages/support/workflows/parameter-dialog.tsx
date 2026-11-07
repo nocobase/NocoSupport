@@ -322,7 +322,7 @@ export function ParameterGroupDialog({
           >
             {title}
           </DialogTitle>
-          {/* What the preset does, as on Presets (T4.1); readers also learn why the fields are disabled. */}
+          {/* What the preset does (T4.1); readers also learn why the fields are disabled. */}
           <DialogDescription>
             {GROUP_DESCRIPTION[group.key]
               ? t(GROUP_DESCRIPTION[group.key])

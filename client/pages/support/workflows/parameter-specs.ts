@@ -19,7 +19,7 @@ export type FieldSpec =
     };
 
 export interface GroupSpec {
-  /** The Card's anchor, the target of Edit parameters (`#waiting-customer`). */
+  /** The dialog's anchor in the address (`#waiting-customer`), so a link or a refresh opens it. */
   readonly anchor: string;
   readonly fields: readonly FieldSpec[];
   /** A cross-field rule: the field it marks and the key of its message. */

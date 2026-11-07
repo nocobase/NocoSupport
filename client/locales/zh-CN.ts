@@ -971,6 +971,7 @@ const zhCN: AppResource = {
     notificationPreferences: '通知设置',
     scheduledTasks: '定时任务',
     notificationLogs: '通知日志',
+    notifications: '通知',
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 首页',
@@ -2683,7 +2684,6 @@ const zhCN: AppResource = {
     title: '工作流管理',
     description: '系统里的业务流程和它们的执行记录。',
     tabs: {
-      presets: '预置流程',
       definitions: '流程定义',
       executions: '执行记录',
     },
@@ -2800,7 +2800,7 @@ const zhCN: AppResource = {
         '为每个事项指定人或角色：只有一位时直接由他审批，有多位时由申请人从中选择，没有设置时由申请人自己选择。',
       approversPlaceholder: '选择人或角色',
       approversNone: '没有设置，由申请人选择',
-      roleOption: '{{title}}（角色）',
+      optionGroups: { role: '角色', user: '人员' },
       remindAfterDays: '提醒负责人',
       closeAfterDays: '自动关闭',
       closeAfterRemind: '自动关闭的天数要大于提醒的天数。',
@@ -3099,6 +3099,7 @@ const zhCN: AppResource = {
     },
   },
   supportNotificationLogs: {
+    description: '系统会自动发出的提醒，以及每条通知的发送记录。',
     loadFailed: '通知日志没有加载出来，请重试。',
     forbidden: '你没有查看通知日志的权限。',
     sessionExpired: '登录已过期，请重新登录。',
@@ -3281,29 +3282,22 @@ const zhCN: AppResource = {
     assignment: {
       title: '自动分配',
       description: '新工单没有负责人时，按分配规则自动分配。',
-      summary:
-        '按顺序检查 {{enabled}} 条启用的规则（共 {{count}} 条），都不匹配时不分配',
-      summaryNone: '还没有规则，新工单保持未分配',
       offConfirm: '新工单不再自动分配，已分配的不受影响。',
     },
     waiting: {
       title: '等客户超时',
       description: '工单等客户回复太久时，先提醒负责人，再自动关闭。',
-      summary: '{{remind}} 天未回复提醒负责人，{{close}} 天未回复自动关闭',
-      offConfirm:
-        '不再提醒负责人，也不再自动关闭等客户的工单；已关闭的工单不会重新打开。',
     },
     portalImpact: {
-      title: '客户提交时的优先级',
+      title: '按影响范围定优先级',
       description:
-        '客户在客户工单中心提交工单时选择影响范围，工单按这里的对应关系确定优先级。之后客服可以修改。',
+        '客户在客户工单中心提交工单，或通过 API 建工单并带上影响范围时，工单按这里的对应关系确定初始优先级，之后客服可以修改。',
       changed: '这项设置刚被别人改过，已显示最新内容，请重新选择。',
       failed: '保存失败，请稍后重试。',
     },
     reopen: {
       title: '重新打开期限',
       description: '已完成的工单在期限内可重新打开，过期需新建工单。',
-      summary: '已完成 {{days}} 天内可重新打开',
     },
     reminders: {
       title: '提醒',
@@ -3336,8 +3330,6 @@ const zhCN: AppResource = {
       check: '检查',
       notSavedYet: '还没有保存，可以再次保存。',
     },
-    editParameters: '编辑参数',
-    manageRules: '管理分配规则',
     edit: '编辑',
     offTitle: '关闭“{{preset}}”？',
     offButton: '关闭',

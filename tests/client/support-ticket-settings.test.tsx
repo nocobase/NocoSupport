@@ -571,13 +571,13 @@ describe('the ticket flow diagram', () => {
 });
 
 describe('workflow management', () => {
-  it('opens on 预置流程, and the definitions list the ticket workflow', async () => {
+  it('opens on 流程定义', async () => {
     await render('/settings/workflows');
 
-    // Presets is the first tab and the default (preset workflows design §1 W1).
+    // Each preset is set where it acts, so there is no Presets tab: Definitions is the default.
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/settings/workflows/presets',
+        '/settings/workflows/definitions',
       ),
     );
   });

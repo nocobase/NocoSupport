@@ -15,10 +15,13 @@ import {
   ComboboxChip,
   ComboboxChips,
   ComboboxChipsInput,
+  ComboboxCollection,
   ComboboxContent,
   ComboboxEmpty,
+  ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
+  ComboboxLabel,
   ComboboxList,
   ComboboxValue,
   useComboboxAnchor,
@@ -28,6 +31,24 @@ import { cn } from 'cn';
 
 import { statusOf } from './errors.js';
 import type { Named } from './types.js';
+
+/** A heading and its options, the shape the combobox takes for a grouped list. */
+interface OptionGroup {
+  readonly value: string;
+  readonly items: Named[];
+}
+
+function groupOptions(
+  options: readonly Named[],
+  groupOf: (item: Named) => string,
+): OptionGroup[] {
+  const groups = new Map<string, Named[]>();
+  for (const option of options) {
+    const key = groupOf(option);
+    groups.set(key, [...(groups.get(key) ?? []), option]);
+  }
+  return [...groups].map(([value, items]) => ({ value, items }));
+}
 
 export interface RemotePickerProps {
   readonly id?: string;
@@ -262,6 +283,7 @@ export function RemoteMultiPicker({
   invalid = false,
   'aria-label': ariaLabel,
   toOption,
+  groupOf,
 }: {
   readonly id?: string;
   readonly path: string;
@@ -272,6 +294,8 @@ export function RemoteMultiPicker({
   readonly invalid?: boolean;
   readonly 'aria-label'?: string;
   readonly toOption?: (row: never) => Named;
+  /** The heading an option's group takes in the list; groups follow the order they first appear in. */
+  readonly groupOf?: (item: Named) => string;
 }): ReactElement {
   const { t } = useTranslation();
   const anchor = useComboboxAnchor();
@@ -286,10 +310,16 @@ export function RemoteMultiPicker({
     ...value.filter((chosen) => !found.some((item) => item.id === chosen.id)),
     ...found,
   ];
+  const groups = groupOf ? groupOptions(options, groupOf) : null;
+  const item = (option: Named): ReactElement => (
+    <ComboboxItem key={option.id} value={option}>
+      <span className='truncate'>{option.name}</span>
+    </ComboboxItem>
+  );
   return (
     <Combobox
       multiple
-      items={options}
+      items={groups ?? options}
       value={[...value]}
       // The endpoint has already matched the text; filtering again in the browser would hide nothing it found.
       filter={null}
@@ -325,11 +355,14 @@ export function RemoteMultiPicker({
           {loading ? t('status.loading') : t('support.picker.empty')}
         </ComboboxEmpty>
         <ComboboxList>
-          {(item: Named) => (
-            <ComboboxItem key={item.id} value={item}>
-              <span className='truncate'>{item.name}</span>
-            </ComboboxItem>
-          )}
+          {groups
+            ? (group: OptionGroup) => (
+                <ComboboxGroup key={group.value} items={group.items}>
+                  <ComboboxLabel>{group.value}</ComboboxLabel>
+                  <ComboboxCollection>{item}</ComboboxCollection>
+                </ComboboxGroup>
+              )
+            : item}
         </ComboboxList>
       </ComboboxContent>
     </Combobox>

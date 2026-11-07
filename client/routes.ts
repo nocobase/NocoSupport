@@ -844,6 +844,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
+    // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
     parent: 'settings',
     name: 'workflows',
     path: '/workflows',
@@ -855,30 +856,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.workflows', icon: Workflow },
     componentLoader: () => import('./pages/support/workflows/index.js'),
     children: [
-      {
-        // Presets (preset workflows design §3): the overview, the ticket workflow's page opened from it, and
-        // Edit reminder settings over it.
-        name: 'workflowPresets',
-        path: 'presets',
-        breadcrumb: { title: 'workflows.tabs.presets' },
-        componentLoader: () => import('./pages/support/workflows/presets.js'),
-        children: [
-          {
-            name: 'workflowReminderSettings',
-            path: 'reminders',
-            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/reminders-dialog.js'),
-          },
-          {
-            name: 'workflowPresetDefinition',
-            path: ':lifecycle',
-            breadcrumb: { title: 'workflows.definitions.detailTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/definition.js'),
-          },
-        ],
-      },
       {
         name: 'workflowDefinitions',
         path: 'definitions',
@@ -1317,8 +1294,9 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Notification delivery records (inbox design §10): the UI Library's notification logs block, behind the grant
-    // `/api/notifications/logs` checks, the page `notification.logs` / `access`.
+    // Notifications: the automatic reminders above the delivery records (inbox design §10), the UI Library's
+    // notification logs block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` /
+    // `access`. Its name and page id stay those of the logs page, which stored grants name.
     parent: 'settings',
     name: 'notificationLogs',
     path: '/notification-logs',
@@ -1327,8 +1305,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'page', id: 'notification.logs' },
       action: 'access',
     },
-    navigation: { title: 'navigation.notificationLogs', icon: FileClock },
+    navigation: { title: 'navigation.notifications', icon: FileClock },
     componentLoader: () => import('./pages/settings/notification-logs.js'),
+    children: [
+      {
+        // Edit reminder settings over the page; saving checks the workflow settings item, as before.
+        name: 'reminderSettings',
+        path: 'reminders',
+        breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
+        componentLoader: () => import('./pages/support/reminders/dialog.js'),
+      },
+    ],
   },
 ]);
 

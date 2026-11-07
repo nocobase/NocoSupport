@@ -17,6 +17,7 @@ import {
 import {
   amountOf,
   APPROVAL_LIFECYCLE,
+  approvalLifecycle,
   APPROVERS_GROUP,
   type ApprovalState,
 } from '../lifecycles/approvals.js';
@@ -71,6 +72,7 @@ async function itemKeyOf(
 /**
  * Whom the item's approvers setting names: the people it names and everyone holding a role it names, without the
  * applicant and anyone who can no longer decide (a disabled or customer account). Empty when nothing is set.
+ * Until the setting is saved, it is the definition's default, the supervisor role.
  */
 export async function configuredApprovers(
   connection: DatabaseConnection,
@@ -78,7 +80,10 @@ export async function configuredApprovers(
 ): Promise<string[]> {
   const read = presetParameters.current;
   const stored = read ? await read(APPROVERS_GROUP, connection) : undefined;
-  const selections = (stored?.[input.itemKey] ??
+  // Never saved: the definition's defaults, as the workflow page shows them.
+  const values: Record<string, unknown> =
+    stored ?? approvalLifecycle.parameters;
+  const selections = (values[input.itemKey] ??
     []) as unknown as ReviewerSelection[];
   if (!selections.length) return [];
   const people = await resolveReviewerSelections(
