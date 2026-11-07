@@ -1,0 +1,133 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import AgentSettingsPage from '../../client/pages/support/agent/index.js';
+import AgentRunsPage from '../../client/pages/support/agent/runs.js';
+import { renderSupport, type Grants } from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const copy = enUS.agentSettings;
+const runs = enUS.agentRuns;
+const lead: Grants = { 'settings:support.agent': ['read', 'update'] };
+const reader: Grants = { 'settings:support.agent': ['read'] };
+
+const services = [
+  {
+    name: 'deepseek',
+    title: 'DeepSeek',
+    models: [{ value: 'deepseek-chat', label: 'DeepSeek Chat' }],
+  },
+];
+
+function settingsApi(
+  values: { enabled: boolean; model: unknown } = {
+    enabled: false,
+    model: null,
+  },
+  options: { services?: typeof services; onSave?: () => unknown } = {},
+) {
+  return vi.fn((call: ApiCall) => {
+    if (call.path === 'supportSettings/agent' && call.method === 'PUT')
+      return options.onSave?.() ?? { data: { version: 2, values } };
+    if (call.path === 'supportSettings/agent')
+      return { data: { version: 1, values } };
+    if (call.path.startsWith('agents/models'))
+      return { data: options.services ?? services };
+    throw new Error(`Unexpected call: ${call.path}`);
+  });
+}
+
+it('asks for a model before the agent can be turned on, and says where ticket content goes', async () => {
+  const api = settingsApi();
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(copy.enabledHint)).toBeTruthy();
+  await user.click(screen.getByRole('switch', { name: copy.enabled }));
+  await user.click(screen.getByRole('button', { name: copy.save }));
+
+  expect(await screen.findByText(copy.modelRequired)).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+});
+
+it('saves the switch with the model and the version it read', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const api = settingsApi({ enabled: false, model });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole('switch', { name: copy.enabled }));
+  await user.click(screen.getByRole('button', { name: copy.save }));
+
+  await waitFor(() => {
+    const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
+    expect(saved?.[0].json).toEqual({
+      version: 1,
+      values: { enabled: true, model },
+    });
+  });
+});
+
+it('tells who has no model yet to add a service, and who may only read cannot change anything', async () => {
+  const api = settingsApi(undefined, { services: [] });
+  renderSupport(<AgentSettingsPage />, { api, grants: reader });
+
+  expect(await screen.findByText(copy.noModels)).toBeTruthy();
+  expect(
+    screen
+      .getByRole('switch', { name: copy.enabled })
+      .getAttribute('aria-disabled'),
+  ).toBe('true');
+  expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
+});
+
+it('lists what the agents did, what came of it and why it failed', async () => {
+  const api = vi.fn(() => ({
+    data: [
+      {
+        id: 'r-1',
+        capability: 'triage',
+        status: 'succeeded',
+        ticket: { id: 't-1', number: 1024, title: 'Cannot sign in' },
+        authorizedBy: { id: 'u-1', name: 'Lead' },
+        model: 'deepseek-chat',
+        attempts: 1,
+        failureCode: null,
+        result: {
+          tags: [{ id: 'tag-1', name: 'Outage', color: 'red' }],
+          priority: 'high',
+          reason: 'The customer cannot sign in.',
+        },
+        createdAt: '2026-11-07T08:00:00.000Z',
+        finishedAt: '2026-11-07T08:00:02.000Z',
+      },
+      {
+        id: 'r-2',
+        capability: 'triage',
+        status: 'failed',
+        ticket: null,
+        authorizedBy: null,
+        model: 'deepseek-chat',
+        attempts: 1,
+        failureCode: 'auth',
+        result: null,
+        createdAt: '2026-11-07T08:00:00.000Z',
+        finishedAt: '2026-11-07T08:00:02.000Z',
+      },
+    ],
+    meta: { total: 2 },
+  }));
+  renderSupport(<AgentRunsPage />, { api, grants: reader });
+
+  expect(await screen.findByText(/Cannot sign in/)).toBeTruthy();
+  expect(screen.getByText('The customer cannot sign in.')).toBeTruthy();
+  expect(screen.getByText('Outage')).toBeTruthy();
+  expect(screen.getByText('Lead')).toBeTruthy();
+  expect(screen.getByText(runs.statuses.failed)).toBeTruthy();
+  expect(screen.getByText(runs.failure.auth)).toBeTruthy();
+  expect(screen.getByText(runs.ticketGone)).toBeTruthy();
+});

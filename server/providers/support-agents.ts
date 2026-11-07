@@ -1,0 +1,56 @@
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import type { Application } from '@nocobase/app-server/application';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import type { ScheduleExecutor } from '@nocobase/jobs';
+import {
+  createServiceToken,
+  ServiceProvider,
+} from '@nocobase/service-provider';
+
+import { SupportAgentService } from './support-agents/service.js';
+
+export const supportAgentsToken =
+  createServiceToken<SupportAgentService>('app/support-agents');
+
+const DRAIN_EVERY_MS = 10_000;
+
+/** Carries out the agents' queued work on a short schedule; see `.agents/rules/agent-runs.md`. */
+export default class SupportAgentsProvider extends ServiceProvider<Application> {
+  readonly name = 'app/support-agents';
+  private schedule?: ScheduleExecutor;
+
+  override register(): void {
+    this.app.container.singleton(
+      supportAgentsToken,
+      () =>
+        new SupportAgentService(
+          this.app.container.resolve(databaseManagerToken),
+          () => this.app.container.resolve(agentsToken).models.gateway,
+          this.app.container.resolve(loggingToken).getLogger('support-agents'),
+        ),
+    );
+  }
+
+  override async start(): Promise<void> {
+    const service = this.app.container.resolve(supportAgentsToken);
+    this.schedule = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('app.support-agents');
+    await this.schedule.addJob({
+      name: 'drain',
+      options: { every: DRAIN_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.drain();
+      },
+    });
+    await this.schedule.setup();
+  }
+
+  // Whatever is running keeps its lease and is taken up again after a restart.
+  override async shutdown(): Promise<void> {
+    await this.schedule?.shutdown();
+  }
+}

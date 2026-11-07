@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
+import { queueTicketAgentRuns } from './agent-runs.js';
 import { noticeSafely } from './inbox.js';
 import { serviceExpiringDays } from './settings.js';
 import { autoAssign } from './assignment.js';
@@ -633,6 +634,8 @@ export interface CreateTicketOptions {
   readonly autoAssign?: boolean;
   /** The configured service of a support mailbox; otherwise use the company's matching service. */
   readonly serviceId?: string | null;
+  /** Whether the agents take it up; true by default. The demo dataset's story has happened already. */
+  readonly agents?: boolean;
 }
 
 /** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
@@ -731,6 +734,7 @@ export async function createTicket(
       priority: input.priority,
       at: now,
     });
+  if (options.agents !== false) await queueTicketAgentRuns(connection, id, now);
   return { id, number };
 }
 

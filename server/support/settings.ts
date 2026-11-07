@@ -47,6 +47,21 @@ export const PortalSettings = z.strictObject({
 });
 export type PortalSettings = z.infer<typeof PortalSettings>;
 
+/**
+ * The agents as a whole, and the chat model they use. Saving it records who turned them on, whose word every run then
+ * goes on.
+ */
+export const AgentSettings = z.strictObject({
+  enabled: z.boolean(),
+  model: z
+    .strictObject({
+      modelService: z.string().min(1).max(255),
+      model: z.string().min(1).max(255),
+    })
+    .nullable(),
+});
+export type AgentSettings = z.infer<typeof AgentSettings>;
+
 /** The public web form. It needs a mailbox, since email is how someone who filled it in hears back. */
 export const WebFormSettings = z.strictObject({
   enabled: z.boolean(),
@@ -124,6 +139,10 @@ export const SETTINGS = {
   portal: {
     schema: PortalSettings,
     defaults: { enabled: true } satisfies PortalSettings,
+  },
+  agent: {
+    schema: AgentSettings,
+    defaults: { enabled: false, model: null } satisfies AgentSettings,
   },
   webForm: {
     schema: WebFormSettings,

@@ -143,6 +143,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md) | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform |
 | [.agents/rules/demo-data.md](.agents/rules/demo-data.md)               | Changing the demo dataset, or adding a business table its removal must cover                                 |
 | [.agents/rules/api-channel.md](.agents/rules/api-channel.md)           | Changing the customer-facing API, its keys, or adding a ticket source                                        |
+| [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)             | Changing what agents do on tickets, their runs, or the Agent settings                                        |
 
 ## Visible and manageable role assignments
 

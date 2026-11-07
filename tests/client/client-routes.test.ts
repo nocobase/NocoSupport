@@ -107,6 +107,7 @@ describe('app client routes', () => {
         'portal-ticket-new',
         'portal-account',
       ]),
+      { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'myTickets', authorizedAs: 'support.myTickets' },
       ...skipped(['my-tickets-new']),
       ...skipped(ticketPage('my-tickets', false, true)),
@@ -216,6 +217,8 @@ describe('app client routes', () => {
         (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
       ),
       // Settings → Demo data: import and remove the demo dataset.
+      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      { name: 'models', authorizedAs: 'settings:agents.services' },
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },

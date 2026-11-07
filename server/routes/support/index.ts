@@ -13,6 +13,7 @@ import {
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 
+import { agentRunRoutes } from './agent-runs.js';
 import { approvalSettingsRoutes } from './approval-settings.js';
 import { approvalRoutes } from './approvals.js';
 import { assigneeRoutes } from './assignees.js';
@@ -247,6 +248,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
+    router.route('/', agentRunRoutes(database, authenticate, authorization));
     router.route(
       '/',
       demoDataRoutes(

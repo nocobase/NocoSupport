@@ -9,6 +9,10 @@ const enUS = {
       title: 'A reply on {{label}} did not reach the customer',
       body: '{{title}}',
     },
+    agentRunFailed: {
+      title: 'An agent could not work on {{label}}',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} assigned {{label}} to you',
       body: '{{title}}',

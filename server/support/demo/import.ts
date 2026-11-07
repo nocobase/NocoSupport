@@ -873,7 +873,7 @@ async function createDemoTicket(
     },
     portalUser ?? userOf(ticket.createdBy),
     // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
-    { now: created, autoAssign: false },
+    { now: created, autoAssign: false, agents: false },
   );
   await track(connection, 'tickets', [id]);
   if (ticket.service) {

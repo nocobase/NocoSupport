@@ -1,0 +1,258 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useState } from 'react';
+import { Link } from 'react-router';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '#components/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
+import { useListData } from '#hooks/use-list-data';
+
+import { reasonOf, statusOf } from '../errors.js';
+import { LoadError } from '../load-error.js';
+import { FormSkeleton } from '../skeletons.js';
+
+interface ModelRef {
+  readonly modelService: string;
+  readonly model: string;
+}
+interface Setting {
+  readonly version: number;
+  readonly values: {
+    readonly enabled: boolean;
+    readonly model: ModelRef | null;
+  };
+}
+/** `GET /api/agents/models`: the enabled services with their chat models. */
+interface ModelService {
+  readonly name: string;
+  readonly title: string;
+  readonly models: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
+}
+
+/** One value for a select: a model's name may hold slashes, and neither part holds a line break. */
+const refKey = ({ modelService, model }: ModelRef): string =>
+  `${modelService}\n${model}`;
+
+function refOf(key: string): ModelRef {
+  const at = key.indexOf('\n');
+  return { modelService: key.slice(0, at), model: key.slice(at + 1) };
+}
+
+/** Route `/settings/agent`: whether the agents are on, and which model they use. */
+export default function AgentSettingsPage(): ReactElement {
+  const { t } = useTranslation();
+  const can = useCan({
+    resource: { type: 'settings', id: 'support.agent' },
+    action: 'update',
+  });
+  const setting = useListData<{ data: Setting }>('supportSettings/agent');
+  const services = useListData<{ data: ModelService[] }>(
+    'agents/models?kind=chat',
+  );
+  const failure = setting.error ?? services.error;
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('agentSettings.title')}
+        description={t('agentSettings.description')}
+      />
+      {failure ? (
+        <LoadError
+          error={failure}
+          onRetry={() => {
+            setting.reload();
+            services.reload();
+          }}
+        />
+      ) : setting.data && services.data ? (
+        <Form
+          key={setting.data.data.version}
+          setting={setting.data.data}
+          services={services.data.data}
+          editable={can.can}
+          onSaved={setting.reload}
+        />
+      ) : (
+        <FormSkeleton />
+      )}
+    </PageContainer>
+  );
+}
+
+function Form({
+  setting,
+  services,
+  editable,
+  onSaved,
+}: {
+  readonly setting: Setting;
+  readonly services: readonly ModelService[];
+  readonly editable: boolean;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const manages = useCan({
+    resource: { type: 'settings', id: 'agents.services' },
+    action: 'read',
+  });
+  const [enabled, setEnabled] = useState(setting.values.enabled);
+  const [model, setModel] = useState(setting.values.model);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const options = services.flatMap((service) =>
+    service.models.map((option) => ({
+      key: refKey({ modelService: service.name, model: option.value }),
+      label: `${service.title} · ${option.label}`,
+    })),
+  );
+  // Still shown once its service is gone or turned off, so that saving something else does not quietly change it.
+  const items = Object.fromEntries(
+    options.map(({ key, label }) => [key, label]),
+  );
+  if (model && !items[refKey(model)]) items[refKey(model)] = model.model;
+
+  async function save(): Promise<void> {
+    if (enabled && !model) {
+      setError(t('agentSettings.modelRequired'));
+      return;
+    }
+    setError(undefined);
+    setBusy(true);
+    try {
+      await api.request({
+        path: 'supportSettings/agent',
+        method: 'PUT',
+        json: { version: setting.version, values: { enabled, model } },
+      });
+      toaster.show({ type: 'success', title: t('agentSettings.saved') });
+      onSaved();
+    } catch (failure: unknown) {
+      setError(
+        reasonOf(failure) === 'AGENT_MODEL_REQUIRED'
+          ? t('agentSettings.modelRequired')
+          : statusOf(failure) === 409
+            ? t('agentSettings.changed')
+            : statusOf(failure) === 403
+              ? t('support.saveError.forbidden')
+              : t('supportEdit.saveFailed'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      className='flex max-w-xl flex-col gap-6'
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor='agent-model'>
+            {t('agentSettings.model')}
+          </FieldLabel>
+          <Select
+            value={model ? refKey(model) : ''}
+            disabled={!editable || !Object.keys(items).length}
+            items={items}
+            onValueChange={(value) => setModel(value ? refOf(value) : null)}
+          >
+            <SelectTrigger id='agent-model' className='w-full'>
+              <SelectValue placeholder={t('agentSettings.chooseModel')} />
+            </SelectTrigger>
+            <SelectContent>
+              {services.map((service) => (
+                <SelectGroup key={service.name}>
+                  <SelectLabel>{service.title}</SelectLabel>
+                  {service.models.map((option) => (
+                    <SelectItem
+                      key={option.value}
+                      value={refKey({
+                        modelService: service.name,
+                        model: option.value,
+                      })}
+                    >
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            {options.length
+              ? t('agentSettings.modelHint')
+              : t('agentSettings.noModels')}
+          </FieldDescription>
+          {manages.can ? (
+            <div>
+              <Button
+                variant='outline'
+                size='sm'
+                nativeButton={false}
+                render={<Link to='/settings/models' />}
+              >
+                {t('agentSettings.manageModels')}
+              </Button>
+            </div>
+          ) : null}
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-enabled'
+            disabled={!editable}
+            checked={enabled}
+            onCheckedChange={setEnabled}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-enabled'>
+              {t('agentSettings.enabled')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.enabledHint')}
+            </FieldDescription>
+          </div>
+        </Field>
+        {error ? <FieldError errors={[{ message: error }]} /> : null}
+        {editable ? (
+          <div>
+            <Button type='submit' disabled={busy}>
+              {busy ? <Spinner data-icon='inline-start' /> : null}
+              {t('agentSettings.save')}
+            </Button>
+          </div>
+        ) : null}
+      </FieldGroup>
+    </form>
+  );
+}

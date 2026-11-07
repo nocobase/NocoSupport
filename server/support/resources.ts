@@ -56,6 +56,8 @@ export const WECHAT_SETTINGS = 'support.wechat';
 export const WEB_FORM_SETTINGS = 'support.webForm';
 /** What the web form brought in, waiting for someone to make it a ticket or set it aside. */
 export const FORM_REQUESTS_SETTINGS = 'support.formRequests';
+/** The agents: whether they are on and with which model (`update`), and what they did (`read`). */
+export const AGENT_SETTINGS = 'support.agent';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

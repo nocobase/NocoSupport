@@ -280,6 +280,62 @@ const enUS = {
       'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  agentSettings: {
+    title: 'Agent',
+    description:
+      'When on, an agent reads every new ticket. For now it only writes a run record: it changes no ticket and contacts no customer.',
+    enabled: 'Turn on the agent',
+    enabledHint: "Ticket content is sent to the selected model's provider.",
+    model: 'Model',
+    chooseModel: 'Choose a model',
+    modelHint: 'Lists the chat models of enabled model services.',
+    noModels: 'No model is available yet. Add a model service first.',
+    manageModels: 'Manage model services',
+    modelRequired: 'Choose a model before turning the agent on.',
+    save: 'Save',
+    saved: 'Agent settings saved',
+    changed: 'Someone just changed these settings. Refresh and try again.',
+  },
+  agentRuns: {
+    title: 'Runs',
+    description:
+      'Everything an agent did: who authorized it, what came of it, and why it failed.',
+    empty: 'No runs yet. Once the agent is on, new tickets appear here.',
+    refresh: 'Refresh',
+    ticket: 'Ticket',
+    capability: 'Work',
+    status: 'Status',
+    result: 'Result',
+    authorizedBy: 'Authorized by',
+    createdAt: 'Started',
+    ticketGone: 'Ticket deleted',
+    noTags: 'No tag fits',
+    capabilities: { triage: 'Triage' },
+    statuses: {
+      queued: 'Queued',
+      running: 'Running',
+      succeeded: 'Done',
+      failed: 'Failed',
+      skipped: 'Skipped',
+    },
+    failure: {
+      config:
+        'The model is unavailable. Check the agent settings and model services.',
+      auth: 'The model service refused the key.',
+      quota: 'The model service has run out of quota.',
+      rateLimit: 'Too many requests: the model service limited them.',
+      network: 'Could not reach the model service.',
+      contextOverflow: "The content is longer than the model's limit.",
+      filtered: "The model service's safety policy stopped the content.",
+      badResponse: 'The model service answered with something unreadable.',
+      aborted: 'The model call timed out.',
+      invalidOutput: 'The model did not answer in the required format.',
+      interrupted: 'Interrupted too many times, so it was given up.',
+      unknown: 'The model call failed.',
+      agentDisabled: 'The agent was turned off.',
+      ticketGone: 'The ticket was deleted.',
+    },
+  },
   webForm: {
     title: 'Web form',
     description:
@@ -803,6 +859,10 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
+    agent: 'Agent',
+    agentTeam: 'Agent team',
+    agentRuns: 'Runs',
+    models: 'Models',
     apiClients: 'API access',
     feishu: 'Feishu',
     slack: 'Slack',
@@ -904,6 +964,7 @@ const enUS = {
       decide: 'Decide',
     },
     settings: {
+      agent: 'Agent',
       apiClients: 'API access',
       feishu: 'Feishu',
       slack: 'Slack',
@@ -2940,6 +3001,13 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      agentRunFailed: {
+        label: 'Agent run failed',
+        sentence:
+          'An agent could not analyze this ticket. Handling it is not affected.',
+        installation:
+          'The agent cannot call its model. Check the model services. You will not be told again today.',
+      },
       ticketReplyUndelivered: {
         label: 'Reply not delivered to the customer',
         sentence:
@@ -3008,6 +3076,8 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
+      agentRunFailed:
+        'When an agent could not work on a ticket you own, or cannot call its model',
       ticketReplyUndelivered:
         'When a reply on a ticket you own could not be sent to its group or number',
       ticketAssigned:

@@ -1,9 +1,12 @@
 import {
+  Bot,
   Building2,
   ClipboardList,
   Contact,
+  Cpu,
   DatabaseZap,
   FileClock,
+  History,
   Home,
   Inbox,
   KeyRound,
@@ -25,6 +28,7 @@ import {
   Waypoints,
   Workflow,
 } from 'lucide-react';
+import { modelsRoute } from '@nocobase/app-plugin-agents/client/routes';
 import {
   defineAppRoutes,
   type AppClientRouteContribution,
@@ -500,6 +504,24 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/auth/device.js'),
     name: 'device',
     path: '/device',
+  },
+  {
+    // The agents' section of the sidebar. It starts with what they did, and gains skills and knowledge as they arrive.
+    name: 'agentTeam',
+    navigation: { title: 'navigation.agentTeam' },
+    children: [
+      {
+        name: 'agentRuns',
+        path: '/agent-runs',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentRuns', icon: History },
+        componentLoader: () => import('./pages/support/agent/runs.js'),
+      },
+    ],
   },
   {
     // The customers feature: a sidebar section of its own, the group itself without an icon (design §Navigation).
@@ -1241,6 +1263,25 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/support/mail/pending-detail.js'),
       },
     ],
+  },
+  {
+    // Whether the agents are on and with which model (.agents/rules/agent-runs.md).
+    parent: 'settings',
+    name: 'supportAgent',
+    path: '/agent',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.agent' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.agent', icon: Bot },
+    componentLoader: () => import('./pages/support/agent/index.js'),
+  },
+  {
+    // The Agents plugin's model services, where the keys are kept: it declares the route and leaves placing it to us.
+    ...modelsRoute,
+    parent: 'settings',
+    navigation: { title: 'navigation.models', icon: Cpu },
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings

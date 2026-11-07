@@ -1,0 +1,179 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { RefreshCwIcon } from 'lucide-react';
+import { type ReactElement, useState } from 'react';
+import { Link } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { useListData } from '#hooks/use-list-data';
+
+import { PriorityBadge, TagBadge } from '../badges.js';
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
+import type { TagRef } from '../tickets/types.js';
+import type { Priority } from '../values.js';
+
+type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+
+/** One run as `GET /supportAgentRuns` answers it. */
+interface AgentRun {
+  readonly id: string;
+  readonly capability: 'triage';
+  readonly status: Status;
+  readonly ticket: {
+    readonly id: string;
+    readonly number: number;
+    readonly title: string;
+  } | null;
+  readonly authorizedBy: { readonly name: string } | null;
+  readonly failureCode: string | null;
+  readonly result: {
+    readonly tags: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly color: TagRef['color'];
+    }[];
+    readonly priority: Priority;
+    readonly reason: string;
+  } | null;
+  readonly createdAt: string;
+}
+
+const TONES: Readonly<
+  Record<Status, 'neutral' | 'info' | 'success' | 'danger'>
+> = {
+  queued: 'neutral',
+  running: 'info',
+  succeeded: 'success',
+  failed: 'danger',
+  skipped: 'neutral',
+};
+
+/** What came of a run: what it found, or why it found nothing. */
+function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
+  const { t } = useTranslation();
+  if (run.result)
+    return (
+      // Wide enough for its one sentence to read as a sentence: the table scrolls before it squeezes this.
+      <div className='flex w-72 flex-col gap-1'>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <PriorityBadge priority={run.result.priority} />
+          {run.result.tags.length ? (
+            run.result.tags.map((tag) => <TagBadge key={tag.id} tag={tag} />)
+          ) : (
+            <span className='text-xs text-muted-foreground'>
+              {t('agentRuns.noTags')}
+            </span>
+          )}
+        </div>
+        <p className='text-xs whitespace-normal text-muted-foreground'>
+          {run.result.reason}
+        </p>
+      </div>
+    );
+  if (!run.failureCode) return null;
+  return (
+    <p className='text-xs whitespace-normal text-muted-foreground'>
+      {t(`agentRuns.failure.${run.failureCode}`, {
+        defaultValue: t('agentRuns.failure.unknown'),
+      })}
+    </p>
+  );
+}
+
+/** Route `/agent-runs`: everything the agents did, newest first. */
+export default function AgentRunsPage(): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+  const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
+    `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+  );
+  const columns: ColumnDef<AgentRun>[] = [
+    {
+      id: 'ticket',
+      header: t('agentRuns.ticket'),
+      cell: ({ row }) => {
+        const { ticket } = row.original;
+        if (!ticket)
+          return (
+            <span className='text-muted-foreground'>
+              {t('agentRuns.ticketGone')}
+            </span>
+          );
+        return (
+          <Link
+            className='font-medium hover:underline'
+            to={`/tickets/all/${ticket.id}`}
+          >
+            {format.number(ticket.number)} {ticket.title}
+          </Link>
+        );
+      },
+    },
+    {
+      id: 'capability',
+      header: t('agentRuns.capability'),
+      cell: ({ row }) => t(`agentRuns.capabilities.${row.original.capability}`),
+    },
+    {
+      id: 'status',
+      header: t('agentRuns.status'),
+      cell: ({ row }) => (
+        <StatusBadge tone={TONES[row.original.status]} size='sm'>
+          {t(`agentRuns.statuses.${row.original.status}`)}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'result',
+      header: t('agentRuns.result'),
+      cell: ({ row }) => <Outcome run={row.original} />,
+    },
+    {
+      id: 'authorizedBy',
+      header: t('agentRuns.authorizedBy'),
+      cell: ({ row }) => row.original.authorizedBy?.name ?? '—',
+    },
+    {
+      id: 'createdAt',
+      header: t('agentRuns.createdAt'),
+      cell: ({ row }) => format.dateTime(row.original.createdAt),
+    },
+  ];
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('agentRuns.title')}
+        description={t('agentRuns.description')}
+        actions={
+          <Button variant='outline' onClick={request.reload}>
+            <RefreshCwIcon data-icon='inline-start' />
+            {t('agentRuns.refresh')}
+          </Button>
+        }
+      />
+      {request.error ? (
+        <LoadError error={request.error} onRetry={request.reload} />
+      ) : request.loading ? (
+        <TableSkeleton />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={request.data?.data ?? []}
+          manualPagination
+          rowCount={request.data?.meta.total ?? 0}
+          paginationState={pagination}
+          onPaginationChange={setPagination}
+          pageSizeOptions={[20, 50, 100]}
+          emptyMessage={t('agentRuns.empty')}
+        />
+      )}
+    </PageContainer>
+  );
+}

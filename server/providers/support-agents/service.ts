@@ -1,0 +1,253 @@
+import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import type { AgentRunStatus } from '../../support/agent-runs.js';
+import { myTicketPath } from '../../support/inbox-senders.js';
+import {
+  noticeSafely,
+  recordNotices,
+  ticketLabel,
+} from '../../support/inbox.js';
+import { readSetting } from '../../support/settings.js';
+import { parseJson } from '../../support/ticket-rows.js';
+import { InvalidModelOutput, readTriage, triageRequest } from './triage.js';
+
+type Row = Record<string, unknown>;
+
+const SOURCE = 'nocosupport.triage';
+/** Runs taken at each turn of the schedule: a burst of tickets waits rather than hitting a provider's limits at once. */
+const BATCH = 5;
+export const MOST_ATTEMPTS = 3;
+const MODEL_TIMEOUT_MS = 90_000;
+/** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
+const LEASE_MS = 5 * 60_000;
+const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
+const MOST_OUTPUT_TOKENS = 1000;
+
+/** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
+const INSTALLATION_FAILURES = new Set(['config', 'auth', 'quota']);
+/** Failures that end a run at once: the same request would fail the same way. */
+const FINAL_FAILURES = new Set([
+  ...INSTALLATION_FAILURES,
+  'contextOverflow',
+  'filtered',
+]);
+
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+function failureCodeOf(error: unknown): string {
+  if (error instanceof InvalidModelOutput) return 'invalidOutput';
+  // By name and code rather than by class: the plugin's class may reach us through another copy of its module.
+  const code = (error as { readonly code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : 'unknown';
+}
+
+interface Logger {
+  warn(details: Record<string, unknown>, message: string): void;
+}
+
+/**
+ * Carries out queued agent runs. Each is claimed by a conditional update, so several processes can drain at once. A run
+ * ends with a recorded result or a recorded reason, and only failures that may pass are tried again.
+ */
+export class SupportAgentService {
+  constructor(
+    private readonly databases: DatabaseManager,
+    private readonly gateway: () => Pick<
+      Agents['models']['gateway'],
+      'generate'
+    >,
+    private readonly logger: Logger,
+  ) {}
+
+  private root(): DatabaseConnection {
+    return this.databases.connection();
+  }
+
+  /** Takes up what is due. Answers how many runs it took. */
+  async drain(now: Date = new Date()): Promise<number> {
+    const due = await this.root()
+      .query.selectFrom('supportAgentRuns')
+      .selectAll()
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb('status', '=', 'queued' satisfies AgentRunStatus),
+            eb('nextAttemptAt', '<=', now),
+          ]),
+          // Whatever was running here lost its process: nothing else will finish it.
+          eb.and([
+            eb('status', '=', 'running' satisfies AgentRunStatus),
+            eb('leaseUntil', '<=', now),
+          ]),
+        ]),
+      )
+      .orderBy('nextAttemptAt')
+      .limit(BATCH)
+      .execute();
+    let taken = 0;
+    for (const run of due) {
+      if (!(await this.claim(run, now))) continue;
+      taken += 1;
+      await this.carryOut(run, now);
+    }
+    return taken;
+  }
+
+  private async claim(run: Row, now: Date): Promise<boolean> {
+    const result = await this.root()
+      .query.updateTable('supportAgentRuns')
+      .set({
+        status: 'running' satisfies AgentRunStatus,
+        attempts: Number(run.attempts) + 1,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        startedAt: now,
+      })
+      .where('id', '=', str(run.id))
+      .where('status', '=', str(run.status))
+      .where('attempts', '=', Number(run.attempts))
+      .execute();
+    return result.updatedCount === 1;
+  }
+
+  private async carryOut(run: Row, now: Date): Promise<void> {
+    const id = str(run.id);
+    const attempts = Number(run.attempts) + 1;
+    // Lost its process on every attempt: this one is not worth another.
+    if (attempts > MOST_ATTEMPTS)
+      return this.fail(run, 'interrupted', new Date());
+    const { values } = await readSetting(this.root(), 'agent');
+    // Turned off since it was queued: no more calls are made in its name.
+    if (!values.enabled) return this.finish(id, 'skipped', 'agentDisabled');
+    if (!values.model) return this.fail(run, 'config', new Date());
+    const request = await triageRequest(this.root(), str(run.ticketId));
+    if (!request) return this.finish(id, 'skipped', 'ticketGone');
+    await this.root()
+      .query.updateTable('supportAgentRuns')
+      .set({
+        modelService: values.model.modelService,
+        model: values.model.model,
+      })
+      .where('id', '=', id)
+      .execute();
+    try {
+      const { text } = await this.gateway().generate({
+        ...request,
+        model: values.model,
+        source: SOURCE,
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const result = await readTriage(this.root(), text);
+      await this.finish(id, 'succeeded', null, result);
+    } catch (error) {
+      const code = failureCodeOf(error);
+      // A provider's own words may hold anything: they go to the log, and the run keeps the code.
+      this.logger.warn(
+        {
+          runId: id,
+          code,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An agent run failed.',
+      );
+      if (FINAL_FAILURES.has(code) || attempts >= MOST_ATTEMPTS)
+        return this.fail(run, code, new Date());
+      await this.root()
+        .query.updateTable('supportAgentRuns')
+        .set({
+          status: 'queued' satisfies AgentRunStatus,
+          nextAttemptAt: new Date(now.getTime() + RETRY_AFTER_MS[attempts - 1]),
+          leaseUntil: null,
+          failureCode: code,
+        })
+        .where('id', '=', id)
+        .execute();
+    }
+  }
+
+  private async finish(
+    id: string,
+    status: AgentRunStatus,
+    failureCode: string | null,
+    result?: unknown,
+    connection: DatabaseConnection = this.root(),
+  ): Promise<void> {
+    await connection.query
+      .updateTable('supportAgentRuns')
+      .set({
+        status,
+        failureCode,
+        result: result === undefined ? null : JSON.stringify(result),
+        leaseUntil: null,
+        finishedAt: new Date(),
+      })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  /** Ends a run as failed and says so to whoever can act on it, in one transaction: a failure is never only a row. */
+  private async fail(run: Row, code: string, at: Date): Promise<void> {
+    await this.root().transaction(async (tx) => {
+      await this.finish(str(run.id), 'failed', code, undefined, tx);
+      await this.tell(tx, run, code, at);
+    });
+  }
+
+  /**
+   * A failure of the installation goes to whoever turned the agents on, once a day for each cause, since every ticket
+   * would otherwise repeat it. Any other goes to the ticket's owner, or to that person while it has none.
+   */
+  private async tell(
+    connection: DatabaseConnection,
+    run: Row,
+    code: string,
+    at: Date,
+  ): Promise<void> {
+    const ticketId = str(run.ticketId);
+    const ticket = await connection.query
+      .selectFrom('tickets')
+      .select(['number', 'title', 'ownerId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    if (!ticket) return;
+    const installation = INSTALLATION_FAILURES.has(code);
+    const authorizer = str(run.authorizedById);
+    const userId = installation
+      ? authorizer
+      : str(ticket.ownerId) || authorizer;
+    if (!userId) {
+      this.logger.warn(
+        { runId: run.id, code },
+        'Nobody to tell of a failed agent run.',
+      );
+      return;
+    }
+    const label = ticketLabel(ticket.number);
+    const title = str(ticket.title);
+    await noticeSafely(connection, 'agentRunFailed', (savepoint) =>
+      recordNotices(savepoint, [
+        {
+          key: installation
+            ? `agentRunFailed:${code}:${at.toISOString().slice(0, 10)}:${userId}`
+            : `agentRunFailed:${str(run.id)}`,
+          userId,
+          type: 'agentRunFailed',
+          subject: { type: 'ticket', id: ticketId, label },
+          data: {
+            ticket: { id: ticketId, number: Number(ticket.number), title },
+            failure: installation ? 'installation' : 'ticket',
+          },
+          targetPath: installation ? '/agent-runs' : myTicketPath(ticketId),
+          params: { label, title },
+        },
+      ]),
+    );
+  }
+}
+
+/** A run's stored result, as written by `finish`. */
+export function agentRunResult(value: unknown): Row | null {
+  return parseJson<Row>(value) ?? null;
+}

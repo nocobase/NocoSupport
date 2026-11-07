@@ -38,6 +38,7 @@ import { ticketParameters } from '../../support/presets.js';
 import {
   ASSIGNMENT_RULES_SETTINGS,
   FILES_SETTINGS,
+  AGENT_SETTINGS,
   WEB_FORM_SETTINGS,
   WORKFLOWS_SETTINGS,
 } from '../../support/resources.js';
@@ -45,6 +46,7 @@ import {
   readSetting,
   saveSetting,
   SETTINGS,
+  type AgentSettings,
   type WebFormSettings,
   settingHistory,
   type SettingKey,
@@ -209,6 +211,7 @@ const ReminderValues = SETTINGS.reminders.schema;
 const AssignmentValues = SETTINGS.assignment.schema;
 const PortalImpactValues = SETTINGS.portalImpact.schema;
 const PortalValues = SETTINGS.portal.schema;
+const AgentValues = SETTINGS.agent.schema;
 const WebFormValues = SETTINGS.webForm.schema;
 const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
@@ -238,6 +241,7 @@ const SettingParams = z.object({
     'assignment',
     'portalImpact',
     'portal',
+    'agent',
     'webForm',
     'uploads',
   ]),
@@ -799,7 +803,9 @@ export function presetRoutes(
         ? FILES_SETTINGS
         : key === 'webForm'
           ? WEB_FORM_SETTINGS
-          : ASSIGNMENT_RULES_SETTINGS;
+          : key === 'agent'
+            ? AGENT_SETTINGS
+            : ASSIGNMENT_RULES_SETTINGS;
   /** Admits a caller who may `action` any of the record's settings items. */
   const settingGuard =
     (action: 'read' | 'update'): MiddlewareHandler<SupportEnv> =>
@@ -846,7 +852,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -855,6 +861,7 @@ export function presetRoutes(
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
+              AgentValues,
               WebFormValues,
               UploadValues,
             ]),
@@ -886,6 +893,7 @@ export function presetRoutes(
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
+              AgentValues,
               WebFormValues,
               UploadValues,
             ]),
@@ -894,7 +902,7 @@ export function presetRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A value is invalid (`INVALID_INPUT`, under `values`), or the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`).',
+          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the agents are being turned on with no model (`AGENT_MODEL_REQUIRED`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -920,6 +928,16 @@ export function presetRoutes(
             description: issue.message,
           })),
         });
+      if (key === 'agent') {
+        const { enabled, model } = parsed.data as AgentSettings;
+        if (enabled && !model)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'AGENT_MODEL_REQUIRED',
+            domain: SUPPORT_DOMAIN,
+            message: 'Choose a model before turning the agents on.',
+          });
+      }
       if (key === 'webForm') {
         const { enabled, mailboxId } = parsed.data as WebFormSettings;
         const mailbox =

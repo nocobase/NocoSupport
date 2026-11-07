@@ -57,6 +57,10 @@ export async function deleteTicket(
     .deleteFrom('portalTicketReads')
     .where('ticketId', '=', id)
     .execute();
+  await query
+    .deleteFrom('supportAgentRuns')
+    .where('ticketId', '=', id)
+    .execute();
 
   // Preserve deduplication tombstones after ticket deletion.
   await connection.repository('supportMailMessages').updateMany({
