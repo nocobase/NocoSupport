@@ -1,5 +1,10 @@
 import { useMailReason } from './use-mail-reason.js';
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  useSubmission,
+  useToaster,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
@@ -361,11 +366,25 @@ function PendingBody({
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void claim(input)}
+            // The mail itself says: gone from pending mail, it became a ticket; still waiting, it did not.
             check={async () => {
               parent.reload();
-              return 'unclear';
+              try {
+                const { data } = await api.request<{
+                  data: { state: string };
+                }>({ path: `pendingMail/${item.id}` });
+                return data.state === 'pending' || data.state === 'retry'
+                  ? 'notFound'
+                  : 'unclear';
+              } catch (error) {
+                if (error instanceof ApiClientError && error.status === 404)
+                  return 'found';
+                throw error;
+              }
             }}
-            onReleased={() => undefined}
+            onReleased={(result) => {
+              if (result === 'committed') void close();
+            }}
           />
           <h2 className='font-semibold'>{t('mail.claim')}</h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}

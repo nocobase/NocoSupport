@@ -482,6 +482,50 @@ it('retries a failed incoming message independently and removes it after success
     ).not.toBeInTheDocument(),
   );
 });
+it('settles an unknown claim from the mail itself: gone from pending mail, it became a ticket', async () => {
+  let claimed = false;
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      // The ticket was made, but the answer was lost.
+      if (call.path.endsWith('/claim')) {
+        claimed = true;
+        return apiError(503);
+      }
+      if (call.path === 'pendingMail/pending-1' && claimed)
+        return apiError(404, 'MAIL_PENDING_NOT_FOUND');
+      return answers(call);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.newContact }),
+  );
+  await user.click(screen.getByRole('combobox', { name: enUS.mail.company }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.type(
+    screen.getByRole('textbox', { name: enUS.mail.contactName }),
+    'Alex Rivera',
+  );
+  await user.click(screen.getByRole('button', { name: enUS.mail.claim }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: enUS.support.unknownOutcome.check,
+    }),
+  );
+  // No asking: it is settled, and the mail closes.
+  expect(
+    await screen.findByText(enUS.support.unknownOutcome.found),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: pending.subject }),
+    ).not.toBeInTheDocument(),
+  );
+});
 it('retains the claim form after a rejected mutation', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
