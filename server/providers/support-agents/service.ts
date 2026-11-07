@@ -3,6 +3,7 @@ import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
+  writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeTriageSuggestions,
   type AgentRunStatus,
@@ -16,13 +17,21 @@ import {
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import {
+  asksForAPerson,
+  customerReplyRequest,
   draftRequest,
   draftSubject,
+  parseCustomerReply,
+  type CustomerReplyResult,
   findSources,
   parseDraft,
   parseQueries,
   queryRequest,
 } from './draft.js';
+import {
+  HELP_CENTER_READER,
+  HELP_SPACE,
+} from '../../support/knowledge-spaces.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
@@ -172,6 +181,11 @@ export class SupportAgentService {
         })
         .where('id', '=', id)
         .execute();
+      const { answered, finish } = work;
+      if (answered) {
+        await this.root().transaction((tx) => answered(tx));
+        return;
+      }
       const { text } = await this.gateway().generate({
         system: work.system,
         prompt: work.prompt,
@@ -180,7 +194,7 @@ export class SupportAgentService {
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
-      await this.root().transaction((tx) => work.finish(tx, text));
+      await this.root().transaction((tx) => finish!(tx, text));
     } catch (error) {
       const code = failureCodeOf(error);
       // A provider's own words may hold anything: they go to the log, and the run keeps the code.
@@ -216,7 +230,9 @@ export class SupportAgentService {
     readonly prompt: string;
     readonly skillVersion: string;
     readonly sourceEntryId?: string | null;
-    readonly finish: (tx: DatabaseConnection, text: string) => Promise<void>;
+    readonly finish?: (tx: DatabaseConnection, text: string) => Promise<void>;
+    /** Settled without asking a model. */
+    readonly answered?: (tx: DatabaseConnection) => Promise<void>;
   } | null> {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
@@ -229,6 +245,59 @@ export class SupportAgentService {
         skillVersion: skill.version,
         finish: (tx, text) =>
           this.finish(id, 'succeeded', null, parseSummary(text), tx),
+      };
+    }
+    if (run.capability === 'reply') {
+      const mode = (await readSetting(this.root(), 'agent')).values
+        .customerAgent;
+      if (mode === 'off') return null;
+      const skill = await readSkill('customer-reply');
+      const subject = await draftSubject(this.root(), ticketId);
+      if (!subject) return null;
+      const finish =
+        (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
+          await this.finish(id, 'succeeded', null, { ...result, mode }, tx);
+          await writeCustomerReplyOutcome(
+            tx,
+            { id, ticketId },
+            result,
+            mode,
+            new Date(),
+          );
+        };
+      if (asksForAPerson(subject.ticket))
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          sourceEntryId: subject.sourceEntryId,
+          answered: finish({
+            text: '',
+            answerable: false,
+            gap: null,
+            citations: [],
+            // The reason says it all, in the reader's language.
+            handoff: { reason: 'requestedHuman', note: '' },
+          }),
+        };
+      const looked = await this.gateway().generate({
+        ...queryRequest(subject.ticket),
+        model,
+        source: 'nocosupport.reply',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      // What a customer is told rests only on what any customer may read.
+      const sources = await findSources(
+        this.knowledge(),
+        HELP_CENTER_READER,
+        parseQueries(looked.text),
+        [HELP_SPACE],
+      );
+      return {
+        ...customerReplyRequest(skill.text, subject.ticket, sources),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
       };
     }
     if (run.capability === 'draft') {

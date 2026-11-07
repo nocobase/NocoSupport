@@ -42,11 +42,12 @@ interface Setting {
     readonly model: ModelRef | null;
     readonly triage: 'suggest' | 'off';
     readonly summary: 'on' | 'off';
+    readonly customerAgent: 'off' | 'test' | 'suggest';
   };
 }
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
-  readonly action: 'addTag' | 'setPriority' | 'draftReply';
+  readonly action: 'addTag' | 'setPriority' | 'draftReply' | 'customerReply';
   readonly pending: number;
   readonly accepted: number;
   readonly edited: number;
@@ -139,6 +140,9 @@ function Form({
   const [model, setModel] = useState(setting.values.model);
   const [triage, setTriage] = useState(setting.values.triage);
   const [summary, setSummary] = useState(setting.values.summary);
+  const [customerAgent, setCustomerAgent] = useState(
+    setting.values.customerAgent,
+  );
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -167,7 +171,7 @@ function Form({
         method: 'PUT',
         json: {
           version: setting.version,
-          values: { enabled, model, triage, summary },
+          values: { enabled, model, triage, summary, customerAgent },
         },
       });
       toaster.show({ type: 'success', title: t('agentSettings.saved') });
@@ -296,6 +300,47 @@ function Form({
             </SelectContent>
           </Select>
           <FieldDescription>{t('agentSettings.boundaryHint')}</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='agent-customer'>
+            {t('agentSettings.customerAgent')}
+          </FieldLabel>
+          <Select
+            value={customerAgent}
+            disabled={!editable}
+            items={{
+              off: t('agentSettings.customerLevels.off'),
+              test: t('agentSettings.customerLevels.test'),
+              suggest: t('agentSettings.customerLevels.suggest'),
+            }}
+            onValueChange={(value) => {
+              if (value === 'off' || value === 'test' || value === 'suggest')
+                setCustomerAgent(value);
+            }}
+          >
+            <SelectTrigger id='agent-customer' className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value='off'>
+                  {t('agentSettings.customerLevels.off')}
+                </SelectItem>
+                <SelectItem value='test'>
+                  {t('agentSettings.customerLevels.test')}
+                </SelectItem>
+                <SelectItem value='suggest'>
+                  {t('agentSettings.customerLevels.suggest')}
+                </SelectItem>
+                <SelectItem value='auto' disabled>
+                  {t('agentSettings.customerLevels.auto')}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            {t('agentSettings.customerAgentHint')}
+          </FieldDescription>
         </Field>
         <Field orientation='horizontal'>
           <Switch

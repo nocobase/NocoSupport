@@ -32,6 +32,9 @@ interface Insights {
     readonly text: string | null;
   };
   readonly triagePending: boolean;
+  readonly customerReply: {
+    readonly handoff: { readonly reason: string; readonly note: string } | null;
+  } | null;
   readonly suggestions: readonly Suggestion[];
 }
 interface Suggestion {
@@ -123,12 +126,14 @@ export function TicketAgentCard({
 
   if (!insights) return null;
   const suggestions = insights.suggestions;
+  const handedOver = Boolean(insights.customerReply?.handoff);
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
   if (
     !insights.enabled &&
+    !handedOver &&
     !hasSummary &&
     !suggestions.length &&
     !insights.triagePending
@@ -179,6 +184,26 @@ export function TicketAgentCard({
           <TicketAssistant ticketId={ticket.id} onChanged={onAssisted} />
         ) : null}
       </div>
+      {insights.customerReply?.handoff ? (
+        <div
+          role='note'
+          className='flex flex-col gap-1 rounded-md bg-(--status-warning-background) p-2 text-xs'
+        >
+          <p className='font-medium text-(--status-warning)'>
+            {t('ticketAgent.handoffTitle', {
+              reason: t(
+                `ticketAgent.handoffReasons.${insights.customerReply.handoff.reason}`,
+                {
+                  defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+                },
+              ),
+            })}
+          </p>
+          {insights.customerReply.handoff.note ? (
+            <p>{insights.customerReply.handoff.note}</p>
+          ) : null}
+        </div>
+      ) : null}
       {insights.summary.text ? (
         <p className='text-sm' title={t('ticketAgent.source')}>
           {insights.summary.text}

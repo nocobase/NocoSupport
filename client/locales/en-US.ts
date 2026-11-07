@@ -357,6 +357,15 @@ const enUS = {
     draftNoSource:
       'The knowledge base does not back this, so check it before sending.',
     draftGapNoted: 'The question was added to knowledge gaps.',
+    handoffTitle: 'An agent suggests a person takes this: {{reason}}',
+    handoffReasons: {
+      requestedHuman: 'the customer asked for a person',
+      frustrated: 'the customer is upset',
+      sensitive: 'it concerns money, a contract or security',
+      outOfScope: 'it is not a support question',
+      repeated: 'the customer is asking again',
+      noKnowledge: 'the knowledge base does not answer it',
+    },
   },
   agentSettings: {
     title: 'Agent',
@@ -382,6 +391,7 @@ const enUS = {
       addTag: 'Add tag',
       setPriority: 'Set priority',
       draftReply: 'Draft a reply',
+      customerReply: 'Customer agent reply',
     },
     levels: {
       suggest: 'Needs confirmation',
@@ -390,6 +400,15 @@ const enUS = {
     },
     triage: 'Triage (tags and priority)',
     summary: 'Ticket summary',
+    customerAgent: 'Customer agent',
+    customerAgentHint:
+      'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first.',
+    customerLevels: {
+      off: 'Off',
+      test: 'Trying (records only)',
+      suggest: 'Needs confirmation (drafts in the reply box)',
+      auto: 'Send directly (opens once the data supports it)',
+    },
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
     save: 'Save',
@@ -409,11 +428,13 @@ const enUS = {
     authorizedBy: 'Authorized by',
     createdAt: 'Started',
     ticketGone: 'Ticket deleted',
+    testMode: 'trying',
     noTags: 'No tag fits',
     capabilities: {
       triage: 'Triage',
       summary: 'Summary',
       draft: 'Reply draft',
+      reply: 'Customer agent',
     },
     statuses: {
       queued: 'Queued',
@@ -3084,6 +3105,10 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      agentHandoff: {
+        label: 'Agent hands over',
+        sentence: 'Because {{reason}}. Please take this ticket.',
+      },
       agentRunFailed: {
         label: 'Agent run failed',
         sentence:
@@ -3159,6 +3184,8 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
+      agentHandoff:
+        'When the customer agent thinks a person should take a ticket you own',
       agentRunFailed:
         'When an agent could not work on a ticket you own, or cannot call its model',
       ticketReplyUndelivered:

@@ -4,11 +4,21 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { inboxRuntime } from './inbox.js';
+import {
+  inboxRuntime,
+  noticeSafely,
+  recordNotices,
+  ticketLabel,
+} from './inbox.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId } from './ticket-rows.js';
 
-export const AGENT_CAPABILITIES = ['triage', 'summary', 'draft'] as const;
+export const AGENT_CAPABILITIES = [
+  'triage',
+  'summary',
+  'draft',
+  'reply',
+] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
 export const AGENT_RUN_STATUSES = [
@@ -21,7 +31,12 @@ export const AGENT_RUN_STATUSES = [
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 /** What a person can accept or reject. The boundary's vocabulary, and how acceptance is counted. */
-export const AGENT_ACTIONS = ['addTag', 'setPriority', 'draftReply'] as const;
+export const AGENT_ACTIONS = [
+  'addTag',
+  'setPriority',
+  'draftReply',
+  'customerReply',
+] as const;
 /** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
 const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
@@ -98,15 +113,57 @@ async function queueTriage(
   });
 }
 
-/** Queues the work a new ticket owes the agents, if they are on. */
-export async function queueTicketAgentRuns(
+/** Reasons a customer agent hands a ticket to a person rather than drafting; `requestedHuman` it never overrides. */
+export const HANDOFF_REASONS = [
+  'requestedHuman',
+  'frustrated',
+  'sensitive',
+  'outOfScope',
+  'repeated',
+  'noKnowledge',
+] as const;
+export type HandoffReason = (typeof HANDOFF_REASONS)[number];
+
+/** Queues a reply to prepare, once: a customer writing twice in a row gets one, read after both. */
+async function queueCustomerReply(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
 ): Promise<void> {
-  await contained(connection, ticketId, (savepoint) =>
-    queueTriage(savepoint, ticketId, now),
-  );
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
+  const waiting = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'reply')
+    .where('status', '=', 'queued' satisfies AgentRunStatus)
+    .limit(1)
+    .execute();
+  if (waiting.length) return;
+  await insertRun(connection, {
+    capability: 'reply',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
+  });
+}
+
+/**
+ * Queues the work a new ticket owes the agents, if they are on: triage, and a reply when it came from a customer rather
+ * than from a colleague entering it.
+ */
+export async function queueTicketAgentRuns(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+  source = 'manual',
+): Promise<void> {
+  await contained(connection, ticketId, async (savepoint) => {
+    await queueTriage(savepoint, ticketId, now);
+    if (source !== 'manual') await queueCustomerReply(savepoint, ticketId, now);
+  });
 }
 
 /**
@@ -127,6 +184,15 @@ export async function reconsiderAfterCustomerMessage(
       .where('action', 'in', [...FIELD_ACTIONS])
       .execute();
     if (updatedCount) await queueTriage(savepoint, ticketId, now);
+    // A reply prepared before this message answers the wrong thing.
+    await savepoint.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+      .where('ticketId', '=', ticketId)
+      .where('status', '=', 'pending')
+      .where('action', '=', 'customerReply' satisfies AgentAction)
+      .execute();
+    await queueCustomerReply(savepoint, ticketId, now);
   });
 }
 
@@ -316,7 +382,7 @@ export async function settleDraftOnReply(
     .select('result')
     .where('id', '=', runId)
     .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'draft')
+    .where('capability', 'in', ['draft', 'reply'])
     .executeTakeFirst();
   if (!run) return null;
   const draft = parseJson<{ text?: unknown }>(run.result);
@@ -330,8 +396,84 @@ export async function settleDraftOnReply(
       decidedAt: now,
     })
     .where('runId', '=', runId)
-    .where('action', '=', 'draftReply')
+    .where('action', 'in', ['draftReply', 'customerReply'])
     .where('status', '=', 'pending')
     .execute();
   return updatedCount ? runId : null;
+}
+
+/**
+ * Records what a customer agent prepared. While it is only trying, nothing reaches anyone: the run keeps it, to be judged.
+ * Otherwise a draft waits in the reply box, and a handover tells the owner why a person should take it.
+ */
+export async function writeCustomerReplyOutcome(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  result: {
+    readonly text: string;
+    readonly gap: string | null;
+    readonly answerable: boolean;
+    readonly handoff: { readonly reason: string; readonly note: string } | null;
+  },
+  mode: 'test' | 'suggest',
+  now: Date,
+): Promise<void> {
+  if (mode === 'test') return;
+  if (result.handoff) {
+    const ticket = await connection.query
+      .selectFrom('tickets')
+      .select(['number', 'title', 'ownerId'])
+      .where('id', '=', run.ticketId)
+      .executeTakeFirst();
+    // Nobody owns it yet: it waits in the queue, where the ticket's page says the same.
+    if (!ticket?.ownerId) return;
+    const label = ticketLabel(ticket.number);
+    await noticeSafely(connection, 'agentHandoff', (savepoint) =>
+      recordNotices(savepoint, [
+        {
+          key: `agentHandoff:${run.id}`,
+          userId: str(ticket.ownerId),
+          type: 'agentHandoff',
+          subject: { type: 'ticket', id: run.ticketId, label },
+          data: {
+            ticket: {
+              id: run.ticketId,
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            },
+            reason: result.handoff!.reason,
+          },
+          targetPath: `/my-tickets/${run.ticketId}`,
+          params: { label, title: str(ticket.title) },
+        },
+      ]),
+    );
+    return;
+  }
+  if (result.text)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId: run.id,
+        ticketId: run.ticketId,
+        action: 'customerReply' satisfies AgentAction,
+        value: run.id,
+        reason: '',
+        status: 'pending' satisfies SuggestionStatus,
+        createdAt: now,
+      })
+      .execute();
+  if (!result.answerable && result.gap)
+    await connection.query
+      .insertInto('supportKnowledgeGaps')
+      .values({
+        id: sortableId(),
+        ticketId: run.ticketId,
+        runId: run.id,
+        question: result.gap,
+        status: 'open',
+        createdAt: now,
+      })
+      .execute();
 }

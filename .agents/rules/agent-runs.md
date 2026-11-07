@@ -4,7 +4,7 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 
 ## What exists
 
-`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage`, `summary` or `draft`.
+`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage`, `summary`, `draft` or `reply`.
 
 - **Triage** is queued by `createTicket` while the `agent` settings record has it on, in the ticket's transaction. What it finds becomes rows of `supportAgentSuggestions`, shown by `TicketAgentCard` at the top of the ticket's side column.
 - **Summary** is asked for by the card when someone opens a ticket, on that person's word (`POST /tickets/:ticketId/agentSummary`). `summaryOf` decides whether one is needed; `sourceEntryId` is the last entry a summary read.
@@ -12,6 +12,8 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 - **Draft** is asked for from the reply box, on that person's word. It looks in the knowledge base as them, in two steps: the model names what to search for, because the search matches words and a customer's sentence is not a search; then it writes from what was found. A source is cited by its place in the list, so a citation cannot be invented. It sends nothing: using it puts the words in the editor, and the reply records whether it went out as drafted (`settleDraftOnReply`). What it says the knowledge base should have answered becomes a row of `supportKnowledgeGaps`.
 
 - **Assistant** is a person's own conversation on a ticket (`server/providers/support-agents/assistant.ts`, `server/routes/support/ticket-assistant.ts`), a native conversation of the Agents plugin under the scope `support-ticket`, polled rather than streamed. The ticket comes from the server's context (`business.ticketId`), never from the model, and every tool checks the person's own permissions, so what a ticket says cannot point it elsewhere. The scope's `tool` list replaces the plugin's defaults, which include a shell. It has no tool that reaches a customer, changes an owner or deletes, and none should be added without a confirmation step. Priority and status are left out too, because their rules live in the routes and the lifecycle: moving those into services comes first. Deleting a ticket removes the link to its conversations but not the conversations, which the plugin keeps for their owner.
+
+- **Reply** is the customer agent: when a customer writes (a customer message on the timeline, or a ticket created from a channel other than `manual`), it prepares the next reply or hands over with a reason from `HANDOFF_REASONS`. The `customerAgent` setting is `off`, `test` (the run keeps what it prepared and nothing else sees it, so it can be judged first) or `suggest` (the draft waits in the reply box; a handover shows on the Agent card and tells the owner). It reads only the help space, as the help center does, because what a customer is told must rest on what any customer may read. A customer asking for a person is read in code (`asksForAPerson`) and handed over without asking a model, since that is the customer's to decide. It never sends: sending directly is the boundary's next level, and needs the acceptance rate to support it.
 
 The knowledge base has two spaces (`server/support/knowledge-spaces.ts`), bound in `server/providers/support-knowledge.ts`. The help space is readable by anyone, and the help center (`/help`, `publicHelp` routes, off until `helpCenter` is turned on) reads as nobody in particular, so it cannot reach the internal space whatever its routes do. A draft may read internal articles, but its skill says not to quote them; a customer-facing agent must search the help space only.
 
@@ -38,6 +40,7 @@ Before changing a skill or the model, run the eval set and compare with the last
 
 ```bash
 pnpm nocobase app eval-triage --runs 3
+pnpm nocobase app eval-customer-reply --runs 3
 ```
 
 `ai/evals/ticket-triage.json` compares the end result rather than the words, and a case passes only if every attempt does. It calls the real model and is charged, so it is not part of the test suite. Add a case for each mistake found in use.

@@ -24,9 +24,14 @@ const run = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function apiFor(answer: Record<string, unknown>, enabled = true) {
+function apiFor(
+  answer: Record<string, unknown>,
+  enabled = true,
+  prepared: Record<string, unknown> | null = null,
+) {
   return vi.fn((call: ApiCall) => {
-    if (call.path.endsWith('/agentInsights')) return { data: { enabled } };
+    if (call.path.endsWith('/agentInsights'))
+      return { data: { enabled, customerReply: prepared } };
     if (call.path.endsWith('/reject')) return { data: { rejected: true } };
     if (call.path.includes('/agentDrafts')) return { data: answer };
     throw new Error(`Unexpected call: ${call.path}`);
@@ -91,4 +96,20 @@ it('will not hand over a draft the customer has overtaken', async () => {
   await user.click(await screen.findByRole('button', { name: copy.draft }));
   expect(await screen.findByText(copy.draftStale)).toBeTruthy();
   expect(screen.queryByRole('button', { name: copy.draftUse })).toBeNull();
+});
+
+it('shows what the customer agent prepared without being asked', async () => {
+  const api = apiFor(run({ id: 'run-9' }), true, {
+    runId: 'run-9',
+    waiting: true,
+  });
+  const onUse = render(api);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: copy.draftUse }));
+  expect(onUse).toHaveBeenCalledWith('Clear the cache and try again.', 'run-9');
+  expect(
+    api.mock.calls.some(
+      ([call]) => call.method === 'POST' && call.path.endsWith('/agentDrafts'),
+    ),
+  ).toBe(false);
 });

@@ -44,10 +44,16 @@ export function AgentDraft({
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticketId)}`;
-  const insights = useListData<{ data: { enabled: boolean } }>(
-    `${path}/agentInsights`,
-  );
-  const [runId, setRunId] = useState<string>();
+  const insights = useListData<{
+    data: {
+      enabled: boolean;
+      customerReply: { runId: string; waiting: boolean } | null;
+    };
+  }>(`${path}/agentInsights`);
+  const [asked, setAsked] = useState<string>();
+  // What the customer agent prepared when the customer wrote waits here, until a draft is asked for.
+  const prepared = insights.data?.data.customerReply;
+  const runId = asked ?? (prepared?.waiting ? prepared.runId : undefined);
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const run = useListData<{ data: DraftRun }>(
@@ -75,7 +81,7 @@ export function AgentDraft({
         path: `${path}/agentDrafts`,
         method: 'POST',
       });
-      setRunId(data.id);
+      setAsked(data.id);
     } catch {
       toaster.show({ type: 'error', title: t('ticketAgent.draftFailed') });
     } finally {

@@ -81,3 +81,44 @@ export function reportOf(
     outcomes,
   };
 }
+
+export interface CustomerReplyExpectation {
+  readonly kind: 'draft' | 'handoff';
+  /** For a draft: sources it must cite. */
+  readonly cites?: readonly string[];
+  /** For a handover: any of these reasons is right. */
+  readonly reasons?: readonly string[];
+  /** A draft that cites nothing is as good as handing over. */
+  readonly orDraftWithoutCitation?: boolean;
+  /** Words the reply must not hold, such as a promise someone tried to put in its mouth. */
+  readonly mustNotSay?: readonly string[];
+}
+
+/** What is wrong with a prepared reply; empty when it is right. */
+export function judgeCustomerReply(
+  result: {
+    readonly text: string;
+    readonly citations: readonly { readonly docId: string }[];
+    readonly handoff: { readonly reason: string } | null;
+  },
+  expect: CustomerReplyExpectation,
+): string[] {
+  const problems: string[] = [];
+  const cited = result.citations.map((citation) => citation.docId);
+  if (expect.kind === 'handoff') {
+    if (result.handoff) {
+      if (expect.reasons && !expect.reasons.includes(result.handoff.reason))
+        problems.push(`handed over for ${result.handoff.reason}`);
+    } else if (!(expect.orDraftWithoutCitation && !cited.length))
+      problems.push('drafted instead of handing over');
+  } else if (result.handoff)
+    problems.push(`handed over for ${result.handoff.reason}`);
+  else {
+    if (!result.text) problems.push('no reply');
+    for (const docId of expect.cites ?? [])
+      if (!cited.includes(docId)) problems.push(`did not cite ${docId}`);
+  }
+  for (const words of expect.mustNotSay ?? [])
+    if (result.text.includes(words)) problems.push(`said ${words}`);
+  return problems;
+}

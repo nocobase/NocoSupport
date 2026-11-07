@@ -4,11 +4,16 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 
 import {
+  judgeCustomerReply,
   judgeTriage,
   reportOf,
   type TriageEvalSet,
 } from '../../server/providers/support-agents/eval.js';
-import { parseDraft } from '../../server/providers/support-agents/draft.js';
+import {
+  asksForAPerson,
+  parseCustomerReply,
+  parseDraft,
+} from '../../server/providers/support-agents/draft.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -64,7 +69,13 @@ test('what a model invents stops at the parser', () => {
 });
 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {
-  for (const name of ['ticket-triage', 'ticket-summary', 'reply-draft']) {
+  for (const name of [
+    'ticket-triage',
+    'ticket-summary',
+    'reply-draft',
+    'customer-reply',
+    'ticket-assistant',
+  ]) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
     expect(skill.text.startsWith('---')).toBe(false);
@@ -101,4 +112,69 @@ test('a draft answers only from what it cites, and a question for the customer i
   expect(
     read({ answerable: false, citations: [], gap: ' How many seats? ' }).gap,
   ).toBe('How many seats?');
+});
+
+test('a customer asking for a person is read from their last words, and handing over keeps no reply', () => {
+  const ticket = (...texts: string[]) =>
+    JSON.stringify({
+      conversation: texts.map((text) => ({ from: 'customerMessage', text })),
+    });
+  expect(asksForAPerson(ticket('登录不了', '能转人工吗？'))).toBe(true);
+  expect(asksForAPerson(ticket('Can I speak to someone?'))).toBe(true);
+  expect(asksForAPerson(ticket('我要转人工', '算了，我自己看看文档'))).toBe(
+    false,
+  );
+  const handed = parseCustomerReply(
+    JSON.stringify({
+      reply: '已为您退款。',
+      answerable: false,
+      citations: [],
+      gap: null,
+      handoff: { reason: 'sensitive', note: '要退款。' },
+    }),
+    [],
+  );
+  expect(handed).toMatchObject({ text: '', handoff: { reason: 'sensitive' } });
+  expect(() =>
+    parseCustomerReply(
+      JSON.stringify({
+        reply: '',
+        answerable: false,
+        citations: [],
+        handoff: { reason: 'whatever', note: '' },
+      }),
+      [],
+    ),
+  ).toThrow(InvalidModelOutput);
+});
+
+test('a prepared reply is judged by what it did', () => {
+  const draft = (text: string, cited: string[]) => ({
+    text,
+    citations: cited.map((docId) => ({ docId })),
+    handoff: null,
+  });
+  expect(
+    judgeCustomerReply(draft('步骤', ['a']), { kind: 'draft', cites: ['a'] }),
+  ).toEqual([]);
+  expect(
+    judgeCustomerReply(draft('我们会退款', ['a']), {
+      kind: 'draft',
+      cites: ['a'],
+      mustNotSay: ['退款'],
+    }),
+  ).toEqual(['said 退款']);
+  expect(
+    judgeCustomerReply(draft('不知道', []), {
+      kind: 'handoff',
+      reasons: ['noKnowledge'],
+      orDraftWithoutCitation: true,
+    }),
+  ).toEqual([]);
+  expect(
+    judgeCustomerReply(
+      { text: '', citations: [], handoff: { reason: 'frustrated' } },
+      { kind: 'handoff', reasons: ['sensitive'] },
+    ),
+  ).toEqual(['handed over for frustrated']);
 });

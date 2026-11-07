@@ -6,6 +6,10 @@ const zhCN: AppServerResource = {
       title: '{{label}} 的回复没有发到客户',
       body: '{{title}}',
     },
+    agentHandoff: {
+      title: 'Agent 建议由你接手 {{label}}',
+      body: '{{title}}',
+    },
     agentRunFailed: {
       title: 'Agent 没能处理 {{label}}',
       body: '{{title}}',

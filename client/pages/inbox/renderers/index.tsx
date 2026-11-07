@@ -121,6 +121,24 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       };
     },
   },
+  agentHandoff: {
+    icon: TicketIcon,
+    open: 'ticket',
+    Body: TicketBody,
+    text: (entry, { t }) => {
+      const title = ticketTitle(entry);
+      if (!title) return null;
+      const reason = textAt(dataOf(entry), 'reason');
+      return {
+        title,
+        sentence: t('supportInbox.types.agentHandoff.sentence', {
+          reason: t(`ticketAgent.handoffReasons.${reason ?? 'noKnowledge'}`, {
+            defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+          }),
+        }),
+      };
+    },
+  },
   ticketAssigned: {
     icon: TicketIcon,
     open: 'ticket',

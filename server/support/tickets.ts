@@ -742,7 +742,8 @@ export async function createTicket(
       priority: input.priority,
       at: now,
     });
-  if (options.agents !== false) await queueTicketAgentRuns(connection, id, now);
+  if (options.agents !== false)
+    await queueTicketAgentRuns(connection, id, now, input.source ?? 'manual');
   return { id, number };
 }
 

@@ -48,6 +48,7 @@ function apiFor(
           enabled: true,
           summary: { state: 'none', text: null },
           triagePending: false,
+          customerReply: null,
           suggestions: [],
           ...insights,
         },
@@ -167,4 +168,44 @@ it('rejects one, and who cannot handle the ticket only reads', async () => {
   render(apiFor({ suggestions: [tagSuggestion] }), { handle: false });
   expect(await screen.findByText('Everyone is locked out.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
+});
+
+it('says why the customer agent hands the ticket to a person', async () => {
+  render(
+    apiFor({
+      customerReply: {
+        runId: 'r-1',
+        status: 'succeeded',
+        waiting: false,
+        handoff: { reason: 'sensitive', note: 'They want a refund.' },
+      },
+    }),
+  );
+  expect(await screen.findByText('They want a refund.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      copy.handoffTitle.replace('{{reason}}', copy.handoffReasons.sensitive),
+    ),
+  ).toBeTruthy();
+});
+
+it('words a handover with no note by its reason alone', async () => {
+  render(
+    apiFor({
+      customerReply: {
+        runId: 'r-2',
+        status: 'succeeded',
+        waiting: false,
+        handoff: { reason: 'requestedHuman', note: '' },
+      },
+    }),
+  );
+  expect(
+    await screen.findByText(
+      copy.handoffTitle.replace(
+        '{{reason}}',
+        copy.handoffReasons.requestedHuman,
+      ),
+    ),
+  ).toBeTruthy();
 });

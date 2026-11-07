@@ -9,6 +9,10 @@ const enUS = {
       title: 'A reply on {{label}} did not reach the customer',
       body: '{{title}}',
     },
+    agentHandoff: {
+      title: 'An agent suggests you take {{label}}',
+      body: '{{title}}',
+    },
     agentRunFailed: {
       title: 'An agent could not work on {{label}}',
       body: '{{title}}',

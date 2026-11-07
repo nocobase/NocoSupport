@@ -21,6 +21,7 @@ import {
   AGENT_ACTIONS,
   AGENT_CAPABILITIES,
   AGENT_RUN_STATUSES,
+  HANDOFF_REASONS,
   SUGGESTION_STATUSES,
   type AgentAction,
   type SuggestionStatus,
@@ -93,6 +94,11 @@ const AgentRun = z
         text: z.string().optional(),
         answerable: z.boolean().optional(),
         citations: z.array(Citation).optional(),
+        handoff: z
+          .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
+          .nullable()
+          .optional(),
+        mode: z.enum(['test', 'suggest']).optional(),
       })
       .nullable()
       .meta({
@@ -121,6 +127,22 @@ const Insights = z
       at: z.iso.datetime().nullable(),
     }),
     triagePending: z.boolean(),
+    customerReply: z
+      .object({
+        runId: z.string(),
+        status: z.enum(AGENT_RUN_STATUSES),
+        waiting: z.boolean().meta({
+          description: 'Its draft waits in the reply box for someone to use.',
+        }),
+        handoff: z
+          .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
+          .nullable(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'What the customer agent prepared for the latest customer message; null while it is off or trying.',
+      }),
     suggestions: z.array(
       z.object({
         id: z.string(),
@@ -280,6 +302,15 @@ export function agentRunRoutes(
                   citations: result.citations as z.infer<typeof Citation>[],
                 }
               : {}),
+            ...(result.mode
+              ? {
+                  mode: result.mode as 'test' | 'suggest',
+                  handoff: (result.handoff ?? null) as {
+                    reason: (typeof HANDOFF_REASONS)[number];
+                    note: string;
+                  } | null,
+                }
+              : {}),
           };
         return {
           tags: ((result.tagIds as string[] | undefined) ?? []).flatMap(
@@ -392,14 +423,14 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
-      const [summary, pending, triage] = await Promise.all([
+      const [summary, pending, triage, reply] = await Promise.all([
         summaryOf(root(), ticket, values.enabled && values.summary === 'on'),
         root()
           .query.selectFrom('supportAgentSuggestions')
           .selectAll()
           .where('ticketId', '=', ticketId)
           .where('status', '=', 'pending')
-          .where('action', '!=', 'draftReply')
+          .where('action', 'not in', ['draftReply', 'customerReply'])
           .orderBy('id')
           .execute(),
         root()
@@ -410,7 +441,51 @@ export function agentRunRoutes(
           .where('status', 'in', ['queued', 'running'])
           .limit(1)
           .execute(),
+        values.enabled && values.customerAgent === 'suggest'
+          ? root()
+              .query.selectFrom('supportAgentRuns')
+              .select(['id', 'status', 'result'])
+              .where('ticketId', '=', ticketId)
+              .where('capability', '=', 'reply')
+              .orderBy('id', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : Promise.resolve(undefined),
       ]);
+      const replyResult = agentRunResult(reply?.result);
+      // Someone has answered the customer since: what it handed over is in hand.
+      const answeredSince = reply
+        ? await root()
+            .query.selectFrom('ticketEntries')
+            .select('id')
+            .where('ticketId', '=', ticketId)
+            .where('type', '=', 'reply')
+            .where('id', '>', str(reply.id))
+            .executeTakeFirst()
+        : undefined;
+      const replyWaiting = reply
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select('id')
+            .where('runId', '=', str(reply.id))
+            .where('status', '=', 'pending')
+            .executeTakeFirst()
+        : undefined;
+      // What was tried while only trying is for judging, not for the ticket.
+      const shownReply =
+        reply && replyResult?.mode !== 'test'
+          ? {
+              runId: str(reply.id),
+              status: reply.status as (typeof AGENT_RUN_STATUSES)[number],
+              waiting: Boolean(replyWaiting),
+              handoff: answeredSince
+                ? null
+                : ((replyResult?.handoff ?? null) as {
+                    reason: (typeof HANDOFF_REASONS)[number];
+                    note: string;
+                  } | null),
+            }
+          : null;
       const tagRows = await byIds(
         root(),
         'tags',
@@ -424,6 +499,7 @@ export function agentRunRoutes(
           enabled: values.enabled,
           summary,
           triagePending: triage.length > 0,
+          customerReply: ticket.status === 'done' ? null : shownReply,
           // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
           suggestions:
             ticket.status === 'done'
@@ -546,7 +622,7 @@ export function agentRunRoutes(
       .selectAll()
       .where('id', '=', runId)
       .where('ticketId', '=', ticketId)
-      .where('capability', '=', 'draft')
+      .where('capability', 'in', ['draft', 'reply'])
       .executeTakeFirst();
     if (!run) throw ticketNotFound(ticketId);
     const result = agentRunResult(run.result);
@@ -705,7 +781,7 @@ export function agentRunRoutes(
         })
         .where('runId', '=', runId)
         .where('ticketId', '=', ticketId)
-        .where('action', '=', 'draftReply')
+        .where('action', 'in', ['draftReply', 'customerReply'])
         .where('status', '=', 'pending')
         .execute();
       return c.json({ data: { rejected: updatedCount === 1 } });

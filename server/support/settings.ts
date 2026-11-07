@@ -63,6 +63,11 @@ export const AgentSettings = z.strictObject({
   triage: z.enum(['suggest', 'off']).default('suggest'),
   /** Whether a ticket's page offers a summary of it. */
   summary: z.enum(['on', 'off']).default('on'),
+  /**
+   * The customer agent, which prepares a reply as soon as a customer writes: off; trying, where what it prepares is only
+   * recorded, to be judged before anyone sees it; or suggesting, where it waits in the reply box for a person to send.
+   */
+  customerAgent: z.enum(['off', 'test', 'suggest']).default('off'),
 });
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
@@ -157,6 +162,7 @@ export const SETTINGS = {
       model: null,
       triage: 'suggest',
       summary: 'on',
+      customerAgent: 'off',
     } satisfies AgentSettings,
   },
   helpCenter: {

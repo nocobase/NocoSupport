@@ -335,6 +335,15 @@ const zhCN: AppResource = {
     draftStale: '客户又发了新消息，这份草稿已经过时。',
     draftNoSource: '知识库里没有依据，请核对后再发送。',
     draftGapNoted: '这个问题已记入知识缺口。',
+    handoffTitle: 'Agent 建议由人处理：{{reason}}',
+    handoffReasons: {
+      requestedHuman: '客户要求人工',
+      frustrated: '客户情绪不满',
+      sensitive: '涉及费用、合同或安全',
+      outOfScope: '不属于支持问题',
+      repeated: '客户在重复追问',
+      noKnowledge: '知识库答不上',
+    },
   },
   agentSettings: {
     title: 'Agent',
@@ -360,6 +369,7 @@ const zhCN: AppResource = {
       addTag: '加标签',
       setPriority: '设优先级',
       draftReply: '起草回复',
+      customerReply: '客户 Agent 的回复',
     },
     levels: {
       suggest: '需确认',
@@ -368,6 +378,15 @@ const zhCN: AppResource = {
     },
     triage: '分诊（标签和优先级）',
     summary: '工单摘要',
+    customerAgent: '客户 Agent',
+    customerAgentHint:
+      '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。',
+    customerLevels: {
+      off: '关闭',
+      test: '试运行（只记录）',
+      suggest: '需确认（草稿放进回复框）',
+      auto: '直接发送（数据达标后开放）',
+    },
     summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
     save: '保存',
     saved: 'Agent 设置已保存',
@@ -385,8 +404,14 @@ const zhCN: AppResource = {
     authorizedBy: '授权人',
     createdAt: '开始时间',
     ticketGone: '工单已删除',
+    testMode: '试运行',
     noTags: '没有合适的标签',
-    capabilities: { triage: '分诊', summary: '摘要', draft: '起草回复' },
+    capabilities: {
+      triage: '分诊',
+      summary: '摘要',
+      draft: '起草回复',
+      reply: '客户 Agent',
+    },
     statuses: {
       queued: '排队中',
       running: '进行中',
@@ -2884,6 +2909,10 @@ const zhCN: AppResource = {
       date: '{{date}} {{time}}',
     },
     types: {
+      agentHandoff: {
+        label: 'Agent 建议转人工',
+        sentence: '原因：{{reason}}。请你来处理这张工单。',
+      },
       agentRunFailed: {
         label: 'Agent 运行失败',
         sentence: 'Agent 没能分析这张工单，不影响正常处理。',
@@ -2951,6 +2980,7 @@ const zhCN: AppResource = {
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
+      agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',
       ticketReplyUndelivered: '你负责的工单有回复未能发到客户的群或号码时',
       ticketAssigned: '别人或分配规则把工单分给你时',

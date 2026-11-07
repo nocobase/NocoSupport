@@ -23,7 +23,7 @@ type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 /** One run as `GET /supportAgentRuns` answers it. */
 interface AgentRun {
   readonly id: string;
-  readonly capability: 'triage' | 'summary' | 'draft';
+  readonly capability: 'triage' | 'summary' | 'draft' | 'reply';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -41,6 +41,11 @@ interface AgentRun {
     readonly priority?: Priority;
     readonly reason?: string;
     readonly text?: string;
+    readonly mode?: 'test' | 'suggest';
+    readonly handoff?: {
+      readonly reason: string;
+      readonly note: string;
+    } | null;
   } | null;
   readonly createdAt: string;
 }
@@ -58,10 +63,22 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
+  if (run.result?.handoff)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {t('ticketAgent.handoffTitle', {
+          reason: t(`ticketAgent.handoffReasons.${run.result.handoff.reason}`, {
+            defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+          }),
+        })}
+        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
+      </p>
+    );
   if (run.result?.text)
     return (
       <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
         {run.result.text}
+        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
       </p>
     );
   if (run.result?.priority)
