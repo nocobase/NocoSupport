@@ -132,6 +132,32 @@ export default function PortalTicketPage(): ReactElement {
   return <PortalTicketContent key={ticketId} ticketId={ticketId} />;
 }
 
+/**
+ * How long a reply still reopens the ticket, in days and hours and in words a customer reads, where the staff's duration
+ * abbreviates. Rounded down, so the time promised is never more than what is left.
+ */
+function ReopensOnReplyNote({
+  until,
+}: {
+  readonly until: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [now] = useState(() => Date.now());
+  const minutes = Math.max(1, Math.floor((Date.parse(until) - now) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const remaining =
+    minutes < 60
+      ? t('services.duration.minutes', { count: minutes })
+      : [
+          days ? t('services.duration.days', { count: days }) : '',
+          hours ? t('services.duration.hours', { count: hours }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+  return <>{t('portal.ticket.reopensOnReplyNote', { remaining })}</>;
+}
+
 function PortalTicketContent({
   ticketId,
 }: {
@@ -441,11 +467,13 @@ function PortalTicketContent({
               // A note, not an alert: it informs and does not interrupt a screen reader (A8).
               <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
                 <p>
-                  {ticket.reopensOnReply
-                    ? t('portal.ticket.reopensOnReplyNote')
-                    : ticket.closedReason === 'noReply'
-                      ? t('portal.ticket.autoClosedNote')
-                      : t('portal.ticket.closedNote')}
+                  {ticket.reopensUntil ? (
+                    <ReopensOnReplyNote until={ticket.reopensUntil} />
+                  ) : ticket.closedReason === 'noReply' ? (
+                    t('portal.ticket.autoClosedNote')
+                  ) : (
+                    t('portal.ticket.closedNote')
+                  )}
                 </p>
                 {/* A reply brings this one back: a new ticket is for when it no longer can. */}
                 {ticket.reopensOnReply ? null : (
@@ -526,7 +554,9 @@ function PortalTicketContent({
                 {t('portal.resolve.title', { title: ticket.title })}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {t('portal.resolve.description')}
+                {t('portal.resolve.description', {
+                  count: ticket.reopenWithinDays,
+                })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             {resolveError ? (

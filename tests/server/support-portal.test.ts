@@ -667,12 +667,16 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     fromMe: true,
     canReply: true,
     canResolve: true,
+    reopenWithinDays: 7,
+    reopensUntil: null,
   });
   expect(Object.keys(ticket).sort()).toEqual(
     [
       'canReply',
       'canResolve',
       'reopensOnReply',
+      'reopenWithinDays',
+      'reopensUntil',
       'closedReason',
       'contact',
       'createdAt',
@@ -805,6 +809,24 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     canReply: true,
     reopensOnReply: true,
   });
+  // What the customer is told beforehand follows the setting.
+  const period = await send(
+    lead,
+    'PUT',
+    '/workflows/tickets/parameters/reopening',
+    {
+      revision: 0,
+      requestId: randomUUID(),
+      values: { reopenWithinDays: 14 },
+    },
+  );
+  expect(period.status).toBe(200);
+  const told = (await send(customer, 'GET', `/portal/tickets/${ticket.id}`))
+    .body.data;
+  expect(told.reopenWithinDays).toBe(14);
+  const left = Date.parse(told.reopensUntil) - Date.now();
+  expect(left).toBeGreaterThan(13 * 86_400_000);
+  expect(left).toBeLessThanOrEqual(14 * 86_400_000);
   expect(
     (await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`)).body
       .error.reason,

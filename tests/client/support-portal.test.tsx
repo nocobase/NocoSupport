@@ -71,6 +71,8 @@ const ticket = {
   lastActivityAt: '2026-10-29T09:00:00.000Z',
   canReply: true,
   canResolve: true,
+  reopenWithinDays: 30,
+  reopensUntil: null,
 };
 const messages = {
   data: [
@@ -682,11 +684,20 @@ describe('portal ticket page', () => {
         customerStatus: 'resolved',
         canResolve: false,
         reopensOnReply: true,
+        // A minute over, so the time passing during the test still reads as three days and five hours.
+        reopensUntil: new Date(
+          Date.now() + 3 * 86_400_000 + 5 * 3_600_000 + 60_000,
+        ).toISOString(),
       },
     });
     const page = await render('/portal/tickets/mine/t-1');
     expect(
-      await screen.findByText(enUS.portal.ticket.reopensOnReplyNote),
+      await screen.findByText(
+        enUS.portal.ticket.reopensOnReplyNote.replace(
+          '{{remaining}}',
+          '3 days 5 hours',
+        ),
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(enUS.portal.ticket.newTicket),
@@ -815,6 +826,9 @@ describe('portal ticket page', () => {
     const confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent(
       enUS.portal.resolve.title.replace('{{title}}', ticket.title),
+    );
+    expect(confirm).toHaveTextContent(
+      enUS.portal.resolve.description_other.replace('{{count}}', '30'),
     );
     await userEvent.click(
       within(confirm).getByRole('button', {

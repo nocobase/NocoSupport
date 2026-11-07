@@ -191,6 +191,14 @@ const PortalTicket = z
       description:
         'Whether a message now reopens the ticket: it is finished, and within the reopen period.',
     }),
+    reopenWithinDays: z.number().int().meta({
+      description:
+        'How many days after finishing a message still reopens the ticket, for telling the customer beforehand.',
+    }),
+    reopensUntil: z.string().nullable().meta({
+      description:
+        'When a message stops reopening the ticket, while one still does (`reopensOnReply`); null otherwise.',
+    }),
     canResolve: z
       .boolean()
       .meta({ description: 'True while the ticket is open.' }),
@@ -542,15 +550,6 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }));
   };
 
-  /** Whether a customer's message can still reopen a finished ticket. */
-  const withinReopenPeriod = async (row: Row, now: Date): Promise<boolean> => {
-    const until = reopenUntil(
-      row.completedAt,
-      await reopenWithinDays(deps.runtime(), row),
-    );
-    return until !== null && now <= until;
-  };
-
   const detail = async (caller: PortalCaller, row: Row) => {
     const [summary] = await summaries(caller, [row]);
     const {
@@ -559,8 +558,10 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       preview: _preview,
       ...core
     } = summary;
+    const reopenDays = await reopenWithinDays(deps.runtime(), row);
+    const until = reopenUntil(row.completedAt, reopenDays);
     const reopens =
-      row.status === 'done' && (await withinReopenPeriod(row, new Date()));
+      row.status === 'done' && until !== null && new Date() <= until;
     return {
       ...core,
       description:
@@ -570,6 +571,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       canReply: reopens || row.status !== 'done',
       canResolve: row.status !== 'done',
       reopensOnReply: reopens,
+      reopenWithinDays: reopenDays,
+      reopensUntil: reopens && until ? until.toISOString() : null,
       descriptionFiles:
         (await filesOf(root(), 'ticket', [str(row.id)])).get(str(row.id)) ?? [],
       closedReason:

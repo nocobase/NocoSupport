@@ -2228,7 +2228,7 @@ const enUS = {
       notFound: 'This ticket does not exist, or you cannot view it.',
       conversation: 'Conversation',
       reopensOnReplyNote:
-        'This ticket has ended. If the problem is still there, reply and it reopens.',
+        'This ticket has ended. If the problem is still there, reply within {{remaining}} and it reopens.',
       closedNote:
         'This ticket has ended and can no longer be replied to. If you still need help, open a new ticket.',
       autoClosedNote:
@@ -2251,8 +2251,10 @@ const enUS = {
     resolve: {
       action: 'Mark as resolved',
       title: 'Mark "{{title}}" as resolved?',
-      description:
-        'The ticket will be marked resolved. You can still add information later, but it will not reopen.',
+      description_one:
+        'The ticket will be marked resolved. If the problem is still there, reply within {{count}} day and it reopens.',
+      description_other:
+        'The ticket will be marked resolved. If the problem is still there, reply within {{count}} days and it reopens.',
       confirm: 'Confirm',
       cancel: 'Cancel',
       done: 'Marked "{{title}}" as resolved',

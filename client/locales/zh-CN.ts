@@ -2062,7 +2062,7 @@ const zhCN: AppResource = {
       notFound: '这张工单不存在，或你没有查看它的权限。',
       conversation: '沟通记录',
       reopensOnReplyNote:
-        '这张工单已结束。如果问题还在，直接回复就会重新打开。',
+        '这张工单已结束。如果问题还在，{{remaining}}内直接回复就会重新打开。',
       closedNote: '这张工单已结束，不能再回复。如有问题，请新建工单。',
       autoClosedNote:
         '因长时间未收到你的回复，工单已自动关闭，不能再回复。如仍需帮助，请新建工单。',
@@ -2084,8 +2084,10 @@ const zhCN: AppResource = {
     resolve: {
       action: '确认已解决',
       title: '确认“{{title}}”的问题已解决？',
-      description:
-        '工单会标记为已解决。之后你仍可以补充信息，但不会重新打开工单。',
+      description_one:
+        '工单会标记为已解决。如果问题还在，{{count}} 天内直接回复就会重新打开。',
+      description_other:
+        '工单会标记为已解决。如果问题还在，{{count}} 天内直接回复就会重新打开。',
       confirm: '确认',
       cancel: '取消',
       done: '已确认“{{title}}”的问题已解决',
