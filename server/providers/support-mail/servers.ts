@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseManager } from '@nocobase/db';
 import type { ImapSmtpMailProviderConfig } from '@nocobase/app-plugin-mail/server';
@@ -67,6 +68,38 @@ export class SupportMailServers {
     if (Object.keys(providers).length)
       this.config.mergeDefaults({ mail: { providers } });
     return rows;
+  }
+
+  /**
+   * The provider name of a server with these endpoints, setting one up when there is none: connecting a second
+   * Gmail mailbox reuses the first one's server instead of adding another.
+   */
+  async ensure(
+    connection: ReturnType<DatabaseManager['connection']>,
+    input: Omit<MailServerRow, 'id' | 'key'>,
+  ): Promise<string> {
+    const [found] = await connection.query
+      .selectFrom('supportMailServers')
+      .select('key')
+      .where('imapHost', '=', input.imapHost)
+      .where('imapPort', '=', input.imapPort)
+      .where('smtpHost', '=', input.smtpHost)
+      .where('smtpPort', '=', input.smtpPort)
+      .execute();
+    if (found) return String(found.key);
+    const key = this.freshKey(input.imapHost);
+    const now = new Date();
+    await connection.query
+      .insertInto('supportMailServers')
+      .values({
+        id: randomUUID(),
+        key,
+        ...input,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    return key;
   }
 
   /** A provider name for a new server: readable where it shows beside the server's name, and never one in use. */

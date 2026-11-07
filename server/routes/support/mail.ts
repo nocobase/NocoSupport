@@ -24,6 +24,11 @@ import {
   supportMailServersToken,
   supportMailToken,
 } from '../../providers/support-mail.js';
+import { MailServerSchema } from './mail-servers.js';
+import {
+  detectMailServer,
+  systemDns,
+} from '../../providers/support-mail/detect.js';
 import {
   mailError,
   type MailboxInput,
@@ -330,17 +335,19 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ...apiErrorResponses,
         },
       }),
-      apiValidator('query', accountOwner),
+      // Without a service account yet, as when a new mailbox is about to connect, only the providers.
+      apiValidator('query', z.object({ serviceUserId: Id.optional() })),
       async (c) => {
-        const actorId = await service().serviceActor(
-          c.req.valid('query').serviceUserId,
-        );
+        const serviceUserId = c.req.valid('query').serviceUserId;
+        const actorId = serviceUserId
+          ? await service().serviceActor(serviceUserId)
+          : undefined;
         const mail = app.container.resolve(mailServiceToken);
-        const accounts = await mail.listAccounts({ actorId });
+        const accounts = actorId ? await mail.listAccounts({ actorId }) : [];
         const identities = [];
         for (const account of accounts)
           identities.push(
-            ...(await mail.listIdentities({ actorId }, account.id)),
+            ...(await mail.listIdentities({ actorId: actorId! }, account.id)),
           );
         const servers = await app.container
           .resolve(supportMailServersToken)
@@ -353,6 +360,37 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           .map((p) => ({ ...p, label: names.get(p.name) ?? p.label }));
         return c.json({ data: { accounts, identities, providers } });
       },
+    );
+    const dns = systemDns();
+    routes.get(
+      '/supportMailboxes/detect',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'Find the mail servers of an email domain',
+        operationId: 'detectSupportMailServer',
+        description:
+          'Takes the domain only, never the address. Looks at known consumer domains, then MX and SRV records.',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              kind: z.enum(['server', 'oauth', 'unknown']),
+              name: z.string().optional(),
+              type: z.literal('microsoft').optional(),
+              server: z.unknown().optional(),
+            }),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({ domain: z.string().trim().min(3).max(255) }),
+      ),
+      async (c) =>
+        c.json({
+          data: await detectMailServer(c.req.valid('query').domain, dns),
+        }),
     );
     const Provider = z.object({
       type: z.enum(['gmail', 'microsoft', 'imap-smtp']),
@@ -375,29 +413,45 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('header', IdempotencyHeader),
       apiValidator(
         'json',
-        accountOwner.extend({
-          provider: Provider,
-          address: z.email(),
-          displayName: z.string().max(255).optional(),
-          username: z.string().max(255).optional(),
-          password: z.string().min(1).max(4096),
-        }),
+        accountOwner
+          .extend({
+            // A configured provider, or an IMAP/SMTP server to set up (or reuse) on the way.
+            provider: Provider.optional(),
+            server: MailServerSchema.optional(),
+            address: z.email(),
+            displayName: z.string().max(255).optional(),
+            username: z.string().max(255).optional(),
+            password: z.string().min(1).max(4096),
+          })
+          .refine((v) => Boolean(v.provider) !== Boolean(v.server), {
+            message: 'Give either a provider or a server.',
+          }),
       ),
       async (c) => {
-        const { serviceUserId, ...input } = c.req.valid('json');
+        const { serviceUserId, server, provider, ...credentials } =
+          c.req.valid('json');
         const actorId = await service().serviceActor(serviceUserId);
+        const servers = app.container.resolve(supportMailServersToken);
         const intent = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
           principal: `${app.appName}:${userIdOf(c)}`,
           operation: 'supportMailboxes:connect',
-          input: { serviceUserId, ...input },
+          input: { serviceUserId, server, provider, ...credentials },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
-          execute: async () => ({
+          execute: async (connection) => ({
             initialSyncReceivedAfter: new Date().toISOString(),
+            serverKey: server ? await servers.ensure(connection, server) : null,
           }),
         });
+        if (server) await servers.refresh();
+        const input = {
+          ...credentials,
+          provider: intent.data.serverKey
+            ? { type: 'imap-smtp' as const, name: intent.data.serverKey }
+            : provider!,
+        };
         // Credentials are hashed with the input, never stored in the receipt. Mail owns account uniqueness/vault writes.
         const mail = app.container.resolve(mailServiceToken);
         const existing = (await mail.listAccounts({ actorId })).find(

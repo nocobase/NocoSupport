@@ -69,13 +69,17 @@ test('only those allowed to connect mailboxes reach mail servers', async ({
     ['POST', '/supportMailServers'],
     ['PUT', '/supportMailServers/missing'],
     ['DELETE', '/supportMailServers/missing'],
+    ['GET', '/supportMailboxes/detect?domain=gmail.com'],
   ] as const) {
-    expect((await request(path, { method })).status, path).toBe(401);
-    expect(
-      (await send(ordinary, method, path, method === 'GET' ? undefined : input))
-        .status,
+    const body = method === 'GET' ? undefined : input;
+    expect({ path, status: (await request(path, { method })).status }).toEqual({
       path,
-    ).toBe(403);
+      status: 401,
+    });
+    expect({
+      path,
+      status: (await send(ordinary, method, path, body)).status,
+    }).toEqual({ path, status: 403 });
   }
 });
 
@@ -198,4 +202,77 @@ test('the connect list names servers and leaves out what nobody configured', asy
     },
   ]);
   await remove(admin, created.body.data.id);
+});
+
+test('connecting through a common service sets its server up once, and a second mailbox reuses it', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const mail = testApp.application.container.resolve(mailServiceToken);
+  const connect = vi.spyOn(mail, 'connectAccount').mockImplementation(
+    async (_context, input) =>
+      ({
+        id: randomUUID(),
+        address: input.address,
+        provider: input.provider,
+      }) as never,
+  );
+  const user = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: `Mail ${randomUUID().slice(0, 6)}`,
+  });
+  const server = { ...input, name: 'QQ Mail', imapHost: 'IMAP.Reuse.test' };
+  const first = await send(admin, 'POST', '/supportMailboxes/connect', {
+    serviceUserId: user.body.data.id,
+    server,
+    address: 'one@reuse.test',
+    password: 'code',
+  });
+  expect(first.status).toBe(200);
+  const second = await send(admin, 'POST', '/supportMailboxes/connect', {
+    serviceUserId: user.body.data.id,
+    server,
+    address: 'two@reuse.test',
+    password: 'code',
+  });
+  expect(second.status).toBe(200);
+  const rows = (
+    await send(admin, 'GET', '/supportMailServers')
+  ).body.data.filter(
+    (s: { imapHost: string }) => s.imapHost === 'imap.reuse.test',
+  );
+  expect(rows).toHaveLength(1);
+  expect(connect.mock.calls.map(([, call]) => call.provider)).toEqual([
+    { type: 'imap-smtp', name: rows[0].key },
+    { type: 'imap-smtp', name: rows[0].key },
+  ]);
+  // Mail can resolve it at once.
+  expect((await mail.listProviders()).some((p) => p.name === rows[0].key)).toBe(
+    true,
+  );
+
+  const both = await send(admin, 'POST', '/supportMailboxes/connect', {
+    serviceUserId: user.body.data.id,
+    server,
+    provider: { type: 'imap-smtp', name: rows[0].key },
+    address: 'three@reuse.test',
+    password: 'code',
+  });
+  expect(both.status).toBe(400);
+  connect.mockRestore();
+  await remove(admin, rows[0].id);
+});
+
+test('finds a known service from the domain alone', async ({ testApp }) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const found = await send(
+    admin,
+    'GET',
+    '/supportMailboxes/detect?domain=gmail.com',
+  );
+  expect(found.status).toBe(200);
+  expect(found.body.data).toMatchObject({
+    kind: 'server',
+    name: 'Gmail',
+    server: { imapHost: 'imap.gmail.com', smtpPort: 465 },
+  });
 });

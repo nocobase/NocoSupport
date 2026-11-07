@@ -1,7 +1,5 @@
 import { useApiClient, useToaster, useSubmission } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { MailAccountConnector } from '@nocobase/app-plugin-mail/client/components';
-import type { MailProviderView } from '@nocobase/app-plugin-mail/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState } from 'react';
 import {
@@ -13,7 +11,7 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router';
-import { PlusIcon } from 'lucide-react';
+import { PencilIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
@@ -39,7 +37,6 @@ import { Spinner } from '#components/ui/spinner';
 import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
 import { useSettingsLeave } from '../../settings/hooks.js';
-import { RemotePicker } from '../remote-picker.js';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
 import type { Named } from '../types.js';
@@ -47,7 +44,8 @@ import { PRIORITIES } from '../values.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { Choice, MailFailure, TextField } from './shared.js';
-import type { AccountOptions, Mailbox } from './types.js';
+import { ConnectForm, type ConnectRequest } from './connect-form.js';
+import type { AccountOptions, Mailbox, MailServer } from './types.js';
 
 export default function MailboxEditor() {
   const { mailboxId } = useParams();
@@ -75,7 +73,8 @@ export default function MailboxEditor() {
               identityId: '',
               address: '',
               displayName: '',
-              enabled: false,
+              // A new mailbox is meant to work once saved; whoever wants it later turns it off.
+              enabled: true,
               serviceId: null,
               priority: 'normal',
               tagIds: [],
@@ -101,11 +100,6 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
-  const [serviceUser, setServiceUser] = useState<Named | null>(
-    initial.serviceUserId
-      ? { id: initial.serviceUserId, name: initial.displayName }
-      : null,
-  );
   const connect = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
     action: 'connect',
@@ -122,9 +116,49 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     busy || outcome.submission.submitting,
   );
   const accounts = useListData<{ data: AccountOptions }>(
-    `supportMailboxes/accounts?serviceUserId=${encodeURIComponent(draft.serviceUserId)}`,
-    { active: Boolean(draft.serviceUserId && connect.can) },
+    draft.serviceUserId
+      ? `supportMailboxes/accounts?serviceUserId=${encodeURIComponent(draft.serviceUserId)}`
+      : 'supportMailboxes/accounts',
+    { active: connect.can },
   );
+  const servers = useListData<{ data: MailServer[] }>('supportMailServers', {
+    active: connect.can,
+  });
+  // The account just connected, chosen once the list that holds it has reloaded.
+  const [connected, setConnected] = useState<string>();
+  const pick = (id: string) => {
+    const account = accounts.data?.data.accounts.find((a) => a.id === id);
+    const identity = accounts.data?.data.identities.find(
+      (i) =>
+        i.accountId === id &&
+        i.canSend &&
+        i.address.toLowerCase() === account?.address.toLowerCase(),
+    );
+    setDraft((old) => ({
+      ...old,
+      accountId: id,
+      identityId: identity?.id ?? '',
+    }));
+  };
+  // Adjusted while rendering, as React advises for state that follows loaded data.
+  if (
+    connected &&
+    accounts.data?.data.accounts.some((a) => a.id === connected)
+  ) {
+    setConnected(undefined);
+    pick(connected);
+  }
+  const connectedAddress =
+    accounts.data?.data.accounts.find((a) => a.id === draft.accountId)
+      ?.address ?? '';
+  // A new mailbox connects first; what it is called and how it makes tickets comes after.
+  const connecting = !initial.id && !draft.accountId;
+  const accountServer = (() => {
+    const account = accounts.data?.data.accounts.find(
+      (a) => a.id === initial.accountId,
+    );
+    return servers.data?.data.find((s) => s.key === account?.provider.name);
+  })();
   const defaults = useListData<{ data: { services: Named[]; tags: Named[] } }>(
     'supportMailboxes/defaults',
   );
@@ -156,57 +190,66 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
       setBusy(false);
     }
   }
-  async function createServiceUser() {
+  /** The dedicated account a new mailbox connects under, made on its first connection and kept for a retry. */
+  async function serviceUserFor(name: string): Promise<string | undefined> {
+    if (draft.serviceUserId) return draft.serviceUserId;
+    const json = { name };
+    const result = await action.run(json, (key) =>
+      api.request<{ data: Named }>({
+        path: 'supportMailboxes/serviceUsers',
+        method: 'POST',
+        json,
+        headers: { 'Idempotency-Key': key },
+      }),
+    );
+    if (!result) return undefined;
+    setDraft((old) => ({ ...old, serviceUserId: result.data.id }));
+    return result.data.id;
+  }
+  async function connectMailbox(request: ConnectRequest) {
     setBusy(true);
     setError(undefined);
     try {
-      const result = await action.run(
-        { name: draft.displayName || t('mail.serviceName') },
-        (key) =>
-          api.request<{ data: Named }>({
-            path: 'supportMailboxes/serviceUsers',
-            method: 'POST',
-            json: { name: draft.displayName || t('mail.serviceName') },
-            headers: { 'Idempotency-Key': key },
-          }),
+      const serviceUserId = await serviceUserFor(request.address);
+      if (!serviceUserId) return;
+      const input = {
+        serviceUserId,
+        displayName: draft.displayName || undefined,
+        ...request,
+        username: request.username || undefined,
+      };
+      const result = await action.run(input, (key) =>
+        api.request<{ data: { id: string } }>({
+          path: 'supportMailboxes/connect',
+          method: 'POST',
+          json: input,
+          headers: { 'Idempotency-Key': key },
+        }),
       );
-      if (result) {
-        setServiceUser(result.data);
-        setDraft((old) => ({
-          ...old,
-          serviceUserId: result.data.id,
-          accountId: '',
-          identityId: '',
-        }));
-      }
+      if (result) setConnected(result.data.id);
+      accounts.reload();
+      servers.reload();
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
     }
   }
-  async function connectProvider(
-    provider: MailProviderView,
-    credentials?: {
-      address: string;
-      username: string;
-      password: string;
-      displayName?: string;
-    },
-  ) {
+  async function authorize(provider: { type: string; name: string }) {
     setBusy(true);
     setError(undefined);
     try {
+      const serviceUserId = await serviceUserFor(
+        draft.displayName || t('mail.serviceName'),
+      );
+      if (!serviceUserId) return;
       const input = {
-        serviceUserId: draft.serviceUserId,
+        serviceUserId,
         provider: { type: provider.type, name: provider.name },
-        ...credentials,
       };
       const result = await action.run(input, (key) =>
         api.request<{ data: { authorizationUrl?: string } }>({
-          path: credentials
-            ? 'supportMailboxes/connect'
-            : 'supportMailboxes/authorize',
+          path: 'supportMailboxes/authorize',
           method: 'POST',
           json: input,
           headers: { 'Idempotency-Key': key },
@@ -214,7 +257,6 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
       );
       if (result?.data.authorizationUrl)
         window.location.assign(result.data.authorizationUrl);
-      accounts.reload();
     } catch (e) {
       setError(e);
     } finally {
@@ -247,7 +289,24 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
         }
       />
       <MailFailure error={error} />
+      {connect.can && connecting && accounts.data ? (
+        <Card className='max-w-4xl'>
+          <CardHeader>
+            <CardTitle>{t('mail.connect')}</CardTitle>
+            <CardDescription>{t('mail.connectHint')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConnectForm
+              providers={accounts.data.data.providers}
+              busy={busy}
+              onConnect={(request) => void connectMailbox(request)}
+              onAuthorize={(provider) => void authorize(provider)}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
       <form
+        hidden={connecting}
         id='mailbox-form'
         onSubmit={(e) => {
           e.preventDefault();
@@ -278,75 +337,29 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 required
                 disabled={locked}
               />
-              {connect.can && !initial.id ? (
-                <Field>
-                  <FieldLabel htmlFor='mail-service-user'>
-                    {t('mail.serviceUser')}
-                  </FieldLabel>
-                  <RemotePicker
-                    id='mail-service-user'
-                    path='supportMailboxes/serviceUsers'
-                    value={serviceUser}
-                    onChange={(v) => {
-                      setServiceUser(v);
-                      setDraft((old) => ({
-                        ...old,
-                        serviceUserId: v?.id ?? '',
-                        accountId: '',
-                        identityId: '',
-                      }));
-                    }}
-                    placeholder={t('mail.chooseServiceUser')}
-                    disabled={locked}
-                  />
-                  <Button
-                    type='button'
-                    variant='outline'
-                    disabled={locked}
-                    onClick={() => void createServiceUser()}
-                  >
-                    {t('mail.createServiceUser')}
-                  </Button>
-                </Field>
-              ) : null}
-              {accounts.error && connect.can ? (
-                <LoadError error={accounts.error} onRetry={accounts.reload} />
-              ) : null}
-              {connect.can && !initial.id ? (
-                <Choice
-                  label={t('mail.account')}
-                  value={draft.accountId || '__none__'}
-                  options={[
-                    { value: '__none__', label: t('mail.chooseAccount') },
-                    ...(accounts.data?.data.accounts ?? []).map((a) => ({
-                      value: a.id,
-                      label: a.address,
-                    })),
-                  ]}
-                  onChange={(id) => {
-                    const identity = accounts.data?.data.identities.find(
-                      (i) =>
-                        i.accountId === id &&
-                        i.canSend &&
-                        i.address.toLowerCase() ===
-                          accounts.data?.data.accounts
-                            .find((a) => a.id === id)
-                            ?.address.toLowerCase(),
-                    );
-                    setDraft((old) => ({
-                      ...old,
-                      accountId: id === '__none__' ? '' : id,
-                      identityId: identity?.id ?? '',
-                    }));
-                  }}
-                  disabled={locked || !draft.serviceUserId}
-                />
-              ) : (
-                <Field>
-                  <FieldLabel>{t('mail.address')}</FieldLabel>
-                  <p>{initial.address}</p>
-                </Field>
-              )}
+              <Field>
+                <FieldLabel>{t('mail.address')}</FieldLabel>
+                <div className='flex items-center gap-3'>
+                  <p>{initial.address || connectedAddress}</p>
+                  {initial.id ? null : (
+                    <Button
+                      type='button'
+                      variant='link'
+                      className='h-auto p-0'
+                      disabled={locked}
+                      onClick={() =>
+                        setDraft((old) => ({
+                          ...old,
+                          accountId: '',
+                          identityId: '',
+                        }))
+                      }
+                    >
+                      {t('mail.changeMailbox')}
+                    </Button>
+                  )}
+                </div>
+              </Field>
               <Field orientation='horizontal'>
                 <Switch
                   id='mail-enabled'
@@ -471,60 +484,41 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           </CardContent>
         </Card>
       </form>
-      {connect.can && draft.serviceUserId && !initial.id && accounts.data ? (
+      {connect.can && initial.id && accountServer ? (
         <Card className='mt-6 max-w-4xl'>
           <CardHeader>
-            <CardTitle>{t('mail.connect')}</CardTitle>
-            <CardDescription>{t('mail.connectHint')}</CardDescription>
+            <CardTitle>{t('mail.server')}</CardTitle>
+            <CardDescription>{t('mail.serverHint')}</CardDescription>
             <CardAction>
               <Button
                 variant='outline'
                 render={
-                  <Link to={{ pathname: 'server', search: location.search }} />
+                  <Link
+                    to={{
+                      pathname: `server/${accountServer.id}`,
+                      search: location.search,
+                    }}
+                  />
                 }
                 nativeButton={false}
                 onClick={leave.allow}
               >
-                <PlusIcon data-icon='inline-start' />
-                {t('mail.addServer')}
+                <PencilIcon data-icon='inline-start' />
+                {t('mail.editServer')}
               </Button>
             </CardAction>
           </CardHeader>
-          <CardContent>
-            <MailAccountConnector
-              providers={accounts.data.data.providers}
-              connectedAccountCount={(p) =>
-                accounts.data!.data.accounts.filter(
-                  (a) =>
-                    a.provider.name === p.name && a.provider.type === p.type,
-                ).length
-              }
-              labels={{
-                accountType: t('mail.provider'),
-                chooseAccountType: t('mail.chooseProvider'),
-                connect: t('mail.connect'),
-                connecting: t('mail.connecting'),
-                connectedAccounts: (count) =>
-                  t('mail.connectedAccounts', { count }),
-                capability: () => t('mail.providerFeature'),
-                configurationRequired: t('mail.providerSetup'),
-                emailAddress: t('mail.address'),
-                username: t('mail.username'),
-                password: t('mail.password'),
-                displayName: t('mail.displayName'),
-              }}
-              onConnect={(p) => {
-                if (!busy) void connectProvider(p);
-              }}
-              onConnectCredentials={(p, credentials) => {
-                if (!busy) void connectProvider(p, credentials);
-              }}
-            />
+          <CardContent className='text-sm'>
+            <p className='font-medium'>{accountServer.name}</p>
+            <p className='text-muted-foreground'>
+              IMAP {accountServer.imapHost}:{accountServer.imapPort} · SMTP{' '}
+              {accountServer.smtpHost}:{accountServer.smtpPort}
+            </p>
           </CardContent>
         </Card>
       ) : null}
       {leave.dialog}
-      <Outlet context={{ reload: accounts.reload }} />
+      <Outlet context={{ reload: servers.reload }} />
     </PageContainer>
   );
 }

@@ -632,12 +632,7 @@ const enUS = {
     sender: 'Mailbox and sender',
     senderHint:
       'Customers see this shared name, regardless of which colleague replies.',
-    serviceUser: 'Service account',
-    chooseServiceUser: 'Choose a service account',
-    createServiceUser: 'Create dedicated service account',
     serviceName: 'Customer support mailbox',
-    account: 'Connected mailbox',
-    chooseAccount: 'Choose a connected mailbox',
     defaults: 'Ticket defaults',
     defaultsHint: 'Applied when a new message creates a ticket.',
     service: 'Default service',
@@ -657,14 +652,22 @@ const enUS = {
     defaultAckZh: '已收到您的邮件，工单编号 #{{number}}。',
     connect: 'Connect mailbox',
     connectHint:
-      'Connect the shared mailbox to the selected dedicated service account.',
-    servers: 'Mail servers',
-    serversHint:
-      'The IMAP and SMTP servers support mailboxes connect through. A change applies to mailboxes already connected.',
-    addServer: 'Add mail server',
+      'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',
+    changeMailbox: 'Change mailbox',
+    server: 'Mail server',
+    serverHint: 'Changes apply to every mailbox connected through this server.',
+    passwordHint:
+      'Gmail, QQ Mail and most others need an app password or authorization code here, not the sign-in password.',
+    detecting: 'Finding the mail servers…',
+    detected: 'Connects through {{name}}.',
+    changeServer: 'Change servers',
+    notDetected:
+      'The mail servers for this address were not found. Enter them below.',
+    detectedOauth:
+      'This is a {{name}} mailbox. Connecting opens its sign-in page.',
+    oauthOnly:
+      'This is a {{name}} mailbox, which signs in only through OAuth. An administrator has to set that up in the server configuration first.',
     editServer: 'Edit mail server',
-    noServers: 'No mail servers yet',
-    serverPreset: 'Service',
     serverName: 'Name',
     imapHost: 'IMAP server',
     imapPort: 'IMAP port',
@@ -677,18 +680,6 @@ const enUS = {
     sentCopyClient: 'NocoSupport saves them',
     sentCopiesHint:
       'Replies from customers are matched to tickets through sent copies. Choose NocoSupport when the server does not keep what is sent over SMTP.',
-    deleteServerTitle: 'Delete {{name}}?',
-    deleteServerDescription:
-      'Mailboxes can no longer connect through this server.',
-    serverDeleted: '{{name}} deleted',
-    presets: {
-      custom: 'Other (enter the servers)',
-      gmail: 'Gmail',
-      qq: 'QQ Mail',
-      netease163: 'NetEase 163',
-      feishu: 'Feishu Mail',
-      exmail: 'Tencent Exmail',
-    },
     provider: 'Email provider',
     chooseProvider: 'Choose an email provider',
     connecting: 'Connecting…',

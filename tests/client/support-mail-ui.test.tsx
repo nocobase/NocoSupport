@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Outlet, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   renderSupport,
@@ -17,7 +17,6 @@ import {
 import MailboxesPage from '../../client/pages/support/mail/mailboxes.js';
 import MailboxEditor from '../../client/pages/support/mail/mailbox-editor.js';
 import MailServerDialog from '../../client/pages/support/mail/mail-server-dialog.js';
-import MailServersPage from '../../client/pages/support/mail/mail-servers.js';
 import PendingMailPage from '../../client/pages/support/mail/pending.js';
 import PendingMailDetail from '../../client/pages/support/mail/pending-detail.js';
 import { TicketMailPanel } from '../../client/pages/support/mail/ticket-panel.js';
@@ -25,9 +24,6 @@ import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
 afterEach(cleanup);
-const OutletWith = ({ reload }: { reload(): void }) => (
-  <Outlet context={{ reload }} />
-);
 const mailbox = {
   id: 'box-1',
   serviceUserId: 'service-1',
@@ -65,10 +61,10 @@ function Pages() {
   return (
     <Routes>
       <Route path='/mailboxes' element={<MailboxesPage />}>
-        <Route path='new' element={<MailboxEditor />}>
-          <Route path='server' element={<MailServerDialog />} />
+        <Route path='new' element={<MailboxEditor />} />
+        <Route path=':mailboxId/edit' element={<MailboxEditor />}>
+          <Route path='server/:serverId' element={<MailServerDialog />} />
         </Route>
-        <Route path=':mailboxId/edit' element={<MailboxEditor />} />
       </Route>
       <Route path='/pending-mail' element={<PendingMailPage />}>
         <Route path=':id' element={<PendingMailDetail />} />
@@ -366,133 +362,230 @@ const server = {
   sentCopyMode: 'server',
 };
 
-it('fills a new mail server from a common service and saves it', async () => {
-  const user = userEvent.setup();
-  const posted: unknown[] = [];
-  const reload = vi.fn();
-  await renderSupport(
-    <Routes>
-      <Route path='/' element={<OutletWith reload={reload} />}>
-        <Route index element={<p>closed</p>} />
-        <Route path='server' element={<MailServerDialog />} />
-      </Route>
-    </Routes>,
-    {
-      route: '/server',
-      grants,
-      api: (call) => {
-        if (call.method === 'POST') {
-          posted.push(call.json);
-          return { data: server };
-        }
-        return apiError(404, 'NOT_HANDLED');
-      },
-    },
-  );
-  await user.click(
-    await screen.findByRole('combobox', { name: enUS.mail.serverPreset }),
-  );
-  await user.click(await screen.findByRole('option', { name: 'Gmail' }));
-  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('imap.gmail.com');
-  await user.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() =>
-    expect(posted).toEqual([
-      {
-        name: 'Gmail',
-        imapHost: 'imap.gmail.com',
-        imapPort: 993,
-        imapSecure: true,
-        smtpHost: 'smtp.gmail.com',
-        smtpPort: 465,
-        smtpSecure: true,
-        sentCopyMode: 'server',
-      },
-    ]),
-  );
-  await waitFor(() => expect(reload).toHaveBeenCalled());
-});
+const workspace = {
+  imapHost: 'imap.gmail.com',
+  imapPort: 993,
+  imapSecure: true,
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 465,
+  smtpSecure: true,
+  sentCopyMode: 'server',
+};
 
-it('offers no common services when editing, and explains a server still in use', async () => {
-  const user = userEvent.setup();
-  await renderSupport(
-    <Routes>
-      <Route path='/servers' element={<MailServersPage />}>
-        <Route path=':serverId/edit' element={<MailServerDialog />} />
-      </Route>
-    </Routes>,
-    {
-      route: '/servers/server-1/edit',
-      grants,
-      api: (call) => {
-        if (call.method === 'GET' && call.path === 'supportMailServers')
-          return { data: [server] };
-        if (call.method === 'DELETE')
-          return apiError(400, 'MAIL_SERVER_IN_USE');
-        return apiError(404, 'NOT_HANDLED');
-      },
-    },
-  );
-  expect(
-    await screen.findByDisplayValue('imap.example.test'),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole('combobox', { name: enUS.mail.serverPreset }),
-  ).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Cancel' }));
-  await user.click(await screen.findByRole('button', { name: 'Delete' }));
-  await user.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: /Delete/,
-    }),
-  );
-  expect(
-    await screen.findByText(enUS.mail.reasons.MAIL_SERVER_IN_USE),
-  ).toBeInTheDocument();
-});
-
-it('adds a mail server over the unsaved mailbox form, without asking to discard it', async () => {
-  const user = userEvent.setup();
-  const reloads: string[] = [];
+/** A new mailbox, which opens on its connect card, with what detection finds for each domain. */
+async function openConnect(
+  posted: { path: string; json: unknown }[],
+  detect: Record<string, unknown>,
+  accounts: () => unknown = () => ({
+    accounts: [],
+    identities: [],
+    providers: [],
+  }),
+) {
+  const asked: string[] = [];
   await renderSupport(<Pages />, {
     route: '/mailboxes/new',
     grants,
     api: (call) => {
+      if (call.method === 'POST')
+        posted.push({ path: call.path, json: call.json });
+      if (call.path === 'supportMailboxes/detect') {
+        const domain = String(call.query?.domain);
+        asked.push(domain);
+        return { data: detect[domain] ?? { kind: 'unknown' } };
+      }
       if (
         call.path === 'supportMailboxes/serviceUsers' &&
         call.method === 'POST'
       )
-        return { data: { id: 'service-1', name: 'Atlas' } };
-      if (call.path === 'supportMailServers' && call.method === 'POST')
-        return { data: server };
-      if (call.path === 'supportMailboxes/accounts') {
-        reloads.push(call.path);
-        return { data: { accounts: [], identities: [], providers: [] } };
-      }
+        return { data: { id: 'service-1', name: 'help@acme.test' } };
+      if (call.path === 'supportMailboxes/connect')
+        return { data: { id: 'account-new' } };
+      if (call.path.startsWith('supportMailboxes/accounts'))
+        return { data: accounts() };
       return answers(call);
     },
   });
-  const name = await screen.findByLabelText(enUS.mail.displayName);
-  await user.type(name, 'Draft');
-  await user.click(
-    screen.getByRole('button', { name: enUS.mail.createServiceUser }),
+  await screen.findByText(enUS.mail.connectHint);
+  return asked;
+}
+
+it('finds the servers from the address, so a mailbox connects with its address and code alone', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  let connected = false;
+  const asked = await openConnect(
+    posted,
+    {
+      'acme.test': {
+        kind: 'server',
+        name: 'Google Workspace',
+        server: workspace,
+      },
+    },
+    () => ({
+      accounts: connected
+        ? [
+            {
+              id: 'account-new',
+              address: 'help@acme.test',
+              provider: { type: 'imap-smtp', name: 'imap-gmail-com' },
+            },
+          ]
+        : [],
+      identities: connected
+        ? [
+            {
+              id: 'identity-new',
+              accountId: 'account-new',
+              address: 'help@acme.test',
+              canSend: true,
+            },
+          ]
+        : [],
+      providers: [],
+    }),
   );
-  await user.click(
-    await screen.findByRole('button', { name: enUS.mail.addServer }),
-  );
-  await screen.findByRole('combobox', { name: enUS.mail.serverPreset });
+  // Nothing else is asked for until the mailbox is connected.
+  expect(screen.getByLabelText(enUS.mail.displayName)).not.toBeVisible();
+  const connect = screen.getByRole('button', { name: enUS.mail.connect });
+  expect(connect).toBeDisabled();
+  await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
   expect(
-    screen.queryByText(enUS.settings.discardTitle),
-  ).not.toBeInTheDocument();
-  const before = reloads.length;
-  await user.click(screen.getByRole('button', { name: enUS.actions.cancel }));
+    await screen.findByText(/Connects through Google Workspace/),
+  ).toBeInTheDocument();
+  // Only the domain is sent to be looked up, never the address.
+  expect(asked).toEqual(['acme.test']);
+  expect(screen.queryByLabelText(/^IMAP server/)).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText(/^Password/), 'code-123');
+  connected = true;
+  await user.click(connect);
   await waitFor(() =>
     expect(
-      screen.queryByRole('combobox', { name: enUS.mail.serverPreset }),
-    ).not.toBeInTheDocument(),
+      posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+    ).toEqual({
+      serviceUserId: 'service-1',
+      server: { name: 'Google Workspace', ...workspace },
+      address: 'help@acme.test',
+      password: 'code-123',
+    }),
+  );
+  // The service account is made on the way, named after the mailbox.
+  expect(
+    posted.find((p) => p.path === 'supportMailboxes/serviceUsers')?.json,
+  ).toEqual({ name: 'help@acme.test' });
+  // The account just connected is chosen, and the rest of the form follows.
+  await waitFor(() =>
+    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+  );
+  expect(screen.getByText('help@acme.test')).toBeInTheDocument();
+  expect(screen.getByRole('switch', { name: enUS.mail.enabled })).toBeChecked();
+  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Atlas');
+  expect(screen.getByRole('button', { name: enUS.actions.save })).toBeEnabled();
+});
+
+it('asks for the servers when none are found, and lets found ones be changed', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  await openConnect(posted, {
+    'acme.test': {
+      kind: 'server',
+      name: 'Google Workspace',
+      server: workspace,
+    },
+  });
+  await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.changeServer }),
+  );
+  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('imap.gmail.com');
+
+  await user.clear(screen.getByLabelText(/^Email address/));
+  await user.type(screen.getByLabelText(/^Email address/), 'help@corp.test');
+  expect(await screen.findByText(enUS.mail.notDetected)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('');
+  await user.type(screen.getByLabelText(/^Password/), 'secret');
+  await user.type(screen.getByLabelText(/^IMAP server/), 'mail.corp.test');
+  await user.type(screen.getByLabelText(/^SMTP server/), 'mail.corp.test');
+  await user.click(screen.getByRole('button', { name: enUS.mail.connect }));
+  await waitFor(() =>
+    expect(
+      posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+    ).toMatchObject({
+      server: {
+        name: 'corp.test',
+        imapHost: 'mail.corp.test',
+        smtpHost: 'mail.corp.test',
+      },
+      address: 'help@corp.test',
+    }),
+  );
+});
+
+it('says a Microsoft 365 mailbox needs OAuth set up, instead of trying a password', async () => {
+  const user = userEvent.setup();
+  await openConnect([], {
+    'contoso.test': { kind: 'oauth', name: 'Microsoft 365', type: 'microsoft' },
+  });
+  await user.type(screen.getByLabelText(/^Email address/), 'help@contoso.test');
+  expect(
+    await screen.findByText(/signs in only through OAuth/),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: enUS.mail.connect }),
+  ).toBeDisabled();
+});
+
+it('edits the server a mailbox connects through over its form, without asking to discard the form', async () => {
+  const user = userEvent.setup();
+  const saved: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/box-1/edit',
+    grants,
+    api: (call) => {
+      if (call.path === 'supportMailServers') return { data: [server] };
+      if (
+        call.path === 'supportMailServers/server-1' &&
+        call.method === 'PUT'
+      ) {
+        saved.push(call.json);
+        return { data: server };
+      }
+      if (call.path === 'supportMailboxes/accounts')
+        return {
+          data: {
+            accounts: [
+              {
+                id: mailbox.accountId,
+                address: mailbox.address,
+                provider: { type: 'imap-smtp', name: server.key },
+              },
+            ],
+            identities: [],
+            providers: [],
+          },
+        };
+      return answers(call);
+    },
+  });
+  expect(await screen.findByText(enUS.mail.server)).toBeInTheDocument();
+  await user.clear(screen.getByLabelText(enUS.mail.displayName));
+  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Unsaved');
+  await user.click(screen.getByRole('button', { name: enUS.mail.editServer }));
+  const port = await screen.findByLabelText(/^IMAP port/);
+  expect(
+    screen.queryByText(enUS.settings.discardTitle),
+  ).not.toBeInTheDocument();
+  await user.clear(port);
+  await user.type(port, '143');
+  await user.click(screen.getByRole('button', { name: enUS.actions.save }));
+  await waitFor(() => expect(saved).toMatchObject([{ imapPort: 143 }]));
+  await waitFor(() =>
+    expect(screen.queryByLabelText(/^IMAP port/)).not.toBeInTheDocument(),
   );
   expect(
     screen.queryByText(enUS.settings.discardTitle),
   ).not.toBeInTheDocument();
-  expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Draft');
-  expect(reloads.length).toBe(before);
+  expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Unsaved');
 });

@@ -6,14 +6,8 @@ import { useOutletContext, useParams } from 'react-router';
 import { FIELD_GRID } from '#components/form-grid';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
+import { Field, FieldDescription, FieldGroup } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../load-error.js';
@@ -22,32 +16,20 @@ import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
-import { MAIL_SERVER_PRESETS } from './mail-server-presets.js';
-import { Choice, MailFailure, TextField } from './shared.js';
+import { ServerFields } from './server-fields.js';
+import { MailFailure, TextField } from './shared.js';
 import type { MailServer, MailServerInput } from './types.js';
 
 const FORM_ID = 'mail-server-form';
-const BLANK: MailServerInput = {
-  name: '',
-  imapHost: '',
-  imapPort: 993,
-  imapSecure: true,
-  smtpHost: '',
-  smtpPort: 465,
-  smtpSecure: true,
-  sentCopyMode: 'server',
-};
 
 /**
- * `servers/new`, `servers/:serverId/edit` and, over the unsaved mailbox form, `new/server`: an IMAP/SMTP server,
- * filled in by hand or from a common service.
+ * `:mailboxId/edit/server/:serverId`, over the mailbox form: the server a mailbox connects through. A change applies
+ * to every mailbox connected through it.
  */
 export default function MailServerDialog(): ReactElement {
   const { t } = useTranslation();
   const { serverId } = useParams();
-  const list = useListData<{ data: MailServer[] }>('supportMailServers', {
-    active: Boolean(serverId),
-  });
+  const list = useListData<{ data: MailServer[] }>('supportMailServers');
   const row = list.data?.data.find((s) => s.id === serverId);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -55,15 +37,15 @@ export default function MailServerDialog(): ReactElement {
   const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
     <RouteDialog
-      title={t(serverId ? 'mail.editServer' : 'mail.addServer')}
+      title={t('mail.editServer')}
       beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      {serverId && list.error ? (
+      {list.error ? (
         <LoadError error={list.error} onRetry={list.reload} />
-      ) : serverId && list.loading ? (
+      ) : list.loading ? (
         <FormSkeleton />
-      ) : serverId && !row ? (
+      ) : !row ? (
         <LoadError error={undefined} notFound onRetry={list.reload} />
       ) : (
         <ServerForm
@@ -112,7 +94,7 @@ function ServerForm({
   onSubmittingChange,
   onDirtyChange,
 }: {
-  readonly row: MailServer | undefined;
+  readonly row: MailServer;
   readonly onSubmittingChange: (submitting: boolean) => void;
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -122,27 +104,22 @@ function ServerForm({
   const { session } = useAuthentication();
   const { reload } = useOutletContext<{ reload: () => void }>();
   const outcome = usePendingOutcome<MailServerInput>(
-    `${session?.user.id}:support:${FORM_ID}:${row?.id ?? 'new'}`,
+    `${session?.user.id}:support:${FORM_ID}:${row.id}`,
   );
-  const initial: MailServerInput = row ?? BLANK;
+  const initial: MailServerInput = {
+    name: row.name,
+    imapHost: row.imapHost,
+    imapPort: row.imapPort,
+    imapSecure: Boolean(row.imapSecure),
+    smtpHost: row.smtpHost,
+    smtpPort: row.smtpPort,
+    smtpSecure: Boolean(row.smtpSecure),
+    sentCopyMode: row.sentCopyMode,
+  };
   const [draft, setDraft] = useState<MailServerInput>(initial);
-  const [preset, setPreset] = useState('custom');
   const [error, setError] = useState<unknown>();
   const locked = outcome.submission.submitting || outcome.unknown;
   onDirtyChange(JSON.stringify(draft) !== JSON.stringify(initial));
-  const update = <K extends keyof MailServerInput>(
-    key: K,
-    value: MailServerInput[K],
-  ) => setDraft((old) => ({ ...old, [key]: value }));
-  const port = (value: string) => Number(value.replace(/\D/g, '').slice(0, 5));
-
-  function choosePreset(id: string) {
-    setPreset(id);
-    const found = MAIL_SERVER_PRESETS.find((p) => p.id === id);
-    if (!found) return;
-    const { id: _id, ...endpoints } = found;
-    setDraft({ name: t(`mail.presets.${id}`), ...endpoints });
-  }
 
   async function submit(again?: MailServerInput) {
     const json = again ?? draft;
@@ -151,8 +128,8 @@ function ServerForm({
     try {
       const result = await outcome.run(json, (key) =>
         api.request<{ data: MailServer }>({
-          path: row ? `supportMailServers/${row.id}` : 'supportMailServers',
-          method: row ? 'PUT' : 'POST',
+          path: `supportMailServers/${row.id}`,
+          method: 'PUT',
           headers: { 'Idempotency-Key': key },
           json,
         }),
@@ -190,112 +167,18 @@ function ServerForm({
         }}
       />
       <FieldGroup className={FIELD_GRID}>
-        {row ? null : (
-          <Choice
-            label={t('mail.serverPreset')}
-            value={preset}
-            options={[
-              { value: 'custom', label: t('mail.presets.custom') },
-              ...MAIL_SERVER_PRESETS.map((p) => ({
-                value: p.id,
-                label: t(`mail.presets.${p.id}`),
-              })),
-            ]}
-            onChange={choosePreset}
-            disabled={locked}
-          />
-        )}
-        <TextField
-          label={t('mail.serverName')}
-          value={draft.name}
-          onChange={(v) => update('name', v)}
-          required
-          disabled={locked}
-        />
-        <TextField
-          label={t('mail.imapHost')}
-          value={draft.imapHost}
-          onChange={(v) => update('imapHost', v)}
-          required
-          disabled={locked}
-        />
-        <TextField
-          label={t('mail.imapPort')}
-          value={String(draft.imapPort || '')}
-          onChange={(v) => update('imapPort', port(v))}
-          required
-          disabled={locked}
-        />
-        <TextField
-          label={t('mail.smtpHost')}
-          value={draft.smtpHost}
-          onChange={(v) => update('smtpHost', v)}
-          required
-          disabled={locked}
-        />
-        <TextField
-          label={t('mail.smtpPort')}
-          value={String(draft.smtpPort || '')}
-          onChange={(v) => update('smtpPort', port(v))}
-          required
-          disabled={locked}
-        />
-        <SecureSwitch
-          id='mail-server-imap-secure'
-          label={t('mail.imapSecure')}
-          checked={draft.imapSecure}
-          onChange={(v) => update('imapSecure', v)}
-          disabled={locked}
-        />
-        <SecureSwitch
-          id='mail-server-smtp-secure'
-          label={t('mail.smtpSecure')}
-          checked={draft.smtpSecure}
-          onChange={(v) => update('smtpSecure', v)}
-          disabled={locked}
-        />
         <Field data-wide>
-          <Choice
-            label={t('mail.sentCopies')}
-            value={draft.sentCopyMode}
-            options={[
-              { value: 'server', label: t('mail.sentCopyServer') },
-              { value: 'client', label: t('mail.sentCopyClient') },
-            ]}
-            onChange={(v) =>
-              update('sentCopyMode', v as MailServerInput['sentCopyMode'])
-            }
+          <TextField
+            label={t('mail.serverName')}
+            value={draft.name}
+            onChange={(v) => setDraft((old) => ({ ...old, name: v }))}
+            required
             disabled={locked}
           />
-          <FieldDescription>{t('mail.sentCopiesHint')}</FieldDescription>
+          <FieldDescription>{t('mail.serverHint')}</FieldDescription>
         </Field>
+        <ServerFields value={draft} onChange={setDraft} disabled={locked} />
       </FieldGroup>
     </form>
-  );
-}
-
-function SecureSwitch({
-  id,
-  label,
-  checked,
-  onChange,
-  disabled,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly checked: boolean;
-  readonly onChange: (checked: boolean) => void;
-  readonly disabled: boolean;
-}) {
-  return (
-    <Field orientation='horizontal'>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-    </Field>
   );
 }

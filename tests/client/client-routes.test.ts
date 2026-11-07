@@ -216,11 +216,8 @@ describe('app client routes', () => {
       ...[
         'supportMailboxes',
         'supportMailboxNew',
-        'supportMailboxNewServer',
-        'supportMailServers',
-        'supportMailServerNew',
-        'supportMailServerEdit',
         'supportMailboxEdit',
+        'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },

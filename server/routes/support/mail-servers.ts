@@ -30,9 +30,10 @@ const Host = z
   .trim()
   .min(1)
   .max(255)
-  .regex(/^[a-zA-Z0-9.:_-]+$/);
+  .regex(/^[a-zA-Z0-9.:_-]+$/)
+  .transform((host) => host.toLowerCase());
 const Port = z.number().int().min(1).max(65535);
-const Server = z.object({
+export const MailServerSchema = z.object({
   name: z
     .string()
     .trim()
@@ -47,7 +48,7 @@ const Server = z.object({
   smtpSecure: z.boolean(),
   sentCopyMode: z.enum(['server', 'client']),
 });
-const ServerView = Server.extend({ id: Id, key: z.string() });
+const ServerView = MailServerSchema.extend({ id: Id, key: z.string() });
 const tags = ['Support mail'];
 
 /** The IMAP/SMTP servers mailboxes connect through; connecting a mailbox needs the same permission. */
@@ -97,7 +98,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('header', IdempotencyHeader),
-      apiValidator('json', Server),
+      apiValidator('json', MailServerSchema),
       async (c) => {
         const input = c.req.valid('json');
         const result = await executeIdempotentMutation({
@@ -142,7 +143,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('param', Params),
       apiValidator('header', IdempotencyHeader),
-      apiValidator('json', Server),
+      apiValidator('json', MailServerSchema),
       async (c) => {
         const input = c.req.valid('json');
         const { id } = c.req.valid('param');
