@@ -650,8 +650,9 @@ function Conversation({
           </li>
         ) : (
           timeline.entries.map((message, index) => {
-            const author =
-              message.kind === 'support'
+            const author = message.byAgent
+              ? t('portal.ticket.agent')
+              : message.kind === 'support'
                 ? t('portal.ticket.support', { name: message.author.name })
                 : message.author.name;
             return (
@@ -671,9 +672,9 @@ function Conversation({
                   speaker={{
                     side: message.kind === 'support' ? 'staff' : 'customer',
                     // The name is all the portal is told of who wrote it, and it colours the avatar alike each time.
-                    id: message.author.name,
+                    id: message.author.name || author,
                     name: author,
-                    avatarName: message.author.name,
+                    avatarName: message.author.name || author,
                   }}
                   files={message.files}
                 >

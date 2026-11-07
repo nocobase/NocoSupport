@@ -108,6 +108,10 @@ const ApiMessage = z
     at: Instant,
     kind: z.enum(['customer', 'support']),
     author: z.object({ name: z.string() }),
+    byAgent: z.boolean().meta({
+      description:
+        'A reply an agent sent itself, which its content also says; `author.name` is empty.',
+    }),
     content: z.string(),
     attachments: z
       .array(
@@ -394,6 +398,7 @@ export function integrationRoutes(
             ? (staff.get(str(row.actorId))?.name ?? '')
             : (customers.get(str(row.actorId))?.name ?? str(contact?.name)),
         },
+        byAgent: support && row.actorType === 'agent',
         content: str(row.content),
         attachments: (files.get(str(row.id)) ?? []).map((file) => ({
           filename: file.filename,

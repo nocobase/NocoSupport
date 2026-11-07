@@ -6,7 +6,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
 import AgentRunsPage from '../../client/pages/support/agent/runs.js';
-import { renderSupport, type Grants } from '../helpers/support-client.js';
+import {
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
 
 afterEach(cleanup);
 
@@ -23,21 +27,38 @@ const services = [
   },
 ];
 
+const bar = { sample: 30, unchangedPercent: 90 };
+const trustFigures = (met: boolean) => ({
+  ...bar,
+  decided: 30,
+  unchanged: met ? 28 : 20,
+  met,
+});
+
 function settingsApi(
-  values: {
+  given: {
     enabled: boolean;
     model: unknown;
     triage?: string;
     summary?: string;
+    customerAgent?: string;
   } = {
     enabled: false,
     model: null,
     triage: 'suggest',
     summary: 'on',
   },
-  options: { services?: typeof services; onSave?: () => unknown } = {},
+  options: {
+    services?: typeof services;
+    onSave?: () => unknown;
+    trustMet?: boolean;
+  } = {},
 ) {
+  // The server answers every value, merged over its defaults.
+  const values = { customerAgent: 'off', customerTrust: bar, ...given };
   return vi.fn((call: ApiCall) => {
+    if (call.path === 'supportAgentTrust')
+      return { data: trustFigures(options.trustMet ?? false) };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
       return options.onSave?.() ?? { data: { version: 2, values } };
     if (call.path === 'supportSettings/agent')
@@ -100,7 +121,14 @@ it('saves the switch with the model and the version it read', async () => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
     expect(saved?.[0].json).toEqual({
       version: 1,
-      values: { enabled: true, model, triage: 'suggest', summary: 'on' },
+      values: {
+        enabled: true,
+        model,
+        triage: 'suggest',
+        summary: 'on',
+        customerAgent: 'off',
+        customerTrust: bar,
+      },
     });
   });
 });
@@ -169,4 +197,64 @@ it('shows acceptance per action, counting only what was decided', async () => {
   renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
   expect(await screen.findByText(/75%/)).toBeTruthy();
   expect(screen.getByText(copy.noDecisions)).toBeTruthy();
+});
+
+it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const short = settingsApi({ enabled: true, model });
+  renderSupport(<AgentSettingsPage />, { api: short, grants: lead });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
+  expect(screen.getByText(/20 went out as drafted \(67%\)/)).toBeTruthy();
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  expect(
+    (
+      await screen.findByRole('option', { name: copy.customerLevels.auto })
+    ).getAttribute('aria-disabled'),
+  ).toBe('true');
+  cleanup();
+
+  const met = settingsApi({ enabled: true, model }, { trustMet: true });
+  renderSupport(<AgentSettingsPage />, { api: met, grants: lead });
+  expect(await screen.findByText(copy.trust.met)).toBeTruthy();
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  await user.click(
+    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+  );
+  await user.click(screen.getByRole('button', { name: copy.save }));
+  await waitFor(() => {
+    const saved = met.mock.calls.find(([call]) => call.method === 'PUT');
+    expect(saved?.[0].json).toMatchObject({
+      values: { customerAgent: 'auto', customerTrust: bar },
+    });
+  });
+});
+
+it('says when sending was turned on but the figures have since fallen, and when the server refuses it', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  renderSupport(<AgentSettingsPage />, {
+    api: settingsApi({ enabled: true, model, customerAgent: 'auto' }),
+    grants: lead,
+  });
+  expect(await screen.findByText(copy.trust.fellBack)).toBeTruthy();
+  cleanup();
+
+  const refused = settingsApi(
+    { enabled: true, model },
+    {
+      trustMet: true,
+      onSave: () => apiError(400, 'AGENT_TRUST_NOT_MET'),
+    },
+  );
+  renderSupport(<AgentSettingsPage />, { api: refused, grants: lead });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', { name: copy.customerAgent }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+  );
+  await user.click(screen.getByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
 });

@@ -14,6 +14,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
+import { Input } from '#components/ui/input';
 import {
   Select,
   SelectContent,
@@ -42,9 +43,30 @@ interface Setting {
     readonly model: ModelRef | null;
     readonly triage: 'suggest' | 'off';
     readonly summary: 'on' | 'off';
-    readonly customerAgent: 'off' | 'test' | 'suggest';
+    readonly customerAgent: CustomerLevel;
+    readonly customerTrust: Bar;
   };
 }
+type CustomerLevel = 'off' | 'test' | 'suggest' | 'auto';
+const CUSTOMER_LEVELS: readonly CustomerLevel[] = [
+  'off',
+  'test',
+  'suggest',
+  'auto',
+];
+interface Bar {
+  readonly sample: number;
+  readonly unchangedPercent: number;
+}
+/** `GET /supportAgentTrust`: the latest decided customer replies against the saved bar. */
+interface Trust extends Bar {
+  readonly decided: number;
+  readonly unchanged: number;
+  readonly met: boolean;
+}
+/** The bar's bounds, as the server checks them. */
+const SAMPLE = { min: 20, max: 500 } as const;
+const PERCENT = { min: 70, max: 100 } as const;
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
   readonly action: 'addTag' | 'setPriority' | 'draftReply' | 'customerReply';
@@ -53,6 +75,7 @@ interface ActionStats {
   readonly edited: number;
   readonly rejected: number;
   readonly expired: number;
+  readonly sent: number;
 }
 /** `GET /api/agents/models`: the enabled services with their chat models. */
 interface ModelService {
@@ -85,6 +108,7 @@ export default function AgentSettingsPage(): ReactElement {
     'agents/models?kind=chat',
   );
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
+  const trust = useListData<{ data: Trust }>('supportAgentTrust');
   const failure = setting.error ?? services.error;
   return (
     <PageContainer>
@@ -107,7 +131,11 @@ export default function AgentSettingsPage(): ReactElement {
           services={services.data.data}
           editable={can.can}
           stats={stats.data?.data ?? []}
-          onSaved={setting.reload}
+          trust={trust.data?.data ?? null}
+          onSaved={() => {
+            setting.reload();
+            trust.reload();
+          }}
         />
       ) : (
         <FormSkeleton />
@@ -120,12 +148,14 @@ function Form({
   setting,
   services,
   stats,
+  trust,
   editable,
   onSaved,
 }: {
   readonly setting: Setting;
   readonly services: readonly ModelService[];
   readonly stats: readonly ActionStats[];
+  readonly trust: Trust | null;
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
@@ -143,6 +173,12 @@ function Form({
   const [customerAgent, setCustomerAgent] = useState(
     setting.values.customerAgent,
   );
+  const [sample, setSample] = useState(
+    String(setting.values.customerTrust.sample),
+  );
+  const [percent, setPercent] = useState(
+    String(setting.values.customerTrust.unchangedPercent),
+  );
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -158,9 +194,28 @@ function Form({
   );
   if (model && !items[refKey(model)]) items[refKey(model)] = model.model;
 
+  const bar = {
+    sample: Number(sample),
+    unchangedPercent: Number(percent),
+  };
+  const barValid =
+    Number.isInteger(bar.sample) &&
+    bar.sample >= SAMPLE.min &&
+    bar.sample <= SAMPLE.max &&
+    Number.isInteger(bar.unchangedPercent) &&
+    bar.unchangedPercent >= PERCENT.min &&
+    bar.unchangedPercent <= PERCENT.max;
+  // Sending is offered once the figures allow it, and kept on view while it is the saved level.
+  const mayAuto =
+    Boolean(trust?.met) || setting.values.customerAgent === 'auto';
+
   async function save(): Promise<void> {
     if (enabled && !model) {
       setError(t('agentSettings.modelRequired'));
+      return;
+    }
+    if (!barValid) {
+      setError(t('agentSettings.trust.invalid', SAMPLE));
       return;
     }
     setError(undefined);
@@ -171,7 +226,14 @@ function Form({
         method: 'PUT',
         json: {
           version: setting.version,
-          values: { enabled, model, triage, summary, customerAgent },
+          values: {
+            enabled,
+            model,
+            triage,
+            summary,
+            customerAgent,
+            customerTrust: bar,
+          },
         },
       });
       toaster.show({ type: 'success', title: t('agentSettings.saved') });
@@ -180,11 +242,13 @@ function Form({
       setError(
         reasonOf(failure) === 'AGENT_MODEL_REQUIRED'
           ? t('agentSettings.modelRequired')
-          : statusOf(failure) === 409
-            ? t('agentSettings.changed')
-            : statusOf(failure) === 403
-              ? t('support.saveError.forbidden')
-              : t('supportEdit.saveFailed'),
+          : reasonOf(failure) === 'AGENT_TRUST_NOT_MET'
+            ? t('agentSettings.trust.notMet')
+            : statusOf(failure) === 409
+              ? t('agentSettings.changed')
+              : statusOf(failure) === 403
+                ? t('support.saveError.forbidden')
+                : t('supportEdit.saveFailed'),
       );
     } finally {
       setBusy(false);
@@ -308,14 +372,15 @@ function Form({
           <Select
             value={customerAgent}
             disabled={!editable}
-            items={{
-              off: t('agentSettings.customerLevels.off'),
-              test: t('agentSettings.customerLevels.test'),
-              suggest: t('agentSettings.customerLevels.suggest'),
-            }}
+            items={Object.fromEntries(
+              CUSTOMER_LEVELS.map((level) => [
+                level,
+                t(`agentSettings.customerLevels.${level}`),
+              ]),
+            )}
             onValueChange={(value) => {
-              if (value === 'off' || value === 'test' || value === 'suggest')
-                setCustomerAgent(value);
+              const level = CUSTOMER_LEVELS.find((item) => item === value);
+              if (level) setCustomerAgent(level);
             }}
           >
             <SelectTrigger id='agent-customer' className='w-full'>
@@ -323,18 +388,15 @@ function Form({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value='off'>
-                  {t('agentSettings.customerLevels.off')}
-                </SelectItem>
-                <SelectItem value='test'>
-                  {t('agentSettings.customerLevels.test')}
-                </SelectItem>
-                <SelectItem value='suggest'>
-                  {t('agentSettings.customerLevels.suggest')}
-                </SelectItem>
-                <SelectItem value='auto' disabled>
-                  {t('agentSettings.customerLevels.auto')}
-                </SelectItem>
+                {CUSTOMER_LEVELS.map((level) => (
+                  <SelectItem
+                    key={level}
+                    value={level}
+                    disabled={level === 'auto' && !mayAuto}
+                  >
+                    {t(`agentSettings.customerLevels.${level}`)}
+                  </SelectItem>
+                ))}
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -342,6 +404,45 @@ function Form({
             {t('agentSettings.customerAgentHint')}
           </FieldDescription>
         </Field>
+        <TrustFigures
+          trust={trust}
+          savedAuto={setting.values.customerAgent === 'auto'}
+        />
+        <div className='grid gap-4 sm:grid-cols-2'>
+          <Field>
+            <FieldLabel htmlFor='agent-trust-sample'>
+              {t('agentSettings.trust.sample')}
+            </FieldLabel>
+            <Input
+              id='agent-trust-sample'
+              type='number'
+              inputMode='numeric'
+              min={SAMPLE.min}
+              max={SAMPLE.max}
+              disabled={!editable}
+              value={sample}
+              onChange={(event) => setSample(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor='agent-trust-percent'>
+              {t('agentSettings.trust.percent')}
+            </FieldLabel>
+            <Input
+              id='agent-trust-percent'
+              type='number'
+              inputMode='numeric'
+              min={PERCENT.min}
+              max={PERCENT.max}
+              disabled={!editable}
+              value={percent}
+              onChange={(event) => setPercent(event.target.value)}
+            />
+          </Field>
+          <FieldDescription className='sm:col-span-2'>
+            {t('agentSettings.trust.barHint')}
+          </FieldDescription>
+        </div>
         <Field orientation='horizontal'>
           <Switch
             id='agent-summary'
@@ -390,6 +491,9 @@ function Form({
                         },
                       )}`
                     : t('agentSettings.noDecisions')}
+                  {row.sent
+                    ? ` · ${t('agentSettings.sent', { count: row.sent })}`
+                    : null}
                 </dd>
               </div>
             );
@@ -397,5 +501,46 @@ function Form({
         </dl>
       </section>
     </form>
+  );
+}
+
+/** Where the customer agent stands against its bar: what sending directly needs, and whether it has it. */
+function TrustFigures({
+  trust,
+  savedAuto,
+}: {
+  readonly trust: Trust | null;
+  readonly savedAuto: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!trust) return null;
+  const percent = trust.decided
+    ? Math.round((trust.unchanged / trust.decided) * 100)
+    : 0;
+  return (
+    <div className='flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm'>
+      <p className='font-medium'>
+        {trust.met
+          ? t('agentSettings.trust.met')
+          : savedAuto
+            ? t('agentSettings.trust.fellBack')
+            : t('agentSettings.trust.notYet')}
+      </p>
+      <p className='text-muted-foreground tabular-nums'>
+        {trust.decided
+          ? t('agentSettings.trust.figures', {
+              decided: trust.decided,
+              unchanged: trust.unchanged,
+              percent,
+            })
+          : t('agentSettings.trust.none')}
+      </p>
+      <p className='text-muted-foreground'>
+        {t('agentSettings.trust.needs', {
+          sample: trust.sample,
+          percent: trust.unchangedPercent,
+        })}
+      </p>
+    </div>
   );
 }

@@ -47,6 +47,9 @@ export const SUGGESTION_STATUSES = [
   'edited',
   'rejected',
   'expired',
+  // A reply the customer agent sent itself. It stands until a person marks it wrong or the customer asks for a person,
+  // either of which makes it `rejected`.
+  'sent',
 ] as const;
 export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
 
@@ -420,6 +423,14 @@ export async function writeCustomerReplyOutcome(
 ): Promise<void> {
   if (mode === 'test') return;
   if (result.handoff) {
+    // What it sent last did not settle it: that counts against sending.
+    await connection.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status: 'rejected' satisfies SuggestionStatus, decidedAt: now })
+      .where('ticketId', '=', run.ticketId)
+      .where('action', '=', 'customerReply' satisfies AgentAction)
+      .where('status', '=', 'sent' satisfies SuggestionStatus)
+      .execute();
     const ticket = await connection.query
       .selectFrom('tickets')
       .select(['number', 'title', 'ownerId'])
@@ -476,4 +487,66 @@ export async function writeCustomerReplyOutcome(
         createdAt: now,
       })
       .execute();
+}
+
+/** How far the customer agent's drafts are trusted: the bar it must meet to send, and the latest figures against it. */
+export interface CustomerTrust {
+  readonly sample: number;
+  readonly unchangedPercent: number;
+  /** Of the latest `sample` drafts decided, by a person or by the customer asking for one. */
+  readonly decided: number;
+  /** How many of those went out as drafted. */
+  readonly unchanged: number;
+  readonly met: boolean;
+}
+
+/**
+ * Reads the latest decided customer replies against the bar. A reply sent and left alone does not count for it, since
+ * nobody judged it; one marked wrong, or followed by a handover, counts against it. So sending can only lower the figures,
+ * and drafting for a person again is what raises them.
+ */
+export async function customerTrustOf(
+  connection: DatabaseConnection,
+  bar: { readonly sample: number; readonly unchangedPercent: number },
+): Promise<CustomerTrust> {
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select('status')
+    .where('action', '=', 'customerReply' satisfies AgentAction)
+    .where('status', 'in', ['accepted', 'edited', 'rejected'])
+    .orderBy('decidedAt', 'desc')
+    .orderBy('id', 'desc')
+    .limit(bar.sample)
+    .execute();
+  const unchanged = rows.filter((row) => row.status === 'accepted').length;
+  return {
+    sample: bar.sample,
+    unchangedPercent: bar.unchangedPercent,
+    decided: rows.length,
+    unchanged,
+    met:
+      rows.length >= bar.sample &&
+      unchanged * 100 >= bar.unchangedPercent * rows.length,
+  };
+}
+
+/** Why a reply the agent could have sent waited for a person instead. */
+export const HELD_REASONS = ['trust', 'personReplied', 'notGrounded'] as const;
+export type HeldReason = (typeof HELD_REASONS)[number];
+
+const AGENT_REPLY_NOTE = {
+  'zh-CN': '——\n这条回复由 AI 根据帮助中心生成。如需人工处理，请回复“转人工”。',
+  'en-US':
+    '—\nThis reply was written by AI from our help center. Reply “human” to reach a person.',
+} as const;
+
+/**
+ * A reply the agent sends says so in its own words, since email and chat show no badge. In the reply's language, which
+ * the skill writes in the customer's.
+ */
+export function markedAsAgents(text: string): string {
+  const note = /[\u3400-\u9fff]/u.test(text)
+    ? AGENT_REPLY_NOTE['zh-CN']
+    : AGENT_REPLY_NOTE['en-US'];
+  return `${text.trim()}\n\n${note}`;
 }

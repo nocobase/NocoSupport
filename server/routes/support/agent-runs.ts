@@ -21,7 +21,9 @@ import {
   AGENT_ACTIONS,
   AGENT_CAPABILITIES,
   AGENT_RUN_STATUSES,
+  customerTrustOf,
   HANDOFF_REASONS,
+  HELD_REASONS,
   SUGGESTION_STATUSES,
   type AgentAction,
   type SuggestionStatus,
@@ -98,7 +100,14 @@ const AgentRun = z
           .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
           .nullable()
           .optional(),
-        mode: z.enum(['test', 'suggest']).optional(),
+        mode: z.enum(['test', 'suggest', 'auto']).optional(),
+        sent: z.boolean().optional().meta({
+          description: 'Whether the customer agent sent the reply itself.',
+        }),
+        held: z.enum(HELD_REASONS).optional().meta({
+          description:
+            'Why a reply it was allowed to send waited for a person: the figures fell short (`trust`), a person had already answered (`personReplied`), or it did not rest on the help center (`notGrounded`).',
+        }),
       })
       .nullable()
       .meta({
@@ -133,6 +142,13 @@ const Insights = z
         status: z.enum(AGENT_RUN_STATUSES),
         waiting: z.boolean().meta({
           description: 'Its draft waits in the reply box for someone to use.',
+        }),
+        sent: z.boolean().meta({
+          description: 'It sent the reply to the customer itself.',
+        }),
+        flagged: z.boolean().meta({
+          description:
+            'What it sent was marked wrong, or the customer asked for a person after it.',
         }),
         handoff: z
           .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
@@ -304,11 +320,17 @@ export function agentRunRoutes(
               : {}),
             ...(result.mode
               ? {
-                  mode: result.mode as 'test' | 'suggest',
+                  mode: result.mode as 'test' | 'suggest' | 'auto',
                   handoff: (result.handoff ?? null) as {
                     reason: (typeof HANDOFF_REASONS)[number];
                     note: string;
                   } | null,
+                  ...(typeof result.sent === 'boolean'
+                    ? { sent: result.sent }
+                    : {}),
+                  ...(typeof result.held === 'string'
+                    ? { held: result.held as (typeof HELD_REASONS)[number] }
+                    : {}),
                 }
               : {}),
           };
@@ -376,6 +398,10 @@ export function agentRunRoutes(
               edited: z.number().int(),
               rejected: z.number().int(),
               expired: z.number().int(),
+              sent: z.number().int().meta({
+                description:
+                  'Customer replies the agent sent itself and nobody has marked wrong.',
+              }),
             }),
           ),
         ),
@@ -441,7 +467,8 @@ export function agentRunRoutes(
           .where('status', 'in', ['queued', 'running'])
           .limit(1)
           .execute(),
-        values.enabled && values.customerAgent === 'suggest'
+        values.enabled &&
+        (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
           ? root()
               .query.selectFrom('supportAgentRuns')
               .select(['id', 'status', 'result'])
@@ -463,21 +490,24 @@ export function agentRunRoutes(
             .where('id', '>', str(reply.id))
             .executeTakeFirst()
         : undefined;
-      const replyWaiting = reply
+      const replySuggestion = reply
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
-            .select('id')
+            .select('status')
             .where('runId', '=', str(reply.id))
-            .where('status', '=', 'pending')
+            .where('action', '=', 'customerReply')
             .executeTakeFirst()
         : undefined;
+      const sent = replyResult?.sent === true;
       // What was tried while only trying is for judging, not for the ticket.
       const shownReply =
         reply && replyResult?.mode !== 'test'
           ? {
               runId: str(reply.id),
               status: reply.status as (typeof AGENT_RUN_STATUSES)[number],
-              waiting: Boolean(replyWaiting),
+              waiting: replySuggestion?.status === 'pending',
+              sent,
+              flagged: sent && replySuggestion?.status === 'rejected',
               handoff: answeredSince
                 ? null
                 : ((replyResult?.handoff ?? null) as {
@@ -785,6 +815,78 @@ export function agentRunRoutes(
         .where('status', '=', 'pending')
         .execute();
       return c.json({ data: { rejected: updatedCount === 1 } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentReplies/:runId/flag',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Mark a reply the agent sent as wrong',
+      operationId: 'flagTicketAgentReply',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. The reply stays with the customer; it counts against the customer agent’s figures, which decide whether it keeps sending.',
+      responses: {
+        '200': dataResponse(z.object({ flagged: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'rejected' satisfies SuggestionStatus,
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('runId', '=', runId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'customerReply')
+        .where('status', '=', 'sent' satisfies SuggestionStatus)
+        .execute();
+      return c.json({ data: { flagged: updatedCount === 1 } });
+    },
+  );
+
+  routes.get(
+    '/supportAgentTrust',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'Whether the customer agent may send',
+      operationId: 'getSupportAgentTrust',
+      description: `The latest decided customer replies against the bar in the \`agent\` settings: drafts sent unchanged count for it, drafts changed or set aside, sent replies marked wrong and replies followed by a handover count against it. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z
+            .object({
+              sample: z.number().int(),
+              unchangedPercent: z.number().int(),
+              decided: z.number().int(),
+              unchanged: z.number().int(),
+              met: z.boolean(),
+            })
+            .meta({ ref: 'SupportAgentTrust' }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const { values } = await readSetting(root(), 'agent');
+      return c.json({
+        data: await customerTrustOf(root(), values.customerTrust),
+      });
     },
   );
 

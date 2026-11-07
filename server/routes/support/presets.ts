@@ -34,6 +34,7 @@ import {
   TICKET_SOURCES,
   type AssignmentRule,
 } from '../../support/assignment.js';
+import { customerTrustOf } from '../../support/agent-runs.js';
 import { ticketParameters } from '../../support/presets.js';
 import {
   ASSIGNMENT_RULES_SETTINGS,
@@ -908,7 +909,7 @@ export function presetRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the agents are being turned on with no model (`AGENT_MODEL_REQUIRED`).',
+          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the agents are being turned on with no model (`AGENT_MODEL_REQUIRED`), or the customer agent is being let send while its latest decided drafts fall short of `customerTrust` (`AGENT_TRUST_NOT_MET`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -935,13 +936,28 @@ export function presetRoutes(
           })),
         });
       if (key === 'agent') {
-        const { enabled, model } = parsed.data as AgentSettings;
+        const { enabled, model, customerAgent, customerTrust } =
+          parsed.data as AgentSettings;
         if (enabled && !model)
           throw new ApiError({
             status: 'INVALID_ARGUMENT',
             reason: 'AGENT_MODEL_REQUIRED',
             domain: SUPPORT_DOMAIN,
             message: 'Choose a model before turning the agents on.',
+          });
+        // Sending directly is earned by the figures. Once on, each reply reads them again and drafts while they fall short.
+        if (
+          customerAgent === 'auto' &&
+          (await readSetting(root(), 'agent')).values.customerAgent !==
+            'auto' &&
+          !(await customerTrustOf(root(), customerTrust)).met
+        )
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'AGENT_TRUST_NOT_MET',
+            domain: SUPPORT_DOMAIN,
+            message:
+              'Too few of the customer agent’s recent drafts went out unchanged to let it send.',
           });
       }
       if (key === 'webForm') {

@@ -65,9 +65,20 @@ export const AgentSettings = z.strictObject({
   summary: z.enum(['on', 'off']).default('on'),
   /**
    * The customer agent, which prepares a reply as soon as a customer writes: off; trying, where what it prepares is only
-   * recorded, to be judged before anyone sees it; or suggesting, where it waits in the reply box for a person to send.
+   * recorded, to be judged before anyone sees it; suggesting, where it waits in the reply box for a person to send; or
+   * sending, where a reply it can rest on the help center goes out marked as an agent's, while `customerTrust` holds.
    */
-  customerAgent: z.enum(['off', 'test', 'suggest']).default('off'),
+  customerAgent: z.enum(['off', 'test', 'suggest', 'auto']).default('off'),
+  /**
+   * What sending directly needs, read again before every reply: of the latest `sample` drafts a person decided, at least
+   * `unchangedPercent` went out as drafted. Below it the agent drafts for a person again until the figures recover.
+   */
+  customerTrust: z
+    .strictObject({
+      sample: z.number().int().min(20).max(500),
+      unchangedPercent: z.number().int().min(70).max(100),
+    })
+    .default({ sample: 30, unchangedPercent: 90 }),
 });
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
@@ -163,6 +174,7 @@ export const SETTINGS = {
       triage: 'suggest',
       summary: 'on',
       customerAgent: 'off',
+      customerTrust: { sample: 30, unchangedPercent: 90 },
     } satisfies AgentSettings,
   },
   helpCenter: {

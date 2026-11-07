@@ -366,11 +366,17 @@ const enUS = {
       repeated: 'the customer is asking again',
       noKnowledge: 'the knowledge base does not answer it',
     },
+    sentReply:
+      'An agent replied to the customer directly, saying in the reply that AI wrote it.',
+    sentFlagged:
+      'This reply from the agent is marked wrong, which counts in its figures.',
+    flag: 'Mark as wrong',
+    flagFailed: 'It was not marked. Try again shortly.',
   },
   agentSettings: {
     title: 'Agent',
     description:
-      'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It changes no ticket by itself and contacts no customer.',
+      'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It replies to customers by itself only if you let the customer agent send directly.',
     enabled: 'Turn on the agent',
     enabledHint: "Ticket content is sent to the selected model's provider.",
     model: 'Model',
@@ -386,6 +392,25 @@ const enUS = {
     level: 'Level',
     acceptance: 'Acceptance',
     noDecisions: 'No data yet',
+    sent: '{{count}} sent directly',
+    trust: {
+      met: 'The figures are there: the customer agent may send directly.',
+      notYet: 'The figures are not there yet, so it cannot send directly.',
+      fellBack:
+        'The figures have fallen below the bar, so the customer agent drafts for a person until they recover.',
+      figures:
+        'Of the latest {{decided}} replies decided, {{unchanged}} went out as drafted ({{percent}}%).',
+      none: 'No reply has been decided yet.',
+      needs:
+        'Sending directly needs at least {{sample}}, with at least {{percent}}% sent as drafted. A reply marked wrong, or followed by the customer asking for a person, counts as a miss.',
+      sample: 'Replies to look at',
+      percent: 'Sent as drafted, at least (%)',
+      barHint:
+        'While it sends, the figures are checked before every reply, and it drafts instead when they fall short. New values count once saved.',
+      invalid:
+        'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
+      notMet: 'The figures are not there yet, so it cannot send directly.',
+    },
     decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
     actions: {
       addTag: 'Add tag',
@@ -402,12 +427,12 @@ const enUS = {
     summary: 'Ticket summary',
     customerAgent: 'Customer agent',
     customerAgentHint:
-      'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first.',
+      'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
     customerLevels: {
       off: 'Off',
       test: 'Trying (records only)',
       suggest: 'Needs confirmation (drafts in the reply box)',
-      auto: 'Send directly (opens once the data supports it)',
+      auto: 'Send directly (marked as written by AI)',
     },
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
@@ -429,6 +454,12 @@ const enUS = {
     createdAt: 'Started',
     ticketGone: 'Ticket deleted',
     testMode: 'trying',
+    sent: 'sent directly',
+    held: {
+      trust: 'drafted: the figures fall short',
+      personReplied: 'drafted: a person has replied',
+      notGrounded: 'drafted: the help center does not support it',
+    },
     noTags: 'No tag fits',
     capabilities: {
       triage: 'Triage',
@@ -2020,6 +2051,7 @@ const enUS = {
       replyManual: 'Logged reply',
       note: 'Internal note',
       system: 'System',
+      agent: 'Agent',
       customer: 'Customer',
       someone: 'Someone',
     },
@@ -2057,6 +2089,7 @@ const enUS = {
       customerResolved: '{{actor}} marked it as resolved',
       viaAgent: '(accepting an agent’s suggestion)',
       draftedByAgent: 'Drafted by an agent',
+      sentByAgent: 'Sent by AI',
       assignedByRule: 'Assigned to {{to}} by the assignment rule "{{rule}}"',
       assignedByRuleNoName: 'Assigned to {{to}} by an assignment rule',
       autoClosed:
@@ -2439,6 +2472,7 @@ const enUS = {
       submittedAt: 'Submitted',
       lastActivity: 'Last update',
       support: 'Support · {{name}}',
+      agent: 'AI assistant',
       notFound: 'This ticket does not exist, or you cannot view it.',
       conversation: 'Conversation',
       reopensOnReplyNote:

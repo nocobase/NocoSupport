@@ -229,7 +229,9 @@ function EntryItem({
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
     (entry.actorType === 'system'
       ? t('tickets.timeline.system')
-      : t('tickets.timeline.someone'));
+      : entry.actorType === 'agent'
+        ? t('tickets.timeline.agent')
+        : t('tickets.timeline.someone'));
   // A customer writing in the portal reads as one, in words (portal design §3.8).
   const customer = entry.actorType === 'customer';
   const actorName = customer
@@ -376,7 +378,15 @@ function NoteEntry({
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
       editedAt={entry.editedAt}
-      draftedByAgent={entry.type === 'reply' && entry.viaAgent}
+      agentMark={
+        entry.type !== 'reply'
+          ? undefined
+          : entry.actorType === 'agent'
+            ? 'sent'
+            : entry.viaAgent
+              ? 'drafted'
+              : undefined
+      }
       entryId={entry.id}
       onEdit={mine ? () => setEditing(true) : undefined}
       body={
@@ -528,7 +538,7 @@ export function MessageCard({
   children,
   files,
   editedAt,
-  draftedByAgent,
+  agentMark,
   entryId,
   onEdit,
   body,
@@ -553,7 +563,8 @@ export function MessageCard({
   /** When its author last corrected it. */
   readonly editedAt?: string | null;
   /** A reply a person sent from an agent's draft. */
-  readonly draftedByAgent?: boolean;
+  /** A reply an agent drafted for a person, or sent itself. */
+  readonly agentMark?: 'drafted' | 'sent';
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
@@ -603,9 +614,11 @@ export function MessageCard({
             !speaker && 'ml-auto',
           )}
         />
-        {draftedByAgent ? (
+        {agentMark ? (
           <span className='text-xs text-muted-foreground'>
-            {t('tickets.activity.draftedByAgent')}
+            {agentMark === 'sent'
+              ? t('tickets.activity.sentByAgent')
+              : t('tickets.activity.draftedByAgent')}
           </span>
         ) : null}
         {editedAt ? (

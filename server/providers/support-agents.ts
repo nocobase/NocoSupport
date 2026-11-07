@@ -14,6 +14,7 @@ import {
   ASSISTANT_SOURCE,
   configureAssistant,
 } from './support-agents/assistant.js';
+import { supportMailToken } from './support-mail.js';
 import { SupportAgentService } from './support-agents/service.js';
 
 export const supportAgentsToken =
@@ -35,6 +36,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(agentsToken).models.gateway,
           this.app.container.resolve(loggingToken).getLogger('support-agents'),
           () => this.app.container.resolve(knowledgeToken),
+          () => this.app.container.resolve(supportMailToken),
         ),
     );
   }

@@ -209,3 +209,54 @@ it('words a handover with no note by its reason alone', async () => {
     ),
   ).toBeTruthy();
 });
+
+it('says the agent replied by itself, and lets whoever handles the ticket mark it wrong', async () => {
+  let flagged = false;
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path.endsWith('/flag')) {
+      flagged = true;
+      return { data: { flagged: true } };
+    }
+    return apiFor({
+      customerReply: {
+        runId: 'r-3',
+        status: 'succeeded',
+        waiting: false,
+        handoff: null,
+        sent: true,
+        flagged,
+      },
+    })(call);
+  });
+  render(api);
+  expect(await screen.findByText(copy.sentReply)).toBeTruthy();
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: copy.flag }));
+  expect(await screen.findByText(copy.sentFlagged)).toBeTruthy();
+  expect(
+    api.mock.calls.some(
+      ([call]) =>
+        call.method === 'POST' &&
+        call.path === 'tickets/t-1/agentReplies/r-3/flag',
+    ),
+  ).toBe(true);
+  expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
+  cleanup();
+
+  render(
+    apiFor({
+      customerReply: {
+        runId: 'r-3',
+        status: 'succeeded',
+        waiting: false,
+        handoff: null,
+        sent: true,
+        flagged: false,
+      },
+    }),
+    { handle: false },
+  );
+  expect(await screen.findByText(copy.sentReply)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
+});

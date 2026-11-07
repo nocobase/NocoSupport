@@ -33,7 +33,12 @@ interface Insights {
   };
   readonly triagePending: boolean;
   readonly customerReply: {
+    readonly runId: string;
     readonly handoff: { readonly reason: string; readonly note: string } | null;
+    /** It sent the reply to the customer itself. */
+    readonly sent: boolean;
+    /** What it sent was marked wrong, or the customer asked for a person after it. */
+    readonly flagged: boolean;
   } | null;
   readonly suggestions: readonly Suggestion[];
 }
@@ -91,6 +96,7 @@ export function TicketAgentCard({
     fieldMessage: () => t('supportEdit.saveFailed'),
   });
   const [rejecting, setRejecting] = useState<string>();
+  const [flagging, setFlagging] = useState(false);
 
   // The ticket moved: read again. The first read is the hook's own.
   const seenRevisionRef = useRef(revision);
@@ -127,6 +133,9 @@ export function TicketAgentCard({
   if (!insights) return null;
   const suggestions = insights.suggestions;
   const handedOver = Boolean(insights.customerReply?.handoff);
+  const sentReply = insights.customerReply?.sent
+    ? insights.customerReply
+    : null;
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
@@ -134,6 +143,7 @@ export function TicketAgentCard({
   if (
     !insights.enabled &&
     !handedOver &&
+    !sentReply &&
     !hasSummary &&
     !suggestions.length &&
     !insights.triagePending
@@ -164,6 +174,21 @@ export function TicketAgentCard({
       toaster.show({ type: 'error', title: t('ticketAgent.rejectFailed') });
     } finally {
       setRejecting(undefined);
+      reload();
+    }
+  };
+  // The reply stays with the customer; marking it counts against the agent sending again.
+  const flag = async (runId: string): Promise<void> => {
+    setFlagging(true);
+    try {
+      await api.request({
+        path: `${path}/agentReplies/${encodeURIComponent(runId)}/flag`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.flagFailed') });
+    } finally {
+      setFlagging(false);
       reload();
     }
   };
@@ -202,6 +227,28 @@ export function TicketAgentCard({
           {insights.customerReply.handoff.note ? (
             <p>{insights.customerReply.handoff.note}</p>
           ) : null}
+        </div>
+      ) : null}
+      {sentReply ? (
+        <div
+          role='note'
+          className='flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2 text-xs'
+        >
+          <p>
+            {sentReply.flagged
+              ? t('ticketAgent.sentFlagged')
+              : t('ticketAgent.sentReply')}
+          </p>
+          {sentReply.flagged || !ticket.can.handle ? null : (
+            <Button
+              variant='outline'
+              size='xs'
+              disabled={flagging}
+              onClick={() => void flag(sentReply.runId)}
+            >
+              {t('ticketAgent.flag')}
+            </Button>
+          )}
         </div>
       ) : null}
       {insights.summary.text ? (

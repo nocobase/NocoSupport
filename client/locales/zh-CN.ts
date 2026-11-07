@@ -344,11 +344,15 @@ const zhCN: AppResource = {
       repeated: '客户在重复追问',
       noKnowledge: '知识库答不上',
     },
+    sentReply: 'Agent 已直接回复客户，回复里注明了由 AI 生成。',
+    sentFlagged: 'Agent 的这条回复已标记为不对，会计入它的数据。',
+    flag: '标记为不对',
+    flagFailed: '没有标记成功，请稍后重试。',
   },
   agentSettings: {
     title: 'Agent',
     description:
-      '开启后，Agent 会分析新工单并提出建议，由人决定是否采用。它不会自己改工单，也不会联系客户。',
+      '开启后，Agent 会分析新工单并提出建议，由人决定是否采用。只有你允许客户 Agent 直接发送时，它才会自己回复客户。',
     enabled: '开启 Agent',
     enabledHint: '工单内容会发给所选模型的服务商。',
     model: '模型',
@@ -364,6 +368,23 @@ const zhCN: AppResource = {
     level: '档位',
     acceptance: '接受率',
     noDecisions: '暂无数据',
+    sent: '直接发送 {{count}} 条',
+    trust: {
+      met: '数据已达标，可以让客户 Agent 直接发送。',
+      notYet: '数据还没达标，暂时不能直接发送。',
+      fellBack: '数据已回落到标准以下，客户 Agent 暂时改为起草，等人确认。',
+      figures:
+        '最近 {{decided}} 条有结论的回复中，{{unchanged}} 条原样发出（{{percent}}%）。',
+      none: '还没有有结论的回复。',
+      needs:
+        '直接发送需要至少 {{sample}} 条，原样发出不低于 {{percent}}%。被标记为不对、或发出后客户要求转人工的回复，都算没通过。',
+      sample: '至少看多少条',
+      percent: '原样发出不低于（%）',
+      barHint:
+        '直接发送期间，每次回复前都会重新核对；数据回落时自动改为起草。保存后才按新标准计算。',
+      invalid: '条数请填 {{min}} 到 {{max}}，比例请填 70 到 100 的整数。',
+      notMet: '数据还没达标，不能开启直接发送。',
+    },
     decided: '接受 {{accepted}}，改后采用 {{edited}}，驳回 {{rejected}}',
     actions: {
       addTag: '加标签',
@@ -380,12 +401,12 @@ const zhCN: AppResource = {
     summary: '工单摘要',
     customerAgent: '客户 Agent',
     customerAgentHint:
-      '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。',
+      '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
     customerLevels: {
       off: '关闭',
       test: '试运行（只记录）',
       suggest: '需确认（草稿放进回复框）',
-      auto: '直接发送（数据达标后开放）',
+      auto: '直接发送（注明由 AI 回复）',
     },
     summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
     save: '保存',
@@ -405,6 +426,12 @@ const zhCN: AppResource = {
     createdAt: '开始时间',
     ticketGone: '工单已删除',
     testMode: '试运行',
+    sent: '已直接发送',
+    held: {
+      trust: '数据未达标，改为起草',
+      personReplied: '已有人回复，改为起草',
+      notGrounded: '没有帮助中心依据，改为起草',
+    },
     noTags: '没有合适的标签',
     capabilities: {
       triage: '分诊',
@@ -1868,6 +1895,7 @@ const zhCN: AppResource = {
       replyManual: '记录的回复',
       note: '内部备注',
       system: '系统',
+      agent: 'Agent',
       customer: '客户',
       someone: '有人',
     },
@@ -1905,6 +1933,7 @@ const zhCN: AppResource = {
       customerResolved: '{{actor}} 确认问题已解决',
       viaAgent: '（采纳了 Agent 的建议）',
       draftedByAgent: 'Agent 起草',
+      sentByAgent: 'AI 直接发送',
       assignedByRule: '按分配规则“{{rule}}”将负责人设为 {{to}}',
       assignedByRuleNoName: '按分配规则将负责人设为 {{to}}',
       autoClosed: '客户 {{days}} 天未回复，系统自动关闭了工单',
@@ -2264,6 +2293,7 @@ const zhCN: AppResource = {
       submittedAt: '提交时间',
       lastActivity: '最近更新',
       support: '客服 · {{name}}',
+      agent: 'AI 助手',
       notFound: '这张工单不存在，或你没有查看它的权限。',
       conversation: '沟通记录',
       reopensOnReplyNote:

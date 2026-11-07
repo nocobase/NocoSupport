@@ -218,6 +218,10 @@ const PortalMessage = z
     at: Instant,
     kind: z.enum(['customer', 'support']),
     author: z.object({ name: z.string() }),
+    byAgent: z.boolean().meta({
+      description:
+        'A reply an agent sent itself, which its content also says; `author.name` is empty.',
+    }),
     fromMe: z.boolean().meta({
       description:
         'Written by the calling contact (in the portal, or recorded by support on their behalf); a colleague of the same name is not.',
@@ -648,6 +652,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         at: iso(row.at),
         kind,
         author: { name },
+        byAgent: kind === 'support' && row.actorType === 'agent',
         fromMe,
         content: str(row.content),
         files: files.get(str(row.id)) ?? [],

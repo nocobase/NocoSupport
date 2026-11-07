@@ -771,6 +771,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
       at: expect.any(String),
       kind: 'support',
       author: { name: lead.user.name },
+      byAgent: false,
       fromMe: false,
       content: '请清除缓存后再试。',
       files: [],
@@ -940,7 +941,16 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   ).toEqual([false, false]);
   for (const message of seenByColleague)
     expect(Object.keys(message).sort()).toEqual(
-      ['at', 'author', 'content', 'files', 'fromMe', 'id', 'kind'].sort(),
+      [
+        'at',
+        'author',
+        'byAgent',
+        'content',
+        'files',
+        'fromMe',
+        'id',
+        'kind',
+      ].sort(),
     );
 
   // Another company's customer never does.

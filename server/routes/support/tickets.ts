@@ -25,16 +25,10 @@ import {
   settleDraftOnReply,
   settleSuggestionsOnUpdate,
 } from '../../support/agent-runs.js';
-import { queueImReply } from '../../support/im-outbox.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
-import { recordEndedNextResponse } from '../../support/next-responses.js';
-import { slaOnReply, slaSchedule, startOfLocalDay } from '../../support/sla.js';
-import {
-  parseJson,
-  slaPolicyOfRow,
-  slaRecordOf,
-  slaValues,
-} from '../../support/ticket-rows.js';
+import { writeTicketEntry } from '../../support/ticket-reply.js';
+import { slaSchedule, startOfLocalDay } from '../../support/sla.js';
+import { parseJson, slaRecordOf } from '../../support/ticket-rows.js';
 import {
   activeUsers,
   appendEntry,
@@ -44,8 +38,6 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
-  hasMailThread,
-  portalAudienceOf,
   ticketSummaries,
   updateTicketIf,
   type TicketDetailView,
@@ -1346,64 +1338,23 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                     now,
                   )
                 : null;
-            const entry = await appendEntry(transaction, {
-              ticketId,
-              at: now,
-              type: input.type,
-              actorType: 'person',
-              actorId: me,
-              content: content || null,
-              agentRunId: draftRunId,
-              customerVisible: input.type !== 'note',
-              // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
-              fileIds: input.fileIds,
-            });
-            if (input.type === 'reply')
-              await queueImReply(transaction, {
-                ticketId,
-                entryId: str(entry.id),
+            const entry = await writeTicketEntry(
+              transaction,
+              row,
+              {
+                type: input.type,
+                actorType: 'person',
+                actorId: me,
                 content: content || '',
-                fileCount: input.fileIds?.length ?? 0,
+                agentRunId: draftRunId,
+                fileIds: input.fileIds,
                 payload: template?.payload,
-              });
-            if (input.type === 'reply')
-              await deps
-                .mail?.()
-                .recordReply(
-                  transaction,
-                  ticketId,
-                  str(entry.id),
-                  input.content || '',
-                );
-            const policy = slaPolicyOfRow(row);
-            // Notes record a response only when neither the portal nor an email thread can carry a public reply.
-            const responds =
-              input.type === 'reply' ||
-              (row.source !== 'api' &&
-                row.source !== 'feishu' &&
-                row.source !== 'slack' &&
-                row.source !== 'whatsapp' &&
-                row.source !== 'discord' &&
-                row.source !== 'teams' &&
-                row.source !== 'wechat' &&
-                !(await hasMailThread(transaction, ticketId)) &&
-                (await portalAudienceOf(transaction, row)) === null);
-            const changes = responds
-              ? slaOnReply(policy, slaRecordOf(row), now)
-              : null;
-            if (responds) await recordEndedNextResponse(transaction, row, now);
-            if (
-              !(await updateTicketIf(
-                transaction,
-                ticketId,
-                Number(row.lifecycleVersion),
-                {
-                  ...(changes ? slaValues(changes) : {}),
-                  updatedAt: now,
-                },
-              ))
-            )
-              throw recordChanged(null);
+                mailContent: input.content || '',
+              },
+              deps.mail?.(),
+              now,
+            );
+            if (!entry) throw recordChanged(null);
             if (input.then)
               await runtime.fire(
                 TICKET_LIFECYCLE,

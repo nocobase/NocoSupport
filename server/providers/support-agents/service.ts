@@ -3,10 +3,15 @@ import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
+  customerTrustOf,
+  markedAsAgents,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeTriageSuggestions,
+  type AgentAction,
   type AgentRunStatus,
+  type HeldReason,
+  type SuggestionStatus,
 } from '../../support/agent-runs.js';
 import { myTicketPath } from '../../support/inbox-senders.js';
 import {
@@ -14,8 +19,12 @@ import {
   recordNotices,
   ticketLabel,
 } from '../../support/inbox.js';
-import { readSetting } from '../../support/settings.js';
-import { parseJson } from '../../support/ticket-rows.js';
+import { readSetting, type AgentSettings } from '../../support/settings.js';
+import {
+  writeTicketEntry,
+  type ReplyMail,
+} from '../../support/ticket-reply.js';
+import { parseJson, sortableId } from '../../support/ticket-rows.js';
 import {
   asksForAPerson,
   customerReplyRequest,
@@ -78,6 +87,16 @@ function failureCodeOf(error: unknown): string {
   return typeof code === 'string' ? code : 'unknown';
 }
 
+/** The ticket changed while a reply was being sent; the run is tried again on the ticket as it is now. */
+class TicketChanged extends Error {
+  readonly code = 'ticketChanged';
+}
+
+/** What sending a reply needs of the mail service: recording the delivery, and sending it once committed. */
+export interface AgentMail extends ReplyMail {
+  submitTicket(ticketId: string): Promise<void>;
+}
+
 interface Logger {
   warn(details: Record<string, unknown>, message: string): void;
 }
@@ -95,6 +114,8 @@ export class SupportAgentService {
     >,
     private readonly logger: Logger,
     private readonly knowledge: () => Knowledge,
+    /** Absent where mail is not set up: a reply then goes out through the portal and the chat channels alone. */
+    private readonly mail: () => AgentMail | undefined = () => undefined,
   ) {}
 
   private root(): DatabaseConnection {
@@ -195,6 +216,7 @@ export class SupportAgentService {
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
       await this.root().transaction((tx) => finish!(tx, text));
+      if (run.capability === 'reply') await this.submitMail(str(run.ticketId));
     } catch (error) {
       const code = failureCodeOf(error);
       // A provider's own words may hold anything: they go to the log, and the run keeps the code.
@@ -248,22 +270,42 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'reply') {
-      const mode = (await readSetting(this.root(), 'agent')).values
-        .customerAgent;
+      const { customerAgent: mode, customerTrust } = (
+        await readSetting(this.root(), 'agent')
+      ).values;
       if (mode === 'off') return null;
       const skill = await readSkill('customer-reply');
       const subject = await draftSubject(this.root(), ticketId);
       if (!subject) return null;
       const finish =
         (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
-          await this.finish(id, 'succeeded', null, { ...result, mode }, tx);
-          await writeCustomerReplyOutcome(
+          const now = new Date();
+          const sending =
+            mode === 'auto'
+              ? await this.sendDirectly(
+                  tx,
+                  { id, ticketId },
+                  result,
+                  customerTrust,
+                  now,
+                )
+              : null;
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            { ...result, mode, ...sending },
             tx,
-            { id, ticketId },
-            result,
-            mode,
-            new Date(),
           );
+          // Anything it does not send waits for a person, as when it only suggests.
+          if (!sending?.sent)
+            await writeCustomerReplyOutcome(
+              tx,
+              { id, ticketId },
+              result,
+              mode === 'auto' ? 'suggest' : mode,
+              now,
+            );
         };
       if (asksForAPerson(subject.ticket))
         return {
@@ -342,6 +384,86 @@ export class SupportAgentService {
         await writeTriageSuggestions(tx, { id, ticketId }, result, new Date());
       },
     };
+  }
+
+  /**
+   * Sends a reply itself when everything allows it: it rests on the help center, the figures meet the bar, and no person
+   * has answered this customer yet, since a conversation a person has taken up is theirs. Through the same entry a
+   * person's reply writes, marked as an agent's. Null when there is nothing to send.
+   */
+  private async sendDirectly(
+    tx: DatabaseConnection,
+    run: { readonly id: string; readonly ticketId: string },
+    result: CustomerReplyResult,
+    bar: AgentSettings['customerTrust'],
+    now: Date,
+  ): Promise<{ sent: true } | { sent: false; held: HeldReason } | null> {
+    if (result.handoff || !result.text) return null;
+    const held = (reason: HeldReason) => ({
+      sent: false as const,
+      held: reason,
+    });
+    if (!result.answerable || !result.citations.length)
+      return held('notGrounded');
+    if (!(await customerTrustOf(tx, bar)).met) return held('trust');
+    const answered = await tx.query
+      .selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', '=', run.ticketId)
+      .where('type', '=', 'reply')
+      .where('actorType', '=', 'person')
+      .limit(1)
+      .executeTakeFirst();
+    if (answered) return held('personReplied');
+    const ticket = await tx
+      .repository('tickets')
+      .findOne({ filter: { id: run.ticketId } });
+    if (!ticket || ticket.mergedIntoId) return null;
+    const entry = await writeTicketEntry(
+      tx,
+      ticket,
+      {
+        type: 'reply',
+        actorType: 'agent',
+        actorId: null,
+        content: markedAsAgents(result.text),
+        agentRunId: run.id,
+      },
+      this.mail(),
+      now,
+    );
+    if (!entry)
+      throw new TicketChanged('The ticket changed while a reply was sent.');
+    await tx.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId: run.id,
+        ticketId: run.ticketId,
+        action: 'customerReply' satisfies AgentAction,
+        value: run.id,
+        reason: '',
+        status: 'sent' satisfies SuggestionStatus,
+        createdAt: now,
+        decidedAt: now,
+      })
+      .execute();
+    return { sent: true };
+  }
+
+  /** Sends the mail a reply recorded, once it has committed. A failure stays with the delivery, which says so. */
+  private async submitMail(ticketId: string): Promise<void> {
+    try {
+      await this.mail()?.submitTicket(ticketId);
+    } catch (error) {
+      this.logger.warn(
+        {
+          ticketId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An agent reply’s mail could not be submitted.',
+      );
+    }
   }
 
   private async finish(

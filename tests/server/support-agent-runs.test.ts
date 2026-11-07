@@ -177,6 +177,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     triage: 'suggest',
     summary: 'on',
     customerAgent: 'off',
+    customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
     version: current.body.data.version,
@@ -1262,4 +1263,214 @@ test('while it only tries, what it prepares stays on the run and reaches nobody'
   expect(notices.filter((notice) => notice.type === 'agentHandoff')).toEqual(
     [],
   );
+});
+
+/** Sets the customer agent's latest decided replies to `statuses`, newest first, in place of whatever came before. */
+async function figures(
+  app: any,
+  ticketId: string,
+  statuses: readonly string[],
+) {
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.query
+    .deleteFrom('supportAgentSuggestions')
+    .where('action', '=', 'customerReply')
+    .where('status', 'in', ['accepted', 'edited', 'rejected', 'sent'])
+    .execute();
+  const at = Date.now() - 60_000;
+  for (const [index, status] of statuses.entries())
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: randomUUID(),
+        runId: randomUUID(),
+        ticketId,
+        action: 'customerReply',
+        value: 'earlier',
+        reason: '',
+        status,
+        decidedById: null,
+        decidedAt: new Date(at - index * 1000),
+        createdAt: new Date(at - index * 1000),
+      })
+      .execute();
+}
+
+const groundedReply = (reply: string) => [
+  { text: JSON.stringify({ queries: ['重置'] }) },
+  {
+    text: JSON.stringify({
+      reply,
+      answerable: true,
+      citations: [1],
+      gap: null,
+      handoff: null,
+    }),
+  },
+];
+
+const repliesOf = async (session: Session, ticketId: string) =>
+  (await send(session, 'GET', `/tickets/${ticketId}/entries`)).body.data.filter(
+    (entry: Body) => entry.type === 'reply',
+  );
+
+test('the customer agent sends only once its figures meet the bar, as an AI, through the ordinary reply', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  const ticketId = await newTicket();
+  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+
+  // 26 of 30 sent as drafted is under 90%: sending cannot be turned on.
+  await figures(app, ticketId, [
+    ...Array(26).fill('accepted'),
+    ...Array(4).fill('edited'),
+  ]);
+  const current = await send(lead, 'GET', '/supportSettings/agent');
+  const refused = await send(lead, 'PUT', '/supportSettings/agent', {
+    version: current.body.data.version,
+    values: { ...current.body.data.values, customerAgent: 'auto' },
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('AGENT_TRUST_NOT_MET');
+  expect(
+    (await send(lead, 'GET', '/supportAgentTrust')).body.data,
+  ).toMatchObject({ decided: 30, unchanged: 26, met: false });
+
+  await figures(app, ticketId, Array(30).fill('accepted'));
+  await customerAgent(app, lead, await modelOf(lead), 'auto');
+  await customerWrites(app, ticketId, '我忘记密码了，怎么重置？');
+  model.script = groundedReply('请点击忘记密码。');
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+
+  const [sent] = await repliesOf(agent, ticketId);
+  expect(sent).toMatchObject({ actorType: 'agent', viaAgent: true });
+  // Email and chat show no badge, so the words say it.
+  expect(sent.content).toMatch(/^请点击忘记密码。\n\n——\n这条回复由 AI/u);
+  const { customerReply } = await insightsOf(agent, ticketId);
+  expect(customerReply).toMatchObject({
+    sent: true,
+    flagged: false,
+    waiting: false,
+  });
+  const stats = (await send(lead, 'GET', '/supportAgentStats')).body.data;
+  expect(stats.find((row: Body) => row.action === 'customerReply').sent).toBe(
+    1,
+  );
+
+  // Marked wrong, it counts against sending.
+  const flagged = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/agentReplies/${customerReply.runId}/flag`,
+  );
+  expect(flagged.body.data).toEqual({ flagged: true });
+  expect((await insightsOf(agent, ticketId)).customerReply.flagged).toBe(true);
+  expect(
+    (await send(lead, 'GET', '/supportAgentTrust')).body.data,
+  ).toMatchObject({ decided: 30, unchanged: 29 });
+});
+
+test('a customer asking for a person after a sent reply counts it as a miss', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+  await figures(app, ticketId, Array(30).fill('accepted'));
+  await customerAgent(app, lead, await modelOf(lead), 'auto');
+  const service = app.container.resolve(supportAgentsToken);
+  await customerWrites(app, ticketId, '怎么重置密码？');
+  model.script = groundedReply('请点击忘记密码。');
+  await service.drain(later(1));
+  expect((await insightsOf(agent, ticketId)).customerReply.sent).toBe(true);
+
+  await customerWrites(app, ticketId, '没用，我要转人工。');
+  await service.drain(later(2));
+  const trust = (await send(lead, 'GET', '/supportAgentTrust')).body.data;
+  expect([trust.decided, trust.unchanged]).toEqual([30, 29]);
+  expect((await insightsOf(agent, ticketId)).customerReply).toMatchObject({
+    sent: false,
+    handoff: { reason: 'requestedHuman' },
+  });
+});
+
+test('while it may send, it drafts for a person once a person has replied, when the figures fall, or without the help center behind it', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+  const first = await newTicket();
+  await figures(app, first, Array(30).fill('accepted'));
+  await customerAgent(app, lead, await modelOf(lead), 'auto');
+  const service = app.container.resolve(supportAgentsToken);
+  const heldOn = async (ticketId: string, script: Body[], minutes: number) => {
+    model.script = script;
+    await service.drain(later(minutes));
+    const [run] = (await runsOf(app, ticketId))
+      .filter((row) => row.capability === 'reply')
+      .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    expect((await insightsOf(agent, ticketId)).customerReply.waiting).toBe(
+      true,
+    );
+    expect(
+      (await repliesOf(agent, ticketId)).filter(
+        (entry: Body) => entry.actorType === 'agent',
+      ),
+    ).toEqual([]);
+    return JSON.parse(run!.result).held;
+  };
+
+  // A conversation a person has taken up is theirs.
+  await send(agent, 'POST', `/tickets/${first}/entries`, {
+    type: 'reply',
+    content: '您好，我来跟进。',
+  });
+  await customerWrites(app, first, '怎么重置密码？');
+  expect(await heldOn(first, groundedReply('请点击忘记密码。'), 1)).toBe(
+    'personReplied',
+  );
+
+  const second = await newTicket();
+  await customerWrites(app, second, '怎么开发票？');
+  expect(
+    await heldOn(
+      second,
+      [
+        { text: JSON.stringify({ queries: ['发票'] }) },
+        {
+          text: JSON.stringify({
+            reply: '请在后台申请。',
+            answerable: false,
+            citations: [],
+            gap: '开发票的流程',
+            handoff: null,
+          }),
+        },
+      ],
+      2,
+    ),
+  ).toBe('notGrounded');
+
+  // The figures fell after it was turned on: the saved level stays, and it drafts until they recover.
+  await figures(app, first, [
+    ...Array(20).fill('accepted'),
+    ...Array(10).fill('rejected'),
+  ]);
+  const third = await newTicket();
+  await customerWrites(app, third, '怎么重置密码？');
+  expect(await heldOn(third, groundedReply('请点击忘记密码。'), 3)).toBe(
+    'trust',
+  );
+  expect(
+    (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
+      .customerAgent,
+  ).toBe('auto');
 });

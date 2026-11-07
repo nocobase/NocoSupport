@@ -54,6 +54,8 @@ export interface PortalMessage {
   readonly id: string;
   readonly at: string;
   readonly kind: 'customer' | 'support';
+  /** A reply an agent sent itself; its author's name is empty. */
+  readonly byAgent?: boolean;
   readonly author: { readonly name: string };
   /** Written by the calling contact; a colleague of the same name is not. */
   readonly fromMe: boolean;

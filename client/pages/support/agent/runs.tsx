@@ -41,7 +41,9 @@ interface AgentRun {
     readonly priority?: Priority;
     readonly reason?: string;
     readonly text?: string;
-    readonly mode?: 'test' | 'suggest';
+    readonly mode?: 'test' | 'suggest' | 'auto';
+    readonly sent?: boolean;
+    readonly held?: 'trust' | 'personReplied' | 'notGrounded';
     readonly handoff?: {
       readonly reason: string;
       readonly note: string;
@@ -79,6 +81,8 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
       <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
         {run.result.text}
         {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
+        {run.result.sent ? ` · ${t('agentRuns.sent')}` : ''}
+        {run.result.held ? ` · ${t(`agentRuns.held.${run.result.held}`)}` : ''}
       </p>
     );
   if (run.result?.priority)
