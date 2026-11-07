@@ -280,6 +280,37 @@ const enUS = {
       'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  knowledge: {
+    space: 'Space',
+    spaces: { help: 'Public', internal: 'Internal' },
+  },
+  knowledgeGaps: {
+    title: 'Knowledge gaps',
+    description:
+      'Questions the knowledge base could not answer when drafting a reply. Mark one resolved once the answer is written down.',
+    empty: 'Nothing is waiting to be written down.',
+    question: 'Question',
+    ticket: 'Ticket',
+    createdAt: 'Found',
+    resolve: 'Mark resolved',
+    resolveFailed: 'That did not work. Try again.',
+  },
+  helpCenter: {
+    title: 'Help center',
+    description:
+      'Opens the articles of the Public knowledge space, so that anyone can read and search them with no account.',
+    enabled: 'Open the help center',
+    enabledHint:
+      'Before opening it, make sure customers may see everything in the Public space.',
+    address: 'Address',
+    saved: 'Help center settings saved',
+    changed: 'Someone just changed this. Refresh and try again.',
+    closed: 'The help center is not open yet.',
+    search: 'Search help articles',
+    empty: 'No articles found.',
+    back: 'Back to the help center',
+    notFound: 'This article could not be found.',
+  },
   ticketAgent: {
     title: 'Agent',
     summary: 'Summary',
@@ -295,6 +326,15 @@ const enUS = {
     acceptAll: 'Accept all',
     rejectFailed: 'Could not reject it. Try again.',
     source: 'Written by AI. Check it before relying on it.',
+    draft: 'Draft a reply',
+    drafting: 'Drafting…',
+    draftTitle: 'Reply drafted by an agent',
+    draftUse: 'Put in the editor',
+    draftFailed: 'The draft could not be written. You can try again.',
+    draftStale: 'The customer has written since, so this draft is out of date.',
+    draftNoSource:
+      'The knowledge base does not back this, so check it before sending.',
+    draftGapNoted: 'The question was added to knowledge gaps.',
   },
   agentSettings: {
     title: 'Agent',
@@ -315,8 +355,12 @@ const enUS = {
     level: 'Level',
     acceptance: 'Acceptance',
     noDecisions: 'No data yet',
-    decided: '{{accepted}} accepted, {{rejected}} rejected',
-    actions: { addTag: 'Add tag', setPriority: 'Set priority' },
+    decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
+    actions: {
+      addTag: 'Add tag',
+      setPriority: 'Set priority',
+      draftReply: 'Draft a reply',
+    },
     levels: {
       suggest: 'Needs confirmation',
       off: 'Off',
@@ -344,7 +388,11 @@ const enUS = {
     createdAt: 'Started',
     ticketGone: 'Ticket deleted',
     noTags: 'No tag fits',
-    capabilities: { triage: 'Triage', summary: 'Summary' },
+    capabilities: {
+      triage: 'Triage',
+      summary: 'Summary',
+      draft: 'Reply draft',
+    },
     statuses: {
       queued: 'Queued',
       running: 'Running',
@@ -922,6 +970,9 @@ const enUS = {
     agent: 'Agent',
     agentTeam: 'Agent team',
     agentRuns: 'Runs',
+    knowledge: 'Knowledge',
+    knowledgeGaps: 'Knowledge gaps',
+    helpCenter: 'Help center',
     models: 'Models',
     apiClients: 'API access',
     feishu: 'Feishu',
@@ -1024,6 +1075,7 @@ const enUS = {
     },
     settings: {
       agent: 'Agent',
+      helpCenter: 'Help center',
       apiClients: 'API access',
       feishu: 'Feishu',
       slack: 'Slack',
@@ -1963,6 +2015,7 @@ const enUS = {
       customerActor: '{{name}} (customer)',
       customerResolved: '{{actor}} marked it as resolved',
       viaAgent: '(accepting an agent’s suggestion)',
+      draftedByAgent: 'Drafted by an agent',
       assignedByRule: 'Assigned to {{to}} by the assignment rule "{{rule}}"',
       assignedByRuleNoName: 'Assigned to {{to}} by an assignment rule',
       autoClosed:

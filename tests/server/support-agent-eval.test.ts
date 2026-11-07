@@ -8,6 +8,7 @@ import {
   reportOf,
   type TriageEvalSet,
 } from '../../server/providers/support-agents/eval.js';
+import { parseDraft } from '../../server/providers/support-agents/draft.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -63,7 +64,7 @@ test('what a model invents stops at the parser', () => {
 });
 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {
-  for (const name of ['ticket-triage', 'ticket-summary']) {
+  for (const name of ['ticket-triage', 'ticket-summary', 'reply-draft']) {
     const skill = await readSkill(name);
     expect(skill.text.length).toBeGreaterThan(100);
     expect(skill.text.startsWith('---')).toBe(false);
@@ -81,4 +82,23 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
   for (const { expect: wanted } of set.cases)
     for (const tag of [...wanted.tags, ...wanted.allowedTags])
       expect(known.has(tag)).toBe(true);
+});
+
+test('a draft answers only from what it cites, and a question for the customer is no gap', () => {
+  const sources = [
+    { docId: 'd-1', title: 'A', version: 1, scope: 'help', excerpt: 'x' },
+  ];
+  const read = (value: Record<string, unknown>) =>
+    parseDraft(JSON.stringify({ reply: 'r', ...value }), sources);
+  expect(read({ answerable: true, citations: [1, 7] })).toMatchObject({
+    answerable: true,
+    citations: [{ docId: 'd-1' }],
+    gap: null,
+  });
+  // Says it answered, cites nothing: nothing backs it.
+  expect(read({ answerable: true, citations: [] }).answerable).toBe(false);
+  expect(read({ answerable: false, citations: [], gap: null }).gap).toBe(null);
+  expect(
+    read({ answerable: false, citations: [], gap: ' How many seats? ' }).gap,
+  ).toBe('How many seats?');
 });

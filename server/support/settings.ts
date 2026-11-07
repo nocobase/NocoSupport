@@ -66,6 +66,12 @@ export const AgentSettings = z.strictObject({
 });
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
+/** The public help center. Off until someone has looked at what the help space holds. */
+export const HelpCenterSettings = z.strictObject({
+  enabled: z.boolean(),
+});
+export type HelpCenterSettings = z.infer<typeof HelpCenterSettings>;
+
 /** The public web form. It needs a mailbox, since email is how someone who filled it in hears back. */
 export const WebFormSettings = z.strictObject({
   enabled: z.boolean(),
@@ -152,6 +158,10 @@ export const SETTINGS = {
       triage: 'suggest',
       summary: 'on',
     } satisfies AgentSettings,
+  },
+  helpCenter: {
+    schema: HelpCenterSettings,
+    defaults: { enabled: false } satisfies HelpCenterSettings,
   },
   webForm: {
     schema: WebFormSettings,

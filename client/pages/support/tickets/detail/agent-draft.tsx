@@ -1,0 +1,177 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { SparklesIcon } from 'lucide-react';
+import { type ReactElement, useEffect, useState } from 'react';
+
+import { Markdown } from '#components/markdown';
+import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
+
+interface Citation {
+  readonly docId: string;
+  readonly title: string;
+  readonly scope: string;
+}
+/** `GET tickets/:id/agentDrafts/:runId`. */
+interface DraftRun {
+  readonly id: string;
+  readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+  readonly stale: boolean;
+  readonly draft: {
+    readonly text: string;
+    readonly answerable: boolean;
+    readonly gap: string | null;
+    readonly citations: readonly Citation[];
+  } | null;
+}
+
+const POLL_MS = 1500;
+
+/**
+ * Asks an agent to draft the reply, and shows what it wrote with what it rests on. Nothing is sent from here: using a
+ * draft puts it in the editor beside what is already written, and the colleague sends it themselves.
+ */
+export function AgentDraft({
+  ticketId,
+  onUse,
+}: {
+  readonly ticketId: string;
+  /** The draft's words, and the run they came from, to send with the reply. */
+  readonly onUse: (text: string, runId: string) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const path = `tickets/${encodeURIComponent(ticketId)}`;
+  const insights = useListData<{ data: { enabled: boolean } }>(
+    `${path}/agentInsights`,
+  );
+  const [runId, setRunId] = useState<string>();
+  const [asking, setAsking] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const run = useListData<{ data: DraftRun }>(
+    `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
+    { active: Boolean(runId) },
+  );
+  const current = runId ? run.data?.data : undefined;
+  const working =
+    Boolean(runId) &&
+    (!current || current.status === 'queued' || current.status === 'running');
+  const { reload } = run;
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setTimeout(reload, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [working, reload, run.data]);
+
+  if (!insights.data?.data.enabled) return null;
+
+  const ask = async (): Promise<void> => {
+    setAsking(true);
+    setDismissed(false);
+    try {
+      const { data } = await api.request<{ data: DraftRun }>({
+        path: `${path}/agentDrafts`,
+        method: 'POST',
+      });
+      setRunId(data.id);
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.draftFailed') });
+    } finally {
+      setAsking(false);
+    }
+  };
+  const reject = async (id: string): Promise<void> => {
+    setDismissed(true);
+    await api
+      .request({ path: `${path}/agentDrafts/${id}/reject`, method: 'POST' })
+      .catch(() => undefined);
+  };
+
+  const askButton = (
+    <Button
+      variant='outline'
+      size='xs'
+      disabled={asking || working}
+      onClick={() => void ask()}
+    >
+      {asking || working ? (
+        <Spinner data-icon='inline-start' />
+      ) : (
+        <SparklesIcon data-icon='inline-start' />
+      )}
+      {working ? t('ticketAgent.drafting') : t('ticketAgent.draft')}
+    </Button>
+  );
+  const draft = current?.draft;
+  if (!current || working || dismissed)
+    return <div className='flex justify-start'>{askButton}</div>;
+  if (current.status !== 'succeeded' || !draft)
+    return (
+      <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+        {askButton}
+        {t('ticketAgent.draftFailed')}
+      </div>
+    );
+  return (
+    <section
+      aria-label={t('ticketAgent.draftTitle')}
+      className='flex flex-col gap-2 rounded-md bg-tint p-3'
+    >
+      <h3 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+        <SparklesIcon className='size-3.5' aria-hidden />
+        {t('ticketAgent.draftTitle')}
+      </h3>
+      {current.stale ? (
+        <p className='text-xs text-(--status-warning)'>
+          {t('ticketAgent.draftStale')}
+        </p>
+      ) : null}
+      {!draft.answerable ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('ticketAgent.draftNoSource')}
+          {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
+        </p>
+      ) : null}
+      {draft.text ? (
+        <div className='max-h-48 overflow-y-auto text-sm'>
+          <Markdown>{draft.text}</Markdown>
+        </div>
+      ) : null}
+      {draft.citations.length ? (
+        <ul className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+          {draft.citations.map((citation) => (
+            <li key={citation.docId}>
+              {citation.title}
+              {citation.scope === 'internal'
+                ? ` (${t('knowledge.spaces.internal')})`
+                : ''}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className='flex items-center gap-2'>
+        {draft.text && !current.stale ? (
+          <Button
+            size='xs'
+            onClick={() => {
+              onUse(draft.text, current.id);
+              setDismissed(true);
+            }}
+          >
+            {t('ticketAgent.draftUse')}
+          </Button>
+        ) : null}
+        <Button
+          variant='ghost'
+          size='xs'
+          onClick={() => void reject(current.id)}
+        >
+          {t('ticketAgent.reject')}
+        </Button>
+        {current.stale ? askButton : null}
+      </div>
+    </section>
+  );
+}

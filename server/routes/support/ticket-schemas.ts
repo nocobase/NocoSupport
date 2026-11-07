@@ -598,6 +598,10 @@ export const CreateEntryInput = z
       description: 'May be empty when files are sent.',
     }),
     fileIds: FileIds,
+    agentDraftRunId: Id.optional().meta({
+      description:
+        'The agent’s draft this reply was written from; a reply records whether it went out as drafted or changed.',
+    }),
     whatsappTemplate: z
       .strictObject({
         templateId: Id,

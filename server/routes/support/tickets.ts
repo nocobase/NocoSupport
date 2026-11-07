@@ -21,7 +21,10 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { settleSuggestionsOnUpdate } from '../../support/agent-runs.js';
+import {
+  settleDraftOnReply,
+  settleSuggestionsOnUpdate,
+} from '../../support/agent-runs.js';
 import { queueImReply } from '../../support/im-outbox.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { recordEndedNextResponse } from '../../support/next-responses.js';
@@ -1332,6 +1335,17 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 'TICKET_MERGED',
                 'Reply on the merged ticket instead.',
               );
+            const draftRunId =
+              input.type === 'reply' && input.agentDraftRunId
+                ? await settleDraftOnReply(
+                    transaction,
+                    ticketId,
+                    input.agentDraftRunId,
+                    content || '',
+                    me,
+                    now,
+                  )
+                : null;
             const entry = await appendEntry(transaction, {
               ticketId,
               at: now,
@@ -1339,6 +1353,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               actorType: 'person',
               actorId: me,
               content: content || null,
+              agentRunId: draftRunId,
               customerVisible: input.type !== 'note',
               // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
               fileIds: input.fileIds,

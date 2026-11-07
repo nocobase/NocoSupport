@@ -4,12 +4,16 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 
 ## What exists
 
-`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage` or `summary`.
+`SupportAgentService` in `server/providers/support-agents/service.ts` carries out rows of `supportAgentRuns`, whose `capability` is `triage`, `summary` or `draft`.
 
 - **Triage** is queued by `createTicket` while the `agent` settings record has it on, in the ticket's transaction. What it finds becomes rows of `supportAgentSuggestions`, shown by `TicketAgentCard` at the top of the ticket's side column.
 - **Summary** is asked for by the card when someone opens a ticket, on that person's word (`POST /tickets/:ticketId/agentSummary`). `summaryOf` decides whether one is needed; `sourceEntryId` is the last entry a summary read.
 
-Settings → Agent (`/settings/agent`) turns the agents on, chooses the model and sets the boundary, under the settings item `support.agent`, which `/agent-runs` and the acceptance figures also read. Settings → Models (`/settings/models`) is the Agents plugin's page, under `agents.services`, and holds the keys. Knowledge stays unregistered until something uses it.
+- **Draft** is asked for from the reply box, on that person's word. It looks in the knowledge base as them, in two steps: the model names what to search for, because the search matches words and a customer's sentence is not a search; then it writes from what was found. A source is cited by its place in the list, so a citation cannot be invented. It sends nothing: using it puts the words in the editor, and the reply records whether it went out as drafted (`settleDraftOnReply`). What it says the knowledge base should have answered becomes a row of `supportKnowledgeGaps`.
+
+The knowledge base has two spaces (`server/support/knowledge-spaces.ts`), bound in `server/providers/support-knowledge.ts`. The help space is readable by anyone, and the help center (`/help`, `publicHelp` routes, off until `helpCenter` is turned on) reads as nobody in particular, so it cannot reach the internal space whatever its routes do. A draft may read internal articles, but its skill says not to quote them; a customer-facing agent must search the help space only.
+
+Settings → Agent (`/settings/agent`) turns the agents on, chooses the model and sets the boundary, under the settings item `support.agent`, which `/agent-runs` and the acceptance figures also read. Settings → Models (`/settings/models`) is the Agents plugin's page, under `agents.services`, and holds the keys.
 
 ## Keep these true
 

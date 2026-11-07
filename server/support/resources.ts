@@ -56,6 +56,8 @@ export const WEB_FORM_SETTINGS = 'support.webForm';
 export const FORM_REQUESTS_SETTINGS = 'support.formRequests';
 /** The agents: whether they are on and with which model (`update`), and what they did (`read`). */
 export const AGENT_SETTINGS = 'support.agent';
+/** The public help center: whether it is open. */
+export const HELP_CENTER_SETTINGS = 'support.helpCenter';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

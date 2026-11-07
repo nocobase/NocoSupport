@@ -639,3 +639,222 @@ test('with triage off a new ticket owes the agents nothing, and summaries can be
     values: { ...restored.body.data.values, triage: 'suggest', summary: 'on' },
   });
 });
+
+const article = async (
+  session: Session,
+  scope: 'help' | 'internal',
+  title: string,
+  content: string,
+) => {
+  const created = await send(session, 'POST', '/knowledge/docs', {
+    scope,
+    scopeId: '',
+    title,
+    content,
+  });
+  expect(created.status).toBe(201);
+  return created.body.data;
+};
+
+const draftAnswer = (
+  reply: string,
+  citations: number[],
+  gap: string | null,
+) => ({
+  reply,
+  answerable: citations.length > 0,
+  citations,
+  gap,
+});
+
+test('colleagues read both spaces and supervisors write them; customers and strangers read only what is public', async ({
+  testApp,
+}) => {
+  const { lead, agent, admin } = await world(testApp);
+  const stranger = await person(testApp, admin, `stranger${worlds}`, []);
+  const open = await article(lead, 'help', `公开文章${worlds}`, '公开的内容');
+  const closed = await article(
+    lead,
+    'internal',
+    `内部文章${worlds}`,
+    '内部的内容',
+  );
+
+  const proposeOnly = await send(agent, 'POST', '/knowledge/docs', {
+    scope: 'help',
+    scopeId: '',
+    title: '不该写入',
+    content: 'x',
+  });
+  expect(proposeOnly.status).toBe(403);
+  expect(
+    (await send(agent, 'GET', `/knowledge/docs/${closed.id}`)).status,
+  ).toBe(200);
+  expect(
+    (await send(stranger, 'GET', `/knowledge/docs/${open.id}`)).status,
+  ).toBe(200);
+  expect(
+    (await send(stranger, 'GET', `/knowledge/docs/${closed.id}`)).status,
+  ).toBe(404);
+});
+
+test('the help center says nothing until it is opened, and then only what is public', async ({
+  testApp,
+  request,
+}) => {
+  const { lead } = await world(testApp);
+  const open = await article(
+    lead,
+    'help',
+    `怎么重置密码${worlds}`,
+    '点击忘记密码。',
+  );
+  const closed = await article(
+    lead,
+    'internal',
+    `怎么重置密码内部${worlds}`,
+    '后台操作。',
+  );
+
+  expect((await request('/publicHelp')).status).toBe(404);
+  const current = await send(lead, 'GET', '/supportSettings/helpCenter');
+  const saved = await send(lead, 'PUT', '/supportSettings/helpCenter', {
+    version: current.body.data.version,
+    values: { enabled: true },
+  });
+  expect(saved.status).toBe(200);
+
+  const listed = (await (await request('/publicHelp')).json()) as Body;
+  const ids = listed.data.map((row: Body) => row.id);
+  expect(ids).toContain(open.id);
+  expect(ids).not.toContain(closed.id);
+  const found = (await (
+    await request(`/publicHelp?q=${encodeURIComponent('重置密码')}`)
+  ).json()) as Body;
+  expect(found.data.map((row: Body) => row.id)).toEqual([open.id]);
+  const read = (await (await request(`/publicHelp/${open.id}`)).json()) as Body;
+  expect(read.data.content).toBe('点击忘记密码。');
+  expect((await request(`/publicHelp/${closed.id}`)).status).toBe(404);
+});
+
+test('a draft rests on what the person may read, names what it cites, and sends nothing', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const doc = await article(
+    lead,
+    'help',
+    `登录转圈怎么办${worlds}`,
+    '清除缓存后重试。',
+  );
+
+  model.script = [
+    { text: JSON.stringify({ queries: ['登录转圈'] }) },
+    { text: JSON.stringify(draftAnswer('请清除缓存后重试。', [1, 9], null)) },
+  ];
+  const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  expect(asked.status).toBe(200);
+  const path = `/tickets/${ticketId}/agentDrafts/${asked.body.data.id}`;
+  await vi.waitFor(async () =>
+    expect((await send(agent, 'GET', path)).body.data.status).toBe('succeeded'),
+  );
+
+  const { data } = (await send(agent, 'GET', path)).body;
+  // The second number named no source, so it is no citation.
+  expect(data.draft).toMatchObject({
+    text: '请清除缓存后重试。',
+    answerable: true,
+    citations: [{ docId: doc.id, scope: 'help' }],
+  });
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    '清除缓存后重试',
+  );
+  const timeline = await send(agent, 'GET', `/tickets/${ticketId}/entries`);
+  expect(
+    timeline.body.data.filter((entry: Body) => entry.type === 'reply'),
+  ).toEqual([]);
+
+  // Sent changed, it counts as changed, and the timeline says where it came from.
+  const before = await send(lead, 'GET', '/supportAgentStats');
+  const count = (body: Body, key: string) =>
+    body.data.find((row: Body) => row.action === 'draftReply')[key];
+  const sent = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '先记一笔。',
+  });
+  expect(sent.status).toBe(201);
+  const reply = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '您好，请清除缓存后重试。',
+    agentDraftRunId: asked.body.data.id,
+  });
+  expect(reply.status).toBe(201);
+  expect(reply.body.data.entries[0].viaAgent).toBe(true);
+  const after = await send(lead, 'GET', '/supportAgentStats');
+  expect(count(after.body, 'edited')).toBe(count(before.body, 'edited') + 1);
+});
+
+test('what the knowledge base cannot answer becomes a gap for a person to fill', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const gap = `企业版支持多少并发${worlds}`;
+  model.script = [
+    { text: JSON.stringify({ queries: ['并发'] }) },
+    { text: JSON.stringify(draftAnswer('', [], gap)) },
+  ];
+  const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  await vi.waitFor(async () =>
+    expect(
+      (
+        await send(
+          agent,
+          'GET',
+          `/tickets/${ticketId}/agentDrafts/${asked.body.data.id}`,
+        )
+      ).body.data.status,
+    ).toBe('succeeded'),
+  );
+
+  const gaps = await send(agent, 'GET', '/supportKnowledgeGaps?pageSize=50');
+  const row = gaps.body.data.find((item: Body) => item.question === gap);
+  expect(row.ticket.id).toBe(ticketId);
+  expect(
+    (await send(agent, 'POST', `/supportKnowledgeGaps/${row.id}/resolve`))
+      .status,
+  ).toBe(403);
+  const resolved = await send(
+    lead,
+    'POST',
+    `/supportKnowledgeGaps/${row.id}/resolve`,
+  );
+  expect(resolved.body.data).toEqual({ resolved: true });
+});
+
+test('drafts need the ticket in hand and the agents on', async ({
+  testApp,
+}) => {
+  const { admin, lead, newTicket, turn } = await world(testApp);
+  const stranger = await person(testApp, admin, `outsider${worlds}`, []);
+  await turn(true);
+  const ticketId = await newTicket();
+  expect(
+    (await send(stranger, 'POST', `/tickets/${ticketId}/agentDrafts`)).status,
+  ).toBe(403);
+  await turn(false);
+  const off = await send(lead, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  expect(off.status).toBe(400);
+  expect(off.body.error.reason).toBe('AGENT_OFF');
+});

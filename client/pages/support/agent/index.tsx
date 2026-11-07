@@ -46,9 +46,10 @@ interface Setting {
 }
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
-  readonly action: 'addTag' | 'setPriority';
+  readonly action: 'addTag' | 'setPriority' | 'draftReply';
   readonly pending: number;
   readonly accepted: number;
+  readonly edited: number;
   readonly rejected: number;
   readonly expired: number;
 }
@@ -326,7 +327,7 @@ function Form({
         <h2 className='text-sm font-medium'>{t('agentSettings.acceptance')}</h2>
         <dl className='flex flex-col divide-y rounded-lg border text-sm'>
           {stats.map((row) => {
-            const decided = row.accepted + row.rejected;
+            const decided = row.accepted + row.edited + row.rejected;
             return (
               <div
                 key={row.action}
@@ -339,6 +340,7 @@ function Form({
                         'agentSettings.decided',
                         {
                           accepted: row.accepted,
+                          edited: row.edited,
                           rejected: row.rejected,
                         },
                       )}`

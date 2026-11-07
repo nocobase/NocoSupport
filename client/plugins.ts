@@ -18,6 +18,7 @@ import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import mail from '@nocobase/app-plugin-mail/client';
 import agents from '@nocobase/app-plugin-agents/client';
+import knowledge from '@nocobase/app-plugin-knowledge/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
@@ -37,6 +38,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   scheduler(),
   mail(),
   agents(),
+  // The application routes its page itself, over its two spaces.
+  knowledge({ routes: false }),
   foundation({ settingsGroup: true }),
 ]);
 

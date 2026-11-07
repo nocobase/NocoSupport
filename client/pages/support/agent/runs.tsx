@@ -23,7 +23,7 @@ type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 /** One run as `GET /supportAgentRuns` answers it. */
 interface AgentRun {
   readonly id: string;
-  readonly capability: 'triage' | 'summary';
+  readonly capability: 'triage' | 'summary' | 'draft';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;

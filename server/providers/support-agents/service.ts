@@ -1,7 +1,9 @@
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
+  writeDraftOutcome,
   writeTriageSuggestions,
   type AgentRunStatus,
 } from '../../support/agent-runs.js';
@@ -13,6 +15,14 @@ import {
 } from '../../support/inbox.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
+import {
+  draftRequest,
+  draftSubject,
+  findSources,
+  parseDraft,
+  parseQueries,
+  queryRequest,
+} from './draft.js';
 import { readSkill, SkillMissing } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
@@ -31,7 +41,8 @@ const MODEL_TIMEOUT_MS = 90_000;
 /** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
 const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
-const MOST_OUTPUT_TOKENS = 1000;
+/** Roomy, because a reasoning model spends these on thinking before it says anything. */
+const MOST_OUTPUT_TOKENS = 4000;
 
 /** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
 const INSTALLATION_FAILURES = new Set([
@@ -74,6 +85,7 @@ export class SupportAgentService {
       'generate'
     >,
     private readonly logger: Logger,
+    private readonly knowledge: () => Knowledge,
   ) {}
 
   private root(): DatabaseConnection {
@@ -148,7 +160,7 @@ export class SupportAgentService {
     if (!values.model) return this.fail(run, 'config', new Date());
     const { model } = values;
     try {
-      const work = await this.prepare(run);
+      const work = await this.prepare(run, model);
       if (!work) return await this.finish(id, 'skipped', 'ticketGone');
       await this.root()
         .query.updateTable('supportAgentRuns')
@@ -196,7 +208,10 @@ export class SupportAgentService {
   }
 
   /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
-  private async prepare(run: Row): Promise<{
+  private async prepare(
+    run: Row,
+    model: { readonly modelService: string; readonly model: string },
+  ): Promise<{
     readonly system?: string;
     readonly prompt: string;
     readonly skillVersion: string;
@@ -214,6 +229,33 @@ export class SupportAgentService {
         skillVersion: skill.version,
         finish: (tx, text) =>
           this.finish(id, 'succeeded', null, parseSummary(text), tx),
+      };
+    }
+    if (run.capability === 'draft') {
+      const skill = await readSkill('reply-draft');
+      const subject = await draftSubject(this.root(), ticketId);
+      if (!subject) return null;
+      const looked = await this.gateway().generate({
+        ...queryRequest(subject.ticket),
+        model,
+        source: 'nocosupport.draft',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const sources = await findSources(
+        this.knowledge(),
+        { userId: str(run.authorizedById) },
+        parseQueries(looked.text),
+      );
+      return {
+        ...draftRequest(skill.text, subject.ticket, sources),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseDraft(text, sources);
+          await this.finish(id, 'succeeded', null, result, tx);
+          await writeDraftOutcome(tx, { id, ticketId }, result, new Date());
+        },
       };
     }
     const skill = await readSkill('ticket-triage');
@@ -279,8 +321,8 @@ export class SupportAgentService {
       .executeTakeFirst();
     if (!ticket) return;
     const installation = INSTALLATION_FAILURES.has(code);
-    // Whoever asked for a summary is looking at the ticket, which says so in its place.
-    if (!installation && run.capability === 'summary') return;
+    // Whoever asked for a summary or a draft is looking at the ticket, which says so in its place.
+    if (!installation && run.capability !== 'triage') return;
     const authorizer = str(run.authorizedById);
     const userId = installation
       ? authorizer

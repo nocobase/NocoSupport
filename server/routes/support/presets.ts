@@ -39,6 +39,7 @@ import {
   ASSIGNMENT_RULES_SETTINGS,
   FILES_SETTINGS,
   AGENT_SETTINGS,
+  HELP_CENTER_SETTINGS,
   WEB_FORM_SETTINGS,
   WORKFLOWS_SETTINGS,
 } from '../../support/resources.js';
@@ -212,6 +213,7 @@ const AssignmentValues = SETTINGS.assignment.schema;
 const PortalImpactValues = SETTINGS.portalImpact.schema;
 const PortalValues = SETTINGS.portal.schema;
 const AgentValues = SETTINGS.agent.schema;
+const HelpCenterValues = SETTINGS.helpCenter.schema;
 const WebFormValues = SETTINGS.webForm.schema;
 const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
@@ -242,6 +244,7 @@ const SettingParams = z.object({
     'portalImpact',
     'portal',
     'agent',
+    'helpCenter',
     'webForm',
     'uploads',
   ]),
@@ -804,7 +807,9 @@ export function presetRoutes(
           ? WEB_FORM_SETTINGS
           : key === 'agent'
             ? AGENT_SETTINGS
-            : ASSIGNMENT_RULES_SETTINGS;
+            : key === 'helpCenter'
+              ? HELP_CENTER_SETTINGS
+              : ASSIGNMENT_RULES_SETTINGS;
   /** Admits a caller who may `action` any of the record's settings items. */
   const settingGuard =
     (action: 'read' | 'update'): MiddlewareHandler<SupportEnv> =>
@@ -851,7 +856,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -861,6 +866,7 @@ export function presetRoutes(
               PortalImpactValues,
               PortalValues,
               AgentValues,
+              HelpCenterValues,
               WebFormValues,
               UploadValues,
             ]),
@@ -893,6 +899,7 @@ export function presetRoutes(
               PortalImpactValues,
               PortalValues,
               AgentValues,
+              HelpCenterValues,
               WebFormValues,
               UploadValues,
             ]),

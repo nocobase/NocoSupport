@@ -1,4 +1,5 @@
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -29,6 +30,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           this.app.container.resolve(databaseManagerToken),
           () => this.app.container.resolve(agentsToken).models.gateway,
           this.app.container.resolve(loggingToken).getLogger('support-agents'),
+          () => this.app.container.resolve(knowledgeToken),
         ),
     );
   }

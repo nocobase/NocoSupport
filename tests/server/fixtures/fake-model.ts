@@ -20,6 +20,8 @@ interface ChatRequest {
 export class FakeModel {
   private server?: Server;
   answer: FakeModelAnswer = { text: '' };
+  /** Answers for the next requests in turn, ahead of `answer`, for work that asks more than once. */
+  script: FakeModelAnswer[] = [];
   readonly requests: ChatRequest[] = [];
 
   async start(): Promise<void> {
@@ -30,7 +32,7 @@ export class FakeModel {
       });
       request.on('end', () => {
         this.requests.push(JSON.parse(raw) as ChatRequest);
-        const { answer } = this;
+        const answer = this.script.shift() ?? this.answer;
         response.setHeader('content-type', 'application/json');
         if ('status' in answer) {
           response.statusCode = answer.status;

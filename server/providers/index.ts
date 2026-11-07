@@ -13,6 +13,7 @@ import SupportTeamsProvider from './support-teams.js';
 import SupportWechatProvider from './support-wechat.js';
 import SupportProvider from './support.js';
 import SupportAgentsProvider from './support-agents.js';
+import SupportKnowledgeProvider from './support-knowledge.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
@@ -29,6 +30,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportDiscordProvider,
   SupportTeamsProvider,
   SupportWechatProvider,
+  SupportKnowledgeProvider,
   SupportAgentsProvider,
   DemoProvider,
 ];

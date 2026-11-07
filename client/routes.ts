@@ -1,6 +1,8 @@
 import {
+  BookOpenText,
   Bot,
   Building2,
+  CircleHelp,
   ClipboardList,
   Contact,
   Cpu,
@@ -10,6 +12,7 @@ import {
   Home,
   Inbox,
   KeyRound,
+  LifeBuoy,
   FileText,
   Mail,
   MessageCircle,
@@ -487,6 +490,21 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/reset-password',
   },
   {
+    // The public help center. Optional so a customer signed in to their portal reads the same pages.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/help/index.js'),
+    name: 'help',
+    path: '/help',
+  },
+  {
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/help/article.js'),
+    name: 'helpArticle',
+    path: '/help/:articleId',
+  },
+  {
     // The public web form. Optional rather than guest so staff can open the address they hand out to check it; a signed-in
     // customer goes to their portal, which does this better.
     auth: 'optional',
@@ -509,6 +527,31 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'agentTeam',
     navigation: { title: 'navigation.agentTeam' },
     children: [
+      {
+        // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
+        name: 'knowledge',
+        path: '/knowledge',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledge', icon: BookOpenText },
+        componentLoader: () => import('./pages/support/knowledge/index.js'),
+      },
+      {
+        // Questions the knowledge base could not answer, for a person to fill.
+        name: 'knowledgeGaps',
+        path: '/knowledge-gaps',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
+        componentLoader: () =>
+          import('./pages/support/knowledge-gaps/index.js'),
+      },
       {
         name: 'agentRuns',
         path: '/agent-runs',
@@ -1252,6 +1295,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     },
     navigation: { title: 'navigation.agent', icon: Bot },
     componentLoader: () => import('./pages/support/agent/index.js'),
+  },
+  {
+    // Whether the public help center is open.
+    parent: 'settings',
+    name: 'supportHelpCenter',
+    path: '/help-center',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.helpCenter' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.helpCenter', icon: LifeBuoy },
+    componentLoader: () => import('./pages/support/help-center/index.js'),
   },
   {
     // The Agents plugin's model services, where the keys are kept: it declares the route and leaves placing it to us.

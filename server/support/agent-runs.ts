@@ -6,9 +6,9 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { inboxRuntime } from './inbox.js';
 import { readSetting } from './settings.js';
-import { sortableId } from './ticket-rows.js';
+import { parseJson, sortableId } from './ticket-rows.js';
 
-export const AGENT_CAPABILITIES = ['triage', 'summary'] as const;
+export const AGENT_CAPABILITIES = ['triage', 'summary', 'draft'] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
 export const AGENT_RUN_STATUSES = [
@@ -21,12 +21,15 @@ export const AGENT_RUN_STATUSES = [
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 /** What a person can accept or reject. The boundary's vocabulary, and how acceptance is counted. */
-export const AGENT_ACTIONS = ['addTag', 'setPriority'] as const;
+export const AGENT_ACTIONS = ['addTag', 'setPriority', 'draftReply'] as const;
+/** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
+const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
 
 export const SUGGESTION_STATUSES = [
   'pending',
   'accepted',
+  'edited',
   'rejected',
   'expired',
 ] as const;
@@ -121,6 +124,7 @@ export async function reconsiderAfterCustomerMessage(
       .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
       .where('ticketId', '=', ticketId)
       .where('status', '=', 'pending')
+      .where('action', 'in', [...FIELD_ACTIONS])
       .execute();
     if (updatedCount) await queueTriage(savepoint, ticketId, now);
   });
@@ -152,6 +156,7 @@ export async function writeTriageSuggestions(
     .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
     .where('ticketId', '=', ticketId)
     .where('status', '=', 'pending')
+    .where('action', 'in', [...FIELD_ACTIONS])
     .execute();
   const [tags, rejected, setByHand] = await Promise.all([
     connection.query
@@ -223,6 +228,7 @@ export async function settleSuggestionsOnUpdate(
     .select(['id', 'runId', 'action', 'value'])
     .where('ticketId', '=', ticketId)
     .where('status', '=', 'pending')
+    .where('action', 'in', [...FIELD_ACTIONS])
     .execute();
   const carriedOut = (row: Record<string, unknown>) =>
     row.action === 'addTag'
@@ -257,4 +263,75 @@ export async function settleSuggestionsOnUpdate(
   await settle(accepted, 'accepted', actorId);
   await settle(moot, 'expired', null);
   return { runId: accepted.length ? str(accepted[0]?.runId) : null };
+}
+
+/** Records a finished draft as waiting for the person who asked, and what it could not answer as a gap to fill. */
+export async function writeDraftOutcome(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  result: { readonly answerable: boolean; readonly gap: string | null },
+  now: Date,
+): Promise<void> {
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values({
+      id: sortableId(),
+      runId: run.id,
+      ticketId: run.ticketId,
+      action: 'draftReply' satisfies AgentAction,
+      value: run.id,
+      reason: '',
+      status: 'pending' satisfies SuggestionStatus,
+      createdAt: now,
+    })
+    .execute();
+  if (!result.answerable && result.gap)
+    await connection.query
+      .insertInto('supportKnowledgeGaps')
+      .values({
+        id: sortableId(),
+        ticketId: run.ticketId,
+        runId: run.id,
+        question: result.gap,
+        status: 'open',
+        createdAt: now,
+      })
+      .execute();
+}
+
+/**
+ * A reply went out with a draft in it: whether it went as written or was changed is what says how far a draft can be
+ * trusted. Answers the run for the timeline, or null when this is no draft of this ticket still waiting.
+ */
+export async function settleDraftOnReply(
+  connection: DatabaseConnection,
+  ticketId: string,
+  runId: string,
+  content: string,
+  actorId: string,
+  now: Date,
+): Promise<string | null> {
+  const run = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('result')
+    .where('id', '=', runId)
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'draft')
+    .executeTakeFirst();
+  if (!run) return null;
+  const draft = parseJson<{ text?: unknown }>(run.result);
+  const { updatedCount } = await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({
+      status: (str(draft?.text).trim() === content.trim()
+        ? 'accepted'
+        : 'edited') satisfies SuggestionStatus,
+      decidedById: actorId,
+      decidedAt: now,
+    })
+    .where('runId', '=', runId)
+    .where('action', '=', 'draftReply')
+    .where('status', '=', 'pending')
+    .execute();
+  return updatedCount ? runId : null;
 }

@@ -1,4 +1,5 @@
 import {
+  ApiError,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -34,6 +35,7 @@ import {
   PageSize,
   requireAction,
   str,
+  SUPPORT_DOMAIN,
   userIdOf,
   type SupportEnv,
 } from './shared.js';
@@ -54,6 +56,12 @@ const TagView = z.object({
   id: z.string(),
   name: z.string(),
   color: z.string(),
+});
+const Citation = z.object({
+  docId: z.string(),
+  title: z.string(),
+  version: z.number().int(),
+  scope: z.string(),
 });
 const AgentRun = z
   .object({
@@ -83,6 +91,8 @@ const AgentRun = z
         priority: z.enum(PRIORITIES).optional(),
         reason: z.string().optional(),
         text: z.string().optional(),
+        answerable: z.boolean().optional(),
+        citations: z.array(Citation).optional(),
       })
       .nullable()
       .meta({
@@ -261,7 +271,16 @@ export function agentRunRoutes(
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
-        if (typeof result.text === 'string') return { text: result.text };
+        if (typeof result.text === 'string')
+          return {
+            text: result.text,
+            ...(typeof result.answerable === 'boolean'
+              ? {
+                  answerable: result.answerable,
+                  citations: result.citations as z.infer<typeof Citation>[],
+                }
+              : {}),
+          };
         return {
           tags: ((result.tagIds as string[] | undefined) ?? []).flatMap(
             (tagId) => {
@@ -315,7 +334,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted and rejected. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -323,6 +342,7 @@ export function agentRunRoutes(
               action: z.enum(AGENT_ACTIONS),
               pending: z.number().int(),
               accepted: z.number().int(),
+              edited: z.number().int(),
               rejected: z.number().int(),
               expired: z.number().int(),
             }),
@@ -379,6 +399,7 @@ export function agentRunRoutes(
           .selectAll()
           .where('ticketId', '=', ticketId)
           .where('status', '=', 'pending')
+          .where('action', '!=', 'draftReply')
           .orderBy('id')
           .execute(),
         root()
@@ -516,6 +537,286 @@ export function agentRunRoutes(
         .where('status', '=', 'pending')
         .execute();
       return c.json({ data: { rejected: updatedCount === 1 } });
+    },
+  );
+
+  const draftView = async (ticketId: string, runId: string) => {
+    const run = await root()
+      .query.selectFrom('supportAgentRuns')
+      .selectAll()
+      .where('id', '=', runId)
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'draft')
+      .executeTakeFirst();
+    if (!run) throw ticketNotFound(ticketId);
+    const result = agentRunResult(run.result);
+    const latest = await root()
+      .query.selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .where('type', '=', 'customerMessage')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return {
+      id: str(run.id),
+      status: run.status as (typeof AGENT_RUN_STATUSES)[number],
+      failureCode: str(run.failureCode) || null,
+      // The customer said more after it was written, so it answers the wrong thing.
+      stale:
+        run.status === 'succeeded' &&
+        str(latest?.id) !== str(run.sourceEntryId),
+      draft: result
+        ? {
+            text: str(result.text),
+            answerable: result.answerable === true,
+            gap: str(result.gap) || null,
+            citations: (result.citations ?? []) as z.infer<typeof Citation>[],
+          }
+        : null,
+    };
+  };
+  const DraftView = z
+    .object({
+      id: z.string(),
+      status: z.enum(AGENT_RUN_STATUSES),
+      failureCode: z.string().nullable(),
+      stale: z.boolean(),
+      draft: z
+        .object({
+          text: z.string(),
+          answerable: z.boolean(),
+          gap: z.string().nullable(),
+          citations: z.array(Citation),
+        })
+        .nullable(),
+    })
+    .meta({ ref: 'SupportTicketAgentDraft' });
+  const handleTickets = requireAction(
+    { resource: TICKETS_RESOURCE, action: 'handle' },
+    ['tickets'],
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentDrafts',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Ask an agent to draft a reply',
+      operationId: 'createTicketAgentDraft',
+      description:
+        'Queues a draft on the word of whoever asks, reading the knowledge base as them. Requires `support.tickets` `handle` on this ticket. Nothing is sent: read it from `GET …/agentDrafts/{runId}`.',
+      responses: {
+        '200': dataResponse(DraftView),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const setting = await readSetting(root(), 'agent');
+      if (!setting.values.enabled)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'The agents are off.',
+        });
+      const now = new Date();
+      const id = sortableId();
+      await root()
+        .query.insertInto('supportAgentRuns')
+        .values({
+          id,
+          capability: 'draft',
+          ticketId,
+          status: 'queued',
+          settingVersion: setting.version,
+          authorizedById: userIdOf(c),
+          attempts: 0,
+          nextAttemptAt: now,
+          createdAt: now,
+        })
+        .execute();
+      service().kick();
+      return c.json({ data: await draftView(ticketId, id) });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/agentDrafts/:runId',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Read a drafted reply',
+      operationId: 'getTicketAgentDraft',
+      description: 'Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': dataResponse(DraftView),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      return c.json({ data: await draftView(ticketId, runId) });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentDrafts/:runId/reject',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Set a drafted reply aside',
+      operationId: 'rejectTicketAgentDraft',
+      description: 'Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ rejected: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'rejected' satisfies SuggestionStatus,
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('runId', '=', runId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'draftReply')
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { rejected: updatedCount === 1 } });
+    },
+  );
+
+  const KnowledgeGap = z
+    .object({
+      id: z.string(),
+      question: z.string(),
+      status: z.enum(['open', 'resolved']),
+      ticket: z
+        .object({ id: z.string(), number: z.number(), title: z.string() })
+        .nullable(),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportKnowledgeGap' });
+  const knowledgeCan =
+    (level: 'read' | 'edit'): MiddlewareHandler<SupportEnv> =>
+    async (c, next) => {
+      await c.get('authz').require({
+        resource: { type: 'kb', id: 'kb.knowledge' },
+        action: `${level}.all`,
+      });
+      return next();
+    };
+
+  routes.get(
+    '/supportKnowledgeGaps',
+    authenticate,
+    authorization,
+    knowledgeCan('read'),
+    describeRoute({
+      tags,
+      summary: 'List what the knowledge base could not answer',
+      operationId: 'listSupportKnowledgeGaps',
+      description:
+        'Open ones, newest first. Requires `kb.knowledge` `read.all`.',
+      responses: {
+        '200': listResponse(KnowledgeGap),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const repository = root().repository('supportKnowledgeGaps');
+      const filter = { status: 'open' };
+      const total = await repository.count({ filter });
+      const rows = await repository.findMany({
+        filter,
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      });
+      const tickets = await byIds(
+        root(),
+        'tickets',
+        ['id', 'number', 'title'],
+        rows.map((row) => str(row.ticketId)),
+      );
+      return c.json({
+        data: rows.map((row) => {
+          const ticket = tickets.get(str(row.ticketId));
+          return {
+            id: str(row.id),
+            question: str(row.question),
+            status: 'open' as const,
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            createdAt: toDate(row.createdAt)!.toISOString(),
+          };
+        }),
+        meta: { total, page, pageSize },
+      });
+    },
+  );
+
+  routes.post(
+    '/supportKnowledgeGaps/:gapId/resolve',
+    authenticate,
+    authorization,
+    knowledgeCan('edit'),
+    describeRoute({
+      tags,
+      summary: 'Mark a knowledge gap filled',
+      operationId: 'resolveSupportKnowledgeGap',
+      description: 'Requires `kb.knowledge` `edit.all`.',
+      responses: {
+        '200': dataResponse(z.object({ resolved: z.boolean() })),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ gapId: Id })),
+    async (c) => {
+      const { updatedCount } = await root()
+        .query.updateTable('supportKnowledgeGaps')
+        .set({
+          status: 'resolved',
+          resolvedById: userIdOf(c),
+          resolvedAt: new Date(),
+        })
+        .where('id', '=', c.req.valid('param').gapId)
+        .where('status', '=', 'open')
+        .execute();
+      return c.json({ data: { resolved: updatedCount === 1 } });
     },
   );
 

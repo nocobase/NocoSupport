@@ -376,6 +376,7 @@ function NoteEntry({
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
       editedAt={entry.editedAt}
+      draftedByAgent={entry.type === 'reply' && entry.viaAgent}
       entryId={entry.id}
       onEdit={mine ? () => setEditing(true) : undefined}
       body={
@@ -527,6 +528,7 @@ export function MessageCard({
   children,
   files,
   editedAt,
+  draftedByAgent,
   entryId,
   onEdit,
   body,
@@ -550,6 +552,8 @@ export function MessageCard({
   readonly files?: readonly AttachedFile[];
   /** When its author last corrected it. */
   readonly editedAt?: string | null;
+  /** A reply a person sent from an agent's draft. */
+  readonly draftedByAgent?: boolean;
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
@@ -599,6 +603,11 @@ export function MessageCard({
             !speaker && 'ml-auto',
           )}
         />
+        {draftedByAgent ? (
+          <span className='text-xs text-muted-foreground'>
+            {t('tickets.activity.draftedByAgent')}
+          </span>
+        ) : null}
         {editedAt ? (
           <span
             className='text-xs text-muted-foreground'
