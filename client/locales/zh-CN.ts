@@ -353,6 +353,14 @@ const zhCN: AppResource = {
       outOfScope: '不属于支持问题',
       repeated: '客户在重复追问',
       noKnowledge: '知识库答不上',
+      approval: '需要审批',
+    },
+    requestTitle: '客户请求：{{item}}',
+    requestStart: '发起审批',
+    requestDismiss: '不需要审批',
+    followUpApproval: {
+      approved: '审批 #{{number}} 已通过，Agent 起草了回复',
+      rejected: '审批 #{{number}} 未通过，Agent 起草了回复',
     },
     sentReply: 'Agent 已直接回复客户，回复里注明了由 AI 生成。',
     sentFlagged: 'Agent 的这条回复已标记为不对，会计入它的数据。',
@@ -403,6 +411,7 @@ const zhCN: AppResource = {
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',
       linkTask: '同类归并',
+      requestApproval: '发起审批',
     },
     levels: {
       suggest: '需确认',

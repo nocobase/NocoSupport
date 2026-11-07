@@ -502,7 +502,7 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
-          const result = parseFollowUp(text, subject.taskId);
+          const result = parseFollowUp(text, subject.ref);
           await this.finish(id, 'succeeded', null, result, tx);
           await writeFollowUpOutcome(tx, { id, ticketId }, result, new Date());
         },

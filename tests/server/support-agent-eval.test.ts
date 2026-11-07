@@ -215,7 +215,9 @@ test('a follow-up is judged by whether it had something to say, and kept the not
   ).toEqual(['not in the customer’s language']);
   // Ready with no words is nothing to send.
   expect(
-    parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), 't').ready,
+    parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), {
+      taskId: 't',
+    }).ready,
   ).toBe(false);
 });
 

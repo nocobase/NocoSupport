@@ -377,6 +377,14 @@ const enUS = {
       outOfScope: 'it is not a support question',
       repeated: 'the customer is asking again',
       noKnowledge: 'the knowledge base does not answer it',
+      approval: 'it needs an approval',
+    },
+    requestTitle: 'The customer asks for: {{item}}',
+    requestStart: 'Start an approval',
+    requestDismiss: 'No approval needed',
+    followUpApproval: {
+      approved: 'Approval #{{number}} was approved: an agent drafted the reply',
+      rejected: 'Approval #{{number}} was rejected: an agent drafted the reply',
     },
     sentReply:
       'An agent replied to the customer directly, saying in the reply that AI wrote it.',
@@ -431,6 +439,7 @@ const enUS = {
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
       linkTask: 'Same-problem grouping',
+      requestApproval: 'Start an approval',
     },
     levels: {
       suggest: 'Needs confirmation',

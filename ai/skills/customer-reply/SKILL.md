@@ -17,6 +17,7 @@ Do not draft a reply, and hand over with a reason, when:
 - **outOfScope**: it is not a support question, such as a sales enquiry or a partnership.
 - **repeated**: the customer is asking again for something already answered on this ticket.
 - **noKnowledge**: the sources do not answer it and there is nothing to ask the customer that would help.
+- **approval**: the customer asks for something only an approval can grant: a refund, a discount, a longer service, or support beyond what they bought. Describe it in `request`: the `item`, the `amount` if they name one, and in `summary` what exactly they ask and why, in a sentence or two, for the colleague to start the approval from. Never grant it or promise it. Use this rather than **sensitive** when the request is one of these.
 
 In `note`, tell the colleague in two or three sentences what the customer wants, what is already known, and what is needed from them.
 

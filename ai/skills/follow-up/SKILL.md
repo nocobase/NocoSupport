@@ -14,6 +14,13 @@ A colleague asked another team for something on this ticket, through a task, and
 - If it is not yet clear whether the problem is solved, ask the customer to try and tell you.
 - Keep it short and friendly. Do not apologise at length, and do not thank them for their patience more than once.
 
+## When it is an approval
+
+The task may instead be an approval of what the customer asked for, such as a refund or a longer service (`"kind": "approval"`).
+
+- Approved: tell the customer it was granted, and what happens next only as far as the comment says, such as when the money arrives.
+- Rejected: tell them kindly that it could not be granted. Give a reason only if the comment states one meant for them, and offer what else can be done if the comment says.
+
 ## What never to write
 
 - Anything from the task's notes as it stands: they are written for colleagues. Say what they mean for the customer.

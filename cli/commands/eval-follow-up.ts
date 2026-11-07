@@ -39,7 +39,8 @@ export default class EvalFollowUp extends AppCommand {
       cases: {
         id: string;
         conversation: string[];
-        task: { title: string; description: string; notes: string[] };
+        /** A task with its notes, or an approval with its decision. */
+        task: Record<string, unknown>;
         expect: Expectation;
       }[];
     };
@@ -105,7 +106,10 @@ export default class EvalFollowUp extends AppCommand {
               source: 'nocosupport.eval',
               maxOutputTokens: 4000,
             });
-            found = judgeFollowUp(parseFollowUp(text, item.id), item.expect);
+            found = judgeFollowUp(
+              parseFollowUp(text, { taskId: item.id }),
+              item.expect,
+            );
           } catch (error) {
             found = [error instanceof Error ? error.name : 'failed'];
           }

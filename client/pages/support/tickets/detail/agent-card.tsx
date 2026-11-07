@@ -9,6 +9,8 @@ import {
   useState,
 } from 'react';
 
+import { Link, useLocation } from 'react-router';
+
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import {
@@ -43,6 +45,13 @@ interface Insights {
   readonly suggestions: readonly Suggestion[];
   /** The same problem reported by other customers, for this ticket's owner to link to one task. */
   readonly groups: readonly Group[];
+  /** A request the customer made that only an approval grants, prepared for the owner to start one. */
+  readonly request: {
+    readonly suggestionId: string;
+    readonly item: string;
+    readonly amount: number | null;
+    readonly summary: string;
+  } | null;
 }
 interface Group {
   readonly suggestionId: string;
@@ -92,6 +101,7 @@ export function TicketAgentCard({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const location = useLocation();
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
   const { data, reload } = useListData<{ data: Insights }>(
     `${path}/agentInsights`,
@@ -111,6 +121,7 @@ export function TicketAgentCard({
   const [rejecting, setRejecting] = useState<string>();
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
+  const [dismissing, setDismissing] = useState(false);
 
   // The ticket moved: read again. The first read is the hook's own.
   const seenRevisionRef = useRef(revision);
@@ -148,6 +159,7 @@ export function TicketAgentCard({
   const suggestions = insights.suggestions;
   const handedOver = Boolean(insights.customerReply?.handoff);
   const groups = insights.groups ?? [];
+  const asked = insights.request ?? null;
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
     : null;
@@ -160,6 +172,7 @@ export function TicketAgentCard({
     !handedOver &&
     !sentReply &&
     !groups.length &&
+    !asked &&
     !hasSummary &&
     !suggestions.length &&
     !insights.triagePending
@@ -239,6 +252,21 @@ export function TicketAgentCard({
       reload();
     }
   };
+  // Set aside when it is not something to approve after all; the approval itself is started from the button.
+  const dismissRequest = async (suggestionId: string): Promise<void> => {
+    setDismissing(true);
+    try {
+      await api.request({
+        path: `${path}/agentSuggestions/${encodeURIComponent(suggestionId)}/reject`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.rejectFailed') });
+    } finally {
+      setDismissing(false);
+      reload();
+    }
+  };
   const busy = saving !== null || rejecting !== undefined;
   const reason = suggestions[0]?.reason;
 
@@ -296,6 +324,52 @@ export function TicketAgentCard({
               {t('ticketAgent.flag')}
             </Button>
           )}
+        </div>
+      ) : null}
+      {asked ? (
+        <div
+          role='note'
+          className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
+        >
+          <p className='font-medium'>
+            {t('ticketAgent.requestTitle', {
+              item: t(`approvals.items.${asked.item}`, {
+                defaultValue: asked.item,
+              }),
+            })}
+          </p>
+          <p className='text-muted-foreground'>{asked.summary}</p>
+          {ticket.can.handle ? (
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button
+                size='xs'
+                nativeButton={false}
+                render={
+                  <Link
+                    to={{ pathname: 'new-approval', search: location.search }}
+                    state={{
+                      agentRequest: {
+                        suggestionId: asked.suggestionId,
+                        itemKey: asked.item,
+                        amount: asked.amount,
+                        description: asked.summary,
+                      },
+                    }}
+                  />
+                }
+              >
+                {t('ticketAgent.requestStart')}
+              </Button>
+              <Button
+                variant='ghost'
+                size='xs'
+                disabled={dismissing}
+                onClick={() => void dismissRequest(asked.suggestionId)}
+              >
+                {t('ticketAgent.requestDismiss')}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {groups.map((group) => (

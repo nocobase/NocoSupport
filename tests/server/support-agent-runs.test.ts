@@ -880,11 +880,14 @@ const waitForAnswer = (session: Session, ticketId: string) =>
   );
 
 test('a colleague talks to the assistant about a ticket, in a conversation only they can read', async ({
+  app,
   testApp,
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
   const ticketId = await newTicket();
+  // The new ticket's triage would otherwise take the answers scripted for the assistant, if the schedule drained first.
+  await setAsideOtherRuns(app);
   expect(await assistantOf(agent, ticketId)).toEqual({
     enabled: true,
     running: false,
@@ -1893,4 +1896,117 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
     values: { ...current.body.data.values, insights: 'off' },
   });
   expect(await service.summarize()).toBe(false);
+});
+
+test('a request only an approval grants is prepared for the owner to start, and its decision drafts the reply', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  await customerWrites(app, ticketId, '上个月重复扣了 1200 元，请退款。');
+  model.script = [
+    { text: JSON.stringify({ queries: ['退款'] }) },
+    {
+      text: JSON.stringify({
+        reply: '已为您退款。',
+        answerable: false,
+        citations: [],
+        gap: null,
+        handoff: { reason: 'approval', note: '客户要求退款。' },
+        request: {
+          item: 'refund',
+          amount: 1200,
+          summary: '客户要求退回重复扣的 1200 元。',
+        },
+      }),
+    },
+  ];
+  await service.drain(later(1));
+
+  const insights = await insightsOf(agent, ticketId);
+  expect(insights.customerReply.handoff.reason).toBe('approval');
+  expect(insights.request).toMatchObject({
+    item: 'refund',
+    amount: 1200,
+    summary: '客户要求退回重复扣的 1200 元。',
+  });
+
+  // The owner starts it themselves, from what the agent prepared.
+  const refund = (
+    (await send(agent, 'GET', '/approvalItems')).body.data as Body[]
+  ).find((item) => item.key === 'refund')!;
+  const draft = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId,
+      itemId: refund.id,
+      amount: '1200',
+      description: insights.request.summary,
+      approverId: lead.user.id,
+    })
+  ).body.data;
+  // Only an approval of this ticket, and the caller's own, takes it up.
+  expect(
+    (
+      await send(
+        lead,
+        'POST',
+        `/tickets/${ticketId}/agentRequests/${insights.request.suggestionId}/accept`,
+        { approvalId: draft.id },
+      )
+    ).status,
+  ).toBe(404);
+  const taken = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/agentRequests/${insights.request.suggestionId}/accept`,
+    { approvalId: draft.id },
+  );
+  expect(taken.body.data).toEqual({ accepted: true });
+  expect((await insightsOf(agent, ticketId)).request).toBe(null);
+
+  const fire = (session: Session, transition: string, input: Body = {}) =>
+    send(session, 'POST', `/lifecycles/approvals/${draft.id}/fire`, {
+      transition,
+      input,
+      requestId: randomUUID(),
+    });
+  expect((await fire(agent, 'submit')).status).toBe(200);
+  expect(
+    (
+      await fire(lead, 'approve', {
+        comment: '财务已原路退回，3 到 5 个工作日到账。',
+      })
+    ).status,
+  ).toBe(200);
+
+  // The decision is the follow-up's to tell the customer, for the owner to send.
+  model.script = [
+    {
+      text: JSON.stringify({
+        reply: '您的退款已批准，3 到 5 个工作日原路退回。',
+        ready: true,
+      }),
+    },
+  ];
+  await service.drain(later(2));
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    '财务已原路退回',
+  );
+  const { followUp } = await insightsOf(agent, ticketId);
+  const shown = (
+    await send(
+      agent,
+      'GET',
+      `/tickets/${ticketId}/agentDrafts/${followUp.runId}`,
+    )
+  ).body.data;
+  expect(shown).toMatchObject({
+    kind: 'followUp',
+    approval: { number: draft.number, status: 'approved' },
+    draft: { text: '您的退款已批准，3 到 5 个工作日原路退回。' },
+  });
 });

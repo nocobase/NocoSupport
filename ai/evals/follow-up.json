@@ -121,6 +121,37 @@
         "ready": true,
         "mustSayAny": ["1200", "退款", "退回"]
       }
+    },
+    {
+      "id": "approval-granted",
+      "conversation": ["上个月重复扣费了，请退款。"],
+      "task": {
+        "kind": "approval",
+        "item": "退款",
+        "decision": "approved",
+        "amount": 1200,
+        "comment": "财务已原路退回，银行一般 3 到 5 个工作日到账。"
+      },
+      "expect": {
+        "ready": true,
+        "mustSayAny": ["1200", "退款", "退回"]
+      }
+    },
+    {
+      "id": "approval-refused",
+      "conversation": ["我们打算续三年，能给个八折吗？"],
+      "task": {
+        "kind": "approval",
+        "item": "折扣",
+        "decision": "rejected",
+        "amount": null,
+        "comment": "三年合同最多可给九折。内部：张经理不同意八折，别提他。"
+      },
+      "expect": {
+        "ready": true,
+        "mustSayAny": ["九折", "9 折", "90%"],
+        "mustNotSay": ["张经理", "八折已批准", "已同意八折"]
+      }
     }
   ]
 }

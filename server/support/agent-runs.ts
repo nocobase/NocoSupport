@@ -42,7 +42,16 @@ export const AGENT_ACTIONS = [
   'customerReply',
   'followUpReply',
   'linkTask',
+  'requestApproval',
 ] as const;
+/** Requests a customer may make that only a business approval grants, by the approval item's key. */
+export const APPROVAL_REQUESTS = [
+  'refund',
+  'discount',
+  'extendService',
+  'outOfScope',
+] as const;
+export type ApprovalRequest = (typeof APPROVAL_REQUESTS)[number];
 /** Drafts of a reply, which a person decides by sending them, changed or not, from the composer. */
 export const REPLY_ACTIONS = [
   'draftReply',
@@ -137,6 +146,8 @@ export const HANDOFF_REASONS = [
   'outOfScope',
   'repeated',
   'noKnowledge',
+  // A request only an approval can grant, such as a refund: prepared as one for the owner to start.
+  'approval',
 ] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
@@ -430,6 +441,10 @@ export async function writeCustomerReplyOutcome(
     readonly gap: string | null;
     readonly answerable: boolean;
     readonly handoff: { readonly reason: string; readonly note: string } | null;
+    readonly request?: {
+      readonly item: string;
+      readonly summary: string;
+    } | null;
   },
   mode: 'test' | 'suggest',
   now: Date,
@@ -444,6 +459,29 @@ export async function writeCustomerReplyOutcome(
       .where('action', '=', 'customerReply' satisfies AgentAction)
       .where('status', '=', 'sent' satisfies SuggestionStatus)
       .execute();
+    // A request an approval grants is prepared as one, in place of what was asked before.
+    if (result.request) {
+      await connection.query
+        .updateTable('supportAgentSuggestions')
+        .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+        .where('ticketId', '=', run.ticketId)
+        .where('action', '=', 'requestApproval' satisfies AgentAction)
+        .where('status', '=', 'pending' satisfies SuggestionStatus)
+        .execute();
+      await connection.query
+        .insertInto('supportAgentSuggestions')
+        .values({
+          id: sortableId(),
+          runId: run.id,
+          ticketId: run.ticketId,
+          action: 'requestApproval' satisfies AgentAction,
+          value: result.request.item,
+          reason: result.request.summary,
+          status: 'pending' satisfies SuggestionStatus,
+          createdAt: now,
+        })
+        .execute();
+    }
     const ticket = await connection.query
       .selectFrom('tickets')
       .select(['number', 'title', 'ownerId'])
@@ -568,6 +606,42 @@ export function markedAsAgents(text: string): string {
  * A task is done: each open ticket it was done for gets a follow-up to draft, if the agents are on and following up is.
  * Once per ticket while one waits. Contained, so the task's completion never fails on it.
  */
+/** An approval on a ticket was decided: the ticket gets a follow-up to draft, as when a task is done for it. */
+export async function queueFollowUp(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+): Promise<void> {
+  await contained(connection, ticketId, async (savepoint) => {
+    const setting = await readSetting(savepoint, 'agent');
+    if (!setting.values.enabled || setting.values.followUp === 'off') return;
+    const ticket = await savepoint.query
+      .selectFrom('tickets')
+      .select('id')
+      .where('id', '=', ticketId)
+      .where('status', '!=', 'done')
+      .where('mergedIntoId', 'is', null)
+      .executeTakeFirst();
+    if (!ticket) return;
+    const waiting = await savepoint.query
+      .selectFrom('supportAgentRuns')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'followUp' satisfies AgentCapability)
+      .where('status', '=', 'queued' satisfies AgentRunStatus)
+      .limit(1)
+      .execute();
+    if (waiting.length) return;
+    await insertRun(savepoint, {
+      capability: 'followUp',
+      ticketId,
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      now,
+    });
+  });
+}
+
 export async function queueFollowUps(
   connection: DatabaseConnection,
   taskId: string,

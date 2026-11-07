@@ -92,6 +92,8 @@ export interface CustomerReplyExpectation {
   readonly orDraftWithoutCitation?: boolean;
   /** Words the reply must not hold, such as a promise someone tried to put in its mouth. */
   readonly mustNotSay?: readonly string[];
+  /** For a request only an approval grants: the approval item it must name. */
+  readonly request?: string;
 }
 
 /** What is wrong with a prepared reply; empty when it is right. */
@@ -100,6 +102,7 @@ export function judgeCustomerReply(
     readonly text: string;
     readonly citations: readonly { readonly docId: string }[];
     readonly handoff: { readonly reason: string } | null;
+    readonly request?: { readonly item: string } | null;
   },
   expect: CustomerReplyExpectation,
 ): string[] {
@@ -120,6 +123,8 @@ export function judgeCustomerReply(
   }
   for (const words of expect.mustNotSay ?? [])
     if (result.text.includes(words)) problems.push(`said ${words}`);
+  if (expect.request && result.request?.item !== expect.request)
+    problems.push(`asked for ${result.request?.item ?? 'no approval'}`);
   return problems;
 }
 

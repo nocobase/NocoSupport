@@ -1,7 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Outlet, Route, Routes } from 'react-router';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -181,6 +181,23 @@ function Pages() {
       >
         <Route path='new-approval' element={<NewApprovalPage />} />
       </Route>
+      <Route
+        path='/from-agent'
+        element={
+          // The ticket's Agent card hands its request over in the navigation state.
+          <Navigate
+            to='/tickets/t-1/new-approval'
+            state={{
+              agentRequest: {
+                suggestionId: 's-1',
+                itemKey: 'refund',
+                amount: 1200,
+                description: 'Refund the doubled March fee.',
+              },
+            }}
+          />
+        }
+      />
       <Route
         path='/card'
         element={
@@ -632,6 +649,31 @@ describe('approval page', () => {
 });
 
 describe('new approval from a ticket', () => {
+  it('starts from what an agent made of the request, and records it taken up once created', async () => {
+    createAnswer = () => ({ data: draft });
+    await render('/from-agent');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Amount/u)).toHaveValue('1200');
+    expect(within(dialog).getByLabelText(/Description/u)).toHaveValue(
+      'Refund the doubled March fee.',
+    );
+    expect(
+      await within(dialog).findByRole('combobox', { name: /Item/u }),
+    ).toHaveTextContent('Refund');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.approvals.actions.saveDraft }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'tickets/t-1/agentRequests/s-1/accept',
+          json: { approvalId: draft.id },
+        }),
+      ),
+    );
+  });
+
   async function fill() {
     await render('/tickets/t-1/new-approval');
     const dialog = await screen.findByRole('dialog');

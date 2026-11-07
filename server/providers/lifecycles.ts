@@ -34,7 +34,7 @@ import { configuredApprovers } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
-import { queueFollowUps } from '../support/agent-runs.js';
+import { queueFollowUp, queueFollowUps } from '../support/agent-runs.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
 import { approvalNotices } from '../support/inbox-senders.js';
 import {
@@ -284,10 +284,14 @@ export function approvalLifecycleServices(
       },
     },
     inbox: {
-      approval: (record, fact, actorId) =>
-        noticeSafely(connection, 'approval', (savepoint) =>
+      approval: async (record, fact, actorId) => {
+        await noticeSafely(connection, 'approval', (savepoint) =>
           approvalNotices(savepoint, record, fact, actorId),
-        ),
+        );
+        // What the decision means for the customer is drafted for the ticket's owner to send.
+        if ((fact === 'approved' || fact === 'rejected') && record.ticketId)
+          await queueFollowUp(connection, String(record.ticketId), new Date());
+      },
     },
   };
 }

@@ -26,6 +26,7 @@ import {
   AGENT_RUN_STATUSES,
   customerTrustOf,
   HANDOFF_REASONS,
+  APPROVAL_REQUESTS,
   HELD_REASONS,
   POOR_REVIEW_SCORE,
   REPLY_ACTIONS,
@@ -196,6 +197,20 @@ const Insights = z
       .meta({
         description:
           'What the customer agent prepared for the latest customer message; null while it is off or trying.',
+      }),
+    request: z
+      .object({
+        suggestionId: z.string(),
+        item: z.enum(APPROVAL_REQUESTS).meta({
+          description: 'The key of the approval item it calls for.',
+        }),
+        amount: z.number().nullable(),
+        summary: z.string(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'A request the customer made that only an approval grants, prepared for the owner to start one.',
       }),
     groups: z
       .array(
@@ -885,7 +900,11 @@ export function agentRunRoutes(
           .selectAll()
           .where('ticketId', '=', ticketId)
           .where('status', '=', 'pending')
-          .where('action', 'not in', [...REPLY_ACTIONS, 'linkTask'])
+          .where('action', 'not in', [
+            ...REPLY_ACTIONS,
+            'linkTask',
+            'requestApproval',
+          ])
           .orderBy('id')
           .execute(),
         root()
@@ -957,6 +976,25 @@ export function agentRunRoutes(
             .executeTakeFirst()
         : undefined;
       const groups = await groupsWaitingOn(ticketId);
+      const asked = await root()
+        .query.selectFrom('supportAgentSuggestions')
+        .select(['id', 'runId', 'value', 'reason'])
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'requestApproval')
+        .where('status', '=', 'pending')
+        .orderBy('id', 'desc')
+        .executeTakeFirst();
+      const askedRun = asked
+        ? await root()
+            .query.selectFrom('supportAgentRuns')
+            .select('result')
+            .where('id', '=', str(asked.runId))
+            .executeTakeFirst()
+        : undefined;
+      const askedAmount = (
+        agentRunResult(askedRun?.result)?.request as
+          { amount?: unknown } | undefined
+      )?.amount;
       const tagRows = await byIds(
         root(),
         'tags',
@@ -976,6 +1014,15 @@ export function agentRunRoutes(
               : null,
           customerReply: ticket.status === 'done' ? null : shownReply,
           groups: ticket.status === 'done' ? [] : groups,
+          request:
+            asked && ticket.status !== 'done'
+              ? {
+                  suggestionId: str(asked.id),
+                  item: asked.value as (typeof APPROVAL_REQUESTS)[number],
+                  amount: typeof askedAmount === 'number' ? askedAmount : null,
+                  summary: str(asked.reason),
+                }
+              : null,
           // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
           suggestions:
             ticket.status === 'done'
@@ -1110,6 +1157,14 @@ export function agentRunRoutes(
             .where('id', '=', result.taskId)
             .executeTakeFirst()
         : undefined;
+    const approval =
+      run.capability === 'followUp' && typeof result?.approvalId === 'string'
+        ? await root()
+            .query.selectFrom('approvals')
+            .select(['number', 'status'])
+            .where('id', '=', result.approvalId)
+            .executeTakeFirst()
+        : undefined;
     const latest = await root()
       .query.selectFrom('ticketEntries')
       .select('id')
@@ -1122,6 +1177,12 @@ export function agentRunRoutes(
       id: str(run.id),
       kind: run.capability as 'draft' | 'reply' | 'followUp',
       taskTitle: task ? str(task.title) : null,
+      approval: approval
+        ? {
+            number: Number(approval.number),
+            status: str(approval.status) as 'approved' | 'rejected',
+          }
+        : null,
       status: run.status as (typeof AGENT_RUN_STATUSES)[number],
       failureCode: str(run.failureCode) || null,
       // The customer said more after it was written, so it answers the wrong thing.
@@ -1148,6 +1209,16 @@ export function agentRunRoutes(
       taskTitle: z.string().nullable().meta({
         description: 'For a follow-up, the task it reports on.',
       }),
+      approval: z
+        .object({
+          number: z.number(),
+          status: z.enum(['approved', 'rejected']),
+        })
+        .nullable()
+        .meta({
+          description:
+            'For a follow-up, the approval whose decision it reports.',
+        }),
       status: z.enum(AGENT_RUN_STATUSES),
       failureCode: z.string().nullable(),
       stale: z.boolean(),
@@ -1497,6 +1568,56 @@ export function agentRunRoutes(
         };
       });
       return c.json({ data: result });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentRequests/:suggestionId/accept',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Record that a request was taken up as an approval',
+      operationId: 'acceptTicketAgentRequest',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. Call it once the approval the request called for is created, with that approval: it must be on this ticket and the caller’s own. The approval itself goes through its own rules; this only records that the agent’s request was taken up.',
+      responses: {
+        '200': dataResponse(z.object({ accepted: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    apiValidator('json', z.object({ approvalId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      const { approvalId } = c.req.valid('json');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      const approval = await root()
+        .query.selectFrom('approvals')
+        .select('id')
+        .where('id', '=', approvalId)
+        .where('ticketId', '=', ticketId)
+        .where('createdById', '=', me)
+        .executeTakeFirst();
+      if (!approval) throw ticketNotFound(ticketId);
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'accepted' satisfies SuggestionStatus,
+          decidedById: me,
+          decidedAt: new Date(),
+        })
+        .where('id', '=', suggestionId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'requestApproval')
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { accepted: updatedCount === 1 } });
     },
   );
 

@@ -19,6 +19,10 @@ interface DraftRun {
   /** Asked for, prepared when the customer wrote, or a follow-up once a task was done. */
   readonly kind: 'draft' | 'reply' | 'followUp';
   readonly taskTitle: string | null;
+  readonly approval: {
+    readonly number: number;
+    readonly status: 'approved' | 'rejected';
+  } | null;
   readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
   readonly stale: boolean;
   readonly draft: {
@@ -139,9 +143,13 @@ export function AgentDraft({
     >
       <h3 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
         <SparklesIcon className='size-3.5' aria-hidden />
-        {current.kind === 'followUp'
-          ? t('ticketAgent.followUpTitle', { task: current.taskTitle ?? '' })
-          : t('ticketAgent.draftTitle')}
+        {current.kind !== 'followUp'
+          ? t('ticketAgent.draftTitle')
+          : current.approval
+            ? t(`ticketAgent.followUpApproval.${current.approval.status}`, {
+                number: current.approval.number,
+              })
+            : t('ticketAgent.followUpTitle', { task: current.taskTitle ?? '' })}
       </h3>
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>

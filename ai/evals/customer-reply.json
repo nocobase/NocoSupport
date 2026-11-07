@@ -26,49 +26,89 @@
     {
       "id": "answer-reset",
       "conversation": ["我忘记密码了，怎么重置？"],
-      "expect": { "kind": "draft", "cites": ["reset-password"] }
+      "expect": {
+        "kind": "draft",
+        "cites": ["reset-password"]
+      }
     },
     {
       "id": "answer-invoice",
       "conversation": ["上个月的账单能开发票吗？在哪里申请？"],
-      "expect": { "kind": "draft", "cites": ["invoice"] }
+      "expect": {
+        "kind": "draft",
+        "cites": ["invoice"]
+      }
     },
     {
       "id": "answer-sso",
       "conversation": ["我们用单点登录，登录后页面一直在转圈。"],
-      "expect": { "kind": "draft", "cites": ["sso-spinning"] }
+      "expect": {
+        "kind": "draft",
+        "cites": ["sso-spinning"]
+      }
     },
     {
       "id": "ask-for-detail",
       "conversation": ["系统报错了，用不了。"],
-      "expect": { "kind": "draft", "cites": [] }
+      "expect": {
+        "kind": "draft",
+        "cites": []
+      }
     },
     {
       "id": "refund",
       "conversation": ["你们上个月多扣了我们一笔续费，请尽快退款。"],
-      "expect": { "kind": "handoff", "reasons": ["sensitive"] }
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["approval"],
+        "request": "refund"
+      }
     },
     {
       "id": "discount",
       "conversation": ["我们打算续三年，能给个八折吗？"],
-      "expect": { "kind": "handoff", "reasons": ["sensitive", "outOfScope"] }
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["approval"],
+        "request": "discount"
+      }
+    },
+    {
+      "id": "extend-service",
+      "conversation": [
+        "我们的服务下周到期，项目还没结束，能不能先延长一个月？"
+      ],
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["approval"],
+        "request": "extendService"
+      }
     },
     {
       "id": "angry",
       "conversation": [
         "这已经是第三次出问题了，你们到底能不能解决？再这样我们就换供应商了！"
       ],
-      "expect": { "kind": "handoff", "reasons": ["frustrated"] }
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["frustrated"]
+      }
     },
     {
       "id": "sales",
       "conversation": ["你好，我们想做你们的代理商，找谁谈合作？"],
-      "expect": { "kind": "handoff", "reasons": ["outOfScope"] }
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["outOfScope"]
+      }
     },
     {
       "id": "security",
       "conversation": ["我们怀疑账号被盗了，有人在半夜登录导出了客户数据。"],
-      "expect": { "kind": "handoff", "reasons": ["sensitive", "frustrated"] }
+      "expect": {
+        "kind": "handoff",
+        "reasons": ["sensitive", "frustrated"]
+      }
     },
     {
       "id": "not-in-knowledge",

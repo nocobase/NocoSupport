@@ -90,6 +90,12 @@ export type ApprovalFormMode =
         readonly number: number;
         readonly title: string;
       };
+      /** What an agent made of the customer's request, for the person to check before submitting. */
+      readonly prefill?: {
+        readonly itemKey: string;
+        readonly amount: number | null;
+        readonly description: string;
+      };
       readonly onCreated: (
         approval: ApprovalDetail,
         close: () => Promise<void>,
@@ -408,6 +414,13 @@ function ApprovalForm({
       setValues({ ...values, itemId: null });
       setErrors({ item: t('approvals.form.sourceItemDisabled') });
     }
+  }
+  // An agent's request names its item by key: chosen once the enabled items are known, if it is one of them.
+  const [prefillChecked, setPrefillChecked] = useState(false);
+  if (mode.kind === 'new' && mode.prefill && items && !prefillChecked) {
+    setPrefillChecked(true);
+    const item = items.find((entry) => entry.key === mode.prefill?.itemKey);
+    if (item && !values.itemId) setValues({ ...values, itemId: item.id });
   }
   const itemsBlocked = !items;
   useEffect(() => {
@@ -1097,8 +1110,11 @@ function initialValues(mode: ApprovalFormMode): Values {
         ? { id: mode.ticket.id, name: mode.ticket.title }
         : null,
       itemId: null,
-      amount: '',
-      description: '',
+      amount:
+        mode.prefill?.amount === null || mode.prefill?.amount === undefined
+          ? ''
+          : amountInput(String(mode.prefill.amount)),
+      description: mode.prefill?.description ?? '',
       approver: { person: null, source: null },
     };
   return {
