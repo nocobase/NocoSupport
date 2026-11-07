@@ -24,6 +24,11 @@ export const MAIL_REASONS = new Set([
   'FILE_TOO_LARGE',
   'MAIL_SERVER_IN_USE',
   'MAIL_SERVER_NOT_FOUND',
+  'MAIL_ADDRESS_TAKEN',
+  'MAIL_CONTACT_EMAIL_DIFFERS',
+  'MAIL_CONTACT_EMAIL_TAKEN',
+  'MAIL_IGNORED',
+  'MAIL_FILTERED',
 ]);
 export function useMailReason() {
   const { t } = useTranslation();

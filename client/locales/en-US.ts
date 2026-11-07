@@ -814,6 +814,20 @@ const enUS = {
     noSubject: '(No subject)',
     noSender: 'Unknown sender',
     noPending: 'No mail waiting for review',
+    pendingView: 'Show',
+    pendingTab: 'Waiting',
+    ignoredTab: 'Ignored',
+    noIgnored: 'No ignored mail',
+    message: 'Mail',
+    received: 'Received',
+    noPendingHint:
+      'Mail that needs a person, such as from an unknown sender, shows here.',
+    noIgnoredHint:
+      'Mail ignored by a person or set aside as automatic mail shows here.',
+    restore: 'Process again',
+    restoreHint:
+      'It is processed as if it had just arrived: a ticket when the sender is a contact, back to pending mail otherwise.',
+    restored: 'Mail processed again',
     noBody: 'No message body is available yet.',
     messageBody: 'Message',
     attachments: 'Attachments',
@@ -836,7 +850,7 @@ const enUS = {
     ignore: 'Ignore mail',
     ignoreTitle: 'Ignore “{{subject}}”?',
     ignoreHint:
-      'It will leave the pending list and will not create a ticket when checked again.',
+      'It moves to Ignored and repeated syncs will not create a ticket from it. It can be processed again at any time.',
     ignored: 'Mail ignored',
     retried: 'Mail processing retried',
     ticketMail: 'Email and merging',
@@ -869,6 +883,8 @@ const enUS = {
         'This address is already connected for another user or support mailbox.',
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
+      MAIL_IGNORED: 'Ignored by a person',
+      MAIL_FILTERED: 'Filtered: automatic mail or sent from a support mailbox',
       MAIL_CONTACT_EMAIL_DIFFERS:
         'This contact already uses another address. Choose another contact or create one.',
       MAIL_CONTACT_EMAIL_TAKEN:

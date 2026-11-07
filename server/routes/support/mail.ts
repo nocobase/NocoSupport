@@ -117,6 +117,8 @@ const PendingFile = z.object({
   inline: z.boolean(),
 });
 const PendingSummary = PendingView.omit({ snapshot: true }).extend({
+  // When the mailbox received it, or when it was recorded when the provider does not say.
+  receivedAt: z.unknown(),
   subject: z.string(),
   from: z.unknown(),
   preview: z.string(),
@@ -181,11 +183,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
     const root = () => database.connection();
     type Connection = ReturnType<typeof root>;
     /** A message still waiting for a person, or not found. */
+    /** A message waiting for a person, or one that was ignored, which can be read and restored; not found otherwise. */
     async function pendingMail(id: string) {
       const row = await root()
         .repository('supportMailMessages')
         .findOne({ filter: { id } });
-      if (!row || !['pending', 'retry'].includes(str(row.state)))
+      if (!row || !['pending', 'retry', 'ignored'].includes(str(row.state)))
         throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
       return row;
     }
@@ -672,15 +675,25 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ...apiErrorResponses,
         },
       }),
-      apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+      apiValidator(
+        'query',
+        z.object({
+          page: Page,
+          pageSize: PageSize,
+          // What waits for a person, or what was ignored, by a person or the automatic filter.
+          view: z.enum(['pending', 'ignored']).default('pending'),
+        }),
+      ),
       async (c) => {
-        const { page, pageSize } = c.req.valid('query');
+        const { page, pageSize, view } = c.req.valid('query');
         const repository = root().repository('supportMailMessages');
         const filter: Condition = (f) =>
-          f.or([
-            f.string('state').eq('pending'),
-            f.string('state').eq('retry'),
-          ]);
+          view === 'ignored'
+            ? f.string('state').eq('ignored')
+            : f.or([
+                f.string('state').eq('pending'),
+                f.string('state').eq('retry'),
+              ]);
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
@@ -701,6 +714,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   from?: unknown;
                   preview?: string;
                   text?: string;
+                  receivedAt?: string;
                   hasAttachments: boolean;
                 };
               }
@@ -713,6 +727,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ticketId: r.ticketId ?? null,
               entryId: r.entryId ?? null,
               createdAt: r.createdAt,
+              receivedAt: message.receivedAt ?? r.createdAt,
               subject: message.subject,
               from: message.from ?? null,
               preview: (message.preview ?? message.text ?? '').slice(0, 500),
@@ -860,6 +875,48 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         return c.json({ data: { id } });
       },
     );
+    routes.post(
+      '/pendingMail/:id/restore',
+      permission(PENDING_MAIL_SETTINGS, 'ignore'),
+      describeRoute({
+        tags,
+        summary: 'Process ignored mail again',
+        operationId: 'restoreIgnoredSupportMail',
+        description:
+          'As if it had just arrived, the automatic filter left out: a ticket when its sender is a contact, pending mail otherwise. Requires `support.pendingMail` `ignore`.',
+        responses: {
+          '200': dataResponse(z.object({ id: Id })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const receipt = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: `pendingMail:${id}:restore`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({ id }),
+        });
+        // A replay after it went through has nothing left to do; one that stopped before does it now.
+        const row = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { id } });
+        if (!receipt.replayed || row?.state === 'ignored')
+          await service().restoreIgnored(id);
+        else if (row?.state === 'retry') await service().retryIncoming(id);
+        return c.json({ data: { id } });
+      },
+    );
     for (const action of ['claim', 'ignore'] as const) {
       routes.post(
         `/pendingMail/:id/${action}`,
@@ -911,7 +968,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                         f.string('state').eq('retry'),
                       ]),
                     ]),
-                  values: { state: 'ignored', reason: 'MAIL_IGNORED' },
+                  // Ignoring is a decision, not a reason: why it waited for a person stays with it.
+                  values: { state: 'ignored' },
                 });
               if (!ignored.updatedCount)
                 throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');

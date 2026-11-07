@@ -204,7 +204,7 @@ it('opens pending mail from anywhere on its row', async () => {
   const link = await screen.findByRole('link', { name: pending.subject });
   expect(link).toHaveAttribute('href', '/pending-mail/pending-1');
   expect(link).toHaveClass('after:absolute', 'after:inset-0');
-  expect(link.closest('tr')).toHaveClass('relative');
+  expect(link.closest('li')).toHaveClass('relative');
   fireEvent.click(link);
   expect(
     await screen.findByRole('dialog', { name: pending.subject }),
@@ -267,6 +267,47 @@ it("warns under a chosen contact's other address and does not claim for it", asy
   expect(
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
   ).toBeDisabled();
+});
+it('lists ignored mail apart and processes one again from its page', async () => {
+  const restore = vi.fn(() => ({ data: { id: pending.id } }));
+  const ignored = {
+    ...pending,
+    state: 'ignored',
+    reason: 'MAIL_SENDER_UNKNOWN',
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) => {
+      if (call.path.endsWith('/restore')) return restore();
+      if (call.path === 'pendingMail' && call.query?.view === 'ignored')
+        return { data: [ignored], meta: { total: 1 } };
+      if (call.path === 'pendingMail/pending-1') {
+        const response = answers(call) as { data: object };
+        return { data: { ...response.data, ...ignored } };
+      }
+      return answers(call);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.ignoredTab }),
+  );
+  // Why it waited stays with it once ignored.
+  expect(
+    await screen.findByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN),
+  ).toBeVisible();
+  await user.click(screen.getByRole('link', { name: pending.subject }));
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // Read only: no claim, only processing it again.
+  const again = await within(dialog).findByRole('button', {
+    name: enUS.mail.restore,
+  });
+  expect(
+    within(dialog).queryByRole('button', { name: enUS.mail.claim }),
+  ).not.toBeInTheDocument();
+  await user.click(again);
+  await waitFor(() => expect(restore).toHaveBeenCalledOnce());
 });
 it('claims unknown mail while creating a matching contact, then refreshes the pending list', async () => {
   const claim = vi.fn(() => ({ data: { id: pending.id } }));

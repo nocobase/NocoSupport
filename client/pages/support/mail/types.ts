@@ -49,6 +49,7 @@ export interface PendingMail {
   from?: { address: string; name?: string };
   preview: string;
   createdAt: string;
+  receivedAt?: string;
   hasAttachments: boolean;
 }
 export interface PendingDetail extends PendingMail {

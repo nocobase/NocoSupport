@@ -66,6 +66,7 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['GET', '/pendingMail'],
     ['GET', '/pendingMail/missing'],
     ['GET', '/pendingMail/missing/attachments/missing'],
+    ['POST', '/pendingMail/missing/restore'],
     ['POST', '/pendingMail/missing/claim'],
     ['POST', '/pendingMail/missing/ignore'],
     ['GET', '/tickets/missing/mail'],
@@ -241,6 +242,86 @@ test('claiming for an existing contact adds what it lacks and never replaces its
     (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
       .state,
   ).toBe('processed');
+});
+
+test('ignored mail is listed apart, can be read, and comes back when processed again', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  // One a person ignores, one the automatic filter sets aside although the sender is a contact.
+  const unknown = w.message({
+    from: { address: `later-${w.num}@example.test` },
+  });
+  const automatic = w.message({ subject: 'Automatic reply: away' });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const person = rows.find((r) => r.messageId === unknown.message.id)!;
+  const filtered = rows.find((r) => r.messageId === automatic.message.id)!;
+  expect(filtered).toMatchObject({ state: 'ignored', reason: 'MAIL_FILTERED' });
+  expect(
+    (await send(w.admin, 'POST', `/pendingMail/${person.id}/ignore`, {}, key()))
+      .status,
+  ).toBe(200);
+  const list = (view?: string) =>
+    send(w.admin, 'GET', `/pendingMail${view ? `?view=${view}` : ''}`);
+  expect(
+    (await list()).body.data.map((m: { id: string }) => m.id),
+  ).not.toContain(person.id);
+  expect(
+    (await list('ignored')).body.data.map(
+      (m: { id: string; reason: string }) => [m.id, m.reason],
+    ),
+  ).toEqual(
+    expect.arrayContaining([
+      // Ignoring keeps why it waited.
+      [person.id, 'MAIL_SENDER_UNKNOWN'],
+      [filtered.id, 'MAIL_FILTERED'],
+    ]),
+  );
+  expect(
+    (await send(w.admin, 'GET', `/pendingMail/${person.id}`)).body.data.state,
+  ).toBe('ignored');
+  // Ignored mail cannot be claimed as it is.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/pendingMail/${person.id}/claim`,
+        { contactId: w.contact.id },
+        key(),
+      )
+    ).status,
+  ).toBe(404);
+  // Processed again: an unknown sender waits for a person once more.
+  const restored = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${person.id}/restore`,
+    {},
+    key(),
+  );
+  expect(restored.status).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(person.id) }))[0],
+  ).toMatchObject({ state: 'pending', reason: 'MAIL_SENDER_UNKNOWN' });
+  // The filter is left out for mail a person brings back: the contact's mail becomes a ticket.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/pendingMail/${filtered.id}/restore`,
+        {},
+        key(),
+      )
+    ).status,
+  ).toBe(200);
+  const [after] = await w.rows('supportMailMessages', {
+    id: String(filtered.id),
+  });
+  expect(after!.state).toBe('processed');
+  expect(after!.ticketId).toBeTruthy();
 });
 
 test('unknown senders wait for claim, can create a contact, and ignored mail stays ignored', async ({

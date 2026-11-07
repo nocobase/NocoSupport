@@ -2,7 +2,7 @@ import { useMailReason } from './use-mail-reason.js';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { RouteDrawer } from '#components/route-drawer';
@@ -127,6 +127,7 @@ function PendingBody({
   onBusy: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
@@ -198,7 +199,7 @@ function PendingBody({
       onBusy(false);
     }
   }
-  async function action(kind: 'ignore' | 'retry') {
+  async function action(kind: 'ignore' | 'retry' | 'restore') {
     setBusy(true);
     onBusy(true);
     setError(undefined);
@@ -216,7 +217,13 @@ function PendingBody({
         setIgnoring(false);
         toaster.show({
           type: 'success',
-          title: t(kind === 'ignore' ? 'mail.ignored' : 'mail.retried'),
+          title: t(
+            kind === 'ignore'
+              ? 'mail.ignored'
+              : kind === 'restore'
+                ? 'mail.restored'
+                : 'mail.retried',
+          ),
         });
         onBusy(false);
         void close();
@@ -229,6 +236,10 @@ function PendingBody({
     }
   }
   const message = item.snapshot.message;
+  // When the mailbox received it; when it was sent if the provider does not say.
+  const received = message.receivedAt ?? message.sentAt;
+  // Ignored mail is read only: it can be processed again, nothing else.
+  const ignored = item.state === 'ignored';
   const retry = canClaim.can && item.state === 'retry';
   const others =
     retry || canIgnore.can ? (
@@ -267,6 +278,12 @@ function PendingBody({
         <dd className='break-all'>
           {message.from?.address ?? t('mail.noSender')}
         </dd>
+        {received ? (
+          <>
+            <dt className='font-medium'>{t('mail.received')}</dt>
+            <dd>{new Date(received).toLocaleString(locale)}</dd>
+          </>
+        ) : null}
         <dt className='font-medium'>{t('mail.reason')}</dt>
         <dd>{mailReason(item.reason)}</dd>
       </dl>
@@ -290,7 +307,25 @@ function PendingBody({
           <EntryFiles files={item.files} />
         </section>
       ) : null}
-      {canClaim.can ? (
+      {ignored ? (
+        canIgnore.can ? (
+          <div className='mt-3 flex flex-col gap-3 border-t pt-6'>
+            <h2 className='font-semibold'>{t('mail.restore')}</h2>
+            <p className='text-sm text-muted-foreground'>
+              {t('mail.restoreHint')}
+            </p>
+            <MailFailure error={error} />
+            <Button
+              className='self-start'
+              disabled={busy}
+              onClick={() => void action('restore')}
+            >
+              {busy ? <Spinner data-icon='inline-start' /> : null}
+              {t('mail.restore')}
+            </Button>
+          </div>
+        ) : null
+      ) : canClaim.can ? (
         <form
           className='mt-3 flex flex-col gap-3 border-t pt-6'
           onSubmit={(e) => {

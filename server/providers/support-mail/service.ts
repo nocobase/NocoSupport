@@ -443,7 +443,12 @@ export class SupportMailService {
       ? { ticket }
       : { reason: 'MAIL_THREAD_FORBIDDEN' };
   }
-  private async ingest(mailbox: Row, item: IncomingMail): Promise<void> {
+  private async ingest(
+    mailbox: Row,
+    item: IncomingMail,
+    // A person asked for it: mail the automatic filter set aside is processed like any other.
+    options: { unfiltered?: boolean } = {},
+  ): Promise<void> {
     const { message } = item;
     if (message.accountId !== mailbox.accountId)
       throw mailError('MAIL_ACCOUNT_MISMATCH');
@@ -507,8 +512,9 @@ export class SupportMailService {
       }
     }
     const filtered =
-      own.some((row) => address(str(row.address)) === sender) ||
-      automaticMail(message);
+      !options.unfiltered &&
+      (own.some((row) => address(str(row.address)) === sender) ||
+        automaticMail(message));
     const id = previous ? str(previous.id) : randomUUID();
     if (!previous)
       await this.root()
@@ -867,6 +873,40 @@ export class SupportMailService {
         template.replaceAll('{{number}}', str(ticket.number)),
       );
     }
+  }
+  /**
+   * Ignored mail, by a person or by the automatic filter, processed again as if it had just arrived, the filter left
+   * out: a ticket when its sender is a contact, back to pending mail otherwise.
+   */
+  async restoreIgnored(id: string): Promise<void> {
+    const row = await this.root()
+      .repository('supportMailMessages')
+      .findOne({ filter: { id } });
+    if (!row || row.state !== 'ignored')
+      throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    const mailbox = await this.mailbox(str(row.mailboxId));
+    if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+    const fresh = await this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      str(row.messageId),
+    );
+    const item = fresh
+      ? {
+          message: fresh,
+          ready: !fresh.contentStatus || fresh.contentStatus === 'complete',
+        }
+      : json<IncomingMail>(row.snapshot);
+    const reopened = await this.root()
+      .repository('supportMailMessages')
+      .updateMany({
+        filter: (f) =>
+          f.and([f.string('id').eq(id), f.string('state').eq('ignored')]),
+        values: { state: 'retry', reason: null },
+      });
+    if (!reopened.updatedCount)
+      throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+    await this.ingest(mailbox, item, { unfiltered: true });
   }
   async retryIncoming(id: string): Promise<void> {
     const row = await this.root()
