@@ -262,6 +262,51 @@ test('connecting through a common service sets its server up once, and a second 
   await remove(admin, rows[0].id);
 });
 
+test('connecting again after an unsaved try continues under the same service account', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const mail = testApp.application.container.resolve(mailServiceToken);
+  const address = `left${randomUUID().slice(0, 6)}@retry.test`;
+  const first = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: address,
+    address,
+  });
+  expect(first.status).toBe(200);
+  // The first try connected the account, and the mailbox was never saved.
+  const managed = vi.spyOn(mail, 'listManagedAccounts').mockResolvedValue([
+    {
+      id: randomUUID(),
+      userId: first.body.data.id,
+      address: address.toUpperCase(),
+      provider: { type: 'imap-smtp', name: 'imap-retry-test' },
+    },
+  ] as never);
+  const again = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: address,
+    address,
+  });
+  expect(again.body.data).toEqual(first.body.data);
+
+  // Under another user, Mail's bare refusal becomes a reason the page can show.
+  const other = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: `Other ${randomUUID().slice(0, 6)}`,
+  });
+  expect(other.body.data.id).not.toBe(first.body.data.id);
+  const connect = vi.spyOn(mail, 'connectAccount');
+  const taken = await send(admin, 'POST', '/supportMailboxes/connect', {
+    serviceUserId: other.body.data.id,
+    provider: { type: 'imap-smtp', name: 'imap-retry-test' },
+    address,
+    password: 'code',
+  });
+  expect(taken.status).toBe(400);
+  expect(JSON.stringify(taken.body)).toContain('MAIL_ADDRESS_TAKEN');
+  expect(connect).not.toHaveBeenCalled();
+  connect.mockRestore();
+  managed.mockRestore();
+});
+
 test('finds a known service from the domain alone', async ({ testApp }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const found = await send(

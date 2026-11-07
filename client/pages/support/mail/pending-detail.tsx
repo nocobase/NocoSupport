@@ -8,8 +8,9 @@ import { useOutletContext, useParams } from 'react-router';
 import { RouteDrawer } from '#components/route-drawer';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
-import { Field, FieldGroup, FieldLabel } from '#components/ui/field';
+import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
+import { Input } from '#components/ui/input';
+import { FieldLabel } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
 import {
   AlertDialog,
@@ -22,14 +23,74 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { useListData } from '#hooks/use-list-data';
+import { EntryFiles } from '../attachments/entry-files.js';
+import { EntryMarkdown } from '../attachments/entry-markdown.js';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
+import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import type { Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
-import { TextField, MailFailure } from './shared.js';
+import { MailFailure } from './shared.js';
 import type { PendingDetail } from './types.js';
+import { mailText } from './body.js';
+// Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label on
+// its value's first line; one column on a phone.
+const GRID =
+  'grid grid-cols-1 items-baseline gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)]';
+
+type ClaimInput = {
+  contactId?: string;
+  companyId?: string;
+  name?: string;
+  phone?: string;
+  jobTitle?: string;
+};
+/** A contact as the picker lists it, with what the claim may add to it. */
+type ContactChoice = Named & {
+  email: string | null;
+  phone: string | null;
+  jobTitle?: string | null;
+};
+
+/** A contact's detail: shown when it has one, otherwise a box to add it on claiming. Two grid cells. */
+function ContactDetail({
+  id,
+  label,
+  known,
+  value,
+  onChange,
+  disabled,
+  type = 'text',
+}: {
+  id: string;
+  label: string;
+  known: string | null;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  type?: string;
+}) {
+  return known ? (
+    <>
+      <span className='text-sm font-medium'>{label}</span>
+      <span className='text-sm break-all'>{known}</span>
+    </>
+  ) : (
+    <>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+      />
+    </>
+  );
+}
+
 export default function PendingMailDetail() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -80,23 +141,24 @@ function PendingBody({
     action: 'ignore',
   });
   const [company, setCompany] = useState<Named | null>(null);
-  const [contact, setContact] = useState<Named | null>(null);
+  const [contact, setContact] = useState<ContactChoice | null>(null);
   const [create, setCreate] = useState(false);
   const [name, setName] = useState(item.snapshot.message.from?.name ?? '');
+  // A new contact's, or what a chosen contact does not have yet.
+  const [phone, setPhone] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const sender = item.snapshot.message.from?.address ?? '';
+  // A chosen contact with another address cannot take this one here: it is how they are reached and sign in.
+  const otherAddress =
+    !create &&
+    Boolean(contact?.email) &&
+    contact!.email!.toLowerCase() !== sender.toLowerCase();
   const [error, setError] = useState<unknown>();
   const [ignoring, setIgnoring] = useState(false);
   const [busy, setBusy] = useState(false);
   const submission = useSubmission();
-  const outcome = usePendingOutcome<{
-    contactId?: string;
-    companyId?: string;
-    name?: string;
-  }>(`claim-mail:${item.id}`);
-  async function claim(again?: {
-    contactId?: string;
-    companyId?: string;
-    name?: string;
-  }) {
+  const outcome = usePendingOutcome<ClaimInput>(`claim-mail:${item.id}`);
+  async function claim(again?: ClaimInput) {
     setBusy(true);
     onBusy(true);
     setError(undefined);
@@ -104,8 +166,17 @@ function PendingBody({
       const input =
         again ??
         (create
-          ? { companyId: company!.id, name }
-          : { contactId: contact!.id });
+          ? {
+              companyId: company!.id,
+              name,
+              phone: phone.trim() || undefined,
+              jobTitle: jobTitle.trim() || undefined,
+            }
+          : {
+              contactId: contact!.id,
+              phone: (!contact!.phone && phone.trim()) || undefined,
+              jobTitle: (!contact!.jobTitle && jobTitle.trim()) || undefined,
+            });
       const result = await outcome.run(input, (key) =>
         api.request({
           path: `pendingMail/${item.id}/claim`,
@@ -158,31 +229,70 @@ function PendingBody({
     }
   }
   const message = item.snapshot.message;
+  const retry = canClaim.can && item.state === 'retry';
+  const others =
+    retry || canIgnore.can ? (
+      <>
+        {retry ? (
+          <Button
+            type='button'
+            variant='outline'
+            disabled={busy}
+            onClick={() => void action('retry')}
+          >
+            {t('mail.retryProcessing')}
+          </Button>
+        ) : null}
+        {canIgnore.can ? (
+          <Button
+            type='button'
+            variant='ghost'
+            // Text only, even under the pointer: no fill to set beside the primary button's.
+            className='text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent dark:hover:bg-transparent'
+            disabled={busy}
+            onClick={() => setIgnoring(true)}
+          >
+            {t('mail.ignore')}
+          </Button>
+        ) : null}
+      </>
+    ) : null;
   return (
-    <div className='flex flex-col gap-6'>
-      <dl className='grid gap-2 text-sm'>
-        <div>
-          <dt className='font-medium'>{t('mail.from')}</dt>
-          <dd>{message.from?.address ?? t('mail.noSender')}</dd>
-        </div>
-        <div>
-          <dt className='font-medium'>{t('mail.reason')}</dt>
-          <dd>{mailReason(item.reason)}</dd>
-        </div>
+    // One spacing throughout, 12px: between rows, under headings and between sections; the claim form sits apart below
+    // its rule.
+    <div className='flex flex-col gap-3'>
+      {/* Each label beside its value, as the claim form below is laid out. */}
+      <dl className={`${GRID} text-sm`}>
+        <dt className='font-medium'>{t('mail.from')}</dt>
+        <dd className='break-all'>
+          {message.from?.address ?? t('mail.noSender')}
+        </dd>
+        <dt className='font-medium'>{t('mail.reason')}</dt>
+        <dd>{mailReason(item.reason)}</dd>
       </dl>
-      <pre className='max-h-72 overflow-auto rounded-md border bg-muted/30 p-4 font-sans text-sm whitespace-pre-wrap break-words'>
-        {message.text ||
-          (message.html ? htmlToPlainText(message.html) : message.preview) ||
-          t('mail.noBody')}
-      </pre>
-      {message.attachments.length ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('mail.attachmentsHint', { count: message.attachments.length })}
-        </p>
+      <section className='flex flex-col gap-3'>
+        <h2 className='font-semibold'>{t('mail.messageBody')}</h2>
+        {/* As the ticket will show it: the same text, through the same renderer as its timeline. */}
+        <div className='max-h-96 overflow-auto rounded-md border bg-muted/30 p-4 text-sm'>
+          <EntryMarkdown files={item.files}>
+            {mailText(
+              message.text ||
+                (message.html
+                  ? htmlToPlainText(message.html)
+                  : (message.preview ?? '')),
+            ) || t('mail.noBody')}
+          </EntryMarkdown>
+        </div>
+      </section>
+      {item.files.length ? (
+        <section className='flex flex-col gap-3'>
+          <h2 className='font-semibold'>{t('mail.attachments')}</h2>
+          <EntryFiles files={item.files} />
+        </section>
       ) : null}
       {canClaim.can ? (
         <form
-          className='flex flex-col gap-4'
+          className='mt-3 flex flex-col gap-3 border-t pt-6'
           onSubmit={(e) => {
             e.preventDefault();
             void claim();
@@ -198,14 +308,16 @@ function PendingBody({
             onReleased={() => undefined}
           />
           <h2 className='font-semibold'>{t('mail.claim')}</h2>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor='mail-company'>
-                {t('mail.company')}
-              </FieldLabel>
+          {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
+          {/* Every row at least as tall as a field, so text-only rows and the choice keep the labels evenly spaced. */}
+          <div className={`${GRID} sm:auto-rows-[minmax(2rem,auto)]`}>
+            <FieldLabel htmlFor='mail-company'>{t('mail.company')}</FieldLabel>
+            {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
+            <div className='min-w-0'>
               <RemotePicker
                 id='mail-company'
                 path='companyOptions'
+                mark={companyMark}
                 value={company}
                 onChange={(v) => {
                   setCompany(v);
@@ -214,70 +326,137 @@ function PendingBody({
                 placeholder={t('mail.chooseCompany')}
                 disabled={busy || outcome.unknown}
               />
-            </Field>
-            <label className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                checked={create}
-                disabled={busy || outcome.unknown}
-                onCheckedChange={(v) => setCreate(Boolean(v))}
-              />
-              {t('mail.createContact')}
-            </label>
+            </div>
+            <span className='text-sm font-medium'>{t('mail.contact')}</span>
+            <ToggleGroup
+              value={[create ? 'new' : 'existing']}
+              aria-label={t('mail.contact')}
+              disabled={busy || outcome.unknown}
+              onValueChange={(value: string[]) => {
+                if (value[0] === 'new' || value[0] === 'existing')
+                  setCreate(value[0] === 'new');
+              }}
+              className='justify-self-start'
+            >
+              <ToggleGroupItem value='existing'>
+                {t('mail.existingContact')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value='new'>
+                {t('mail.newContact')}
+              </ToggleGroupItem>
+            </ToggleGroup>
             {create ? (
-              <TextField
-                label={t('mail.contactName')}
-                value={name}
-                onChange={setName}
-                required
-                disabled={busy || outcome.unknown}
-              />
-            ) : (
-              <Field>
-                <FieldLabel htmlFor='mail-contact'>
-                  {t('mail.contact')}
+              <>
+                <FieldLabel htmlFor='mail-contact-name'>
+                  {t('mail.contactName')}
                 </FieldLabel>
-                <RemotePicker
-                  id='mail-contact'
-                  path='ticketOptions/contacts'
-                  query={{ companyId: company?.id ?? '' }}
-                  value={contact}
-                  onChange={setContact}
-                  placeholder={t('mail.chooseContact')}
-                  disabled={!company || busy || outcome.unknown}
+                <Input
+                  id='mail-contact-name'
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  disabled={busy || outcome.unknown}
                 />
-              </Field>
+                <span className='text-sm font-medium'>{t('mail.email')}</span>
+                <span className='text-sm break-all'>{sender}</span>
+              </>
+            ) : (
+              <>
+                {/* One grid cell under the choice: the picker also renders a hidden input, which would take one too. */}
+                <div className='min-w-0 sm:col-start-2'>
+                  <RemotePicker
+                    id='mail-contact'
+                    aria-label={t('mail.contact')}
+                    path='ticketOptions/contacts'
+                    query={{ companyId: company?.id ?? '' }}
+                    mark={personMark}
+                    value={contact}
+                    onChange={(v) => {
+                      setContact(v as ContactChoice | null);
+                      setPhone('');
+                      setJobTitle('');
+                    }}
+                    placeholder={t('mail.chooseContact')}
+                    disabled={!company || busy || outcome.unknown}
+                  />
+                </div>
+                {contact ? (
+                  <>
+                    <span className='text-sm font-medium'>
+                      {t('mail.email')}
+                    </span>
+                    <span className='text-sm break-all'>
+                      {contact.email ? (
+                        contact.email
+                      ) : (
+                        <>
+                          {sender}{' '}
+                          <span className='text-muted-foreground'>
+                            {t('mail.addedOnClaim')}
+                          </span>
+                        </>
+                      )}
+                      {/* Under the address it is about, as a field's message; the label stays on the address. */}
+                      {otherAddress ? (
+                        <span className='mt-1 block text-destructive'>
+                          {t('mail.otherAddress', { sender })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </>
+                ) : null}
+              </>
             )}
-          </FieldGroup>
-          <Button
-            type='submit'
-            disabled={busy || !company || (create ? !name.trim() : !contact)}
-          >
-            {busy ? <Spinner data-icon='inline-start' /> : null}
-            {t('mail.claim')}
-          </Button>
+            {create || (contact && !otherAddress) ? (
+              <>
+                <ContactDetail
+                  id='mail-contact-phone'
+                  label={t('mail.phone')}
+                  known={create ? null : contact!.phone}
+                  value={phone}
+                  onChange={setPhone}
+                  disabled={busy || outcome.unknown}
+                  type='tel'
+                />
+                <ContactDetail
+                  id='mail-contact-job'
+                  label={t('mail.jobTitle')}
+                  known={create ? null : (contact!.jobTitle ?? null)}
+                  value={jobTitle}
+                  onChange={setJobTitle}
+                  disabled={busy || outcome.unknown}
+                />
+              </>
+            ) : null}
+            {/* Only when there is one: an empty cell would still take a row. */}
+            {error ? (
+              <div className='sm:col-span-2'>
+                <MailFailure error={error} />
+              </div>
+            ) : null}
+            {/* Every decision on one row in the fields' column: claiming first, the others quieter beside it. */}
+            <div className='mt-3 flex flex-wrap gap-2 sm:col-start-2'>
+              <Button
+                type='submit'
+                disabled={
+                  busy ||
+                  !company ||
+                  (create ? !name.trim() : !contact || otherAddress)
+                }
+              >
+                {busy ? <Spinner data-icon='inline-start' /> : null}
+                {t('mail.claim')}
+              </Button>
+              {others}
+            </div>
+          </div>
         </form>
-      ) : null}
-      <MailFailure error={error} />
-      <div className='flex flex-wrap justify-end gap-2'>
-        {canClaim.can && item.state === 'retry' ? (
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() => void action('retry')}
-          >
-            {t('mail.retryProcessing')}
-          </Button>
-        ) : null}
-        {canIgnore.can ? (
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() => setIgnoring(true)}
-          >
-            {t('mail.ignore')}
-          </Button>
-        ) : null}
-      </div>
+      ) : (
+        <>
+          <MailFailure error={error} />
+          {others ? <div className='flex flex-wrap gap-2'>{others}</div> : null}
+        </>
+      )}
       <AlertDialog
         open={ignoring}
         onOpenChange={(v) => {

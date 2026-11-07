@@ -2,19 +2,23 @@ import { useMailReason } from './use-mail-reason.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { RefreshCwIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RecordLink } from '#components/record-link';
 import { DataTable } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { PendingMail } from './types.js';
+import { useRefreshPendingMailCount } from './pending-count.js';
 export default function PendingMailPage() {
   const { t } = useTranslation();
   const location = useLocation();
+  const refreshCount = useRefreshPendingMailCount();
+  const open = (id: string) => ({ pathname: id, search: location.search });
   const mailReason = useMailReason();
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{ data: PendingMail[]; meta: { total: number } }>(
@@ -25,12 +29,13 @@ export default function PendingMailPage() {
       id: 'subject',
       header: t('mail.subject'),
       cell: ({ row }) => (
-        <Link
-          className='font-medium hover:underline'
-          to={{ pathname: row.original.id, search: location.search }}
+        // Stretched over its row, so the whole row is the link and opens in a new tab like any other.
+        <RecordLink
+          to={open(row.original.id)}
+          className='after:absolute after:inset-0 hover:no-underline'
         >
           {row.original.subject || t('mail.noSubject')}
-        </Link>
+        </RecordLink>
       ),
     },
     {
@@ -51,7 +56,13 @@ export default function PendingMailPage() {
           title={t('mail.pending')}
           description={t('mail.pendingHint')}
           actions={
-            <Button variant='outline' onClick={request.reload}>
+            <Button
+              variant='outline'
+              onClick={() => {
+                request.reload();
+                refreshCount();
+              }}
+            >
               <RefreshCwIcon data-icon='inline-start' />
               {t('mail.refresh')}
             </Button>
@@ -71,6 +82,7 @@ export default function PendingMailPage() {
             onPaginationChange={setPagination}
             pageSizeOptions={[20, 50, 100]}
             emptyMessage={t('mail.noPending')}
+            getRowProps={() => ({ className: 'relative' })}
           />
         )}
       </PageContainer>
@@ -79,6 +91,7 @@ export default function PendingMailPage() {
           reload: () => {
             setPagination((p) => ({ ...p, pageIndex: 0 }));
             request.reload();
+            refreshCount();
           },
         }}
       />

@@ -31,6 +31,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { companyMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { FormSkeleton } from '../skeletons.js';
 import type { Named } from '../types.js';
@@ -198,6 +199,7 @@ function Body({
               <RemotePicker
                 id='form-request-company'
                 path='companyOptions'
+                mark={companyMark}
                 value={company}
                 onChange={(value) => {
                   setCompany(value);

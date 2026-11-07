@@ -472,7 +472,8 @@ function EntryBadge({
         className={
           live
             ? 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20'
-            : 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15'
+            : // A plain count: the number alone, in the muted text, with no pill around it.
+              'text-muted-foreground'
         }
       >
         {live && (

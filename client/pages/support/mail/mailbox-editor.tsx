@@ -79,9 +79,8 @@ export default function MailboxEditor() {
               priority: 'normal',
               tagIds: [],
               acknowledge: true,
-              ackEn: t('mail.defaultAckEn', { number: '{{number}}' }),
-              ackZh: t('mail.defaultAckZh', { number: '{{number}}' }),
-              locale: 'en-US',
+              // In the administrator's language; whatever language it is changed to is what customers get.
+              ack: t('mail.defaultAck', { number: '{{number}}' }),
               syncError: null,
             }
           }
@@ -191,9 +190,12 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     }
   }
   /** The dedicated account a new mailbox connects under, made on its first connection and kept for a retry. */
-  async function serviceUserFor(name: string): Promise<string | undefined> {
+  async function serviceUserFor(
+    name: string,
+    address?: string,
+  ): Promise<string | undefined> {
     if (draft.serviceUserId) return draft.serviceUserId;
-    const json = { name };
+    const json = { name, address };
     const result = await action.run(json, (key) =>
       api.request<{ data: Named }>({
         path: 'supportMailboxes/serviceUsers',
@@ -210,7 +212,10 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     setBusy(true);
     setError(undefined);
     try {
-      const serviceUserId = await serviceUserFor(request.address);
+      const serviceUserId = await serviceUserFor(
+        request.address,
+        request.address,
+      );
       if (!serviceUserId) return;
       const input = {
         serviceUserId,
@@ -459,33 +464,23 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 />
                 <FieldLabel htmlFor='mail-ack'>{t('mail.sendAck')}</FieldLabel>
               </Field>
-              <Choice
-                label={t('mail.language')}
-                value={draft.locale}
-                options={[
-                  { value: 'en-US', label: t('mail.english') },
-                  { value: 'zh-CN', label: t('mail.chinese') },
-                ]}
-                onChange={(v) => update('locale', v as Mailbox['locale'])}
-                disabled={locked}
-              />
-              {(['ackEn', 'ackZh'] as const).map((key) => (
-                <Field key={key}>
-                  <FieldLabel htmlFor={key}>{t(`mail.${key}`)}</FieldLabel>
-                  <Textarea
-                    id={key}
-                    rows={3}
-                    required
-                    maxLength={10000}
-                    value={draft[key]}
-                    disabled={locked}
-                    onChange={(e) => update(key, e.target.value)}
-                  />
-                  <FieldDescription>
-                    {t('mail.numberHint', { number: '{{number}}' })}
-                  </FieldDescription>
-                </Field>
-              ))}
+              <Field>
+                <FieldLabel htmlFor='mail-ack-text'>
+                  {t('mail.ackContent')}
+                </FieldLabel>
+                <Textarea
+                  id='mail-ack-text'
+                  rows={3}
+                  required
+                  maxLength={10000}
+                  value={draft.ack}
+                  disabled={locked}
+                  onChange={(e) => update('ack', e.target.value)}
+                />
+                <FieldDescription>
+                  {t('mail.numberHint', { number: '{{number}}' })}
+                </FieldDescription>
+              </Field>
             </FieldGroup>
           </CardContent>
         </Card>

@@ -761,17 +761,13 @@ const enUS = {
     companyService: 'Use the company’s service',
     priority: 'Priority',
     tags: 'Tags',
-    ackHint: 'Optionally confirm receipt with the new ticket number.',
+    ackHint:
+      'Optionally confirm receipt with the new ticket number. It is sent as written, in whatever language you write it.',
     sendAck: 'Send an acknowledgement for new tickets',
-    language: 'Acknowledgement language',
-    english: 'English',
-    chinese: 'Chinese',
-    ackEn: 'English message',
-    ackZh: 'Chinese message',
+    ackContent: 'Message',
     numberHint: 'Use {{number}} for the ticket number.',
-    defaultAckEn:
-      'We received your message. Your ticket number is #{{number}}.',
-    defaultAckZh: '已收到您的邮件，工单编号 #{{number}}。',
+    defaultAck:
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
     connect: 'Connect mailbox',
     connectHint:
       'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',
@@ -819,13 +815,20 @@ const enUS = {
     noSender: 'Unknown sender',
     noPending: 'No mail waiting for review',
     noBody: 'No message body is available yet.',
-    attachmentsHint:
-      '{{count}} attachments will be saved with the ticket after claiming.',
+    messageBody: 'Message',
+    attachments: 'Attachments',
     claim: 'Create ticket',
     claimed: 'Mail converted to a ticket',
     company: 'Company',
     chooseCompany: 'Choose a company',
-    createContact: 'Create a contact for this sender',
+    existingContact: 'Existing contact',
+    newContact: 'New contact',
+    email: 'Email',
+    phone: 'Phone',
+    jobTitle: 'Job title',
+    addedOnClaim: '(added when claimed)',
+    otherAddress:
+      'This contact already uses another address. Choose another contact or create one for {{sender}}.',
     contactName: 'Contact name',
     contact: 'Contact',
     chooseContact: 'Choose a matching contact',
@@ -862,8 +865,14 @@ const enUS = {
       MAIL_SERVER_IN_USE:
         'A mailbox is connected through this server. Remove that connection first.',
       MAIL_SERVER_NOT_FOUND: 'This mail server no longer exists.',
+      MAIL_ADDRESS_TAKEN:
+        'This address is already connected for another user or support mailbox.',
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
+      MAIL_CONTACT_EMAIL_DIFFERS:
+        'This contact already uses another address. Choose another contact or create one.',
+      MAIL_CONTACT_EMAIL_TAKEN:
+        'Another contact of this company already uses the sender’s address.',
       MAIL_CONTENT_INCOMPLETE:
         'The message body is not ready. Recover it in Mail, then retry.',
       MAIL_PROCESSING_FAILED:

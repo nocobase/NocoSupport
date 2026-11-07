@@ -6,6 +6,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RecordLink } from '#components/record-link';
 import { DataTable } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import { Badge } from '#components/ui/badge';
@@ -22,21 +23,23 @@ export default function MailboxesPage() {
     action: 'update',
   });
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
+  const editPath = (mailbox: Mailbox) => ({
+    pathname: `${encodeURIComponent(mailbox.id)}/edit`,
+    search: location.search,
+  });
   const columns: ColumnDef<Mailbox>[] = [
     {
       id: 'name',
       header: t('mail.displayName'),
       cell: ({ row }) =>
         can.can ? (
-          <Link
-            className='font-medium hover:underline'
-            to={{
-              pathname: `${row.original.id}/edit`,
-              search: location.search,
-            }}
+          // Stretched over its row, so the whole row is the link and opens in a new tab like any other.
+          <RecordLink
+            to={editPath(row.original)}
+            className='after:absolute after:inset-0 hover:no-underline'
           >
             {row.original.displayName}
-          </Link>
+          </RecordLink>
         ) : (
           row.original.displayName
         ),
@@ -102,6 +105,7 @@ export default function MailboxesPage() {
             data={request.data?.data ?? []}
             pagination={false}
             emptyMessage={t('mail.noMailboxes')}
+            getRowProps={() => ({ className: 'relative' })}
           />
         )}
       </PageContainer>

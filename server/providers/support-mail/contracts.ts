@@ -45,11 +45,27 @@ const htmlText = compile({
   selectors: [{ selector: 'img', format: 'skip' }],
 });
 
+/**
+ * A mail's text as tickets keep it, which their timeline renders as Markdown: no blank lines around it, at most one
+ * between paragraphs, and each line break kept as one (two trailing spaces), since mail is written line by line and
+ * Markdown would join the lines. The pending mail page shows mail the same way (`client/pages/support/mail/body.ts`).
+ */
+export function mailText(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t\u00a0]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .replace(/([^\n])\n(?=[^\n])/g, '$1  \n');
+}
+
 /** Ticket conversations store plain text; HTML-only providers must not lose everything beyond their preview. */
 export function mailBody(message: MailMessage): string {
-  return message.text?.trim()
-    ? message.text
-    : message.html
-      ? htmlText(message.html)
-      : (message.text ?? message.preview ?? '');
+  return mailText(
+    message.text?.trim()
+      ? message.text
+      : message.html
+        ? htmlText(message.html)
+        : (message.text ?? message.preview ?? ''),
+  );
 }

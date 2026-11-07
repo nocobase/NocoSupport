@@ -107,9 +107,6 @@ describe('app client routes', () => {
         'portal-ticket-new',
         'portal-account',
       ]),
-      { name: 'knowledge', authorizedAs: 'knowledge' },
-      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
-      { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'myTickets', authorizedAs: 'support.myTickets' },
       ...skipped(['my-tickets-new']),
       ...skipped(ticketPage('my-tickets', false, true)),
@@ -149,6 +146,9 @@ describe('app client routes', () => {
       ...skipped(['formRequestDetail']),
       { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
+      { name: 'knowledge', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
+      { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.

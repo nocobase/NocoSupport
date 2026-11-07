@@ -36,9 +36,7 @@ const mailbox = {
   priority: 'normal',
   tagIds: [],
   acknowledge: true,
-  ackEn: 'Received #{{number}}',
-  ackZh: '已收到 #{{number}}',
-  locale: 'en-US',
+  ack: 'Received #{{number}}',
   syncError: null,
 };
 const grants: Grants = {
@@ -97,10 +95,23 @@ function answers(call: ApiCall): unknown {
           message: {
             ...pending,
             from: pending.from,
-            text: 'Customer body',
+            text: '\n\nCustomer body\n\n\n\nSecond paragraph  \n\n',
             attachments: [],
           },
         },
+        files: [
+          {
+            id: 'att-1',
+            filename: 'invoice.pdf',
+            ext: 'pdf',
+            mimeType: 'application/pdf',
+            size: 2048,
+            createdAt: '2026-11-05T10:00:00Z',
+            updatedAt: '2026-11-05T10:00:00Z',
+            contentUrl: '/api/pendingMail/pending-1/attachments/att-1',
+            inline: true,
+          },
+        ],
       },
     };
   if (call.path === 'companyOptions')
@@ -121,8 +132,24 @@ it('lists mailbox status and hides configuration actions without update permissi
     screen.queryByRole('link', { name: mailbox.displayName }),
   ).not.toBeInTheDocument();
 });
+it('opens a mailbox from anywhere on its row to change its settings', async () => {
+  await renderSupport(<Pages />, {
+    route: '/mailboxes',
+    grants,
+    api: answers,
+  });
+  // A real link stretched over the row: the whole row opens it, a new tab included.
+  const link = await screen.findByRole('link', { name: mailbox.displayName });
+  expect(link).toHaveAttribute('href', '/mailboxes/box-1/edit');
+  expect(link).toHaveClass('after:absolute', 'after:inset-0');
+  expect(link.closest('tr')).toHaveClass('relative');
+  fireEvent.click(link);
+  expect(
+    await screen.findByRole('heading', { name: enUS.mail.editMailbox }),
+  ).toBeInTheDocument();
+});
 it.each(['en-US', 'zh-CN'] as const)(
-  'saves sender and both acknowledgement templates with one operation key in %s',
+  'saves sender and the acknowledgement with one operation key in %s',
   async (locale) => {
     const copy = locale === 'en-US' ? enUS : zhCN;
     const save = vi.fn((call: ApiCall) => ({
@@ -146,15 +173,18 @@ it.each(['en-US', 'zh-CN'] as const)(
     const user = userEvent.setup();
     await user.clear(name);
     await user.type(name, 'Shared Service Desk');
-    expect(screen.getByRole('textbox', { name: copy.mail.ackZh })).toHaveValue(
-      mailbox.ackZh,
-    );
+    // One message, sent as written: no language to choose.
+    expect(
+      screen.getByRole('textbox', { name: copy.mail.ackContent }),
+    ).toHaveValue(mailbox.ack);
+    expect(
+      screen.queryByRole('combobox', { name: /language|语言/i }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: copy.actions.save }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0]![0].json).toMatchObject({
       displayName: 'Shared Service Desk',
-      ackEn: mailbox.ackEn,
-      ackZh: mailbox.ackZh,
+      ack: mailbox.ack,
     });
     expect(keys[0]).toMatch(/^\d+\.[0-9a-f-]+$/);
     await waitFor(() =>
@@ -164,6 +194,80 @@ it.each(['en-US', 'zh-CN'] as const)(
     );
   },
 );
+it('opens pending mail from anywhere on its row', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: answers,
+  });
+  // A real link stretched over the row: the whole row opens it, a new tab included.
+  const link = await screen.findByRole('link', { name: pending.subject });
+  expect(link).toHaveAttribute('href', '/pending-mail/pending-1');
+  expect(link).toHaveClass('after:absolute', 'after:inset-0');
+  expect(link.closest('tr')).toHaveClass('relative');
+  fireEvent.click(link);
+  expect(
+    await screen.findByRole('dialog', { name: pending.subject }),
+  ).toBeInTheDocument();
+});
+it("shows a pending mail's body under its heading, tidied, and its attachments to open", async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: answers,
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.messageBody }),
+  ).toBeInTheDocument();
+  // Rendered as the ticket's timeline renders it: no blank paragraphs around it, one per paragraph.
+  expect(
+    [...dialog.querySelectorAll('.max-h-96 p')].map((p) => p.textContent),
+  ).toEqual(['Customer body', 'Second paragraph']);
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.attachments }),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText('invoice.pdf')).toBeInTheDocument();
+});
+it("warns under a chosen contact's other address and does not claim for it", async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) =>
+      call.path === 'ticketOptions/contacts'
+        ? {
+            data: [
+              {
+                id: 'contact-1',
+                name: 'Lin Xiao',
+                email: 'lin@example.test',
+                phone: null,
+                jobTitle: null,
+              },
+            ],
+          }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
+  );
+  await user.click(await screen.findByRole('option', { name: /Lin Xiao/ }));
+  const address = within(dialog).getByText('lin@example.test');
+  // In the address's own cell, right under it, so the label stays beside the address.
+  const warning = within(address).getByText(/already uses another address/);
+  expect(warning).toHaveClass('text-destructive');
+  expect(
+    within(dialog).getByRole('button', { name: enUS.mail.claim }),
+  ).toBeDisabled();
+});
 it('claims unknown mail while creating a matching contact, then refreshes the pending list', async () => {
   const claim = vi.fn(() => ({ data: { id: pending.id } }));
   let converted = false;
@@ -183,9 +287,7 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   const user = userEvent.setup();
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
   await user.click(
-    await within(dialog).findByRole('checkbox', {
-      name: enUS.mail.createContact,
-    }),
+    await within(dialog).findByRole('button', { name: enUS.mail.newContact }),
   );
   await user.click(
     within(dialog).getByRole('combobox', { name: enUS.mail.company }),
@@ -196,6 +298,12 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   await user.type(
     within(dialog).getByRole('textbox', { name: enUS.mail.contactName }),
     'Alex Rivera',
+  );
+  // A new contact takes the sender's address and what is filled in beside it.
+  expect(within(dialog).getAllByText(pending.from.address)).toHaveLength(2);
+  await user.type(
+    within(dialog).getByRole('textbox', { name: enUS.mail.phone }),
+    '+1 555 0100',
   );
   await user.click(
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
@@ -214,7 +322,7 @@ it('keeps sender content visible and hides actions for read-only pending mail', 
     api: answers,
   });
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
-  expect(await within(dialog).findByText('Customer body')).toBeInTheDocument();
+  expect(await within(dialog).findByText(/Customer body/)).toBeInTheDocument();
   expect(
     within(dialog).queryByRole('button', { name: enUS.mail.claim }),
   ).not.toBeInTheDocument();
@@ -329,7 +437,7 @@ it('retains the claim form after a rejected mutation', async () => {
   });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('checkbox', { name: enUS.mail.createContact }),
+    await screen.findByRole('button', { name: enUS.mail.newContact }),
   );
   await user.click(screen.getByRole('combobox', { name: enUS.mail.company }));
   await user.click(
@@ -480,7 +588,7 @@ it('finds the servers from the address, so a mailbox connects with its address a
   // The service account is made on the way, named after the mailbox.
   expect(
     posted.find((p) => p.path === 'supportMailboxes/serviceUsers')?.json,
-  ).toEqual({ name: 'help@acme.test' });
+  ).toEqual({ name: 'help@acme.test', address: 'help@acme.test' });
   // The account just connected is chosen, and the rest of the form follows.
   await waitFor(() =>
     expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),

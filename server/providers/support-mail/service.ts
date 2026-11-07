@@ -67,9 +67,7 @@ export interface MailboxInput {
   priority: Priority;
   tagIds: string[];
   acknowledge: boolean;
-  ackEn: string;
-  ackZh: string;
-  locale: 'en-US' | 'zh-CN';
+  ack: string;
 }
 
 /** The application stores business associations only. Mail owns credentials, synchronization and its sending outbox. */
@@ -859,9 +857,7 @@ export class SupportMailService {
       },
     });
     if (created && mailbox.acknowledge) {
-      const template = str(
-        mailbox.locale === 'zh-CN' ? mailbox.ackZh : mailbox.ackEn,
-      );
+      const template = str(mailbox.ack);
       await this.recordDelivery(
         connection,
         ticketId,
@@ -922,7 +918,13 @@ export class SupportMailService {
   async claim(
     connection: DatabaseConnection,
     id: string,
-    input: { contactId?: string; companyId?: string; name?: string },
+    input: {
+      contactId?: string;
+      companyId?: string;
+      name?: string;
+      phone?: string;
+      jobTitle?: string;
+    },
     prepared: { item: IncomingMail; files: File[] },
   ) {
     const row = await connection.repository('supportMailMessages').findOne({
@@ -954,16 +956,21 @@ export class SupportMailService {
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
     const { item, files } = prepared;
     if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
-    let contact = input.contactId
+    const sender = item.message.from?.address ?? '';
+    let contact: Row | undefined = input.contactId
       ? await connection
           .repository('contacts')
           .findOne({ filter: { id: input.contactId } })
       : undefined;
-    if (!contact && input.companyId && input.name) {
+    if (contact)
+      contact = await this.complete(connection, contact, sender, input);
+    else if (input.companyId && input.name) {
       contact = await this.newContact(connection, {
         companyId: input.companyId,
         name: input.name,
-        email: item.message.from?.address ?? '',
+        email: sender,
+        phone: input.phone,
+        jobTitle: input.jobTitle,
       });
     }
     if (
@@ -994,10 +1001,54 @@ export class SupportMailService {
       throw mailError(str(converted?.reason) || 'MAIL_PROCESSING_FAILED');
     return { id };
   }
+  /**
+   * An existing contact chosen for a sender, given what it lacks: the sender's address when it has none, so their next
+   * mail finds them, and a phone or job title it does not have yet. A different address is not replaced here: it is
+   * how they are reached and how they sign in to the portal, which changes on the contact's own page.
+   */
+  private async complete(
+    connection: DatabaseConnection,
+    contact: Row,
+    sender: string,
+    input: { phone?: string; jobTitle?: string },
+  ): Promise<Row> {
+    const current = str(contact.email);
+    if (current && address(current) !== address(sender))
+      throw mailError('MAIL_CONTACT_EMAIL_DIFFERS', 'INVALID_ARGUMENT');
+    const values: Record<string, unknown> = {};
+    if (!current && sender) values.email = address(sender);
+    if (!str(contact.phone) && input.phone) values.phone = input.phone;
+    if (!str(contact.jobTitle) && input.jobTitle)
+      values.jobTitle = input.jobTitle;
+    if (!Object.keys(values).length) return contact;
+    if (values.email) {
+      // Another contact of the company already has this address: it would have been the sender's match.
+      const taken = await connection.query
+        .selectFrom('contacts')
+        .select('id')
+        .where('companyId', '=', str(contact.companyId))
+        .where((eb) => eb(eb.fn.lower('email'), '=', address(sender)))
+        .where('id', '!=', str(contact.id))
+        .executeTakeFirst();
+      if (taken)
+        throw mailError('MAIL_CONTACT_EMAIL_TAKEN', 'INVALID_ARGUMENT');
+    }
+    const { record } = await connection.repository('contacts').updateOne({
+      filter: { id: str(contact.id) },
+      values: { ...values, updatedAt: new Date() },
+    });
+    return record;
+  }
   /** A contact made for someone who wrote in, on a company a person at support chose. */
   private async newContact(
     connection: DatabaseConnection,
-    input: { companyId: string; name: string; email: string },
+    input: {
+      companyId: string;
+      name: string;
+      email: string;
+      phone?: string;
+      jobTitle?: string;
+    },
   ) {
     const company = await connection
       .repository('companies')
@@ -1010,6 +1061,8 @@ export class SupportMailService {
         name: input.name,
         companyId: input.companyId,
         email: address(input.email),
+        phone: input.phone || null,
+        jobTitle: input.jobTitle || null,
         employed: true,
         primary: false,
         portalAccess: false,
@@ -1089,9 +1142,7 @@ export class SupportMailService {
       const { number } = (await connection
         .repository('tickets')
         .findOne({ filter: { id: ticketId } }))!;
-      const template = str(
-        mailbox.locale === 'zh-CN' ? mailbox.ackZh : mailbox.ackEn,
-      );
+      const template = str(mailbox.ack);
       await this.recordDelivery(
         connection,
         ticketId,

@@ -38,7 +38,7 @@ import { readTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 
 import { LoadError } from '../load-error.js';
-import { CompanyLogo } from '../companies/company-logo.js';
+import { companyMark } from '../option-marks.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import type { CompanySummary, ListBody, Named } from '../types.js';
 import { PriorityMark, TagMark } from '../badges.js';
@@ -569,13 +569,7 @@ export function TicketList({
       options: (companyOptions.data?.data ?? []).map((company) => ({
         value: company.id,
         label: company.name,
-        icon: (
-          <CompanyLogo
-            company={company}
-            size='sm'
-            className='size-5 [&_svg]:size-3'
-          />
-        ),
+        icon: companyMark(company),
       })),
       value: companyId ?? null,
       valueLabel: companyLabel,

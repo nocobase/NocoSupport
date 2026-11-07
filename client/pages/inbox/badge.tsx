@@ -4,20 +4,27 @@ import {
   useInboxRefresh,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import { AppNavigationBadgesContext } from '../../layouts/app-navigation-badges.js';
+import { usePendingMailBadge } from '../support/mail/pending-count.js';
 import { SUPPORT_INBOX_TOPIC, useInboxBadge } from './decisions.js';
 
 /**
  * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar the Inbox entry's count of waiting
- * decisions (inbox design §3). The approval queue's topic `support:inbox` is watched here once, on every staff page,
+ * decisions (inbox design §3) and the Pending mail entry's count. The approval queue's topic `support:inbox` is watched here once, on every staff page,
  * and refreshes only the decisions; away from the inbox page the in-app plugin's refresh (its events, reconnect,
  * focus) is mounted here too, while on the inbox page the block mounts its own.
  */
 export function InboxNavigationBadges(): ReactElement {
-  const badges = useInboxBadge();
+  const inbox = useInboxBadge();
+  // Also the Pending mail entry's count, so the sidebar has every count from one provider.
+  const pendingMail = usePendingMailBadge();
+  const badges = useMemo(
+    () => ({ ...inbox, ...pendingMail }),
+    [inbox, pendingMail],
+  );
   const { pathname } = useLocation();
   const onInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');
   return (

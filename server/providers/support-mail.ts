@@ -57,7 +57,11 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
         ),
     );
   }
-  override boot(): Promise<void> {
+  override async boot(): Promise<void> {
+    // Before any provider starts: Mail resumes synchronization in its start, and an account on a server set up here
+    // would otherwise fail, not to be retried, because its provider configuration is not there yet. Migrations run in
+    // the database provider's boot, which comes first.
+    await this.app.container.resolve(supportMailServersToken).refresh();
     const authz = this.app.container.resolve(authorizationToken);
     for (const [id, label, actions] of [
       [MAILBOX_SETTINGS, 'mailboxes', ['read', 'update', 'connect']],
@@ -76,11 +80,9 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       });
       authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
     }
-    return Promise.resolve();
   }
   override async start(): Promise<void> {
     const servers = this.app.container.resolve(supportMailServersToken);
-    await servers.refresh();
     this.serversTimer = setInterval(() => {
       servers.refresh().catch(() => {
         this.app.container

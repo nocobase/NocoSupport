@@ -199,6 +199,7 @@ export const CompanyOption = CompanyRef.extend({
 export const ContactOption = Named.extend({
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  jobTitle: z.string().nullable().optional(),
 });
 export const ServiceFilterOption = Named.extend({
   enabled: z.boolean(),

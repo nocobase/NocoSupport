@@ -65,6 +65,7 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['POST', '/supportMailboxes/authorize'],
     ['GET', '/pendingMail'],
     ['GET', '/pendingMail/missing'],
+    ['GET', '/pendingMail/missing/attachments/missing'],
     ['POST', '/pendingMail/missing/claim'],
     ['POST', '/pendingMail/missing/ignore'],
     ['GET', '/tickets/missing/mail'],
@@ -106,7 +107,9 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]).toMatchObject({
     subject: `[#${ticket.number}] Help with login`,
-    text: `We received your message. Your ticket number is #${ticket.number}.`,
+    text: expect.stringContaining(
+      `We have received your message and opened ticket #${ticket.number} for it.`,
+    ),
     inReplyToMessageId: mail.message.id,
     identityId: w.config.identityId,
   });
@@ -135,6 +138,109 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
       (r: any) => r.id,
     ),
   ).toContain(ticket.id);
+});
+
+test('a pending mail lists its attachments and serves each one as a download', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message({
+    from: { address: 'files@example.test' },
+    hasAttachments: true,
+    attachments: [
+      {
+        id: 'file-1',
+        fileName: 'Quote (final).pdf',
+        contentType: 'application/pdf',
+        size: 15,
+      },
+    ],
+  });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const detail = await send(w.admin, 'GET', `/pendingMail/${pending!.id}`);
+  expect(detail.body.data.files).toEqual([
+    expect.objectContaining({
+      id: 'file-1',
+      filename: 'Quote (final).pdf',
+      ext: 'pdf',
+      inline: true,
+      contentUrl: `${testApp.application.publicBasePath}/api/pendingMail/${pending!.id}/attachments/file-1`,
+    }),
+  ]);
+  const file = await w.admin.fetch(
+    `/pendingMail/${pending!.id}/attachments/file-1`,
+  );
+  expect(file.status).toBe(200);
+  expect(await file.text()).toBe('mail attachment');
+  // Served as a ticket's files are: a download, never rendered as a page.
+  expect(file.headers.get('content-type')).toBe('application/pdf');
+  expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(file.headers.get('content-security-policy')).toContain('sandbox');
+  expect(file.headers.get('content-disposition')).toBe(
+    "attachment; filename*=UTF-8''Quote%20%28final%29.pdf",
+  );
+  expect(w.mock.getAttachment).toHaveBeenLastCalledWith(
+    { actorId: w.serviceUser.id },
+    expect.any(String),
+    String(pending!.messageId),
+    'file-1',
+  );
+  // Only what the message carries.
+  const other = await w.admin.fetch(
+    `/pendingMail/${pending!.id}/attachments/other`,
+  );
+  expect(other.status).toBe(404);
+});
+
+test('claiming for an existing contact adds what it lacks and never replaces its address', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const contact = async (values: Record<string, unknown>) =>
+    (
+      await send(w.admin, 'POST', '/contacts', {
+        companyId: w.company.id,
+        ownerId: w.admin.user.id,
+        ...values,
+      })
+    ).body.data;
+  const withOther = await contact({
+    name: 'Has another address',
+    email: 'other@example.test',
+  });
+  const without = await contact({ name: 'No address', jobTitle: 'Buyer' });
+  const sender = `new-${w.num}@example.test`;
+  w.message({ from: { address: sender } });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const claim = (body: Record<string, unknown>) =>
+    send(w.admin, 'POST', `/pendingMail/${pending!.id}/claim`, body, key());
+  // Another address is how they are reached and sign in: refused, nothing changed.
+  const refused = await claim({ contactId: withOther.id });
+  expect(refused.status).toBe(400);
+  expect(JSON.stringify(refused.body)).toContain('MAIL_CONTACT_EMAIL_DIFFERS');
+  expect(
+    (await w.rows('contacts', { id: String(withOther.id) }))[0]!.email,
+  ).toBe('other@example.test');
+  // No address yet: it takes the sender's, and a phone it lacks; its job title stays.
+  const claimed = await claim({
+    contactId: without.id,
+    phone: '+1 555 0100',
+    jobTitle: 'Ignored',
+  });
+  expect(claimed.status).toBe(200);
+  expect(
+    (await w.rows('contacts', { id: String(without.id) }))[0],
+  ).toMatchObject({ email: sender, phone: '+1 555 0100', jobTitle: 'Buyer' });
+  expect(
+    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
+      .state,
+  ).toBe('processed');
 });
 
 test('unknown senders wait for claim, can create a contact, and ignored mail stays ignored', async ({
@@ -191,7 +297,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
     w.admin,
     'PUT',
     `/supportMailboxes/${w.mailbox.id}`,
-    { ...w.config, locale: 'zh-CN', ackZh: '您的编号 #{{number}}' },
+    { ...w.config, ack: '您的编号 #{{number}}' },
   );
   expect(saved.status).toBe(200);
   const message = w.message({

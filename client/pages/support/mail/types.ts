@@ -1,3 +1,4 @@
+import type { AttachedFile } from '../attachments/types.js';
 import type {
   MailAccountView,
   MailIdentity,
@@ -17,9 +18,7 @@ export interface Mailbox {
   priority: Priority;
   tagIds: string[];
   acknowledge: boolean;
-  ackEn: string;
-  ackZh: string;
-  locale: 'en-US' | 'zh-CN';
+  ack: string;
   syncError: string | null;
 }
 export interface MailServerInput {
@@ -54,6 +53,8 @@ export interface PendingMail {
 }
 export interface PendingDetail extends PendingMail {
   snapshot: { message: MailMessage; ready: boolean };
+  /** Its attachments, opened from Mail until the mail is claimed. */
+  files: AttachedFile[];
 }
 export interface Delivery {
   id: string;

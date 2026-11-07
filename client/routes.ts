@@ -522,49 +522,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/device',
   },
   {
-    // The agents' section of the sidebar. It starts with what they did, and gains skills and knowledge as they arrive.
-    name: 'agentTeam',
-    navigation: { title: 'navigation.agentTeam' },
-    children: [
-      {
-        // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
-        name: 'knowledge',
-        path: '/knowledge',
-        auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'knowledge' },
-          action: 'access',
-        },
-        navigation: { title: 'navigation.knowledge', icon: BookOpenText },
-        componentLoader: () => import('./pages/support/knowledge/index.js'),
-      },
-      {
-        // Questions the knowledge base could not answer, for a person to fill.
-        name: 'knowledgeGaps',
-        path: '/knowledge-gaps',
-        auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'knowledge' },
-          action: 'access',
-        },
-        navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
-        componentLoader: () =>
-          import('./pages/support/knowledge-gaps/index.js'),
-      },
-      {
-        name: 'agentRuns',
-        path: '/agent-runs',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentRuns', icon: History },
-        componentLoader: () => import('./pages/support/agent/runs.js'),
-      },
-    ],
-  },
-  {
     // The customers feature: a sidebar section of its own, the group itself without an icon (design §Navigation).
     name: 'support',
     navigation: { title: 'navigation.support' },
@@ -757,6 +714,49 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             children: contactTabRoutes('contact-detail', true),
           },
         ],
+      },
+    ],
+  },
+  {
+    // The agents' section of the sidebar. It starts with what they did, and gains skills and knowledge as they arrive.
+    name: 'agentTeam',
+    navigation: { title: 'navigation.agentTeam' },
+    children: [
+      {
+        // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
+        name: 'knowledge',
+        path: '/knowledge',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledge', icon: BookOpenText },
+        componentLoader: () => import('./pages/support/knowledge/index.js'),
+      },
+      {
+        // Questions the knowledge base could not answer, for a person to fill.
+        name: 'knowledgeGaps',
+        path: '/knowledge-gaps',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
+        componentLoader: () =>
+          import('./pages/support/knowledge-gaps/index.js'),
+      },
+      {
+        name: 'agentRuns',
+        path: '/agent-runs',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentRuns', icon: History },
+        componentLoader: () => import('./pages/support/agent/runs.js'),
       },
     ],
   },

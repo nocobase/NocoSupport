@@ -48,6 +48,7 @@ import {
   type Condition,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
+import { servedMimeType } from '../../support/files.js';
 import {
   reachesTicket,
   denied,
@@ -75,17 +76,14 @@ const Mailbox = z.object({
   priority: z.enum(PRIORITIES).default('normal'),
   tagIds: z.array(Id).max(100).default([]),
   acknowledge: z.boolean().default(false),
-  ackEn: z
+  // Sent as written, in whatever language it is written in. The page fills it in the administrator's language.
+  ack: z
     .string()
     .min(1)
     .max(10000)
-    .default('We received your message. Your ticket number is #{{number}}.'),
-  ackZh: z
-    .string()
-    .min(1)
-    .max(10000)
-    .default('已收到您的邮件，工单编号 #{{number}}。'),
-  locale: z.enum(['en-US', 'zh-CN']).default('en-US'),
+    .default(
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
+    ),
 });
 const MailboxView = Mailbox.extend({
   id: Id,
@@ -105,6 +103,18 @@ const PendingView = z.object({
   ticketId: Id.nullable(),
   entryId: Id.nullable(),
   createdAt: z.unknown(),
+});
+// The message's attachments as the staff pages show files, read from Mail until the mail is claimed.
+const PendingFile = z.object({
+  id: Id,
+  filename: z.string(),
+  ext: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+  createdAt: z.unknown(),
+  updatedAt: z.unknown(),
+  contentUrl: z.string(),
+  inline: z.boolean(),
 });
 const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   subject: z.string(),
@@ -130,6 +140,9 @@ const claimInput = z
     contactId: Id.optional(),
     companyId: Id.optional(),
     name: z.string().trim().min(1).max(64).optional(),
+    // A new contact's, or what an existing contact does not have yet; an existing value is never replaced here.
+    phone: z.string().trim().max(64).optional(),
+    jobTitle: z.string().trim().max(255).optional(),
   })
   .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
 const tags = ['Support mail'];
@@ -166,6 +179,55 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken).required();
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = () => database.connection();
+    type Connection = ReturnType<typeof root>;
+    /** A message still waiting for a person, or not found. */
+    async function pendingMail(id: string) {
+      const row = await root()
+        .repository('supportMailMessages')
+        .findOne({ filter: { id } });
+      if (!row || !['pending', 'retry'].includes(str(row.state)))
+        throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+      return row;
+    }
+    type SnapshotAttachment = {
+      id: string;
+      fileName: string;
+      contentType: string;
+      size: number;
+    };
+    const attachmentsOf = (row: Record<string, unknown>) =>
+      (
+        (row.snapshot as { message?: { attachments?: SnapshotAttachment[] } })
+          ?.message?.attachments ?? []
+      ).filter((a) => a && typeof a.id === 'string');
+    const extensionOf = (name: string) =>
+      /\.([A-Za-z0-9]{1,16})$/.exec(name)?.[1]?.toLowerCase() ?? '';
+    /** Mail accounts already holding an address, read before a transaction since Mail reads on its own. */
+    async function holdersOf(address: string, actorId: string) {
+      return (
+        await app.container
+          .resolve(mailServiceToken)
+          .listManagedAccounts({ actorId })
+      ).filter((a) => a.address.toLowerCase() === address.toLowerCase());
+    }
+    /** The service account holding an address no support mailbox has taken yet, if there is one. */
+    async function unsavedOwnerOf(
+      connection: Connection,
+      holders: readonly { id: string; userId: string }[],
+    ) {
+      for (const account of holders) {
+        const taken = await connection
+          .repository('supportMailboxes')
+          .findOne({ filter: { accountId: account.id } });
+        if (taken) continue;
+        const user = await connection
+          .repository('user')
+          .findOne({ filter: { id: account.userId } });
+        if (user?.kind === 'service' && !user.disabledAt && !user.deletedAt)
+          return { id: str(user.id), name: str(user.name) };
+      }
+      return undefined;
+    }
     for (const path of [
       '/supportMailboxes',
       '/supportMailboxes/*',
@@ -293,19 +355,28 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('header', IdempotencyHeader),
       apiValidator(
         'json',
-        z.object({ name: z.string().trim().min(1).max(255) }),
+        z.object({
+          name: z.string().trim().min(1).max(255),
+          // The address about to connect: a service account already holding it is handed back instead.
+          address: z.email().optional(),
+        }),
       ),
       async (c) => {
-        const input = c.req.valid('json');
+        const { address, ...input } = c.req.valid('json');
+        const holders = address ? await holdersOf(address, userIdOf(c)) : [];
         const result = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
           principal: `${app.appName}:${userIdOf(c)}`,
           operation: 'supportMailboxes:createServiceUser',
-          input,
+          input: { ...input, address },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (connection) => {
+            // A connection whose mailbox was never saved left its account behind; Mail will not connect the same
+            // address under a second user, so the next try continues with the first.
+            const left = await unsavedOwnerOf(connection, holders);
+            if (left) return left;
             const user = await app.container
               .resolve(userAdministrationServiceToken)
               .withConnection(connection)
@@ -460,6 +531,14 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             account.provider.name === input.provider.name &&
             account.address.toLowerCase() === input.address.toLowerCase(),
         );
+        // Mail refuses an address another user holds with a bare error; say which.
+        if (
+          !existing &&
+          (await holdersOf(input.address, actorId)).some(
+            (a) => a.userId !== actorId,
+          )
+        )
+          throw mailError('MAIL_ADDRESS_TAKEN');
         const account =
           existing ??
           (await mail.connectAccount(
@@ -652,32 +731,95 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         summary: 'Read one pending mail',
         operationId: 'getPendingSupportMail',
         responses: {
-          '200': dataResponse(PendingView),
+          '200': dataResponse(
+            PendingView.extend({ files: z.array(PendingFile) }),
+          ),
           ...apiErrorResponses,
           '404': apiErrorResponse(404),
         },
       }),
       apiValidator('param', Params),
       async (c) => {
-        const row = await root()
-          .repository('supportMailMessages')
-          .findOne({ filter: { id: c.req.valid('param').id } });
-        if (!row || !['pending', 'retry'].includes(str(row.state)))
-          throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
-        return c.json({
-          data: Object.fromEntries(
-            [
-              'id',
-              'mailboxId',
-              'state',
-              'reason',
-              'snapshot',
-              'ticketId',
-              'entryId',
-              'createdAt',
-            ].map((k) => [k, row[k] ?? null]),
-          ),
+        const row = await pendingMail(c.req.valid('param').id);
+        const base = app.publicBasePath.replace(/\/$/, '');
+        const files = attachmentsOf(row).map((a) => {
+          const ext = extensionOf(a.fileName);
+          return {
+            id: a.id,
+            filename: a.fileName,
+            ext,
+            mimeType: a.contentType,
+            size: a.size,
+            createdAt: row.createdAt,
+            updatedAt: row.createdAt,
+            contentUrl: `${base}/api/pendingMail/${encodeURIComponent(str(row.id))}/attachments/${encodeURIComponent(a.id)}`,
+            inline: servedMimeType(ext) !== 'application/octet-stream',
+          };
         });
+        return c.json({
+          data: {
+            ...Object.fromEntries(
+              [
+                'id',
+                'mailboxId',
+                'state',
+                'reason',
+                'snapshot',
+                'ticketId',
+                'entryId',
+                'createdAt',
+              ].map((k) => [k, row[k] ?? null]),
+            ),
+            files,
+          },
+        });
+      },
+    );
+    routes.get(
+      '/pendingMail/:id/attachments/:attachmentId',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'Read one attachment of a pending mail',
+        operationId: 'getPendingSupportMailAttachment',
+        description:
+          'The bytes from Mail, served as an attachment (`nosniff`, sandboxed), as the files of a ticket are.',
+        responses: {
+          '200': { description: 'The attachment.' },
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', z.object({ id: Id, attachmentId: Id })),
+      async (c) => {
+        const { id, attachmentId } = c.req.valid('param');
+        const row = await pendingMail(id);
+        // Only what this message carries: its snapshot names the attachments a reader may open.
+        const attachment = attachmentsOf(row).find(
+          (a) => a.id === attachmentId,
+        );
+        if (!attachment) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+        const mailbox = await service().mailbox(str(row.mailboxId));
+        const content = await app.container
+          .resolve(mailServiceToken)
+          .getAttachment(
+            { actorId: str(mailbox.serviceUserId) },
+            str(mailbox.accountId),
+            str(row.messageId),
+            attachment.id,
+          );
+        c.header('Cache-Control', 'private, no-store');
+        c.header(
+          'Content-Type',
+          servedMimeType(extensionOf(attachment.fileName)),
+        );
+        c.header('X-Content-Type-Options', 'nosniff');
+        c.header('Content-Security-Policy', "sandbox; default-src 'none'");
+        c.header(
+          'Content-Disposition',
+          `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+        );
+        return c.body(content.stream);
       },
     );
     routes.post(

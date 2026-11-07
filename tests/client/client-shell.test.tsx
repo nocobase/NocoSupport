@@ -114,6 +114,22 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
+  it('counts the mail waiting to be claimed beside its sidebar entry', async () => {
+    renderApplication('/', true, [
+      createRoute(
+        'pendingMail',
+        '/pending-mail',
+        'required',
+        HomePage,
+        'application',
+        'Pending mail',
+      ),
+    ]);
+    expect(
+      await screen.findByRole('link', { name: 'Pending mail · 3' }),
+    ).toBeVisible();
+  });
+
   it('renders no Settings or Inbox entry in the header', async () => {
     renderApplication('/', true);
     await screen.findByRole('heading', { name: 'App client is ready' });
@@ -300,13 +316,16 @@ function renderApplication(
       Promise.resolve(
         path === 'approvals'
           ? { data: [], meta: { total: 0 } }
-          : {
-              data: {
-                fallback: false,
-                locale: 'en-US',
-                requestedLocale: 'en-US',
+          : // Pending mail's count, beside its entry in the sidebar.
+            path === 'pendingMail'
+            ? { data: [], meta: { total: 3 } }
+            : {
+                data: {
+                  fallback: false,
+                  locale: 'en-US',
+                  requestedLocale: 'en-US',
+                },
               },
-            },
       ),
     ),
   };

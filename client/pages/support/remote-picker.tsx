@@ -242,6 +242,12 @@ export function RemotePicker({
           aria-invalid={invalid || undefined}
           aria-busy={loading || query}
           onBlur={onBlur}
+          // Entering a field that shows a choice selects its text, so typing searches anew instead of editing the name.
+          // After the click has placed the caret, which would otherwise undo the selection.
+          onFocus={(event) => {
+            const input = event.currentTarget;
+            requestAnimationFrame(() => input.select());
+          }}
           disabled={disabled}
           showClear={value !== null}
         >
