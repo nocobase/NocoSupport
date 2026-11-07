@@ -22,6 +22,7 @@ import { PriorityBadge, TagBadge } from '../../badges.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import type { Priority } from '../../values.js';
 import type { TagRef, TicketDetail } from '../types.js';
+import { TicketAssistant } from './ticket-assistant.js';
 
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
@@ -57,12 +58,15 @@ export function TicketAgentCard({
   onSaved,
   onNotFound,
   revision,
+  onAssisted,
 }: {
   readonly ticket: TicketDetail;
   readonly onSaved: (ticket: TicketDetail) => void;
   readonly onNotFound: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the card reads again. */
   readonly revision: number;
+  /** The assistant may have written to the ticket: read it again. */
+  readonly onAssisted: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -123,7 +127,12 @@ export function TicketAgentCard({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
-  if (!hasSummary && !suggestions.length && !insights.triagePending)
+  if (
+    !insights.enabled &&
+    !hasSummary &&
+    !suggestions.length &&
+    !insights.triagePending
+  )
     return null;
 
   const accept = (chosen: readonly Suggestion[]): void => {
@@ -161,10 +170,15 @@ export function TicketAgentCard({
       aria-label={t('ticketAgent.title')}
       className='flex flex-col gap-3 border-b pb-4'
     >
-      <h2 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
-        <SparklesIcon className='size-3.5' aria-hidden />
-        {t('ticketAgent.title')}
-      </h2>
+      <div className='flex items-center justify-between gap-2'>
+        <h2 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+          <SparklesIcon className='size-3.5' aria-hidden />
+          {t('ticketAgent.title')}
+        </h2>
+        {insights.enabled ? (
+          <TicketAssistant ticketId={ticket.id} onChanged={onAssisted} />
+        ) : null}
+      </div>
       {insights.summary.text ? (
         <p className='text-sm' title={t('ticketAgent.source')}>
           {insights.summary.text}

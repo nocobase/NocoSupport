@@ -67,15 +67,21 @@ const render = (
       onSaved={options.onSaved ?? vi.fn()}
       onNotFound={vi.fn()}
       revision={0}
+      onAssisted={vi.fn()}
     />,
     { api, grants: {} },
   );
 
-it('shows nothing while the agents have nothing to say', async () => {
-  const api = apiFor({});
+it('shows nothing while the agents are off and have nothing to say', async () => {
+  const api = apiFor({ enabled: false });
   render(api);
   await waitFor(() => expect(api).toHaveBeenCalled());
   expect(screen.queryByRole('region', { name: copy.title })).toBeNull();
+});
+
+it('offers the assistant while they are on, even with nothing to say', async () => {
+  render(apiFor({}));
+  expect(await screen.findByRole('button', { name: copy.ask })).toBeTruthy();
 });
 
 it('shows the summary and asks for one by itself only when one is needed', async () => {

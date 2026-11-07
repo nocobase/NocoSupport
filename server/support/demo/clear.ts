@@ -283,6 +283,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'ticketParticipants',
       'ticketTaskLinks',
       'portalTicketReads',
+      'supportAssistantSessions',
       'supportKnowledgeGaps',
       'supportAgentSuggestions',
       'supportAgentRuns',

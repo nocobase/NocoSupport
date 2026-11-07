@@ -58,6 +58,10 @@ export async function deleteTicket(
     .where('ticketId', '=', id)
     .execute();
   await query
+    .deleteFrom('supportAssistantSessions')
+    .where('ticketId', '=', id)
+    .execute();
+  await query
     .deleteFrom('supportKnowledgeGaps')
     .where('ticketId', '=', id)
     .execute();

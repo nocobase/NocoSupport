@@ -1,0 +1,288 @@
+import type { OnlineAgentService } from '@nocobase/app-plugin-agents/server/online-agent';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+} from '@nocobase/app-server/router';
+import type { DatabaseManager } from '@nocobase/db';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+
+import {
+  ASSISTANT_SCOPE,
+  ASSISTANT_SOURCE,
+} from '../../providers/support-agents/assistant.js';
+import { TICKETS_RESOURCE } from '../../support/resources.js';
+import { readSetting } from '../../support/settings.js';
+import {
+  requireAction,
+  str,
+  SUPPORT_DOMAIN,
+  userIdOf,
+  type SupportEnv,
+} from './shared.js';
+import { ticketNotFound, viewableTicket } from './ticket-access.js';
+
+// A colleague's conversation with the assistant on a ticket. Each person has their own, which only they can read. What is
+// said here stays here until the assistant is asked to write a note or a tag, under that person's own permissions.
+
+const tags = ['Agents'];
+const Params = z.object({ ticketId: z.string().min(1).max(36) });
+const NotFound = apiErrorResponse(
+  404,
+  'The ticket does not exist (`TICKET_NOT_FOUND`).',
+);
+
+const View = z
+  .object({
+    enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    running: z.boolean(),
+    messages: z.array(
+      z.object({
+        id: z.string(),
+        role: z.enum(['user', 'assistant']),
+        text: z.string(),
+        tools: z.array(z.object({ name: z.string(), done: z.boolean() })),
+        failed: z.boolean().meta({
+          description:
+            'It stopped before finishing, so this answer is cut short.',
+        }),
+      }),
+    ),
+  })
+  .meta({ ref: 'SupportTicketAssistant' });
+
+interface HistoryPart {
+  readonly type: string;
+  readonly text?: string;
+  readonly state?: string;
+  readonly toolName?: string;
+  readonly data?: { readonly type?: string };
+}
+interface HistoryMessage {
+  readonly id: string;
+  readonly role: string;
+  readonly parts: readonly HistoryPart[];
+}
+
+/** What the page shows of a conversation: the words, and which tools were used, never what they read. */
+function messagesOf(history: readonly HistoryMessage[]) {
+  return history.flatMap((message) => {
+    if (message.role !== 'user' && message.role !== 'assistant') return [];
+    const text = message.parts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text ?? '')
+      .join('')
+      .trim();
+    const tools = message.parts
+      .filter(
+        (part) => part.type.startsWith('tool-') || part.type === 'dynamic-tool',
+      )
+      .map((part) => ({
+        name: part.toolName ?? part.type.replace(/^tool-/u, ''),
+        done: part.state === 'output-available',
+      }));
+    // The plugin marks an answer that did not finish with a notice, and it may hold nothing else to show.
+    const failed = message.parts.some(
+      (part) => part.type === 'data-notice' && part.data?.type === 'failed',
+    );
+    if (!text && !tools.length && !failed) return [];
+    return [
+      {
+        id: message.id,
+        role: message.role,
+        text,
+        tools,
+        failed,
+      },
+    ];
+  });
+}
+
+export function ticketAssistantRoutes(
+  database: DatabaseManager,
+  authenticate: MiddlewareHandler,
+  authorization: MiddlewareHandler,
+  online: () => OnlineAgentService,
+): Hono<SupportEnv> {
+  const routes = new Hono<SupportEnv>();
+  const root = () => database.connection();
+  const viewTickets = requireAction(
+    { resource: TICKETS_RESOURCE, action: 'view' },
+    ['tickets'],
+  );
+
+  // The ticket is the server's to say, here and in every tool: the model is never asked which one.
+  const actor = (c: Context<SupportEnv>, ticketId: string) => {
+    const userId = userIdOf(c);
+    return {
+      user: { id: userId },
+      authorization: c.get('authz'),
+      credentials: { issuer: 'nocosupport', userId },
+      business: { ticketId },
+    };
+  };
+  const sessionOf = async (ticketId: string, userId: string) => {
+    const row = await root()
+      .query.selectFrom('supportAssistantSessions')
+      .select('sessionId')
+      .where('ticketId', '=', ticketId)
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    return row ? str(row.sessionId) : null;
+  };
+  const requireTicket = async (c: Context<SupportEnv>, ticketId: string) => {
+    if (!(await viewableTicket(database, c.get('authz'), ticketId)))
+      throw ticketNotFound(ticketId);
+  };
+  const view = async (c: Context<SupportEnv>, ticketId: string) => {
+    const { values } = await readSetting(root(), 'agent');
+    const sessionId = await sessionOf(ticketId, userIdOf(c));
+    if (!sessionId)
+      return { enabled: values.enabled, running: false, messages: [] };
+    const chat = await online().realtime(actor(c, ticketId), { sessionId });
+    const [history, status] = await Promise.all([
+      chat.history(),
+      chat.status(),
+    ]);
+    return {
+      enabled: values.enabled,
+      running: status === 'running',
+      messages: messagesOf(history as readonly HistoryMessage[]),
+    };
+  };
+
+  routes.get(
+    '/tickets/:ticketId/assistant',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Read your conversation with the assistant on a ticket',
+      operationId: 'getTicketAssistant',
+      description:
+        'Requires `support.tickets` `view` on this ticket. Only your own conversation.',
+      responses: {
+        '200': dataResponse(View),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await requireTicket(c, ticketId);
+      return c.json({ data: await view(c, ticketId) });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/assistant/messages',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Ask the assistant something about a ticket',
+      operationId: 'askTicketAssistant',
+      description:
+        'Requires `support.tickets` `view` on this ticket; writing a note or a tag also takes `handle`. It answers in the background: read it from `GET …/assistant`.',
+      responses: {
+        '200': dataResponse(View),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'It is still answering (`ASSISTANT_BUSY`).',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    apiValidator(
+      'json',
+      z.strictObject({ text: z.string().trim().min(1).max(4000) }),
+    ),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { text } = c.req.valid('json');
+      await requireTicket(c, ticketId);
+      const { values } = await readSetting(root(), 'agent');
+      if (!values.enabled)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'The agents are off.',
+        });
+      const userId = userIdOf(c);
+      const known = await sessionOf(ticketId, userId);
+      const chat = await online().realtime(
+        actor(c, ticketId),
+        known
+          ? { sessionId: known }
+          : {
+              scope: [ASSISTANT_SCOPE],
+              source: ASSISTANT_SOURCE,
+              showInChatList: false,
+            },
+      );
+      if ((await chat.status()) === 'running')
+        throw new ApiError({
+          status: 'ABORTED',
+          reason: 'ASSISTANT_BUSY',
+          domain: SUPPORT_DOMAIN,
+          message: 'It is still answering.',
+        });
+      if (!known)
+        await root()
+          .query.insertInto('supportAssistantSessions')
+          .values({
+            id: randomUUID(),
+            ticketId,
+            userId,
+            sessionId: chat.sessionId,
+            createdAt: new Date(),
+          })
+          .execute();
+      await chat.send([{ role: 'user', content: text }]);
+      return c.json({ data: await view(c, ticketId) });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/assistant/stop',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Stop the assistant answering',
+      operationId: 'stopTicketAssistant',
+      description: 'Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': dataResponse(View),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await requireTicket(c, ticketId);
+      const sessionId = await sessionOf(ticketId, userIdOf(c));
+      if (sessionId)
+        await (
+          await online().realtime(actor(c, ticketId), { sessionId })
+        ).abort();
+      return c.json({ data: await view(c, ticketId) });
+    },
+  );
+
+  return routes;
+}

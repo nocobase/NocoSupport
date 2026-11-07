@@ -3,7 +3,13 @@ import type { AddressInfo } from 'node:net';
 
 /** What the model does with the next requests. */
 export type FakeModelAnswer =
-  { readonly text: string } | { readonly status: number };
+  | { readonly text: string }
+  | { readonly status: number }
+  | { readonly tool: string; readonly args: Record<string, unknown> };
+
+interface StreamingRequest {
+  readonly stream?: boolean;
+}
 
 interface ChatRequest {
   readonly model: string;
@@ -31,12 +37,48 @@ export class FakeModel {
         raw += String(chunk);
       });
       request.on('end', () => {
-        this.requests.push(JSON.parse(raw) as ChatRequest);
+        const request = JSON.parse(raw) as ChatRequest;
+        this.requests.push(request);
         const answer = this.script.shift() ?? this.answer;
         response.setHeader('content-type', 'application/json');
         if ('status' in answer) {
           response.statusCode = answer.status;
           response.end(JSON.stringify({ error: { message: 'refused' } }));
+          return;
+        }
+        if ('tool' in answer || (request as StreamingRequest).stream) {
+          // A conversation streams, and is how a model calls a tool.
+          response.setHeader('content-type', 'text/event-stream');
+          const chunk = (delta: unknown, finish: string | null) =>
+            `data: ${JSON.stringify({
+              id: 'fake',
+              object: 'chat.completion.chunk',
+              created: 0,
+              model: 'fake-chat',
+              choices: [{ index: 0, delta, finish_reason: finish }],
+            })}\n\n`;
+          response.end(
+            ('tool' in answer
+              ? chunk(
+                  {
+                    role: 'assistant',
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: `call_${this.requests.length}`,
+                        type: 'function',
+                        function: {
+                          name: answer.tool,
+                          arguments: JSON.stringify(answer.args),
+                        },
+                      },
+                    ],
+                  },
+                  null,
+                ) + chunk({}, 'tool_calls')
+              : chunk({ role: 'assistant', content: answer.text }, null) +
+                chunk({}, 'stop')) + 'data: [DONE]\n\n',
+          );
           return;
         }
         response.end(

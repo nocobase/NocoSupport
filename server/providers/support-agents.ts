@@ -10,6 +10,10 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
+import {
+  ASSISTANT_SOURCE,
+  configureAssistant,
+} from './support-agents/assistant.js';
 import { SupportAgentService } from './support-agents/service.js';
 
 export const supportAgentsToken =
@@ -33,6 +37,21 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(knowledgeToken),
         ),
     );
+  }
+
+  override boot(): Promise<void> {
+    const { container } = this.app;
+    const agents = container.resolve(agentsToken);
+    agents.conversations.sources.register({
+      key: ASSISTANT_SOURCE,
+      title: { key: 'supportAgents.assistantSource', ns: 'app' },
+    });
+    configureAssistant(
+      agents.onlineAgent,
+      container.resolve(databaseManagerToken),
+      () => container.resolve(knowledgeToken),
+    );
+    return Promise.resolve();
   }
 
   override async start(): Promise<void> {

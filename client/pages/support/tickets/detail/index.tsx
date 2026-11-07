@@ -574,6 +574,7 @@ function TicketPageContent({
             onSaved={onSaved}
             onNotFound={onNotFound}
             revision={request.revision}
+            onAssisted={refreshAll}
           />
           <PropertiesCard
             ticket={ticket}
