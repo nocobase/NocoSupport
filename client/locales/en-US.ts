@@ -820,6 +820,7 @@ const enUS = {
     noIgnored: 'No ignored mail',
     message: 'Mail',
     received: 'Received',
+    ignoredAt: 'Ignored at',
     noPendingHint:
       'Mail that needs a person, such as from an unknown sender, shows here.',
     noIgnoredHint:

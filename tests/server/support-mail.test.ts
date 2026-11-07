@@ -258,10 +258,15 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   const person = rows.find((r) => r.messageId === unknown.message.id)!;
   const filtered = rows.find((r) => r.messageId === automatic.message.id)!;
   expect(filtered).toMatchObject({ state: 'ignored', reason: 'MAIL_FILTERED' });
+  expect(filtered.ignoredAt).toBeTruthy();
   expect(
     (await send(w.admin, 'POST', `/pendingMail/${person.id}/ignore`, {}, key()))
       .status,
   ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(person.id) }))[0]!
+      .ignoredAt,
+  ).toBeTruthy();
   const list = (view?: string) =>
     send(w.admin, 'GET', `/pendingMail${view ? `?view=${view}` : ''}`);
   expect(
@@ -304,7 +309,11 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   expect(restored.status).toBe(200);
   expect(
     (await w.rows('supportMailMessages', { id: String(person.id) }))[0],
-  ).toMatchObject({ state: 'pending', reason: 'MAIL_SENDER_UNKNOWN' });
+  ).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_SENDER_UNKNOWN',
+    ignoredAt: null,
+  });
   // The filter is left out for mail a person brings back: the contact's mail becomes a ticket.
   expect(
     (

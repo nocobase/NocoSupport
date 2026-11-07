@@ -115,12 +115,32 @@ export function PendingMailRow({
           {relativeTime(received, locale)}
         </span>
       </div>
+      {ignored ? (
+        <div
+          className={cn(
+            RECEIVED_COLUMN,
+            'flex items-center text-xs whitespace-nowrap text-muted-foreground',
+          )}
+        >
+          {mail.ignoredAt ? (
+            <span title={new Date(mail.ignoredAt).toLocaleString(locale)}>
+              <span className='sr-only'>{t('mail.ignoredAt')}</span>
+              {relativeTime(mail.ignoredAt, locale)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
 
 /** The titles over the rows' parts, on wide screens where the parts sit side by side. */
-export function PendingMailRowsHeader(): ReactElement {
+export function PendingMailRowsHeader({
+  ignored,
+}: {
+  /** Showing ignored mail: a last column says when it was ignored. */
+  readonly ignored: boolean;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <RowTitles>
@@ -128,6 +148,9 @@ export function PendingMailRowsHeader(): ReactElement {
       <span className={SENDER_COLUMN}>{t('mail.from')}</span>
       <span className={REASON_COLUMN}>{t('mail.reason')}</span>
       <span className={RECEIVED_COLUMN}>{t('mail.received')}</span>
+      {ignored ? (
+        <span className={RECEIVED_COLUMN}>{t('mail.ignoredAt')}</span>
+      ) : null}
     </RowTitles>
   );
 }

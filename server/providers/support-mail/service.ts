@@ -529,6 +529,7 @@ export class SupportMailService {
               normalizeMessageId(message.internetMessageId) || null,
             state: delivery ? 'processed' : filtered ? 'ignored' : 'retry',
             reason: filtered ? 'MAIL_FILTERED' : null,
+            ignoredAt: !delivery && filtered ? new Date() : null,
             snapshot: { ...item },
             ticketId: delivery?.ticketId ?? null,
             entryId: delivery?.entryId ?? null,
@@ -543,6 +544,7 @@ export class SupportMailService {
           values: {
             state: delivery ? 'processed' : 'ignored',
             reason: filtered ? 'MAIL_FILTERED' : null,
+            ignoredAt: delivery ? null : new Date(),
             snapshot: { ...item },
           },
         });
@@ -902,7 +904,7 @@ export class SupportMailService {
       .updateMany({
         filter: (f) =>
           f.and([f.string('id').eq(id), f.string('state').eq('ignored')]),
-        values: { state: 'retry', reason: null },
+        values: { state: 'retry', reason: null, ignoredAt: null },
       });
     if (!reopened.updatedCount)
       throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');

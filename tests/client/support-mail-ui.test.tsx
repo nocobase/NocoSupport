@@ -274,6 +274,7 @@ it('lists ignored mail apart and processes one again from its page', async () =>
     ...pending,
     state: 'ignored',
     reason: 'MAIL_SENDER_UNKNOWN',
+    ignoredAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
   };
   await renderSupport(<Pages />, {
     route: '/pending-mail',
@@ -297,6 +298,10 @@ it('lists ignored mail apart and processes one again from its page', async () =>
   expect(
     await screen.findByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN),
   ).toBeVisible();
+  // When it was ignored, in a column of its own.
+  // The column's title, and its name read out with the row's value.
+  expect(screen.getAllByText(enUS.mail.ignoredAt)).toHaveLength(2);
+  expect(screen.getByText('3 hours ago')).toBeInTheDocument();
   await user.click(screen.getByRole('link', { name: pending.subject }));
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
   // Read only: no claim, only processing it again.

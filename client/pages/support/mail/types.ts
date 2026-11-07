@@ -50,6 +50,7 @@ export interface PendingMail {
   preview: string;
   createdAt: string;
   receivedAt?: string;
+  ignoredAt?: string | null;
   hasAttachments: boolean;
 }
 export interface PendingDetail extends PendingMail {

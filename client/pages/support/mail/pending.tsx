@@ -111,7 +111,7 @@ export default function PendingMailPage(): ReactElement {
       <div className='flex flex-col gap-4'>
         {/* The rows start right under the titles' rule. */}
         <div className='flex flex-col'>
-          <PendingMailRowsHeader />
+          <PendingMailRowsHeader ignored={view === 'ignored'} />
           <ul
             aria-label={t('mail.pending')}
             className={cn(

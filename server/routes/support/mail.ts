@@ -119,6 +119,8 @@ const PendingFile = z.object({
 const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   // When the mailbox received it, or when it was recorded when the provider does not say.
   receivedAt: z.unknown(),
+  // When it was ignored, by a person or the automatic filter; null while it waits.
+  ignoredAt: z.unknown(),
   subject: z.string(),
   from: z.unknown(),
   preview: z.string(),
@@ -697,7 +699,15 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
-          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          // Ignored mail by when it was ignored, the latest first; waiting mail by when it came.
+          sort: (s) =>
+            view === 'ignored'
+              ? [
+                  s.field('ignoredAt').desc(),
+                  s.field('createdAt').desc(),
+                  s.field('id').desc(),
+                ]
+              : [s.field('createdAt').desc(), s.field('id').desc()],
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
@@ -728,6 +738,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               entryId: r.entryId ?? null,
               createdAt: r.createdAt,
               receivedAt: message.receivedAt ?? r.createdAt,
+              ignoredAt: r.ignoredAt ?? null,
               subject: message.subject,
               from: message.from ?? null,
               preview: (message.preview ?? message.text ?? '').slice(0, 500),
@@ -969,7 +980,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                       ]),
                     ]),
                   // Ignoring is a decision, not a reason: why it waited for a person stays with it.
-                  values: { state: 'ignored' },
+                  values: { state: 'ignored', ignoredAt: new Date() },
                 });
               if (!ignored.updatedCount)
                 throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
