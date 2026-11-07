@@ -841,7 +841,8 @@ const enUS = {
     email: 'Email',
     phone: 'Phone',
     jobTitle: 'Job title',
-    addedOnClaim: '(added when claimed)',
+    addedOnClaim:
+      'This address is added to the contact when the mail becomes a ticket.',
     otherAddress:
       'This contact already uses another address. Choose another contact or create one for {{sender}}.',
     contactName: 'Contact name',

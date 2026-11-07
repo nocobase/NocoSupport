@@ -260,9 +260,14 @@ it("warns under a chosen contact's other address and does not claim for it", asy
     within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
   );
   await user.click(await screen.findByRole('option', { name: /Lin Xiao/ }));
-  const address = within(dialog).getByText('lin@example.test');
+  const address = within(dialog).getByRole('textbox', {
+    name: enUS.mail.email,
+  });
+  expect(address).toHaveValue('lin@example.test');
   // In the address's own cell, right under it, so the label stays beside the address.
-  const warning = within(address).getByText(/already uses another address/);
+  const warning = within(address.parentElement!).getByText(
+    /already uses another address/,
+  );
   expect(warning).toHaveClass('text-destructive');
   expect(
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
@@ -346,7 +351,12 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
     'Alex Rivera',
   );
   // A new contact takes the sender's address and what is filled in beside it.
-  expect(within(dialog).getAllByText(pending.from.address)).toHaveLength(2);
+  expect(
+    within(dialog).getByRole('textbox', { name: enUS.mail.email }),
+  ).toHaveValue(pending.from.address);
+  expect(
+    within(dialog).getByRole('textbox', { name: enUS.mail.email }),
+  ).toBeDisabled();
   await user.type(
     within(dialog).getByRole('textbox', { name: enUS.mail.phone }),
     '+1 555 0100',

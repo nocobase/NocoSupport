@@ -3,7 +3,7 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { RouteDrawer } from '#components/route-drawer';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -35,10 +35,12 @@ import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail } from './types.js';
 import { mailText } from './body.js';
-// Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label on
-// its value's first line; one column on a phone.
+// Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
+// on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
+// form's are at least as tall as a field (FORM_ROWS).
 const GRID =
   'grid grid-cols-1 items-baseline gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)]';
+const FORM_ROWS = 'sm:auto-rows-[minmax(2rem,auto)]';
 
 type ClaimInput = {
   contactId?: string;
@@ -53,6 +55,32 @@ type ContactChoice = Named & {
   phone: string | null;
   jobTitle?: string | null;
 };
+
+/**
+ * What the form shows but does not take: a field that cannot be edited, as the fields around it look, with a note under
+ * it when there is one. Two grid cells.
+ */
+function ReadOnlyField({
+  id,
+  label,
+  value,
+  children,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className='flex min-w-0 flex-col gap-1.5'>
+        <Input id={id} value={value} readOnly disabled />
+        {children}
+      </div>
+    </>
+  );
+}
 
 /** A contact's detail: shown when it has one, otherwise a box to add it on claiming. Two grid cells. */
 function ContactDetail({
@@ -73,10 +101,7 @@ function ContactDetail({
   type?: string;
 }) {
   return known ? (
-    <>
-      <span className='text-sm font-medium'>{label}</span>
-      <span className='text-sm break-all'>{known}</span>
-    </>
+    <ReadOnlyField id={id} label={label} value={known} />
   ) : (
     <>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -344,8 +369,7 @@ function PendingBody({
           />
           <h2 className='font-semibold'>{t('mail.claim')}</h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
-          {/* Every row at least as tall as a field, so text-only rows and the choice keep the labels evenly spaced. */}
-          <div className={`${GRID} sm:auto-rows-[minmax(2rem,auto)]`}>
+          <div className={`${GRID} ${FORM_ROWS}`}>
             <FieldLabel htmlFor='mail-company'>{t('mail.company')}</FieldLabel>
             {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
             <div className='min-w-0'>
@@ -392,8 +416,11 @@ function PendingBody({
                   required
                   disabled={busy || outcome.unknown}
                 />
-                <span className='text-sm font-medium'>{t('mail.email')}</span>
-                <span className='text-sm break-all'>{sender}</span>
+                <ReadOnlyField
+                  id='mail-contact-email'
+                  label={t('mail.email')}
+                  value={sender}
+                />
               </>
             ) : (
               <>
@@ -417,27 +444,22 @@ function PendingBody({
                 </div>
                 {contact ? (
                   <>
-                    <span className='text-sm font-medium'>
-                      {t('mail.email')}
-                    </span>
-                    <span className='text-sm break-all'>
-                      {contact.email ? (
-                        contact.email
-                      ) : (
-                        <>
-                          {sender}{' '}
-                          <span className='text-muted-foreground'>
-                            {t('mail.addedOnClaim')}
-                          </span>
-                        </>
-                      )}
-                      {/* Under the address it is about, as a field's message; the label stays on the address. */}
+                    <ReadOnlyField
+                      id='mail-contact-email'
+                      label={t('mail.email')}
+                      value={contact.email || sender}
+                    >
+                      {/* Under the address it is about: what claiming adds, or why it cannot. */}
                       {otherAddress ? (
-                        <span className='mt-1 block text-destructive'>
+                        <p className='text-sm text-destructive'>
                           {t('mail.otherAddress', { sender })}
-                        </span>
-                      ) : null}
-                    </span>
+                        </p>
+                      ) : contact.email ? null : (
+                        <p className='text-sm text-muted-foreground'>
+                          {t('mail.addedOnClaim')}
+                        </p>
+                      )}
+                    </ReadOnlyField>
                   </>
                 ) : null}
               </>

@@ -787,7 +787,7 @@ const zhCN: AppResource = {
     email: '邮箱',
     phone: '电话',
     jobTitle: '职位',
-    addedOnClaim: '（转为工单时补充）',
+    addedOnClaim: '转为工单时，会把这个邮箱补充到该联系人。',
     otherAddress:
       '此联系人已使用其他邮箱，请选择其他联系人，或为 {{sender}} 新建联系人。',
     contactName: '联系人姓名',

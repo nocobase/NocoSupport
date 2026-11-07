@@ -176,7 +176,13 @@ export function RouteOverlay({
                   scroll on its own: the header and body own the padding, and the body's top padding is the gap. */}
               <header
                 data-slot='route-overlay-header'
-                className={cn('shrink-0 px-6 pt-6', pageTo && 'pr-20')}
+                className={cn(
+                  'shrink-0 px-6 pt-6',
+                  pageTo && 'pr-20',
+                  // Application addition: a drawer's body is often long, so a rule under its title keeps what scrolls
+                  // from running up against it.
+                  drawer && 'border-b pb-4',
+                )}
               >
                 <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
