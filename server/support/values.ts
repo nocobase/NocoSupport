@@ -203,9 +203,8 @@ export const RECORD_NAME_MAX = 50;
 export const SHORT_NAME_MAX = 10;
 /** A sub-status shows beside its status on a ticket row, as short as a tag. */
 export const SUBSTATUS_NAME_MAX = 10;
-/** A service's and an approval item's name, in pickers and card titles. */
+/** A service's name, in pickers and card titles. */
 export const SERVICE_NAME_MAX = 20;
-export const APPROVAL_ITEM_NAME_MAX = 20;
 /** An assignment rule's name, in the rules list. */
 export const RULE_NAME_MAX = 30;
 

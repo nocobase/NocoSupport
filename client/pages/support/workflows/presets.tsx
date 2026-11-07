@@ -36,7 +36,6 @@ import {
 /** Where each preset's Edit parameters goes on the ticket workflow's page (design §3.2). */
 const ANCHOR: Readonly<Partial<Record<PresetKey, string>>> = {
   waitingCustomer: 'waiting-customer',
-  taskReturn: 'task-return',
   reopening: 'reopening',
 };
 
@@ -44,7 +43,6 @@ const ANCHOR: Readonly<Partial<Record<PresetKey, string>>> = {
 const OFF_CONFIRM: Readonly<Partial<Record<PresetKey, string>>> = {
   autoAssignment: 'workflowPresets.assignment.offConfirm',
   waitingCustomer: 'workflowPresets.waiting.offConfirm',
-  taskReturn: 'workflowPresets.taskReturn.offConfirm',
   slaReminders: 'workflowPresets.reminders.slaOffConfirm',
   taskDueSoon: 'workflowPresets.reminders.taskOffConfirm',
 };
@@ -119,26 +117,24 @@ export default function WorkflowPresetsPage(): ReactElement {
             ) : null
           }
         />
-        {(['waitingCustomer', 'taskReturn', 'reopening'] as const).map(
-          (key) => (
-            <PresetCard
-              key={key}
-              preset={byKey(key)}
-              unknown={unknown}
-              onSave={save}
-              footer={
-                <LinkButton
-                  to={{
-                    pathname: `${own}/tickets`,
-                    hash: ANCHOR[key],
-                  }}
-                >
-                  {t('workflowPresets.editParameters')}
-                </LinkButton>
-              }
-            />
-          ),
-        )}
+        {(['waitingCustomer', 'reopening'] as const).map((key) => (
+          <PresetCard
+            key={key}
+            preset={byKey(key)}
+            unknown={unknown}
+            onSave={save}
+            footer={
+              <LinkButton
+                to={{
+                  pathname: `${own}/tickets`,
+                  hash: ANCHOR[key],
+                }}
+              >
+                {t('workflowPresets.editParameters')}
+              </LinkButton>
+            }
+          />
+        ))}
         {byKey('portalImpact') ? (
           <PortalImpactCard
             preset={byKey('portalImpact') as Preset}
@@ -234,8 +230,6 @@ function useSummary(): (preset: Preset) => string {
             remindText: days('remindAfterDays'),
             closeText: days('closeAfterDays'),
           });
-        case 'taskReturn':
-          return t('workflowPresets.taskReturn.summary');
         case 'reopening':
           return t('workflowPresets.reopen.summary', {
             days: value('reopenWithinDays'),
@@ -321,7 +315,6 @@ function SummaryLine({
 const DESCRIPTION: Readonly<Record<string, string>> = {
   autoAssignment: 'workflowPresets.assignment.description',
   waitingCustomer: 'workflowPresets.waiting.description',
-  taskReturn: 'workflowPresets.taskReturn.description',
   reopening: 'workflowPresets.reopen.description',
 };
 

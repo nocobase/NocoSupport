@@ -11,7 +11,6 @@ import {
   Inbox,
   KeyRound,
   FileText,
-  ListTree,
   Mail,
   MessageCircle,
   MessagesSquare,
@@ -761,42 +760,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           action: 'update',
         },
         componentLoader: () => import('./pages/support/tags/new.js'),
-      },
-    ],
-  },
-  {
-    // What an approval can be for: /settings/approval-items (approvals design §3.9). `read` opens it; the dialogs
-    // change it, so they need `update`.
-    parent: 'settings',
-    name: 'approvalItems',
-    path: '/approval-items',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.approvalItems' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.approvalItems', icon: ListTree },
-    componentLoader: () => import('./pages/support/approval-items/index.js'),
-    children: [
-      {
-        name: 'approvalItemsNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalItems' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-items/dialog.js'),
-      },
-      {
-        name: 'approvalItemsEdit',
-        path: ':itemId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalItems' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-items/dialog.js'),
       },
     ],
   },

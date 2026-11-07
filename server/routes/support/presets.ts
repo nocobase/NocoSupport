@@ -256,7 +256,6 @@ const Preset = z
     key: z.enum([
       'autoAssignment',
       'waitingCustomer',
-      'taskReturn',
       'reopening',
       'serviceExpiring',
       'slaReminders',
@@ -1063,9 +1062,8 @@ export function presetRoutes(
         };
       };
       const ticket = await ticketParameters();
-      const [waiting, taskReturn, reopening] = await Promise.all([
+      const [waiting, reopening] = await Promise.all([
         group(TICKET_LIFECYCLE, 'waitingCustomer'),
-        group(TICKET_LIFECYCLE, 'taskReturn'),
         group(TICKET_LIFECYCLE, 'reopening'),
       ]);
       const reminderSource = {
@@ -1100,13 +1098,6 @@ export function presetRoutes(
               closeAfterDays: ticket.closeAfterDays,
             },
             source: waiting,
-            can: { update: workflowsUpdate },
-          },
-          {
-            key: 'taskReturn',
-            enabled: ticket.taskReturnEnabled,
-            summary: {},
-            source: taskReturn,
             can: { update: workflowsUpdate },
           },
           {

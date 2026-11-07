@@ -942,7 +942,6 @@ const enUS = {
     workflows: 'Workflow management',
     tasks: 'Tasks',
     approvals: 'Approvals',
-    approvalItems: 'Approval items',
     approvalRules: 'Approval rules',
     assignmentRules: 'Assignment rules',
     attachments: 'Attachments',
@@ -1039,7 +1038,6 @@ const enUS = {
       mailOperations: 'Ticket mail operations',
       services: 'Service catalog',
       tags: 'Tags',
-      approvalItems: 'Approval items',
       approvalRules: 'Approval rules',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
@@ -2674,46 +2672,6 @@ const enUS = {
     },
   },
 
-  approvalItems: {
-    title: 'Approval items',
-    description:
-      'What an approval can be for. A disabled item can no longer be picked; existing approvals keep it.',
-    new: 'New item',
-    newTitle: 'New approval item',
-    editTitle: 'Edit approval item',
-    readOnly: 'You can only view this; ask an administrator to change it.',
-    builtIn: 'Built-in',
-    builtInNameHint: 'Leave empty to use the system name.',
-    sortHint: 'Smaller first.',
-    fields: {
-      name: 'Name',
-      approvalCount: 'Approvals',
-      sort: 'Order',
-      enabled: 'Enabled',
-    },
-    created: 'Created item "{{name}}"',
-    saved: 'Saved item "{{name}}"',
-    enabledToast: 'Enabled item "{{name}}"',
-    disabledToast: 'Disabled item "{{name}}"',
-    empty: {
-      title: 'No approval items yet',
-      description: 'Add an item so approvals can use it.',
-      readOnly: 'Ask an administrator to add approval items.',
-    },
-    delete: {
-      title: 'Delete item "{{name}}"?',
-      description: 'This cannot be undone.',
-      done: 'Deleted item "{{name}}"',
-      inUse: 'Approvals use this item; disable it instead.',
-      builtIn: 'Built-in items cannot be deleted; disable it instead.',
-    },
-    form: {
-      nameRequired: 'Enter a name',
-      nameTaken: 'An item with this name exists',
-      sortInvalid: 'Enter a whole number',
-    },
-  },
-
   approvalRules: {
     title: 'Approval rules',
     description:
@@ -2862,7 +2820,8 @@ const enUS = {
         autoClose_other: 'After {{count}} days',
         reopen_one: 'Customer replies within {{count}} day',
         reopen_other: 'Customer replies within {{count}} days',
-        customerResolved: 'Customer confirms resolved',
+        customerResolved: 'Customer resolves',
+        groups: { unfinished: 'Unfinished', ended: 'Ended' },
         routesLabel: 'Changes no person makes',
         route: '{{from}} to {{to}}: {{label}}',
         listSeparator: ', ',
@@ -2952,31 +2911,21 @@ const enUS = {
       },
     },
     params: {
-      reopenWithinDays: 'Days a done ticket can be reopened',
-      hint: 'Within this period a done ticket can be reopened; after it, create a new ticket.',
+      reopenWithinDays: 'Days after a ticket ends that it can be reopened',
       unit: 'days',
       invalid: 'Enter a whole number from 1 to 90',
       effective: 'Applies at once to every done ticket.',
       groups: {
         waitingCustomer: 'Waiting for the customer',
-        taskReturn: 'Tell the owner when a task is done',
         reopening: 'Reopening',
       },
       enabled: 'Enabled',
-      enabledHint:
-        'Saved with the parameters below; the switch on Presets applies at once.',
       remindAfterDays: 'Remind the owner after',
-      remindAfterDaysHint:
-        'After the ticket has waited this many days for the customer, remind its owner.',
       closeAfterDays: 'Close after',
-      closeAfterDaysHint:
-        'If there is still no reply after this many days, close the ticket (status Closed).',
       closeAfterRemind: 'The closing day must come after the reminder.',
       daysRange: 'Enter a whole number from {{min}} to {{max}}',
       waitingTiming:
-        'Calendar days from when the ticket started waiting for the customer; changing the status and back starts again. Applies from the next check; closed tickets are not reopened.',
-      taskReturnExplain:
-        'Task done: owners of its linked open tickets are told in their inbox, unless they completed it. The status stays.',
+        'Calendar days from when the ticket starts waiting for the customer; a status change restarts them.',
       invalidValues: "These values aren't accepted. Check them and try again.",
       savedGroup: 'Saved the "{{group}}" parameters',
       conflict:
@@ -2991,9 +2940,7 @@ const enUS = {
         'You can view the parameters; changing them needs an administrator.',
       configureLabel: 'Set {{label}}',
       nodeLinks: {
-        reopening: 'Reopening',
         waitingCustomer: 'Waiting for the customer',
-        taskReturn: 'After a task',
       },
       rulesLink: 'Assignment rules',
       saved: 'Saved workflow parameters',
@@ -3494,13 +3441,6 @@ const enUS = {
         'Remind the owner after {{remindText}} without a reply; close after {{closeText}}',
       offConfirm:
         'Owners are no longer reminded and waiting tickets are no longer closed. Closed tickets are not reopened.',
-    },
-    taskReturn: {
-      title: 'Tell the owner when a task is done',
-      description:
-        "When a task is done, the owners of its linked tickets are told. The tickets' status stays.",
-      summary: 'Owners of linked tickets are notified',
-      offConfirm: "Owners aren't told when a task is done.",
     },
     portalImpact: {
       title: 'Priority from the customer portal',

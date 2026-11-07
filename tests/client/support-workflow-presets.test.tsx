@@ -9,7 +9,7 @@ import AssignmentRuleEditorPage from '../../client/pages/support/assignment-rule
 import AssignmentRulesPage from '../../client/pages/support/assignment-rules/index.js';
 import type { AssignmentRule } from '../../client/pages/support/assignment-rules/types.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
-import { ParameterGroupCard } from '../../client/pages/support/workflows/parameter-cards.js';
+import { ParameterGroupDialog } from '../../client/pages/support/workflows/parameter-dialog.js';
 import WorkflowPresetsPage from '../../client/pages/support/workflows/presets.js';
 import ReminderSettingsDialog from '../../client/pages/support/workflows/reminders-dialog.js';
 import {
@@ -63,19 +63,6 @@ function presets(update = true) {
         group: 'waitingCustomer',
         revision: 4,
         values: waitingValues,
-      },
-      can: { update },
-    },
-    {
-      key: 'taskReturn',
-      enabled: true,
-      summary: {},
-      source: {
-        kind: 'lifecycleGroup',
-        workflow: 'tickets',
-        group: 'taskReturn',
-        revision: 0,
-        values: { taskReturnEnabled: true },
       },
       can: { update },
     },
@@ -222,7 +209,7 @@ function Pages() {
         <Route
           index
           element={
-            <ParameterGroupCard
+            <ParameterGroupDialog
               workflow='tickets'
               group={{
                 key: 'waitingCustomer',
@@ -232,6 +219,7 @@ function Pages() {
               }}
               canUpdate
               onSaved={() => undefined}
+              onClose={() => undefined}
             />
           }
         />
@@ -393,7 +381,7 @@ describe('预置流程 overview', () => {
     await render('/settings/workflows/presets');
     await user.click(
       await screen.findByRole('switch', {
-        name: 'Tell the owner when a task is done',
+        name: 'Waiting for the customer',
       }),
     );
     await user.click(
@@ -402,14 +390,14 @@ describe('预置流程 overview', () => {
       }),
     );
     const line = await screen.findAllByText(
-      'Couldn\'t confirm that "Tell the owner when a task is done" was changed.',
+      'Couldn\'t confirm that "Waiting for the customer" was changed.',
     );
     expect(line.length).toBeGreaterThan(0);
     putAnswer = (call) => ({
       data: { revision: 1, values: (call.json as { values: unknown }).values },
     });
     const card = screen
-      .getByRole('heading', { name: 'Tell the owner when a task is done' })
+      .getByRole('heading', { name: 'Waiting for the customer' })
       .closest('[data-preset]') as HTMLElement;
     await user.click(within(card).getByRole('button', { name: 'Retry' }));
     await waitFor(() => {

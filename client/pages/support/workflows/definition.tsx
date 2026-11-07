@@ -2,8 +2,14 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleDescription } from '@nocobase/lifecycle';
-import { type ReactElement, useEffect, useMemo, useRef } from 'react';
-import { Link, useLocation, useParams, useResolvedPath } from 'react-router';
+import { type ReactElement, useMemo } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useResolvedPath,
+} from 'react-router';
 
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { BackButton } from '#components/back-button';
@@ -20,11 +26,9 @@ import { useLifecycleLabels, useWorkflowTitle } from './labels.js';
 import {
   GROUP_ORDER,
   GROUP_SPECS,
-  parameterFieldId,
-  parameterHeadingId,
   type ParameterGroup,
 } from './parameter-specs.js';
-import { ParameterGroupCard } from './parameter-cards.js';
+import { ParameterGroupDialog } from './parameter-dialog.js';
 import { TicketFlowDiagram } from './ticket-flow-diagram.js';
 
 interface WorkflowDetail {
@@ -35,12 +39,9 @@ interface WorkflowDetail {
   readonly can: { readonly update: boolean };
 }
 
-/** The parameter groups the ticket flow diagram links to under it. */
-const TICKET_LINKED_GROUPS = ['waitingCustomer', 'taskReturn', 'reopening'];
-
 /**
- * Route `definitions/:lifecycle`: a workflow's diagram beside its parameters (Lifecycle UI). The ticket workflow has
- * one: how many days a done ticket can be reopened, read live by the `reopen` transition.
+ * Route `definitions/:lifecycle`: a workflow's diagram, whose lines open their parameters in a dialog (Lifecycle UI).
+ * The address's hash names the open group, so Edit parameters on Presets opens it directly and a refresh keeps it.
  */
 export default function WorkflowDefinitionPage(): ReactElement {
   const { t } = useTranslation();
@@ -60,6 +61,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
     action: 'read',
   });
   const location = useLocation();
+  const navigate = useNavigate();
   const request = useListData<{ data: WorkflowDetail }>(
     `workflows/${encodeURIComponent(lifecycle)}`,
   );
@@ -93,28 +95,6 @@ export default function WorkflowDefinitionPage(): ReactElement {
         ]
       : null,
   );
-  const canUpdateNow = Boolean(workflow?.can.update && update.can);
-  // Arriving from Edit parameters (`#waiting-customer`): the group's first field for an editor, its heading for a reader.
-  const arrivedRef = useRef(false);
-  useEffect(() => {
-    if (arrivedRef.current || !workflow || !location.hash) return;
-    const anchor = location.hash.slice(1);
-    const key = Object.keys(GROUP_SPECS).find(
-      (name) => GROUP_SPECS[name]?.anchor === anchor,
-    );
-    if (!key) return;
-    arrivedRef.current = true;
-    requestAnimationFrame(() => {
-      document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
-      const first = GROUP_SPECS[key]?.fields[0];
-      const target =
-        canUpdateNow && first
-          ? document.getElementById(parameterFieldId(key, first.key))
-          : document.getElementById(parameterHeadingId(key));
-      target?.focus({ preventScroll: true });
-    });
-  }, [canUpdateNow, location.hash, workflow]);
-
   if (request.error && !workflow)
     return (
       <LoadError
@@ -145,19 +125,20 @@ export default function WorkflowDefinitionPage(): ReactElement {
       </div>
     );
 
-  const canUpdate = canUpdateNow;
+  const canUpdate = Boolean(workflow.can.update && update.can);
   const groups = GROUP_ORDER.map((key) =>
     workflow.parameterGroups.find((item) => item.key === key),
   ).filter((item): item is ParameterGroup => item !== undefined);
-  // A bound state or transition focuses its group's field in the parameter Cards beside the diagram.
-  const focusParameters = (group: string, field: string | undefined): void => {
-    if (!field) return;
-    const target = document.getElementById(parameterFieldId(group, field));
-    target?.scrollIntoView({ block: 'center' });
-    target?.focus();
+  const openGroup = (key: string): void => {
+    const anchor = GROUP_SPECS[key]?.anchor;
+    if (anchor) void navigate({ search: location.search, hash: anchor });
   };
-  const focusGroup = (group: string): void =>
-    focusParameters(group, GROUP_SPECS[group]?.fields[0]?.key);
+  const closeGroup = (): void => {
+    void navigate({ search: location.search, hash: '' }, { replace: true });
+  };
+  const opened = groups.find(
+    (item) => GROUP_SPECS[item.key]?.anchor === location.hash.slice(1),
+  );
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
@@ -182,7 +163,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
             <TicketFlowDiagram
               parameters={parameterValues}
               ariaLabel={t('workflows.diagramLabel')}
-              onConfigure={canUpdate ? focusGroup : undefined}
+              onConfigure={canUpdate ? openGroup : undefined}
               links={
                 <>
                   {/* Who gets a new ticket comes from the assignment rules, an app-owned editor (preset workflows design §4.2). */}
@@ -196,20 +177,17 @@ export default function WorkflowDefinitionPage(): ReactElement {
                       {t('workflows.params.rulesLink')}
                     </Button>
                   ) : null}
-                  {canUpdate
-                    ? TICKET_LINKED_GROUPS.filter((key) =>
-                        groups.some((item) => item.key === key),
-                      ).map((key) => (
-                        <Button
-                          key={key}
-                          variant='link'
-                          className='h-auto p-0 text-xs'
-                          onClick={() => focusGroup(key)}
-                        >
-                          {t(`workflows.params.nodeLinks.${key}`)}
-                        </Button>
-                      ))
-                    : null}
+                  {/* Switched off it has no line to click, and this is the way back to it. */}
+                  {canUpdate &&
+                  parameterValues.waitingCustomerEnabled === false ? (
+                    <Button
+                      variant='link'
+                      className='h-auto p-0 text-xs'
+                      onClick={() => openGroup('waitingCustomer')}
+                    >
+                      {t('workflows.params.nodeLinks.waitingCustomer')}
+                    </Button>
+                  ) : null}
                 </>
               }
             />
@@ -259,11 +237,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
                       canConfigure: () => canUpdate,
                       onConfigure: (selection) => {
                         const group = selection.groups[0];
-                        if (group)
-                          focusParameters(
-                            group.key,
-                            Object.keys(group.fields)[0],
-                          );
+                        if (group) openGroup(group.key);
                       },
                     }
                   : undefined
@@ -271,27 +245,27 @@ export default function WorkflowDefinitionPage(): ReactElement {
             />
           )
         }
-        parametersLayout={groups.length > 0 ? 'stack' : 'card'}
+        // Left out when its parameters open from the diagram, which then takes the whole width.
         parameters={
           workflow.name === 'approvals' ? (
             <ApproverCard canRead={rulesRead.can} />
-          ) : groups.length > 0 ? (
-            groups.map((group) => (
-              <ParameterGroupCard
-                key={`${group.key}:${group.revision}`}
-                workflow={workflow.name}
-                group={group}
-                canUpdate={canUpdate}
-                onSaved={request.reload}
-              />
-            ))
-          ) : (
+          ) : groups.length > 0 ? undefined : (
             <Empty className='min-h-40 border border-dashed p-6 md:p-6'>
               <EmptyDescription>{t('workflows.noParameters')}</EmptyDescription>
             </Empty>
           )
         }
       />
+      {opened ? (
+        <ParameterGroupDialog
+          key={`${opened.key}:${opened.revision}`}
+          workflow={workflow.name}
+          group={opened}
+          canUpdate={canUpdate}
+          onSaved={request.reload}
+          onClose={closeGroup}
+        />
+      ) : null}
     </div>
   );
 }

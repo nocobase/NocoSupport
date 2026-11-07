@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
-import { APPROVAL_ITEM_NAME_MAX, TICKET_STATES } from '../../support/values.js';
-import { NameWithin, Page, PageSize, Search, Version } from './shared.js';
+import { TICKET_STATES } from '../../support/values.js';
+import { Page, PageSize, Search, Version } from './shared.js';
 import { AvailableTransition, FileIds, SupportFile } from './ticket-schemas.js';
 
 // Request and response schemas of the approvals feature's endpoints.
@@ -268,24 +268,8 @@ export const ApprovalItem = z
   })
   .meta({ ref: 'SupportApprovalItem' });
 
-export const ApprovalItemParams = z.object({ itemId: Id });
 export const ApprovalItemsQuery = z.object({
   enabled: z.enum(['true', 'false']).optional(),
-});
-
-export const CreateApprovalItemInput = z.strictObject({
-  name: NameWithin(APPROVAL_ITEM_NAME_MAX),
-  sort: z.number().int().min(-100000).max(100000).default(0),
-  enabled: z.boolean().default(true),
-});
-
-export const UpdateApprovalItemInput = z.strictObject({
-  version: Version,
-  name: NameWithin(APPROVAL_ITEM_NAME_MAX).nullable().optional().meta({
-    description: 'Null puts a built-in back to its translated label.',
-  }),
-  sort: z.number().int().min(-100000).max(100000).optional(),
-  enabled: z.boolean().optional(),
 });
 
 export const ApprovalRule = z

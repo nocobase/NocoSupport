@@ -60,7 +60,7 @@ Reapply these when the item is updated from the registry.
 
 - **Workflow-management block** (`client/extensions/nocobase-workflow-management/layout.tsx`), for NocoSupport's preset workflows (commented `Application change`):
   1. `WorkflowManagementLayout` takes an optional `labels.presets`; when given, a Presets tab is rendered first (`WorkflowTab` includes `'presets'`).
-  2. `WorkflowDefinitionDetail` takes `parametersLayout: 'stack'`, which renders the parameters as given (one Card per parameter group from `client/pages/support/workflows/parameter-cards.tsx`) instead of wrapping them in the single Parameters Card.
+  2. `WorkflowDefinitionDetail` takes `parametersLayout: 'stack'`, which renders the parameters as given instead of wrapping them in the single Parameters Card. No page uses it now that the ticket workflow's parameters open in a dialog; drop it when the registry item is next upgraded.
 - **Toggle / ToggleGroup** (`client/components/ui/toggle.tsx`, `toggle-group.tsx`): added with `yes n | pnpm exec shadcn add toggle-group` for the assignment rule editor's weekdays; kept as the CLI wrote them (no English inside).
 
 ### List toolbars and filters
@@ -95,7 +95,7 @@ Attachment surfaces share `client/pages/support/attachments/` (`usePendingFiles`
 
 ### The ticket flow diagram
 
-The ticket workflow departs from the default `LifecycleDiagram`, at the user's request; tasks and approvals keep it. The lifecycle has three states, while people read five statuses and the changes they need to see are between those, which the lifecycle treats as self-transitions and its description cannot show. So `client/pages/support/workflows/ticket-flow-diagram.tsx` draws the five statuses on a fixed plan rather than ELK, and only the lines no person makes; choosing a status by hand allows every change, so one sentence under the diagram says that instead.
+The ticket workflow departs from the default `LifecycleDiagram`, at the user's request; tasks and approvals keep it. The lifecycle has three states, while people read five statuses and the changes they need to see are between those, which the lifecycle treats as self-transitions and its description cannot show. So `client/pages/support/workflows/ticket-flow-diagram.tsx` draws the five statuses on a fixed plan rather than ELK, and only the lines no person makes; choosing a status by hand allows every change, so one sentence under the diagram says that instead. The statuses sit in two groups, unfinished and ended: a change every status of a group makes is one line from the group's border, because a line per status merged into a tangle nobody could read, and every line carries its own chip. The page has no parameter column: a chip opens its group in `ParameterGroupDialog` (`parameter-dialog.tsx`), and the address's hash names the open group, so Edit parameters on Presets (`#waiting-customer`) opens it directly. Its open state is the hash rather than a child route because the page is reached under two parents, Presets and Definitions, and the dialog is the same over both.
 
 `client/pages/support/workflows/ticket-flow.ts` restates by hand what `server/lifecycles/tickets.ts` and the portal's reply route do at the level of statuses. Change it with them. `tests/client/support-ticket-settings.test.tsx` fails when a transition only server code fires is missing from it. A switched-off preset drops its line, and the days on a line are the configured ones.
 

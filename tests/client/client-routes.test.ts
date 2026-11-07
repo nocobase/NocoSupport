@@ -155,9 +155,6 @@ describe('app client routes', () => {
         authorizedAs: 'settings:support.tags',
       })),
       ...systemSettingsAuthorizations,
-      ...['approvalItems', 'approvalItemsNew', 'approvalItemsEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.approvalItems' }),
-      ),
       ...['approvalRules', 'approvalRulesNew', 'approvalRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.approvalRules' }),
       ),
@@ -243,7 +240,6 @@ describe('app client routes', () => {
         '/settings/default-access',
         '/settings/services',
         '/settings/tags',
-        '/settings/approval-items',
         '/settings/approval-rules',
         '/settings/assignment-rules',
         '/settings/workflows',

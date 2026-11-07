@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { Settings2Icon } from 'lucide-react';
 import { useId, useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
@@ -17,19 +18,28 @@ import {
 } from './ticket-flow.js';
 
 const WIDTH = 692;
-const HEIGHT = 236;
+const HEIGHT = 276;
 const NODE_WIDTH = 152;
 const NODE_HEIGHT = 40;
 /** Keeps an arrowhead off the status it points at. */
 const TIP = 2;
 
 const NODE_AT: Readonly<Record<TicketStatusKey, Point>> = {
-  open: { x: 12, y: 95 },
-  waitingCustomer: { x: 260, y: 40 },
-  scheduled: { x: 260, y: 150 },
-  closed: { x: 508, y: 40 },
-  resolved: { x: 508, y: 150 },
+  open: { x: 12, y: 108 },
+  waitingCustomer: { x: 228, y: 44 },
+  scheduled: { x: 228, y: 172 },
+  closed: { x: 524, y: 44 },
+  resolved: { x: 524, y: 172 },
 };
+
+const GROUP_HEIGHT = 232;
+/** Whether a ticket has ended: what every status of a group does is one line from the group, not one from each status. */
+const GROUPS = [
+  { key: 'unfinished', x: 0, width: 392 },
+  { key: 'ended', x: 508, width: 184 },
+] as const;
+/** The middle of the space between the groups, where the lines crossing it carry their chips. */
+const BETWEEN_GROUPS = (GROUPS[0].width + GROUPS[1].x) / 2;
 
 const middle = (key: TicketStatusKey): number =>
   NODE_AT[key].y + NODE_HEIGHT / 2;
@@ -45,62 +55,60 @@ interface Point {
 
 interface Drawn {
   readonly paths: readonly (readonly Point[])[];
-  readonly chip: Point;
+  /** One for each line: a line is never left to borrow another's words. */
+  readonly chips: readonly Point[];
 }
 
-/** A fixed plan: three lines come back to Pending, on its right side, and the rest run around the statuses. */
+/** A fixed plan: each line keeps to itself, and a chip sits on the line it names. */
 function draw(route: FlowRoute): Drawn {
-  const into = right('open') + TIP;
   switch (route.transition) {
     case 'customerReplied': {
-      const fromWaiting = middle('open') - 12;
-      const fromScheduled = middle('open');
+      const fromScheduled = top('scheduled') + 6;
       return {
         paths: [
           [
             { x: left('waitingCustomer'), y: middle('waitingCustomer') },
-            { x: 222, y: middle('waitingCustomer') },
-            { x: 222, y: fromWaiting },
-            { x: into, y: fromWaiting },
+            { x: 120, y: middle('waitingCustomer') },
+            { x: 120, y: top('open') - TIP },
           ],
           [
-            { x: left('scheduled'), y: middle('scheduled') - 6 },
-            { x: 238, y: middle('scheduled') - 6 },
-            { x: 238, y: fromScheduled },
-            { x: into, y: fromScheduled },
+            { x: left('scheduled'), y: fromScheduled },
+            { x: 128, y: fromScheduled },
+            { x: 128, y: bottom('open') + TIP },
           ],
         ],
-        chip: { x: 214, y: middle('waitingCustomer') },
+        chips: [
+          { x: 170, y: middle('waitingCustomer') },
+          { x: 172, y: fromScheduled },
+        ],
       };
     }
     case 'wake': {
-      const arrive = middle('open') + 12;
-      const leave = middle('scheduled') + 6;
+      const leave = bottom('scheduled') - 6;
       return {
         paths: [
           [
             { x: left('scheduled'), y: leave },
-            { x: 206, y: leave },
-            { x: 206, y: arrive },
-            { x: into, y: arrive },
+            { x: 80, y: leave },
+            { x: 80, y: bottom('open') + TIP },
           ],
         ],
-        chip: { x: 206, y: leave },
+        chips: [{ x: 154, y: leave }],
       };
     }
     case 'reopen': {
-      const channel = 684;
-      const arch = 12;
-      const arrive = right('open') - 24;
+      const below = GROUP_HEIGHT + 30;
+      const leave = GROUPS[1].x + GROUPS[1].width / 2;
       return {
-        paths: route.from.map((key) => [
-          { x: right(key), y: middle(key) },
-          { x: channel, y: middle(key) },
-          { x: channel, y: arch },
-          { x: arrive, y: arch },
-          { x: arrive, y: top('open') - TIP },
-        ]),
-        chip: { x: left('waitingCustomer') + NODE_WIDTH / 2, y: arch },
+        paths: [
+          [
+            { x: leave, y: GROUP_HEIGHT },
+            { x: leave, y: below },
+            { x: 40, y: below },
+            { x: 40, y: bottom('open') + TIP },
+          ],
+        ],
+        chips: [{ x: 320, y: below }],
       };
     }
     case 'autoClose':
@@ -111,33 +119,26 @@ function draw(route: FlowRoute): Drawn {
             { x: left('closed') - TIP, y: middle('closed') },
           ],
         ],
-        chip: { x: 460, y: middle('closed') },
+        chips: [{ x: BETWEEN_GROUPS, y: middle('closed') }],
       };
-    case 'customerResolved': {
-      const lane = 440;
-      const bus = bottom('resolved') + 28;
-      const arrive = right('resolved') - 24;
+    case 'customerResolved':
       return {
         paths: [
           [
-            { x: right('scheduled'), y: middle('resolved') },
+            // From the middle of the group's border: at Postponed's height it would read as Postponed's line.
+            { x: GROUPS[0].width, y: GROUP_HEIGHT / 2 },
+            { x: BETWEEN_GROUPS, y: GROUP_HEIGHT / 2 },
+            { x: BETWEEN_GROUPS, y: middle('resolved') },
             { x: left('resolved') - TIP, y: middle('resolved') },
           ],
-          [
-            { x: right('waitingCustomer'), y: middle('waitingCustomer') + 12 },
-            { x: lane, y: middle('waitingCustomer') + 12 },
-            { x: lane, y: middle('resolved') },
-          ],
-          [
-            { x: left('open') + NODE_WIDTH / 2, y: bottom('open') },
-            { x: left('open') + NODE_WIDTH / 2, y: bus },
-            { x: arrive, y: bus },
-            { x: arrive, y: bottom('resolved') + TIP },
-          ],
         ],
-        chip: { x: lane, y: (bottom('waitingCustomer') + top('resolved')) / 2 },
+        chips: [
+          {
+            x: BETWEEN_GROUPS,
+            y: (GROUP_HEIGHT / 2 + middle('resolved')) / 2,
+          },
+        ],
       };
-    }
   }
 }
 
@@ -146,11 +147,6 @@ function pathOf(points: readonly Point[]): string {
     .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x} ${y}`)
     .join(' ');
 }
-
-/** The line that only joins another carries no arrowhead of its own. */
-const JOINS: Readonly<Partial<Record<FlowRoute['transition'], number>>> = {
-  customerResolved: 1,
-};
 
 const STROKE = {
   info: 'var(--primary)',
@@ -172,7 +168,7 @@ export function TicketFlowDiagram({
   readonly ariaLabel: string;
   /** Under the diagram: where its parameters and rules are edited. */
   readonly links: ReactNode;
-  /** Opens a parameter group's card beside the diagram; without it a line's chip is only words. */
+  /** Opens a parameter group's dialog; without it a line's chip is only words. */
   readonly onConfigure?: (group: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -227,24 +223,42 @@ export function TicketFlowDiagram({
                 </marker>
               ))}
             </defs>
+            {GROUPS.map(({ key, x, width }) => (
+              <rect
+                key={key}
+                x={x + 0.5}
+                y={0.5}
+                width={width - 1}
+                height={GROUP_HEIGHT - 1}
+                rx={8}
+                fill='none'
+                stroke='var(--border)'
+                strokeDasharray='4 4'
+              />
+            ))}
             {routes.flatMap((route) => {
               const tone = FLOW_TONES[route.transition];
-              return draw(route).paths.map((points, index) => (
+              return draw(route).paths.map((points) => (
                 <path
                   key={`${route.transition}-${pathOf(points)}`}
                   d={pathOf(points)}
                   fill='none'
                   stroke={STROKE[tone]}
                   strokeWidth='1.25'
-                  markerEnd={
-                    JOINS[route.transition] === index
-                      ? undefined
-                      : `url(#${markerId}-${tone})`
-                  }
+                  markerEnd={`url(#${markerId}-${tone})`}
                 />
               ));
             })}
           </svg>
+          {GROUPS.map(({ key, x }) => (
+            <span
+              key={key}
+              className='absolute text-xs text-muted-foreground'
+              style={{ left: x + 12, top: 12 }}
+            >
+              {t(`workflows.tickets.flow.groups.${key}`)}
+            </span>
+          ))}
           {TICKET_STATUSES.map(({ key, state }) => {
             const { x, y } = NODE_AT[key];
             const name = nameOf(key);
@@ -265,15 +279,17 @@ export function TicketFlowDiagram({
               </div>
             );
           })}
-          {routes.map((route) => (
-            <FlowChip
-              key={route.transition}
-              route={route}
-              chip={draw(route).chip}
-              label={words(route)}
-              onConfigure={onConfigure}
-            />
-          ))}
+          {routes.flatMap((route) =>
+            draw(route).chips.map((chip) => (
+              <FlowChip
+                key={`${route.transition}-${chip.x}-${chip.y}`}
+                route={route}
+                chip={chip}
+                label={words(route)}
+                onConfigure={onConfigure}
+              />
+            )),
+          )}
         </div>
       </div>
       {/* The lines are drawn for the eye; this says what each one joins. */}
@@ -327,25 +343,26 @@ function FlowChip({
   };
   // On the card's own colour, as a chip's tint would otherwise show the line through it.
   const className = 'absolute whitespace-nowrap rounded-md bg-card';
-  const badge = (
-    <StatusBadge tone={FLOW_TONES[route.transition]}>{label}</StatusBadge>
-  );
   if (!group || !onConfigure)
     return (
       <span aria-hidden='true' className={className} style={style}>
-        {badge}
+        <StatusBadge tone={FLOW_TONES[route.transition]}>{label}</StatusBadge>
       </span>
     );
   return (
     <button
       type='button'
-      className={`${className} cursor-pointer outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring`}
+      // Brightness rather than opacity: the line runs behind the chip and must not show through.
+      className={`${className} cursor-pointer outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-125`}
       style={style}
       aria-label={t('workflows.params.configureLabel', { label })}
       title={t('workflows.params.configureLabel', { label })}
       onClick={() => onConfigure(group)}
     >
-      {badge}
+      <StatusBadge tone={FLOW_TONES[route.transition]}>
+        <Settings2Icon aria-hidden='true' />
+        {label}
+      </StatusBadge>
     </button>
   );
 }

@@ -40,7 +40,7 @@ describe('the tasks lifecycle', () => {
     const { kit, task, taskLog, ticketLog, completed } = setup();
     const done = await kit.fire(task, 'complete', {}, { actor: 'lin' });
     expect(done.status).toBe('done');
-    // Completing (and only completing) hands the tickets workflow its `taskReturn` preset.
+    // Completing (and only completing) tells the tickets workflow, whose owners are told.
     expect(completed).toEqual([[String(task.id), 'lin']]);
     expect(new Date(String(done.completedAt))).toEqual(
       new Date('2026-10-30T00:00:00.000Z'),

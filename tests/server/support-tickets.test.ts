@@ -546,7 +546,6 @@ test('status changes go through the lifecycle with its rules', async ({
           closeAfterDays: 7,
         },
       },
-      { key: 'taskReturn', values: { taskReturnEnabled: true } },
     ],
   });
   const save = (revision: number, days: number) =>

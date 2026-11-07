@@ -49,18 +49,13 @@ export const GROUP_SPECS: Readonly<Record<string, GroupSpec>> = {
         : null,
     note: 'workflows.params.waitingTiming',
   },
-  taskReturn: {
-    anchor: 'task-return',
-    fields: [{ key: 'taskReturnEnabled', kind: 'switch' }],
-    note: 'workflows.params.taskReturnExplain',
-  },
   reopening: {
     anchor: 'reopening',
     fields: [{ key: 'reopenWithinDays', kind: 'days', min: 1, max: 90 }],
   },
 };
 
-export const GROUP_ORDER = ['waitingCustomer', 'taskReturn', 'reopening'];
+export const GROUP_ORDER = ['waitingCustomer', 'reopening'];
 
 /** The id of a field's control, for focusing it from the diagram or a link. */
 export function parameterFieldId(group: string, field: string): string {

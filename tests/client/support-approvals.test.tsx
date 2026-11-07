@@ -5,8 +5,6 @@ import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import ApprovalItemDialogPage from '../../client/pages/support/approval-items/dialog.js';
-import ApprovalItemsPage from '../../client/pages/support/approval-items/index.js';
 import ApprovalRuleDialogPage from '../../client/pages/support/approval-rules/dialog.js';
 import ApprovalRulesPage from '../../client/pages/support/approval-rules/index.js';
 import ApprovalPage from '../../client/pages/support/approvals/detail/index.js';
@@ -232,9 +230,6 @@ function Pages() {
           />
         }
       />
-      <Route path='/settings/approval-items' element={<ApprovalItemsPage />}>
-        <Route path='new' element={<ApprovalItemDialogPage />} />
-      </Route>
       <Route path='/settings/approval-rules' element={<ApprovalRulesPage />}>
         <Route path='new' element={<ApprovalRuleDialogPage />} />
       </Route>
@@ -767,24 +762,8 @@ describe('ticket page 审批 card', () => {
 
 describe('approval settings', () => {
   const settings: Grants = {
-    'settings:support.approvalItems': ['read', 'update'],
     'settings:support.approvalRules': ['read', 'update'],
   };
-
-  it('lists items by order, built-in names translated, and refuses deleting a built-in or used item before asking', async () => {
-    await render('/settings/approval-items', settings);
-    expect(await screen.findByText('Refund')).toBeInTheDocument();
-    expect(screen.getByText(enUS.approvalItems.builtIn)).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: enUS.support.actions.more.replace('{{name}}', 'Refund'),
-      }),
-    );
-    const remove = await screen.findByRole('menuitem', {
-      name: enUS.support.actions.delete,
-    });
-    expect(remove).toHaveAttribute('aria-disabled', 'true');
-  });
 
   it('shows rules in matching order with disabled approvers in words, and moves through the atomic reorder', async () => {
     await render('/settings/approval-rules', settings);
@@ -822,7 +801,6 @@ describe('approval settings', () => {
 
 describe('approval settings dialogs', () => {
   const settings: Grants = {
-    'settings:support.approvalItems': ['read', 'update'],
     'settings:support.approvalRules': ['read', 'update'],
   };
 
@@ -841,17 +819,6 @@ describe('approval settings dialogs', () => {
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(enUS.approvalRules.form.approverRequired),
-    ).toBeInTheDocument();
-  });
-
-  it('opens the new-item dialog and asks for a name', async () => {
-    await render('/settings/approval-items/new', settings);
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: enUS.actions.create }),
-    );
-    expect(
-      await within(dialog).findByText(enUS.approvalItems.form.nameRequired),
     ).toBeInTheDocument();
   });
 });

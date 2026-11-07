@@ -846,7 +846,6 @@ const zhCN: AppResource = {
     workflows: '工作流管理',
     tasks: '任务',
     approvals: '审批',
-    approvalItems: '审批事项',
     approvalRules: '审批规则',
     assignmentRules: '分配规则',
     attachments: '附件',
@@ -940,7 +939,6 @@ const zhCN: AppResource = {
       mailOperations: '工单邮件操作',
       services: '服务目录',
       tags: '标签',
-      approvalItems: '审批事项',
       approvalRules: '审批规则',
       workflows: '工作流管理',
       assignmentRules: '分配规则',
@@ -2493,45 +2491,6 @@ const zhCN: AppResource = {
     },
   },
 
-  approvalItems: {
-    title: '审批事项',
-    description: '新建审批时可选的事项。停用后不能再选，已有的审批不受影响。',
-    new: '新建事项',
-    newTitle: '新建审批事项',
-    editTitle: '编辑审批事项',
-    readOnly: '你只能查看，修改请联系管理员。',
-    builtIn: '内置',
-    builtInNameHint: '留空使用系统名称。',
-    sortHint: '小的在前。',
-    fields: {
-      name: '名称',
-      approvalCount: '审批数',
-      sort: '排序',
-      enabled: '启用',
-    },
-    created: '已新建审批事项“{{name}}”',
-    saved: '已保存审批事项“{{name}}”',
-    enabledToast: '已启用审批事项“{{name}}”',
-    disabledToast: '已停用审批事项“{{name}}”',
-    empty: {
-      title: '还没有审批事项',
-      description: '新建事项，新建审批时就能选择。',
-      readOnly: '请联系管理员添加审批事项。',
-    },
-    delete: {
-      title: '删除审批事项“{{name}}”？',
-      description: '删除后无法恢复。',
-      done: '已删除审批事项“{{name}}”',
-      inUse: '有审批在使用这个事项，可以改为停用。',
-      builtIn: '内置事项不能删除，可以停用。',
-    },
-    form: {
-      nameRequired: '请输入名称',
-      nameTaken: '已有同名的审批事项',
-      sortInvalid: '请输入整数',
-    },
-  },
-
   approvalRules: {
     title: '审批规则',
     description: '提交审批时，从上到下找第一条符合的规则，由它的审批人审批。',
@@ -2673,6 +2632,7 @@ const zhCN: AppResource = {
         reopen_one: '客户 {{count}} 天内回复',
         reopen_other: '客户 {{count}} 天内回复',
         customerResolved: '客户确认解决',
+        groups: { unfinished: '未结束', ended: '已结束' },
         routesLabel: '不由人工发起的状态变化',
         route: '{{from}} 到 {{to}}：{{label}}',
         listSeparator: '、',
@@ -2762,28 +2722,20 @@ const zhCN: AppResource = {
       },
     },
     params: {
-      reopenWithinDays: '完成后可重新打开的天数',
-      hint: '已完成的工单在这段时间内可以重新打开；超过后请新建工单。',
+      reopenWithinDays: '工单结束后几天内可以重新打开',
       unit: '天',
       invalid: '请输入 1 到 90 之间的整数',
       effective: '保存后立即对所有已完成的工单生效。',
       groups: {
         waitingCustomer: '等客户超时',
-        taskReturn: '任务完成后通知负责人',
         reopening: '重新打开',
       },
       enabled: '启用',
-      enabledHint: '与下面的参数一起保存；在预置流程里切换会立即生效。',
       remindAfterDays: '提醒负责人',
-      remindAfterDaysHint: '工单因“等客户回复”暂停满这么多天后，提醒负责人。',
       closeAfterDays: '自动关闭',
-      closeAfterDaysHint: '满这么多天仍未回复，自动关闭工单（状态“已关闭”）。',
       closeAfterRemind: '自动关闭的天数要大于提醒的天数。',
       daysRange: '请输入 {{min}} 到 {{max}} 之间的整数',
-      waitingTiming:
-        '按自然日计算，从工单进入“等客户回复”起算；改为其他状态再改回会重新计时。保存后对之后的检查生效，已关闭的工单不会重新打开。',
-      taskReturnExplain:
-        '任务完成后，通知它关联的未完成工单的负责人（负责人自己完成的除外），工单状态不变。',
+      waitingTiming: '按自然日，从进入“等待客户”起算，中途改过状态会重新计时。',
       invalidValues: '参数不符合要求，请检查后重试。',
       savedGroup: '已保存“{{group}}”参数',
       conflict: '参数刚被别人改过。你的修改还在，加载最新值后再保存。',
@@ -2796,9 +2748,7 @@ const zhCN: AppResource = {
       readOnlyHint: '你可以查看参数，修改需要管理员权限。',
       configureLabel: '设置{{label}}',
       nodeLinks: {
-        reopening: '重新打开',
         waitingCustomer: '等客户超时',
-        taskReturn: '任务完成后',
       },
       rulesLink: '分配规则',
       saved: '已保存流程参数',
@@ -3268,12 +3218,6 @@ const zhCN: AppResource = {
       offConfirm:
         '不再提醒负责人，也不再自动关闭等客户的工单；已关闭的工单不会重新打开。',
     },
-    taskReturn: {
-      title: '任务完成后通知负责人',
-      description: '任务完成后，通知关联工单的负责人，工单状态不变。',
-      summary: '通知关联工单的负责人',
-      offConfirm: '任务完成后，不再通知负责人。',
-    },
     portalImpact: {
       title: '客户提交时的优先级',
       description:
@@ -3283,7 +3227,7 @@ const zhCN: AppResource = {
     },
     reopen: {
       title: '重新打开期限',
-      description: '已完成的工单在期限内可以重新打开，过了期限需新建工单。',
+      description: '已完成的工单在期限内可重新打开，过期需新建工单。',
       summary: '已完成 {{days}} 天内可重新打开',
     },
     reminders: {

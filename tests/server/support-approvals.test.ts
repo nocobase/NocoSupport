@@ -8,6 +8,7 @@ import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
+import fixedApprovalItems from '../../database/main/seeds/202611070040_support_fixed_approval_items.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { approvalsResource } from '../../server/support/resources.js';
 
@@ -605,8 +606,9 @@ test('drafts are deleted by their applicant or a supervisor, and submitted ones 
   );
 });
 
-test('approval items and rules are settings; agents read the items and the people they may choose', async ({
+test('approval items are fixed and rules are settings; agents read the items and the people they may choose', async ({
   testApp,
+  connection,
 }) => {
   const {
     agent,
@@ -618,55 +620,28 @@ test('approval items and rules are settings; agents read the items and the peopl
     refund,
     discount,
   } = await world(testApp);
-  // Items: readable with `create`, written with the settings item.
+  // Items: fixed in code, readable with `create`, and nothing writes them.
   expect((await send(agent, 'GET', '/approvalItems')).status).toBe(200);
   expect((await send(nobody, 'GET', '/approvalItems')).status).toBe(403);
-  expect(await bare(agent, 'POST', '/approvalItems')).toBe(403);
-  const name = `加急服务${randomUUID().slice(0, 6)}`;
-  const custom = await send(lead, 'POST', '/approvalItems', { name, sort: 60 });
-  expect(custom.status).toBe(201);
-  expect(custom.body.data).toMatchObject({
-    name,
-    builtIn: false,
-    enabled: true,
-    approvalCount: 0,
-  });
-  expect(custom.body.data.key).toMatch(/^custom-/);
-  // An item's name is at most twenty characters' width, a letter counting a half.
-  for (const tooLong of ['字'.repeat(21), 'x'.repeat(41)])
-    expect(
-      (await send(lead, 'POST', '/approvalItems', { name: tooLong })).status,
-    ).toBe(400);
   expect(
-    (await send(lead, 'POST', '/approvalItems', { name: name.toUpperCase() }))
-      .body.error.reason,
-  ).toBe('ITEM_NAME_TAKEN');
+    (await send(lead, 'POST', '/approvalItems', { name: 'x' })).status,
+  ).toBe(404);
   expect(
-    (await send(lead, 'DELETE', `/approvalItems/${refund.id}`)).body.error
-      .reason,
-  ).toBe('ITEM_BUILT_IN');
-  await send(agent, 'POST', '/approvals', {
-    ticketId: ticket.id,
-    itemId: custom.body.data.id,
-    approverId: lead.user.id,
-  });
+    (await send(lead, 'DELETE', `/approvalItems/${refund.id}`)).status,
+  ).toBe(404);
   expect(
-    (await send(lead, 'DELETE', `/approvalItems/${custom.body.data.id}`)).body
-      .error.reason,
-  ).toBe('ITEM_IN_USE');
-  const disabled = await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
-    version: discount.version,
-    enabled: false,
-  });
-  expect(disabled.body.data.enabled).toBe(false);
-  expect(
-    (
-      await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
-        version: discount.version,
-        sort: 1,
-      })
-    ).body.error.reason,
-  ).toBe('RECORD_CHANGED');
+    (await send(lead, 'GET', '/approvalItems')).body.data.map(
+      (entry: Body) => entry.key,
+    ),
+  ).toEqual(['refund', 'discount', 'extendService', 'outOfScope', 'other']);
+  // One the seed that fixed them disabled, as it does what an administrator had added, can't be chosen any more.
+  const setDiscount = (enabled: boolean) =>
+    connection.query
+      .updateTable('approvalItems')
+      .set({ enabled })
+      .where('id', '=', discount.id)
+      .execute();
+  await setDiscount(false);
   expect(
     (await send(agent, 'GET', '/approvalItems?enabled=true')).body.data.some(
       (entry: Body) => entry.id === discount.id,
@@ -680,10 +655,7 @@ test('approval items and rules are settings; agents read the items and the peopl
       })
     ).body.error.reason,
   ).toBe('ITEM_DISABLED');
-  await send(lead, 'PATCH', `/approvalItems/${discount.id}`, {
-    version: disabled.body.data.version,
-    enabled: true,
-  });
+  await setDiscount(true);
 
   // Rules: the settings item only; new ones go last; reordering is all or nothing.
   expect((await send(agent, 'GET', '/approvalRules')).status).toBe(403);
@@ -894,8 +866,57 @@ test('the seed gives agents and supervisors their approval grants', async ({
         decide: { approvals: 'support.approvalsAssigned' },
         delete: { approvals: all },
       }),
-      settings('support.approvalItems'),
       settings('support.approvalRules'),
     ]),
   );
+  expect(grants['support-supervisor']).not.toContainEqual(
+    settings('support.approvalItems'),
+  );
+});
+
+test('the seed that fixes the items in code undoes what an administrator changed, and keeps what is in use', async ({
+  testApp,
+  connection,
+}) => {
+  await world(testApp);
+  const now = new Date();
+  await connection.query
+    .updateTable('approvalItems')
+    .set({ name: '改过的名字', sort: 99, enabled: false })
+    .where('key', '=', 'refund')
+    .execute();
+  await connection.query
+    .insertInto('approvalItems')
+    .values({
+      id: 'approval-item-added',
+      key: 'custom-added',
+      name: '加急服务',
+      builtIn: false,
+      sort: 60,
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+
+  await (
+    fixedApprovalItems as unknown as {
+      run: (context: { query: typeof connection.query }) => Promise<void>;
+    }
+  ).run({ query: connection.query });
+
+  const rows = await connection.query
+    .selectFrom('approvalItems')
+    .select(['key', 'name', 'sort', 'enabled'])
+    .where('key', 'in', ['refund', 'custom-added'])
+    .execute();
+  const row = (key: string) => rows.find((item) => item.key === key);
+  expect(row('refund')).toMatchObject({ name: null, sort: 10 });
+  expect(Boolean(row('refund')?.enabled)).toBe(true);
+  expect(row('custom-added')).toMatchObject({ name: '加急服务' });
+  expect(Boolean(row('custom-added')?.enabled)).toBe(false);
+  await connection.query
+    .deleteFrom('approvalItems')
+    .where('id', '=', 'approval-item-added')
+    .execute();
 });

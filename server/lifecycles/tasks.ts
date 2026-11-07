@@ -45,8 +45,7 @@ export interface TaskLifecycleServices {
   };
   readonly tickets: {
     /**
-     * The tickets workflow's `taskReturn` preset, in this transaction: the owners of the task's open tickets are
-     * told. Never fails the completion.
+     * In this transaction, the owners of the task's open tickets are told. Never fails the completion.
      */
     taskCompleted(input: {
       readonly taskId: string;

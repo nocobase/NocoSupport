@@ -634,40 +634,6 @@ test("a completed task tells its open tickets' owners and leaves their status", 
     task: { id: task.id, title: '寄出备件' },
     actor: { id: lead.user.id },
   });
-
-  // Switched off: nobody is told.
-  const group = (
-    await send(lead, 'GET', '/workflows/tickets')
-  ).body.data.parameterGroups.find((g: Body) => g.key === 'taskReturn');
-  expect(
-    (
-      await send(lead, 'PUT', '/workflows/tickets/parameters/taskReturn', {
-        revision: group.revision,
-        requestId: randomUUID(),
-        values: { taskReturnEnabled: false },
-      })
-    ).status,
-  ).toBe(200);
-  const again = await ticketFor(lead, w, { ownerId: agent.user.id });
-  const second = (
-    await send(lead, 'POST', '/tasks', {
-      title: '再寄一次',
-      ownerId: lead.user.id,
-      ticketIds: [again.id],
-    })
-  ).body.data;
-  await fire(lead, 'tasks', second.id, 'complete');
-  await inbox(app).flush();
-  expect(
-    (await noticesOf(app, agent.user.id, 'ticketTaskCompleted')).filter(
-      (row) => row.subjectId === again.id,
-    ),
-  ).toEqual([]);
-  await send(lead, 'PUT', '/workflows/tickets/parameters/taskReturn', {
-    revision: group.revision + 1,
-    requestId: randomUUID(),
-    values: { taskReturnEnabled: true },
-  });
 });
 
 test('the reminder settings: one versioned record read by the sweep and by every term status', async ({
@@ -797,7 +763,6 @@ test('the presets overview answers every preset in one read', async ({
   expect(presets.map((preset) => preset.key)).toEqual([
     'autoAssignment',
     'waitingCustomer',
-    'taskReturn',
     'reopening',
     'serviceExpiring',
     'slaReminders',

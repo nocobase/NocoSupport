@@ -16,20 +16,16 @@ import type { z } from 'zod';
 import { amountOf } from '../../lifecycles/approvals.js';
 import { amountText, ruleOf } from '../../support/approvals.js';
 import {
-  APPROVAL_ITEMS_SETTINGS,
   APPROVAL_RULES_SETTINGS,
   APPROVALS_RESOURCE,
 } from '../../support/resources.js';
 import { activeUsers, userNames } from '../../support/tickets.js';
 import {
   ApprovalItem as ApprovalItemSchema,
-  ApprovalItemParams,
   ApprovalItemsQuery,
   ApprovalRule as ApprovalRuleSchema,
   ApprovalRuleInput,
   ApprovalRuleParams,
-  CreateApprovalItemInput,
-  UpdateApprovalItemInput,
   UpdateApprovalRuleInput,
   ReorderApprovalRulesInput,
 } from './approval-schemas.js';
@@ -38,7 +34,6 @@ import {
   isVersionConflict,
   iso,
   notFound,
-  precondition,
   presentValues,
   recordChanged,
   requireActionOrSettings,
@@ -83,24 +78,6 @@ async function approvalCounts(
   if (ids) query = query.where(column, 'in', [...ids]);
   const rows = await query.execute();
   return new Map(rows.map((row) => [str(row[column]), Number(row.count)]));
-}
-
-async function itemNameTaken(
-  connection: DatabaseConnection,
-  name: string,
-  exceptId?: string,
-): Promise<boolean> {
-  const rows = await connection.query
-    .selectFrom('approvalItems')
-    .select(['id', 'name'])
-    .execute();
-  const wanted = name.toLocaleLowerCase();
-  return rows.some(
-    (row) =>
-      str(row.id) !== exceptId &&
-      typeof row.name === 'string' &&
-      row.name.toLocaleLowerCase() === wanted,
-  );
 }
 
 /** Rules with their items and approvers, read once for the whole list. */
@@ -153,17 +130,8 @@ async function ruleViews(
   });
 }
 
-const itemNotFound = (id: string) =>
-  notFound('APPROVAL_ITEM_NOT_FOUND', `Approval item ${id} was not found.`);
 const ruleNotFound = (id: string) =>
   notFound('APPROVAL_RULE_NOT_FOUND', `Approval rule ${id} was not found.`);
-const nameTaken = () =>
-  fieldError(
-    'name',
-    'ITEM_NAME_TAKEN',
-    'Another approval item has this name.',
-    'ALREADY_EXISTS',
-  );
 
 async function checkRuleRefs(
   connection: DatabaseConnection,
@@ -204,31 +172,17 @@ export function approvalSettingsRoutes(
 
   // Items
 
-  const itemsUpdate = requireSettings(APPROVAL_ITEMS_SETTINGS, 'update');
   const itemTags = ['Approval items'];
-  const itemDescription = (action: 'read' | 'update') =>
-    `Requires the \`${APPROVAL_ITEMS_SETTINGS}\` settings item's \`${action}\`.`;
-
-  const readItem = async (id: string) => {
-    const row = await root()
-      .repository('approvalItems')
-      .findOne({ filter: { id } });
-    if (!row) return undefined;
-    return itemView(
-      row,
-      (await approvalCounts(root(), 'itemId', [id])).get(id) ?? 0,
-    );
-  };
 
   routes.get(
     '/approvalItems',
     authenticate,
     authorization,
-    // The approval form's item select reads it too.
+    // Fixed in code by the seeds: the approval form's select and the rules' select read it.
     requireActionOrSettings(
       [{ resource: APPROVALS_RESOURCE, action: 'create' }],
       {
-        id: APPROVAL_ITEMS_SETTINGS,
+        id: APPROVAL_RULES_SETTINGS,
         action: 'read',
       },
     ),
@@ -236,7 +190,7 @@ export function approvalSettingsRoutes(
       tags: itemTags,
       summary: 'List approval items',
       operationId: 'listApprovalItems',
-      description: `Requires the \`${APPROVAL_ITEMS_SETTINGS}\` settings item's \`read\`, or \`${APPROVALS_RESOURCE}\` \`create\` (the approval form). The items in display order, with how many approvals use each; \`enabled=true\` leaves out the disabled ones.`,
+      description: `Requires the \`${APPROVAL_RULES_SETTINGS}\` settings item's \`read\`, or \`${APPROVALS_RESOURCE}\` \`create\` (the approval form). The items in display order, with how many approvals use each; \`enabled=true\` leaves out the disabled ones.`,
       responses: {
         '200': listResponse(ApprovalItemSchema),
         ...apiErrorResponses,
@@ -257,178 +211,6 @@ export function approvalSettingsRoutes(
         data: rows.map((row) => itemView(row, used.get(str(row.id)) ?? 0)),
         meta: { total: rows.length },
       });
-    },
-  );
-
-  routes.post(
-    '/approvalItems',
-    authenticate,
-    authorization,
-    itemsUpdate,
-    describeRoute({
-      tags: itemTags,
-      summary: 'Create an approval item',
-      operationId: 'createApprovalItem',
-      description: itemDescription('update'),
-      responses: {
-        '201': dataResponse(ApprovalItemSchema, 'The created item.'),
-        ...apiErrorResponses,
-        '409': apiErrorResponse(
-          409,
-          'Another item has this name (`ITEM_NAME_TAKEN`).',
-        ),
-      },
-    }),
-    apiValidator('json', CreateApprovalItemInput),
-    async (c) => {
-      const input = c.req.valid('json');
-      const record = await database.transaction(async (connection) => {
-        if (await itemNameTaken(connection, input.name)) throw nameTaken();
-        const id = randomUUID();
-        const now = new Date();
-        const { record } = await connection
-          .repository('approvalItems')
-          .createOne({
-            values: {
-              id,
-              key: `custom-${id.slice(0, 8)}`,
-              name: input.name,
-              builtIn: false,
-              sort: input.sort,
-              enabled: input.enabled,
-              createdAt: now,
-              updatedAt: now,
-            },
-          });
-        return record;
-      });
-      return c.json({ data: itemView(record, 0) }, 201);
-    },
-  );
-
-  routes.patch(
-    '/approvalItems/:itemId',
-    authenticate,
-    authorization,
-    itemsUpdate,
-    describeRoute({
-      tags: itemTags,
-      summary: 'Update an approval item',
-      operationId: 'updateApprovalItem',
-      description: `${itemDescription('update')} Rename (null restores a built-in's label), reorder, enable or disable. A disabled item stays on the approvals that use it and is no longer offered.`,
-      responses: {
-        '200': dataResponse(ApprovalItemSchema, 'The updated item.'),
-        ...apiErrorResponses,
-        '400': apiErrorResponse(
-          400,
-          'A custom item needs a name (`INVALID_INPUT`).',
-        ),
-        '404': apiErrorResponse(
-          404,
-          'The item does not exist (`APPROVAL_ITEM_NOT_FOUND`).',
-        ),
-        '409': apiErrorResponse(
-          409,
-          'Another item has this name (`ITEM_NAME_TAKEN`), or someone saved it since it was read (`RECORD_CHANGED`).',
-        ),
-      },
-    }),
-    apiValidator('param', ApprovalItemParams),
-    apiValidator('json', UpdateApprovalItemInput),
-    async (c) => {
-      const { itemId } = c.req.valid('param');
-      const input = c.req.valid('json');
-      try {
-        const record = await database.transaction(async (connection) => {
-          const repository = connection.repository('approvalItems');
-          const current = await repository.findOne({ filter: { id: itemId } });
-          if (!current) throw itemNotFound(itemId);
-          if (input.name === null && !current.builtIn)
-            throw fieldError(
-              'name',
-              'INVALID_INPUT',
-              'A custom item needs a name.',
-            );
-          if (
-            input.name &&
-            (await itemNameTaken(connection, input.name, itemId))
-          )
-            throw nameTaken();
-          const { record } = await repository.updateOne({
-            filter: { id: itemId },
-            ifVersion: input.version,
-            values: {
-              ...presentValues(input, ['name', 'sort', 'enabled']),
-              updatedAt: new Date(),
-            },
-          });
-          return record;
-        });
-        const used = await approvalCounts(root(), 'itemId', [itemId]);
-        return c.json({ data: itemView(record, used.get(itemId) ?? 0) });
-      } catch (error) {
-        if (isVersionConflict(error))
-          throw recordChanged(await readItem(itemId));
-        throw error;
-      }
-    },
-  );
-
-  routes.delete(
-    '/approvalItems/:itemId',
-    authenticate,
-    authorization,
-    itemsUpdate,
-    describeRoute({
-      tags: itemTags,
-      summary: 'Delete an approval item',
-      operationId: 'deleteApprovalItem',
-      description: `${itemDescription('update')} Only a custom item no approval or rule uses; disable one in use instead.`,
-      responses: {
-        '204': emptyResponse('The item was deleted.'),
-        ...apiErrorResponses,
-        '400': apiErrorResponse(
-          400,
-          'A built-in (`ITEM_BUILT_IN`), or used by approvals or rules (`ITEM_IN_USE`).',
-        ),
-        '404': apiErrorResponse(
-          404,
-          'The item does not exist (`APPROVAL_ITEM_NOT_FOUND`).',
-        ),
-      },
-    }),
-    apiValidator('param', ApprovalItemParams),
-    async (c) => {
-      const { itemId } = c.req.valid('param');
-      await database.transaction(async (connection) => {
-        const repository = connection.repository('approvalItems');
-        const current = await repository.findOne({ filter: { id: itemId } });
-        if (!current) throw itemNotFound(itemId);
-        if (current.builtIn)
-          throw precondition(
-            'ITEM_BUILT_IN',
-            'A built-in item cannot be deleted; disable it instead.',
-          );
-        const [approval, rule] = await Promise.all([
-          connection.query
-            .selectFrom('approvals')
-            .select('id')
-            .where('itemId', '=', itemId)
-            .executeTakeFirst(),
-          connection.query
-            .selectFrom('approvalRules')
-            .select('id')
-            .where('itemId', '=', itemId)
-            .executeTakeFirst(),
-        ]);
-        if (approval || rule)
-          throw precondition(
-            'ITEM_IN_USE',
-            'Approvals or rules use this item; disable it instead.',
-          );
-        await repository.deleteOne({ filter: { id: itemId } });
-      });
-      return c.body(null, 204);
     },
   );
 

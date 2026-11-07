@@ -83,6 +83,8 @@ let tags: (typeof tag)[] = [tag];
 let reorderTags: (call: ApiCall) => unknown;
 let patchTag: (call: ApiCall) => unknown;
 let postTag: (call: ApiCall) => unknown;
+let workflowUpdate = false;
+let waitingEnabled = true;
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'tags') return { data: tags };
   if (call.method === 'POST' && call.path === 'tags/reorder')
@@ -141,16 +143,10 @@ const api = vi.fn((call: ApiCall) => {
             title: 'Waiting for the customer',
             revision: 1,
             values: {
-              waitingCustomerEnabled: true,
+              waitingCustomerEnabled: waitingEnabled,
               remindAfterDays: 3,
               closeAfterDays: 9,
             },
-          },
-          {
-            key: 'taskReturn',
-            title: 'Back to the owner',
-            revision: 1,
-            values: { taskReturnEnabled: true },
           },
           {
             key: 'reopening',
@@ -159,7 +155,19 @@ const api = vi.fn((call: ApiCall) => {
             values: { reopenWithinDays: 1 },
           },
         ],
-        can: { update: false },
+        can: { update: workflowUpdate },
+      },
+    };
+  if (
+    call.method === 'PUT' &&
+    call.path === 'workflows/tickets/parameters/reopening'
+  )
+    return {
+      data: {
+        key: 'reopening',
+        title: 'Reopening',
+        revision: 2,
+        values: (call.json as { values: unknown }).values,
       },
     };
   if (call.method === 'GET' && call.path === 'workflows/tickets/executions')
@@ -195,6 +203,8 @@ function render(route: string, grants: Grants = admin) {
 
 beforeEach(() => {
   api.mockClear();
+  workflowUpdate = false;
+  waitingEnabled = true;
   patchTag = (call) => ({
     data: { ...tag, ...(call.json as object), version: 3 },
   });
@@ -475,12 +485,88 @@ describe('the ticket flow diagram', () => {
     // This fixture's reader may not update, so a chip is words and nothing links to parameters.
     expect(
       screen.queryByRole('button', {
-        name: enUS.workflows.params.nodeLinks.reopening,
+        name: enUS.workflows.params.nodeLinks.waitingCustomer,
       }),
     ).not.toBeInTheDocument();
     expect(
       within(diagram).queryByRole('button', { name: /After 9 days/u }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens a line's settings over the diagram, asks before losing them, and closes once saved", async () => {
+    workflowUpdate = true;
+    const user = userEvent.setup();
+    await render('/settings/workflows/definitions/tickets');
+    const { params } = enUS.workflows;
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Customer replies within 1 day/u,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: params.groups.reopening,
+    });
+    expect(
+      screen.queryByRole('region', { name: enUS.workflows.parameters }),
+    ).not.toBeInTheDocument();
+    const days = within(dialog).getByLabelText(params.reopenWithinDays);
+    await user.clear(days);
+    await user.type(days, '14');
+    await user.keyboard('{Escape}');
+    await user.click(
+      await screen.findByRole('button', { name: enUS.supportEdit.keepEditing }),
+    );
+    expect(days).toHaveValue('14');
+    await user.click(
+      within(dialog).getByRole('button', { name: enUS.actions.save }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: params.groups.reopening }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PUT',
+        path: 'workflows/tickets/parameters/reopening',
+        json: expect.objectContaining({
+          revision: 1,
+          values: { reopenWithinDays: 14 },
+        }),
+      }),
+    );
+  });
+
+  it('opens the group its address names, read-only for who may not update', async () => {
+    await render('/settings/workflows/definitions/tickets#reopening');
+    const { params } = enUS.workflows;
+    const dialog = await screen.findByRole('dialog', {
+      name: params.groups.reopening,
+    });
+    expect(
+      within(dialog).getByLabelText(params.reopenWithinDays),
+    ).toBeDisabled();
+    expect(
+      within(dialog).queryByRole('button', { name: enUS.actions.save }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a way to the waiting settings once their line is switched off', async () => {
+    workflowUpdate = true;
+    waitingEnabled = false;
+    const user = userEvent.setup();
+    await render('/settings/workflows/definitions/tickets');
+    const { params } = enUS.workflows;
+    await user.click(
+      await screen.findByRole('button', {
+        name: params.nodeLinks.waitingCustomer,
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', {
+        name: params.groups.waitingCustomer,
+      }),
+    ).toBeInTheDocument();
   });
 });
 

@@ -1,17 +1,18 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '#components/ui/card';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
 import {
   Field,
   FieldDescription,
@@ -29,6 +30,8 @@ import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { DiscardDialog } from '../tickets/discard-dialog.js';
+import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { wholeNumber } from './numbers.js';
 import {
   GROUP_SPECS,
@@ -89,25 +92,26 @@ type Problem =
 
 const GROUP_DESCRIPTION: Readonly<Record<string, string>> = {
   waitingCustomer: 'workflowPresets.waiting.description',
-  taskReturn: 'workflowPresets.taskReturn.description',
   reopening: 'workflowPresets.reopen.description',
 };
 
 /**
- * One parameter group as a Card with its own form and Save (design §4.1): complete-group saves with the revision read
+ * One parameter group in a dialog opened from the diagram, with its own form and Save (design §4.1): complete-group saves with the revision read
  * and a request id kept for retries of the same values (a resend replays, lifecycle.md §5); a 409 keeps the draft until
  * Load latest; an unknown outcome offers Save again and Check current values; a 403 turns the Card read-only, focus on its heading.
  */
-export function ParameterGroupCard({
+export function ParameterGroupDialog({
   workflow,
   group,
   canUpdate,
   onSaved,
+  onClose,
 }: {
   readonly workflow: string;
   readonly group: ParameterGroup;
   readonly canUpdate: boolean;
   readonly onSaved: () => void;
+  readonly onClose: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -123,11 +127,18 @@ export function ParameterGroupCard({
   const [saving, setSaving] = useState(false);
   const requestRef = useRef<{ input: string; id: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const dirty = spec ? !sameDraft(draft, draftOf(base, spec), spec) : false;
+  const dirtyRef = useRef(dirty);
+  const savingRef = useRef(saving);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+    savingRef.current = saving;
+  }, [dirty, saving]);
+  const guard = useDiscardGuard(() => !savingRef.current, dirtyRef);
   if (!spec) return null;
   const groupSpec = spec;
 
   const readOnly = !canUpdate || problem === 'forbidden';
-  const dirty = !sameDraft(draft, draftOf(base, spec), spec);
   const title = t(`workflows.params.groups.${group.key}`);
 
   function focusField(key: string): void {
@@ -211,6 +222,7 @@ export function ParameterGroupCard({
         title: t('workflows.params.savedGroup', { group: title }),
       });
       onSaved();
+      onClose();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       const status = statusOf(failure);
@@ -259,29 +271,36 @@ export function ParameterGroupCard({
   }
 
   return (
-    <Card id={spec.anchor} className='min-w-0 scroll-mt-20'>
-      <CardHeader>
-        <CardTitle>
-          <h2
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (next) return;
+        void Promise.resolve(guard.beforeClose()).then((close) => {
+          if (close) onClose();
+        });
+      }}
+    >
+      <DialogContent className='sm:max-w-md'>
+        <DialogHeader>
+          <DialogTitle
             ref={headingRef}
             id={parameterHeadingId(group.key)}
             tabIndex={-1}
             className='outline-none'
           >
             {title}
-          </h2>
-        </CardTitle>
-        {/* What the preset does, as on Presets (T4.1); readers also learn why the fields are disabled. */}
-        <CardDescription>
-          {GROUP_DESCRIPTION[group.key]
-            ? t(GROUP_DESCRIPTION[group.key])
-            : null}
-          {readOnly ? ` ${t('workflows.params.readOnlyHint')}` : null}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+          </DialogTitle>
+          {/* What the preset does, as on Presets (T4.1); readers also learn why the fields are disabled. */}
+          <DialogDescription>
+            {GROUP_DESCRIPTION[group.key]
+              ? t(GROUP_DESCRIPTION[group.key])
+              : null}
+            {readOnly ? ` ${t('workflows.params.readOnlyHint')}` : null}
+          </DialogDescription>
+        </DialogHeader>
         <form
           noValidate
+          className='flex flex-col gap-6'
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -370,21 +389,11 @@ export function ParameterGroupCard({
                     id={parameterFieldId(group.key, field.key)}
                     checked={draft[field.key] === true}
                     disabled={readOnly}
-                    aria-describedby={`${parameterFieldId(group.key, field.key)}-hint`}
                     onCheckedChange={(next: boolean) => change(field.key, next)}
                   />
-                  <div className='flex flex-col gap-0.5'>
-                    <FieldLabel
-                      htmlFor={parameterFieldId(group.key, field.key)}
-                    >
-                      {t('workflows.params.enabled')}
-                    </FieldLabel>
-                    <FieldDescription
-                      id={`${parameterFieldId(group.key, field.key)}-hint`}
-                    >
-                      {t('workflows.params.enabledHint')}
-                    </FieldDescription>
-                  </div>
+                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
+                    {t('workflows.params.enabled')}
+                  </FieldLabel>
                 </Field>
               ) : (
                 <Field
@@ -415,11 +424,12 @@ export function ParameterGroupCard({
                       </InputGroupText>
                     </InputGroupAddon>
                   </InputGroup>
-                  <FieldDescription>
-                    {field.key === 'reopenWithinDays'
-                      ? `${t('workflows.params.hint')} ${t('workflows.params.effective')}`
-                      : t(`workflows.params.${field.key}Hint`)}
-                  </FieldDescription>
+                  {/* The dialog's description says what the group does; only what it leaves out goes here. */}
+                  {field.key === 'reopenWithinDays' ? (
+                    <FieldDescription>
+                      {t('workflows.params.effective')}
+                    </FieldDescription>
+                  ) : null}
                   {errors[field.key] ? (
                     <FieldError>{errors[field.key]}</FieldError>
                   ) : null}
@@ -429,21 +439,26 @@ export function ParameterGroupCard({
             {spec.note ? (
               <p className='text-sm text-muted-foreground'>{t(spec.note)}</p>
             ) : null}
-            {readOnly ? null : (
-              <div className='flex justify-end'>
-                <Button
-                  type='submit'
-                  disabled={saving || !dirty || problem === 'changed'}
-                  focusableWhenDisabled
-                >
-                  {saving ? <Spinner data-icon='inline-start' /> : null}
-                  {saving ? t('actions.saving') : t('actions.save')}
-                </Button>
-              </div>
-            )}
           </FieldGroup>
+          {readOnly ? null : (
+            <DialogFooter>
+              <Button
+                type='submit'
+                disabled={saving || !dirty || problem === 'changed'}
+                focusableWhenDisabled
+              >
+                {saving ? <Spinner data-icon='inline-start' /> : null}
+                {saving ? t('actions.saving') : t('actions.save')}
+              </Button>
+            </DialogFooter>
+          )}
         </form>
-      </CardContent>
-    </Card>
+        <DiscardDialog
+          {...guard.dialog}
+          title={t('supportEdit.discardTitle')}
+          description={t('supportEdit.discardDescription')}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }

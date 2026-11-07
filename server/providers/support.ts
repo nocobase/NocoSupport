@@ -24,7 +24,6 @@ import {
   SERVICES_SETTINGS,
   supportTitle,
   TAGS_SETTINGS,
-  APPROVAL_ITEMS_SETTINGS,
   APPROVAL_RULES_SETTINGS,
   ASSIGNMENT_RULES_SETTINGS,
   API_CLIENTS_SETTINGS,
@@ -295,7 +294,6 @@ export default class SupportProvider extends ServiceProvider<Application> {
     for (const [id, key] of [
       [SERVICES_SETTINGS, 'services'],
       [TAGS_SETTINGS, 'tags'],
-      [APPROVAL_ITEMS_SETTINGS, 'approvalItems'],
       [APPROVAL_RULES_SETTINGS, 'approvalRules'],
       [ASSIGNMENT_RULES_SETTINGS, 'assignmentRules'],
       [FILES_SETTINGS, 'attachments'],
