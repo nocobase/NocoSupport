@@ -292,7 +292,9 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
         }
       />
       <MailFailure error={error} />
-      {connect.can && connecting && accounts.data ? (
+      {/* Kept mounted while the accounts reload, which they do as soon as connecting makes the service account:
+          remounting would empty what was typed while the connection is still being tried. */}
+      {connect.can && connecting ? (
         <Card className='max-w-4xl'>
           <CardHeader>
             <CardTitle>{t('mail.connect')}</CardTitle>
@@ -300,7 +302,7 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           </CardHeader>
           <CardContent>
             <ConnectForm
-              providers={accounts.data.data.providers}
+              providers={accounts.data?.data.providers ?? []}
               busy={busy}
               onConnect={(request) => void connectMailbox(request)}
               onAuthorize={(provider) => void authorize(provider)}

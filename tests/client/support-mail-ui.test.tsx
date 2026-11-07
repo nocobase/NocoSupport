@@ -491,6 +491,54 @@ it('finds the servers from the address, so a mailbox connects with its address a
   expect(screen.getByRole('button', { name: enUS.actions.save })).toBeEnabled();
 });
 
+it('keeps what was typed while connecting, and after a refused connection', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  let refuse = true;
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new',
+    grants,
+    api: (call) => {
+      if (call.method === 'POST')
+        posted.push({ path: call.path, json: call.json });
+      if (call.path === 'supportMailboxes/detect')
+        return {
+          data: { kind: 'server', name: 'Google Workspace', server: workspace },
+        };
+      if (
+        call.path === 'supportMailboxes/serviceUsers' &&
+        call.method === 'POST'
+      )
+        return { data: { id: 'service-1', name: 'help@acme.test' } };
+      if (call.path === 'supportMailboxes/connect')
+        return refuse
+          ? apiError(400, 'MAIL_ACCOUNT_INVALID')
+          : { data: { id: 'account-new' } };
+      if (call.path.startsWith('supportMailboxes/accounts'))
+        return { data: { accounts: [], identities: [], providers: [] } };
+      return answers(call);
+    },
+  });
+  await user.type(
+    await screen.findByLabelText(/^Email address/),
+    'help@acme.test',
+  );
+  await screen.findByText(/Connects through Google Workspace/);
+  await user.type(screen.getByLabelText(/^Password/), 'wrong-code');
+  // Unchanged servers keep the found service's name.
+  await user.click(
+    screen.getByRole('button', { name: enUS.mail.changeServer }),
+  );
+  await user.click(screen.getByRole('button', { name: enUS.mail.connect }));
+  await screen.findByText(enUS.mail.reasons.MAIL_ACCOUNT_INVALID);
+  expect(screen.getByLabelText(/^Email address/)).toHaveValue('help@acme.test');
+  expect(screen.getByLabelText(/^Password/)).toHaveValue('wrong-code');
+  expect(
+    posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+  ).toMatchObject({ server: { name: 'Google Workspace' } });
+  refuse = false;
+});
+
 it('asks for the servers when none are found, and lets found ones be changed', async () => {
   const user = userEvent.setup();
   const posted: { path: string; json: unknown }[] = [];

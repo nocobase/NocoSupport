@@ -113,7 +113,12 @@ export function ConnectForm({
     if (!endpoints) return;
     onConnect({
       server: {
-        name: result?.kind === 'server' && !manual ? result.name : domain,
+        // The found service's name, unless the servers were changed into others.
+        name:
+          result?.kind === 'server' &&
+          (!manual || JSON.stringify(manual) === JSON.stringify(result.server))
+            ? result.name
+            : domain,
         ...endpoints,
       },
       address: address.trim(),
