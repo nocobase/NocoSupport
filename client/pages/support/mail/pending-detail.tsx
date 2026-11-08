@@ -43,6 +43,7 @@ import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import { RequiredMark } from '../required-mark.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import type { Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
@@ -423,9 +424,11 @@ function PendingBody({
           <div className={`${GRID} ${FORM_ROWS}`}>
             <FieldLabel htmlFor='mail-ticket-title'>
               {t('mail.ticketTitle')}
+              <RequiredMark />
             </FieldLabel>
             <Input
               id='mail-ticket-title'
+              aria-required='true'
               value={title}
               maxLength={255}
               onChange={(e) => setTitle(e.target.value)}
@@ -478,7 +481,10 @@ function PendingBody({
                 </Select>
               )}
             </div>
-            <FieldLabel htmlFor='mail-company'>{t('mail.company')}</FieldLabel>
+            <FieldLabel htmlFor='mail-company'>
+              {t('mail.company')}
+              <RequiredMark />
+            </FieldLabel>
             {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
             <div className='min-w-0'>
               <RemotePicker
@@ -494,7 +500,10 @@ function PendingBody({
                 disabled={busy || outcome.unknown}
               />
             </div>
-            <span className='text-sm font-medium'>{t('mail.contact')}</span>
+            <span className='flex items-center gap-2 text-sm font-medium'>
+              {t('mail.contact')}
+              <RequiredMark />
+            </span>
             <ToggleGroup
               value={[create ? 'new' : 'existing']}
               aria-label={t('mail.contact')}
@@ -516,12 +525,14 @@ function PendingBody({
               <>
                 <FieldLabel htmlFor='mail-contact-name'>
                   {t('mail.contactName')}
+                  <RequiredMark />
                 </FieldLabel>
                 <Input
                   id='mail-contact-name'
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
+                  aria-required='true'
                   disabled={busy || outcome.unknown}
                 />
                 <ReadOnlyField
