@@ -60,15 +60,14 @@ function apiFor(
 
 const render = (
   api: ReturnType<typeof apiFor>,
-  options: { handle?: boolean; onSaved?: () => void } = {},
+  options: { handle?: boolean; onAgentsOn?: (on: boolean) => void } = {},
 ) =>
   renderSupport(
     <TicketAgentCard
       ticket={ticket(options.handle ?? true)}
-      onSaved={options.onSaved ?? vi.fn()}
-      onNotFound={vi.fn()}
       revision={0}
       onAssisted={vi.fn()}
+      onAgentsOn={options.onAgentsOn}
     />,
     { api, grants: {} },
   );
@@ -80,9 +79,12 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   expect(screen.queryByRole('region', { name: copy.title })).toBeNull();
 });
 
-it('offers the assistant while they are on, even with nothing to say', async () => {
-  render(apiFor({}));
-  expect(await screen.findByRole('button', { name: copy.ask })).toBeTruthy();
+it('tells the page the agents are on, which offers the assistant beside the composer, and draws nothing with nothing to say', async () => {
+  const onAgentsOn = vi.fn();
+  render(apiFor({}), { onAgentsOn });
+  await waitFor(() => expect(onAgentsOn).toHaveBeenCalledWith(true));
+  expect(screen.queryByRole('region', { name: copy.title })).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.ask })).toBeNull();
 });
 
 it('shows the summary and asks for one by itself only when one is needed', async () => {
@@ -94,6 +96,19 @@ it('shows the summary and asks for one by itself only when one is needed', async
       api.mock.calls.filter(([call]) => call.path.endsWith('/agentSummary')),
     ).toHaveLength(1),
   );
+});
+
+it('says when the summary was written, and that a newer one is coming', async () => {
+  const at = new Date(Date.now() - 3 * 60_000).toISOString();
+  render(apiFor({ summary: { state: 'pending', text: 'Old summary.', at } }));
+  expect(await screen.findByText('Old summary.')).toBeTruthy();
+  const line = screen.getByText(
+    (_, element) =>
+      element?.tagName === 'P' &&
+      (element.textContent ?? '').startsWith(copy.summaryAt),
+  );
+  expect(line.textContent).toContain(copy.summaryUpdating);
+  expect(line.querySelector('time')?.getAttribute('datetime')).toBe(at);
 });
 
 it('offers a failed summary again, without asking by itself', async () => {
@@ -112,61 +127,17 @@ it('offers a failed summary again, without asking by itself', async () => {
   );
 });
 
-it('accepts one suggestion through the ticket, keeping the tags it has', async () => {
-  const onSaved = vi.fn();
-  const api = apiFor({ suggestions: [tagSuggestion, prioritySuggestion] });
-  render(api, { onSaved });
-  const user = userEvent.setup();
-  expect(await screen.findByText('Everyone is locked out.')).toBeTruthy();
-  await user.click(
-    screen.getByRole('button', { name: `${copy.accept} Outage` }),
+it('leaves what triage proposes to the timeline', async () => {
+  render(
+    apiFor({
+      summary: { state: 'ready', text: 'Locked out.' },
+      suggestions: [tagSuggestion, prioritySuggestion],
+    }),
   );
-  await waitFor(() => {
-    const patch = api.mock.calls.find(([call]) => call.method === 'PATCH');
-    expect(patch?.[0].json).toEqual({
-      version: 4,
-      suggestionIds: ['s-1'],
-      tagIds: ['tag-0', 'tag-1'],
-    });
-  });
-  await waitFor(() => expect(onSaved).toHaveBeenCalled());
-});
-
-it('accepts them all at once', async () => {
-  const api = apiFor({ suggestions: [tagSuggestion, prioritySuggestion] });
-  render(api);
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: copy.acceptAll }));
-  await waitFor(() => {
-    const patch = api.mock.calls.find(([call]) => call.method === 'PATCH');
-    expect(patch?.[0].json).toEqual({
-      version: 4,
-      suggestionIds: ['s-1', 's-2'],
-      tagIds: ['tag-0', 'tag-1'],
-      priority: 'urgent',
-    });
-  });
-});
-
-it('rejects one, and who cannot handle the ticket only reads', async () => {
-  const api = apiFor({ suggestions: [tagSuggestion] });
-  render(api);
-  const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: `${copy.reject} Outage` }),
-  );
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.method === 'POST' &&
-          call.path.endsWith('/agentSuggestions/s-1/reject'),
-      ),
-    ).toBe(true),
-  );
-  cleanup();
-  render(apiFor({ suggestions: [tagSuggestion] }), { handle: false });
-  expect(await screen.findByText('Everyone is locked out.')).toBeTruthy();
+  expect(await screen.findByText('Locked out.')).toBeTruthy();
+  expect(screen.queryByText(copy.suggestions)).toBeNull();
+  expect(screen.queryByText('Everyone is locked out.')).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.acceptAll })).toBeNull();
   expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
 });
 
@@ -279,13 +250,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
   });
   const onAssisted = vi.fn();
   renderSupport(
-    <TicketAgentCard
-      ticket={ticket()}
-      onSaved={vi.fn()}
-      onNotFound={vi.fn()}
-      revision={0}
-      onAssisted={onAssisted}
-    />,
+    <TicketAgentCard ticket={ticket()} revision={0} onAssisted={onAssisted} />,
     { api, grants: {} },
   );
   expect(

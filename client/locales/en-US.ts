@@ -348,6 +348,8 @@ const enUS = {
     title: 'Agent',
     summary: 'Summary',
     summarizing: 'Writing a summary…',
+    summaryAt: 'Written',
+    summaryUpdating: 'updating',
     summaryFailed: 'The summary could not be written.',
     retry: 'Retry',
     thinking: 'Reading this ticket…',
@@ -359,6 +361,10 @@ const enUS = {
     acceptAll: 'Accept all',
     triage: {
       line: 'Agent triage suggested {{items}}',
+      lineAll: 'Agent triage ({{outcome}}) suggested {{items}}',
+      waiting: 'Agent triage suggests:',
+      priorityRow: 'Priority:',
+      tagsRow: 'Tags:',
       none: 'Agent triage: nothing new to suggest',
       noneWithPriority:
         'Agent triage judged the priority {{priority}}, nothing new to suggest',

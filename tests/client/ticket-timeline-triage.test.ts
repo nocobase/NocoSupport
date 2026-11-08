@@ -101,6 +101,26 @@ describe('the ticket timeline', () => {
     ).toBe(
       'Agent 分诊：建议优先级“紧急”（Super Admin 已接受）、标签“数据同步”（待处理）',
     );
+    // One outcome for them all is said once.
+    expect(
+      triageSentence(
+        triage('2026-11-08T10:00:00.000Z', {
+          suggestions: ['sync', 'urgent'].map((value) => ({
+            id: value,
+            action: value === 'urgent' ? 'setPriority' : 'addTag',
+            value,
+            tag:
+              value === 'urgent'
+                ? null
+                : { id: value, name: '数据同步', color: 'blue' },
+            status: 'expired',
+            decidedBy: null,
+            decidedAt: null,
+          })),
+        }),
+        t,
+      ),
+    ).toBe('Agent 分诊（已失效）：建议优先级“紧急”、标签“数据同步”');
     expect(triageSentence(triage('2026-11-08T10:00:00.000Z'), t)).toBe(
       'Agent 分诊：判断优先级为“低”，没有新的建议',
     );

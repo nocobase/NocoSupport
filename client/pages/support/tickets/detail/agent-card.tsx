@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, SparklesIcon, XIcon } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -13,18 +13,13 @@ import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
-import { PriorityBadge, TagBadge } from '../../badges.js';
-import { useInlineSave } from '../../use-inline-save.js';
-import type { Priority } from '../../values.js';
+import { RelativeTime } from '../../relative-time.js';
+import { useTicketFormat } from '../format.js';
+
 import type { TagRef, TicketDetail } from '../types.js';
-import { TicketAssistant } from './ticket-assistant.js';
+import { useSuggestionsChanged } from './agent-triage-data.js';
 
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
@@ -32,6 +27,8 @@ interface Insights {
   readonly summary: {
     readonly state: 'off' | 'none' | 'needed' | 'pending' | 'ready' | 'failed';
     readonly text: string | null;
+    /** When the summary shown was written. */
+    readonly at: string | null;
   };
   readonly triagePending: boolean;
   readonly customerReply: {
@@ -80,25 +77,25 @@ interface Suggestion {
 const POLL_MS = 3000;
 
 /**
- * What the agents say about a ticket, at the top of its side column: a summary for whoever just opened it, and what they
- * propose for a person to accept or reject. Accepting goes through the ticket's ordinary update.
+ * What the agents say about a ticket, at the top of its side column: a summary for whoever just opened it, and what
+ * waits on a person beyond the timeline. What triage proposes is decided on the timeline (`TriageActivity`).
  */
 export function TicketAgentCard({
   ticket,
-  onSaved,
-  onNotFound,
   revision,
   onAssisted,
+  onAgentsOn,
 }: {
   readonly ticket: TicketDetail;
-  readonly onSaved: (ticket: TicketDetail) => void;
-  readonly onNotFound: () => void;
+  /** Whether the agents are on, as the card reads it: the page offers the assistant beside the composer then. */
+  readonly onAgentsOn?: (on: boolean) => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the card reads again. */
   readonly revision: number;
   /** The assistant may have written to the ticket: read it again. */
   readonly onAssisted: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const api = useApiClient();
   const toaster = useToaster();
   const location = useLocation();
@@ -108,20 +105,17 @@ export function TicketAgentCard({
     { keepPreviousData: true },
   );
   const insights = data?.data;
-  const { saving, save } = useInlineSave<TicketDetail>({
-    path,
-    record: ticket,
-    onSaved: (saved) => {
-      onSaved(saved);
-      reload();
-    },
-    onNotFound,
-    fieldMessage: () => t('supportEdit.saveFailed'),
-  });
-  const [rejecting, setRejecting] = useState<string>();
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
+
+  const enabled = insights?.enabled;
+  useEffect(() => {
+    if (enabled !== undefined) onAgentsOn?.(enabled);
+  }, [enabled, onAgentsOn]);
+
+  // Decided on the timeline: read again, as accepting there changes the ticket.
+  useSuggestionsChanged(ticket.id, reload);
 
   // The ticket moved: read again. The first read is the hook's own.
   const seenRevisionRef = useRef(revision);
@@ -156,7 +150,6 @@ export function TicketAgentCard({
   }, [summaryState, askKey, request]);
 
   if (!insights) return null;
-  const suggestions = insights.suggestions;
   const handedOver = Boolean(insights.customerReply?.handoff);
   const groups = insights.groups ?? [];
   const asked = insights.request ?? null;
@@ -167,45 +160,17 @@ export function TicketAgentCard({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
+  // The assistant is offered beside the composer, so a card with nothing else to say is not drawn.
   if (
-    !insights.enabled &&
     !handedOver &&
     !sentReply &&
     !groups.length &&
     !asked &&
     !hasSummary &&
-    !suggestions.length &&
     !insights.triagePending
   )
     return null;
 
-  const accept = (chosen: readonly Suggestion[]): void => {
-    const tagIds = chosen.flatMap((item) =>
-      item.action === 'addTag' ? [item.value] : [],
-    );
-    const priority = chosen.find((item) => item.action === 'setPriority');
-    void save('agent', null, {
-      suggestionIds: chosen.map((item) => item.id),
-      ...(tagIds.length
-        ? { tagIds: [...ticket.tags.map((tag) => tag.id), ...tagIds] }
-        : {}),
-      ...(priority ? { priority: priority.value } : {}),
-    });
-  };
-  const reject = async (item: Suggestion): Promise<void> => {
-    setRejecting(item.id);
-    try {
-      await api.request({
-        path: `${path}/agentSuggestions/${encodeURIComponent(item.id)}/reject`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.rejectFailed') });
-    } finally {
-      setRejecting(undefined);
-      reload();
-    }
-  };
   // The reply stays with the customer; marking it counts against the agent sending again.
   const flag = async (runId: string): Promise<void> => {
     setFlagging(true);
@@ -267,8 +232,6 @@ export function TicketAgentCard({
       reload();
     }
   };
-  const busy = saving !== null || rejecting !== undefined;
-  const reason = suggestions[0]?.reason;
 
   return (
     <section
@@ -276,12 +239,24 @@ export function TicketAgentCard({
       className='flex flex-col gap-3 border-b pb-4'
     >
       <div className='flex items-center justify-between gap-2'>
-        <h2 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+        {/* Titled as the side column's other cards are. */}
+        <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
           <SparklesIcon className='size-3.5' aria-hidden />
-          {t('ticketAgent.title')}
+          {/* What the card mostly holds now that triage is decided on the timeline; the region keeps the agents' name. */}
+          {t('ticketAgent.summary')}
         </h2>
-        {insights.enabled ? (
-          <TicketAssistant ticketId={ticket.id} onChanged={onAssisted} />
+        {/* When it was written, so whoever reads it knows what it can have read; a newer one may be on its way. */}
+        {insights.summary.text && insights.summary.at ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('ticketAgent.summaryAt')}{' '}
+            <RelativeTime
+              at={insights.summary.at}
+              full={format.fullDateTime(insights.summary.at)}
+            />
+            {summaryState === 'pending'
+              ? ` · ${t('ticketAgent.summaryUpdating')}`
+              : ''}
+          </p>
         ) : null}
       </div>
       {insights.customerReply?.handoff ? (
@@ -433,91 +408,8 @@ export function TicketAgentCard({
           </Button>
         </div>
       ) : null}
-      {suggestions.length ? (
-        <div className='flex flex-col gap-2'>
-          <div className='flex items-center justify-between gap-2'>
-            <h3 className='text-xs text-muted-foreground'>
-              {t('ticketAgent.suggestions')}
-            </h3>
-            {ticket.can.handle && suggestions.length > 1 ? (
-              <Button
-                variant='outline'
-                size='xs'
-                disabled={busy}
-                onClick={() => accept(suggestions)}
-              >
-                {t('ticketAgent.acceptAll')}
-              </Button>
-            ) : null}
-          </div>
-          <ul className='flex flex-col gap-1'>
-            {suggestions.map((item) => {
-              const label =
-                item.action === 'addTag'
-                  ? t('ticketAgent.addTag')
-                  : t('ticketAgent.setPriority');
-              return (
-                <li
-                  key={item.id}
-                  className='flex min-h-7 items-center justify-between gap-2'
-                >
-                  <span className='flex min-w-0 items-center gap-1.5 text-sm'>
-                    <span className='sr-only'>{label}</span>
-                    {item.tag ? (
-                      <TagBadge tag={item.tag} />
-                    ) : (
-                      <PriorityBadge priority={item.value as Priority} />
-                    )}
-                  </span>
-                  {ticket.can.handle ? (
-                    <span className='flex shrink-0 items-center'>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant='ghost'
-                              size='icon-xs'
-                              disabled={busy}
-                              aria-label={`${t('ticketAgent.accept')} ${item.tag?.name ?? label}`}
-                              onClick={() => accept([item])}
-                            />
-                          }
-                        >
-                          <CheckIcon />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t('ticketAgent.accept')}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant='ghost'
-                              size='icon-xs'
-                              disabled={busy}
-                              aria-label={`${t('ticketAgent.reject')} ${item.tag?.name ?? label}`}
-                              onClick={() => void reject(item)}
-                            />
-                          }
-                        >
-                          <XIcon />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t('ticketAgent.reject')}
-                        </TooltipContent>
-                      </Tooltip>
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          {reason ? (
-            <p className='text-xs text-muted-foreground'>{reason}</p>
-          ) : null}
-        </div>
-      ) : insights.triagePending ? (
+      {/* What triage proposes is decided on the timeline, where it stands among what it read. */}
+      {insights.triagePending ? (
         <p role='status' className='text-xs text-muted-foreground'>
           {t('ticketAgent.thinking')}
         </p>

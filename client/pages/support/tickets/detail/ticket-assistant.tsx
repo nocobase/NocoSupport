@@ -129,10 +129,11 @@ export function TicketAssistant({
 
   return (
     <>
+      {/* Beside the composer's Reply and Note, and drawn as they are. */}
       <Button
         variant='outline'
-        size='xs'
         aria-expanded={open}
+        className={cn('shadow-md shadow-foreground/5', open && 'bg-tint')}
         onClick={() => setOpen(!open)}
       >
         <MessageCircleQuestionIcon data-icon='inline-start' />
