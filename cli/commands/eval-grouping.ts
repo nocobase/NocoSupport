@@ -85,7 +85,11 @@ export default class EvalGrouping extends AppCommand {
           ],
         });
       const gateway = app.container.resolve(agentsToken).models.gateway;
-      const skill = await readSkill('ticket-grouping');
+      // What runs follow now: the library's current version, as people edited it.
+      const skill = await readSkill('ticket-grouping', {
+        library: app.container.resolve(agentsToken).skills,
+        connection: app.container.resolve(databaseManagerToken).connection(),
+      });
 
       const outcomes = [];
       for (const item of set.cases) {

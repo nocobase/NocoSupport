@@ -9,4 +9,7 @@ export const pagePermissionTitles: PagePermissionTitles = {
   ticketTagsNew: 'tags.newTitle',
   workflowDefinitions: 'workflows.tabs.definitions',
   workflowExecutions: 'workflows.tabs.executions',
+  // The Agents plugin's skill library: its covering pages for a new skill and for one skill.
+  'skills-new': 'agentSettings.skills.newTitle',
+  'skills-detail': 'agentSettings.skills.detailTitle',
 };

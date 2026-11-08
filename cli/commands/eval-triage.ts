@@ -67,7 +67,11 @@ export default class EvalTriage extends AppCommand {
           ],
         });
       const gateway = app.container.resolve(agentsToken).models.gateway;
-      const skill = await readSkill('ticket-triage');
+      // What runs follow now: the library's current version, as people edited it.
+      const skill = await readSkill('ticket-triage', {
+        library: app.container.resolve(agentsToken).skills,
+        connection: app.container.resolve(databaseManagerToken).connection(),
+      });
       const offered = set.tags.map((tag) => tag.id);
 
       const outcomes = [];

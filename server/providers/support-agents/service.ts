@@ -67,7 +67,14 @@ import {
   type Theme,
 } from './insight.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
-import { readSkill, SkillMissing } from './skills.js';
+import {
+  librarySkills,
+  readSkill,
+  type ShippedSkill,
+  type Skill,
+  type SkillLibrary,
+  SkillMissing,
+} from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
   InvalidModelOutput,
@@ -149,7 +156,19 @@ export class SupportAgentService {
     private readonly knowledge: () => Knowledge,
     /** Absent where mail is not set up: a reply then goes out through the portal and the chat channels alone. */
     private readonly mail: () => AgentMail | undefined = () => undefined,
+    /** The skill library, where people edit the methods; absent, each run follows the skill as shipped. */
+    private readonly skills: () => SkillLibrary | undefined = () => undefined,
   ) {}
+
+  /** Each shipped skill as the library holds it, for the Agent settings. */
+  librarySkills(): ReturnType<typeof librarySkills> {
+    return librarySkills(this.skills(), this.root());
+  }
+
+  /** The method a run follows: the library's current version, else what shipped. */
+  private skill(name: ShippedSkill): Promise<Skill> {
+    return readSkill(name, { library: this.skills(), connection: this.root() });
+  }
 
   private root(): DatabaseConnection {
     return this.databases.connection();
@@ -314,7 +333,7 @@ export class SupportAgentService {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
     if (run.capability === 'summary') {
-      const skill = await readSkill('ticket-summary');
+      const skill = await this.skill('ticket-summary');
       const request = await summaryRequest(this.root(), ticketId, skill.text);
       if (!request) return null;
       return {
@@ -329,7 +348,7 @@ export class SupportAgentService {
         await readSetting(this.root(), 'agent')
       ).values;
       if (mode === 'off') return null;
-      const skill = await readSkill('customer-reply');
+      const skill = await this.skill('customer-reply');
       const subject = await draftSubject(this.root(), ticketId);
       if (!subject) return null;
       const finish =
@@ -398,7 +417,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'insight') {
-      const skill = await readSkill('weekly-insight');
+      const skill = await this.skill('weekly-insight');
       const subject = await insightSubject(this.root(), new Date());
       const finish =
         (themes: readonly Theme[]) => async (tx: DatabaseConnection) => {
@@ -435,7 +454,7 @@ export class SupportAgentService {
     }
     if (run.capability === 'review') {
       const entryId = str(run.sourceEntryId);
-      const skill = await readSkill('reply-review');
+      const skill = await this.skill('reply-review');
       const subject = await reviewSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
       return {
@@ -456,7 +475,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'grouping') {
-      const skill = await readSkill('ticket-grouping');
+      const skill = await this.skill('ticket-grouping');
       const subject = await groupingSubject(this.root(), new Date());
       const finish =
         (groups: readonly FoundGroup[]) => async (tx: DatabaseConnection) => {
@@ -494,7 +513,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'followUp') {
-      const skill = await readSkill('follow-up');
+      const skill = await this.skill('follow-up');
       const subject = await followUpSubject(this.root(), ticketId);
       if (!subject) return null;
       return {
@@ -509,7 +528,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'draft') {
-      const skill = await readSkill('reply-draft');
+      const skill = await this.skill('reply-draft');
       const subject = await draftSubject(this.root(), ticketId);
       if (!subject) return null;
       const looked = await this.gateway().generate({
@@ -535,7 +554,7 @@ export class SupportAgentService {
         },
       };
     }
-    const skill = await readSkill('ticket-triage');
+    const skill = await this.skill('ticket-triage');
     const subject = await triageSubject(this.root(), ticketId);
     if (!subject) return null;
     return {

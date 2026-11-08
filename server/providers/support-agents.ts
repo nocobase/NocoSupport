@@ -16,6 +16,7 @@ import {
 } from './support-agents/assistant.js';
 import { supportMailToken } from './support-mail.js';
 import { SupportAgentService } from './support-agents/service.js';
+import { provisionSkills } from './support-agents/skills.js';
 
 export const supportAgentsToken =
   createServiceToken<SupportAgentService>('app/support-agents');
@@ -38,6 +39,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           this.app.container.resolve(loggingToken).getLogger('support-agents'),
           () => this.app.container.resolve(knowledgeToken),
           () => this.app.container.resolve(supportMailToken),
+          () => this.app.container.resolve(agentsToken).skills,
         ),
     );
   }
@@ -53,12 +55,27 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       agents.onlineAgent,
       container.resolve(databaseManagerToken),
       () => container.resolve(knowledgeToken),
+      () => agents.skills,
     );
     return Promise.resolve();
   }
 
   override async start(): Promise<void> {
     const service = this.app.container.resolve(supportAgentsToken);
+    // The methods into the skill library, where people read and edit them; never in the way of starting.
+    const logger = this.app.container
+      .resolve(loggingToken)
+      .getLogger('support-agents');
+    await provisionSkills(
+      this.app.container.resolve(agentsToken).skills,
+      this.app.container.resolve(databaseManagerToken).connection(),
+      (message, details) => logger.warn(details, message),
+    ).catch((error: unknown) =>
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'The support skills could not be put into the skill library.',
+      ),
+    );
     this.schedule = this.app.container
       .resolve(jobExecutorServiceToken)
       .getScheduleExecutor('app.support-agents');

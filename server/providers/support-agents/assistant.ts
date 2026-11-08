@@ -21,7 +21,7 @@ import { settleSuggestionsOnUpdate } from '../../support/agent-runs.js';
 import { HELP_SPACE, INTERNAL_SPACE } from '../../support/knowledge-spaces.js';
 import { readSetting } from '../../support/settings.js';
 import { appendEntry, updateTicketIf } from '../../support/tickets.js';
-import { readSkill } from './skills.js';
+import { readSkill, type SkillLibrary } from './skills.js';
 
 export const ASSISTANT_SCOPE = 'support-ticket';
 export const ASSISTANT_SOURCE = 'support-ticket';
@@ -59,6 +59,8 @@ export function configureAssistant(
   online: OnlineAgentService,
   database: DatabaseManager,
   knowledge: () => Knowledge,
+  /** Where people edit its method; absent, it follows the skill as shipped. */
+  skills: () => SkillLibrary | undefined = () => undefined,
 ): void {
   const root = () => database.connection();
   const { configurator } = online;
@@ -333,7 +335,7 @@ export function configureAssistant(
   configurator.registerOnlineAgentScope(ASSISTANT_SCOPE, async () => {
     const [setting, skill] = await Promise.all([
       readSetting(root(), 'agent'),
-      readSkill('ticket-assistant'),
+      readSkill('ticket-assistant', { library: skills(), connection: root() }),
     ]);
     const { model } = setting.values;
     return {

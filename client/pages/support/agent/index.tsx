@@ -87,6 +87,23 @@ interface ActionStats {
   readonly expired: number;
   readonly sent: number;
 }
+/** `GET /supportAgentSkills`: the skill of the library each capability follows. */
+interface CapabilitySkill {
+  readonly capability:
+    | 'triage'
+    | 'summary'
+    | 'draft'
+    | 'reply'
+    | 'followUp'
+    | 'grouping'
+    | 'review'
+    | 'insight'
+    | 'assistant';
+  readonly slug: string;
+  readonly skillId: string | null;
+  readonly version: number | null;
+  readonly edited: boolean;
+}
 /** `GET /api/agents/models`: the enabled services with their chat models. */
 interface ModelService {
   readonly name: string;
@@ -119,6 +136,7 @@ export default function AgentSettingsPage(): ReactElement {
   );
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
   const trust = useListData<{ data: Trust }>('supportAgentTrust');
+  const skills = useListData<{ data: CapabilitySkill[] }>('supportAgentSkills');
   const failure = setting.error ?? services.error;
   return (
     <PageContainer>
@@ -142,6 +160,7 @@ export default function AgentSettingsPage(): ReactElement {
           editable={can.can}
           stats={stats.data?.data ?? []}
           trust={trust.data?.data ?? null}
+          skills={skills.data?.data ?? []}
           onSaved={() => {
             setting.reload();
             trust.reload();
@@ -159,6 +178,7 @@ function Form({
   services,
   stats,
   trust,
+  skills,
   editable,
   onSaved,
 }: {
@@ -166,6 +186,7 @@ function Form({
   readonly services: readonly ModelService[];
   readonly stats: readonly ActionStats[];
   readonly trust: Trust | null;
+  readonly skills: readonly CapabilitySkill[];
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
@@ -584,7 +605,70 @@ function Form({
           })}
         </dl>
       </section>
+      <SkillList skills={skills} />
     </form>
+  );
+}
+
+/** Which skill of the library each capability works by, each a way into the library to read or change it. */
+function SkillList({
+  skills,
+}: {
+  readonly skills: readonly CapabilitySkill[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!skills.length) return null;
+  return (
+    <section className='flex flex-col gap-2'>
+      <div className='flex flex-col gap-1'>
+        <h2 className='text-sm font-medium'>
+          {t('agentSettings.skills.title')}
+        </h2>
+        <p className='text-sm text-muted-foreground'>
+          {t('agentSettings.skills.hint')}
+        </p>
+      </div>
+      <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+        {skills.map((row) => (
+          <div
+            key={row.capability}
+            className='flex items-center justify-between gap-4 px-3 py-2'
+          >
+            <dt>
+              {row.capability === 'assistant'
+                ? t('agentSettings.skills.assistant')
+                : t(`agentRuns.capabilities.${row.capability}`)}
+            </dt>
+            <dd className='flex min-w-0 items-center gap-2 text-muted-foreground'>
+              {row.skillId ? (
+                <>
+                  <Link
+                    to={`/skills/${encodeURIComponent(row.skillId)}`}
+                    className='truncate font-mono text-xs text-foreground underline-offset-4 hover:underline'
+                  >
+                    {row.slug}
+                  </Link>
+                  <span className='shrink-0 tabular-nums'>
+                    {t('agentSettings.skills.version', {
+                      version: row.version,
+                    })}
+                  </span>
+                  <span className='shrink-0'>
+                    {row.edited
+                      ? t('agentSettings.skills.edited')
+                      : t('agentSettings.skills.shipped')}
+                  </span>
+                </>
+              ) : (
+                <span title={row.slug}>
+                  {t('agentSettings.skills.notInLibrary')}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

@@ -19,6 +19,7 @@ import {
   MessageCircle,
   MessagesSquare,
   Paperclip,
+  ScrollText,
   Shuffle,
   Slack,
   SquareCheckBig,
@@ -31,7 +32,10 @@ import {
   Waypoints,
   Workflow,
 } from 'lucide-react';
-import { modelsRoute } from '@nocobase/app-plugin-agents/client/routes';
+import {
+  modelsRoute,
+  skillsRoute,
+} from '@nocobase/app-plugin-agents/client/routes';
 import {
   defineAppRoutes,
   type AppClientRouteContribution,
@@ -748,6 +752,12 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
         componentLoader: () =>
           import('./pages/support/knowledge-gaps/index.js'),
+      },
+      {
+        // The Agents plugin's skill library, where the agents' methods are read and edited (the support skills are put
+        // there at start). It declares the route and its page grant; placing it is ours.
+        ...skillsRoute,
+        navigation: { title: 'navigation.skills', icon: ScrollText },
       },
       {
         name: 'agentRuns',

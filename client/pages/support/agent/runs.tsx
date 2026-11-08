@@ -39,6 +39,8 @@ interface AgentRun {
     readonly title: string;
   } | null;
   readonly authorizedBy: { readonly name: string } | null;
+  /** `v<n>`: the skill library's version it followed; else the shipped file's hash. */
+  readonly skillVersion: string | null;
   readonly failureCode: string | null;
   readonly result: {
     readonly tags?: readonly {
@@ -212,7 +214,24 @@ export default function AgentRunsPage(): ReactElement {
     {
       id: 'capability',
       header: t('agentRuns.capability'),
-      cell: ({ row }) => t(`agentRuns.capabilities.${row.original.capability}`),
+      cell: ({ row }) => {
+        const version = row.original.skillVersion;
+        return (
+          <div className='flex flex-col'>
+            <span>
+              {t(`agentRuns.capabilities.${row.original.capability}`)}
+            </span>
+            {version ? (
+              // Which version of its skill it worked by: a library version, or the method as shipped.
+              <span className='text-xs text-muted-foreground'>
+                {/^v\d+$/u.test(version)
+                  ? t('agentRuns.skillVersion', { version: version.slice(1) })
+                  : t('agentRuns.skillShipped')}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       id: 'status',

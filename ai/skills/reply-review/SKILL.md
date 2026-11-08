@@ -1,6 +1,6 @@
 ---
 name: reply-review
-description: Review a reply a customer was sent, by a colleague or an agent, for the team: did it answer, was it right, did it promise too much, and was its tone right.
+description: 'Review a reply a customer was sent, by a colleague or an agent, for the team: did it answer, was it right, did it promise too much, and was its tone right.'
 ---
 
 # Reply review

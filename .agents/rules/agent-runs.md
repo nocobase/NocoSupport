@@ -42,9 +42,11 @@ Settings → Agent (`/settings/agent`) turns the agents on, chooses the model an
 
 ## Skills and evals
 
-The method is a document, `ai/skills/<name>/SKILL.md`, copied into `dist` by the build hook in `cli/plugins.ts`. What must hold whatever a skill says, such as treating a ticket as data, is `RULES` in code. A run records the `skillVersion` it followed.
+The method is a document, `ai/skills/<name>/SKILL.md`, copied into `dist` by the build hook in `cli/plugins.ts`. What must hold whatever a skill says, such as treating a ticket as data, is `RULES` in code.
 
-Before changing a skill or the model, run the eval set and compare with the last result:
+The skills live in the Agents plugin's skill library, where people read and edit them (Agent team → Skills, the plugin's `skillsRoute`; Settings → Agent links each capability's, from `GET /supportAgentSkills`). `provisionSkills` (`server/providers/support-agents/skills.ts`) puts each of `SHIPPED_SKILLS` there at start, once, and records it in `supportAgentSkills` with the hash of what it put there (`shippedHash`). A later release brings a skill up to its new `SKILL.md` only while the library still holds exactly that hash, so an edited skill, or someone's own under the same name, stays theirs, and a deleted one is not put back. This is temporary until the plugin can ship an application's skills (`@temporary(nocobase-official)`, as NocoITAM does). `readSkill(name, { library, connection })` reads the library's current version on every run, so an edit counts at once, and falls back to the shipped file when the library lacks it. A run records the `skillVersion` it followed: `v<n>` for the library's version, the file's hash otherwise; the runs page shows it. The library validates the front matter as YAML, so a `description` holding `: ` is quoted. A new skill goes in `SHIPPED_SKILLS` and `SKILL_OF`.
+
+Before changing a skill or the model, run the eval set and compare with the last result. The evals read the library's current version, the one runs follow:
 
 ```bash
 pnpm nocobase app eval-triage --runs 3
