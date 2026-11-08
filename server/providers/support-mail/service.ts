@@ -31,6 +31,7 @@ import { plainMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
   mailBody,
+  noSubjectTitle,
   normalizeMessageId,
   type IncomingMail,
   automaticMail,
@@ -785,9 +786,7 @@ export class SupportMailService {
         runtime,
         {
           title: (
-            item.message.subject ||
-            item.message.from?.address ||
-            str(mailbox.address)
+            item.message.subject.trim() || noSubjectTitle(item.message)
           ).slice(0, 255),
           description: mailBody(item.message),
           companyId: str(contact.companyId),
@@ -1343,9 +1342,10 @@ export class SupportMailService {
           signatureId: null,
           to: [{ address: str(contact.email) }],
           cc: cc.map((email) => ({ address: email })),
+          // The customer's subject keeps the conversation together; without one, the ticket's title, as edited.
           subject: mailSubject(
             Number(ticket.number),
-            str(thread?.subject ?? ticket.title),
+            str(thread?.subject).trim() || str(ticket.title),
           ),
           text: body.text,
           html: body.html,

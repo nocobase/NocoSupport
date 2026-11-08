@@ -59,6 +59,17 @@ export function mailText(text: string): string {
     .replace(/([^\n])\n(?=[^\n])/g, '$1  \n');
 }
 
+/**
+ * A ticket's title for mail sent without a subject: said in the language the mail is written in, Chinese when its text
+ * has Chinese in it. The title can be edited on the ticket, and replies then take it as their subject.
+ */
+export function noSubjectTitle(
+  message: Pick<MailMessage, 'text' | 'html' | 'preview'>,
+): string {
+  const text = `${message.text ?? ''}${message.preview ?? ''}${message.html ?? ''}`;
+  return /[\u3400-\u9fff]/u.test(text) ? '（无主题）' : '(No subject)';
+}
+
 /** Ticket conversations store plain text; HTML-only providers must not lose everything beyond their preview. */
 export function mailBody(message: MailMessage): string {
   return mailText(

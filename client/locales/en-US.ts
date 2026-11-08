@@ -842,7 +842,7 @@ const enUS = {
     editMailbox: 'Edit support mailbox',
     noMailboxes: 'No support mailboxes yet',
     activationHint:
-      'Only messages dated after activation are processed. Turning off a mailbox stops ticket email.',
+      'Once enabled, new mail to this mailbox becomes tickets or goes to pending mail; mail already in the mailbox before then is left alone. Turned off, it takes in no new mail and cannot reply to customers; turned on again, mail that came while it was off is not taken in.',
     sender: 'Mailbox and sender',
     senderHint:
       'Customers see this shared name, regardless of which colleague replies.',

@@ -11,6 +11,7 @@ import {
   findApiDocumentSchemaProblems,
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { key, send, world } from '../helpers/support-mail-world.js';
@@ -386,6 +387,42 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   expect(
     (await w.rows('supportMailMessages', { id: String(row.id) }))[0]!.state,
   ).toBe('ignored');
+});
+
+test('mail without a subject is titled so, in its language, and replies take the title as edited', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const chinese = w.message({ subject: '', text: '登录不了，请帮忙看看。' });
+  const english = w.message({ subject: '', text: 'I cannot sign in.' });
+  await w.poll();
+  const ticketOf = async (id: string) => {
+    const [row] = await w.rows('supportMailMessages', { messageId: id });
+    return (await w.rows('tickets', { id: String(row!.ticketId) }))[0]!;
+  };
+  expect((await ticketOf(chinese.message.id)).title).toBe('（无主题）');
+  const ticket = await ticketOf(english.message.id);
+  expect(ticket.title).toBe('(No subject)');
+  // Someone names it; the reply goes out under that name.
+  await testApp.application.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('tickets')
+    .set({ title: 'Sign-in fails' })
+    .where('id', '=', String(ticket.id))
+    .execute();
+  w.sent.length = 0;
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${String(ticket.id)}/entries`, {
+        type: 'reply',
+        content: 'We are on it.',
+      })
+    ).status,
+  ).toBe(201);
+  expect(w.sent.at(-1)!.subject).toBe(
+    `[#${Number(ticket.number)}] Sign-in fails`,
+  );
 });
 
 test('HTML-only mail keeps its complete visible body as plain text', async ({

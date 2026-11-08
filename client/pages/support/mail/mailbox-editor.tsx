@@ -1,7 +1,8 @@
 import { useApiClient, useToaster, useSubmission } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Link,
   Outlet,
@@ -13,18 +14,15 @@ import {
   useSearchParams,
 } from 'react-router';
 import { PencilIcon } from 'lucide-react';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '#components/ui/card';
+  Section,
+  SectionAction,
+  SectionDescription,
+  SectionHeader,
+  SectionTitle,
+} from './section.js';
 import {
   Field,
   FieldGroup,
@@ -53,13 +51,24 @@ import {
 import { ConnectForm, type ConnectRequest } from './connect-form.js';
 import type { AccountOptions, Mailbox, MailServer } from './types.js';
 
+/**
+ * A support mailbox, added or edited in a drawer over the list, as the other records of the settings are. The drawer
+ * opens at once and stays while the mailbox loads; the form puts its actions in the drawer's footer and guards leaving.
+ */
 export default function MailboxEditor() {
   const { mailboxId } = useParams();
   const { t } = useTranslation();
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
   const row = request.data?.data.find((m) => m.id === mailboxId);
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const guardRef = useRef<() => boolean | Promise<boolean>>(() => true);
   return (
-    <RouteChildPage>
+    <RouteDrawer
+      title={t(mailboxId ? 'mail.editMailbox' : 'mail.addMailbox')}
+      className='sm:max-w-2xl'
+      beforeClose={() => guardRef.current()}
+      footer={<div ref={setFooter} className='contents' />}
+    >
       {request.error || (mailboxId && !request.loading && !row) ? (
         <LoadError
           error={request.error}
@@ -71,6 +80,8 @@ export default function MailboxEditor() {
       ) : (
         <MailboxForm
           key={mailboxId ?? 'new'}
+          footer={footer}
+          guardRef={guardRef}
           initial={
             row ?? {
               id: '',
@@ -92,10 +103,20 @@ export default function MailboxEditor() {
           }
         />
       )}
-    </RouteChildPage>
+    </RouteDrawer>
   );
 }
-function MailboxForm({ initial }: { initial: Mailbox }) {
+function MailboxForm({
+  initial,
+  footer,
+  guardRef,
+}: {
+  initial: Mailbox;
+  /** Where the drawer shows the form's actions. */
+  footer: HTMLElement | null;
+  /** Set to the form's guard, which the drawer asks before it closes. */
+  guardRef: { current: () => boolean | Promise<boolean> };
+}) {
   const { t } = useTranslation();
   const api = useApiClient();
   const navigate = useNavigate();
@@ -137,6 +158,9 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     !dialogOpen && JSON.stringify(initial) !== JSON.stringify(draft),
     busy || outcome.submission.submitting,
   );
+  useEffect(() => {
+    guardRef.current = leave.guard;
+  });
   const accounts = useListData<{ data: AccountOptions }>(
     draft.serviceUserId
       ? `supportMailboxes/accounts?serviceUserId=${encodeURIComponent(draft.serviceUserId)}`
@@ -334,13 +358,10 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
     }
   }
   return (
-    <PageContainer>
-      <PageHeader
-        title={t(initial.id ? 'mail.editMailbox' : 'mail.addMailbox')}
-        description={t('mail.activationHint')}
-        // Before the mailbox is connected there is nothing to save: Cancel sits beside Connect in its card instead.
-        actions={
-          connecting ? null : (
+    <div className='flex flex-col gap-6'>
+      {/* Before the mailbox is connected there is nothing to save: Cancel sits beside Connect in its section instead. */}
+      {footer && !connecting
+        ? createPortal(
             <>
               <Button
                 variant='outline'
@@ -357,20 +378,20 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('actions.save')}
               </Button>
-            </>
+            </>,
+            footer,
           )
-        }
-      />
+        : null}
       <MailFailure error={error} />
       {/* Kept mounted while the accounts reload, which they do as soon as connecting makes the service account:
           remounting would empty what was typed while the connection is still being tried. */}
       {connect.can && connecting ? (
-        <Card className='max-w-4xl'>
-          <CardHeader>
-            <CardTitle>{t('mail.connect')}</CardTitle>
-            <CardDescription>{t('mail.connectHint')}</CardDescription>
-          </CardHeader>
-          <CardContent className='flex flex-col gap-4'>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.connect')}</SectionTitle>
+            <SectionDescription>{t('mail.connectHint')}</SectionDescription>
+          </SectionHeader>
+          <div className='flex flex-col gap-4'>
             {authorization ? (
               <p role='alert' className='text-sm text-destructive'>
                 {t(
@@ -389,8 +410,8 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
               }
               onCancel={() => void navigate('..')}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
       ) : null}
       <form
         hidden={connecting}
@@ -399,7 +420,7 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           e.preventDefault();
           void save();
         }}
-        className='flex max-w-4xl flex-col gap-6'
+        className='flex flex-col gap-6'
       >
         <UnknownOutcome
           outcome={outcome}
@@ -410,12 +431,12 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           }}
           onReleased={() => undefined}
         />
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('mail.sender')}</CardTitle>
-            <CardDescription>{t('mail.senderHint')}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.sender')}</SectionTitle>
+            <SectionDescription>{t('mail.senderHint')}</SectionDescription>
+          </SectionHeader>
+          <div>
             <FieldGroup className={FIELD_GRID}>
               <TextField
                 label={t('mail.displayName')}
@@ -447,26 +468,30 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                   )}
                 </div>
               </Field>
-              <Field orientation='horizontal'>
-                <Switch
-                  id='mail-enabled'
-                  checked={draft.enabled}
-                  disabled={locked}
-                  onCheckedChange={(v) => update('enabled', v)}
-                />
-                <FieldLabel htmlFor='mail-enabled'>
-                  {t('mail.enabled')}
-                </FieldLabel>
+              <Field data-wide>
+                <div className='flex items-center gap-2'>
+                  <Switch
+                    id='mail-enabled'
+                    checked={draft.enabled}
+                    disabled={locked}
+                    onCheckedChange={(v) => update('enabled', v)}
+                  />
+                  <FieldLabel htmlFor='mail-enabled'>
+                    {t('mail.enabled')}
+                  </FieldLabel>
+                </div>
+                {/* Under the switch, from its edge: what enabling does. */}
+                <FieldDescription>{t('mail.activationHint')}</FieldDescription>
               </Field>
             </FieldGroup>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('mail.defaults')}</CardTitle>
-            <CardDescription>{t('mail.defaultsHint')}</CardDescription>
-          </CardHeader>
-          <CardContent>
+          </div>
+        </Section>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.defaults')}</SectionTitle>
+            <SectionDescription>{t('mail.defaultsHint')}</SectionDescription>
+          </SectionHeader>
+          <div>
             <FieldGroup className={FIELD_GRID}>
               {defaults.error ? (
                 <LoadError error={defaults.error} onRetry={defaults.reload} />
@@ -522,14 +547,14 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 </div>
               </Field>
             </FieldGroup>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('mail.acknowledge')}</CardTitle>
-            <CardDescription>{t('mail.ackHint')}</CardDescription>
-          </CardHeader>
-          <CardContent>
+          </div>
+        </Section>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.acknowledge')}</SectionTitle>
+            <SectionDescription>{t('mail.ackHint')}</SectionDescription>
+          </SectionHeader>
+          <div>
             <FieldGroup>
               <Field orientation='horizontal'>
                 <Switch
@@ -558,15 +583,15 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 </FieldDescription>
               </Field>
             </FieldGroup>
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
       </form>
       {connect.can && initial.id && accountServer ? (
-        <Card className='mt-6 max-w-4xl'>
-          <CardHeader>
-            <CardTitle>{t('mail.server')}</CardTitle>
-            <CardDescription>{t('mail.serverHint')}</CardDescription>
-            <CardAction>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.server')}</SectionTitle>
+            <SectionDescription>{t('mail.serverHint')}</SectionDescription>
+            <SectionAction>
               <Button
                 variant='outline'
                 render={
@@ -583,19 +608,19 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
                 <PencilIcon data-icon='inline-start' />
                 {t('mail.editServer')}
               </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className='text-sm'>
+            </SectionAction>
+          </SectionHeader>
+          <div className='text-sm'>
             <p className='font-medium'>{accountServer.name}</p>
             <p className='text-muted-foreground'>
               IMAP {accountServer.imapHost}:{accountServer.imapPort} · SMTP{' '}
               {accountServer.smtpHost}:{accountServer.smtpPort}
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
       ) : null}
       {leave.dialog}
       <Outlet context={{ reload: servers.reload }} />
-    </PageContainer>
+    </div>
   );
 }

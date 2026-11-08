@@ -790,7 +790,8 @@ const zhCN: AppResource = {
     addMailbox: '添加客服邮箱',
     editMailbox: '编辑客服邮箱',
     noMailboxes: '尚未配置客服邮箱',
-    activationHint: '只处理启用后收到的邮件，停用后不再处理此邮箱的工单邮件。',
+    activationHint:
+      '启用后，这个邮箱新收到的邮件会自动转成工单，或进入待处理邮件；启用之前已经在邮箱里的邮件不会处理。停用后不再收取新邮件，也不能用它回复客户；再次启用时，停用期间收到的邮件不会补收。',
     sender: '邮箱与发件人',
     senderHint: '无论哪位客服回复，客户看到的都是统一名称。',
     serviceName: '客服邮箱服务账号',
