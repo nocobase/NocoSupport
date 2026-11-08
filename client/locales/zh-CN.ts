@@ -328,6 +328,7 @@ const zhCN: AppResource = {
     summarizing: '正在生成摘要…',
     summaryAt: '生成于',
     summaryUpdating: '正在更新',
+    summaryAgain: '重新生成',
     summaryFailed: '摘要没有生成出来。',
     retry: '重试',
     thinking: '正在分析这张工单…',

@@ -4,6 +4,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
@@ -705,6 +706,60 @@ test('a linked task done makes the summary out of date, and the next one reads w
     .find((messages) => messages.includes('Linked task'));
   expect(read).toContain(title);
   expect(read).toContain('was done');
+});
+
+test('a summary written to an older skill is out of date, and anyone may have one written again', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '客户的单点登录配置被改动，等管理员恢复。'.repeat(10),
+  });
+  model.answer = { text: JSON.stringify({ summary: '等管理员恢复配置。' }) };
+  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
+  );
+
+  // Asked again over an up-to-date one: written again.
+  const plain = await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  expect(plain.body.data).toEqual({ queued: false });
+  model.answer = { text: JSON.stringify({ summary: '配置待恢复。' }) };
+  const again = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/agentSummary?again=true`,
+  );
+  expect(again.body.data).toEqual({ queued: true });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+      state: 'ready',
+      text: '配置待恢复。',
+    }),
+  );
+
+  // Someone changes how summaries are written: the one there is out of date, and still shows meanwhile.
+  const library = app.container.resolve(agentsToken).skills;
+  const skill = (await library.list()).find(
+    (one) => one.slug === 'ticket-summary',
+  )!;
+  const current = await library.get(skill.id);
+  await library.save(skill.id, null, {
+    content: `${current.content}\nKeep it to one sentence.\n`,
+    files: [],
+    expectedRevision: current.version,
+  });
+  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+    state: 'needed',
+    text: '配置待恢复。',
+  });
 });
 
 test('a summary that failed waits for someone to ask again, and tells no owner', async ({

@@ -350,6 +350,7 @@ const enUS = {
     summarizing: 'Writing a summary…',
     summaryAt: 'Written',
     summaryUpdating: 'updating',
+    summaryAgain: 'Write it again',
     summaryFailed: 'The summary could not be written.',
     retry: 'Retry',
     thinking: 'Reading this ticket…',

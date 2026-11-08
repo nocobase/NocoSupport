@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { SparklesIcon } from 'lucide-react';
+import { RefreshCwIcon, SparklesIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -133,13 +133,20 @@ export function TicketAgentCard({
     return () => window.clearTimeout(timer);
   }, [waiting, reload, data]);
 
-  const request = useCallback(async (): Promise<void> => {
-    try {
-      await api.request({ path: `${path}/agentSummary`, method: 'POST' });
-    } finally {
-      reload();
-    }
-  }, [api, path, reload]);
+  const request = useCallback(
+    async (again = false): Promise<void> => {
+      try {
+        await api.request({
+          path: `${path}/agentSummary`,
+          method: 'POST',
+          ...(again ? { query: { again: 'true' } } : {}),
+        });
+      } finally {
+        reload();
+      }
+    },
+    [api, path, reload],
+  );
   // Asked once for each ticket as it stands, by whoever opens it: nobody pays for a summary nobody reads.
   const askedRef = useRef<string>(undefined);
   const askKey = `${ticket.id}:${ticket.version}`;
@@ -247,16 +254,30 @@ export function TicketAgentCard({
         </h2>
         {/* When it was written, so whoever reads it knows what it can have read; a newer one may be on its way. */}
         {insights.summary.text && insights.summary.at ? (
-          <p className='text-xs text-muted-foreground'>
-            {t('ticketAgent.summaryAt')}{' '}
-            <RelativeTime
-              at={insights.summary.at}
-              full={format.fullDateTime(insights.summary.at)}
-            />
-            {summaryState === 'pending'
-              ? ` · ${t('ticketAgent.summaryUpdating')}`
-              : ''}
-          </p>
+          <div className='flex items-center gap-0.5'>
+            <p className='text-xs text-muted-foreground'>
+              {t('ticketAgent.summaryAt')}{' '}
+              <RelativeTime
+                at={insights.summary.at}
+                full={format.fullDateTime(insights.summary.at)}
+              />
+              {summaryState === 'pending'
+                ? ` · ${t('ticketAgent.summaryUpdating')}`
+                : ''}
+            </p>
+            {/* Written again on the asker's word, when it reads wrong or the way summaries are written changed. */}
+            {summaryState === 'ready' || summaryState === 'failed' ? (
+              <Button
+                variant='ghost'
+                size='icon-xs'
+                aria-label={t('ticketAgent.summaryAgain')}
+                title={t('ticketAgent.summaryAgain')}
+                onClick={() => void request(true)}
+              >
+                <RefreshCwIcon />
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {insights.customerReply?.handoff ? (
