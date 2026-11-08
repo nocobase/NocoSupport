@@ -4197,6 +4197,70 @@ const content: DemoContent = {
         },
       ],
     },
+    // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
+    {
+      key: 'adminTimeSync',
+      title: '整理车间终端开启网络对时的配置说明，发给恒通 IT',
+      description:
+        '三号基地新终端没有开启网络对时，时间差了十几分钟，登录凭证一签发就被判为过期。整理 Windows 与安卓终端统一开启对时的步骤，附上校验方法，发给恒通 IT 批量配置。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['terminalLogin'],
+      createdHoursAgo: 2,
+      dueHours: 20,
+      notes: [
+        {
+          at: 0.5,
+          text: '安卓终端在“设置 → 日期和时间”里打开自动同步即可；Windows 终端要确认时间服务器能访问。',
+        },
+      ],
+    },
+    {
+      key: 'adminMigration',
+      title: '查清华信历史工单迁移卡在 60% 的原因',
+      description:
+        '华信从 NocoBase 2 迁到 3，历史工单迁移停在 60%，旧系统下个月下线。查清是附件表过大还是迁移任务超时，给出续跑方案。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['dataMigration'],
+      createdHoursAgo: 30,
+      dueHours: -6,
+      notes: [
+        {
+          at: 3,
+          text: '迁移日志在附件表处中断，单次批量写入超过了数据库连接的超时时间。',
+        },
+        {
+          at: 20,
+          text: '准备把批量大小从 5000 调到 500 后续跑，等客户的新机器到位再执行。',
+        },
+      ],
+    },
+    {
+      key: 'adminGpsRelease',
+      title: '确认司机端定位修复的发布时间，通知云帆',
+      description:
+        '定位偏差的修复已进入测试，两款机型的误差降到 50 米以内。和研发确认发布窗口，发布后通知云帆的司机统一升级移动端。',
+      owner: 'admin',
+      createdBy: 'admin',
+      tickets: ['gpsDrift'],
+      createdHoursAgo: 48,
+      dueHours: 30,
+      notes: [{ at: 10, text: '研发预计下周二随补丁版本发布。' }],
+    },
+    {
+      key: 'adminComplianceTemplate',
+      title: '整理第三季度系统巡检报告模板',
+      description:
+        '康瑞医疗按服务协议申请第三季度巡检报告。把巡检项、结果和整改建议整理成模板，以后每季度直接套用。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['complianceReport'],
+      createdHoursAgo: 255,
+      dueHours: null,
+      notes: [{ at: 18, text: '模板已整理好，第三季度报告已发给客户。' }],
+      doneAt: 20,
+    },
   ],
   // The knowledge base: how-tos and FAQs any customer may read in the help space, the team's runbooks and rules in the
   // internal one. The help articles answer the how-to questions waiting above, and none covers connecting a Kingdee
