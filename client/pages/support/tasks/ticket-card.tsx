@@ -5,13 +5,11 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
   CopyIcon,
-  LinkIcon,
   MoreHorizontalIcon,
-  PlusIcon,
   UnlinkIcon,
 } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { Link, useHref, useLocation, useResolvedPath } from 'react-router';
+import { useHref, useLocation, useResolvedPath } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
@@ -38,6 +36,7 @@ import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { OverdueBadge } from '../badges.js';
+import { AddTaskMenu } from './add-task-menu.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { relativeTime } from '../list-row-styles.js';
 import { reasonOf, statusOf } from '../errors.js';
@@ -47,6 +46,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
 import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
+import { TaskSource } from './task-source.js';
 import { useToggleTask } from './use-toggle-task.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { SideCard } from './side-card.js';
@@ -234,7 +234,7 @@ export function TicketTasksCard({
         ? document.querySelector<HTMLElement>(
             `[data-unlink-task="${CSS.escape(next.id)}"]`,
           )
-        : (document.getElementById('ticket-tasks-link') ??
+        : (document.getElementById('ticket-tasks-add') ??
           document.getElementById(TICKET_TASKS_TITLE_ID));
       target?.focus();
     };
@@ -246,7 +246,10 @@ export function TicketTasksCard({
       });
       toaster.show({
         type: 'success',
-        title: t('tickets.tasks.unlinked', { title: task.title }),
+        title: t('tickets.tasks.unlinked', {
+          number: t('tasks.numberLabel', { number: task.number }),
+          title: task.title,
+        }),
       });
       reload();
       onChanged();
@@ -269,39 +272,11 @@ export function TicketTasksCard({
     }
   }
 
-  const actions = canHandle ? (
-    <>
-      {createTasks.can ? (
-        <Button
-          variant='ghost'
-          size='xs'
-          className='text-muted-foreground'
-          nativeButton={false}
-          render={
-            <Link to={{ pathname: 'new-task', search: location.search }} />
-          }
-        >
-          <PlusIcon data-icon='inline-start' />
-          {t('tickets.tasks.new')}
-        </Button>
-      ) : null}
-      {handleTasks.can ? (
-        <Button
-          id='ticket-tasks-link'
-          variant='ghost'
-          size='xs'
-          className='text-muted-foreground'
-          nativeButton={false}
-          render={
-            <Link to={{ pathname: 'link-task', search: location.search }} />
-          }
-        >
-          <LinkIcon data-icon='inline-start' />
-          {t('tickets.tasks.link')}
-        </Button>
-      ) : null}
-    </>
-  ) : undefined;
+  // One Add task menu: write one, follow an integration's issue, or link one that exists.
+  const actions =
+    canHandle && (createTasks.can || handleTasks.can) ? (
+      <AddTaskMenu canCreate={createTasks.can} canLink={handleTasks.can} />
+    ) : undefined;
 
   let content: ReactElement;
   if (request.error && !tasks) {
@@ -384,6 +359,7 @@ export function TicketTasksCard({
                   <span className='shrink-0 text-muted-foreground tabular-nums'>
                     {t('tasks.numberLabel', { number: task.number })}
                   </span>
+                  <TaskSource external={task.external} />
                   {/* One line, the rest on hover: rows of one height read as a list. */}
                   <div className='min-w-0 flex-1'>
                     {openable ? (

@@ -183,7 +183,7 @@ const enUS = {
   github: {
     title: 'GitHub',
     description:
-      'A task can follow an issue on GitHub: the issue says what it is called, what it says and when it is done, and the people on its tickets hear when it closes.',
+      'A task can follow an issue or a pull request on GitHub: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes.',
     connection: 'Connection',
     connectionHint:
       'Create a token at GitHub → Settings → Developer settings with read and write access to the issues of the repositories you use, and read access to their pull requests if tasks will follow those. For an organization’s repositories, it may wait for an owner’s approval.',
@@ -197,7 +197,7 @@ const enUS = {
     repoInvalid: 'Write the repository as owner/repository.',
     defaultRepo: 'Default repository',
     defaultRepoHint: 'Where a new issue goes unless someone says otherwise.',
-    enabled: 'Follow issues',
+    enabled: 'Follow issues and pull requests',
     save: 'Save',
     saved: 'GitHub saved',
     account: 'as {{name}}',
@@ -2137,7 +2137,7 @@ const enUS = {
       title: 'Delete ticket "{{name}}"?',
       description:
         'The ticket and its timeline are deleted for good. Linked tasks stay, unlinked.',
-      success: 'Deleted ticket "{{name}}"',
+      success: 'Deleted ticket {{number}} "{{name}}"',
       notManual:
         'A ticket the customer submitted cannot be deleted. You can close it instead.',
       hasApprovals:
@@ -2456,7 +2456,10 @@ const enUS = {
     },
     tasks: {
       title: 'Tasks',
+      add: 'Add task',
       new: 'New task',
+      fromIntegration: 'From an integration',
+      notConnected: 'Not connected',
       link: 'Link existing task',
       empty: 'No linked tasks.',
       failed: 'Tasks could not be loaded.',
@@ -2464,8 +2467,8 @@ const enUS = {
       task: 'Task',
       taskPlaceholder: 'Search task titles…',
       taskRequired: 'Choose a task',
-      linked: 'Linked task "{{title}}"',
-      unlinked: 'Unlinked task "{{title}}"',
+      linked: 'Linked task {{number}} "{{title}}"',
+      unlinked: 'Unlinked task {{number}} "{{title}}"',
       copyLink: 'Copy task link',
       unlinkAction: 'Unlink',
       markDone: 'Mark "{{title}}" as done',
@@ -2497,8 +2500,8 @@ const enUS = {
     doneSeeAll: 'See all {{count}}',
     external: {
       title: 'GitHub',
-      link: 'Link an issue',
-      linkLabel: 'Issue link',
+      link: 'Link an issue or pull request',
+      linkLabel: 'Issue or pull request link',
       linkPlaceholder: 'Paste a link, or owner/repo#12',
       linkHint:
         'Its title, description and status then come from GitHub. What the description says now moves to a note.',
@@ -2511,20 +2514,27 @@ const enUS = {
       unlink: 'Stop following',
       syncedAt: 'Read {{time}}',
       failed:
-        'GitHub no longer shows this issue, or the token cannot see it. The task stays as it was until it can.',
+        'GitHub no longer shows this issue or pull request, or the token cannot see it. The task stays as it was until it can.',
       followsHint: 'Its title, description and status come from GitHub.',
+      from: 'From {{name}}',
       errors: {
-        GITHUB_NOT_FOUND: 'GitHub has no such issue that the token can see.',
+        GITHUB_NOT_FOUND:
+          'GitHub has no such issue or pull request that the token can see.',
         GITHUB_UNREACHABLE: 'GitHub could not be reached. Try again later.',
-        GITHUB_REFUSED: 'GitHub refused this. Check the token in settings.',
+        GITHUB_REFUSED:
+          'GitHub refused this: the token cannot reach this repository, or lacks access to its issues or pull requests.',
         GITHUB_NOT_CONNECTED: 'GitHub is no longer connected.',
-        EXTERNAL_ALREADY_LINKED: 'Another task already follows this issue.',
-        INVALID_INPUT: 'That does not look like an issue or a repository.',
+        EXTERNAL_ALREADY_LINKED:
+          'Another task already follows this issue or pull request.',
+        INVALID_INPUT:
+          'That does not look like an issue, a pull request or a repository.',
         failed: 'That did not go through. Try again later.',
       },
     },
     quickCreate: {
       placeholder: 'Task title, Enter to create',
+      followPlaceholder:
+        'Paste a GitHub issue or pull request link, Enter to create',
       descriptionPlaceholder: 'Add a description…',
       ticketPlaceholder: 'Link tickets…',
     },
@@ -2569,6 +2579,13 @@ const enUS = {
       editTitle: 'Edit task',
       titleRequired: 'Enter a title',
       ownerRequired: 'Choose an owner',
+      followTitle: 'Follow a GitHub issue or pull request',
+      alreadyFollowed: '{{number}} already follows this issue or pull request.',
+      linkTaken: 'Link {{number}} to this ticket',
+      takenOnTicket: 'It is linked to this ticket already.',
+      issueRequired: 'Paste a link to an issue or pull request',
+      followHint:
+        'Its title, description and status come from GitHub. The owner, due time and tickets stay here.',
       linkedTicket: 'Linked ticket',
       createFailed: 'The task could not be created. Try again later.',
       discardTitle: 'Discard this task?',
@@ -2586,14 +2603,14 @@ const enUS = {
     },
     duePopover: {
       title: 'Change due time',
-      saved: 'Updated the due time of "{{title}}"',
-      cleared: 'Cleared the due time of "{{title}}"',
+      saved: 'Updated the due time of task {{number}} "{{title}}"',
+      cleared: 'Cleared the due time of task {{number}} "{{title}}"',
       failed: 'The due time could not be saved. Try again later.',
     },
-    created: 'Created task "{{title}}"',
-    saved: 'Saved task "{{title}}"',
-    deleted: 'Deleted task "{{title}}"',
-    alreadyDeleted: 'Task "{{title}}" has already been deleted.',
+    created: 'Created task {{number}} "{{title}}"',
+    saved: 'Saved task {{number}} "{{title}}"',
+    deleted: 'Deleted task {{number}} "{{title}}"',
+    alreadyDeleted: 'Task {{number}} "{{title}}" has already been deleted.',
     error: {
       notFound: 'This task does not exist or has been deleted.',
       ticketNotFound: 'This ticket does not exist or has been deleted.',
@@ -2620,7 +2637,7 @@ const enUS = {
       reopen: 'Reopen',
     },
     lifecycle: {
-      moved: 'Set task "{{title}}" to "{{status}}"',
+      moved: 'Set task {{number}} "{{title}}" to "{{status}}"',
       created: 'Created',
       unavailable: "This can't be done right now.",
     },
@@ -2803,7 +2820,7 @@ const enUS = {
         'The ticket will be marked resolved. If the problem is still there, reply within {{count}} days and it reopens.',
       confirm: 'Confirm',
       cancel: 'Cancel',
-      done: 'Marked "{{title}}" as resolved',
+      done: 'Marked {{number}} "{{title}}" as resolved',
       failed: 'That did not go through. Try again later.',
       changed: 'The ticket just changed; it has been refreshed.',
     },
@@ -3381,9 +3398,9 @@ const enUS = {
     },
     types: {
       taskSyncFailed: {
-        label: 'Task lost its GitHub issue',
+        label: 'Task lost its GitHub issue or pull request',
         sentence:
-          'GitHub no longer shows this task’s issue. Check it, or stop following it.',
+          'GitHub no longer shows this task’s issue or pull request. Check it, or stop following it.',
       },
       customerSpike: {
         label: 'A customer’s tickets jumped',
@@ -3471,7 +3488,8 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
-      taskSyncFailed: 'When a task you own can no longer read its GitHub issue',
+      taskSyncFailed:
+        'When a task you own can no longer read its GitHub issue or pull request',
       agentHandoff:
         'When the customer agent thinks a person should take a ticket you own',
       customerSpike:

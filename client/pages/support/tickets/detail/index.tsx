@@ -725,7 +725,12 @@ function TicketPageContent({
         }
         title={(name) => t('tickets.delete.title', { name })}
         description={t('tickets.delete.description')}
-        success={(name) => t('tickets.delete.success', { name })}
+        success={(name) =>
+          t('tickets.delete.success', {
+            number: ticket ? format.number(ticket.number) : '',
+            name,
+          })
+        }
         refusals={{
           TICKET_NOT_MANUAL: t('tickets.delete.notManual'),
           TICKET_HAS_APPROVALS: t('tickets.delete.hasApprovals'),

@@ -150,6 +150,11 @@ export class SupportGithubService {
 
   // Linking.
 
+  /** What GitHub says of an issue or a pull request now. */
+  async read(app: Row, ref: GithubRef): Promise<GithubIssue> {
+    return this.gatewayOf(app).issue(ref);
+  }
+
   /** Makes a task this issue. What it said so far stays on its timeline: the issue's words replace it. */
   async link(
     app: Row,
@@ -157,28 +162,42 @@ export class SupportGithubService {
     ref: GithubRef,
     actorId: string,
   ): Promise<void> {
-    const issue = await this.gatewayOf(app).issue(ref);
+    const issue = await this.read(app, ref);
     await this.database.transaction(async (connection) => {
-      const row = await this.internalTask(connection, taskId, issue);
-      const now = new Date();
-      const description = row.description ? str(row.description) : null;
-      if (description && description !== issue.body)
-        await appendTaskEntry(connection, {
-          taskId,
-          at: now,
-          type: 'note',
-          actorType: 'person',
-          actorId,
-          content: description,
-        });
-      await this.becomeExternal(connection, row, issue, now, actorId);
-      if (issue.closed && row.status === 'todo')
-        await this.runtime().fire(TASK_LIFECYCLE, taskId, 'complete', {
-          actor: { id: actorId },
-          requestId: `github:link:${taskId}:${issue.updatedAt.getTime()}`,
-          transaction: connection,
-        });
+      await this.follow(connection, taskId, issue, actorId, true);
     });
+  }
+
+  /**
+   * Inside the caller's transaction, a task of ours becomes this issue: a task created from it just now, or one that
+   * had words of its own, which `keepDescription` moves to a note. A closed issue completes it.
+   */
+  async follow(
+    connection: DatabaseConnection,
+    taskId: string,
+    issue: GithubIssue,
+    actorId: string,
+    keepDescription = false,
+  ): Promise<void> {
+    const row = await this.internalTask(connection, taskId, issue);
+    const now = new Date();
+    const description = row.description ? str(row.description) : null;
+    if (keepDescription && description && description !== issue.body)
+      await appendTaskEntry(connection, {
+        taskId,
+        at: now,
+        type: 'note',
+        actorType: 'person',
+        actorId,
+        content: description,
+      });
+    await this.becomeExternal(connection, row, issue, now, actorId);
+    if (issue.closed && row.status === 'todo')
+      await this.runtime().fire(TASK_LIFECYCLE, taskId, 'complete', {
+        actor: { id: actorId },
+        requestId: `github:link:${taskId}:${issue.updatedAt.getTime()}`,
+        transaction: connection,
+      });
   }
 
   /** Opens an issue from a task, which then is that issue. */

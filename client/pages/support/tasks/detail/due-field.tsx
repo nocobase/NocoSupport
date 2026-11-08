@@ -113,8 +113,14 @@ export function TaskDueField({
       toaster.show({
         type: 'success',
         title: read.iso
-          ? t('tasks.duePopover.saved', { title: data.title })
-          : t('tasks.duePopover.cleared', { title: data.title }),
+          ? t('tasks.duePopover.saved', {
+              number: t('tasks.numberLabel', { number: data.number }),
+              title: data.title,
+            })
+          : t('tasks.duePopover.cleared', {
+              number: t('tasks.numberLabel', { number: data.number }),
+              title: data.title,
+            }),
       });
       finish();
     } catch (error: unknown) {

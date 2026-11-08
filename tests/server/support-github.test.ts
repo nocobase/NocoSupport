@@ -657,6 +657,86 @@ test('the webhook takes only what is signed, and applies issues', async ({
   ).toBe('failed');
 });
 
+test('a task can follow an issue from its creation, or is not created at all', async ({
+  testApp,
+}) => {
+  const { lead, agent, task, repo } = await world(testApp);
+  const create = (body: Record<string, unknown>, who = lead) =>
+    send(who, 'POST', '/tasks', {
+      ownerId: lead.user.id,
+      dueAt: null,
+      ...body,
+    });
+
+  // Whoever may create a task learns where it can follow one.
+  const platforms = await send(agent, 'GET', '/taskExternalPlatforms');
+  expect(platforms.status).toBe(200);
+  expect(platforms.body.data).toEqual([
+    { platform: 'github', defaultRepo: 'noco/app' },
+  ]);
+
+  const open = issue(repo, 60, { title: 'Export fails', body: 'Steps' });
+  const made = await create({ externalUrl: open.html_url });
+  expect(made.status).toBe(201);
+  expect(made.body.data).toMatchObject({
+    title: 'Export fails',
+    description: 'Steps',
+    status: 'todo',
+    available: [],
+    external: { key: `${repo}#60`, kind: 'issue', syncStatus: 'synced' },
+  });
+  const entries = await send(
+    lead,
+    'GET',
+    `/tasks/${made.body.data.id}/entries`,
+  );
+  expect(entries.body.data.map((e: Body) => e.action)).toEqual(
+    expect.arrayContaining(['created', 'externalLinked']),
+  );
+  // Nothing of its own was written, so there is no note to keep.
+  expect(entries.body.data.some((e: Body) => e.type === 'note')).toBe(false);
+
+  // A closed one is done from the start.
+  issue(repo, 61, { state: 'closed' });
+  const closed = await create({ externalUrl: `${repo}#61` });
+  expect(closed.body.data.status).toBe('done');
+
+  // The same issue twice, a missing one, words of its own, or neither a title nor a link: no task.
+  const count = async () =>
+    (await send(lead, 'GET', '/tasks?view=all&pageSize=100')).body.meta.total;
+  const before = await count();
+  const twice = await create({ externalUrl: `${repo}#60` });
+  expect(twice.status).toBe(400);
+  expect(twice.body.error.reason).toBe('EXTERNAL_ALREADY_LINKED');
+  // It names the task that follows it, for the form to offer it instead.
+  expect(twice.body.error.metadata).toEqual({
+    taskId: made.body.data.id,
+    number: made.body.data.number,
+  });
+  const missing = await create({ externalUrl: `${repo}#999` });
+  expect(missing.body.error.reason).toBe('GITHUB_NOT_FOUND');
+  const bad = await create({ externalUrl: 'https://evil.test/a/b/issues/1' });
+  expect(bad.status).toBe(400);
+  expect(bad.body.error.fieldViolations[0].field).toBe('externalUrl');
+  const both = await create({ externalUrl: `${repo}#60`, title: 'Ours' });
+  expect(both.status).toBe(400);
+  const neither = await create({});
+  expect(neither.status).toBe(400);
+  expect(await count()).toBe(before);
+
+  // With the connection off there is nowhere to follow, and asking says so.
+  await task();
+  await send(lead, 'PUT', '/supportGithub', {
+    defaultRepo: null,
+    enabled: false,
+  });
+  expect(
+    (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,
+  ).toEqual([]);
+  const off = await create({ externalUrl: `${repo}#62` });
+  expect(off.body.error.reason).toBe('GITHUB_NOT_CONNECTED');
+});
+
 test('with the connection off, tasks offer no link and the webhook is refused', async ({
   app,
   testApp,

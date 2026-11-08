@@ -232,11 +232,21 @@ function TaskPageContent({
         path: `tasks/${encodeURIComponent(task.id)}`,
         method: 'DELETE',
       });
-      leave(t('tasks.deleted', { title: task.title }));
+      leave(
+        t('tasks.deleted', {
+          number: t('tasks.numberLabel', { number: task.number }),
+          title: task.title,
+        }),
+      );
     } catch (error: unknown) {
       const status = statusOf(error);
       if (status === 404)
-        leave(t('tasks.alreadyDeleted', { title: task.title }));
+        leave(
+          t('tasks.alreadyDeleted', {
+            number: t('tasks.numberLabel', { number: task.number }),
+            title: task.title,
+          }),
+        );
       else {
         setDeleting('confirm');
         setDeleteError(

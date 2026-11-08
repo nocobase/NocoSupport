@@ -9,6 +9,9 @@ interface ErrorBody {
       readonly record?: unknown;
       readonly fileIds?: unknown;
       readonly ticketIds?: unknown;
+      /** The task that already follows an issue (`EXTERNAL_ALREADY_LINKED`). */
+      readonly taskId?: unknown;
+      readonly number?: unknown;
     };
     readonly fieldViolations?: readonly {
       readonly field?: string;
@@ -62,6 +65,27 @@ export function unreachableTickets(error: unknown): string[] {
   return Array.isArray(ids)
     ? ids.filter((id): id is string => typeof id === 'string')
     : [];
+}
+
+/** Refusals about the issue a new task would follow, each worded under `tasks.external.errors`. */
+export const EXTERNAL_REASONS: ReadonlySet<string> = new Set([
+  'GITHUB_NOT_CONNECTED',
+  'GITHUB_NOT_FOUND',
+  'GITHUB_REFUSED',
+  'GITHUB_UNREACHABLE',
+  'EXTERNAL_ALREADY_LINKED',
+]);
+
+/** The task that already follows the issue a refusal (`EXTERNAL_ALREADY_LINKED`) names, when it says. */
+export function followingTask(
+  error: unknown,
+): { readonly id: string; readonly number: number } | undefined {
+  const metadata = body(error)?.error?.metadata;
+  const id = metadata?.taskId;
+  const number = Number(metadata?.number);
+  return typeof id === 'string' && Number.isInteger(number)
+    ? { id, number }
+    : undefined;
 }
 
 export function unattachableFiles(error: unknown): string[] {

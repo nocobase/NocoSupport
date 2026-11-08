@@ -52,7 +52,10 @@ export default function LinkTaskPage(): ReactElement {
     }
     toaster.show({
       type: 'success',
-      title: t('tickets.tasks.linked', { title: linked.title }),
+      title: t('tickets.tasks.linked', {
+        number: t('tasks.numberLabel', { number: linked.number }),
+        title: linked.title,
+      }),
     });
     context.reload();
     return { kind: 'linked', after: () => context.focusTask?.(linked.id) };

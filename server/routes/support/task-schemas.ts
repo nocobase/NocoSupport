@@ -137,16 +137,46 @@ export const ListTasksQuery = z.object({
   }),
 });
 
-export const CreateTaskInput = z.strictObject({
-  title: Name(255),
-  description: z.string().max(30000).nullable().optional(),
-  fileIds: FileIds,
-  ownerId: Id,
-  dueAt: InstantInput.nullable().optional(),
-  ticketIds: z.array(Id).max(20).optional().meta({
-    description: 'Tickets to link it to at once; `handle` on each is required.',
-  }),
-});
+export const CreateTaskInput = z
+  .strictObject({
+    title: Name(255).optional().meta({
+      description:
+        'Required, unless the task follows an issue: then it is the issue’s.',
+    }),
+    description: z.string().max(30000).nullable().optional(),
+    fileIds: FileIds,
+    ownerId: Id,
+    dueAt: InstantInput.nullable().optional(),
+    ticketIds: z.array(Id).max(20).optional().meta({
+      description:
+        'Tickets to link it to at once; `handle` on each is required.',
+    }),
+    externalUrl: z.string().trim().min(1).max(1024).optional().meta({
+      description:
+        'A GitHub issue or pull request for the task to follow from the start, as a link or `owner/repo#12`: its title, description and status are then the issue’s.',
+    }),
+  })
+  .superRefine((input, context) => {
+    if (input.externalUrl) {
+      // Its words are the issue's: nothing of our own to send with it.
+      for (const field of ['title', 'description', 'fileIds'] as const)
+        if (input[field] !== undefined && input[field] !== null)
+          context.addIssue({
+            code: 'custom',
+            path: [field],
+            message: 'A task that follows an issue takes its words from it.',
+          });
+    } else if (input.title === undefined)
+      context.addIssue({
+        code: 'custom',
+        path: ['title'],
+        message: 'A title is required.',
+      });
+  });
+
+export const TaskExternalPlatform = z
+  .object({ platform: z.string(), defaultRepo: z.string().nullable() })
+  .meta({ ref: 'SupportTaskExternalPlatform' });
 
 export const UpdateTaskInput = z
   .strictObject({
