@@ -5,7 +5,12 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
+import {
+  ArrowDownUpIcon,
+  ChevronDownIcon,
+  CircleUserRoundIcon,
+  PlusIcon,
+} from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -51,7 +56,7 @@ import { useNow } from '../tickets/columns.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody, Named } from '../types.js';
 import { TASK_SORTABLE } from './columns.js';
-import { DoneTasks, TaskRow, TaskRowsSkeleton } from './list-rows.js';
+import { TaskRow, TaskRowsSkeleton } from './list-rows.js';
 import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useAnyTask } from './list-data.js';
@@ -67,8 +72,6 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
-/** How many of the viewer's done tasks the folded part of Mine lists; past that it links to them all. */
-const MINE_DONE_SHOWN = 20;
 /** Each view's default order (design §3.2): Mine by due time (the confirmed §12 deviation), All by update. */
 const DEFAULT_SORT: Record<TaskView, ColumnSort> = {
   mine: { id: 'dueAt', desc: false },
@@ -274,28 +277,11 @@ function TaskList({
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
   const { reload: reloadCounts } = counts;
-  // Mine is everything of the viewer's: what is still to do, then what is done, folded away below it. Neither other tab
-  // has it, nor does a list already filtered to a state.
-  const showsMineDone = view === 'mine' && !status && !overdue;
-  const mineDone = useListData<ListBody<TaskSummary>>(
-    `tasks?${new URLSearchParams({
-      ...(search ? { q: search } : {}),
-      view: 'mine',
-      status: 'done',
-      page: '1',
-      pageSize: String(MINE_DONE_SHOWN),
-      sort: 'updatedAt',
-      order: 'desc',
-    })}`,
-    { active: active && showsMineDone, keepPreviousData: true },
-  );
-  const { reload: reloadMineDone } = mineDone;
   const reload = useCallback(() => {
     reloadRows();
     reloadProbe();
     reloadCounts();
-    if (showsMineDone) reloadMineDone();
-  }, [reloadRows, reloadProbe, reloadCounts, reloadMineDone, showsMineDone]);
+  }, [reloadRows, reloadProbe, reloadCounts]);
   const handle = useCan({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'handle',
@@ -540,7 +526,14 @@ function TaskList({
                   className={tabLinkClassName('default', 'gap-2')}
                   to={target}
                 >
-                  <TaskMark done={tab === 'done'} />
+                  {tab === 'mine' ? (
+                    <CircleUserRoundIcon
+                      aria-hidden='true'
+                      className='size-4 shrink-0 text-primary'
+                    />
+                  ) : (
+                    <TaskMark done={tab === 'done'} />
+                  )}
                   {t(`tasks.views.${tab}`)}
                   {total !== undefined ? (
                     <span className='font-normal text-muted-foreground tabular-nums'>
@@ -606,17 +599,6 @@ function TaskList({
           <QuickCreateTask onChanged={reload} />
         ) : null}
         {content}
-        {showsMineDone && !deciding && !error && mineDone.data?.meta.total ? (
-          <DoneTasks
-            tasks={mineDone.data.data}
-            total={mineDone.data.meta.total}
-            now={now}
-            busy={toggling !== null}
-            onToggle={handle.can ? toggle : undefined}
-            search={location.search}
-            allTo={{ pathname: '.', search: 'status=done' }}
-          />
-        ) : null}
       </div>
       {/* The create dialog and the task page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

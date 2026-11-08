@@ -1,15 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon, Github, TicketsIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { Github, TicketsIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
 import { Link, type To } from 'react-router';
 
-import { buttonVariants } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   Tooltip,
@@ -176,72 +170,6 @@ export function TaskRow({
         ) : null}
       </div>
     </li>
-  );
-}
-
-/** What is done of Mine, under what is not: folded until asked for, the latest first. */
-export function DoneTasks({
-  tasks,
-  total,
-  now,
-  busy,
-  onToggle,
-  search,
-  allTo,
-}: {
-  readonly tasks: readonly TaskSummary[];
-  readonly total: number;
-  readonly now: number;
-  readonly busy: boolean;
-  readonly onToggle?: (task: TaskSummary) => void;
-  /** The list's own query, for what a task opened from here returns to. */
-  readonly search: string;
-  /** Where all of them are, when there are more than are listed. */
-  readonly allTo: To;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger
-        className={cn(
-          buttonVariants({ variant: 'ghost' }),
-          '-ml-2 mt-4 gap-1.5 text-muted-foreground',
-        )}
-      >
-        <ChevronRightIcon
-          aria-hidden='true'
-          className={cn('size-4 transition-transform', open && 'rotate-90')}
-        />
-        {t('tasks.status.done')}
-        <span className='font-normal tabular-nums'>{total}</span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ul aria-label={t('tasks.status.done')} className={ROW_STACK}>
-          {tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              now={now}
-              busy={busy}
-              onToggle={onToggle}
-              to={{ pathname: encodeURIComponent(task.id), search }}
-            />
-          ))}
-        </ul>
-        {total > tasks.length ? (
-          <Link
-            to={allTo}
-            className={cn(
-              buttonVariants({ variant: 'link', size: 'sm' }),
-              'mt-2 px-0',
-            )}
-          >
-            {t('tasks.doneSeeAll', { count: total })}
-          </Link>
-        ) : null}
-      </CollapsibleContent>
-    </Collapsible>
   );
 }
 

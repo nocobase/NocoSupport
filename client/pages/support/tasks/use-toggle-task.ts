@@ -6,8 +6,8 @@ import { statusOf } from '../errors.js';
 import type { TaskSummary } from './types.js';
 
 /**
- * Done, or back to not done, from a task's checkbox: the toast says which. `settled` runs whichever way it went, as what
- * is on screen may be out of date either way.
+ * Done, or back to not done, from a task's checkbox: the toast says which and offers to undo it. `settled` runs
+ * whichever way it went, as what is on screen may be out of date either way.
  */
 export function useToggleTask({
   changed,
@@ -46,13 +46,21 @@ export function useToggleTask({
           requestId: key,
         },
       });
-      toaster.show({
+      // The task leaves the list it was ticked in, so the toast is where a wrong tick is taken back.
+      const toast: string = toaster.show({
         type: 'success',
         title: t('tasks.lifecycle.moved', {
           number: t('tasks.numberLabel', { number: task.number }),
           title: task.title,
           status: t(`tasks.status.${done ? 'todo' : 'done'}`),
         }),
+        action: {
+          label: t('tasks.lifecycle.undo'),
+          onClick: () => {
+            toaster.close(toast);
+            void run({ ...task, status: done ? 'todo' : 'done' });
+          },
+        },
       });
       changed?.();
     } catch (error: unknown) {

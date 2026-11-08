@@ -1,5 +1,6 @@
+import { type ToastOptions, toasterToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Outlet, Route, Routes } from 'react-router';
@@ -431,8 +432,26 @@ describe('tasks list', () => {
     );
   });
 
-  it('ticks a task off from its row and reloads the list', async () => {
-    await render('/tasks/mine');
+  it('ticks a task off from its row, reloads the list and offers to undo it', async () => {
+    fire = () => ({
+      data: { record: {}, state: 'done', version: 3, available: [] },
+    });
+    // The testing toaster keeps no actions, so this one records what each toast offers.
+    const shown: ToastOptions[] = [];
+    await renderSupport(<Pages />, {
+      route: '/tasks/mine',
+      grants: handler,
+      api,
+      services: (app) => {
+        app.container.instance(toasterToken, {
+          show: (options: ToastOptions) => {
+            shown.push(options);
+            return String(shown.length);
+          },
+          close: () => undefined,
+        });
+      },
+    });
     const list = await screen.findByRole('list', { name: enUS.tasks.title });
     await userEvent.click(within(list).getByRole('checkbox'));
     await waitFor(() =>
@@ -441,6 +460,24 @@ describe('tasks list', () => {
           path: 'lifecycles/tasks/k-1/fire',
           method: 'POST',
           json: expect.objectContaining({ transition: 'complete' }),
+        }),
+      ),
+    );
+    // The task leaves the list, so the toast takes a wrong tick back.
+    const undo = await waitFor(() => {
+      const action = shown.find(
+        (toast) => toast.action?.label === enUS.tasks.lifecycle.undo,
+      )?.action;
+      expect(action).toBeDefined();
+      return action;
+    });
+    act(() => undo?.onClick());
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'lifecycles/tasks/k-1/fire',
+          method: 'POST',
+          json: expect.objectContaining({ transition: 'reopen' }),
         }),
       ),
     );
@@ -619,37 +656,22 @@ describe('tasks list', () => {
     expect(keyOf()[2]?.key).not.toBe(keyOf()[0]?.key);
   });
 
-  it('folds what is done of Mine under what is not, and only on Mine', async () => {
-    const doneOne = {
-      ...summary,
-      id: 'k-9',
-      title: 'Finished one',
-      status: 'done',
-    };
-    listAnswer = (call) =>
-      call.query?.['status'] === 'done'
-        ? { data: [doneOne], meta: { page: 1, pageSize: 20, total: 1 } }
-        : page([summary]);
+  it('lists only what is not done on Mine, leaving the done ones to Done', async () => {
     await render('/tasks/mine');
-    const fold = await screen.findByRole('button', {
-      name: new RegExp(`^${enUS.tasks.status.done}\\s*1$`),
-    });
-    expect(fold).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Finished one')).not.toBeInTheDocument();
-    await userEvent.click(fold);
-    expect(
-      await screen.findByRole('link', { name: 'Finished one' }),
-    ).toHaveAttribute('href', '/tasks/mine/k-9');
-  });
-
-  it('has no folded part on Not done', async () => {
-    await render('/tasks/all');
     await screen.findByRole('list', { name: enUS.tasks.title });
     expect(
       screen.queryByRole('button', {
         name: new RegExp(`^${enUS.tasks.status.done}`),
       }),
     ).not.toBeInTheDocument();
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path === 'tasks' &&
+          call.query?.['status'] === 'done' &&
+          call.query?.['pageSize'] !== '1',
+      ),
+    ).toBe(false);
   });
 
   it('shows an issue on its row, and leaves the checkbox to GitHub', async () => {

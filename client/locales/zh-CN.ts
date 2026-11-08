@@ -2336,7 +2336,6 @@ const zhCN: AppResource = {
       'createdAt:desc': '最新创建',
     },
     new: '新建任务',
-    doneSeeAll: '查看全部 {{count}} 个',
     external: {
       title: 'GitHub',
       link: '关联 Issue 或 PR',
@@ -2468,6 +2467,7 @@ const zhCN: AppResource = {
     },
     lifecycle: {
       moved: '已将任务 {{number}}“{{title}}”改为“{{status}}”',
+      undo: '撤销',
       created: '新建',
       unavailable: '现在不能这样操作。',
     },

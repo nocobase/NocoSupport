@@ -2520,7 +2520,6 @@ const enUS = {
       'createdAt:desc': 'Newest first',
     },
     new: 'New task',
-    doneSeeAll: 'See all {{count}}',
     external: {
       title: 'GitHub',
       link: 'Link an issue or pull request',
@@ -2661,6 +2660,7 @@ const enUS = {
     },
     lifecycle: {
       moved: 'Set task {{number}} "{{title}}" to "{{status}}"',
+      undo: 'Undo',
       created: 'Created',
       unavailable: "This can't be done right now.",
     },
