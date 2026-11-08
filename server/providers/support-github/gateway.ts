@@ -24,6 +24,9 @@ export class GithubApiError extends Error {
 export interface GithubIssue {
   /** `owner/repo#12`, in lower case: GitHub's names are not case sensitive. */
   readonly key: string;
+  /** `Owner/Repo#12` as GitHub writes it, for people to read. */
+  readonly label: string;
+  readonly pull: boolean;
   readonly title: string;
   readonly body: string | null;
   readonly closed: boolean;
@@ -57,6 +60,21 @@ export function parseGithubRef(
   return path ? { repo: path[1], number: Number(path[2]) } : null;
 }
 
+/**
+ * How to show an issue or a pull request: GitHub's own address keeps the owner's and the repository's spelling and
+ * says which of the two it is, while the key a task keeps is in lower case for matching.
+ */
+export function githubLabelOf(
+  url: string,
+  key: string,
+): { readonly label: string; readonly pull: boolean } {
+  const found =
+    /\/([\w.-]+\/[\w.-]+)\/(issues|pull)\/(\d{1,9})(?:[/?#]|$)/u.exec(url);
+  return found
+    ? { label: `${found[1]}#${found[3]}`, pull: found[2] === 'pull' }
+    : { label: key, pull: false };
+}
+
 type Payload = Record<string, unknown>;
 
 const text = (value: unknown): string =>
@@ -64,15 +82,21 @@ const text = (value: unknown): string =>
 
 /** What a task keeps of an issue or a pull request, from the API's answer or a webhook's. */
 export function issueOf(repo: string, payload: Payload): GithubIssue {
+  const key = `${repo}#${Number(payload.number)}`.toLowerCase();
+  const url = text(payload.html_url);
+  const shown = githubLabelOf(url, `${repo}#${Number(payload.number)}`);
   return {
-    key: `${repo}#${Number(payload.number)}`.toLowerCase(),
+    key,
+    label: shown.label,
+    // The issues API answers a pull request with a `pull_request` field; a webhook's pull request has its own address.
+    pull: shown.pull || typeof payload.pull_request === 'object',
     title: text(payload.title).slice(0, 255),
     body:
       typeof payload.body === 'string' && payload.body.trim()
         ? payload.body.slice(0, 30000)
         : null,
     closed: payload.state === 'closed',
-    url: text(payload.html_url),
+    url,
     updatedAt: new Date(text(payload.updated_at)),
   };
 }

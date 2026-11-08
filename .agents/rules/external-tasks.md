@@ -20,7 +20,7 @@ The issue says a task's title, description and status. Its owner, due time, note
 ## Where a failure shows
 
 - The task's own trouble (the issue is gone, or out of the token's reach): `syncStatus: 'failed'` on the task, a danger chip on its row, and one `taskSyncFailed` notice to its owner when it first fails. Reads go on, so it recovers by itself.
-- The connection's trouble (the token, the rate limit, GitHub being away): the run stops, `lastError` shows in Settings → GitHub, and the tasks are untouched. The owner is not told, because every task would be told at once.
+- The connection's trouble (the token, the rate limit, GitHub being away): the run stops, `lastError` shows in Settings → Integrations → GitHub, and the tasks are untouched. The owner is not told, because every task would be told at once.
 
 ## What leaves the deployment
 

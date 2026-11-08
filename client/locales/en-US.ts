@@ -186,7 +186,7 @@ const enUS = {
       'A task can follow an issue on GitHub: the issue says what it is called, what it says and when it is done, and the people on its tickets hear when it closes.',
     connection: 'Connection',
     connectionHint:
-      'Create a token at GitHub → Settings → Developer settings with read and write access to the issues of the repositories you use.',
+      'Create a token at GitHub → Settings → Developer settings with read and write access to the issues of the repositories you use, and read access to their pull requests if tasks will follow those. For an organization’s repositories, it may wait for an owner’s approval.',
     token: 'Token',
     tokenRequired: 'Enter the token.',
     tokenSaved: 'Saved. Leave empty to keep it.',
@@ -1151,6 +1151,46 @@ const enUS = {
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
+  integrations: {
+    description:
+      'Let a task follow an item in another system: when it is done there, the task is done too.',
+    status: {
+      connected: 'Connected',
+      off: 'Off',
+      error: 'Failing',
+      notConfigured: 'Not configured',
+    },
+    setUp: 'Set up',
+    manage: 'Manage',
+    view: 'View',
+    failed: 'Could not load',
+    comingSoon: 'Coming soon',
+    nocoStudio: {
+      name: 'NocoStudio',
+      description:
+        'A task can follow a NocoStudio issue, and is done when it closes.',
+    },
+    linear: {
+      name: 'Linear',
+      description:
+        'A task can follow a Linear issue, and is done when it is completed.',
+    },
+    jira: {
+      name: 'Jira',
+      description:
+        'A task can follow a Jira work item, and is done when it is done there.',
+    },
+    feishuProject: {
+      name: 'Feishu Project',
+      description:
+        'A task can follow a Feishu Project work item, and is done when it is done there.',
+    },
+    github: {
+      description:
+        'A task can follow a GitHub issue or pull request, and is done when it closes.',
+      summary: 'Signed in as {{name}}.',
+    },
+  },
   channels: {
     description: 'Where customers can send you tickets from.',
     status: {
@@ -1247,6 +1287,7 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
+    integrations: 'Integrations',
     agent: 'Agent',
     agentTeam: 'Agent team',
     agentRuns: 'Runs',
@@ -2614,6 +2655,8 @@ const enUS = {
       ticketUnlinked: '{{actor}} unlinked ticket {{number}}',
       externalLinked: '{{actor}} linked issue {{key}}',
       externalUnlinked: '{{actor}} stopped following issue {{key}}',
+      externalLinkedPull: '{{actor}} linked pull request {{key}}',
+      externalUnlinkedPull: '{{actor}} stopped following pull request {{key}}',
       externalTitle: '{{actor}} brought the new title from GitHub: "{{to}}"',
       externalDescription: '{{actor}} brought the description from GitHub',
       fallback: '{{actor}} updated the task',

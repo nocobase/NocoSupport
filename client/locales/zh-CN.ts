@@ -173,7 +173,7 @@ const zhCN: AppResource = {
       '任务可以跟随 GitHub 上的 issue：标题、描述和状态以 issue 为准，issue 关闭后会通知关联工单的负责人。',
     connection: '连接',
     connectionHint:
-      '在 GitHub → Settings → Developer settings 创建令牌，授予所用仓库 issue 的读写权限。',
+      '在 GitHub → Settings → Developer settings 创建令牌，授予所用仓库 issue 的读写权限；任务要跟随 PR 的话，再授予 Pull requests 的读权限。组织的仓库可能要等组织管理员批准令牌后才能用。',
     token: '令牌',
     tokenRequired: '请输入令牌。',
     tokenSaved: '已保存，留空则不变。',
@@ -1043,6 +1043,40 @@ const zhCN: AppResource = {
   'inbox.description': '等你决定的审批和发给你的通知。',
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
+  integrations: {
+    description: '让任务跟随其他系统里的事项：那边完成了，任务也随之完成。',
+    status: {
+      connected: '已连接',
+      off: '已关闭',
+      error: '出错',
+      notConfigured: '未配置',
+    },
+    setUp: '设置',
+    manage: '管理',
+    view: '查看',
+    failed: '加载失败',
+    comingSoon: '即将推出',
+    nocoStudio: {
+      name: 'NocoStudio',
+      description: '任务可以跟随 NocoStudio 上的 issue，它关闭后任务即完成。',
+    },
+    linear: {
+      name: 'Linear',
+      description: '任务可以跟随 Linear 上的 issue，它完成后任务即完成。',
+    },
+    jira: {
+      name: 'Jira',
+      description: '任务可以跟随 Jira 上的工作项，它完成后任务即完成。',
+    },
+    feishuProject: {
+      name: '飞书项目',
+      description: '任务可以跟随飞书项目上的工作项，它完成后任务即完成。',
+    },
+    github: {
+      description: '任务可以跟随 GitHub 上的 issue 或 PR，它关闭后任务即完成。',
+      summary: '账号 {{name}}。',
+    },
+  },
   channels: {
     description: '客户可以从这些地方提交工单。',
     status: {
@@ -1130,6 +1164,7 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     channels: '渠道',
+    integrations: '集成',
     agent: 'Agent',
     agentTeam: 'Agent 团队',
     agentRuns: '运行记录',
@@ -2428,6 +2463,8 @@ const zhCN: AppResource = {
       ticketUnlinked: '{{actor}} 取消关联工单 {{number}}',
       externalLinked: '{{actor}} 关联了 issue {{key}}',
       externalUnlinked: '{{actor}} 取消关联 issue {{key}}',
+      externalLinkedPull: '{{actor}} 关联了 PR {{key}}',
+      externalUnlinkedPull: '{{actor}} 取消关联 PR {{key}}',
       externalTitle: '{{actor}} 同步了 GitHub 上的新标题：“{{to}}”',
       externalDescription: '{{actor}} 同步了 GitHub 上的描述',
       fallback: '{{actor}} 更新了任务',

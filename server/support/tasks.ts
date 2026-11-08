@@ -11,6 +11,7 @@ import type {
 } from '@nocobase/lifecycle';
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
+import { githubLabelOf } from '../providers/support-github/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
 import { noticeSafely } from './inbox.js';
@@ -465,8 +466,10 @@ export interface TaskSummaryView {
 
 export interface TaskExternalView {
   platform: string;
-  /** `owner/repo#12`. */
+  /** `Owner/Repo#12` as GitHub writes it. The row keeps it in lower case, for matching. */
   key: string;
+  /** An issue, or a pull request. */
+  kind: 'issue' | 'pull';
   url: string;
   syncStatus: 'synced' | 'failed';
   /** Why the last read failed. */
@@ -477,10 +480,13 @@ export interface TaskExternalView {
 /** A task row's external record, or null for a task of our own. */
 export function taskExternal(row: Row): TaskExternalView | null {
   if (row.source !== 'external') return null;
+  const url = str(row.externalUrl);
+  const shown = githubLabelOf(url, str(row.externalKey));
   return {
     platform: str(row.externalPlatform),
-    key: str(row.externalKey),
-    url: str(row.externalUrl),
+    key: shown.label,
+    kind: shown.pull ? 'pull' : 'issue',
+    url,
     syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
     syncError: row.syncError ? str(row.syncError) : null,
     syncedAt: iso(row.syncedAt),

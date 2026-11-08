@@ -38,7 +38,7 @@ interface GithubApp {
   readonly lastError: string | null;
 }
 
-/** Route `/settings/github`: the token tasks reach GitHub with, and the webhook that tells them first. */
+/** Route `/settings/integrations/github`, under Integrations: the token tasks reach GitHub with, and the webhook that tells them first. */
 export default function GithubPage(): ReactElement {
   const { t } = useTranslation();
   const can = useCan({

@@ -24,8 +24,9 @@ export interface TicketRef {
 /** Where a task lives when it is not ours: its title, description and status follow that record. */
 export interface TaskExternal {
   readonly platform: string;
-  /** `owner/repo#12`. */
+  /** `Owner/Repo#12`, as GitHub writes it. */
   readonly key: string;
+  readonly kind: 'issue' | 'pull';
   readonly url: string;
   readonly syncStatus: 'synced' | 'failed';
   readonly syncError: string | null;

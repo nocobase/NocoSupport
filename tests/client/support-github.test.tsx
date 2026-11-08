@@ -51,9 +51,9 @@ function settings(
   });
   renderSupport(
     <Routes>
-      <Route path='/settings/github' element={<GithubPage />} />
+      <Route path='/settings/integrations/github' element={<GithubPage />} />
     </Routes>,
-    { route: '/settings/github', grants, api },
+    { route: '/settings/integrations/github', grants, api },
   );
   return api;
 }

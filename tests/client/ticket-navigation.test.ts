@@ -258,6 +258,61 @@ describe('channels in the sidebar', () => {
   });
 });
 
+describe('integrations in the sidebar', () => {
+  const integrationRoutes = [
+    route({
+      name: 'settings',
+      navigation: { title: 'settings' },
+      children: [
+        route({
+          name: 'supportIntegrations',
+          navigation: { title: 'navigation.integrations' },
+          children: [
+            route({
+              name: 'supportIntegrationsOverview',
+              path: '/settings/integrations',
+              componentLoader: page,
+              navigation: { title: 'navigation.integrations' },
+            }),
+            route({
+              name: 'supportGithub',
+              path: '/settings/integrations/github',
+              componentLoader: page,
+              authz: {
+                resource: { type: 'settings', id: 'g' },
+                action: 'read',
+              },
+              navigation: { title: 'navigation.github' },
+            }),
+          ],
+        }),
+      ],
+    }),
+  ];
+  const github = 'app:/settings/integrations/github:supportGithub';
+
+  it('is one entry opening the overview, lit on GitHub’s page', () => {
+    const entry = buildRouteNavigation(integrationRoutes, new Set())[0]
+      ?.children[0];
+    expect(entry?.route.path).toBe('/settings/integrations');
+    expect(entry?.route.navigation?.title).toBe('navigation.integrations');
+    expect(entry?.children).toEqual([]);
+    expect(
+      selectedNavigationId(
+        integrationRoutes,
+        '/settings/integrations/github',
+        new Set(),
+      ),
+    ).toBe(routeKey(entry!.route));
+  });
+
+  it('goes for someone who may read no integration', () => {
+    expect(buildRouteNavigation(integrationRoutes, new Set([github]))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('what came in through a channel, in the sidebar', () => {
   const intakeRoutes = [
     route({

@@ -29,6 +29,7 @@ interface Issue {
   html_url: string;
   updated_at: string;
   repository_url: string;
+  pull_request?: Record<string, unknown>;
 }
 
 let github: Server;
@@ -49,7 +50,8 @@ function issue(repo: string, number: number, values: Partial<Issue> = {}) {
     repository_url: `http://127.0.0.1:${PORT}/repos/${repo}`,
     ...values,
   };
-  issues.set(`${repo}#${number}`, value);
+  // GitHub's names are not case sensitive.
+  issues.set(`${repo}#${number}`.toLowerCase(), value);
   return value;
 }
 
@@ -92,7 +94,9 @@ beforeAll(async () => {
         return;
       }
       const one = /^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)$/u.exec(url);
-      const found = one ? issues.get(`${one[1]!}#${one[2]!}`) : undefined;
+      const found = one
+        ? issues.get(`${one[1]!}#${one[2]!}`.toLowerCase())
+        : undefined;
       if (found) send(200, found);
       else send(404);
     });
@@ -410,6 +414,58 @@ test('a closed issue completes the task on linking', async ({ testApp }) => {
   expect(linked.body.data.status).toBe('done');
 });
 
+test('a pull request shows as GitHub writes it and is named as one, while the key matches in lower case', async ({
+  testApp,
+}) => {
+  const { lead, task, repo } = await world(testApp);
+  const mine = await task();
+  // GitHub answers in its own spelling of the owner and the repository, whatever was pasted.
+  const [owner, name] = repo.split('/');
+  const spelled = `${owner.toUpperCase()}/${name}`;
+  const pull = issue(repo, 21, {
+    html_url: `${WEB}/${spelled}/pull/21`,
+    pull_request: { url: `${WEB}/${spelled}/pull/21` },
+  });
+  const linked = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
+    url: `${repo}#21`,
+  });
+  expect(linked.status).toBe(200);
+  expect(linked.body.data.external).toMatchObject({
+    key: `${spelled}#21`,
+    kind: 'pull',
+    url: pull.html_url,
+  });
+  const entries = await send(lead, 'GET', `/tasks/${mine.id}/entries`);
+  const linkedEntry = entries.body.data.find(
+    (e: Body) => e.action === 'externalLinked',
+  );
+  expect(linkedEntry.changes).toEqual(
+    expect.arrayContaining([
+      { field: 'externalKey', from: null, to: `${spelled}#21` },
+      { field: 'externalUrl', from: null, to: pull.html_url },
+    ]),
+  );
+
+  // The same pull request in another spelling is still the one already followed.
+  const other = await task();
+  const again = await send(lead, 'POST', `/tasks/${other.id}/externalLink`, {
+    url: `${repo.toUpperCase()}#21`,
+  });
+  expect(again.status).toBe(400);
+  expect(again.body.error.reason).toBe('EXTERNAL_ALREADY_LINKED');
+
+  const unlinked = await send(lead, 'DELETE', `/tasks/${mine.id}/externalLink`);
+  expect(unlinked.status).toBe(200);
+  const after = await send(lead, 'GET', `/tasks/${mine.id}/entries`);
+  const unlinkedEntry = after.body.data.find(
+    (e: Body) => e.action === 'externalUnlinked',
+  );
+  expect(unlinkedEntry.changes).toEqual([
+    { field: 'externalKey', from: `${spelled}#21`, to: null },
+    { field: 'externalUrl', from: pull.html_url, to: null },
+  ]);
+});
+
 test('opening an issue sends the task and follows it, without our attachment links', async ({
   testApp,
 }) => {
@@ -509,7 +565,7 @@ test('a task losing its issue says so and tells the owner once; the connection f
   );
   answer = null;
 
-  issues.delete(`${repo}#30`);
+  issues.delete(`${repo}#30`.toLowerCase());
   await appService(app).reconcile(later());
   const failed = await read();
   expect(failed.external).toMatchObject({

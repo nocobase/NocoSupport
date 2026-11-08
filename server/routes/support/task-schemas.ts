@@ -30,7 +30,12 @@ export const TicketRef = z
 export const TaskExternal = z
   .object({
     platform: z.string(),
-    key: z.string().meta({ description: '`owner/repo#12`.' }),
+    key: z
+      .string()
+      .meta({ description: '`Owner/Repo#12`, as GitHub writes it.' }),
+    kind: z
+      .enum(['issue', 'pull'])
+      .meta({ description: 'An issue, or a pull request.' }),
     url: z.string(),
     syncStatus: z.enum(['synced', 'failed']),
     syncError: z.string().nullable().meta({

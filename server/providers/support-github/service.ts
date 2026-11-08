@@ -18,6 +18,7 @@ import {
   GithubGateway,
   type GithubIssue,
   type GithubRef,
+  githubLabelOf,
   issueOf,
   parseGithubRef,
 } from './gateway.js';
@@ -262,8 +263,10 @@ export class SupportGithubService {
       actorType: 'person',
       actorId,
       action: 'externalLinked',
+      // The label as GitHub writes it, and the address that says whether it is an issue or a pull request.
       changes: [
-        { field: 'externalKey', from: null, to: issue.key },
+        { field: 'externalKey', from: null, to: issue.label },
+        { field: 'externalUrl', from: null, to: issue.url },
         ...(issue.title === str(row.title)
           ? []
           : [{ field: 'title', from: str(row.title), to: issue.title }]),
@@ -306,7 +309,13 @@ export class SupportGithubService {
         actorId,
         action: 'externalUnlinked',
         changes: [
-          { field: 'externalKey', from: str(row.externalKey), to: null },
+          {
+            field: 'externalKey',
+            from: githubLabelOf(str(row.externalUrl), str(row.externalKey))
+              .label,
+            to: null,
+          },
+          { field: 'externalUrl', from: str(row.externalUrl), to: null },
         ],
       });
     });
