@@ -9,7 +9,14 @@ import {
   ReplyIcon,
   XIcon,
 } from 'lucide-react';
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -129,6 +136,8 @@ export interface ComposerProps {
   readonly onStale: () => void;
   readonly onForbidden: () => void;
   readonly onNotFound: () => void;
+  /** Beside the actions at the foot and not one of them, such as the ticket assistant. */
+  readonly aside?: ReactNode;
 }
 
 /**
@@ -145,6 +154,7 @@ export function Composer({
   onStale,
   onForbidden,
   onNotFound,
+  aside,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
@@ -702,53 +712,56 @@ export function Composer({
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
-      <div
-        ref={restingRef}
-        role='tablist'
-        tabIndex={-1}
-        aria-label={t('tickets.composer.label')}
-        className='flex flex-wrap items-center justify-center gap-2 outline-none'
-      >
-        {MODES.map((item) => {
-          const Icon = MODE_ICONS[item];
-          const selected = open && item === mode;
-          const unavailable = item === 'reply' && !canReply;
-          const button = (
-            <Button
-              key={item}
-              role='tab'
-              aria-selected={selected}
-              variant='outline'
-              disabled={unavailable}
-              className='shadow-md shadow-foreground/5 aria-selected:bg-tint'
-              onClick={() => {
-                changeMode(item);
-                if (open) {
-                  requestAnimationFrame(() => focusBox());
-                  return;
-                }
-                focusOnOpenRef.current = true;
-                setOpened(true);
-              }}
-            >
-              <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
-              {t(`tickets.composer.modes.${item}`)}
-            </Button>
-          );
-          // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
-          return unavailable ? (
-            <Tooltip key={item}>
-              <TooltipTrigger render={<span tabIndex={0} />}>
-                {button}
-              </TooltipTrigger>
-              <TooltipContent className='max-w-64'>
-                {t('tickets.composer.replyUnavailable')}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            button
-          );
-        })}
+      <div className='flex flex-wrap items-center justify-center gap-2'>
+        <div
+          ref={restingRef}
+          role='tablist'
+          tabIndex={-1}
+          aria-label={t('tickets.composer.label')}
+          className='flex flex-wrap items-center justify-center gap-2 outline-none'
+        >
+          {MODES.map((item) => {
+            const Icon = MODE_ICONS[item];
+            const selected = open && item === mode;
+            const unavailable = item === 'reply' && !canReply;
+            const button = (
+              <Button
+                key={item}
+                role='tab'
+                aria-selected={selected}
+                variant='outline'
+                disabled={unavailable}
+                className='shadow-md shadow-foreground/5 aria-selected:bg-tint'
+                onClick={() => {
+                  changeMode(item);
+                  if (open) {
+                    requestAnimationFrame(() => focusBox());
+                    return;
+                  }
+                  focusOnOpenRef.current = true;
+                  setOpened(true);
+                }}
+              >
+                <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
+                {t(`tickets.composer.modes.${item}`)}
+              </Button>
+            );
+            // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
+            return unavailable ? (
+              <Tooltip key={item}>
+                <TooltipTrigger render={<span tabIndex={0} />}>
+                  {button}
+                </TooltipTrigger>
+                <TooltipContent className='max-w-64'>
+                  {t('tickets.composer.replyUnavailable')}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              button
+            );
+          })}
+        </div>
+        {aside}
       </div>
     </section>
   );

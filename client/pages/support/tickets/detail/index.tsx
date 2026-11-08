@@ -71,6 +71,7 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAgentCard } from './agent-card.js';
+import { TicketAssistant } from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -223,6 +224,11 @@ function TicketPageContent({
       if (document.activeElement === document.body) focus();
     }, 400);
   }, []);
+  // The ticket assistant, beside the composer's actions while the agents are on, as the Agent card reads it.
+  const [agentsOn, setAgentsOn] = useState(false);
+  const assistant = agentsOn ? (
+    <TicketAssistant ticketId={ticketId} onChanged={refreshAll} />
+  ) : null;
 
   const onSaved = useCallback(
     (saved: TicketDetail) => {
@@ -552,6 +558,7 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
+                  aside={assistant}
                 />
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
@@ -567,6 +574,7 @@ function TicketPageContent({
                       onStale={refreshAll}
                     />
                   ) : null}
+                  {assistant}
                 </div>
               )}
             </div>
@@ -582,6 +590,7 @@ function TicketPageContent({
             ticket={ticket}
             revision={request.revision}
             onAssisted={refreshAll}
+            onAgentsOn={setAgentsOn}
           />
           <PropertiesCard
             ticket={ticket}

@@ -316,6 +316,8 @@ const enUS = {
     title: 'Agent',
     summary: 'Summary',
     summarizing: 'Writing a summary…',
+    summaryAt: 'Written',
+    summaryUpdating: 'updating',
     summaryFailed: 'The summary could not be written.',
     retry: 'Retry',
     thinking: 'Reading this ticket…',

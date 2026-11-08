@@ -15,9 +15,11 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 
+import { RelativeTime } from '../../relative-time.js';
+import { useTicketFormat } from '../format.js';
+
 import type { TagRef, TicketDetail } from '../types.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
-import { TicketAssistant } from './ticket-assistant.js';
 
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
@@ -25,6 +27,8 @@ interface Insights {
   readonly summary: {
     readonly state: 'off' | 'none' | 'needed' | 'pending' | 'ready' | 'failed';
     readonly text: string | null;
+    /** When the summary shown was written. */
+    readonly at: string | null;
   };
   readonly triagePending: boolean;
   readonly customerReply: {
@@ -80,14 +84,18 @@ export function TicketAgentCard({
   ticket,
   revision,
   onAssisted,
+  onAgentsOn,
 }: {
   readonly ticket: TicketDetail;
+  /** Whether the agents are on, as the card reads it: the page offers the assistant beside the composer then. */
+  readonly onAgentsOn?: (on: boolean) => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the card reads again. */
   readonly revision: number;
   /** The assistant may have written to the ticket: read it again. */
   readonly onAssisted: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const api = useApiClient();
   const toaster = useToaster();
   const location = useLocation();
@@ -100,6 +108,11 @@ export function TicketAgentCard({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
+
+  const enabled = insights?.enabled;
+  useEffect(() => {
+    if (enabled !== undefined) onAgentsOn?.(enabled);
+  }, [enabled, onAgentsOn]);
 
   // Decided on the timeline: read again, as accepting there changes the ticket.
   useSuggestionsChanged(ticket.id, reload);
@@ -147,8 +160,8 @@ export function TicketAgentCard({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
+  // The assistant is offered beside the composer, so a card with nothing else to say is not drawn.
   if (
-    !insights.enabled &&
     !handedOver &&
     !sentReply &&
     !groups.length &&
@@ -226,12 +239,24 @@ export function TicketAgentCard({
       className='flex flex-col gap-3 border-b pb-4'
     >
       <div className='flex items-center justify-between gap-2'>
-        <h2 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+        {/* Titled as the side column's other cards are. */}
+        <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
           <SparklesIcon className='size-3.5' aria-hidden />
-          {t('ticketAgent.title')}
+          {/* What the card mostly holds now that triage is decided on the timeline; the region keeps the agents' name. */}
+          {t('ticketAgent.summary')}
         </h2>
-        {insights.enabled ? (
-          <TicketAssistant ticketId={ticket.id} onChanged={onAssisted} />
+        {/* When it was written, so whoever reads it knows what it can have read; a newer one may be on its way. */}
+        {insights.summary.text && insights.summary.at ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('ticketAgent.summaryAt')}{' '}
+            <RelativeTime
+              at={insights.summary.at}
+              full={format.fullDateTime(insights.summary.at)}
+            />
+            {summaryState === 'pending'
+              ? ` · ${t('ticketAgent.summaryUpdating')}`
+              : ''}
+          </p>
         ) : null}
       </div>
       {insights.customerReply?.handoff ? (
