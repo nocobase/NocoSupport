@@ -278,14 +278,17 @@ export function TicketChannelIcon({
 /**
  * The channel a ticket came through: its icon alone, a fact about the ticket beside the labels of its states. Hovering
  * or focusing it says which, and a screen reader reads the same words. In a row that is a link, the link keeps the one
- * tab stop.
+ * tab stop. In a row it is as tall as the company logo beside it; `large` is as tall as the badges at the top of a
+ * ticket.
  */
 export function TicketChannel({
   source,
   inLink,
+  large,
 }: {
   readonly source: TicketSource;
   readonly inLink?: boolean;
+  readonly large?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const Icon = CHANNEL_ICONS[source];
@@ -297,7 +300,10 @@ export function TicketChannel({
       <TooltipTrigger
         render={
           <span
-            className='inline-flex text-muted-foreground'
+            className={cn(
+              'inline-flex shrink-0 items-center justify-center rounded-full border-[0.5px] text-muted-foreground',
+              large ? 'size-5.5' : 'size-4',
+            )}
             role='img'
             aria-label={name}
             tabIndex={inLink ? undefined : 0}
@@ -305,7 +311,10 @@ export function TicketChannel({
           />
         }
       >
-        <Icon aria-hidden='true' className='size-3.5 shrink-0' />
+        <Icon
+          aria-hidden='true'
+          className={cn('shrink-0', large ? 'size-3.5' : 'size-3')}
+        />
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>
