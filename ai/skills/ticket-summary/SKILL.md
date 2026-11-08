@@ -13,4 +13,6 @@ Write two or three short sentences, in this order:
 2. What has been tried or said so far.
 3. What is waiting now, and on whom.
 
+Entries from `settled` are what happened elsewhere for this ticket: a linked task done or reopened, with its last notes, and an approval submitted or decided, with the decision's comment. They change where it stands as much as anything said: when a task was done or an approval decided after the last message, say what it settled and what that leaves waiting, such as the customer upgrading to a fixed version or the refund being paid.
+
 Say only what the conversation says. When something is unknown, leave it out rather than guessing. Do not give advice, and do not repeat the customer's or colleague's names unless it matters who said what.

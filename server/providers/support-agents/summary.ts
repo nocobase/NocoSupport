@@ -5,6 +5,7 @@ import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
+import { parseJson } from '../../support/ticket-rows.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
@@ -31,7 +32,25 @@ interface ConversationEntry {
   readonly id: unknown;
   readonly type: unknown;
   readonly content: unknown;
+  readonly action?: unknown;
+  readonly changes?: unknown;
 }
+
+/**
+ * What was settled for the ticket elsewhere, recorded on its timeline: a linked task done, cancelled or reopened, and an
+ * approval submitted or decided. They move where it stands as much as what is said, so a summary reads them too and is
+ * out of date after one.
+ */
+const SETTLED = [
+  'taskStatusChanged',
+  'approvalSubmitted',
+  'approvalApproved',
+  'approvalRejected',
+  'approvalWithdrawn',
+] as const;
+/** Of a task's own notes, the last few, which say what was found and done. */
+const MOST_TASK_NOTES = 3;
+const TASK_CHARACTERS = 1500;
 
 /** What is said on a ticket, oldest first, with the latest of it: a later entry makes a summary out of date. */
 export async function conversationOf(
@@ -40,9 +59,17 @@ export async function conversationOf(
 ): Promise<readonly ConversationEntry[]> {
   const rows = await connection.query
     .selectFrom('ticketEntries')
-    .select(['id', 'type', 'content'])
+    .select(['id', 'type', 'content', 'action', 'changes'])
     .where('ticketId', '=', ticketId)
-    .where('type', 'in', ['customerMessage', 'reply', 'note'])
+    .where((where) =>
+      where.or([
+        where('type', 'in', ['customerMessage', 'reply', 'note']),
+        where.and([
+          where('type', '=', 'activity'),
+          where('action', 'in', [...SETTLED]),
+        ]),
+      ]),
+    )
     .orderBy('id', 'desc')
     .limit(MOST_ENTRIES)
     .execute();
@@ -84,10 +111,20 @@ export async function summaryRequest(
   let room = MOST_CHARACTERS;
   const kept: { from: unknown; text: string }[] = [];
   for (const entry of [...entries].reverse()) {
-    if (typeof entry.content !== 'string' || room <= 0) continue;
-    const text = entry.content.slice(0, room);
+    if (room <= 0) break;
+    const said =
+      entry.type === 'activity'
+        ? await settledText(connection, entry)
+        : typeof entry.content === 'string'
+          ? entry.content
+          : null;
+    if (!said) continue;
+    const text = said.slice(0, room);
     room -= text.length;
-    kept.unshift({ from: entry.type, text });
+    kept.unshift({
+      from: entry.type === 'activity' ? 'settled' : entry.type,
+      text,
+    });
   }
   return {
     system: `${skill}\n\n${RULES}`,
@@ -104,6 +141,62 @@ export async function summaryRequest(
         ? (entries.at(-1)!.id as string)
         : null,
   };
+}
+
+type Change = { readonly field?: unknown; readonly to?: unknown };
+
+/** A task or approval event as a sentence the model reads, with a done task's last notes and a decision's comment. */
+async function settledText(
+  connection: DatabaseConnection,
+  entry: ConversationEntry,
+): Promise<string | null> {
+  const changes: readonly Change[] =
+    parseJson<readonly Change[]>(entry.changes) ?? [];
+  const value = (field: string): string => {
+    const to = changes.find((change) => change.field === field)?.to;
+    return typeof to === 'string' || typeof to === 'number' ? String(to) : '';
+  };
+  if (entry.action === 'taskStatusChanged') {
+    const status = value('status');
+    const title = value('taskTitle');
+    if (status === 'todo') return `Linked task "${title}" was reopened.`;
+    if (status !== 'done') return `Linked task "${title}" is now ${status}.`;
+    const notes = await connection.query
+      .selectFrom('taskEntries')
+      .select('content')
+      .where('taskId', '=', value('taskId'))
+      .where('content', 'is not', null)
+      .orderBy('id', 'desc')
+      .limit(MOST_TASK_NOTES)
+      .execute();
+    const said = notes
+      .map((note) => (typeof note.content === 'string' ? note.content : ''))
+      .filter(Boolean)
+      .reverse()
+      .join('\n')
+      .slice(-TASK_CHARACTERS);
+    return said
+      ? `Linked task "${title}" was done. Its last notes:\n${said}`
+      : `Linked task "${title}" was done.`;
+  }
+  const item = value('approvalItemName') || value('approvalItemKey');
+  const amount = value('amount');
+  const what = `Approval for ${item}${amount ? ` (${amount})` : ''}`;
+  if (entry.action === 'approvalSubmitted') return `${what} was submitted.`;
+  if (entry.action === 'approvalWithdrawn') return `${what} was withdrawn.`;
+  const decided = entry.action === 'approvalApproved' ? 'approved' : 'rejected';
+  const approval = await connection.query
+    .selectFrom('approvals')
+    .select('decisionComment')
+    .where('id', '=', value('approvalId'))
+    .executeTakeFirst();
+  const comment =
+    typeof approval?.decisionComment === 'string'
+      ? approval.decisionComment.slice(0, TASK_CHARACTERS)
+      : '';
+  return comment
+    ? `${what} was ${decided}: ${comment}`
+    : `${what} was ${decided}.`;
 }
 
 export function parseSummary(text: string): SummaryResult {

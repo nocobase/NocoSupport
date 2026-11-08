@@ -659,6 +659,54 @@ test('a summary is written on the word of whoever opens the ticket, and only whe
   });
 });
 
+test('a linked task done makes the summary out of date, and the next one reads what it settled', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '研发在排查登录缓存的问题，修复后发补丁。'.repeat(10),
+  });
+  model.answer = {
+    text: JSON.stringify({ summary: '客户无法登录，研发在修复。' }),
+  };
+  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
+  );
+
+  // Done elsewhere: nothing was said on the ticket, yet where it stands moved.
+  const title = `修复登录缓存${worlds}`;
+  await taskDone(agent, ticketId, title);
+  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+    state: 'needed',
+    text: '客户无法登录，研发在修复。',
+  });
+  model.requests.length = 0;
+  model.answer = {
+    text: JSON.stringify({ summary: '修复已完成，等客户确认。' }),
+  };
+  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+      state: 'ready',
+      text: '修复已完成，等客户确认。',
+    }),
+  );
+  // The summary read what the task settled, which nothing on the ticket said.
+  const read = model.requests
+    .map((request) => JSON.stringify(request.messages))
+    .find((messages) => messages.includes('Linked task'));
+  expect(read).toContain(title);
+  expect(read).toContain('was done');
+});
+
 test('a summary that failed waits for someone to ask again, and tells no owner', async ({
   app,
   testApp,
