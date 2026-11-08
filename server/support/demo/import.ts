@@ -18,13 +18,19 @@ import {
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { writeTriageSuggestions } from '../agent-runs.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
-import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
+import {
+  slaPolicyOfRow,
+  slaRecordOf,
+  slaValues,
+  sortableId,
+} from '../ticket-rows.js';
 import {
   appendEntry,
   createTicket,
@@ -32,12 +38,14 @@ import {
   updateTicketIf,
 } from '../tickets.js';
 import { customerStatus } from '../customer-status.js';
+import { readSetting } from '../settings.js';
 import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
   DemoStep,
   DemoTicket,
+  DemoTriage,
   ServiceKey,
   StaffKey,
 } from './content/index.js';
@@ -1098,7 +1106,51 @@ async function createDemoTicket(
       participants = next;
     }
   }
+  for (const triage of ticket.triages ?? [])
+    await recordTriage(connection, id, triage, {
+      at: after(context, created, triage.at),
+      tagIds: triage.tags.map((key) => tags.get(key)!).filter(Boolean),
+    });
   return id;
+}
+
+/**
+ * A triage that ran on a demo ticket, as a finished run with what it proposed waiting for a person: through the same
+ * write a real run's suggestions go through, so what the ticket already has is left out and what the run before it
+ * proposed, still undecided, expires. On the word of whoever turned the agents on, as a real run is. Written after the
+ * story's steps, since a customer message written through the domain would queue a real triage on a demo ticket.
+ */
+async function recordTriage(
+  connection: DatabaseConnection,
+  ticketId: string,
+  triage: DemoTriage,
+  { at, tagIds }: { readonly at: Date; readonly tagIds: readonly string[] },
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const slash = triage.model.indexOf('/');
+  const runId = sortableId();
+  const result = { tagIds, priority: triage.priority, reason: triage.reason };
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'triage',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: triage.model.slice(0, slash),
+      model: triage.model.slice(slash + 1),
+      skillVersion: 'v1',
+      attempts: 1,
+      nextAttemptAt: at,
+      result: JSON.stringify(result),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  await writeTriageSuggestions(connection, { id: runId, ticketId }, result, at);
 }
 
 /** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */

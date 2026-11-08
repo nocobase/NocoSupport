@@ -502,6 +502,42 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     staffName('agentA'),
     staffName('supervisor'),
   ]);
+  // A ticket as its customer submitted it carries each triage real runs found on it as it stood: each customer message
+  // left the one before expired, and the last waits for a person.
+  const triaged = zhCN.tickets.find((one) => one.key === 'udiUpload')!;
+  const triagedRow = listed.body.data.find(
+    (t: Body) => t.title === triaged.title,
+  );
+  const triages = await send(
+    demoLead,
+    'GET',
+    `/tickets/${triagedRow.id}/agentTriages`,
+  );
+  const tagName = (key: string) =>
+    zhCN.tags.find((tag) => tag.key === key)!.name;
+  expect(
+    triages.body.data.map((triage: Body) => ({
+      priority: triage.priority,
+      reason: triage.reason,
+      suggestions: triage.suggestions.map((one: Body) => [
+        one.action === 'addTag' ? one.tag.name : one.value,
+        one.status,
+      ]),
+    })),
+  ).toEqual(
+    triaged.triages!.map((triage, index) => {
+      const status =
+        index === triaged.triages!.length - 1 ? 'pending' : 'expired';
+      return {
+        priority: triage.priority,
+        reason: triage.reason,
+        suggestions: [
+          ...triage.tags.map((key) => [tagName(key), status]),
+          [triage.priority, status],
+        ],
+      };
+    }),
+  );
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,
@@ -762,6 +798,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
   for (const table of [
     'supportMailboxes',
     'supportMailMessages',

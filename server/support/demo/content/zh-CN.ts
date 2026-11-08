@@ -1657,9 +1657,10 @@ const content: DemoContent = {
       title: '上报 UDI 追溯数据的工作流今天一直签名校验失败，下班前必须报送',
       description:
         '我们用工作流的 HTTP 请求节点向监管平台上报本周的 UDI 数据，执行记录里只返回一条错误，重试了三次都一样。这是监管要求的定期报送，不能延期。',
-      priority: 'urgent',
+      // As the customer submitted it: nobody has set its priority or tags yet, and triage's proposal waits for a person.
+      priority: 'normal',
       source: 'portal',
-      tags: ['workflow', 'outage'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 0.42,
@@ -1678,6 +1679,34 @@ const content: DemoContent = {
           at: 0.38,
           kind: 'customer',
           text: '监管平台 17 点截止，麻烦优先处理。',
+        },
+      ],
+      // What real runs of the shipped triage skill found on this ticket as it stood each time (deepseek-flash,
+      // 2026-11-08): when it came in, after the error code, and after the deadline, the last waiting for a person.
+      triages: [
+        {
+          at: 0.005,
+          priority: 'high',
+          tags: ['workflow', 'datasource', 'outage'],
+          reason:
+            '客户的工作流 HTTP 请求节点向监管平台上报 UDI 数据时持续返回签名校验失败，重试三次仍失败，且称监管定期报送不能延期。',
+          model: 'deepseek/deepseek-flash',
+        },
+        {
+          at: 0.205,
+          priority: 'high',
+          tags: ['workflow', 'datasource'],
+          reason:
+            '客户称工作流的 HTTP 请求节点向监管平台上报 UDI 数据时持续返回 SIGN_VERIFY_FAILED，昨天更换证书后今天一直失败，且当天必须完成监管报送。',
+          model: 'deepseek/deepseek-flash',
+        },
+        {
+          at: 0.385,
+          priority: 'high',
+          tags: ['workflow', 'datasource', 'outage'],
+          reason:
+            '客户反馈工作流 HTTP 请求节点向监管平台上报 UDI 数据时返回 SIGN_VERIFY_FAILED，重试三次仍失败，并称“监管平台 17 点截止，不能延期”，属于关键报送功能中断且无可用绕过。',
+          model: 'deepseek/deepseek-flash',
         },
       ],
     },

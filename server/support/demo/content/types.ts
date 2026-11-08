@@ -134,6 +134,24 @@ export interface DemoTicket {
    * it a ticket by hand.
    */
   readonly claimedBy?: StaffKey;
+  /**
+   * Each triage that ran on it, in order, as real runs of the shipped skill found them on the ticket as it stood then:
+   * the first just after it came in, another after each customer message that found the last one undecided. Each
+   * leaves the one before it expired, as a real run does; the last waits for a person. Its proposals are only what the
+   * ticket does not already have.
+   */
+  readonly triages?: readonly DemoTriage[];
+}
+
+export interface DemoTriage {
+  /** Hours after the ticket was created, just after the customer message it read last. */
+  readonly at: number;
+  readonly priority: Priority;
+  /** Tag keys. */
+  readonly tags: readonly string[];
+  readonly reason: string;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
 }
 
 /** The demo's support mailbox: it has no real account behind it, so it never checks for mail and sends nothing. */
