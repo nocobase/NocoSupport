@@ -106,6 +106,19 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       };
     },
   },
+  taskSyncFailed: {
+    icon: SquareCheckBigIcon,
+    open: 'task',
+    Body: TaskBody,
+    text: (entry, { t }) => {
+      const title = taskTitle(entry);
+      if (!title) return null;
+      return {
+        title,
+        sentence: t('supportInbox.types.taskSyncFailed.sentence'),
+      };
+    },
+  },
   agentRunFailed: {
     icon: TicketIcon,
     open: 'ticket',

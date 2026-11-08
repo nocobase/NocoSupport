@@ -214,6 +214,10 @@ describe('app client routes', () => {
         'supportMailboxEdit',
         'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
+      // Settings → Integrations: the overview shows what each integration's own grant allows, and asks for none itself.
+      { name: 'supportIntegrationsOverview', authorizedAs: null },
+      // Integrations → GitHub: the connection tasks follow their issues through.
+      { name: 'supportGithub', authorizedAs: 'settings:support.github' },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       {

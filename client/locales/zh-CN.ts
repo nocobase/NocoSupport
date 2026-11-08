@@ -167,6 +167,37 @@ const zhCN: AppResource = {
       '客户第一次发消息时出现在这里。手机号能唯一对应到联系人的会自动绑定，其余的绑定后才会建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
+  github: {
+    title: 'GitHub',
+    description:
+      '任务可以跟随 GitHub 上的 issue：标题、描述和状态以 issue 为准，issue 关闭后会通知关联工单的负责人。',
+    connection: '连接',
+    connectionHint:
+      '在 GitHub → Settings → Developer settings 创建令牌，授予所用仓库 issue 的读写权限；任务要跟随 PR 的话，再授予 Pull requests 的读权限。组织的仓库可能要等组织管理员批准令牌后才能用。',
+    token: '令牌',
+    tokenRequired: '请输入令牌。',
+    tokenSaved: '已保存，留空则不变。',
+    refused: 'GitHub 拒绝了这个令牌。',
+    unreachable: '这台服务器连不上 GitHub。',
+    secretsNotConfigured: '当前部署没有配置主密钥，无法保存令牌。',
+    repoInvalid: '仓库请写成 owner/repository。',
+    defaultRepo: '默认仓库',
+    defaultRepoHint: '新建 issue 时默认使用的仓库。',
+    enabled: '跟随 issue',
+    save: '保存',
+    saved: 'GitHub 已保存',
+    account: '账号 {{name}}',
+    lastSync: '上次读取 {{time}}',
+    lastError: '上次读取中断：{{code}}',
+    state: { off: '未开启', connected: '已连接', error: '异常' },
+    webhook: 'Webhook（可选）',
+    webhookHint:
+      '任务每隔几分钟都会重新读取一次。在仓库上配置 Webhook（JSON 格式，勾选 Issues 和 Pull requests），变化会立即同步。',
+    webhookUrl: 'Payload URL',
+    webhookSecret: 'Secret',
+    lastWebhook: '上次收到 {{time}}',
+    noWebhook: '还没有收到过',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1018,6 +1049,40 @@ const zhCN: AppResource = {
   'inbox.description': '等你决定的审批和发给你的通知。',
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
+  integrations: {
+    description: '让任务跟随其他系统里的事项：那边完成了，任务也随之完成。',
+    status: {
+      connected: '已连接',
+      off: '已关闭',
+      error: '出错',
+      notConfigured: '未配置',
+    },
+    setUp: '设置',
+    manage: '管理',
+    view: '查看',
+    failed: '加载失败',
+    comingSoon: '即将推出',
+    nocoStudio: {
+      name: 'NocoStudio',
+      description: '任务可以跟随 NocoStudio 上的 issue，它关闭后任务即完成。',
+    },
+    linear: {
+      name: 'Linear',
+      description: '任务可以跟随 Linear 上的 issue，它完成后任务即完成。',
+    },
+    jira: {
+      name: 'Jira',
+      description: '任务可以跟随 Jira 上的工作项，它完成后任务即完成。',
+    },
+    feishuProject: {
+      name: '飞书项目',
+      description: '任务可以跟随飞书项目上的工作项，它完成后任务即完成。',
+    },
+    github: {
+      description: '任务可以跟随 GitHub 上的 issue 或 PR，它关闭后任务即完成。',
+      summary: '账号 {{name}}。',
+    },
+  },
   channels: {
     description: '客户可以从这些地方提交工单。',
     status: {
@@ -1105,6 +1170,7 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     channels: '渠道',
+    integrations: '集成',
     agent: 'Agent',
     agentTeam: 'Agent 团队',
     agentRuns: '运行记录',
@@ -1118,6 +1184,7 @@ const zhCN: AppResource = {
     apiClients: 'API 接入',
     feishu: '飞书',
     slack: 'Slack',
+    github: 'GitHub',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
@@ -1215,6 +1282,7 @@ const zhCN: AppResource = {
       apiClients: 'API 接入',
       feishu: '飞书',
       slack: 'Slack',
+      github: 'GitHub',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
@@ -2239,6 +2307,34 @@ const zhCN: AppResource = {
     },
     new: '新建任务',
     doneSeeAll: '查看全部 {{count}} 个',
+    external: {
+      title: 'GitHub',
+      link: '关联 issue',
+      linkLabel: 'issue 链接',
+      linkPlaceholder: '粘贴链接，或 owner/repo#12',
+      linkHint:
+        '关联后标题、描述和状态以 GitHub 为准，现有描述会转成一条备注。',
+      linkSubmit: '关联',
+      create: '新建 issue',
+      createLabel: '仓库',
+      createPlaceholder: 'owner/repository',
+      createHint: '会把任务的标题和描述发送到 GitHub。',
+      createSubmit: '创建 issue',
+      unlink: '取消关联',
+      syncedAt: '{{time}} 已同步',
+      failed:
+        'GitHub 上找不到这个 issue，或令牌无权访问。恢复前任务内容保持不变。',
+      followsHint: '标题、描述和状态以 GitHub 为准。',
+      errors: {
+        GITHUB_NOT_FOUND: 'GitHub 上找不到这个 issue，或令牌无权访问。',
+        GITHUB_UNREACHABLE: '连不上 GitHub，请稍后再试。',
+        GITHUB_REFUSED: 'GitHub 拒绝了这个操作，请检查设置里的令牌。',
+        GITHUB_NOT_CONNECTED: 'GitHub 连接已关闭。',
+        EXTERNAL_ALREADY_LINKED: '已有其他任务关联了这个 issue。',
+        INVALID_INPUT: '这不像 issue 或仓库的写法。',
+        failed: '操作没有成功，请稍后再试。',
+      },
+    },
     quickCreate: {
       placeholder: '输入任务标题，按回车创建',
       descriptionPlaceholder: '添加描述…',
@@ -2371,6 +2467,12 @@ const zhCN: AppResource = {
       statusChanged: '{{actor}} 修改了状态：{{from}} → {{to}}',
       ticketLinked: '{{actor}} 关联了工单 {{number}}',
       ticketUnlinked: '{{actor}} 取消关联工单 {{number}}',
+      externalLinked: '{{actor}} 关联了 issue {{key}}',
+      externalUnlinked: '{{actor}} 取消关联 issue {{key}}',
+      externalLinkedPull: '{{actor}} 关联了 PR {{key}}',
+      externalUnlinkedPull: '{{actor}} 取消关联 PR {{key}}',
+      externalTitle: '{{actor}} 同步了 GitHub 上的新标题：“{{to}}”',
+      externalDescription: '{{actor}} 同步了 GitHub 上的描述',
       fallback: '{{actor}} 更新了任务',
     },
   },
@@ -3056,6 +3158,10 @@ const zhCN: AppResource = {
       date: '{{date}} {{time}}',
     },
     types: {
+      taskSyncFailed: {
+        label: '任务同步不到 GitHub issue',
+        sentence: 'GitHub 上找不到这个任务的 issue，请检查或取消关联。',
+      },
       customerSpike: {
         label: '客户工单突增',
         sentence: '本周提了 {{tickets}} 张工单，平时每周约 {{usual}} 张。',
@@ -3133,6 +3239,7 @@ const zhCN: AppResource = {
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
+      taskSyncFailed: '你负责的任务读不到 GitHub issue 时',
       agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
       customerSpike: '你负责的公司本周工单比平时多出一倍以上时',
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',

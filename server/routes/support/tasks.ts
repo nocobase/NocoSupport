@@ -81,6 +81,11 @@ import {
   ticketPolicy,
 } from './ticket-access.js';
 import { EntriesQuery, IdempotencyHeader } from './ticket-schemas.js';
+import { taskExternalRoutes } from './task-external.js';
+import {
+  GITHUB_PLATFORM,
+  type SupportGithubService,
+} from '../../providers/support-github/service.js';
 import { TicketParams } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
 
@@ -91,6 +96,7 @@ const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
 export interface TaskRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
+  github: () => SupportGithubService;
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -98,9 +104,17 @@ export interface TaskRouteDeps {
 
 const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
 
+const externalReadOnly = (): ApiError =>
+  new ApiError({
+    status: 'FAILED_PRECONDITION',
+    reason: 'TASK_EXTERNAL_READ_ONLY',
+    domain: SUPPORT_DOMAIN,
+    message: 'This task’s title, description and status come from its issue.',
+  });
+
 /** The task as its page shows it to this caller. */
 async function detailFor(
-  deps: Pick<TaskRouteDeps, 'database' | 'runtime'>,
+  deps: Pick<TaskRouteDeps, 'database' | 'runtime' | 'github'>,
   authz: AuthorizationContext,
   userId: string,
   row: Row,
@@ -118,9 +132,19 @@ async function detailFor(
     handle,
     'TASK_HANDLE_DENIED',
   );
+  const external = row.source === 'external';
+  const app =
+    handle && !external ? await deps.github().enabledApp() : undefined;
   return taskDetail(deps.database.connection(), row, {
     can: { handle, delete: remove },
-    available,
+    // Its issue says when it is done.
+    available: external ? [] : available,
+    linkable: app
+      ? {
+          platform: GITHUB_PLATFORM,
+          defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
+        }
+      : null,
   });
 }
 
@@ -498,6 +522,11 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           .findOne({ filter: { id: taskId } });
         if (!row || Number(row.lifecycleVersion) !== input.version)
           return 'stale' as const;
+        if (
+          row.source === 'external' &&
+          (input.title !== undefined || input.description !== undefined)
+        )
+          throw externalReadOnly();
         const now = new Date();
         const values: Record<string, unknown> = {};
         const activities: {
@@ -1049,6 +1078,24 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
 
   routes.route(
     '/',
+    taskExternalRoutes({
+      authenticate,
+      authorization,
+      handling,
+      onTask: onTask('handle'),
+      github: deps.github,
+      view: async (c, taskId) =>
+        detailFor(
+          deps,
+          c.get('authz'),
+          userIdOf(c),
+          await visibleTask(c, database, taskId),
+        ),
+    }),
+  );
+
+  routes.route(
+    '/',
     recordLifecycleRoutes(
       {
         lifecycle: TASK_LIFECYCLE,
@@ -1059,6 +1106,17 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         notFound: taskNotFound,
         handleDenied: taskHandleDenied,
         deniedCode: 'TASK_HANDLE_DENIED',
+        // Its issue says when it is done.
+        mayFire: async (_c, id) => {
+          const row = await database
+            .connection()
+            .query.selectFrom('tasks')
+            .select(['source'])
+            .where('id', '=', id)
+            .executeTakeFirst();
+          if (row?.source === 'external') throw externalReadOnly();
+          return true;
+        },
       },
       database,
       deps.runtime,

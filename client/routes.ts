@@ -1,4 +1,5 @@
 import {
+  Blocks,
   BookOpenText,
   Bot,
   Building2,
@@ -21,6 +22,7 @@ import {
   Paperclip,
   ScrollText,
   Shuffle,
+  Github,
   Slack,
   SquareCheckBig,
   Stamp,
@@ -968,7 +970,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     children: [
       {
         // Asks for no permission of its own: it shows the channels the viewer may read, and the menu leaves it out for
-        // one who may read none (`channelNavigation`).
+        // one who may read none (`overviewGroupNavigation`).
         name: 'supportChannelsOverview',
         path: '/channels',
         auth: 'required',
@@ -1257,6 +1259,38 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         path: ':id',
         authz: 'skip',
         componentLoader: () => import('./pages/support/mail/pending-detail.js'),
+      },
+    ],
+  },
+  {
+    // One entry for the systems whose items tasks follow (.agents/rules/shell.md), as Channels is for where tickets come from:
+    // the overview at /settings/integrations and each system's page below it, under that page's own permission.
+    parent: 'settings',
+    name: 'supportIntegrations',
+    navigation: { title: 'navigation.integrations', icon: Blocks },
+    breadcrumb: { title: 'navigation.integrations' },
+    children: [
+      {
+        // Asks for no permission of its own: it shows the integrations the viewer may read, and the menu leaves it out
+        // for one who may read none (`overviewGroupNavigation`).
+        name: 'supportIntegrationsOverview',
+        path: '/integrations',
+        auth: 'required',
+        authz: 'skip',
+        navigation: { title: 'navigation.integrations', icon: Blocks },
+        componentLoader: () => import('./pages/support/integrations/index.js'),
+      },
+      {
+        // The GitHub connection tasks follow their issues through, not a channel: no ticket comes from it.
+        name: 'supportGithub',
+        path: '/integrations/github',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.github' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.github', icon: Github },
+        componentLoader: () => import('./pages/support/github/index.js'),
       },
     ],
   },

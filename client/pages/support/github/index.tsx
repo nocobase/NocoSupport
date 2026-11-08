@@ -1,0 +1,282 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useState } from 'react';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '#components/ui/field';
+import { Input } from '#components/ui/input';
+import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
+import { useListData } from '#hooks/use-list-data';
+
+import { SecretField } from '../api-clients/secret-field.js';
+import { reasonOf, statusOf } from '../errors.js';
+import { LoadError } from '../load-error.js';
+import { RequiredMark } from '../required-mark.js';
+import { TableSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
+
+const FORM_ID = 'github-app-form';
+
+interface GithubApp {
+  readonly configured: boolean;
+  readonly enabled: boolean;
+  readonly login: string | null;
+  readonly defaultRepo: string | null;
+  readonly lastWebhookAt: string | null;
+  readonly lastSyncAt: string | null;
+  readonly lastError: string | null;
+}
+
+/** Route `/settings/integrations/github`, under Integrations: the token tasks reach GitHub with, and the webhook that tells them first. */
+export default function GithubPage(): ReactElement {
+  const { t } = useTranslation();
+  const can = useCan({
+    resource: { type: 'settings', id: 'support.github' },
+    action: 'update',
+  });
+  const app = useListData<{ data: GithubApp }>('supportGithub');
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('github.title')}
+        description={t('github.description')}
+      />
+      {app.error ? (
+        <LoadError error={app.error} onRetry={app.reload} />
+      ) : app.data ? (
+        <>
+          <AppForm
+            key={String(app.data.data.configured)}
+            app={app.data.data}
+            editable={can.can}
+            onSaved={app.reload}
+          />
+          {can.can && app.data.data.configured ? (
+            <WebhookSetup lastWebhookAt={app.data.data.lastWebhookAt} />
+          ) : null}
+        </>
+      ) : (
+        <TableSkeleton />
+      )}
+    </PageContainer>
+  );
+}
+
+function AppForm({
+  app,
+  editable,
+  onSaved,
+}: {
+  readonly app: GithubApp;
+  readonly editable: boolean;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const format = useTicketFormat();
+  const [token, setToken] = useState('');
+  const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
+  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  const [errors, setErrors] = useState<{
+    token?: string;
+    root?: string;
+  }>({});
+  const [busy, setBusy] = useState(false);
+
+  async function save(): Promise<void> {
+    if (!token && !app.configured) {
+      setErrors({ token: t('github.tokenRequired') });
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    try {
+      await api.request({
+        path: 'supportGithub',
+        method: 'PUT',
+        json: {
+          ...(token ? { token } : {}),
+          defaultRepo: defaultRepo.trim() || null,
+          enabled,
+        },
+      });
+      setToken('');
+      toaster.show({ type: 'success', title: t('github.saved') });
+      onSaved();
+    } catch (failure: unknown) {
+      const reason = reasonOf(failure);
+      if (reason === 'GITHUB_CREDENTIALS_REFUSED')
+        setErrors({ token: t('github.refused') });
+      else
+        setErrors({
+          root:
+            reason === 'GITHUB_UNREACHABLE'
+              ? t('github.unreachable')
+              : reason === 'GITHUB_SECRETS_NOT_CONFIGURED'
+                ? t('github.secretsNotConfigured')
+                : statusOf(failure) === 403
+                  ? t('support.saveError.forbidden')
+                  : statusOf(failure) === 400
+                    ? t('github.repoInvalid')
+                    : t('supportEdit.saveFailed'),
+        });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className='mb-8 flex flex-col gap-3'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <h2 className='text-base font-medium'>{t('github.connection')}</h2>
+        <Badge variant={app.lastError ? 'destructive' : 'outline'}>
+          {t(
+            !app.configured || !app.enabled
+              ? 'github.state.off'
+              : app.lastError
+                ? 'github.state.error'
+                : 'github.state.connected',
+          )}
+        </Badge>
+        {app.login ? (
+          <span className='text-sm text-muted-foreground'>
+            {t('github.account', { name: app.login })}
+          </span>
+        ) : null}
+      </div>
+      <form
+        id={FORM_ID}
+        noValidate
+        className='max-w-xl'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <FieldGroup>
+          <FieldDescription>{t('github.connectionHint')}</FieldDescription>
+          <Field data-invalid={Boolean(errors.token)}>
+            <FieldLabel htmlFor={`${FORM_ID}-token`}>
+              {t('github.token')}
+              {app.configured ? null : <RequiredMark />}
+            </FieldLabel>
+            <Input
+              id={`${FORM_ID}-token`}
+              type='password'
+              autoComplete='new-password'
+              disabled={!editable}
+              value={token}
+              placeholder={app.configured ? t('github.tokenSaved') : undefined}
+              aria-invalid={errors.token ? true : undefined}
+              onChange={(event) => setToken(event.target.value)}
+            />
+            <FieldError
+              errors={[errors.token ? { message: errors.token } : undefined]}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${FORM_ID}-repo`}>
+              {t('github.defaultRepo')}
+            </FieldLabel>
+            <Input
+              id={`${FORM_ID}-repo`}
+              disabled={!editable}
+              value={defaultRepo}
+              placeholder='owner/repository'
+              onChange={(event) => setDefaultRepo(event.target.value)}
+            />
+            <FieldDescription>{t('github.defaultRepoHint')}</FieldDescription>
+          </Field>
+          <Field orientation='horizontal'>
+            <Switch
+              id={`${FORM_ID}-enabled`}
+              disabled={!editable}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
+              {t('github.enabled')}
+            </FieldLabel>
+          </Field>
+          {errors.root ? (
+            <FieldError errors={[{ message: errors.root }]} />
+          ) : null}
+          {app.lastError ? (
+            <FieldError
+              errors={[
+                {
+                  message: t('github.lastError', { code: app.lastError }),
+                },
+              ]}
+            />
+          ) : null}
+          {app.lastSyncAt ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('github.lastSync', { time: format.dateTime(app.lastSyncAt) })}
+            </p>
+          ) : null}
+          {editable ? (
+            <div>
+              <Button type='submit' disabled={busy}>
+                {busy ? <Spinner data-icon='inline-start' /> : null}
+                {t('github.save')}
+              </Button>
+            </div>
+          ) : null}
+        </FieldGroup>
+      </form>
+    </section>
+  );
+}
+
+function WebhookSetup({
+  lastWebhookAt,
+}: {
+  readonly lastWebhookAt: string | null;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const request = useListData<{
+    data: { readonly path: string; readonly secret: string } | null;
+  }>('supportGithub/webhookSetup');
+  const setup = request.data?.data;
+  if (!setup) return null;
+  return (
+    <section className='mb-8 flex max-w-xl flex-col gap-3'>
+      <div>
+        <h2 className='text-base font-medium'>{t('github.webhook')}</h2>
+        <p className='text-sm text-muted-foreground'>
+          {t('github.webhookHint')}
+        </p>
+      </div>
+      <Field>
+        <FieldLabel>{t('github.webhookUrl')}</FieldLabel>
+        <SecretField
+          value={`${window.location.origin}${setup.path}`}
+          label={t('github.webhookUrl')}
+        />
+      </Field>
+      <Field>
+        <FieldLabel>{t('github.webhookSecret')}</FieldLabel>
+        <SecretField value={setup.secret} label={t('github.webhookSecret')} />
+      </Field>
+      <p className='text-sm text-muted-foreground'>
+        {lastWebhookAt
+          ? t('github.lastWebhook', { time: format.dateTime(lastWebhookAt) })
+          : t('github.noWebhook')}
+      </p>
+    </section>
+  );
+}

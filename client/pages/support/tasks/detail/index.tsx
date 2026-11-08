@@ -54,6 +54,7 @@ import { useListData } from '#hooks/use-list-data';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
+import { TaskExternalCard } from './external-card.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -347,6 +348,7 @@ function TaskPageContent({
             onChanged={refreshAll}
             onNotFound={onNotFound}
           />
+          <TaskExternalCard task={task} onChanged={refreshAll} />
           <TaskTicketsCard
             task={task}
             nested={nested}
@@ -414,7 +416,8 @@ function TaskPageContent({
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-auto min-w-40'>
           <DropdownMenuGroup>
-            {task.can.handle ? (
+            {/* An issue on GitHub says what it is called and what it says. */}
+            {task.can.handle && !task.external ? (
               <DropdownMenuItem
                 onClick={() =>
                   void navigate({

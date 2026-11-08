@@ -20,6 +20,7 @@ export const NOTICE_TYPES = [
   'serviceExpiring',
   'approvalDecided',
   'ticketReplyUndelivered',
+  'taskSyncFailed',
   'agentRunFailed',
   'agentHandoff',
   'customerSpike',

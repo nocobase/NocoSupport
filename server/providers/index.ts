@@ -5,6 +5,7 @@ import LifecycleProvider from './lifecycles.js';
 import SubmissionProvider from './submission.js';
 import SupportMailProvider from './support-mail.js';
 import SupportFeishuProvider from './support-feishu.js';
+import SupportGithubProvider from './support-github.js';
 import SupportSlackProvider from './support-slack.js';
 import SupportWebhooksProvider from './support-webhooks.js';
 import SupportWhatsappProvider from './support-whatsapp.js';
@@ -32,6 +33,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportDiscordProvider,
   SupportTeamsProvider,
   SupportWechatProvider,
+  SupportGithubProvider,
   SupportKnowledgeProvider,
   SupportAgentsProvider,
   DemoProvider,

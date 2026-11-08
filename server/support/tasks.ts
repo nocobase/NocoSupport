@@ -11,6 +11,7 @@ import type {
 } from '@nocobase/lifecycle';
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
+import { githubLabelOf } from '../providers/support-github/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
 import { noticeSafely } from './inbox.js';
@@ -459,6 +460,37 @@ export interface TaskSummaryView {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Where the task lives when it is not ours: its title, description and status follow that record. */
+  external: TaskExternalView | null;
+}
+
+export interface TaskExternalView {
+  platform: string;
+  /** `Owner/Repo#12` as GitHub writes it. The row keeps it in lower case, for matching. */
+  key: string;
+  /** An issue, or a pull request. */
+  kind: 'issue' | 'pull';
+  url: string;
+  syncStatus: 'synced' | 'failed';
+  /** Why the last read failed. */
+  syncError: string | null;
+  syncedAt: string | null;
+}
+
+/** A task row's external record, or null for a task of our own. */
+export function taskExternal(row: Row): TaskExternalView | null {
+  if (row.source !== 'external') return null;
+  const url = str(row.externalUrl);
+  const shown = githubLabelOf(url, str(row.externalKey));
+  return {
+    platform: str(row.externalPlatform),
+    key: shown.label,
+    kind: shown.pull ? 'pull' : 'issue',
+    url,
+    syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
+    syncError: row.syncError ? str(row.syncError) : null,
+    syncedAt: iso(row.syncedAt),
+  };
 }
 
 /** Each task's links, by task id, in link order. */
@@ -523,6 +555,7 @@ export async function taskSummaries(
       completedAt: iso(row.completedAt),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
+      external: taskExternal(row),
     };
   });
 }
@@ -579,6 +612,8 @@ export async function linkedTickets(
 export interface TaskDetailExtras {
   can: { handle: boolean; delete: boolean };
   available: readonly AvailableTransition[];
+  /** The platform this caller could link the task to, when it is ours and one is connected. */
+  linkable: { platform: string; defaultRepo: string | null } | null;
 }
 
 export async function taskDetail(
@@ -605,6 +640,7 @@ export async function taskDetail(
     tickets,
     available: [...extras.available],
     can: extras.can,
+    linkable: extras.linkable,
   };
 }
 

@@ -9,6 +9,10 @@ const enUS = {
       title: 'A reply on {{label}} did not reach the customer',
       body: '{{title}}',
     },
+    taskSyncFailed: {
+      title: 'A task lost its GitHub issue',
+      body: '{{title}}',
+    },
     agentHandoff: {
       title: 'An agent suggests you take {{label}}',
       body: '{{title}}',

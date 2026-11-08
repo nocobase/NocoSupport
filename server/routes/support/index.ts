@@ -31,6 +31,7 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { supportAgentsToken } from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
+import { supportGithubToken } from '../../providers/support-github.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
@@ -48,6 +49,7 @@ import { portalRoutes } from './portal.js';
 import { apiClientRoutes } from './api-clients.js';
 import { feishuRoutes } from './feishu.js';
 import { imTicketRoutes } from './im-groups.js';
+import { githubRoutes } from './github.js';
 import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
 import { discordRoutes } from './discord.js';
@@ -129,6 +131,15 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         feishu: () => app.container.resolve(supportFeishuToken),
+      }),
+    );
+    router.route(
+      '/',
+      githubRoutes({
+        authenticate,
+        authorization,
+        publicBasePath: () => app.publicBasePath,
+        github: () => app.container.resolve(supportGithubToken),
       }),
     );
     router.route(
@@ -234,6 +245,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         database,
         runtime,
         appName: app.appName,
+        github: () => app.container.resolve(supportGithubToken),
         authenticate,
         authorization,
       }),

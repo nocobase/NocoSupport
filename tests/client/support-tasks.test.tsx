@@ -554,6 +554,27 @@ describe('tasks list', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows an issue on its row, and leaves the checkbox to GitHub', async () => {
+    listAnswer = () =>
+      page([
+        {
+          ...summary,
+          external: {
+            platform: 'github',
+            key: 'noco/app#12',
+            url: 'https://github.com/noco/app/issues/12',
+            syncStatus: 'synced',
+            syncError: null,
+            syncedAt: '2026-11-06T00:00:00.000Z',
+          },
+        },
+      ]);
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    expect(within(list).getByText('noco/app#12')).toBeInTheDocument();
+    expect(within(list).getByRole('checkbox')).toHaveAttribute('data-disabled');
+  });
+
   it('hides 全部 without task view', async () => {
     await render('/tasks/mine', {
       'page:support.tasks': ['access'],

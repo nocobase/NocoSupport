@@ -13,7 +13,9 @@ export function transformNavigation(
 ): RouteNavigationItem[] {
   return groupFoundationNavigation(
     ticketViewNavigation(
-      intakeNavigation(channelNavigation(collapsePermissionNavigation(items))),
+      intakeNavigation(
+        overviewGroupNavigation(collapsePermissionNavigation(items)),
+      ),
     ),
   );
 }
@@ -153,17 +155,24 @@ export function ticketTagNavigation(
   });
 }
 
+/** Groups shown as one entry that opens their overview: Channels, and Integrations. */
+const OVERVIEW_GROUPS: Readonly<Record<string, string>> = {
+  supportChannels: 'supportChannelsOverview',
+  supportIntegrations: 'supportIntegrationsOverview',
+};
+
 /**
- * Channels as one entry that opens the overview and stays lit on each channel's page. The overview asks for no permission
- * of its own, so it is what the other pages' permissions leave that decides: with none of them the entry goes, and a
- * group left with nothing goes with it.
+ * Channels and Integrations each as one entry that opens its overview and stays lit on each of its pages. The overview
+ * asks for no permission of its own, so it is what the other pages' permissions leave that decides: with none of them
+ * the entry goes, and a group left with nothing goes with it.
  */
-export function channelNavigation(
+export function overviewGroupNavigation(
   items: readonly RouteNavigationItem[],
 ): RouteNavigationItem[] {
   return items.flatMap((item): RouteNavigationItem[] => {
-    if (item.route.name !== 'supportChannels') {
-      const children = channelNavigation(item.children);
+    const overviewName = OVERVIEW_GROUPS[item.route.name];
+    if (!overviewName) {
+      const children = overviewGroupNavigation(item.children);
       return item.children.length > 0 &&
         children.length === 0 &&
         !item.route.componentLoader
@@ -171,7 +180,7 @@ export function channelNavigation(
         : [{ ...item, children }];
     }
     const overview = item.children.find(
-      (child) => child.route.name === 'supportChannelsOverview',
+      (child) => child.route.name === overviewName,
     );
     if (!overview || item.children.length === 1) return [];
     return [

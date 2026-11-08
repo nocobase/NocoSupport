@@ -356,7 +356,12 @@ export function TicketTasksCard({
                           // Over the link that fills the row, as the other controls on it are.
                           className={cn('relative z-10', TASK_CHECKBOX)}
                           checked={task.status === 'done'}
-                          disabled={!task.canUnlink || toggling !== null}
+                          disabled={
+                            !task.canUnlink ||
+                            toggling !== null ||
+                            // An issue on GitHub says when it is done.
+                            Boolean(task.external)
+                          }
                           aria-label={t(
                             task.status === 'done'
                               ? 'tickets.tasks.markNotDone'

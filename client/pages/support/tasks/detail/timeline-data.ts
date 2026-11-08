@@ -100,6 +100,27 @@ export function taskActivitySentence(
         number: ticket(value?.to ?? value?.from),
       });
     }
+    case 'externalLinked':
+    case 'externalUnlinked': {
+      const linked = entry.action === 'externalLinked';
+      const key = change('externalKey')?.[linked ? 'to' : 'from'];
+      const url = change('externalUrl')?.[linked ? 'to' : 'from'];
+      // Older entries kept no address; they read as an issue.
+      const pull = typeof url === 'string' && /\/pull\/\d+/u.test(url);
+      return t(`tasks.activity.${entry.action}${pull ? 'Pull' : ''}`, {
+        actor,
+        key: typeof key === 'string' ? key : '',
+      });
+    }
+    case 'externalUpdated': {
+      const title = change('title');
+      return title
+        ? t('tasks.activity.externalTitle', {
+            actor,
+            to: typeof title.to === 'string' ? title.to : '',
+          })
+        : t('tasks.activity.externalDescription', { actor });
+    }
     default:
       return t('tasks.activity.fallback', { actor });
   }

@@ -38,6 +38,7 @@ export const NOTIFICATION_TYPES = [
   'serviceExpiring',
   'approvalDecided',
   'ticketReplyUndelivered',
+  'taskSyncFailed',
   'agentRunFailed',
   'agentHandoff',
   'customerSpike',
