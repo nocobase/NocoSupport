@@ -386,7 +386,7 @@ it('lists ignored mail apart and processes one again from its page', async () =>
   await waitFor(() => expect(restore).toHaveBeenCalledOnce());
 });
 it('claims unknown mail while creating a matching contact, then refreshes the pending list', async () => {
-  const claim = vi.fn(() => ({ data: { id: pending.id } }));
+  const claim = vi.fn((_json: unknown) => ({ data: { id: pending.id } }));
   let converted = false;
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
@@ -394,7 +394,7 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
     api: (call) => {
       if (call.path.endsWith('/claim')) {
         converted = true;
-        return claim();
+        return claim(call.json);
       }
       if (call.path === 'pendingMail' && converted)
         return { data: [], meta: { total: 0 } };
@@ -403,6 +403,13 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   });
   const user = userEvent.setup();
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // The new ticket is called by the subject until someone renames it here.
+  const title = await within(dialog).findByRole('textbox', {
+    name: enUS.mail.ticketTitle,
+  });
+  expect(title).toHaveValue(pending.subject);
+  await user.clear(title);
+  await user.type(title, 'Export fails for large reports');
   await user.click(
     await within(dialog).findByRole('button', { name: enUS.mail.newContact }),
   );
@@ -431,6 +438,9 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
   );
   await waitFor(() => expect(claim).toHaveBeenCalledOnce());
+  expect(claim).toHaveBeenCalledWith(
+    expect.objectContaining({ title: 'Export fails for large reports' }),
+  );
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: pending.subject }),

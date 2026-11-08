@@ -1391,7 +1391,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       } catch (error) {
         throw lifecycleApiError(error, 'then');
       }
-      await deps.mail?.().submitTicket(ticketId);
+      // The mail goes out after the answer: a provider can take many seconds to accept it, while the entry is already
+      // written and shown. What is not sent stays queued, and every mailbox poll sends it again.
+      void deps
+        .mail?.()
+        .submitTicket(ticketId)
+        .catch(() => undefined);
       c.header('Idempotency-Replayed', String(result.replayed));
       const rows = result.data.entryIds.length
         ? await database.repository('ticketEntries').findMany({

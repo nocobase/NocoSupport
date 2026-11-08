@@ -114,7 +114,8 @@ export function PendingMailRow({
                 <span className='text-muted-foreground tabular-nums'>
                   #{mail.ticket.number}
                 </span>{' '}
-                {mail.ticket.title}
+                {/* Weighted as the mail's subject is in the first column. */}
+                <span className='font-medium'>{mail.ticket.title}</span>
               </span>
             ) : (
               <span className='text-sm text-muted-foreground'>

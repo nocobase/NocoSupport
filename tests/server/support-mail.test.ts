@@ -14,7 +14,12 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { key, send, world } from '../helpers/support-mail-world.js';
+import {
+  key,
+  send,
+  send as sendRequest,
+  world,
+} from '../helpers/support-mail-world.js';
 import { SupportMailService } from '../../server/providers/support-mail/service.js';
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { mailSubject } from '../../server/providers/support-mail/contracts.js';
@@ -366,7 +371,11 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
       w.admin,
       'POST',
       `/pendingMail/${pending!.id}/claim`,
-      { companyId: w.company.id, name: 'Stranger' },
+      {
+        title: 'Cannot export reports',
+        companyId: w.company.id,
+        name: 'Stranger',
+      },
       operationKey,
     );
   expect((await claim()).status).toBe(200);
@@ -379,6 +388,11 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   const [claimed] = await w.rows('supportMailMessages', {
     id: String(pending!.id),
   });
+  // The ticket is called what the person named it, not by the subject.
+  const [claimedTicket] = await w.rows('tickets', {
+    id: String(claimed!.ticketId),
+  });
+  expect(claimedTicket!.title).toBe('Cannot export reports');
   expect(claimed).toMatchObject({
     state: 'processed',
     outcome: 'created',
@@ -438,9 +452,52 @@ test('mail without a subject is titled so, in its language, and replies take the
       })
     ).status,
   ).toBe(201);
-  expect(w.sent.at(-1)!.subject).toBe(
-    `[#${Number(ticket.number)}] Sign-in fails`,
+  // Sent after the answer, so looked for until it is.
+  await vi.waitFor(() =>
+    expect(w.sent.at(-1)?.subject).toBe(
+      `[#${Number(ticket.number)}] Sign-in fails`,
+    ),
   );
+});
+
+test('a reply answers before the provider has taken its mail, which goes out after', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message();
+  await w.poll();
+  const [row] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(row!.ticketId);
+  // A provider that takes its time, as Gmail can take many seconds.
+  let accept!: () => void;
+  const accepted = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  const send = vi.mocked(w.mock.sendMessage);
+  const quick = send.getMockImplementation()!;
+  send.mockImplementationOnce(async (...args) => {
+    await accepted;
+    return quick(...args);
+  });
+  const answered = await sendRequest(
+    w.admin,
+    'POST',
+    `/tickets/${ticketId}/entries`,
+    {
+      type: 'reply',
+      content: 'We are on it.',
+    },
+  );
+  expect(answered.status).toBe(201);
+  const pending = await w.rows('supportMailDeliveries', { ticketId });
+  expect(pending.some((d) => !d.submissionId)).toBe(true);
+  accept();
+  await vi.waitFor(async () => {
+    const deliveries = await w.rows('supportMailDeliveries', { ticketId });
+    expect(deliveries.every((d) => d.submissionId)).toBe(true);
+  });
 });
 
 test('HTML-only mail keeps its complete visible body as plain text', async ({
@@ -707,7 +764,8 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
       })
     ).status,
   ).toBe(201);
-  expect(w.sent).toHaveLength(1);
+  // Sent after the answer.
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
   expect(w.sent[0]!.cc).toEqual([{ address: cc.email }]);
   expect(w.sent[0]!.attachmentIds).toHaveLength(1);
   // The formatting as the reply box wrote it, and clean text beside it.
@@ -1419,7 +1477,8 @@ test('email merged into a manual ticket preserves source and carries replies whi
       })
     ).status,
   ).toBe(201);
-  expect(w.sent).toHaveLength(1);
+  // Sent after the answer.
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
   expect(w.sent[0]).toMatchObject({
     to: [{ address: w.contact.email }],
     text: 'An email response from the manual target',

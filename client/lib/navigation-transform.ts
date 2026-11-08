@@ -1,4 +1,5 @@
 import { groupFoundationNavigation } from '@nocobase/app-plugin-foundation/client';
+import { Waypoints } from 'lucide-react';
 import {
   TICKET_STATUS_ICONS,
   TICKET_STATUSES,
@@ -12,7 +13,7 @@ export function transformNavigation(
 ): RouteNavigationItem[] {
   return groupFoundationNavigation(
     ticketViewNavigation(
-      channelNavigation(collapsePermissionNavigation(items)),
+      intakeNavigation(channelNavigation(collapsePermissionNavigation(items))),
     ),
   );
 }
@@ -187,6 +188,43 @@ export function channelNavigation(
         ),
       },
     ];
+  });
+}
+
+/** What came in through a channel and waits for a person, in the order the Channels group lists it. */
+const INTAKE_ROUTES = ['pendingMail', 'formRequests'] as const;
+
+/**
+ * Pending mail and form requests under one Channels group: each is what a channel brought in that a person turns into a
+ * ticket or sets aside. Their routes, paths and permissions stay as declared; the group follows All tickets, or without
+ * it takes the place of the first of them the viewer may open, and goes when they may open neither.
+ */
+export function intakeNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const intake = INTAKE_ROUTES.flatMap((name) =>
+    items.filter((item) => item.route.name === name),
+  );
+  const rest = (item: RouteNavigationItem): RouteNavigationItem => ({
+    ...item,
+    children: intakeNavigation(item.children),
+  });
+  const first = intake[0];
+  if (!first) return items.map(rest);
+  const group: RouteNavigationItem = {
+    route: {
+      ...first.route,
+      name: 'supportIntake',
+      path: `${first.route.path}#channels`,
+      componentLoader: undefined,
+      navigation: { title: 'navigation.channels', icon: Waypoints },
+    },
+    children: intake,
+  };
+  const tickets = items.some((item) => item.route.name === 'tickets');
+  return items.flatMap((item) => {
+    if (intake.includes(item)) return item === first && !tickets ? [group] : [];
+    return item.route.name === 'tickets' ? [rest(item), group] : [rest(item)];
   });
 }
 

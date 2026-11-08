@@ -150,6 +150,8 @@ const DeliveryView = z.object({
 });
 const claimInput = z
   .object({
+    // The new ticket's title, as the person named it; mail that goes into an existing ticket leaves its title alone.
+    title: z.string().trim().min(1).max(255).optional(),
     contactId: Id.optional(),
     companyId: Id.optional(),
     name: z.string().trim().min(1).max(64).optional(),

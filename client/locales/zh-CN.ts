@@ -588,7 +588,7 @@ const zhCN: AppResource = {
     failed: '提交失败，请重试。',
   },
   formRequests: {
-    title: '表单请求',
+    title: '表单',
     description:
       '从网页表单提交的请求。填表的人没有证明过身份，所以每条都由客服决定如何处理。',
     empty: '没有待处理的请求。',
@@ -775,7 +775,7 @@ const zhCN: AppResource = {
   mail: {
     mailboxes: '客服邮箱',
     description: '接收客户来信，并使用统一的客服邮箱回复。',
-    pending: '待处理邮件',
+    pending: '邮件',
     pendingHint: '确认陌生发件人及处理异常邮件，再转为工单。',
     displayName: '发件人显示名',
     address: '邮箱地址',
@@ -879,6 +879,7 @@ const zhCN: AppResource = {
     messageBody: '邮件正文',
     attachments: '附件',
     claim: '转为工单',
+    ticketTitle: '工单标题',
     claimed: '邮件已转为工单',
     company: '公司',
     chooseCompany: '选择公司',

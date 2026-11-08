@@ -741,6 +741,8 @@ export class SupportMailService {
     incomingFiles: readonly File[] = [],
     // Who turned it into a ticket by hand; nobody when it went in on its own.
     claimedById: string | null = null,
+    // The title they gave the new ticket, in place of the subject.
+    title?: string,
   ) {
     const company = await connection
       .repository('companies')
@@ -788,7 +790,9 @@ export class SupportMailService {
         runtime,
         {
           title: (
-            item.message.subject.trim() || noSubjectTitle(item.message)
+            title?.trim() ||
+            item.message.subject.trim() ||
+            noSubjectTitle(item.message)
           ).slice(0, 255),
           description: mailBody(item.message),
           companyId: str(contact.companyId),
@@ -966,6 +970,7 @@ export class SupportMailService {
     connection: DatabaseConnection,
     id: string,
     input: {
+      title?: string;
       contactId?: string;
       companyId?: string;
       name?: string;
@@ -1043,6 +1048,7 @@ export class SupportMailService {
       target.ticket,
       files,
       claimedById,
+      input.title,
     );
     const converted = await connection
       .repository('supportMailMessages')

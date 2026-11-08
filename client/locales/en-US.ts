@@ -626,7 +626,7 @@ const enUS = {
     failed: 'This could not be sent. Please try again.',
   },
   formRequests: {
-    title: 'Form requests',
+    title: 'Forms',
     description:
       'What came in through the web form. Nobody who writes there has proved who they are, so a person decides what becomes of each.',
     empty: 'Nothing is waiting.',
@@ -825,7 +825,7 @@ const enUS = {
     mailboxes: 'Support mailboxes',
     description:
       'Receive customer email and reply from your shared support address.',
-    pending: 'Pending mail',
+    pending: 'Mail',
     pendingHint:
       'Review unfamiliar senders and messages that need attention before creating a ticket.',
     displayName: 'Sender display name',
@@ -940,6 +940,7 @@ const enUS = {
     messageBody: 'Message',
     attachments: 'Attachments',
     claim: 'Create ticket',
+    ticketTitle: 'Ticket title',
     claimed: 'Mail converted to a ticket',
     company: 'Company',
     chooseCompany: 'Choose a company',

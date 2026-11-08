@@ -1276,6 +1276,41 @@ describe('ticket page', () => {
     }
   });
 
+  it('loads the list on until the open ticket is in it, when it sits beyond the first page', async () => {
+    const first = Array.from({ length: 20 }, (_, i) => ({
+      ...summary,
+      id: `t-${i + 10}`,
+      number: 2000 + i,
+      title: `Ticket ${i}`,
+    }));
+    const pagesAsked: unknown[] = [];
+    listAnswer = (call) => {
+      pagesAsked.push(call.query?.page);
+      return call.query?.page === '2'
+        ? {
+            data: [
+              {
+                ...summary,
+                id: 't-2',
+                number: 1025,
+                title: 'Export times out',
+              },
+            ],
+            meta: { page: 2, pageSize: 20, total: 21 },
+          }
+        : page(first, 21);
+    };
+    await render('/tickets/all/t-2');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    // Opened from elsewhere, as from processed mail: the second page comes in without anyone asking.
+    expect(
+      await within(queue).findByRole('link', { current: 'page' }),
+    ).toHaveTextContent('Export times out');
+    expect(pagesAsked).toContain('2');
+  });
+
   it('keeps the list beside the tickets where it was when another of them opens', async () => {
     listAnswer = () =>
       page([

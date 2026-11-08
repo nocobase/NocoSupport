@@ -77,6 +77,25 @@ function useNavigationBadge(item: RouteNavigationItem): {
 }
 
 /**
+ * Application addition (`.agents/rules/shell.md`): a group without a page of its own, folded, counts what its entries
+ * count so what waits under it is not hidden; open, each entry shows its own.
+ */
+function useGroupBadge(item: RouteNavigationItem): {
+  readonly count: number;
+  readonly live: boolean;
+  readonly text: string;
+} {
+  const badges = useContext(NavigationBadgesContext);
+  let count = 0;
+  for (const child of item.children) {
+    const badge = badges[child.route.name];
+    count += typeof badge === 'object' ? badge.count : (badge ?? 0);
+  }
+  // A plain number: the sum says how much waits, not that work is under way.
+  return { count, live: false, text: String(count) };
+}
+
+/**
  * A permission-filtered route tree as the sidebar's menu, drawn with shadcn's Sidebar primitives. A top-level group
  * with no page of its own is a section: a sidebar group under a small heading, its entries always shown. Nested groups
  * and parents with a page are collapsible sub-menus. In the desktop icon mode the labels and headings hide, every entry
@@ -347,6 +366,9 @@ function NavigationItem({
   const disclosure = useDisclosure(item, selectedKey);
   const badge = useNavigationBadge(item);
   const counted = badge.count > 0 ? `${label} · ${badge.text}` : null;
+  const group = useGroupBadge(item);
+  const folded =
+    !disclosure.expanded && group.count > 0 ? group : { ...group, count: 0 };
   const tooltip = inPopover
     ? undefined
     : { children: label, role: 'tooltip', sideOffset: 8 };
@@ -433,11 +455,30 @@ function NavigationItem({
           </SidebarMenuAction>
         </>
       ) : (
-        <SidebarMenuButton render={<CollapsibleTrigger />} tooltip={tooltip}>
-          {Icon ? <Icon /> : null}
-          <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform group-data-panel-open/menu-button:rotate-90' />
-        </SidebarMenuButton>
+        <>
+          <SidebarMenuButton
+            render={<CollapsibleTrigger />}
+            aria-label={
+              folded.count > 0 ? `${label} · ${folded.text}` : undefined
+            }
+            tooltip={tooltip}
+          >
+            {Icon ? <Icon /> : null}
+            <span>{label}</span>
+          </SidebarMenuButton>
+          {/* Application change: the chevron takes the place a parent page's toggle has, so every group's chevron
+              lines up; the whole row stays the toggle. */}
+          <SidebarMenuAction
+            render={<span aria-hidden />}
+            className='pointer-events-none group-data-open/menu-item:rotate-90'
+          >
+            <ChevronRight />
+          </SidebarMenuAction>
+          {folded.count > 0 && (
+            // Left of the chevron, which keeps the row's end.
+            <EntryBadge {...folded} dot={false} className='right-7' />
+          )}
+        </>
       )}
       <CollapsibleContent>
         <SidebarMenuSub className={SUB_MENU}>

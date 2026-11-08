@@ -48,6 +48,7 @@ const GRID =
 const FORM_ROWS = 'sm:auto-rows-[minmax(2rem,auto)]';
 
 type ClaimInput = {
+  title?: string;
   contactId?: string;
   companyId?: string;
   name?: string;
@@ -184,6 +185,10 @@ function PendingBody({
     !create &&
     Boolean(contact?.email) &&
     contact!.email!.toLowerCase() !== sender.toLowerCase();
+  // The new ticket's title: the subject, or what the ticket would be called without one, for the person to rename.
+  const [title, setTitle] = useState(
+    () => item.snapshot.message.subject.trim() || t('mail.noSubject'),
+  );
   const [error, setError] = useState<unknown>();
   const [ignoring, setIgnoring] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -198,12 +203,14 @@ function PendingBody({
         again ??
         (create
           ? {
+              title: title.trim(),
               companyId: company!.id,
               name,
               phone: phone.trim() || undefined,
               jobTitle: jobTitle.trim() || undefined,
             }
           : {
+              title: title.trim(),
               contactId: contact!.id,
               phone: (!contact!.phone && phone.trim()) || undefined,
               jobTitle: (!contact!.jobTitle && jobTitle.trim()) || undefined,
@@ -389,6 +396,16 @@ function PendingBody({
           <h2 className='font-semibold'>{t('mail.claim')}</h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
           <div className={`${GRID} ${FORM_ROWS}`}>
+            <FieldLabel htmlFor='mail-ticket-title'>
+              {t('mail.ticketTitle')}
+            </FieldLabel>
+            <Input
+              id='mail-ticket-title'
+              value={title}
+              maxLength={255}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={busy || outcome.unknown}
+            />
             <FieldLabel htmlFor='mail-company'>{t('mail.company')}</FieldLabel>
             {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
             <div className='min-w-0'>
@@ -516,6 +533,7 @@ function PendingBody({
                 type='submit'
                 disabled={
                   busy ||
+                  !title.trim() ||
                   !company ||
                   (create ? !name.trim() : !contact || otherAddress)
                 }

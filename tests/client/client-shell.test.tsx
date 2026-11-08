@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import {
   createAppSidebarPreferenceStore,
   SidebarPreferenceProvider,
@@ -114,19 +115,45 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
-  it('counts the mail waiting to be claimed beside its sidebar entry', async () => {
+  it('counts the mail waiting to be claimed on Channels while folded, and beside its entry once open', async () => {
+    const support = createRoute(
+      'support',
+      '/support',
+      'required',
+      HomePage,
+      'application',
+      'Support',
+    );
     renderApplication('/', true, [
-      createRoute(
-        'pendingMail',
-        '/pending-mail',
-        'required',
-        HomePage,
-        'application',
-        'Pending mail',
-      ),
+      {
+        ...support,
+        // A group: no page and no path of its own, as the Support section is declared.
+        path: '',
+        componentLoader: undefined,
+        children: [
+          createRoute(
+            'pendingMail',
+            '/pending-mail',
+            'required',
+            HomePage,
+            'application',
+            'Pending mail',
+          ),
+        ],
+      },
     ]);
+    // The shell renders without the application's locales: the group is named by its key.
+    const channels = await screen.findByRole('button', {
+      name: 'navigation.channels · 3',
+    });
+    expect(screen.queryByRole('link', { name: /Pending mail/ })).toBeNull();
+    await userEvent.setup().click(channels);
     expect(
       await screen.findByRole('link', { name: 'Pending mail · 3' }),
+    ).toBeVisible();
+    // Open, the count is the entry's alone.
+    expect(
+      screen.getByRole('button', { name: 'navigation.channels' }),
     ).toBeVisible();
   });
 
