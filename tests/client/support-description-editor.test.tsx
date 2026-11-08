@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { roundTripMarkdown } from '../../client/components/rich-text-markdown.js';
 import { DescriptionEditor } from '../../client/pages/support/attachments/description-editor.js';
+import { linkAddress } from '../../client/pages/support/attachments/link-address.js';
 import { EntryMarkdown } from '../../client/pages/support/attachments/entry-markdown.js';
 import { inlineFileExtensions } from '../../client/pages/support/attachments/inline-file-extensions.js';
 import {
@@ -19,6 +20,26 @@ import { renderSupport } from '../helpers/support-client.js';
 
 // Files written into a ticket's description: they keep their place through the editor's Markdown, show from the record's
 // own files, and are listed beside the text only when the text does not hold them.
+
+// jsdom lays nothing out and has no measures on a Range; ProseMirror measures the caret to keep it in view when the
+// toolbar changes the text. An empty measure lets it go on, as a browser would.
+const emptyRect = {
+  x: 0,
+  y: 0,
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  width: 0,
+  height: 0,
+  toJSON: () => ({}),
+};
+const ranges = Range.prototype as Partial<
+  Pick<Range, 'getClientRects' | 'getBoundingClientRect'>
+>;
+ranges.getClientRects ??= () =>
+  Object.assign([], { item: () => null }) as unknown as DOMRectList;
+ranges.getBoundingClientRect ??= () => emptyRect as DOMRect;
 
 const options = { route: '/', grants: {}, api: () => ({ data: null }) };
 
@@ -43,6 +64,17 @@ const report: AttachedFile = {
 };
 
 describe('the description editor', () => {
+  it('reads a typed link address as a web or mail address, and nothing else', () => {
+    expect(linkAddress('https://example.test')).toBe('https://example.test');
+    expect(linkAddress('example.test/a')).toBe('https://example.test/a');
+    expect(linkAddress('help@example.test')).toBe('mailto:help@example.test');
+    expect(linkAddress('mailto:help@example.test')).toBe(
+      'mailto:help@example.test',
+    );
+    expect(linkAddress('javascript:alert(1)')).toBeNull();
+    expect(linkAddress('  ')).toBeNull();
+  });
+
   it('keeps files where they stand through its Markdown', () => {
     for (const markdown of [
       'Before ![screen.png](attachment://f-1) after',
@@ -96,6 +128,44 @@ describe('the description editor', () => {
     );
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(expect.stringContaining('🙏')),
+    );
+  });
+
+  it('puts a link in from its toolbar, and takes only web and mail addresses', async () => {
+    const onChange = vi.fn();
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='See'
+        onChange={onChange}
+      />,
+      options,
+    );
+    const open = async () =>
+      userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.attachments.editor.link,
+        }),
+      );
+    await open();
+    const address = await screen.findByRole('textbox', {
+      name: enUS.attachments.editor.linkAddress,
+    });
+    // Anything but the web or mail is refused, with why.
+    await userEvent.type(address, 'javascript:alert(1){Enter}');
+    expect(
+      await screen.findByText(enUS.attachments.editor.linkInvalid),
+    ).toBeInTheDocument();
+    await userEvent.clear(address);
+    // Without its scheme, a web address.
+    await userEvent.type(address, 'example.test/guide{Enter}');
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '[example.test/guide](https://example.test/guide)',
+        ),
+      ),
     );
   });
 

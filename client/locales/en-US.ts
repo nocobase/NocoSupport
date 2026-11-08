@@ -3467,6 +3467,11 @@ const enUS = {
       quote: 'Quote',
       insertFile: 'Insert an image or file here',
       emoji: 'Emoji',
+      link: 'Link',
+      linkAddress: 'Link address',
+      linkInvalid: 'Enter a web address or an email address.',
+      linkApply: 'Apply',
+      unlink: 'Remove link',
       emojiSearch: 'Search emoji',
       emojiEmpty: 'No emoji found',
       emojiGroups: {

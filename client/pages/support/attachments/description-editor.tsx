@@ -25,6 +25,7 @@ import {
 import { cn } from 'cn';
 
 import { EmojiButton } from './emoji-button.js';
+import { LinkButton } from './link-button.js';
 import { inlineFileExtensions } from './inline-file-extensions.js';
 import { attachmentUrl, inlineFileIds } from './inline-files.js';
 import { type AttachedFile, THUMBNAIL_TYPES } from './types.js';
@@ -256,6 +257,7 @@ export function DescriptionEditor({
         toolbar={() => (
           <RichTextToolbar label={labels.toolbar}>
             <RichTextInlineTools labels={labels} />
+            <LinkButton />
             <RichTextBlockTools labels={labels} />
             <RichTextToolbarSeparator />
             <EmojiButton

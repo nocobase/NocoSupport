@@ -634,7 +634,7 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
     (
       await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
         type: 'reply',
-        content: 'Try again',
+        content: 'Please **try again**.',
         fileIds: [uploaded.data.record.id],
       })
     ).status,
@@ -642,6 +642,9 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]!.cc).toEqual([{ address: cc.email }]);
   expect(w.sent[0]!.attachmentIds).toHaveLength(1);
+  // The formatting as the reply box wrote it, and clean text beside it.
+  expect(w.sent[0]!.html).toContain('<strong>try again</strong>');
+  expect(w.sent[0]!.text).toBe('Please try again.');
   expect(w.mock.uploadAttachment).toHaveBeenCalledOnce();
 });
 

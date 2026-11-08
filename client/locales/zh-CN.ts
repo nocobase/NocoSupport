@@ -3240,6 +3240,11 @@ const zhCN: AppResource = {
       quote: '引用',
       insertFile: '在此处插入图片或文件',
       emoji: '表情',
+      link: '链接',
+      linkAddress: '链接地址',
+      linkInvalid: '请输入网址或邮箱地址。',
+      linkApply: '确定',
+      unlink: '移除链接',
       emojiSearch: '搜索表情',
       emojiEmpty: '没有找到表情',
       emojiGroups: {

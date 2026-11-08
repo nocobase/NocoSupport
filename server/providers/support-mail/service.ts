@@ -27,6 +27,7 @@ import {
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import type { Priority } from '../../support/values.js';
+import { plainMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
   mailBody,
@@ -1332,6 +1333,10 @@ export class SupportMailService {
             attachmentIds.push(uploaded.id);
           }
         }
+        // A reply was written in the reply box, in Markdown; an acknowledgement is the mailbox's plain text.
+        const body = str(row.operationKey).startsWith('ack:')
+          ? plainMail(str(row.text))
+          : replyMail(str(row.text));
         compose = {
           accountId: str(mailbox.accountId),
           identityId: str(mailbox.identityId),
@@ -1342,7 +1347,8 @@ export class SupportMailService {
             Number(ticket.number),
             str(thread?.subject ?? ticket.title),
           ),
-          text: str(row.text),
+          text: body.text,
+          html: body.html,
           attachmentIds,
           inReplyToMessageId: str(thread?.replyMessageId) || undefined,
           idempotencyKey: str(row.operationKey),
