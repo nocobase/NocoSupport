@@ -22,11 +22,26 @@ function mergeRefs(a: EntryRefs, b: EntryRefs): EntryRefs {
   };
 }
 
-/** Entries in their timeline order: by time, then id, as the server pages them. */
-function ordered<E extends TimelineEntry>(entries: readonly E[]): E[] {
+/**
+ * Whether an entry is what the customer said, which at the same moment comes before what was done about it: a ticket a
+ * mail or a chat message opens is created after it arrives, though both are written in the same instant.
+ */
+const saidFirst = (entry: TimelineEntry): number =>
+  (entry as { readonly type?: unknown }).type === 'customerMessage' ? 0 : 1;
+
+/** Entries in their timeline order: by time, the customer's words first at the same time, then id. */
+export function ordered<E extends TimelineEntry>(entries: readonly E[]): E[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   return [...byId.values()].sort((a, b) =>
-    a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
+    a.at !== b.at
+      ? a.at < b.at
+        ? -1
+        : 1
+      : saidFirst(a) !== saidFirst(b)
+        ? saidFirst(a) - saidFirst(b)
+        : a.id < b.id
+          ? -1
+          : 1,
   );
 }
 

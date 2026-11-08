@@ -44,6 +44,8 @@ import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketDetail } from '../types.js';
+import { useTriages, withTriages } from './agent-triage-data.js';
+import { TriageActivity } from './agent-triage.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
@@ -65,6 +67,8 @@ export function Timeline({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const { entries, refs } = timeline;
+  // Read again with the timeline: a write, a refresh or a new message moves `entries`.
+  const triages = useTriages(ticket.id, entries);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -210,7 +214,20 @@ export function Timeline({
             </MessageCard>
           </li>
         ) : null}
-        {shown.filter((entry) => !opening.includes(entry)).map(entryItem)}
+        {withTriages(
+          shown.filter((entry) => !opening.includes(entry)),
+          customerOnly ? [] : triages,
+          // An earlier page not read yet holds what came before the first entry shown.
+          timeline.hasMore ? entries[0]?.at : undefined,
+        ).map((item) =>
+          'runId' in item ? (
+            <li key={`triage-${item.runId}`} data-activity=''>
+              <TriageActivity triage={item} format={format} />
+            </li>
+          ) : (
+            entryItem(item)
+          ),
+        )}
       </ol>
     </section>
   );

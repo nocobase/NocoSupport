@@ -154,6 +154,32 @@ const AgentRun = z
   })
   .meta({ ref: 'SupportAgentRun' });
 
+/** A triage as the ticket's timeline tells it: what was proposed, why, and what became of each proposal. */
+const Triage = z.object({
+  runId: z.string(),
+  at: z.string().meta({ description: 'When it finished.' }),
+  priority: z.enum(PRIORITIES).nullable().meta({
+    description: 'The priority it judged, whether or not that was proposed.',
+  }),
+  reason: z.string(),
+  suggestions: z
+    .array(
+      z.object({
+        id: z.string(),
+        action: z.enum(['addTag', 'setPriority']),
+        value: z.string(),
+        tag: TagView.nullable(),
+        status: z.enum(SUGGESTION_STATUSES),
+        decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+        decidedAt: z.string().nullable(),
+      }),
+    )
+    .meta({
+      description:
+        'What it proposed; none when the ticket already had what it judged, or a person had turned it down.',
+    }),
+});
+
 const Insights = z
   .object({
     enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
@@ -1048,6 +1074,115 @@ export function agentRunRoutes(
                   ];
                 }),
         },
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/agentTriages',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'What triage proposed on a ticket',
+      operationId: 'listTicketAgentTriages',
+      description:
+        'Every finished triage on the ticket, oldest first, with what became of each proposal, for the staff timeline. Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': listResponse(
+          Triage,
+          z.object({
+            pending: z.boolean().meta({
+              description: 'Whether a triage is queued or running on it now.',
+            }),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const runs = await root()
+        .query.selectFrom('supportAgentRuns')
+        .select(['id', 'status', 'result', 'finishedAt'])
+        .where('ticketId', '=', ticketId)
+        .where('capability', '=', 'triage')
+        .where('status', 'in', ['succeeded', 'queued', 'running'])
+        .orderBy('id')
+        .execute();
+      const pending = runs.some((run) => str(run.status) !== 'succeeded');
+      const done = runs.filter((run) => str(run.status) === 'succeeded');
+      const suggestions = done.length
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .selectAll()
+            .where('ticketId', '=', ticketId)
+            .where(
+              'runId',
+              'in',
+              done.map((run) => str(run.id)),
+            )
+            .where('action', 'in', ['addTag', 'setPriority'])
+            .orderBy('id')
+            .execute()
+        : [];
+      const [tagRows, people] = await Promise.all([
+        byIds(
+          root(),
+          'tags',
+          ['id', 'name', 'color'],
+          suggestions
+            .filter((row) => row.action === 'addTag')
+            .map((row) => row.value),
+        ),
+        userNames(
+          root(),
+          suggestions.map((row) => str(row.decidedById)).filter(Boolean),
+        ),
+      ]);
+      return c.json({
+        meta: { pending },
+        data: done.map((run) => {
+          const result = agentRunResult(run.result);
+          const priority = result?.priority;
+          return {
+            runId: str(run.id),
+            at: toDate(run.finishedAt)!.toISOString(),
+            priority: (PRIORITIES as readonly unknown[]).includes(priority)
+              ? (priority as (typeof PRIORITIES)[number])
+              : null,
+            reason: str(result?.reason),
+            suggestions: suggestions
+              .filter((row) => str(row.runId) === str(run.id))
+              .flatMap((row) => {
+                const tag = tagRows.get(str(row.value));
+                // A tag deleted since has nothing left to name.
+                if (row.action === 'addTag' && !tag) return [];
+                const decidedAt = toDate(row.decidedAt);
+                return [
+                  {
+                    id: str(row.id),
+                    action: row.action as 'addTag' | 'setPriority',
+                    value: str(row.value),
+                    tag: tag
+                      ? {
+                          id: str(tag.id),
+                          name: str(tag.name),
+                          color: str(tag.color),
+                        }
+                      : null,
+                    status: row.status as SuggestionStatus,
+                    decidedBy: people.get(str(row.decidedById)) ?? null,
+                    decidedAt: decidedAt ? decidedAt.toISOString() : null,
+                  },
+                ];
+              }),
+          };
+        }),
       });
     },
   );

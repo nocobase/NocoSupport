@@ -500,6 +500,77 @@ test('a rejected value is not proposed again, and rejecting needs the ticket in 
   expect((await insightsOf(agent, ticketId)).suggestions).toEqual([]);
 });
 
+test('the timeline lists each triage with what became of every proposal, for staff who may see the ticket', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { admin, agent, tag, newTicket, turn } = await world(testApp);
+  const outsider = await person(testApp, admin, `viewer${worlds}`, []);
+  await turn(true);
+  const ticketId = await newTicket();
+  const path = `/tickets/${ticketId}/agentTriages`;
+
+  // Queued and not yet done: nothing to list, and the timeline is told to look again.
+  const queued = await send(agent, 'GET', path);
+  expect(queued.status).toBe(200);
+  expect(queued.body).toMatchObject({ data: [], meta: { pending: true } });
+
+  model.answer = triageAnswer([tag.id]);
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+  const { suggestions } = await insightsOf(agent, ticketId);
+  const priority = suggestions.find(
+    (row: Body) => row.action === 'setPriority',
+  );
+  const before = await send(agent, 'GET', `/tickets/${ticketId}`);
+  await send(agent, 'PATCH', `/tickets/${ticketId}`, {
+    version: before.body.data.version,
+    priority: 'high',
+    suggestionIds: [priority.id],
+  });
+  const tagSuggestion = suggestions.find(
+    (row: Body) => row.action === 'addTag',
+  );
+  await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/agentSuggestions/${tagSuggestion.id}/reject`,
+  );
+
+  const listed = await send(agent, 'GET', path);
+  expect(listed.status).toBe(200);
+  expect(listed.body.meta).toEqual({ pending: false });
+  expect(listed.body.data).toHaveLength(1);
+  expect(listed.body.data[0]).toMatchObject({
+    priority: 'high',
+    reason: '客户无法登录。',
+  });
+  expect(listed.body.data[0].at).toEqual(expect.any(String));
+  expect(listed.body.data[0].suggestions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        action: 'setPriority',
+        value: 'high',
+        status: 'accepted',
+        decidedBy: { id: agent.user.id, name: expect.any(String) },
+      }),
+      expect.objectContaining({
+        action: 'addTag',
+        value: tag.id,
+        tag: expect.objectContaining({ id: tag.id, name: tag.name }),
+        status: 'rejected',
+        decidedBy: { id: agent.user.id, name: expect.any(String) },
+      }),
+    ]),
+  );
+
+  expect((await request(path)).status).toBe(401);
+  expect((await send(outsider, 'GET', path)).status).toBe(403);
+  expect(
+    (await send(agent, 'GET', `/tickets/${randomUUID()}/agentTriages`)).status,
+  ).toBe(404);
+});
+
 test('a customer writing again overtakes what was undecided, and triage reads the ticket afresh', async ({
   app,
   testApp,

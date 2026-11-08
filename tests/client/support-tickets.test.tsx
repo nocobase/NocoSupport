@@ -2440,7 +2440,8 @@ describe('ticket page', () => {
         'u',
       ),
     );
-    expect(tooltip()).toHaveTextContent(/2026/u);
+    // The day it was due; its year only when that is not this year.
+    expect(tooltip()).toHaveTextContent(/Oct 29/u);
   });
 
   it('counts down and turns to at risk only once the warning starts', async () => {
