@@ -2587,6 +2587,8 @@ describe('ticket page', () => {
   });
 
   it('replies and waits for the customer in one request', async () => {
+    // A ticket with an email thread: its mail is read again once the reply is in, for how that went.
+    detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });
     postEntry = vi.fn((call: ApiCall) => ({
       data: {
         entries: [
@@ -2604,7 +2606,12 @@ describe('ticket page', () => {
             customerVisible: true,
           },
         ],
-        ticket: { ...detail, status: 'paused', version: 5 },
+        ticket: {
+          ...detail,
+          hasMailThread: true,
+          status: 'paused',
+          version: 5,
+        },
       },
     }));
     const view = await render('/tickets/all/t-1');
@@ -2747,6 +2754,35 @@ describe('ticket page', () => {
     expect(
       screen.queryByRole('menuitem', { name: enUS.support.actions.delete }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers Merge in the menu only on a ticket with mail, to whoever may merge', async () => {
+    const withMerge: Grants = {
+      ...handler,
+      'settings:support.mailOperations': ['merge'],
+    };
+    const openMenu = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.support.actions.moreActions,
+        }),
+      );
+      await screen.findByRole('menuitem', { name: enUS.support.actions.edit });
+    };
+    // No mail on it: nothing to merge, and no mail card in the side column either.
+    await render('/tickets/all/t-1', withMerge);
+    await openMenu();
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.mail.merge }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    // With an email thread, it is offered.
+    detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });
+    await render('/tickets/all/t-1', withMerge);
+    await openMenu();
+    expect(
+      await screen.findByRole('menuitem', { name: enUS.mail.merge }),
+    ).toBeInTheDocument();
   });
 
   it('replies and closes in one request, from the send menu', async () => {

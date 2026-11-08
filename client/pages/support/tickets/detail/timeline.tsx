@@ -49,6 +49,12 @@ import { TriageActivity } from './agent-triage.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
+import {
+  AcknowledgementLines,
+  DeliveryProblem,
+  DeliveryStatus,
+} from '../../mail/delivery-line.js';
+import { useTicketMail } from '../../mail/ticket-mail.js';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
 const ENTRY_HASH = 'entry-';
@@ -267,6 +273,8 @@ function EntryItem({
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // How this reply's mail went, when it went by mail.
+  const delivery = useTicketMail()?.byEntry.get(entry.id);
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -293,7 +301,7 @@ function EntryItem({
     const sentences = resolvedByCustomer
       ? [t('tickets.activity.customerResolved', { actor: actorName })]
       : activitySentences(entry, refs, actorName, t, format);
-    return (
+    const row = (
       // What happened to the ticket, between the messages rather than said by either side: its dot down the avatars'
       // column, its words under the speakers' names, its time after them as a message's is.
       <div className='flex items-start gap-2 text-xs text-muted-foreground'>
@@ -321,6 +329,16 @@ function EntryItem({
           />
         </p>
       </div>
+    );
+    // The acknowledgement a ticket from mail was sent, right after its creation.
+    return entry.action === 'created' ? (
+      // The creation's line runs down to the acknowledgement's icon.
+      <div className='flex flex-col gap-1.5 [&:has(>:nth-child(2))>:first-child_[data-activity-rail]]:bottom-0'>
+        {row}
+        <AcknowledgementLines />
+      </div>
+    ) : (
+      row
     );
   }
   if (entry.type === 'customerMessage')
@@ -375,6 +393,8 @@ function EntryItem({
         entryId={entry.id}
         speaker={{ side: 'staff', id: entry.actorId ?? entry.id, name }}
         files={entry.files}
+        status={delivery ? <DeliveryStatus delivery={delivery} /> : undefined}
+        footer={delivery ? <DeliveryProblem delivery={delivery} /> : undefined}
       >
         {entry.content ?? ''}
       </MessageCard>
@@ -588,6 +608,8 @@ export function MessageCard({
   entryId,
   onEdit,
   body,
+  status,
+  footer,
 }: {
   readonly icon: ReactNode;
   readonly label: string;
@@ -617,6 +639,10 @@ export function MessageCard({
   readonly onEdit?: () => void;
   /** Shown in place of its text, as while it is being edited. */
   readonly body?: ReactNode;
+  /** After its time: as how a reply's mail went. */
+  readonly status?: ReactNode;
+  /** Under it, after its files: as what went wrong with a reply's mail. */
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const textRef = useRef<HTMLDivElement>(null);
@@ -660,6 +686,7 @@ export function MessageCard({
             !speaker && 'ml-auto',
           )}
         />
+        {status}
         {agentMark ? (
           <span className='text-xs text-muted-foreground'>
             {agentMark === 'sent'
@@ -704,6 +731,7 @@ export function MessageCard({
         ) : null)}
       {/* What the text shows is not listed again. */}
       <EntryFiles files={filesOutsideText(files, children)} />
+      {footer}
     </article>
   );
   if (!speaker) return card;

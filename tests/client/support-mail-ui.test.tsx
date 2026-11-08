@@ -20,7 +20,15 @@ import MailboxEditor from '../../client/pages/support/mail/mailbox-editor.js';
 import MailServerDialog from '../../client/pages/support/mail/mail-server-dialog.js';
 import PendingMailPage from '../../client/pages/support/mail/pending.js';
 import PendingMailDetail from '../../client/pages/support/mail/pending-detail.js';
-import { TicketMailPanel } from '../../client/pages/support/mail/ticket-panel.js';
+import {
+  AcknowledgementLines,
+  DeliveryProblem,
+  DeliveryStatus,
+} from '../../client/pages/support/mail/delivery-line.js';
+import {
+  TicketMailContext,
+  useTicketMailState,
+} from '../../client/pages/support/mail/ticket-mail.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
@@ -489,50 +497,83 @@ it('shows a mailbox load failure instead of an empty-success state and recovers 
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText(mailbox.address)).toBeInTheDocument();
 });
-it('retries only eligible failed deliveries, refreshes their state and exposes merge only with handling permission', async () => {
+it('shows how each reply went by mail beside it, and retries a failed one in place', async () => {
   let accepted = false;
   const retry = vi.fn(() => {
     accepted = true;
     return { data: {} };
   });
-  await renderSupport(
-    <TicketMailPanel ticketId='ticket-1' canHandle revision={0} />,
-    {
-      route: '/tickets/all/ticket-1',
-      grants,
-      api: (call) =>
-        call.method === 'POST'
-          ? retry()
-          : {
-              data: {
-                deliveries: [
-                  {
-                    id: 'delivery-1',
-                    entryId: 'entry-1',
-                    status: accepted ? 'accepted' : 'failed',
-                    error: null,
-                    canRetry: !accepted,
-                  },
-                ],
-                followers: [],
-                mergedIntoId: null,
-              },
+  // The ticket page's part: its mail, read once, given to what its timeline shows.
+  function Mail() {
+    const mail = useTicketMailState('ticket-1', {
+      enabled: true,
+      canHandle: true,
+      revision: 0,
+    });
+    const reply = mail?.byEntry.get('entry-1');
+    return (
+      <TicketMailContext value={mail}>
+        {reply ? <DeliveryStatus delivery={reply} /> : null}
+        {reply ? <DeliveryProblem delivery={reply} /> : null}
+        <AcknowledgementLines />
+      </TicketMailContext>
+    );
+  }
+  await renderSupport(<Mail />, {
+    route: '/tickets/all/ticket-1',
+    grants,
+    api: (call) =>
+      call.method === 'POST'
+        ? retry()
+        : {
+            data: {
+              deliveries: [
+                {
+                  id: 'delivery-1',
+                  entryId: 'entry-1',
+                  status: accepted ? 'accepted' : 'failed',
+                  error: accepted ? null : 'SMTP_RECIPIENTS_REJECTED',
+                  canRetry: !accepted,
+                },
+                {
+                  id: 'ack-1',
+                  entryId: null,
+                  status: 'accepted',
+                  error: null,
+                  canRetry: false,
+                },
+              ],
+              followers: [{ id: 'f-1', contactId: 'c-2' }],
+              mergedIntoId: null,
             },
-    },
-  );
+          },
+  });
   const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: enUS.mail.retryDelivery }),
-  );
+  // The reply: failed, why, and a retry; copied to its follower.
   expect(
-    await screen.findByText(enUS.mail.delivery.accepted),
+    await screen.findByTitle(
+      `${enUS.mail.sentByMail} · ${enUS.mail.delivery.failed}`,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(enUS.mail.reasons.SMTP_RECIPIENTS_REJECTED),
+  ).toBeInTheDocument();
+  // The acknowledgement, where the ticket was created.
+  expect(
+    screen.getByText(`${enUS.mail.ackSent} · ${enUS.mail.delivery.accepted}`),
+  ).toBeInTheDocument();
+  await user.click(
+    screen.getByRole('button', { name: enUS.mail.retryDelivery }),
+  );
+  expect(retry).toHaveBeenCalledOnce();
+  expect(
+    await screen.findByTitle(
+      `${enUS.mail.sentByMail} · ${enUS.mail.delivery.accepted}`,
+    ),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: enUS.mail.retryDelivery }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole('button', { name: enUS.mail.merge }),
-  ).toBeInTheDocument();
 });
 
 it('retries a failed incoming message independently and removes it after success', async () => {
