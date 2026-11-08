@@ -512,10 +512,10 @@ export class SupportMailService {
         if (offset + 100 >= page.total) break;
       }
     }
-    const filtered =
-      !options.unfiltered &&
-      (own.some((row) => address(str(row.address)) === sender) ||
-        automaticMail(message));
+    // A support mailbox's own sent copy is not mail that came in: it only maps replies, and is listed nowhere.
+    const sent = own.some((row) => address(str(row.address)) === sender);
+    const filtered = !options.unfiltered && (sent || automaticMail(message));
+    const reason = sent ? 'MAIL_SENT' : filtered ? 'MAIL_FILTERED' : null;
     const id = previous ? str(previous.id) : randomUUID();
     if (!previous)
       await this.root()
@@ -529,7 +529,7 @@ export class SupportMailService {
             internetMessageId:
               normalizeMessageId(message.internetMessageId) || null,
             state: delivery ? 'processed' : filtered ? 'ignored' : 'retry',
-            reason: filtered ? 'MAIL_FILTERED' : null,
+            reason: delivery || filtered ? reason : null,
             ignoredAt: !delivery && filtered ? new Date() : null,
             snapshot: { ...item },
             ticketId: delivery?.ticketId ?? null,
@@ -544,7 +544,7 @@ export class SupportMailService {
           filter: { id },
           values: {
             state: delivery ? 'processed' : 'ignored',
-            reason: filtered ? 'MAIL_FILTERED' : null,
+            reason,
             ignoredAt: delivery ? null : new Date(),
             snapshot: { ...item },
           },

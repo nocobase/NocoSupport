@@ -504,13 +504,26 @@ test('public sender and subject fields filter automatic mail, bounces and self m
   w.message({ from: { address: 'mailer-daemon@example.test' } });
   w.message({ subject: 'Delivery Status Notification (Failure)' });
   w.message({ from: { address: 'noreply@example.test' } });
-  w.message({ from: { address: w.mailboxAddress } });
+  const sent = w.message({ from: { address: w.mailboxAddress } });
   await w.poll();
+  const rows = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  expect(rows.map((r) => r.state)).toEqual(Array(5).fill('ignored'));
+  // The mailbox's own sent copy is told apart from automatic mail, and listed nowhere.
+  const copy = rows.find((r) => r.messageId === sent.message.id)!;
+  expect(copy.reason).toBe('MAIL_SENT');
   expect(
-    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })).map(
-      (r) => r.state,
-    ),
-  ).toEqual(Array(5).fill('ignored'));
+    rows.filter((r) => r.messageId !== sent.message.id).map((r) => r.reason),
+  ).toEqual(Array(4).fill('MAIL_FILTERED'));
+  // Other tests' mailboxes share the list: only this mailbox's mail is looked at.
+  const ignored = (
+    await send(w.admin, 'GET', '/pendingMail?view=ignored&pageSize=100')
+  ).body.data
+    .filter((m: { mailboxId: string }) => m.mailboxId === w.mailbox.id)
+    .map((m: { id: string }) => m.id);
+  expect(ignored).toHaveLength(4);
+  expect(ignored).not.toContain(copy.id);
   w.message({ subject: 'Please help with email delivery' });
   await w.poll();
   expect(

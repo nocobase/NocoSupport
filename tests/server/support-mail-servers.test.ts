@@ -307,6 +307,14 @@ test('connecting again after an unsaved try continues under the same service acc
   managed.mockRestore();
 });
 
+test('a sign-in at a mail provider returns to the new support mailbox page', ({
+  testApp,
+}) => {
+  expect(testApp.application.config.get('mail.oauthReturnUrl')).toBe(
+    '/settings/support-mailboxes/new',
+  );
+});
+
 test('finds a known service from the domain alone', async ({ testApp }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const found = await send(

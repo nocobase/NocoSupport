@@ -694,18 +694,17 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       async (c) => {
         const { page, pageSize, view } = c.req.valid('query');
         const repository = root().repository('supportMailMessages');
+        // A support mailbox's own sent copies are listed nowhere: they did not come in.
+        const notSent = (f: Parameters<Condition>[0]) =>
+          f.or([
+            f.string('reason').empty(),
+            f.string('reason').ne('MAIL_SENT'),
+          ]);
         const filter: Condition = (f) =>
           view === 'ignored'
-            ? f.string('state').eq('ignored')
+            ? f.and([f.string('state').eq('ignored'), notSent(f)])
             : view === 'processed'
-              ? // A support mailbox's own sent copies are processed too, to map replies; they are not mail that came in.
-                f.and([
-                  f.string('state').eq('processed'),
-                  f.or([
-                    f.string('reason').empty(),
-                    f.string('reason').ne('MAIL_FILTERED'),
-                  ]),
-                ])
+              ? f.and([f.string('state').eq('processed'), notSent(f)])
               : f.or([
                   f.string('state').eq('pending'),
                   f.string('state').eq('retry'),

@@ -50,7 +50,8 @@ export function ConnectForm({
   readonly providers: readonly MailProviderView[];
   readonly busy: boolean;
   readonly onConnect: (request: ConnectRequest) => void;
-  readonly onAuthorize: (provider: MailProviderView) => void;
+  /** Signs in at the provider's page for the address typed. */
+  readonly onAuthorize: (provider: MailProviderView, address: string) => void;
   readonly onCancel: () => void;
 }) {
   const { t } = useTranslation();
@@ -109,7 +110,7 @@ export function ConnectForm({
   const editing = manual !== null || result?.kind === 'unknown';
 
   function submit() {
-    if (oauthProvider) return onAuthorize(oauthProvider);
+    if (oauthProvider) return onAuthorize(oauthProvider, address.trim());
     if (!endpoints) return;
     onConnect({
       server: {

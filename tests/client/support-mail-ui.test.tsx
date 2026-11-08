@@ -725,6 +725,79 @@ it('finds the servers from the address, so a mailbox connects with its address a
   expect(screen.getByRole('button', { name: enUS.actions.save })).toBeEnabled();
 });
 
+it('comes back from signing in at the provider and carries on with the account it connected', async () => {
+  sessionStorage.setItem(
+    'nocosupport:mail-authorizing',
+    JSON.stringify({
+      serviceUserId: 'service-9',
+      address: 'help@contoso.test',
+      provider: 'microsoft-365',
+      at: Date.now(),
+    }),
+  );
+  const asked: string[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new?mailAuthorization=success',
+    grants,
+    api: (call) => {
+      if (call.path.startsWith('supportMailboxes/accounts')) {
+        asked.push(String(call.query?.serviceUserId ?? ''));
+        return {
+          data: {
+            accounts: [
+              {
+                id: 'account-ms',
+                address: 'help@contoso.test',
+                provider: { type: 'microsoft', name: 'microsoft-365' },
+              },
+            ],
+            identities: [
+              {
+                id: 'identity-ms',
+                accountId: 'account-ms',
+                address: 'help@contoso.test',
+                canSend: true,
+              },
+            ],
+            providers: [],
+          },
+        };
+      }
+      return answers(call);
+    },
+  });
+  // The rest of the form, for the account the sign-in connected under the same service account.
+  await waitFor(() =>
+    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+  );
+  expect(screen.getByText('help@contoso.test')).toBeInTheDocument();
+  expect(asked).toContain('service-9');
+  expect(sessionStorage.getItem('nocosupport:mail-authorizing')).toBeNull();
+});
+
+it('says a sign-in at the provider did not finish, and keeps its service account for the next try', async () => {
+  sessionStorage.setItem(
+    'nocosupport:mail-authorizing',
+    JSON.stringify({
+      serviceUserId: 'service-9',
+      address: 'help@contoso.test',
+      provider: 'microsoft-365',
+      at: Date.now(),
+    }),
+  );
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new?mailAuthorization=failure',
+    grants,
+    api: answers,
+  });
+  expect(
+    await screen.findByText(enUS.mail.authorizeFailed),
+  ).toBeInTheDocument();
+  expect(screen.getByText(enUS.mail.connectHint)).toBeInTheDocument();
+  expect(sessionStorage.getItem('nocosupport:mail-authorizing')).not.toBeNull();
+  sessionStorage.clear();
+});
+
 it('keeps what was typed while connecting, and after a refused connection', async () => {
   const user = userEvent.setup();
   const posted: { path: string; json: unknown }[] = [];
@@ -818,7 +891,9 @@ it('says a Microsoft 365 mailbox needs OAuth set up, instead of trying a passwor
   });
   await user.type(screen.getByLabelText(/^Email address/), 'help@contoso.test');
   expect(
-    await screen.findByText(/signs in only through OAuth/),
+    await screen.findByText(
+      /cannot connect with a password, only by signing in/,
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
   expect(

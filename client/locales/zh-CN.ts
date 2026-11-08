@@ -809,6 +809,8 @@ const zhCN: AppResource = {
       '您好：\n\n我们已收到您的邮件，并为您创建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会归入同一工单。\n\n此邮件为自动发送的确认。',
     connect: '连接邮箱',
     connectHint: '先连接邮箱，再设置发件人名称、新工单默认值和确认邮件。',
+    authorizeFailed: '登录授权没有完成，邮箱还没有连接，请重试。',
+    authorizeNotFound: '登录授权已完成，但没有找到连接的邮箱，请重新连接。',
     changeMailbox: '更换邮箱',
     server: '邮箱服务器',
     serverHint: '修改后，所有通过这个服务器连接的邮箱都会使用新配置。',
@@ -819,7 +821,7 @@ const zhCN: AppResource = {
     notDetected: '没有识别出这个邮箱的服务器，请在下面填写。',
     detectedOauth: '这是 {{name}} 邮箱，连接时会打开它的登录授权页面。',
     oauthOnly:
-      '这是 {{name}} 邮箱，只能通过 OAuth 授权连接，需要管理员先在服务器配置里设置。',
+      '这是 {{name}} 邮箱。微软邮箱不能用密码连接，只能用微软账号登录授权。管理员需要先在 Microsoft Entra 注册一个应用，把它的 clientId 和 clientSecret 填进服务器配置 config.yml 的 mail.providers，并重启服务；之后这里就可以直接登录授权连接。',
     editServer: '编辑邮箱服务器',
     serverName: '名称',
     imapHost: 'IMAP 服务器',
@@ -917,7 +919,7 @@ const zhCN: AppResource = {
       MAIL_SENDER_UNKNOWN: '发件人未匹配联系人',
       MAIL_CONTACT_INACTIVE: '联系人或公司已停用',
       MAIL_IGNORED: '已手动忽略',
-      MAIL_FILTERED: '自动过滤：自动邮件或客服邮箱自己发出',
+      MAIL_FILTERED: '自动过滤：退信、自动回复等自动邮件',
       MAIL_CONTACT_EMAIL_DIFFERS:
         '此联系人已使用其他邮箱，请选择其他联系人或新建联系人。',
       MAIL_CONTACT_EMAIL_TAKEN: '这家公司已有其他联系人使用发件人的邮箱。',

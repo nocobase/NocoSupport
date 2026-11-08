@@ -79,9 +79,14 @@ const SERVICES: readonly Service[] = [
     mx: ['google.com', 'googlemail.com'],
     server: tls('imap.gmail.com', 'smtp.gmail.com', 'server'),
   },
+  // Microsoft's personal mail by its own name; a company's mail on Microsoft by its MX.
+  {
+    name: 'Outlook.com',
+    domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com'],
+    oauth: 'microsoft',
+  },
   {
     name: 'Microsoft 365',
-    domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com'],
     mx: ['mail.protection.outlook.com', 'mx.microsoft'],
     oauth: 'microsoft',
   },

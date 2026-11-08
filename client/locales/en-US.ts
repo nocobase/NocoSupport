@@ -863,6 +863,10 @@ const enUS = {
     connect: 'Connect mailbox',
     connectHint:
       'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',
+    authorizeFailed:
+      'Signing in did not finish, so the mailbox is not connected. Try again.',
+    authorizeNotFound:
+      'Signing in finished, but the mailbox it connected was not found. Connect it again.',
     changeMailbox: 'Change mailbox',
     server: 'Mail server',
     serverHint: 'Changes apply to every mailbox connected through this server.',
@@ -876,7 +880,7 @@ const enUS = {
     detectedOauth:
       'This is a {{name}} mailbox. Connecting opens its sign-in page.',
     oauthOnly:
-      'This is a {{name}} mailbox, which signs in only through OAuth. An administrator has to set that up in the server configuration first.',
+      'This is a {{name}} mailbox. Microsoft mailboxes cannot connect with a password, only by signing in with a Microsoft account. An administrator first registers an app in Microsoft Entra, adds its clientId and clientSecret under mail.providers in the server configuration (config.yml) and restarts the server; this mailbox can then connect here by signing in.',
     editServer: 'Edit mail server',
     serverName: 'Name',
     imapHost: 'IMAP server',
@@ -983,7 +987,8 @@ const enUS = {
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
       MAIL_IGNORED: 'Ignored by a person',
-      MAIL_FILTERED: 'Filtered: automatic mail or sent from a support mailbox',
+      MAIL_FILTERED:
+        'Filtered: automatic mail such as a bounce or an auto-reply',
       MAIL_CONTACT_EMAIL_DIFFERS:
         'This contact already uses another address. Choose another contact or create one.',
       MAIL_CONTACT_EMAIL_TAKEN:

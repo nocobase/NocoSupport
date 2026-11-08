@@ -62,9 +62,10 @@ describe('finding the mail servers of an address', () => {
         }),
       ),
     ).toMatchObject({ kind: 'oauth', type: 'microsoft' });
+    // Personal Microsoft mail is named as such.
     expect(
-      await detectMailServer('someone@outlook.com', fakeDns()),
-    ).toMatchObject({ kind: 'oauth', type: 'microsoft' });
+      await detectMailServer('someone@hotmail.com', fakeDns()),
+    ).toMatchObject({ kind: 'oauth', type: 'microsoft', name: 'Outlook.com' });
   });
 
   it('does not take a lookalike host for a known service', async () => {

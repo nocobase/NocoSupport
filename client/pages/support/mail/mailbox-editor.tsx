@@ -10,6 +10,7 @@ import {
   useOutlet,
   useOutletContext,
   useParams,
+  useSearchParams,
 } from 'react-router';
 import { PencilIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
@@ -44,6 +45,11 @@ import { PRIORITIES } from '../values.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { Choice, MailFailure, TextField } from './shared.js';
+import {
+  forgetAuthorizing,
+  readAuthorizing,
+  rememberAuthorizing,
+} from './authorizing.js';
 import { ConnectForm, type ConnectRequest } from './connect-form.js';
 import type { AccountOptions, Mailbox, MailServer } from './types.js';
 
@@ -96,7 +102,24 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
   const location = useLocation();
   const toaster = useToaster();
   const parent = useOutletContext<{ reload(): void }>();
-  const [draft, setDraft] = useState(initial);
+  // Back from the provider's sign-in page (`mail.oauthReturnUrl`): the result in the address, the service account the
+  // sign-in went through in this tab's storage.
+  const [params, setParams] = useSearchParams();
+  const [returned, setReturned] = useState(() => {
+    const result = params.get('mailAuthorization');
+    if (initial.id || (result !== 'success' && result !== 'failure'))
+      return null;
+    return { result, authorizing: readAuthorizing() };
+  });
+  const [draft, setDraft] = useState(() =>
+    returned?.authorizing
+      ? { ...initial, serviceUserId: returned.authorizing.serviceUserId }
+      : initial,
+  );
+  // Why a sign-in did not connect a mailbox, shown over the connect form.
+  const [authorization, setAuthorization] = useState<
+    'failed' | 'notFound' | null
+  >(null);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const connect = useCan({
@@ -139,6 +162,36 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
       identityId: identity?.id ?? '',
     }));
   };
+  // Back from signing in: the account it connected is chosen once the service account's accounts are read, as one just
+  // connected by password is; a failed sign-in says so and keeps the service account for the next try.
+  if (returned && (returned.result === 'failure' || accounts.data)) {
+    const { result, authorizing } = returned;
+    const account =
+      result === 'success' && authorizing
+        ? accounts.data?.data.accounts.find(
+            (a) =>
+              a.provider.name === authorizing.provider &&
+              (!authorizing.address ||
+                a.address.toLowerCase() === authorizing.address.toLowerCase()),
+          )
+        : undefined;
+    setReturned(null);
+    setAuthorization(
+      result === 'failure' ? 'failed' : account ? null : 'notFound',
+    );
+    if (account) {
+      forgetAuthorizing();
+      setConnected(account.id);
+    }
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        next.delete('mailAuthorization');
+        return next;
+      },
+      { replace: true },
+    );
+  }
   // Adjusted while rendering, as React advises for state that follows loaded data.
   if (
     connected &&
@@ -240,12 +293,18 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
       setBusy(false);
     }
   }
-  async function authorize(provider: { type: string; name: string }) {
+  async function authorize(
+    provider: { type: string; name: string },
+    address: string,
+  ) {
     setBusy(true);
     setError(undefined);
+    setAuthorization(null);
     try {
+      // Named after the address, as a mailbox connected by password is; one already holding it is reused.
       const serviceUserId = await serviceUserFor(
-        draft.displayName || t('mail.serviceName'),
+        address || draft.displayName || t('mail.serviceName'),
+        address || undefined,
       );
       if (!serviceUserId) return;
       const input = {
@@ -260,8 +319,14 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
           headers: { 'Idempotency-Key': key },
         }),
       );
-      if (result?.data.authorizationUrl)
+      if (result?.data.authorizationUrl) {
+        rememberAuthorizing({
+          serviceUserId,
+          address,
+          provider: provider.name,
+        });
         window.location.assign(result.data.authorizationUrl);
+      }
     } catch (e) {
       setError(e);
     } finally {
@@ -305,12 +370,23 @@ function MailboxForm({ initial }: { initial: Mailbox }) {
             <CardTitle>{t('mail.connect')}</CardTitle>
             <CardDescription>{t('mail.connectHint')}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className='flex flex-col gap-4'>
+            {authorization ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t(
+                  authorization === 'failed'
+                    ? 'mail.authorizeFailed'
+                    : 'mail.authorizeNotFound',
+                )}
+              </p>
+            ) : null}
             <ConnectForm
               providers={accounts.data?.data.providers ?? []}
               busy={busy}
               onConnect={(request) => void connectMailbox(request)}
-              onAuthorize={(provider) => void authorize(provider)}
+              onAuthorize={(provider, address) =>
+                void authorize(provider, address)
+              }
               onCancel={() => void navigate('..')}
             />
           </CardContent>
