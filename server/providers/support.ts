@@ -121,7 +121,76 @@ export const customerAccountGuard: UserRoleScope = {
         'This account belongs to a customer portal contact: it cannot be given roles.',
       );
   },
+  // Deleting an account is this application's to allow. It is refused while the account still answers for something,
+  // so nothing is left with an owner nobody can act as; history (timelines, settings changes) keeps naming it.
+  assertCanDelete: async (userId, _actorId, connection) =>
+    assertNothingRestsOn(connection, userId),
+  // What only serves the account itself goes with it.
+  onDelete: async (userId, connection) => {
+    for (const table of [
+      'ticketParticipants',
+      'supportAssistantSessions',
+      'portalTicketReads',
+    ])
+      await connection.query
+        .deleteFrom(table)
+        .where('userId', '=', userId)
+        .execute();
+  },
 };
+
+/** Integrations whose service account an app acts as: the account goes when the integration does, not before. */
+const SERVICE_ACCOUNT_TABLES = [
+  'supportApiClients',
+  'supportMailboxes',
+  'supportFeishuApps',
+  'supportSlackApps',
+  'supportDiscordApps',
+  'supportTeamsApps',
+  'supportWechatApps',
+  'supportWhatsappApps',
+] as const;
+
+async function assertNothingRestsOn(
+  connection: DatabaseConnection,
+  userId: string,
+): Promise<void> {
+  if (await isCustomerAccount(connection, userId))
+    throw new UserRoleScopeError(
+      'CUSTOMER_ACCOUNT_DELETE',
+      'This account belongs to a customer portal contact: turn portal access off on the contact instead.',
+    );
+  const any = async (
+    table: string,
+    column: string,
+    where?: readonly [string, string, unknown],
+  ) => {
+    let query = connection.query
+      .selectFrom(table)
+      .select('id')
+      .where(column, '=', userId);
+    if (where) query = query.where(where[0], where[1] as never, where[2]);
+    return Boolean(await query.limit(1).executeTakeFirst());
+  };
+  const work = [
+    await any('tickets', 'ownerId', ['status', '!=', 'done']),
+    await any('tasks', 'ownerId', ['status', '=', 'todo']),
+    await any('approvals', 'approverId', ['status', '=', 'pending']),
+    await any('companies', 'ownerId'),
+    await any('contacts', 'ownerId'),
+  ];
+  if (work.some(Boolean))
+    throw new UserRoleScopeError(
+      'USER_HAS_OPEN_WORK',
+      'This person still owns open tickets, tasks, pending approvals, companies or contacts: hand them over first.',
+    );
+  for (const table of SERVICE_ACCOUNT_TABLES)
+    if (await any(table, 'serviceUserId'))
+      throw new UserRoleScopeError(
+        'SERVICE_ACCOUNT_IN_USE',
+        'This account is how a connected integration acts: remove the integration instead.',
+      );
+}
 
 async function isCustomerAccount(
   connection: DatabaseConnection,

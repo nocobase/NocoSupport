@@ -1470,3 +1470,47 @@ test('a support reply is unread to each customer until they open the ticket', as
     ).status,
   ).toBe(401);
 });
+
+test('an account is deleted only once nothing rests on it, and a customer’s never here', async ({
+  testApp,
+}) => {
+  const { admin, lead, agent, company, alice, bob } = await world(testApp);
+  const remove = (userId: string) =>
+    send(admin, 'DELETE', `/users/${userId}?confirm=true`);
+
+  // A customer's account is turned off on the contact, not deleted here.
+  const { contact } = await admit(testApp, lead, bob);
+  expect(
+    (await remove(contact.portal.userId as string)).body.error.reason,
+  ).toBe('CUSTOMER_ACCOUNT_DELETE');
+
+  // Someone who still owns an open ticket hands it over first.
+  const ticket = (
+    await send(lead, 'POST', '/tickets', {
+      title: '待交接',
+      companyId: company.id,
+      contactId: alice.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  expect((await remove(agent.user.id)).body.error.reason).toBe(
+    'USER_HAS_OPEN_WORK',
+  );
+
+  // Once it is handed over, the account goes, and what only served it goes too; the timeline keeps naming it.
+  const handed = await send(lead, 'PATCH', `/tickets/${ticket.id}`, {
+    version: ticket.version,
+    ownerId: lead.user.id,
+    participantIds: [agent.user.id],
+  });
+  expect(handed.status).toBe(200);
+  const removed = await remove(agent.user.id);
+  expect(removed.status).toBeLessThan(300);
+  expect((await send(admin, 'GET', `/users/${agent.user.id}`)).status).toBe(
+    404,
+  );
+  const after = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  expect(after.participants.map((p: Body) => p.id)).not.toContain(
+    agent.user.id,
+  );
+});
