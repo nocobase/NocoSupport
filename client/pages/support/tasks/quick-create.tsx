@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { Github, PlusIcon } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -19,7 +19,13 @@ import { DescriptionEditor } from '../attachments/description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
 import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
-import { reasonOf, statusOf, unattachableFiles } from '../errors.js';
+import {
+  EXTERNAL_REASONS,
+  followingTask,
+  reasonOf,
+  statusOf,
+  unattachableFiles,
+} from '../errors.js';
 import { personMark } from '../option-marks.js';
 import { RemoteMultiPicker, RemotePicker } from '../remote-picker.js';
 import { useNow } from '../tickets/columns.js';
@@ -30,12 +36,15 @@ import { type DueErrors, type DueValue, readDue } from './due.js';
 import { DuePicker } from './due-input.js';
 import { TaskMark } from './task-mark.js';
 import type { TicketRef } from './types.js';
+import { FromIntegrationMenu } from './add-task-menu.js';
 
 const FORM_ID = 'task-quick-create';
 
 interface NewTaskInput {
-  readonly title: string;
-  readonly description: string | null;
+  /** Absent when the task follows an issue: then it is the issue's. */
+  readonly title?: string;
+  readonly description?: string | null;
+  readonly externalUrl?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: readonly string[];
@@ -44,7 +53,8 @@ interface NewTaskInput {
 
 /**
  * New task at the head of the list: clicked, the line opens in place for a title, a description, an owner, a due time and
- * tickets, and Enter in the title creates it, ready for the next one.
+ * tickets, and Enter in the title creates it, ready for the next one. From an integration → GitHub opens it the same way
+ * for a link to an issue or a pull request, whose words the task then takes.
  */
 export function QuickCreateTask({
   onChanged,
@@ -53,36 +63,44 @@ export function QuickCreateTask({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'write' | 'follow' | null>(null);
   // Each new task starts from a fresh form.
   const [round, setRound] = useState(0);
   if (!open)
     return (
-      <Button
-        variant='ghost'
-        className='-mx-4 flex h-12 shrink-0 items-center justify-start gap-3 rounded-none border-x-0 border-b px-4 font-normal text-muted-foreground hover:bg-tint'
-        onClick={() => setOpen(true)}
-      >
-        {/* No `data-icon`: the button would then shorten its left padding, and the plus leave the rows' left edge. */}
-        <PlusIcon aria-hidden='true' />
-        {t('tasks.new')}
-      </Button>
+      // New task, and right after it adding one from an integration, the two ways to start one.
+      <div className='-mx-4 flex h-12 shrink-0 items-center gap-1 border-b px-4'>
+        <Button
+          variant='ghost'
+          // Drawn as From an integration is; pulled left by its padding so the plus stays on the rows' left edge.
+          className='-ml-2 font-normal text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
+          onClick={() => setOpen('write')}
+        >
+          <PlusIcon data-icon='inline-start' />
+          {t('tasks.new')}
+        </Button>
+        <FromIntegrationMenu onGithub={() => setOpen('follow')} />
+      </div>
     );
   return (
     <QuickCreateForm
-      key={round}
+      key={`${open}-${round}`}
+      following={open === 'follow'}
       onChanged={onChanged}
       onCreated={() => setRound((current) => current + 1)}
-      onClose={() => setOpen(false)}
+      onClose={() => setOpen(null)}
     />
   );
 }
 
 function QuickCreateForm({
+  following,
   onChanged,
   onCreated,
   onClose,
 }: {
+  /** For a GitHub link in place of a title and a description. */
+  readonly following: boolean;
   readonly onChanged: () => void;
   readonly onCreated: () => void;
   readonly onClose: () => void;
@@ -146,7 +164,7 @@ function QuickCreateForm({
 
   async function create(): Promise<void> {
     const shown = title.trim();
-    if (saving || pending.blocking) return;
+    if (saving || (pending.blocking && !following)) return;
     if (!shown) {
       titleRef.current?.focus();
       return;
@@ -163,22 +181,29 @@ function QuickCreateForm({
     setDueErrors({});
     const inline = inlineFileIds(description);
     const fileIds = pending.ids.filter((id) => inline.has(id));
-    const json: NewTaskInput = {
-      title: shown,
-      description: description.trim() ? description : null,
+    const linked = {
       ownerId: owner.id,
       dueAt: dueRead.iso,
       ...(tickets.length > 0
         ? { ticketIds: tickets.map((ticket) => ticket.id) }
         : {}),
-      ...(fileIds.length > 0 ? { fileIds } : {}),
     };
+    const json: NewTaskInput = following
+      ? { externalUrl: shown, ...linked }
+      : {
+          title: shown,
+          description: description.trim() ? description : null,
+          ...linked,
+          ...(fileIds.length > 0 ? { fileIds } : {}),
+        };
     if (JSON.stringify(outcome.original?.input) !== JSON.stringify(json))
       letGoOfUnknown();
     setSaving(true);
     try {
       const created = await outcome.run(json, (key) =>
-        api.request({
+        api.request<{
+          data: { readonly number: number; readonly title: string };
+        }>({
           path: 'tasks',
           method: 'POST',
           headers: { 'Idempotency-Key': key },
@@ -189,13 +214,29 @@ function QuickCreateForm({
       createdRef.current = true;
       toaster.show({
         type: 'success',
-        title: t('tasks.created', { title: shown }),
+        title: t('tasks.created', {
+          number: t('tasks.numberLabel', { number: created.data.number }),
+          title: created.data.title,
+        }),
       });
       onCreated();
     } catch (error: unknown) {
       const reason = reasonOf(error);
       const status = statusOf(error);
-      if (reason === 'FILE_NOT_ATTACHABLE') {
+      const follower =
+        reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
+      if (follower) {
+        showError(
+          t('tasks.form.alreadyFollowed', {
+            number: t('tasks.numberLabel', { number: follower.number }),
+          }),
+        );
+      } else if (
+        reason !== undefined &&
+        (EXTERNAL_REASONS.has(reason) || reason === 'INVALID_INPUT')
+      ) {
+        showError(t(`tasks.external.errors.${reason}`));
+      } else if (reason === 'FILE_NOT_ATTACHABLE') {
         pending.markNotAttachable(unattachableFiles(error));
       } else if (reason === 'TOO_MANY_ATTACHMENTS') {
         showError(
@@ -250,19 +291,32 @@ function QuickCreateForm({
   return (
     <div
       role='group'
-      aria-label={t('tasks.new')}
+      aria-label={t(following ? 'tasks.form.followTitle' : 'tasks.new')}
       className='-mx-4 flex flex-col gap-2 border-b bg-tint px-4 py-3'
     >
       <div className='flex min-h-7 items-center gap-3'>
-        <TaskMark done={false} />
+        {following ? (
+          <Github
+            aria-hidden='true'
+            className='size-4 shrink-0 text-muted-foreground'
+          />
+        ) : (
+          <TaskMark done={false} />
+        )}
         {/* Bare: the group is its frame, and the global focus ring of a field would draw a box inside it. */}
         <input
           ref={titleRef}
           autoFocus
           value={title}
-          maxLength={255}
-          aria-label={t('tasks.fields.title')}
-          placeholder={t('tasks.quickCreate.placeholder')}
+          maxLength={following ? 1024 : 255}
+          aria-label={t(
+            following ? 'tasks.external.linkLabel' : 'tasks.fields.title',
+          )}
+          placeholder={t(
+            following
+              ? 'tasks.quickCreate.followPlaceholder'
+              : 'tasks.quickCreate.placeholder',
+          )}
           className='min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground'
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={onTitleKeyDown}
@@ -270,26 +324,35 @@ function QuickCreateForm({
       </div>
       {/* On the group's tint, every field keeps the white a field has on the page. */}
       <div className='flex min-w-0 flex-col gap-2 pl-7 [&_[data-slot=combobox-chips]]:bg-background [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background'>
-        <DescriptionEditor
-          id={`${FORM_ID}-description`}
-          label={t('tasks.fields.description')}
-          placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
-          value={description}
-          pending={pending}
-          compact
-          onChange={setDescription}
-          onSubmit={() => void create()}
-          onEscape={escape}
-        />
-        <AttachFilesField
-          pending={pending}
-          hideButton
-          hideDone
-          showPolicy={false}
-        />
-        {blocked ? (
-          <p className='text-xs text-muted-foreground'>{blocked}</p>
-        ) : null}
+        {following ? (
+          // Its words are the issue's: no description to write, and what stays here said once.
+          <p className='text-xs text-muted-foreground'>
+            {t('tasks.form.followHint')}
+          </p>
+        ) : (
+          <>
+            <DescriptionEditor
+              id={`${FORM_ID}-description`}
+              label={t('tasks.fields.description')}
+              placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
+              value={description}
+              pending={pending}
+              compact
+              onChange={setDescription}
+              onSubmit={() => void create()}
+              onEscape={escape}
+            />
+            <AttachFilesField
+              pending={pending}
+              hideButton
+              hideDone
+              showPolicy={false}
+            />
+            {blocked ? (
+              <p className='text-xs text-muted-foreground'>{blocked}</p>
+            ) : null}
+          </>
+        )}
         <div className='flex flex-wrap items-start gap-2'>
           <div className='w-full sm:w-44'>
             <label htmlFor={`${FORM_ID}-owner`} className='sr-only'>
@@ -347,7 +410,7 @@ function QuickCreateForm({
             </Button>
             <Button
               type='button'
-              disabled={saving || pending.blocking}
+              disabled={saving || (pending.blocking && !following)}
               onClick={() => void create()}
             >
               {saving ? <Spinner data-icon='inline-start' /> : null}

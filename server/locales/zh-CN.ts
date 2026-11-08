@@ -7,7 +7,7 @@ const zhCN: AppServerResource = {
       body: '{{title}}',
     },
     taskSyncFailed: {
-      title: '任务同步不到 GitHub issue',
+      title: '任务同步不到 GitHub Issue 或 PR',
       body: '{{title}}',
     },
     agentHandoff: {

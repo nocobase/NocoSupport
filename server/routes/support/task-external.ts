@@ -9,7 +9,10 @@ import {
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { isGithubRepo } from '../../providers/support-github/gateway.js';
+import {
+  type GithubRef,
+  isGithubRepo,
+} from '../../providers/support-github/gateway.js';
 import {
   type SupportGithubService,
   TaskExternalError,
@@ -46,7 +49,7 @@ export interface TaskExternalRouteDeps {
   view: (c: Context<SupportEnv>, taskId: string) => Promise<unknown>;
 }
 
-const notConnected = (): ApiError =>
+export const notConnected = (): ApiError =>
   new ApiError({
     status: 'FAILED_PRECONDITION',
     reason: 'GITHUB_NOT_CONNECTED',
@@ -54,7 +57,7 @@ const notConnected = (): ApiError =>
     message: 'GitHub is not connected.',
   });
 
-function externalError(error: unknown): unknown {
+export function externalError(error: unknown): unknown {
   if (!(error instanceof TaskExternalError)) return githubApiError(error);
   if (error.reason === 'RECORD_CHANGED' || error.reason === 'TASK_NOT_FOUND')
     return new ApiError({
@@ -74,6 +77,23 @@ function externalError(error: unknown): unknown {
           ? 'This task already follows an issue.'
           : 'This task does not follow an issue.',
     ...(error.detail ? { metadata: { ...error.detail } } : {}),
+  });
+}
+
+/** The issue a pasted link names, or the refusal that says it names none, on the field it came in. */
+export function refOrRefuse(
+  service: SupportGithubService,
+  url: string,
+  field: string,
+): GithubRef {
+  const ref = service.parseRef(url);
+  if (ref) return ref;
+  throw new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason: 'INVALID_INPUT',
+    domain: SUPPORT_DOMAIN,
+    message: 'That is not a link to a GitHub issue.',
+    fieldViolations: [{ field, description: 'Paste a link to an issue.' }],
   });
 }
 
@@ -115,17 +135,7 @@ export function taskExternalRoutes(
       const service = github();
       const app = await service.enabledApp();
       if (!app) throw notConnected();
-      const ref = service.parseRef(c.req.valid('json').url);
-      if (!ref)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'That is not a link to a GitHub issue.',
-          fieldViolations: [
-            { field: 'url', description: 'Paste a link to an issue.' },
-          ],
-        });
+      const ref = refOrRefuse(service, c.req.valid('json').url, 'url');
       try {
         await service.link(app, taskId, ref, userIdOf(c));
       } catch (error) {

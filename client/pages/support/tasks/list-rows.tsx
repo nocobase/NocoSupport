@@ -23,6 +23,7 @@ import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { TASK_CHECKBOX } from './task-mark.js';
+import { TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
@@ -98,6 +99,7 @@ export function TaskRow({
         <span className='shrink-0 text-muted-foreground tabular-nums'>
           {t('tasks.numberLabel', { number: task.number })}
         </span>
+        <TaskSource external={task.external} />
         <Link
           to={to}
           data-slot='task-row-link'

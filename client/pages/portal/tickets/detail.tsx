@@ -313,7 +313,10 @@ function PortalTicketContent({
       reloadList?.();
       toaster.show({
         type: 'success',
-        title: t('portal.resolve.done', { title: ticket.title }),
+        title: t('portal.resolve.done', {
+          number: format.number(ticket.number),
+          title: ticket.title,
+        }),
       });
       focusTitle();
     } catch (error: unknown) {

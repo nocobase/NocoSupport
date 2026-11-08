@@ -19,7 +19,9 @@ export function useToggleTask({
 }): {
   /** The task being moved, one at a time. */
   readonly toggling: string | null;
-  readonly toggle: (task: Pick<TaskSummary, 'id' | 'title' | 'status'>) => void;
+  readonly toggle: (
+    task: Pick<TaskSummary, 'id' | 'number' | 'title' | 'status'>,
+  ) => void;
 } {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -27,7 +29,7 @@ export function useToggleTask({
   const [toggling, setToggling] = useState<string | null>(null);
 
   async function run(
-    task: Pick<TaskSummary, 'id' | 'title' | 'status'>,
+    task: Pick<TaskSummary, 'id' | 'number' | 'title' | 'status'>,
   ): Promise<void> {
     if (toggling) return;
     const done = task.status === 'done';
@@ -47,6 +49,7 @@ export function useToggleTask({
       toaster.show({
         type: 'success',
         title: t('tasks.lifecycle.moved', {
+          number: t('tasks.numberLabel', { number: task.number }),
           title: task.title,
           status: t(`tasks.status.${done ? 'todo' : 'done'}`),
         }),

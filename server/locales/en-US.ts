@@ -10,7 +10,7 @@ const enUS = {
       body: '{{title}}',
     },
     taskSyncFailed: {
-      title: 'A task lost its GitHub issue',
+      title: 'A task lost its GitHub issue or pull request',
       body: '{{title}}',
     },
     agentHandoff: {

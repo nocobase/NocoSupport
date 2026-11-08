@@ -862,7 +862,9 @@ describe('portal ticket page', () => {
       expect(view.toasts()).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            title: enUS.portal.resolve.done.replace('{{title}}', ticket.title),
+            title: enUS.portal.resolve.done
+              .replace('{{number}}', '#1024')
+              .replace('{{title}}', ticket.title),
           }),
         ]),
       ),

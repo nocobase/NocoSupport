@@ -33,6 +33,12 @@ export interface TaskExternal {
   readonly syncedAt: string | null;
 }
 
+/** A connected platform a new task can follow an issue on. */
+export interface TaskExternalPlatform {
+  readonly platform: string;
+  readonly defaultRepo: string | null;
+}
+
 export interface TaskSummary {
   readonly id: string;
   /** Shown as `T-<number>`. */

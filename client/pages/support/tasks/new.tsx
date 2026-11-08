@@ -27,6 +27,8 @@ import { sendBlockedReason } from '../attachments/drop.js';
 import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import {
+  EXTERNAL_REASONS,
+  followingTask,
   reasonOf,
   statusOf,
   unattachableFiles,
@@ -48,6 +50,7 @@ import {
   usePendingOutcome,
 } from '../use-pending-outcome.js';
 import { type DueErrors, type DueValue, dueErrorsOf, readDue } from './due.js';
+import type { NewTaskState } from './add-task-menu.js';
 import { DuePicker } from './due-input.js';
 import type {
   TaskDetail,
@@ -59,8 +62,11 @@ import type {
 const FORM_ID = 'task-new-form';
 
 interface NewTaskInput {
-  readonly title: string;
-  readonly description: string | null;
+  /** Absent when the task follows an issue: then it is the issue's. */
+  readonly title?: string;
+  readonly description?: string | null;
+  /** A GitHub issue the task follows from the start. */
+  readonly externalUrl?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: string[];
@@ -87,12 +93,20 @@ function ticketOption(
   };
 }
 
+/** Whether this dialog was opened to follow a GitHub issue: a ticket's Add task → From an integration → GitHub. */
+function useFollowing(): boolean {
+  const location = useLocation();
+  return (location.state as NewTaskState | null)?.follow === 'github';
+}
+
 /**
  * Route `new` under a tasks view, and `new-task` under a ticket page with the ticket linked (design §3.3). From a
- * list the new task opens over it; from a ticket the dialog closes back to the ticket and its Tasks card.
+ * list the new task opens over it; from a ticket the dialog closes back to the ticket and its Tasks card. Opened to
+ * follow a GitHub issue, it is that dialog instead: the link in place of a title and a description.
  */
 export default function NewTaskPage(): ReactElement {
   const { t } = useTranslation();
+  const following = useFollowing();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -101,7 +115,7 @@ export default function NewTaskPage(): ReactElement {
   const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
     <RouteDialog
-      title={t('tasks.form.newTitle')}
+      title={t(following ? 'tasks.form.followTitle' : 'tasks.form.newTitle')}
       beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
@@ -153,6 +167,7 @@ function Footer({
 }
 
 interface Errors {
+  readonly issue?: string;
   readonly title?: string;
   readonly description?: string;
   readonly tickets?: string;
@@ -193,6 +208,17 @@ function NewTaskForm({
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  // Opened to follow a GitHub issue: the task's words are the issue's, so only its link is asked for.
+  const following = useFollowing();
+  const [issueUrl, setIssueUrl] = useState('');
+  // The task that already follows the pasted issue: named, and from a ticket offered to link instead.
+  const [taken, setTaken] = useState<{
+    readonly id: string;
+    readonly number: number;
+    /** Already on the ticket this dialog was opened from. */
+    readonly onTicket: boolean;
+  }>();
+  const [linkingTaken, setLinkingTaken] = useState(false);
   const [tickets, setTickets] = useState<readonly Named[]>(() =>
     fromTicket ? [ticketOption(fromTicket, format)] : [],
   );
@@ -231,7 +257,8 @@ function NewTaskForm({
   );
 
   onDirtyChange(
-    title.trim() !== '' ||
+    issueUrl.trim() !== '' ||
+      title.trim() !== '' ||
       description.trim() !== '' ||
       due.date !== undefined ||
       due.time !== '' ||
@@ -250,14 +277,22 @@ function NewTaskForm({
     value.length > 30000 ? t('support.tooLong', { max: 30000 }) : undefined;
   const ownerError = (value: Named | null): string | undefined =>
     value ? undefined : t('tasks.form.ownerRequired');
+  const issueError = (value: string): string | undefined =>
+    value.trim() ? undefined : t('tasks.form.issueRequired');
+  // A task that follows an issue takes its title and description from it, so only the link is asked for.
   const check = (next: {
+    issue?: string;
     title?: string;
     description?: string;
     owner?: Named | null;
     due?: DueValue;
   }): Errors => ({
-    title: titleError(next.title ?? title),
-    description: descriptionError(next.description ?? description),
+    ...(following
+      ? { issue: issueError(next.issue ?? issueUrl) }
+      : {
+          title: titleError(next.title ?? title),
+          description: descriptionError(next.description ?? description),
+        }),
     owner: ownerError(next.owner === undefined ? owner : next.owner),
     due: dueErrorsOf(next.due ?? due, t),
   });
@@ -269,10 +304,11 @@ function NewTaskForm({
   async function submit(again?: NewTaskInput): Promise<void> {
     if (entryRef.current) return;
     // Files still uploading or failed hold Create; the line under the description says why.
-    if (pending.blocking) return;
+    if (pending.blocking && !following) return;
     const found = again ? {} : check({});
     const dueRead = again ? { iso: again.dueAt } : readDue(due, t);
     if (
+      found.issue ||
       found.title ||
       found.description ||
       found.owner ||
@@ -281,28 +317,37 @@ function NewTaskForm({
       setErrors(found);
       setChecking(true);
       // Focus goes to the first field with an error (T3.3).
-      const first = found.title
-        ? `${FORM_ID}-title`
-        : found.description
-          ? `${FORM_ID}-description`
-          : found.owner
-            ? `${FORM_ID}-owner`
-            : `${FORM_ID}-due`;
+      const first = found.issue
+        ? `${FORM_ID}-issue`
+        : found.title
+          ? `${FORM_ID}-title`
+          : found.description
+            ? `${FORM_ID}-description`
+            : found.owner
+              ? `${FORM_ID}-owner`
+              : `${FORM_ID}-due`;
       document.getElementById(first)?.focus();
       return;
     }
     const inline = inlineFileIds(description);
     const fileIds = pending.ids.filter((id) => inline.has(id));
-    const json: NewTaskInput = again ?? {
-      title: title.trim(),
-      description: description.trim() ? description : null,
+    const linked = {
       ownerId: owner?.id ?? '',
       dueAt: dueRead.iso,
       ...(tickets.length > 0
         ? { ticketIds: tickets.map((ticket) => ticket.id) }
         : {}),
-      ...(fileIds.length > 0 ? { fileIds } : {}),
     };
+    const json: NewTaskInput =
+      again ??
+      (following
+        ? { externalUrl: issueUrl.trim(), ...linked }
+        : {
+            title: title.trim(),
+            description: description.trim() ? description : null,
+            ...linked,
+            ...(fileIds.length > 0 ? { fileIds } : {}),
+          });
     entryRef.current = true;
     onSubmittingChange(true);
     setFailure(undefined);
@@ -334,6 +379,35 @@ function NewTaskForm({
             max: pending.policy?.maxFiles ?? pending.items.length,
           }),
         });
+        return;
+      }
+      // Another task follows it: say which, and whether it is on this ticket already.
+      const follower =
+        reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
+      if (follower) {
+        let onTicket = false;
+        if (fromTicket)
+          try {
+            const linked = await api.request<{ data: TaskSummary[] }>({
+              path: `tickets/${encodeURIComponent(fromTicket.id)}/tasks`,
+            });
+            onTicket = linked.data.some((task) => task.id === follower.id);
+          } catch {
+            // Not knowing, the link is offered: linking twice changes nothing.
+          }
+        // Not a mistake in the link: there is a task for it already, said plainly with what to do instead.
+        setTaken({ ...follower, onTicket });
+        setErrors({});
+        return;
+      }
+      // What GitHub or the link said, under the link.
+      if (
+        reason !== undefined &&
+        (EXTERNAL_REASONS.has(reason) ||
+          (reason === 'INVALID_INPUT' && fields.includes('externalUrl')))
+      ) {
+        setErrors({ issue: t(`tasks.external.errors.${reason}`) });
+        document.getElementById(`${FORM_ID}-issue`)?.focus();
         return;
       }
       if (reason === 'TICKET_INVALID' || reason === 'TICKET_HANDLE_DENIED') {
@@ -394,15 +468,53 @@ function NewTaskForm({
     await opened(created);
   }
 
+  /** The task that already follows the issue, linked to this ticket in place of a new one. */
+  async function linkTaken(task: { readonly id: string }): Promise<void> {
+    if (!fromTicket) return;
+    setLinkingTaken(true);
+    try {
+      const linked = await api.request<{ data: TaskSummary }>({
+        path: `tickets/${encodeURIComponent(fromTicket.id)}/tasks/${encodeURIComponent(task.id)}`,
+        method: 'PUT',
+      });
+      createdRef.current = true;
+      onDone();
+      toaster.show({
+        type: 'success',
+        title: t('tickets.tasks.linked', {
+          number: t('tasks.numberLabel', { number: linked.data.number }),
+          title: linked.data.title,
+        }),
+      });
+      context.reload();
+      await close();
+      context.focusTask?.(task.id);
+    } catch (error: unknown) {
+      setFailure({
+        kind: 'message',
+        message:
+          statusOf(error) === 403
+            ? t('tasks.error.ticketDenied')
+            : t('tickets.tasks.linkFailed'),
+      });
+    } finally {
+      setLinkingTaken(false);
+    }
+  }
+
   async function opened(created: {
     readonly id: string;
+    readonly number: number;
     readonly title: string;
   }): Promise<void> {
     createdRef.current = true;
     onDone();
     toaster.show({
       type: 'success',
-      title: t('tasks.created', { title: created.title }),
+      title: t('tasks.created', {
+        number: t('tasks.numberLabel', { number: created.number }),
+        title: created.title,
+      }),
     });
     context.reload();
     if (fromTicket) {
@@ -428,6 +540,8 @@ function NewTaskForm({
     context.reload();
     if (!original) return 'notFound';
     const { input } = original;
+    // Its title is the issue's, which this form never saw: sending again with the same key is safe.
+    if (input.title === undefined) return 'notFound';
     const { data } = await api.request<{ data: TaskSummary[] }>({
       path: 'tasks',
       query: {
@@ -500,47 +614,108 @@ function NewTaskForm({
             {errors.tickets ? <FieldError>{errors.tickets}</FieldError> : null}
           </Field>
         ) : null}
-        <Field data-invalid={errors.title ? true : undefined} data-wide>
-          <FieldLabel htmlFor={`${FORM_ID}-title`}>
-            {t('tasks.fields.title')}
-            <RequiredMark />
-          </FieldLabel>
-          <Input
-            id={`${FORM_ID}-title`}
-            value={title}
-            autoComplete='off'
-            aria-required='true'
-            aria-invalid={errors.title ? true : undefined}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              recheck({ title: event.target.value });
-            }}
-          />
-          {errors.title ? <FieldError>{errors.title}</FieldError> : null}
-        </Field>
-        <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-description`}>
-            {t('tasks.fields.description')}
-          </FieldLabel>
-          <DescriptionEditor
-            id={`${FORM_ID}-description`}
-            label={t('tasks.fields.description')}
-            value={description}
-            pending={pending}
-            invalid={Boolean(errors.description)}
-            onChange={(next) => {
-              setDescription(next);
-              recheck({ description: next });
-            }}
-          />
-          <AttachFilesField pending={pending} hideButton hideDone />
-          {sendBlockedReason(pending, t) ? (
-            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
-          ) : null}
-          {errors.description ? (
-            <FieldError>{errors.description}</FieldError>
-          ) : null}
-        </Field>
+        {following ? (
+          <Field data-invalid={errors.issue ? true : undefined} data-wide>
+            <FieldLabel htmlFor={`${FORM_ID}-issue`}>
+              {t('tasks.external.linkLabel')}
+              <RequiredMark />
+            </FieldLabel>
+            <Input
+              id={`${FORM_ID}-issue`}
+              value={issueUrl}
+              autoComplete='off'
+              aria-required='true'
+              aria-invalid={errors.issue ? true : undefined}
+              placeholder={t('tasks.external.linkPlaceholder')}
+              onChange={(event) => {
+                setIssueUrl(event.target.value);
+                setTaken(undefined);
+                recheck({ issue: event.target.value });
+              }}
+            />
+            {errors.issue ? (
+              <FieldError>{errors.issue}</FieldError>
+            ) : taken ? (
+              <div
+                role='status'
+                className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-tint px-3 py-2 text-sm'
+              >
+                {t('tasks.form.alreadyFollowed', {
+                  number: t('tasks.numberLabel', { number: taken.number }),
+                })}
+                {fromTicket ? (
+                  taken.onTicket ? (
+                    <> {t('tasks.form.takenOnTicket')}</>
+                  ) : (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='xs'
+                      className='ml-auto bg-background'
+                      disabled={linkingTaken}
+                      onClick={() => void linkTaken(taken)}
+                    >
+                      {t('tasks.form.linkTaken', {
+                        number: t('tasks.numberLabel', {
+                          number: taken.number,
+                        }),
+                      })}
+                    </Button>
+                  )
+                ) : null}
+              </div>
+            ) : (
+              <FieldDescription>{t('tasks.form.followHint')}</FieldDescription>
+            )}
+          </Field>
+        ) : null}
+        {following ? null : (
+          <>
+            <Field data-invalid={errors.title ? true : undefined} data-wide>
+              <FieldLabel htmlFor={`${FORM_ID}-title`}>
+                {t('tasks.fields.title')}
+                <RequiredMark />
+              </FieldLabel>
+              <Input
+                id={`${FORM_ID}-title`}
+                value={title}
+                autoComplete='off'
+                aria-required='true'
+                aria-invalid={errors.title ? true : undefined}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  recheck({ title: event.target.value });
+                }}
+              />
+              {errors.title ? <FieldError>{errors.title}</FieldError> : null}
+            </Field>
+            <Field data-invalid={errors.description ? true : undefined}>
+              <FieldLabel htmlFor={`${FORM_ID}-description`}>
+                {t('tasks.fields.description')}
+              </FieldLabel>
+              <DescriptionEditor
+                id={`${FORM_ID}-description`}
+                label={t('tasks.fields.description')}
+                value={description}
+                pending={pending}
+                invalid={Boolean(errors.description)}
+                onChange={(next) => {
+                  setDescription(next);
+                  recheck({ description: next });
+                }}
+              />
+              <AttachFilesField pending={pending} hideButton hideDone />
+              {sendBlockedReason(pending, t) ? (
+                <FieldDescription>
+                  {sendBlockedReason(pending, t)}
+                </FieldDescription>
+              ) : null}
+              {errors.description ? (
+                <FieldError>{errors.description}</FieldError>
+              ) : null}
+            </Field>
+          </>
+        )}
         <Field data-invalid={errors.owner ? true : undefined}>
           <FieldLabel htmlFor={`${FORM_ID}-owner`}>
             {t('tasks.fields.owner')}

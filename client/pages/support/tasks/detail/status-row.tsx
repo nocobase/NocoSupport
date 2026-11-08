@@ -57,6 +57,7 @@ export function TaskStatusRow({
       toaster.show({
         type: 'success',
         title: t('tasks.lifecycle.moved', {
+          number: t('tasks.numberLabel', { number: task.number }),
           title: task.title,
           status: t(`tasks.status.${target}`),
         }),

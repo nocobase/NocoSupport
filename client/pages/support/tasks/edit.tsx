@@ -243,7 +243,10 @@ function EditForm({
       context.onSaved(data);
       toaster.show({
         type: 'success',
-        title: t('tasks.saved', { title: data.title }),
+        title: t('tasks.saved', {
+          number: t('tasks.numberLabel', { number: data.number }),
+          title: data.title,
+        }),
       });
       onSubmittingChange(false);
       onDone();

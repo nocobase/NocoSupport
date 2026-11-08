@@ -61,6 +61,7 @@ import {
   CreateTaskInput,
   ListTasksQuery,
   TaskDetail as TaskDetailSchema,
+  TaskExternalPlatform,
   TaskEntriesMeta,
   TaskEntry,
   TaskOptionsQuery,
@@ -81,10 +82,17 @@ import {
   ticketPolicy,
 } from './ticket-access.js';
 import { EntriesQuery, IdempotencyHeader } from './ticket-schemas.js';
-import { taskExternalRoutes } from './task-external.js';
+import {
+  externalError,
+  notConnected,
+  refOrRefuse,
+  taskExternalRoutes,
+} from './task-external.js';
+import type { GithubIssue } from '../../providers/support-github/gateway.js';
 import {
   GITHUB_PLATFORM,
   type SupportGithubService,
+  TaskExternalError,
 } from '../../providers/support-github/service.js';
 import { TicketParams } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
@@ -352,13 +360,13 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'Create a task',
       operationId: 'createTask',
       description:
-        'Requires `support.tasks` `create`, and `support.tickets` `handle` on each ticket in `ticketIds`, which it is linked to at once. Any enabled person may own it. Send an `Idempotency-Key`: a repeated request answers the task it created.',
+        'Requires `support.tasks` `create`, and `support.tickets` `handle` on each ticket in `ticketIds`, which it is linked to at once. Any enabled person may own it. With `externalUrl` it follows that GitHub issue from the start, read from GitHub before it is created. Send an `Idempotency-Key`: a repeated request answers the task it created.',
       responses: {
         '201': dataResponse(TaskDetailSchema, 'The created task.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `TICKET_INVALID`), or the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`).',
+          'A field is invalid (`OWNER_INVALID`, `TICKET_INVALID`, or `INVALID_INPUT` for a link that names no issue), the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`), or the issue cannot be followed: GitHub is not connected (`GITHUB_NOT_CONNECTED`), has no such issue (`GITHUB_NOT_FOUND`), refused (`GITHUB_REFUSED`) or could not be reached (`GITHUB_UNREACHABLE`), or another task follows it (`EXTERNAL_ALREADY_LINKED`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -412,32 +420,89 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             });
         }
       }
-      const result = await executeIdempotentMutation({
-        connection: database.connection(),
-        key,
-        principal: principalOf(deps.appName, me),
-        operation: 'tasks/create',
-        input,
-        authorize: () => undefined,
-        authorizeReplay: async () => undefined,
-        execute: (transaction) =>
-          createTask(
-            transaction,
-            deps.runtime(),
-            {
-              title: input.title,
-              description: input.description || null,
-              ownerId: input.ownerId,
-              dueAt: input.dueAt ? new Date(input.dueAt) : null,
-              ticketIds,
-              fileIds: input.fileIds,
-            },
-            me,
-          ),
-      });
+      // An issue to follow is read before anything is written: GitHub is not called inside the transaction.
+      let issue: GithubIssue | null = null;
+      if (input.externalUrl) {
+        const github = deps.github();
+        const app = await github.enabledApp();
+        if (!app) throw notConnected();
+        const ref = refOrRefuse(github, input.externalUrl, 'externalUrl');
+        try {
+          issue = await github.read(app, ref);
+        } catch (error) {
+          throw externalError(error);
+        }
+      }
+      let result;
+      try {
+        result = await executeIdempotentMutation({
+          connection: database.connection(),
+          key,
+          principal: principalOf(deps.appName, me),
+          operation: 'tasks/create',
+          input,
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (transaction) => {
+            const created = await createTask(
+              transaction,
+              deps.runtime(),
+              {
+                title: issue ? issue.title : (input.title ?? ''),
+                description: issue ? issue.body : input.description || null,
+                ownerId: input.ownerId,
+                dueAt: input.dueAt ? new Date(input.dueAt) : null,
+                ticketIds,
+                fileIds: issue ? undefined : input.fileIds,
+              },
+              me,
+            );
+            if (issue)
+              await deps.github().follow(transaction, created.id, issue, me);
+            return created;
+          },
+        });
+      } catch (error) {
+        // Another task following the issue undoes the whole create.
+        throw error instanceof TaskExternalError ? externalError(error) : error;
+      }
       c.header('Idempotency-Replayed', String(result.replayed));
       const row = await visibleTask(c, database, result.data.id);
       return c.json({ data: await detailFor(deps, authz, me, row) }, 201);
+    },
+  );
+
+  routes.get(
+    '/taskExternalPlatforms',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
+    describeRoute({
+      tags,
+      summary: 'Where a new task can follow an issue',
+      operationId: 'listTaskExternalPlatforms',
+      description:
+        'The connected platforms a task can follow from its creation, with where a new issue would go. Empty when none is connected. Requires `support.tasks` `create`.',
+      responses: {
+        '200': dataResponse(
+          TaskExternalPlatform.array(),
+          'The connected platforms.',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const app = await deps.github().enabledApp();
+      return c.json({
+        data: app
+          ? [
+              {
+                platform: GITHUB_PLATFORM,
+                defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
+              },
+            ]
+          : [],
+      });
     },
   );
 
