@@ -32,7 +32,7 @@ import {
 import { DataTablePagination } from '#components/data-table/pagination';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -55,6 +55,7 @@ import {
 } from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import {
@@ -493,10 +494,7 @@ function TicketList({
     );
   }
 
-  const tabClass = cn(
-    buttonVariants({ variant: 'ghost', size: 'sm' }),
-    'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-  );
+  const tabClass = tabLinkClassName();
   const tabTarget = (tab: PortalScope) => {
     const params = new URLSearchParams(location.search);
     params.delete('page');

@@ -4,8 +4,7 @@ import { NavLink, useOutlet, useResolvedPath } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { buttonVariants } from '#components/ui/button';
-import { cn } from 'cn';
+import { tabLinkClassName } from '#components/tab-link';
 
 import { RefreshButton } from '../tickets/refresh-button.js';
 import {
@@ -59,10 +58,7 @@ export default function AttachmentSettingsPage(): ReactElement {
           <NavLink
             key={tab.to}
             end={tab.end}
-            className={cn(
-              buttonVariants({ variant: 'ghost', size: 'sm' }),
-              'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-            )}
+            className={tabLinkClassName()}
             // The list's search and filters belong to the Files tab; switching tabs starts each afresh.
             to={tab.to}
           >

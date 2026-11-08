@@ -16,7 +16,7 @@ import { DataTable } from '#components/data-table';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -26,6 +26,7 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import {
@@ -33,7 +34,6 @@ import {
   useTableUrlState,
 } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
-import { cn } from 'cn';
 
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
@@ -407,10 +407,7 @@ function ApprovalList({
           {views.map((tab) => (
             <NavLink
               key={tab}
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-              )}
+              className={tabLinkClassName()}
               to={tabTarget(tab)}
             >
               {t(`approvals.views.${tab}`)}

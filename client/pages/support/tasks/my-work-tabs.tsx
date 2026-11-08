@@ -2,8 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { NavLink } from 'react-router';
 
-import { buttonVariants } from '#components/ui/button';
-import { cn } from 'cn';
+import { tabLinkClassName } from '#components/tab-link';
 
 import { useMyTasksAllowed } from './permissions.js';
 
@@ -20,10 +19,7 @@ export function MyWorkTabs({
   const { t } = useTranslation();
   const { allowed } = useMyTasksAllowed();
   if (!allowed) return null;
-  const tabClass = cn(
-    buttonVariants({ variant: 'ghost', size: 'sm' }),
-    'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-  );
+  const tabClass = tabLinkClassName();
   return (
     <nav
       aria-label={t('myTickets.tabs.label')}

@@ -26,7 +26,7 @@ import { DataTablePagination } from '#components/data-table';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import {
@@ -98,6 +99,8 @@ export default function TaskListPage(): ReactElement {
   const { view: viewParam = '' } = useParams();
   const { active } = useListLocation();
   const location = useLocation();
+  // Read here, above the list a tab remounts, so a tab's count stays put while another tab loads.
+  const counts = useTaskTabCounts(active);
   if (!isOneOfValues(TASK_VIEWS, viewParam)) {
     if (active)
       return (
@@ -107,20 +110,66 @@ export default function TaskListPage(): ReactElement {
           to={{ pathname: '../mine', search: location.search }}
         />
       );
-    return <TaskList view='mine' />;
+    return <TaskList view='mine' counts={counts} />;
   }
-  return <TaskList key={viewParam} view={viewParam} />;
+  return <TaskList key={viewParam} view={viewParam} counts={counts} />;
 }
 
-function TaskList({ view }: { readonly view: TaskView }): ReactElement {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const { active } = useListLocation();
+interface TaskTabCounts {
+  readonly viewAll: boolean;
+  readonly mine: number | undefined;
+  readonly todo: number | undefined;
+  readonly done: number | undefined;
+  readonly reload: () => void;
+}
+
+/** How many there are in each tab, for the tabs to say. Who cannot view them all has their own. */
+function useTaskTabCounts(active: boolean): TaskTabCounts {
   const viewAll = useCan({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'view',
   });
+  const mineCount = useListData<ListBody<TaskSummary>>(
+    'tasks?view=mine&page=1&pageSize=1',
+    { active, keepPreviousData: true },
+  );
+  const todoCount = useListData<ListBody<TaskSummary>>(
+    'tasks?view=all&page=1&pageSize=1',
+    { active: active && viewAll.can, keepPreviousData: true },
+  );
+  const doneCount = useListData<ListBody<TaskSummary>>(
+    `tasks?view=${viewAll.can ? 'all' : 'mine'}&status=done&page=1&pageSize=1`,
+    { active, keepPreviousData: true },
+  );
+  const { reload: reloadMine } = mineCount;
+  const { reload: reloadTodo } = todoCount;
+  const { reload: reloadDone } = doneCount;
+  const reload = useCallback(() => {
+    reloadMine();
+    reloadTodo();
+    reloadDone();
+  }, [reloadMine, reloadTodo, reloadDone]);
+  return {
+    viewAll: viewAll.can,
+    mine: mineCount.data?.meta.total,
+    todo: todoCount.data?.meta.total,
+    done: doneCount.data?.meta.total,
+    reload,
+  };
+}
+
+function TaskList({
+  view,
+  counts,
+}: {
+  readonly view: TaskView;
+  readonly counts: TaskTabCounts;
+}): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const { active } = useListLocation();
+  const canViewAll = counts.viewAll;
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'create',
@@ -224,22 +273,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const error = tableState.error ?? request.error ?? probe.error;
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
-  // How many there are in each tab, for the tabs to say. Who cannot view them all has their own.
-  const mineCount = useListData<ListBody<TaskSummary>>(
-    'tasks?view=mine&page=1&pageSize=1',
-    { active, keepPreviousData: true },
-  );
-  const todoCount = useListData<ListBody<TaskSummary>>(
-    'tasks?view=all&page=1&pageSize=1',
-    { active: active && viewAll.can, keepPreviousData: true },
-  );
-  const doneCount = useListData<ListBody<TaskSummary>>(
-    `tasks?view=${viewAll.can ? 'all' : 'mine'}&status=done&page=1&pageSize=1`,
-    { active, keepPreviousData: true },
-  );
-  const { reload: reloadMine } = mineCount;
-  const { reload: reloadTodo } = todoCount;
-  const { reload: reloadDone } = doneCount;
+  const { reload: reloadCounts } = counts;
   // Mine is everything of the viewer's: what is still to do, then what is done, folded away below it. Neither other tab
   // has it, nor does a list already filtered to a state.
   const showsMineDone = view === 'mine' && !status && !overdue;
@@ -259,19 +293,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
   const reload = useCallback(() => {
     reloadRows();
     reloadProbe();
-    reloadMine();
-    reloadTodo();
-    reloadDone();
+    reloadCounts();
     if (showsMineDone) reloadMineDone();
-  }, [
-    reloadRows,
-    reloadProbe,
-    reloadMine,
-    reloadTodo,
-    reloadDone,
-    reloadMineDone,
-    showsMineDone,
-  ]);
+  }, [reloadRows, reloadProbe, reloadCounts, reloadMineDone, showsMineDone]);
   const handle = useCan({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'handle',
@@ -309,7 +333,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     for (const name of ['page', 'sort', 'order', 'ownerId', 'status'])
       params.delete(name);
     if (tab === 'done') params.set('status', 'done');
-    const target = tab === 'mine' || !viewAll.can ? 'mine' : 'all';
+    const target = tab === 'mine' || !canViewAll ? 'mine' : 'all';
     return { pathname: `${listsPath}/${target}`, search: params.toString() };
   };
   const shownTab: TaskTab = onlyDone ? 'done' : view;
@@ -317,11 +341,9 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
     readonly tab: TaskTab;
     readonly total: number | undefined;
   }[] = [
-    { tab: 'mine', total: mineCount.data?.meta.total },
-    ...(viewAll.can
-      ? [{ tab: 'all' as const, total: todoCount.data?.meta.total }]
-      : []),
-    { tab: 'done', total: doneCount.data?.meta.total },
+    { tab: 'mine', total: counts.mine },
+    ...(canViewAll ? [{ tab: 'all' as const, total: counts.todo }] : []),
+    { tab: 'done', total: counts.done },
   ];
 
   const createButton = (
@@ -515,10 +537,7 @@ function TaskList({ view }: { readonly view: TaskView }): ReactElement {
                 <Link
                   key={tab}
                   aria-current={current ? 'page' : undefined}
-                  className={cn(
-                    buttonVariants({ variant: 'ghost' }),
-                    'gap-2 text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-                  )}
+                  className={tabLinkClassName('default', 'gap-2')}
                   to={target}
                 >
                   <TaskMark done={tab === 'done'} />

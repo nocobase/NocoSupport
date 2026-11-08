@@ -344,6 +344,42 @@ describe('tasks list', () => {
     ).toHaveAttribute('href', '/tasks/all');
   });
 
+  it('keeps the tab counts while switching tabs, so the tabs do not shift', async () => {
+    listAnswer = (call) =>
+      call.query?.['status'] === 'done'
+        ? { data: [], meta: { page: 1, pageSize: 1, total: 4 } }
+        : page([summary]);
+    await render('/tasks/mine');
+    const tabs = await screen.findByRole('navigation', {
+      name: enUS.tasks.views.label,
+    });
+    const doneName = new RegExp(`^${enUS.tasks.views.done}\\s*4$`);
+    await within(tabs).findByRole('link', { name: doneName });
+    api.mockClear();
+    await userEvent.click(
+      within(tabs).getByRole('link', {
+        name: new RegExp(enUS.tasks.views.all),
+      }),
+    );
+    // The list remounts for the new tab, its tabs with it; the counts come from above it, neither cleared nor read again.
+    const shown = () =>
+      screen.getByRole('navigation', { name: enUS.tasks.views.label });
+    expect(within(shown()).getByRole('link', { name: doneName })).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(shown()).getByRole('link', {
+          name: new RegExp(enUS.tasks.views.all),
+        }),
+      ).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(
+      api.mock.calls.filter(
+        ([call]) =>
+          call.path === 'tasks' && String(call.query?.['pageSize']) === '1',
+      ),
+    ).toHaveLength(0);
+  });
+
   it('orders the list from the sort menu', async () => {
     const lastQuery = () =>
       (
