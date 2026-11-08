@@ -272,7 +272,7 @@ test('the Agent settings name each capability’s skill, for those who may read 
   expect((await send(agent, 'GET', '/supportAgentSkills')).status).toBe(403);
   const listed = await send(lead, 'GET', '/supportAgentSkills');
   expect(listed.status).toBe(200);
-  expect(listed.body.data).toHaveLength(9);
+  expect(listed.body.data).toHaveLength(10);
   // Untouched by the tests before: as it was put there.
   expect(
     listed.body.data.find((row: Body) => row.capability === 'insight'),

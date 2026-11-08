@@ -182,6 +182,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     grouping: 'suggest',
     review: 'off',
     insights: 'on',
+    nextStep: 'on',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -760,6 +761,84 @@ test('a summary written to an older skill is out of date, and anyone may have on
     state: 'needed',
     text: '配置待恢复。',
   });
+});
+
+test('a next step proposes what to do from the page’s actions, for anyone who sees the ticket to take or dismiss', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { admin, agent, newTicket, turn } = await world(testApp);
+  const outsider = await person(testApp, admin, `stranger${worlds}`, []);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const path = `/tickets/${ticketId}/agentNextStep`;
+
+  expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('needed');
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+  expect((await send(outsider, 'POST', path)).status).toBe(403);
+
+  model.answer = {
+    text: JSON.stringify({
+      actions: [
+        { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
+        { kind: 'closeTicket', reason: '不在清单里' },
+        { kind: 'note', reason: '记下排查结论' },
+      ],
+    }),
+  };
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: true,
+  });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('ready'),
+  );
+  const { actions } = (await insightsOf(agent, ticketId)).nextStep;
+  expect(actions).toMatchObject([
+    { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
+    { kind: 'note', reason: '记下排查结论' },
+  ]);
+  // Up to date: asked again only on purpose.
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: false,
+  });
+
+  // Taken and dismissed actions leave, and count.
+  expect(
+    (await send(agent, 'POST', `${path}/${actions[0].suggestionId}/take`)).body
+      .data,
+  ).toEqual({ decided: true });
+  expect(
+    (await send(agent, 'POST', `${path}/${actions[1].suggestionId}/dismiss`))
+      .body.data,
+  ).toEqual({ decided: true });
+  expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
+    state: 'ready',
+    actions: [],
+  });
+  const rows: Body[] = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportAgentSuggestions')
+    .select(['value', 'status'])
+    .where('ticketId', '=', ticketId)
+    .where('action', '=', 'nextStep')
+    .orderBy('id')
+    .execute();
+  expect(rows).toEqual([
+    { value: 'askInfo', status: 'accepted' },
+    { value: 'note', status: 'rejected' },
+  ]);
+
+  // Anything written on the ticket can change what comes next.
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '客户已发来截图。',
+  });
+  expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('needed');
 });
 
 test('a summary that failed waits for someone to ask again, and tells no owner', async ({

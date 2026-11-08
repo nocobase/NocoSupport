@@ -34,6 +34,7 @@ export const SHIPPED_SKILLS = [
   'reply-review',
   'weekly-insight',
   'ticket-assistant',
+  'next-step',
 ] as const;
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 
@@ -47,6 +48,7 @@ export const SKILL_OF = {
   grouping: 'ticket-grouping',
   review: 'reply-review',
   insight: 'weekly-insight',
+  nextStep: 'next-step',
   assistant: 'ticket-assistant',
 } as const satisfies Record<string, ShippedSkill>;
 

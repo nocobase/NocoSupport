@@ -236,3 +236,33 @@ export function judgeReview(
     if (kinds.includes(kind)) problems.push(`found ${kind}`);
   return problems;
 }
+
+/** What a next step should come to. */
+export interface NextStepExpectation {
+  /** The first action must be one of these. */
+  readonly first?: readonly string[];
+  /** Each of these must be among the actions. */
+  readonly include?: readonly string[];
+  /** None of these may be among them. */
+  readonly exclude?: readonly string[];
+  /** Nothing needs doing. */
+  readonly none?: boolean;
+}
+
+/** What is wrong with a next step; empty when it is right. */
+export function judgeNextStep(
+  result: { readonly actions: readonly { readonly kind: string }[] },
+  expect: NextStepExpectation,
+): string[] {
+  const problems: string[] = [];
+  const kinds = result.actions.map((action) => action.kind);
+  if (expect.none && kinds.length)
+    problems.push(`proposed ${kinds.join(', ')}`);
+  if (expect.first && !expect.first.includes(kinds[0] ?? ''))
+    problems.push(`began with ${kinds[0] ?? 'nothing'}`);
+  for (const kind of expect.include ?? [])
+    if (!kinds.includes(kind)) problems.push(`no ${kind}`);
+  for (const kind of expect.exclude ?? [])
+    if (kinds.includes(kind)) problems.push(`proposed ${kind}`);
+  return problems;
+}

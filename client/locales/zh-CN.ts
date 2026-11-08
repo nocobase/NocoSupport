@@ -329,6 +329,24 @@ const zhCN: AppResource = {
     summaryAt: '生成于',
     summaryUpdating: '正在更新',
     summaryAgain: '重新生成',
+    nextStep: {
+      title: '下一步',
+      thinking: '正在判断下一步…',
+      nothing: '暂无需要处理的事',
+      dismiss: '不需要',
+      kinds: {
+        reply: '回复客户',
+        askInfo: '请客户补充',
+        note: '写备注',
+        triage: '处理分诊建议',
+        followTask: '跟进任务',
+        followTaskNumbered: '跟进任务 T-{{number}}',
+        newTask: '新建任务',
+        approval: '发起审批',
+        resolve: '标为已解决',
+        wait: '等客户回复',
+      },
+    },
     summaryFailed: '摘要没有生成出来。',
     retry: '重试',
     thinking: '正在分析这张工单…',
@@ -486,6 +504,7 @@ const zhCN: AppResource = {
       followUpReply: '跟进回复',
       linkTask: '同类归并',
       requestApproval: '发起审批',
+      nextStep: '下一步建议',
     },
     levels: {
       suggest: '需确认',
@@ -507,6 +526,9 @@ const zhCN: AppResource = {
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
+    nextStep: '下一步建议',
+    nextStepHint:
+      '打开工单时，从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。工单有了新内容后重新判断。',
     insights: '每周洞察',
     insightsHint:
       '每周汇总一次：本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
@@ -600,6 +622,7 @@ const zhCN: AppResource = {
       grouping: '同类归并',
       review: '质检',
       insight: '每周洞察',
+      nextStep: '下一步',
     },
     statuses: {
       queued: '排队中',

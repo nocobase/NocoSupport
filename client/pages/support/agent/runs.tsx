@@ -31,7 +31,8 @@ interface AgentRun {
     | 'followUp'
     | 'grouping'
     | 'review'
-    | 'insight';
+    | 'insight'
+    | 'nextStep';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -61,6 +62,10 @@ interface AgentRun {
     }[];
     readonly proposed?: number;
     /** For a review: its score from 1 to 5. */
+    readonly steps?: readonly {
+      readonly kind: string;
+      readonly reason: string;
+    }[];
     readonly score?: number;
     /** For a weekly summary: its themes, and how many companies jumped. */
     readonly themes?: readonly {
@@ -103,6 +108,20 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
       <p className='text-xs text-muted-foreground'>
         {t('replyReviews.scoreValue', { score: run.result.score })}
       </p>
+    );
+  if (run.result?.steps)
+    return (
+      <ul className='flex w-72 flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.steps.length ? (
+          run.result.steps.map((step) => (
+            <li key={step.kind}>
+              {t(`ticketAgent.nextStep.kinds.${step.kind}`)} · {step.reason}
+            </li>
+          ))
+        ) : (
+          <li>{t('ticketAgent.nextStep.nothing')}</li>
+        )}
+      </ul>
     );
   if (run.result?.groups)
     return (

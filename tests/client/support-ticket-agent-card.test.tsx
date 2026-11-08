@@ -5,6 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import { TicketAgentCard } from '../../client/pages/support/tickets/detail/agent-card.js';
+import {
+  type ComposerRequest,
+  useComposerRequests,
+} from '../../client/pages/support/tickets/detail/composer-requests.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
 
@@ -157,6 +161,74 @@ it('leaves what triage proposes to the timeline', async () => {
   expect(screen.queryByText('Everyone is locked out.')).toBeNull();
   expect(screen.queryByRole('button', { name: copy.acceptAll })).toBeNull();
   expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
+});
+
+it('says what to do next, each action doing it where the page does and counting as taken', async () => {
+  const asked: ComposerRequest[] = [];
+  function Composer(): null {
+    useComposerRequests('t-1', (request) => asked.push(request));
+    return null;
+  }
+  const api = apiFor({
+    nextStep: {
+      state: 'ready',
+      at: new Date().toISOString(),
+      actions: [
+        {
+          suggestionId: 'n-1',
+          kind: 'askInfo',
+          reason: 'No logs yet.',
+          text: 'Please send the logs.',
+        },
+        { suggestionId: 'n-2', kind: 'note', reason: 'Write down the cause.' },
+      ],
+    },
+  });
+  renderSupport(
+    <>
+      <TicketAgentCard ticket={ticket()} revision={0} onAssisted={vi.fn()} />
+      <Composer />
+    </>,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByText('No logs yet.')).toBeTruthy();
+  await user.click(
+    screen.getByRole('button', { name: copy.nextStep.kinds.askInfo }),
+  );
+  expect(asked).toEqual([{ mode: 'reply', text: 'Please send the logs.' }]);
+  await user.click(
+    screen.getByRole('button', {
+      name: `${copy.nextStep.dismiss} ${copy.nextStep.kinds.note}`,
+    }),
+  );
+  await waitFor(() => {
+    const paths = api.mock.calls.map(([call]) => call.path);
+    expect(paths).toContain('tickets/t-1/agentNextStep/n-1/take');
+    expect(paths).toContain('tickets/t-1/agentNextStep/n-2/dismiss');
+  });
+});
+
+it('asks for a next step by itself when one is needed, and says when nothing needs doing', async () => {
+  const needed = apiFor({
+    nextStep: { state: 'needed', at: null, actions: [] },
+  });
+  render(needed);
+  await waitFor(() =>
+    expect(
+      needed.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' && call.path === 'tickets/t-1/agentNextStep',
+      ),
+    ).toBe(true),
+  );
+  cleanup();
+  render(
+    apiFor({
+      nextStep: { state: 'ready', at: new Date().toISOString(), actions: [] },
+    }),
+  );
+  expect(await screen.findByText(copy.nextStep.nothing)).toBeTruthy();
 });
 
 it('says why the customer agent hands the ticket to a person', async () => {

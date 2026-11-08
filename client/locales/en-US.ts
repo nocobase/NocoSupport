@@ -351,6 +351,24 @@ const enUS = {
     summaryAt: 'Written',
     summaryUpdating: 'updating',
     summaryAgain: 'Write it again',
+    nextStep: {
+      title: 'Next',
+      thinking: 'Working out what comes next…',
+      nothing: 'Nothing needs doing now',
+      dismiss: 'Not needed',
+      kinds: {
+        reply: 'Reply',
+        askInfo: 'Ask the customer',
+        note: 'Write a note',
+        triage: 'Decide triage',
+        followTask: 'Follow the task',
+        followTaskNumbered: 'Follow T-{{number}}',
+        newTask: 'New task',
+        approval: 'Start an approval',
+        resolve: 'Resolve',
+        wait: 'Wait for the customer',
+      },
+    },
     summaryFailed: 'The summary could not be written.',
     retry: 'Retry',
     thinking: 'Reading this ticket…',
@@ -517,6 +535,7 @@ const enUS = {
       followUpReply: 'Follow-up reply',
       linkTask: 'Same-problem grouping',
       requestApproval: 'Start an approval',
+      nextStep: 'Next step',
     },
     levels: {
       suggest: 'Needs confirmation',
@@ -537,6 +556,9 @@ const enUS = {
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    nextStep: 'Next steps',
+    nextStepHint:
+      'When a ticket is opened, says what to do next from what its page offers, each with one reason and a click away. Thought over again once the ticket changes.',
     insights: 'Weekly insights',
     insightsHint:
       'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
@@ -637,6 +659,7 @@ const enUS = {
       grouping: 'Grouping',
       review: 'Review',
       insight: 'Weekly insight',
+      nextStep: 'Next step',
     },
     statuses: {
       queued: 'Queued',

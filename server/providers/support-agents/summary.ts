@@ -90,25 +90,15 @@ export function worthSummarizing(
   );
 }
 
-export async function summaryRequest(
+/**
+ * The conversation as a model reads it, oldest first: what was said, and what was settled elsewhere as a sentence. The
+ * newest matters most, so a long conversation loses its oldest past `room` characters.
+ */
+export async function conversationText(
   connection: DatabaseConnection,
-  ticketId: string,
-  skill: string,
-): Promise<
-  | (Pick<GenerateRequest, 'system' | 'prompt'> & {
-      readonly sourceEntryId: string | null;
-    })
-  | null
-> {
-  const ticket = await connection.query
-    .selectFrom('tickets')
-    .select(['title', 'description'])
-    .where('id', '=', ticketId)
-    .executeTakeFirst();
-  if (!ticket) return null;
-  const entries = await conversationOf(connection, ticketId);
-  // The newest words matter most, so a long conversation loses its oldest.
-  let room = MOST_CHARACTERS;
+  entries: readonly ConversationEntry[],
+  room: number,
+): Promise<{ from: unknown; text: string }[]> {
   const kept: { from: unknown; text: string }[] = [];
   for (const entry of [...entries].reverse()) {
     if (room <= 0) break;
@@ -126,6 +116,27 @@ export async function summaryRequest(
       text,
     });
   }
+  return kept;
+}
+
+export async function summaryRequest(
+  connection: DatabaseConnection,
+  ticketId: string,
+  skill: string,
+): Promise<
+  | (Pick<GenerateRequest, 'system' | 'prompt'> & {
+      readonly sourceEntryId: string | null;
+    })
+  | null
+> {
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .select(['title', 'description'])
+    .where('id', '=', ticketId)
+    .executeTakeFirst();
+  if (!ticket) return null;
+  const entries = await conversationOf(connection, ticketId);
+  const kept = await conversationText(connection, entries, MOST_CHARACTERS);
   return {
     system: `${skill}\n\n${RULES}`,
     prompt: JSON.stringify({

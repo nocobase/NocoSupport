@@ -36,6 +36,7 @@ import {
 } from '#components/ui/tooltip';
 
 import { AgentDraft } from './agent-draft.js';
+import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
@@ -479,6 +480,23 @@ export function Composer({
       if (!editorRef.current) restingRef.current?.focus();
     });
   }
+
+  // Opened from elsewhere on the page, as by a next step on the Agent card: the box it asks for, words beside any kept.
+  useComposerRequests(ticket.id, (request) => {
+    setAsking(false);
+    const next: Mode = request.mode === 'reply' && canReply ? 'reply' : 'note';
+    changeMode(next);
+    if (request.text)
+      changeText(text.trim() ? `${text}\n\n${request.text}` : request.text);
+    if (request.action && replyActions.includes(request.action))
+      setChosenAction(request.action);
+    if (open) {
+      requestAnimationFrame(() => focusBox());
+      return;
+    }
+    focusOnOpenRef.current = true;
+    setOpened(true);
+  });
 
   function changeMode(next: Mode): void {
     setChosenMode(next);

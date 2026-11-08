@@ -14,6 +14,7 @@ import {
   writeGroupingOutcome,
   writeInsightOutcome,
   writeReviewOutcome,
+  writeNextSteps,
   writeTriageSuggestions,
   type AgentAction,
   type AgentRunStatus,
@@ -66,6 +67,11 @@ import {
   WEEK_MS,
   type Theme,
 } from './insight.js';
+import {
+  nextStepRequest,
+  nextStepSubject,
+  parseNextStep,
+} from './next-step.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import {
   librarySkills,
@@ -337,6 +343,26 @@ export class SupportAgentService {
   } | null> {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
+    if (run.capability === 'nextStep') {
+      const skill = await this.skill('next-step');
+      const subject = await nextStepSubject(this.root(), ticketId);
+      if (!subject) return null;
+      return {
+        ...nextStepRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseNextStep(text, subject);
+          await this.finish(id, 'succeeded', null, result, tx);
+          await writeNextSteps(
+            tx,
+            { id, ticketId },
+            result.actions,
+            new Date(),
+          );
+        },
+      };
+    }
     if (run.capability === 'summary') {
       const skill = await this.skill('ticket-summary');
       const request = await summaryRequest(this.root(), ticketId, skill.text);

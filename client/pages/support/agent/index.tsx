@@ -48,6 +48,7 @@ interface Setting {
     readonly grouping: 'suggest' | 'off';
     readonly review: 'on' | 'off';
     readonly insights: 'on' | 'off';
+    readonly nextStep: 'on' | 'off';
     readonly customerTrust: Bar;
   };
 }
@@ -79,7 +80,9 @@ interface ActionStats {
     | 'draftReply'
     | 'customerReply'
     | 'followUpReply'
-    | 'linkTask';
+    | 'linkTask'
+    | 'requestApproval'
+    | 'nextStep';
   readonly pending: number;
   readonly accepted: number;
   readonly edited: number;
@@ -98,6 +101,7 @@ interface CapabilitySkill {
     | 'grouping'
     | 'review'
     | 'insight'
+    | 'nextStep'
     | 'assistant';
   readonly slug: string;
   readonly skillId: string | null;
@@ -208,6 +212,7 @@ function Form({
   const [grouping, setGrouping] = useState(setting.values.grouping);
   const [review, setReview] = useState(setting.values.review);
   const [insights, setInsights] = useState(setting.values.insights);
+  const [nextStep, setNextStep] = useState(setting.values.nextStep);
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -271,6 +276,7 @@ function Form({
             grouping,
             review,
             insights,
+            nextStep,
             customerTrust: bar,
           },
         },
@@ -530,6 +536,22 @@ function Form({
               {t('agentSettings.review')}
             </FieldLabel>
             <FieldDescription>{t('agentSettings.reviewHint')}</FieldDescription>
+          </div>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-next-step'
+            disabled={!editable}
+            checked={nextStep === 'on'}
+            onCheckedChange={(checked) => setNextStep(checked ? 'on' : 'off')}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-next-step'>
+              {t('agentSettings.nextStep')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.nextStepHint')}
+            </FieldDescription>
           </div>
         </Field>
         <Field orientation='horizontal'>

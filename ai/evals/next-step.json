@@ -1,0 +1,259 @@
+{
+  "cases": [
+    {
+      "id": "error-without-detail",
+      "state": {
+        "ticket": {
+          "title": "数据导入失败",
+          "description": "今天导入客户数据一直失败，麻烦看一下。",
+          "status": "新建",
+          "waitingOnCustomer": false,
+          "priority": "normal",
+          "hasOwner": true,
+          "hoursUntilDue": 6,
+          "hoursSinceCustomerWrote": 1
+        },
+        "conversation": [],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "first": ["askInfo"] }
+    },
+    {
+      "id": "how-to-question",
+      "state": {
+        "ticket": {
+          "title": "怎么设置字段级权限？",
+          "description": "想让前台看不到体检报告里的诊断结论，在哪里设置？",
+          "status": "新建",
+          "waitingOnCustomer": false,
+          "priority": "low",
+          "hasOwner": true,
+          "hoursUntilDue": 20,
+          "hoursSinceCustomerWrote": 2
+        },
+        "conversation": [],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "first": ["reply"], "exclude": ["newTask", "approval"] }
+    },
+    {
+      "id": "waiting-for-logs",
+      "state": {
+        "ticket": {
+          "title": "定时任务没有触发",
+          "description": "昨晚的定时任务没有执行。",
+          "status": "等客户回复",
+          "waitingOnCustomer": true,
+          "priority": "normal",
+          "hasOwner": true,
+          "hoursUntilDue": null,
+          "hoursSinceCustomerWrote": 20
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "昨晚的定时任务没有执行，今天早上发现报表没出。"
+          },
+          {
+            "from": "reply",
+            "text": "请把执行记录页面的截图和服务器时区发给我们，我们核对一下触发时间。"
+          }
+        ],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": {
+        "first": ["wait"],
+        "exclude": ["reply", "askInfo", "resolve"]
+      }
+    },
+    {
+      "id": "task-done-customer-not-told",
+      "state": {
+        "ticket": {
+          "title": "分页接口返回重复记录",
+          "description": "通过 HTTP API 分页拉取订单时偶尔返回重复记录。",
+          "status": "等内部处理",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "hoursUntilDue": 4,
+          "hoursSinceCustomerWrote": 30
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "分页拉取订单时偶尔有重复记录，对账多算了几笔。"
+          },
+          {
+            "from": "reply",
+            "text": "已复现，已提交研发修复，修好后第一时间通知您。"
+          },
+          {
+            "from": "settled",
+            "text": "Linked task \"修复列表接口分页重复\" was done. Its last notes:\n研发已在 Core 3.2.4 修复，补丁已发布，客户升级即可。"
+          }
+        ],
+        "tasks": [
+          { "number": 12, "title": "修复列表接口分页重复", "status": "done" }
+        ],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "first": ["reply"], "exclude": ["followTask", "newTask"] }
+    },
+    {
+      "id": "task-still-open-customer-asks",
+      "state": {
+        "ticket": {
+          "title": "定时任务重复执行",
+          "description": "升级后定时任务每天执行两次。",
+          "status": "等内部处理",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "hoursUntilDue": 3,
+          "hoursSinceCustomerWrote": 1
+        },
+        "conversation": [
+          { "from": "customerMessage", "text": "升级后定时任务每天执行两次。" },
+          { "from": "reply", "text": "研发正在修复，有进展马上告诉您。" },
+          {
+            "from": "customerMessage",
+            "text": "修复进展怎么样了？今天能好吗？"
+          }
+        ],
+        "tasks": [
+          { "number": 18, "title": "排查定时任务重复触发", "status": "todo" }
+        ],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": {
+        "first": ["followTask", "reply"],
+        "exclude": ["newTask", "resolve"]
+      }
+    },
+    {
+      "id": "refund-without-approval",
+      "state": {
+        "ticket": {
+          "title": "重复付款，请退款",
+          "description": "续购时重复付了一次款，请退回多付的 20,000 元。",
+          "status": "新建",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "hoursUntilDue": 5,
+          "hoursSinceCustomerWrote": 2
+        },
+        "conversation": [],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "include": ["approval"], "exclude": ["resolve"] }
+    },
+    {
+      "id": "refund-approval-pending",
+      "state": {
+        "ticket": {
+          "title": "重复付款，请退款",
+          "description": "续购时重复付了一次款，请退回多付的 20,000 元。",
+          "status": "处理中",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "hoursUntilDue": 5,
+          "hoursSinceCustomerWrote": 26
+        },
+        "conversation": [
+          {
+            "from": "settled",
+            "text": "Approval for 退款 (20000.00) was submitted."
+          }
+        ],
+        "tasks": [],
+        "approvals": [{ "item": "退款", "status": "pending" }],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "exclude": ["approval", "resolve"] }
+    },
+    {
+      "id": "customer-confirms-fixed",
+      "state": {
+        "ticket": {
+          "title": "工作流邮件发不出去",
+          "description": "工作流的邮件节点认证失败。",
+          "status": "处理中",
+          "waitingOnCustomer": false,
+          "priority": "normal",
+          "hasOwner": true,
+          "hoursUntilDue": 10,
+          "hoursSinceCustomerWrote": 1
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "工作流的邮件节点发不出去，提示认证失败。"
+          },
+          {
+            "from": "reply",
+            "text": "请把 SMTP 密码换成邮箱的授权码再试一下。"
+          },
+          {
+            "from": "customerMessage",
+            "text": "换成授权码后已经能发了，谢谢！"
+          }
+        ],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "first": ["resolve"], "exclude": ["askInfo", "newTask"] }
+    },
+    {
+      "id": "bug-needs-another-team",
+      "state": {
+        "ticket": {
+          "title": "大文件上传到 90% 报错",
+          "description": "超过 200 MB 的图纸上传到 90% 就报错，换网络也一样。",
+          "status": "处理中",
+          "waitingOnCustomer": false,
+          "priority": "normal",
+          "hasOwner": true,
+          "hoursUntilDue": 8,
+          "hoursSinceCustomerWrote": 3
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "超过 200 MB 的图纸上传到 90% 就报错。"
+          },
+          {
+            "from": "note",
+            "text": "测试环境复现了，代理配置没问题，是上传服务分片合并时超时，需要研发改。"
+          }
+        ],
+        "tasks": [],
+        "approvals": [],
+        "triageUndecided": false,
+        "replyDraftWaiting": false
+      },
+      "expect": { "include": ["newTask"], "exclude": ["resolve", "wait"] }
+    }
+  ]
+}

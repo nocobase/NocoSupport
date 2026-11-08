@@ -7,7 +7,8 @@ import type { ApprovalsOutletContext } from './types.js';
 
 /** What the ticket's Agent card hands over when someone takes up a request (`state.agentRequest`). */
 export interface AgentRequest {
-  readonly suggestionId: string;
+  /** The customer agent's request taken up; absent for a next step, which records itself. */
+  readonly suggestionId?: string;
   readonly itemKey: string;
   readonly amount: number | null;
   readonly description: string;
@@ -36,7 +37,7 @@ export default function NewApprovalPage(): ReactElement {
         prefill: agentRequest,
         onCreated: (approval, close) => {
           context?.reload();
-          if (agentRequest && fromTicket)
+          if (agentRequest?.suggestionId && fromTicket)
             void api
               .request({
                 path: `tickets/${encodeURIComponent(fromTicket.id)}/agentRequests/${encodeURIComponent(agentRequest.suggestionId)}/accept`,

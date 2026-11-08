@@ -15,6 +15,10 @@ import { z } from 'zod';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import { agentRunResult } from '../../providers/support-agents/service.js';
+import {
+  NEXT_STEP_KINDS,
+  type NextStepKind,
+} from '../../providers/support-agents/next-step.js';
 import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
 import { SKILL_OF } from '../../providers/support-agents/skills.js';
 import {
@@ -131,6 +135,12 @@ const AgentRun = z
               'For a weekly summary, its themes; `spikes` companies jumped.',
           }),
         spikes: z.number().int().optional(),
+        steps: z
+          .array(
+            z.object({ kind: z.enum(NEXT_STEP_KINDS), reason: z.string() }),
+          )
+          .optional()
+          .meta({ description: 'For a next step, the actions it proposed.' }),
         score: z.number().int().optional().meta({
           description: 'For a review, the score from 1 to 5, and its issues.',
         }),
@@ -196,6 +206,34 @@ const Insights = z
           'The latest summary, also while a newer one is on its way.',
       }),
       at: z.iso.datetime().nullable(),
+    }),
+    nextStep: z.object({
+      state: z
+        .enum(['off', 'none', 'needed', 'pending', 'ready', 'failed'])
+        .meta({
+          description:
+            '`off`: next steps are not on. `none`: the ticket is resolved or closed. `needed`: ask for one. `ready` with no actions: nothing needs doing now.',
+        }),
+      at: z.iso.datetime().nullable(),
+      actions: z
+        .array(
+          z.object({
+            suggestionId: z.string(),
+            kind: z.enum(NEXT_STEP_KINDS),
+            reason: z.string(),
+            text: z.string().optional(),
+            title: z.string().optional(),
+            task: z
+              .object({ id: z.string(), number: z.number().int() })
+              .optional(),
+            item: z.enum(APPROVAL_REQUESTS).optional(),
+            amount: z.number().optional(),
+          }),
+        )
+        .meta({
+          description:
+            'The latest next step’s actions nobody has taken or dismissed, also while a newer one is on its way.',
+        }),
     }),
     triagePending: z.boolean(),
     followUp: z.object({ runId: z.string() }).nullable().meta({
@@ -324,6 +362,106 @@ async function summaryOf(
   // Failed on this very conversation: reopening the ticket must not spend on it again by itself.
   const newest = runs[0];
   if (newest?.status === 'failed' && str(newest.sourceEntryId) === latest)
+    return { state: 'failed' as const, ...shown };
+  return { state: 'needed' as const, ...shown };
+}
+
+/** A ticket's next step as the page should treat it, with the actions still waiting. */
+async function nextStepOf(
+  connection: DatabaseConnection,
+  ticket: Record<string, unknown>,
+  on: boolean,
+  skillVersion: string,
+) {
+  const ticketId = str(ticket.id);
+  const runs = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select([
+      'id',
+      'status',
+      'result',
+      'sourceEntryId',
+      'skillVersion',
+      'finishedAt',
+    ])
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'nextStep')
+    .orderBy('id', 'desc')
+    .limit(10)
+    .execute();
+  const ready = runs.find((run) => run.status === 'succeeded');
+  const proposed = (agentRunResult(ready?.result)?.actions ?? []) as Record<
+    string,
+    unknown
+  >[];
+  const rows = ready
+    ? await connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select(['id', 'value', 'status'])
+        .where('runId', '=', str(ready.id))
+        .where('action', '=', 'nextStep')
+        .orderBy('id')
+        .execute()
+    : [];
+  const numbers = proposed
+    .map((action) => Number(action.number))
+    .filter((number) => Number.isInteger(number) && number > 0);
+  const tasks = numbers.length
+    ? await connection.query
+        .selectFrom('tasks')
+        .select(['id', 'number'])
+        .where('number', 'in', numbers)
+        .execute()
+    : [];
+  // Written in order, one row for each action: the rows still pending are what is left to do.
+  const actions = proposed.flatMap((action, index) => {
+    const row = rows[index];
+    if (!row || str(row.status) !== 'pending') return [];
+    const task = tasks.find(
+      (one) => Number(one.number) === Number(action.number),
+    );
+    return [
+      {
+        suggestionId: str(row.id),
+        kind: action.kind as NextStepKind,
+        reason: str(action.reason),
+        ...(typeof action.text === 'string' ? { text: action.text } : {}),
+        ...(typeof action.title === 'string' ? { title: action.title } : {}),
+        ...(task
+          ? { task: { id: str(task.id), number: Number(task.number) } }
+          : {}),
+        ...(typeof action.item === 'string'
+          ? { item: action.item as (typeof APPROVAL_REQUESTS)[number] }
+          : {}),
+        ...(typeof action.amount === 'number' ? { amount: action.amount } : {}),
+      },
+    ];
+  });
+  const shown = {
+    at: toDate(ready?.finishedAt)?.toISOString() ?? null,
+    actions,
+  };
+  if (!on) return { state: 'off' as const, ...shown, actions: [] };
+  if (ticket.status === 'done')
+    return { state: 'none' as const, ...shown, actions: [] };
+  if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
+    return { state: 'pending' as const, ...shown };
+  // Anything written on the ticket since, of any kind, can change what comes next.
+  const latest = await connection.query
+    .selectFrom('ticketEntries')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .orderBy('id', 'desc')
+    .executeTakeFirst();
+  const latestId = latest ? str(latest.id) : '';
+  if (
+    ready &&
+    str(ready.sourceEntryId) === latestId &&
+    str(ready.skillVersion) === skillVersion
+  )
+    return { state: 'ready' as const, ...shown };
+  const newest = runs[0];
+  if (newest?.status === 'failed' && str(newest.sourceEntryId) === latestId)
     return { state: 'failed' as const, ...shown };
   return { state: 'needed' as const, ...shown };
 }
@@ -492,6 +630,16 @@ export function agentRunRoutes(
               }),
             ),
             spikes: Number(result.spikes ?? 0),
+          };
+        // A next step: what it proposed, by kind.
+        if (Array.isArray(result.actions))
+          return {
+            steps: (result.actions as Record<string, unknown>[]).map(
+              (action) => ({
+                kind: action.kind as NextStepKind,
+                reason: str(action.reason),
+              }),
+            ),
           };
         if (typeof result.score === 'number')
           return {
@@ -1018,6 +1166,12 @@ export function agentRunRoutes(
               .executeTakeFirst()
           : Promise.resolve(undefined),
       ]);
+      const nextStep = await nextStepOf(
+        root(),
+        ticket,
+        values.enabled && values.nextStep === 'on',
+        await service().skillVersion('next-step'),
+      );
       const replyResult = agentRunResult(reply?.result);
       // Someone has answered the customer since: what it handed over is in hand.
       const answeredSince = reply
@@ -1098,6 +1252,7 @@ export function agentRunRoutes(
         data: {
           enabled: values.enabled,
           summary,
+          nextStep,
           triagePending: triage.length > 0,
           followUp:
             followUp && ticket.status !== 'done'
@@ -1249,6 +1404,104 @@ export function agentRunRoutes(
           };
         }),
       });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentNextStep',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Ask what to do next on a ticket',
+      operationId: 'requestTicketAgentNextStep',
+      description:
+        'Queues a next step on the word of whoever asks, unless the ticket has an up-to-date one or one on its way; with `again`, also over an up-to-date one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
+      responses: {
+        '200': dataResponse(z.object({ queued: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator('query', SummaryAgain),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { again } = c.req.valid('query');
+      const ticket = await viewable(c, ticketId);
+      const setting = await readSetting(root(), 'agent');
+      const on = setting.values.enabled && setting.values.nextStep === 'on';
+      const step = await nextStepOf(
+        root(),
+        ticket,
+        on,
+        await service().skillVersion('next-step'),
+      );
+      const asked =
+        step.state === 'needed' ||
+        step.state === 'failed' ||
+        (again === 'true' && step.state === 'ready');
+      if (!asked) return c.json({ data: { queued: false } });
+      const now = new Date();
+      await root()
+        .query.insertInto('supportAgentRuns')
+        .values({
+          id: sortableId(),
+          capability: 'nextStep',
+          ticketId,
+          status: 'queued',
+          settingVersion: setting.version,
+          authorizedById: userIdOf(c),
+          attempts: 0,
+          nextAttemptAt: now,
+          createdAt: now,
+        })
+        .execute();
+      service().kick();
+      return c.json({ data: { queued: true } });
+    },
+  );
+
+  const NextStepParams = z.object({
+    ticketId: z.string(),
+    suggestionId: z.string(),
+    decision: z.enum(['take', 'dismiss']),
+  });
+  routes.post(
+    '/tickets/:ticketId/agentNextStep/:suggestionId/:decision',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Take or dismiss a next step',
+      operationId: 'decideTicketAgentNextStep',
+      description:
+        'Records that whoever asks took the action (`take`, before doing it on the page) or set it aside (`dismiss`), which counts for or against the next steps. It changes nothing on the ticket. Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ decided: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', NextStepParams),
+    async (c) => {
+      const { ticketId, suggestionId, decision } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: decision === 'take' ? 'accepted' : 'rejected',
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('id', '=', suggestionId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'nextStep')
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { decided: Number(updatedCount ?? 0) > 0 } });
     },
   );
 

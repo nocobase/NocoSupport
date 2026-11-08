@@ -22,6 +22,7 @@ export const AGENT_CAPABILITIES = [
   'grouping',
   'review',
   'insight',
+  'nextStep',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -43,6 +44,7 @@ export const AGENT_ACTIONS = [
   'followUpReply',
   'linkTask',
   'requestApproval',
+  'nextStep',
 ] as const;
 /** Requests a customer may make that only a business approval grants, by the approval item's key. */
 export const APPROVAL_REQUESTS = [
@@ -221,6 +223,39 @@ export async function reconsiderAfterCustomerMessage(
       .execute();
     await queueCustomerReply(savepoint, ticketId, now);
   });
+}
+
+/**
+ * Records a next step's actions as suggestions, in order, so taking or dismissing each is counted; what the last one
+ * proposed and nobody decided gives way to it.
+ */
+export async function writeNextSteps(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  actions: readonly { readonly kind: string; readonly reason: string }[],
+  now: Date,
+): Promise<void> {
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+    .where('ticketId', '=', run.ticketId)
+    .where('status', '=', 'pending')
+    .where('action', '=', 'nextStep' satisfies AgentAction)
+    .execute();
+  for (const action of actions)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId: run.id,
+        ticketId: run.ticketId,
+        action: 'nextStep' satisfies AgentAction,
+        value: action.kind,
+        reason: action.reason,
+        status: 'pending' satisfies SuggestionStatus,
+        createdAt: now,
+      })
+      .execute();
 }
 
 /**

@@ -232,7 +232,12 @@ export function Timeline({
           timeline.hasMore ? entries[0]?.at : undefined,
         ).map((item) =>
           'runId' in item ? (
-            <li key={`triage-${item.runId}`} data-activity=''>
+            <li
+              key={`triage-${item.runId}`}
+              data-activity=''
+              // Where a next step to decide triage's proposals takes the reader.
+              data-triage-latest={item === triages.at(-1) ? '' : undefined}
+            >
               <TriageActivity
                 triage={item}
                 format={format}

@@ -20,6 +20,7 @@ import { useTicketFormat } from '../format.js';
 
 import type { TagRef, TicketDetail } from '../types.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
+import { NextSteps, type NextStepView } from './next-steps.js';
 
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
@@ -30,6 +31,8 @@ interface Insights {
     /** When the summary shown was written. */
     readonly at: string | null;
   };
+  /** Absent from a server that does not offer next steps. */
+  readonly nextStep?: NextStepView;
   readonly triagePending: boolean;
   readonly customerReply: {
     readonly runId: string;
@@ -126,7 +129,11 @@ export function TicketAgentCard({
   }, [revision, reload]);
 
   const summaryState = insights?.summary.state;
-  const waiting = summaryState === 'pending' || insights?.triagePending;
+  const stepState = insights?.nextStep?.state;
+  const waiting =
+    summaryState === 'pending' ||
+    stepState === 'pending' ||
+    insights?.triagePending;
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setTimeout(reload, POLL_MS);
@@ -155,6 +162,17 @@ export function TicketAgentCard({
     askedRef.current = askKey;
     void request();
   }, [summaryState, askKey, request]);
+  // So is what to do next, again whenever the page reads the ticket and finds it needed.
+  const stepAskedRef = useRef<string>(undefined);
+  const stepKey = `${ticket.id}:${revision}`;
+  useEffect(() => {
+    if (stepState !== 'needed' || stepAskedRef.current === stepKey) return;
+    stepAskedRef.current = stepKey;
+    void api
+      .request({ path: `${path}/agentNextStep`, method: 'POST' })
+      .catch(() => undefined)
+      .finally(reload);
+  }, [stepState, stepKey, api, path, reload]);
 
   if (!insights) return null;
   const handedOver = Boolean(insights.customerReply?.handoff);
@@ -167,8 +185,11 @@ export function TicketAgentCard({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
+  const showsNextStep =
+    stepState !== undefined && stepState !== 'off' && stepState !== 'none';
   // The assistant is offered beside the composer, so a card with nothing else to say is not drawn.
   if (
+    !showsNextStep &&
     !handedOver &&
     !sentReply &&
     !groups.length &&
@@ -420,6 +441,13 @@ export function TicketAgentCard({
           <Skeleton className='h-3.5 w-full' />
           <Skeleton className='h-3.5 w-4/5' />
         </div>
+      ) : null}
+      {insights.nextStep ? (
+        <NextSteps
+          ticket={ticket}
+          step={insights.nextStep}
+          onDecided={reload}
+        />
       ) : null}
       {summaryState === 'failed' ? (
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>

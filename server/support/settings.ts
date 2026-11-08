@@ -80,6 +80,8 @@ export const AgentSettings = z.strictObject({
   review: z.enum(['on', 'off']).default('off'),
   /** Whether each week's tickets are summed up for the team, and owners told when a company's tickets jump. */
   insights: z.enum(['on', 'off']).default('on'),
+  /** Whether a ticket's page says what to do next, from the actions its page offers, for anyone to take or dismiss. */
+  nextStep: z.enum(['on', 'off']).default('on'),
   /**
    * What sending directly needs, read again before every reply: of the latest `sample` drafts a person decided, at least
    * `unchangedPercent` went out as drafted. Below it the agent drafts for a person again until the figures recover.
@@ -189,6 +191,7 @@ export const SETTINGS = {
       grouping: 'suggest',
       review: 'off',
       insights: 'on',
+      nextStep: 'on',
       customerTrust: { sample: 30, unchangedPercent: 90 },
     } satisfies AgentSettings,
   },

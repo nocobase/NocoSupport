@@ -206,7 +206,13 @@ function NewTaskForm({
     [session],
   );
 
-  const [title, setTitle] = useState('');
+  // A next step on the ticket's Agent card may say what to call it (`state.title`).
+  const [title, setTitle] = useState(() =>
+    fromTicket
+      ? (((location.state as { title?: unknown } | null)?.title as
+          string | undefined) ?? '')
+      : '',
+  );
   const [description, setDescription] = useState('');
   // Opened to follow a GitHub issue: the task's words are the issue's, so only its link is asked for.
   const following = useFollowing();
