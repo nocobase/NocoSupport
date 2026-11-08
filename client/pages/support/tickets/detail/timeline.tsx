@@ -291,17 +291,17 @@ function EntryItem({
             </span>
           </span>
         </span>
-        <div className='flex min-w-0 flex-1 items-start gap-2.5 px-3'>
-          <p className='min-w-0 break-words'>
-            {sentences.join(t('tickets.activity.separator'))}
-            {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
-          </p>
+        {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
+            as text instead of being squeezed beside it. */}
+        <p className='min-w-0 flex-1 px-3 break-words'>
+          {sentences.join(t('tickets.activity.separator'))}
+          {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
           <RelativeTime
             at={entry.at}
             full={format.fullDateTime(entry.at)}
-            className='shrink-0'
+            className='ml-2.5 whitespace-nowrap'
           />
-        </div>
+        </p>
       </div>
     );
   }

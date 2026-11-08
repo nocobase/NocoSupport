@@ -28,25 +28,26 @@ export function TriageActivity({
           </span>
         </span>
       </span>
-      <div className='flex min-w-0 flex-1 items-start gap-2.5 px-3'>
-        <div className='min-w-0 flex-1'>
-          <p className='break-words'>{triageSentence(triage, t)}</p>
-          {triage.reason ? (
-            <details className='group mt-0.5'>
-              <summary className='w-fit cursor-pointer select-none underline-offset-2 hover:text-foreground hover:underline'>
-                {t('ticketAgent.triage.reason')}
-              </summary>
-              <p className='mt-1 break-words whitespace-pre-wrap'>
-                {triage.reason}
-              </p>
-            </details>
-          ) : null}
-        </div>
-        <RelativeTime
-          at={triage.at}
-          full={format.fullDateTime(triage.at)}
-          className='shrink-0'
-        />
+      <div className='min-w-0 flex-1 px-3'>
+        {/* The time runs on after the words, as an activity's does. */}
+        <p className='break-words'>
+          {triageSentence(triage, t)}
+          <RelativeTime
+            at={triage.at}
+            full={format.fullDateTime(triage.at)}
+            className='ml-2.5 whitespace-nowrap'
+          />
+        </p>
+        {triage.reason ? (
+          <details className='group mt-0.5'>
+            <summary className='w-fit cursor-pointer select-none underline-offset-2 hover:text-foreground hover:underline'>
+              {t('ticketAgent.triage.reason')}
+            </summary>
+            <p className='mt-1 break-words whitespace-pre-wrap'>
+              {triage.reason}
+            </p>
+          </details>
+        ) : null}
       </div>
     </div>
   );
