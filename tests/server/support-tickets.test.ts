@@ -170,7 +170,7 @@ test('creating a ticket checks its customer, owner and operation key', async ({
   const created = await send(agent, 'POST', '/tickets', input, key);
   expect(created.status).toBe(201);
   expect(created.body.data).toMatchObject({
-    number: 1001,
+    number: 1,
     status: 'open',
     substatus: { key: 'open' },
     priority: 'normal',
@@ -194,7 +194,7 @@ test('creating a ticket checks its customer, owner and operation key', async ({
       .body.error.reason,
   ).toBe('OPERATION_CONFLICT');
   expect((await send(agent, 'POST', '/tickets', input)).body.data.number).toBe(
-    1002,
+    2,
   );
 
   expect(
@@ -525,7 +525,7 @@ test('status changes go through the lifecycle with its rules', async ({
   const workflows = await send(lead, 'GET', '/workflows');
   expect(workflows.body.data).toMatchObject([
     { name: 'tickets', stateCount: 3 },
-    { name: 'tasks', stateCount: 3 },
+    { name: 'tasks', stateCount: 2 },
     { name: 'approvals', stateCount: 5 },
   ]);
   const definition = await send(lead, 'GET', '/workflows/tickets');
@@ -546,7 +546,6 @@ test('status changes go through the lifecycle with its rules', async ({
           closeAfterDays: 7,
         },
       },
-      { key: 'taskReturn', values: { taskReturnEnabled: true } },
     ],
   });
   const save = (revision: number, days: number) =>
@@ -868,6 +867,17 @@ test('a ticket takes the service the company holds, and someone may change it', 
   expect(
     (await send(lead, 'GET', `/tickets?q=NS-${one.number}`)).body.data,
   ).toMatchObject([{ id: one.id }]);
+  // By part of it, wherever in the number that part stands.
+  const number = String(one.number);
+  for (const part of [number.slice(0, 1), number.slice(-1)])
+    expect(
+      (await send(lead, 'GET', `/tickets?q=${part}`)).body.data.map(
+        (row: { id: string }) => row.id,
+      ),
+    ).toContain(one.id);
+  expect((await send(lead, 'GET', '/tickets?q=987654321')).body.data).toEqual(
+    [],
+  );
   expect(
     (await send(lead, 'GET', '/tickets?view=mine&sort=attention')).body.meta
       .total,

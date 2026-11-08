@@ -1,3 +1,4 @@
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server';
@@ -43,6 +44,7 @@ export default class DemoProvider extends ServiceProvider<Application> {
               permissionSets: [],
             });
         },
+        knowledge: () => container.resolve(knowledgeToken),
         inApp: () =>
           container.has(inAppNotificationStoreToken)
             ? container.resolve(inAppNotificationStoreToken)

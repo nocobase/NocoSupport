@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { AgentDraft } from './agent-draft.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
@@ -110,6 +111,8 @@ interface EntryInput {
   readonly content: string;
   /** The uploads sent with it (attachments design I-6); the server attaches only the caller's own unattached ones. */
   readonly fileIds?: readonly string[];
+  /** The agent's draft this reply was written from. */
+  readonly agentDraftRunId?: string;
   readonly then?:
     | { readonly transition: 'pause'; readonly substatusId: string }
     | { readonly transition: 'complete'; readonly substatusId?: string };
@@ -188,6 +191,7 @@ export function Composer({
       .join('\n\n');
   });
   const [sending, setSending] = useState<boolean>(false);
+  const [draftRunId, setDraftRunId] = useState<string>();
   const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
     readReplyAction(userId),
   );
@@ -313,6 +317,9 @@ export function Composer({
       content,
       // The files the text holds: one taken out of it does not go with the entry.
       ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
+      ...(mode === 'reply' && draftRunId
+        ? { agentDraftRunId: draftRunId }
+        : {}),
       ...(replyAction === 'wait' && pausedDefault
         ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
         : replyAction === 'done'
@@ -337,6 +344,7 @@ export function Composer({
       );
       if (!result) return;
       setChecking(false);
+      setDraftRunId(undefined);
       // Sent again after an unknown result: text edited meanwhile stays for its own send.
       if (!again || text.trim() === json.content) {
         setText('');
@@ -557,6 +565,16 @@ export function Composer({
                   : t('tickets.composer.failed')}
               </AlertDescription>
             </Alert>
+          ) : null}
+          {mode === 'reply' ? (
+            <AgentDraft
+              ticketId={ticket.id}
+              onUse={(words, runId) => {
+                setDraftRunId(runId);
+                // Beside what is already written, never over it.
+                changeText(text.trim() ? `${text}\n\n${words}` : words);
+              }}
+            />
           ) : null}
           <Field data-invalid={shownError ? true : undefined}>
             <DescriptionEditor

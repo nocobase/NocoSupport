@@ -12,7 +12,6 @@ import { changedRecord, isUncertain, reasonOf, statusOf } from '../errors.js';
 export const PRESET_KEYS = [
   'autoAssignment',
   'waitingCustomer',
-  'taskReturn',
   'reopening',
   'serviceExpiring',
   'slaReminders',
@@ -49,7 +48,6 @@ export interface Preset {
 export const SWITCH_FIELD: Readonly<Partial<Record<PresetKey, string>>> = {
   autoAssignment: 'enabled',
   waitingCustomer: 'waitingCustomerEnabled',
-  taskReturn: 'taskReturnEnabled',
   slaReminders: 'slaRemindersEnabled',
   taskDueSoon: 'taskDueSoonEnabled',
 };
@@ -61,8 +59,6 @@ export function presetTitleKey(key: PresetKey): string {
       return 'workflowPresets.assignment.title';
     case 'waitingCustomer':
       return 'workflowPresets.waiting.title';
-    case 'taskReturn':
-      return 'workflowPresets.taskReturn.title';
     case 'reopening':
       return 'workflowPresets.reopen.title';
     case 'serviceExpiring':

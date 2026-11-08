@@ -91,13 +91,13 @@ const isUnread = (lastReply: unknown, readAt: string | undefined): boolean => {
   if (!reply) return false;
   return !readAt || reply.getTime() > Date.parse(readAt);
 };
-/** The order a list grouped by status follows: what waits for the customer first, what has ended last. */
-const CUSTOMER_STATUS_GROUPS: readonly CustomerStatus[] = [
-  'waitingForYou',
-  'inProgress',
-  'resolved',
-  'closed',
-];
+/** Where a status stands in a list: what waits for the customer first, then what is under way, and what has ended together. */
+const CUSTOMER_STATUS_RANK: Readonly<Record<CustomerStatus, number>> = {
+  waitingForYou: 0,
+  inProgress: 1,
+  resolved: 2,
+  closed: 2,
+};
 
 // Schemas
 
@@ -191,6 +191,14 @@ const PortalTicket = z
       description:
         'Whether a message now reopens the ticket: it is finished, and within the reopen period.',
     }),
+    reopenWithinDays: z.number().int().meta({
+      description:
+        'How many days after finishing a message still reopens the ticket, for telling the customer beforehand.',
+    }),
+    reopensUntil: z.string().nullable().meta({
+      description:
+        'When a message stops reopening the ticket, while one still does (`reopensOnReply`); null otherwise.',
+    }),
     canResolve: z
       .boolean()
       .meta({ description: 'True while the ticket is open.' }),
@@ -210,6 +218,10 @@ const PortalMessage = z
     at: Instant,
     kind: z.enum(['customer', 'support']),
     author: z.object({ name: z.string() }),
+    byAgent: z.boolean().meta({
+      description:
+        'A reply an agent sent itself, which its content also says; `author.name` is empty.',
+    }),
     fromMe: z.boolean().meta({
       description:
         'Written by the calling contact (in the portal, or recorded by support on their behalf); a colleague of the same name is not.',
@@ -227,9 +239,23 @@ const PortalOverview = z
           id: z.string(),
           name: z.string(),
           status: z.enum(['notStarted', 'active', 'expiring']),
+          startDate: z.string(),
+          endDate: z.string(),
         }),
       )
       .meta({ description: 'The company’s services not yet over.' }),
+    submitters: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          ticketCount: z.number().int(),
+        }),
+      )
+      .meta({
+        description:
+          'Who submitted the tickets of the asked scope, and how many, most first.',
+      }),
     counts: z
       .object(
         Object.fromEntries(
@@ -252,11 +278,16 @@ const ListQuery = z.object({
         '`open` and `done` narrow by whether it is finished; the others by the status the customer is told.',
     }),
   q: Search.meta({
-    description: 'A number, with or without `#`, or words of the title.',
-  }),
-  group: z.enum(['status', 'contact']).optional().meta({
     description:
-      'Keeps the groups together across pages, `sort` ordering within each: `status` by what the customer is told, waiting for them first; `contact` by who submitted the ticket.',
+      'Part of a number, with or without `#`, or words of the title.',
+  }),
+  contactId: z.string().optional().meta({
+    description:
+      'Only what this contact submitted. Among the company’s; one’s own are all one’s own.',
+  }),
+  group: z.enum(['status']).optional().meta({
+    description:
+      'Keeps what the customer is told in order across pages, `sort` ordering within: waiting for them, then in progress, then what has ended, resolved and closed together.',
   }),
   page: Page,
   pageSize: PageSize,
@@ -523,15 +554,6 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }));
   };
 
-  /** Whether a customer's message can still reopen a finished ticket. */
-  const withinReopenPeriod = async (row: Row, now: Date): Promise<boolean> => {
-    const until = reopenUntil(
-      row.completedAt,
-      await reopenWithinDays(deps.runtime(), row),
-    );
-    return until !== null && now <= until;
-  };
-
   const detail = async (caller: PortalCaller, row: Row) => {
     const [summary] = await summaries(caller, [row]);
     const {
@@ -540,8 +562,10 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       preview: _preview,
       ...core
     } = summary;
+    const reopenDays = await reopenWithinDays(deps.runtime(), row);
+    const until = reopenUntil(row.completedAt, reopenDays);
     const reopens =
-      row.status === 'done' && (await withinReopenPeriod(row, new Date()));
+      row.status === 'done' && until !== null && new Date() <= until;
     return {
       ...core,
       description:
@@ -551,6 +575,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       canReply: reopens || row.status !== 'done',
       canResolve: row.status !== 'done',
       reopensOnReply: reopens,
+      reopenWithinDays: reopenDays,
+      reopensUntil: reopens && until ? until.toISOString() : null,
       descriptionFiles:
         (await filesOf(root(), 'ticket', [str(row.id)])).get(str(row.id)) ?? [],
       closedReason:
@@ -626,6 +652,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         at: iso(row.at),
         kind,
         author: { name },
+        byAgent: kind === 'support' && row.actorType === 'agent',
         fromMe,
         content: str(row.content),
         files: files.get(str(row.id)) ?? [],
@@ -704,7 +731,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       summary: 'Get the customer’s overview',
       operationId: 'getPortalOverview',
       description:
-        'What stands beside the list of tickets: the company’s services not yet over, without their dates or targets, and how the tickets of the scope stand. `company` needs the company to share tickets.',
+        'What stands beside the list of tickets: the company’s services not yet over, with their dates but not their targets, and how the tickets of the scope stand. `company` needs the company to share tickets.',
       responses: {
         '200': dataResponse(PortalOverview),
         ...apiErrorResponses,
@@ -712,11 +739,14 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }),
     apiValidator(
       'query',
-      z.object({ scope: z.enum(['mine', 'company']).default('mine') }),
+      z.object({
+        scope: z.enum(['mine', 'company']).default('mine'),
+        contactId: z.string().optional(),
+      }),
     ),
     async (c) => {
       const caller = c.get('portal');
-      const { scope } = c.req.valid('query');
+      const { scope, contactId } = c.req.valid('query');
       if (scope === 'company' && !caller.company.shareTickets)
         throw new ApiError({
           status: 'PERMISSION_DENIED',
@@ -746,25 +776,32 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         )(
           connection.query
             .selectFrom('tickets')
-            .select(['status', 'substatusId']),
+            .select(['status', 'substatusId', 'contactId']),
         ).execute(),
         connection.query
           .selectFrom('ticketSubstatuses')
           .select(['id', 'key'])
           .execute(),
       ]);
+      const submitterIds = [
+        ...new Set(tickets.map((ticket) => str(ticket.contactId))),
+      ];
+      const submitters = submitterIds.length
+        ? await connection.query
+            .selectFrom('contacts')
+            .select(['id', 'name'])
+            .where('id', 'in', submitterIds)
+            .execute()
+        : [];
       const services = terms.flatMap((term) => {
-        const status = serviceTermStatus(
-          {
-            startDate: str(term.startDate).slice(0, 10),
-            endDate: str(term.endDate).slice(0, 10),
-          },
-          today,
-          expiringDays,
-        );
+        const dates = {
+          startDate: str(term.startDate).slice(0, 10),
+          endDate: str(term.endDate).slice(0, 10),
+        };
+        const status = serviceTermStatus(dates, today, expiringDays);
         return status === 'expired'
           ? []
-          : [{ id: str(term.id), name: str(term.name), status }];
+          : [{ id: str(term.id), name: str(term.name), status, ...dates }];
       });
       const keys = new Map(
         substatuses.map((row) => [str(row.id), str(row.key)]),
@@ -772,11 +809,31 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       const counts = Object.fromEntries(
         CUSTOMER_STATUSES.map((status) => [status, 0]),
       ) as Record<CustomerStatus, number>;
-      for (const ticket of tickets)
+      for (const ticket of tickets) {
+        if (contactId && str(ticket.contactId) !== contactId) continue;
         counts[
           customerStatus(ticket.status, keys.get(str(ticket.substatusId)))
         ] += 1;
-      return c.json({ data: { services, counts } });
+      }
+      return c.json({
+        data: {
+          services,
+          // Whoever submits the most is likeliest to be looked for.
+          submitters: submitters
+            .map((row) => ({
+              id: str(row.id),
+              name: str(row.name),
+              ticketCount: tickets.filter(
+                (ticket) => str(ticket.contactId) === str(row.id),
+              ).length,
+            }))
+            .sort(
+              (a, b) =>
+                b.ticketCount - a.ticketCount || a.name.localeCompare(b.name),
+            ),
+          counts,
+        },
+      });
     },
   );
 
@@ -797,8 +854,17 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     }),
     apiValidator('query', ListQuery),
     async (c) => {
-      const { scope, status, q, group, page, pageSize, sort, order } =
-        c.req.valid('query');
+      const {
+        scope,
+        status,
+        q,
+        contactId,
+        group,
+        page,
+        pageSize,
+        sort,
+        order,
+      } = c.req.valid('query');
       const caller = c.get('portal');
       if (scope === 'company' && !caller.company.shareTickets)
         throw new ApiError({
@@ -808,6 +874,19 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           message: 'Your company does not share tickets among its contacts.',
         });
       const number = q ? /^(?:#|NS-)?(\d{1,9})$/i.exec(q.trim()) : null;
+      // Any part of a number finds it, as people recall one by a few digits. Worked out here, as the column is not text.
+      const numbered = number
+        ? (
+            await visibleTo(
+              caller,
+              scope,
+            )(
+              root().query.selectFrom('tickets').select(['id', 'number']),
+            ).execute()
+          )
+            .filter((row) => String(row.number).includes(number[1] ?? ''))
+            .map((row) => str(row.id))
+        : [];
       // What the customer is told comes from a status and a sub-status together, so it is worked out here, then asked by id.
       const told = (CUSTOMER_STATUSES as readonly string[]).includes(status)
         ? await (async () => {
@@ -845,22 +924,20 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         if (status === 'open')
           query = query.where('status', 'in', ['open', 'paused']);
         if (status === 'done') query = query.where('status', '=', 'done');
+        if (contactId) query = query.where('contactId', '=', contactId);
         // `in` an empty list is not valid SQL: no id is this one, so nothing matches.
         if (told) query = query.where('id', 'in', told.length ? told : ['']);
         if (q)
           query = query.where((eb) =>
             eb.or([
               eb('title', 'like', `%${q}%`),
-              ...(number ? [eb('number', '=', Number(number[1]))] : []),
+              ...(numbered.length > 0 ? [eb('id', 'in', numbered)] : []),
             ]),
           );
         return query;
       };
       const ordered = () =>
-        (group === 'contact'
-          ? filtered().orderBy('contactId', 'asc')
-          : filtered()
-        )
+        filtered()
           .orderBy(
             sort === 'lastActivityAt' ? 'customerActivityAt' : sort,
             order,
@@ -884,9 +961,9 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           substatuses.map((row) => [str(row.id), str(row.key)]),
         );
         const rank = (row: Row) =>
-          CUSTOMER_STATUS_GROUPS.indexOf(
-            customerStatus(row.status, keys.get(str(row.substatusId))),
-          );
+          CUSTOMER_STATUS_RANK[
+            customerStatus(row.status, keys.get(str(row.substatusId)))
+          ];
         const ids = [...candidates]
           .sort((a, b) => rank(a) - rank(b))
           .slice((page - 1) * pageSize, page * pageSize)

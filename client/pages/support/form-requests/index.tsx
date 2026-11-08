@@ -14,6 +14,7 @@ import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { FormRequest } from './types.js';
+import { useIntakeChanged } from '../live.js';
 
 /** Route `/form-requests`: what the web form brought in, waiting for a person. */
 export default function FormRequestsPage(): ReactElement {
@@ -24,6 +25,8 @@ export default function FormRequestsPage(): ReactElement {
   const request = useListData<{ data: FormRequest[]; meta: { total: number } }>(
     `formRequests?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
   );
+  // A request coming in, or dealt with elsewhere, shows at once.
+  useIntakeChanged('forms', request.reload);
   const columns: ColumnDef<FormRequest>[] = [
     {
       id: 'title',

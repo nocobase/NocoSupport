@@ -13,9 +13,15 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
+
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
+import {
+  HELP_SPACE,
+  INTERNAL_SPACE,
+} from '../../server/support/knowledge-spaces.js';
 import { DEMO_LOGOS } from '../../server/support/demo/logos.js';
 
 // Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
@@ -324,6 +330,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     '/portal/tickets?scope=mine&pageSize=100',
   );
   expect(mine.status).toBe(200);
+  // They have been following along: what waits for them and the latest replies stand out, not everything.
+  const unread = mine.body.data.filter((t: Body) => t.unread);
+  expect(unread.length).toBeGreaterThan(0);
+  expect(unread.length).toBeLessThan(5);
+  for (const t of mine.body.data)
+    if (t.customerStatus === 'waitingForYou') expect(t.unread).toBe(true);
   const seen = await Promise.all(
     mine.body.data.map(async (t: Body) => {
       // Removal has to take a customer's read mark with its ticket.
@@ -490,6 +502,42 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     staffName('agentA'),
     staffName('supervisor'),
   ]);
+  // A ticket as its customer submitted it carries each triage real runs found on it as it stood: each customer message
+  // left the one before expired, and the last waits for a person.
+  const triaged = zhCN.tickets.find((one) => one.key === 'udiUpload')!;
+  const triagedRow = listed.body.data.find(
+    (t: Body) => t.title === triaged.title,
+  );
+  const triages = await send(
+    demoLead,
+    'GET',
+    `/tickets/${triagedRow.id}/agentTriages`,
+  );
+  const tagName = (key: string) =>
+    zhCN.tags.find((tag) => tag.key === key)!.name;
+  expect(
+    triages.body.data.map((triage: Body) => ({
+      priority: triage.priority,
+      reason: triage.reason,
+      suggestions: triage.suggestions.map((one: Body) => [
+        one.action === 'addTag' ? one.tag.name : one.value,
+        one.status,
+      ]),
+    })),
+  ).toEqual(
+    triaged.triages!.map((triage, index) => {
+      const status =
+        index === triaged.triages!.length - 1 ? 'pending' : 'expired';
+      return {
+        priority: triage.priority,
+        reason: triage.reason,
+        suggestions: [
+          ...triage.tags.map((key) => [tagName(key), status]),
+          [triage.priority, status],
+        ],
+      };
+    }),
+  );
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,
@@ -508,6 +556,159 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     state: 'breached',
     remainingMinutes: expect.closeTo(-72 * 60, -1),
   });
+
+  // The demo's mailbox and its mail: every way mail waits for a person, is processed or is set aside.
+  const mailboxes = await query()
+    .selectFrom('supportMailboxes')
+    .select(['id', 'address', 'enabled'])
+    .execute();
+  expect(mailboxes).toEqual([
+    expect.objectContaining({ address: zhCN.mailbox.address }),
+  ]);
+  // Listed as the demo's, and still saved when what makes tickets changes, though no account is behind it.
+  const mailboxList = (await send(admin, 'GET', '/supportMailboxes')).body
+    .data as {
+    id: string;
+    demo: boolean;
+    [field: string]: unknown;
+  }[];
+  const demoMailbox = mailboxList.find((m) => m.demo)!;
+  expect(demoMailbox.address).toBe(zhCN.mailbox.address);
+  const saved = await send(
+    admin,
+    'PUT',
+    `/supportMailboxes/${demoMailbox.id}`,
+    {
+      serviceUserId: demoMailbox.serviceUserId,
+      accountId: demoMailbox.accountId,
+      identityId: demoMailbox.identityId,
+      displayName: 'NocoBase 支持',
+      enabled: true,
+      serviceId: null,
+      priority: 'high',
+      tagIds: [],
+      acknowledge: true,
+      ack: demoMailbox.ack,
+    },
+  );
+  expect(saved.status).toBe(200);
+  expect(saved.body.data).toMatchObject({
+    displayName: 'NocoBase 支持',
+    priority: 'high',
+  });
+  const mails = async () =>
+    (
+      await query()
+        .selectFrom('supportMailMessages')
+        .select([
+          'id',
+          'state',
+          'reason',
+          'outcome',
+          'processedById',
+          'ticketId',
+          'snapshot',
+        ])
+        .execute()
+    ).map((row) => ({
+      ...row,
+      from: String(
+        (
+          (typeof row.snapshot === 'string'
+            ? JSON.parse(row.snapshot)
+            : row.snapshot) as { message: { from: { address: string } } }
+        ).message.from.address,
+      ),
+    }));
+  const imported = await mails();
+  const reasons = (state: string) =>
+    imported
+      .filter((row) => row.state === state)
+      .map((row) => row.reason)
+      .sort();
+  expect(reasons('pending')).toEqual(
+    [
+      'MAIL_CONTACT_INACTIVE',
+      'MAIL_SENDER_UNKNOWN',
+      'MAIL_SENDER_UNKNOWN',
+      'MAIL_THREAD_CONFLICT',
+      'MAIL_THREAD_FORBIDDEN',
+      'MAIL_THREAD_NOT_FOUND',
+      'MAIL_TICKET_CLOSED',
+    ].sort(),
+  );
+  expect(reasons('retry')).toEqual([
+    'MAIL_CONTENT_INCOMPLETE',
+    'MAIL_PROCESSING_FAILED',
+  ]);
+  expect(reasons('ignored')).toEqual([
+    'MAIL_FILTERED',
+    'MAIL_FILTERED',
+    'MAIL_SENDER_UNKNOWN',
+  ]);
+  // Each email ticket came from a mail, one by a colleague's hand, and its contact's replies by mail joined it.
+  const processed = imported.filter((row) => row.state === 'processed');
+  const mailTickets = zhCN.tickets.filter((t) => t.source === 'email');
+  expect(processed.filter((row) => row.outcome === 'created')).toHaveLength(
+    mailTickets.length,
+  );
+  expect(
+    processed.filter((row) => row.outcome === 'created' && row.processedById),
+  ).toHaveLength(mailTickets.filter((t) => t.claimedBy).length);
+  expect(processed.filter((row) => row.outcome === 'added')).toHaveLength(
+    mailTickets
+      .flatMap((t) => t.steps)
+      .filter((step) => step.kind === 'customer' && step.viaMail).length,
+  );
+  // A reply to a closed ticket names it, as processing leaves it.
+  expect(
+    imported.find((row) => row.reason === 'MAIL_TICKET_CLOSED')?.ticketId,
+  ).toBeTruthy();
+  // Without a Mail account behind the demo's mailbox, its mail is still claimed and processed again, and what it sends
+  // is recorded as accepted rather than sent.
+  const prospect = imported.find(
+    (row) => row.from === 'sunting@qingshan-foods.example',
+  )!;
+  const claimed = await send(
+    admin,
+    'POST',
+    `/pendingMail/${prospect.id}/claim`,
+    {
+      companyId: String(
+        (
+          await query()
+            .selectFrom('supportDemoRecords')
+            .select('recordId')
+            .where('collection', '=', 'companies')
+            .executeTakeFirstOrThrow()
+        ).recordId,
+      ),
+      name: '孙婷',
+    },
+  );
+  expect(claimed.status).toBe(200);
+  const failed = imported.find(
+    (row) => row.reason === 'MAIL_PROCESSING_FAILED',
+  )!;
+  expect(
+    (await send(admin, 'POST', `/pendingMail/${failed.id}/retry`, {})).status,
+  ).toBe(200);
+  const now = await mails();
+  for (const id of [prospect.id, failed.id])
+    expect(now.find((row) => row.id === id)?.state).toBe('processed');
+  const acknowledged = await query()
+    .selectFrom('supportMailDeliveries')
+    .select(['status', 'submissionId'])
+    .where(
+      'ticketId',
+      'in',
+      now
+        .filter((row) => row.id === prospect.id || row.id === failed.id)
+        .map((row) => String(row.ticketId)),
+    )
+    .execute();
+  expect(acknowledged).toHaveLength(2);
+  expect(acknowledged.every((d) => d.status === 'accepted')).toBe(true);
 
   // A real ticket now uses a demo tag: the tag stays when the dataset goes.
   const demoTag = await query()
@@ -597,6 +798,21 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
+  for (const table of [
+    'supportMailboxes',
+    'supportMailMessages',
+    'supportMailThreads',
+    'supportMailDeliveries',
+  ] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
   expect(
     await query().selectFrom('ticketParticipants').select('id').execute(),
   ).toEqual([]);
@@ -605,6 +821,21 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toEqual([]);
   expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
     [],
+  );
+  // Numbering starts over at 1 where nothing is left, and carries on where a real ticket stays.
+  const counters = Object.fromEntries(
+    (
+      await query()
+        .selectFrom('supportCounters')
+        .select(['key', 'value'])
+        .where('key', 'in', ['ticketNumber', 'taskNumber', 'approvalNumber'])
+        .execute()
+    ).map((row) => [row.key, Number(row.value)]),
+  );
+  expect(counters.taskNumber).toBe(0);
+  expect(counters.approvalNumber).toBe(0);
+  expect(counters.ticketNumber).toBeGreaterThanOrEqual(
+    Number(realTicket.body.data.number),
   );
   expect(
     (await query().selectFrom('services').select('name').execute()).map(
@@ -675,8 +906,43 @@ test('reimport enables the same demo accounts after removal', async ({
   const initial = (await send(lead, 'GET', '/demoData')).body.data;
   expect(initial.error).toBeNull();
   expect(initial.status).toBe('present');
+  // The articles, in each space, as the dataset has them.
+  const docs = app.container.resolve(knowledgeToken).docs;
+  const articlesIn = async (space: typeof HELP_SPACE | typeof INTERNAL_SPACE) =>
+    (
+      await docs.tree({ userId: lead.user.id }, space, { archived: true })
+    ).spaces
+      .flatMap((entry) => entry.docs)
+      .filter((doc) =>
+        zhCN.articles.some(
+          (article) =>
+            article.title === doc.title && article.space === space.scope,
+        ),
+      );
+  const help = await articlesIn(HELP_SPACE);
+  const internal = await articlesIn(INTERNAL_SPACE);
+  expect(help).toHaveLength(
+    zhCN.articles.filter((article) => article.space === 'help').length,
+  );
+  expect(internal).toHaveLength(
+    zhCN.articles.filter((article) => article.space === 'internal').length,
+  );
+  expect([...help, ...internal].every((doc) => !doc.archivedAt)).toBe(true);
+  // Only the help space reaches a customer: an internal article is not among what the help center reads.
+  const fromHelpCenter = await docs.searchMany(
+    { userId: 'help-center' },
+    [HELP_SPACE, INTERNAL_SPACE],
+    zhCN.articles.find((article) => article.space === 'internal')!.title,
+  );
+  expect(fromHelpCenter.every((hit) => hit.scope === 'help')).toBe(true);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
+  // The plugin deletes no article: removal archives them.
+  expect(
+    [...(await articlesIn(HELP_SPACE)), ...(await articlesIn(INTERNAL_SPACE))]
+      .map((doc) => Boolean(doc.archivedAt))
+      .every(Boolean),
+  ).toBe(true);
   const demoUsers = await query()
     .selectFrom('user')
     .select(['id', 'disabledAt'])
@@ -696,6 +962,15 @@ test('reimport enables the same demo accounts after removal', async ({
   expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
     demoUsers.map((u) => String(u.id)).sort(),
   );
+  // The same articles come back out of the archive, not a second set.
+  const back = [
+    ...(await articlesIn(HELP_SPACE)),
+    ...(await articlesIn(INTERNAL_SPACE)),
+  ];
+  expect(back.map((doc) => doc.id).sort()).toEqual(
+    [...help, ...internal].map((doc) => doc.id).sort(),
+  );
+  expect(back.every((doc) => !doc.archivedAt)).toBe(true);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');

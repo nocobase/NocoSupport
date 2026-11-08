@@ -14,7 +14,7 @@ const sources: readonly MigrationSource[] = [
   },
 ];
 
-describeMigration('202611060020_add_github_tasks', {
+describeMigration('202611080050_add_github_tasks', {
   sources,
   up: async ({ expectCollection }) => {
     await expectCollection('tasks').toHaveField('source', { nullable: false });

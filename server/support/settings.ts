@@ -47,6 +47,58 @@ export const PortalSettings = z.strictObject({
 });
 export type PortalSettings = z.infer<typeof PortalSettings>;
 
+/**
+ * The agents as a whole, and the chat model they use. Saving it records who turned them on, whose word every run then
+ * goes on.
+ */
+export const AgentSettings = z.strictObject({
+  enabled: z.boolean(),
+  model: z
+    .strictObject({
+      modelService: z.string().min(1).max(255),
+      model: z.string().min(1).max(255),
+    })
+    .nullable(),
+  /** The boundary: whether triage proposes tags and a priority for a person to decide, or does nothing. */
+  triage: z.enum(['suggest', 'off']).default('suggest'),
+  /** Whether a ticket's page offers a summary of it. */
+  summary: z.enum(['on', 'off']).default('on'),
+  /**
+   * The customer agent, which prepares a reply as soon as a customer writes: off; trying, where what it prepares is only
+   * recorded, to be judged before anyone sees it; suggesting, where it waits in the reply box for a person to send; or
+   * sending, where a reply it can rest on the help center goes out marked as an agent's, while `customerTrust` holds.
+   */
+  customerAgent: z.enum(['off', 'test', 'suggest', 'auto']).default('off'),
+  /** Whether a task done for a ticket has the customer's follow-up drafted, for its owner to send. */
+  followUp: z.enum(['suggest', 'off']).default('suggest'),
+  /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
+  grouping: z.enum(['suggest', 'off']).default('suggest'),
+  /**
+   * Whether replies customers were sent are sampled and reviewed for the team. Off until an administrator turns it on,
+   * since it judges colleagues' work as well as the agents'.
+   */
+  review: z.enum(['on', 'off']).default('off'),
+  /** Whether each week's tickets are summed up for the team, and owners told when a company's tickets jump. */
+  insights: z.enum(['on', 'off']).default('on'),
+  /**
+   * What sending directly needs, read again before every reply: of the latest `sample` drafts a person decided, at least
+   * `unchangedPercent` went out as drafted. Below it the agent drafts for a person again until the figures recover.
+   */
+  customerTrust: z
+    .strictObject({
+      sample: z.number().int().min(20).max(500),
+      unchangedPercent: z.number().int().min(70).max(100),
+    })
+    .default({ sample: 30, unchangedPercent: 90 }),
+});
+export type AgentSettings = z.infer<typeof AgentSettings>;
+
+/** The public help center. Off until someone has looked at what the help space holds. */
+export const HelpCenterSettings = z.strictObject({
+  enabled: z.boolean(),
+});
+export type HelpCenterSettings = z.infer<typeof HelpCenterSettings>;
+
 /** The public web form. It needs a mailbox, since email is how someone who filled it in hears back. */
 export const WebFormSettings = z.strictObject({
   enabled: z.boolean(),
@@ -124,6 +176,25 @@ export const SETTINGS = {
   portal: {
     schema: PortalSettings,
     defaults: { enabled: true } satisfies PortalSettings,
+  },
+  agent: {
+    schema: AgentSettings,
+    defaults: {
+      enabled: false,
+      model: null,
+      triage: 'suggest',
+      summary: 'on',
+      customerAgent: 'off',
+      followUp: 'suggest',
+      grouping: 'suggest',
+      review: 'off',
+      insights: 'on',
+      customerTrust: { sample: 30, unchangedPercent: 90 },
+    } satisfies AgentSettings,
+  },
+  helpCenter: {
+    schema: HelpCenterSettings,
+    defaults: { enabled: false } satisfies HelpCenterSettings,
   },
   webForm: {
     schema: WebFormSettings,

@@ -28,10 +28,6 @@ export const SERVICES_SETTINGS = 'support.services';
 /** The tag dictionary settings item. */
 export const TAGS_SETTINGS = 'support.tags';
 /** The ticket sub-status dictionary settings item. */
-/** The approval item dictionary settings item. */
-export const APPROVAL_ITEMS_SETTINGS = 'support.approvalItems';
-/** The approval rules settings item: who approves what. */
-export const APPROVAL_RULES_SETTINGS = 'support.approvalRules';
 /** The auto-assignment rules settings item: who gets a ticket created without an owner. */
 export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
 /** Attachments: the upload policy, the storage status and the file list (metadata only). */
@@ -57,6 +53,10 @@ export const WECHAT_SETTINGS = 'support.wechat';
 export const WEB_FORM_SETTINGS = 'support.webForm';
 /** What the web form brought in, waiting for someone to make it a ticket or set it aside. */
 export const FORM_REQUESTS_SETTINGS = 'support.formRequests';
+/** The agents: whether they are on and with which model (`update`), and what they did (`read`). */
+export const AGENT_SETTINGS = 'support.agent';
+/** The public help center: whether it is open. */
+export const HELP_CENTER_SETTINGS = 'support.helpCenter';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
 

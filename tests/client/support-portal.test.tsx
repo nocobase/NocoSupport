@@ -71,6 +71,8 @@ const ticket = {
   lastActivityAt: '2026-10-29T09:00:00.000Z',
   canReply: true,
   canResolve: true,
+  reopenWithinDays: 30,
+  reopensUntil: null,
 };
 const messages = {
   data: [
@@ -93,7 +95,16 @@ let postMessage: (call: ApiCall) => unknown;
 let resolveAnswer: () => unknown;
 let createAnswer: (call: ApiCall) => unknown;
 const overview = {
-  services: [{ id: 'cs-1', name: 'Premium', status: 'expiring' }],
+  services: [
+    {
+      id: 'cs-1',
+      name: 'Premium',
+      status: 'expiring',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    },
+  ],
+  submitters: [{ id: 'contact-2', name: 'Han Mei', ticketCount: 4 }],
   counts: { inProgress: 2, waitingForYou: 1, resolved: 3, closed: 0 },
 };
 let overviewAnswer: () => unknown = () => ({ data: overview });
@@ -304,10 +315,9 @@ describe('portal list', () => {
     );
     const link = await screen.findByRole('link', { name: /Export fails/u });
     expect(link).toHaveAttribute('href', '/portal/tickets/mine/t-1');
-    // The rows stand under their status.
-    expect(
-      screen.getByRole('region', { name: enUS.portal.status.waitingForYou }),
-    ).toContainElement(link);
+    // Each row says its status, and what waits for the customer stands out.
+    expect(link).toHaveTextContent(enUS.portal.status.waitingForYou);
+    expect(link.className).toContain('--status-warning-background');
     // The number leads the title.
     expect(link).toHaveTextContent(/^#\d+Export fails/u);
     // What was last said, and whose it is.
@@ -328,32 +338,50 @@ describe('portal list', () => {
     );
   });
 
-  it('filters by status through the header menu', async () => {
+  it('searches from a box in the header, with no filter menu beside it', async () => {
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Export fails/u });
 
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    expect(
+      screen.queryByRole('button', { name: enUS.listToolbar.filters }),
+    ).toBeNull();
+    await userEvent.type(
+      screen.getByRole('textbox', { name: enUS.listToolbar.searchIn.tickets }),
+      'export',
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', {
-        name: enUS.portal.list.status.field,
-      }),
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'portal/tickets',
+          query: expect.objectContaining({ scope: 'mine', q: 'export' }),
+        }),
+      ),
     );
+  });
+
+  it('says it sorts, and orders the list by what is chosen', async () => {
+    await render('/portal/tickets/mine');
+    await screen.findByRole('link', { name: /Export fails/u });
+
+    const sort = screen.getByRole('button', {
+      name: enUS.portal.list.sort.label,
+    });
+    expect(sort).toHaveTextContent(enUS.portal.list.sort.activity);
+    await userEvent.click(sort);
     await userEvent.click(
       await screen.findByRole('menuitemradio', {
-        name: enUS.portal.list.status.done,
+        name: enUS.portal.list.sort.created,
       }),
     );
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         expect.objectContaining({
           path: 'portal/tickets',
-          query: expect.objectContaining({ scope: 'mine', status: 'done' }),
+          query: expect.objectContaining({ sort: 'createdAt' }),
         }),
       ),
     );
+    expect(sort).toHaveTextContent(enUS.portal.list.sort.created);
   });
 
   it('sends 公司的 back to 我的 when the company does not share tickets', async () => {
@@ -390,7 +418,7 @@ describe('portal list', () => {
     ).toHaveLength(1);
   });
 
-  it("shows every status grouped by status, and among the company's can group by submitter instead", async () => {
+  it("lists every status by default, and among the company's filters by submitter", async () => {
     listAnswer = () =>
       page([
         {
@@ -410,39 +438,36 @@ describe('portal list', () => {
       ]);
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Second/u });
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'portal/tickets',
-        query: expect.objectContaining({ scope: 'mine', group: 'status' }),
-      }),
+    const lists = api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'portal/tickets');
+    expect(lists.at(-1)?.query).toMatchObject({
+      scope: 'mine',
+      group: 'status',
+    });
+    expect(lists.at(-1)?.query).not.toHaveProperty('status');
+    expect(screen.getByRole('link', { name: /Second/u })).toHaveTextContent(
+      enUS.portal.status.waitingForYou,
     );
+    expect(screen.getByRole('link', { name: /Third/u })).toHaveTextContent(
+      enUS.portal.status.closed,
+    );
+    // One's own are all one's own.
     expect(
-      within(
-        screen.getByRole('region', { name: enUS.portal.status.waitingForYou }),
-      ).getByRole('link', { name: /Second/u }),
-    ).toBeInTheDocument();
-    expect(
-      within(
-        screen.getByRole('region', { name: enUS.portal.status.closed }),
-      ).getByRole('link', { name: /Third/u }),
-    ).toBeInTheDocument();
-    // One's own tickets have nothing else to group by.
-    expect(
-      screen.queryByRole('combobox', { name: enUS.portal.list.group.label }),
+      screen.queryByRole('region', { name: enUS.portal.list.submitter.label }),
     ).not.toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole('link', { name: enUS.portal.list.tabs.company }),
     );
+    const submitters = await screen.findByRole('region', {
+      name: enUS.portal.list.submitter.label,
+    });
+    expect(submitters).toHaveTextContent('Han Mei4');
+    // Few enough to see at a glance.
+    expect(within(submitters).queryByRole('textbox')).not.toBeInTheDocument();
     await userEvent.click(
-      await screen.findByRole('combobox', {
-        name: enUS.portal.list.group.label,
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', {
-        name: enUS.portal.list.group.contact,
-      }),
+      within(submitters).getByRole('link', { name: /Han Mei/u }),
     );
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -450,14 +475,25 @@ describe('portal list', () => {
           path: 'portal/tickets',
           query: expect.objectContaining({
             scope: 'company',
-            group: 'contact',
+            contactId: 'contact-2',
           }),
         }),
       ),
     );
-    expect(
-      await screen.findByRole('region', { name: row.contact.name }),
-    ).toBeInTheDocument();
+    // The card beside the list counts what the list shows.
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/overview',
+        query: expect.objectContaining({ contactId: 'contact-2' }),
+      }),
+    );
+    // Leaving for one's own takes the filter off.
+    await userEvent.click(
+      screen.getByRole('link', { name: enUS.portal.list.tabs.mine }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('contact='),
+    );
   });
 
   it('shows the access-ended page when the portal refuses the person', async () => {
@@ -648,11 +684,20 @@ describe('portal ticket page', () => {
         customerStatus: 'resolved',
         canResolve: false,
         reopensOnReply: true,
+        // A minute over, so the time passing during the test still reads as three days and five hours.
+        reopensUntil: new Date(
+          Date.now() + 3 * 86_400_000 + 5 * 3_600_000 + 60_000,
+        ).toISOString(),
       },
     });
     const page = await render('/portal/tickets/mine/t-1');
     expect(
-      await screen.findByText(enUS.portal.ticket.reopensOnReplyNote),
+      await screen.findByText(
+        enUS.portal.ticket.reopensOnReplyNote.replace(
+          '{{remaining}}',
+          '3 days 5 hours',
+        ),
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(enUS.portal.ticket.newTicket),
@@ -748,6 +793,29 @@ describe('portal ticket page', () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows a ticket made from a mail once, as the customer's message", async () => {
+    const body = 'The export says permission denied.';
+    ticketAnswer = () => ({ data: { ...ticket, description: body } });
+    messagesAnswer = () => ({
+      ...messages,
+      data: [
+        {
+          id: 'm-mail',
+          at: '2026-10-29T08:00:00.000Z',
+          kind: 'customer',
+          fromMe: true,
+          author: { name: 'Li Lei' },
+          content: body,
+        },
+        ...messages.data,
+      ],
+    });
+    await render('/portal/tickets/mine/t-1');
+
+    expect(await screen.findByText(body)).toBeInTheDocument();
+    expect(screen.getAllByText(body)).toHaveLength(1);
+  });
+
   it('keeps the text and says why when the ticket closed meanwhile', async () => {
     postMessage = () => apiError(409, 'STATE_CHANGED');
     await render('/portal/tickets/mine/t-1');
@@ -782,6 +850,9 @@ describe('portal ticket page', () => {
     expect(confirm).toHaveTextContent(
       enUS.portal.resolve.title.replace('{{title}}', ticket.title),
     );
+    expect(confirm).toHaveTextContent(
+      enUS.portal.resolve.description_other.replace('{{count}}', '30'),
+    );
     await userEvent.click(
       within(confirm).getByRole('button', {
         name: enUS.portal.resolve.confirm,
@@ -814,58 +885,12 @@ describe('portal ticket page', () => {
   });
 });
 
-describe('finished tickets', () => {
+describe('searching the list', () => {
   beforeEach(() => {
     overviewAnswer = () => ({ data: overview });
   });
 
-  it('are left out by default, a link away with their count; a search looks through them', async () => {
-    await render('/portal/tickets/mine');
-    const link = await screen.findByRole('link', {
-      name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
-    });
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'portal/tickets',
-        query: expect.objectContaining({ status: 'open' }),
-      }),
-    );
-
-    await userEvent.click(link);
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'portal/tickets',
-          query: expect.objectContaining({ status: 'done' }),
-        }),
-      ),
-    );
-    // There already: nothing to link to.
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('link', {
-          name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
-        }),
-      ).toBeNull(),
-    );
-
-    // And back again.
-    await userEvent.click(
-      await screen.findByRole('link', {
-        name: enUS.portal.list.showUnfinished.replace('{{count}}', '3'),
-      }),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).not.toHaveTextContent('status='),
-    );
-    expect(
-      await screen.findByRole('link', {
-        name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('are searched along with the rest', async () => {
+  it('looks through tickets of every status', async () => {
     await render('/portal/tickets/mine?q=export');
     await screen.findByRole('link', { name: /Export fails/u });
     const lists = api.mock.calls
@@ -873,21 +898,6 @@ describe('finished tickets', () => {
       .filter((call) => call.path === 'portal/tickets');
     expect(lists.at(-1)?.query).toMatchObject({ q: 'export' });
     expect(lists.at(-1)?.query).not.toHaveProperty('status');
-  });
-
-  it('does not read as no tickets at all when only finished ones are left', async () => {
-    listAnswer = () => page([]);
-    await render('/portal/tickets/mine');
-
-    expect(
-      await screen.findByText(enUS.portal.list.noUnfinished),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(enUS.portal.list.empty.title)).toBeNull();
-    expect(
-      screen.getByRole('link', {
-        name: enUS.portal.list.showFinished.replace('{{count}}', '3'),
-      }),
-    ).toBeInTheDocument();
   });
 });
 
@@ -912,6 +922,7 @@ describe('what stands around the list', () => {
     });
     expect(services).toHaveTextContent('Premium');
     expect(services).toHaveTextContent(enUS.companyServices.status.expiring);
+    expect(services).toHaveTextContent(/Until .*2026/u);
     const tickets = screen.getByRole('region', {
       name: enUS.portal.list.overview,
     });
@@ -948,7 +959,7 @@ describe('what stands around the list', () => {
     );
   });
 
-  it('shows every ticket from All, and a second click takes it off', async () => {
+  it('stands on All unless a status is chosen, and comes back to it', async () => {
     await render('/portal/tickets/mine');
     const tickets = await screen.findByRole('region', {
       name: enUS.portal.list.overview,
@@ -956,22 +967,23 @@ describe('what stands around the list', () => {
     const all = within(tickets).getByRole('link', {
       name: new RegExp(enUS.portal.list.status.all, 'u'),
     });
+    expect(all).toHaveAttribute('aria-current', 'true');
 
-    await userEvent.click(all);
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'portal/tickets',
-          query: expect.objectContaining({ status: 'all' }),
-        }),
-      ),
+    await userEvent.click(
+      within(tickets).getByRole('link', {
+        name: new RegExp(enUS.portal.status.closed, 'u'),
+      }),
     );
-    await waitFor(() => expect(all).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('status=closed'),
+    );
+    await waitFor(() => expect(all).not.toHaveAttribute('aria-current'));
 
     await userEvent.click(all);
     await waitFor(() =>
       expect(screen.getByTestId('location')).not.toHaveTextContent('status='),
     );
+    await waitFor(() => expect(all).toHaveAttribute('aria-current', 'true'));
   });
 
   it('counts the company’s on the company tab, as All tickets, and its links stay there', async () => {
@@ -1001,6 +1013,44 @@ describe('what stands around the list', () => {
       expect(screen.getByTestId('location')).toHaveTextContent(
         '/portal/tickets/company?status=resolved',
       ),
+    );
+  });
+
+  it('offers a search once there are many submitters, and a second click takes one off', async () => {
+    overviewAnswer = () => ({
+      data: {
+        ...overview,
+        submitters: ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].map((name) => ({
+          id: `c-${name}`,
+          name,
+          ticketCount: 1,
+        })),
+      },
+    });
+    await render('/portal/tickets/company');
+    const submitters = await screen.findByRole('region', {
+      name: enUS.portal.list.submitter.label,
+    });
+    const search = within(submitters).getByRole('textbox', {
+      name: enUS.portal.list.submitter.search,
+    });
+    await userEvent.type(search, 'nobody');
+    expect(
+      await within(submitters).findByText(enUS.portal.list.submitter.none),
+    ).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'flo');
+    expect(within(submitters).queryByRole('link', { name: /Ann/u })).toBeNull();
+    const flo = within(submitters).getByRole('link', { name: /Flo/u });
+
+    await userEvent.click(flo);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('contact=c-Flo'),
+    );
+    await waitFor(() => expect(flo).toHaveAttribute('aria-current', 'true'));
+    await userEvent.click(flo);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('contact='),
     );
   });
 

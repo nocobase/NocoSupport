@@ -70,6 +70,7 @@ import {
   TICKET_TASKS_TITLE_ID,
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
+import { TicketAgentCard } from './agent-card.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -90,6 +91,7 @@ import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
+import { useTicketsChanged } from '../../live.js';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -262,6 +264,12 @@ function TicketPageContent({
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [reloadTicket, reloadNewest]);
+  // And at once when this ticket is changed, by anyone or by mail coming in; the minute above catches what is not said.
+  useTicketsChanged((ids) => {
+    if (ids.length > 0 && !ids.includes(ticketId)) return;
+    reloadTicket();
+    reloadNewest();
+  });
 
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
@@ -363,7 +371,7 @@ function TicketPageContent({
         ticket ? (
           <>
             <span className='tabular-nums'>{format.number(ticket.number)}</span>
-            <TicketChannel source={ticket.source} />
+            <TicketChannel source={ticket.source} large />
             {ticket.sla.status !== 'none' ? (
               <TicketSlaBadge
                 sla={ticket.sla}
@@ -568,6 +576,13 @@ function TicketPageContent({
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
         <aside className={ASIDE}>
+          <TicketAgentCard
+            ticket={ticket}
+            onSaved={onSaved}
+            onNotFound={onNotFound}
+            revision={request.revision}
+            onAssisted={refreshAll}
+          />
           <PropertiesCard
             ticket={ticket}
             onSaved={onSaved}

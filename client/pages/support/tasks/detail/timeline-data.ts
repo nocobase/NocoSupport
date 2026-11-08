@@ -100,22 +100,26 @@ export function taskActivitySentence(
         number: ticket(value?.to ?? value?.from),
       });
     }
-    case 'externalLinked':
+    case 'externalLinked': {
+      const key = change('externalKey')?.to;
       return t('tasks.activity.externalLinked', {
         actor,
-        key: String(change('externalKey')?.to ?? ''),
+        key: typeof key === 'string' ? key : '',
       });
-    case 'externalUnlinked':
+    }
+    case 'externalUnlinked': {
+      const key = change('externalKey')?.from;
       return t('tasks.activity.externalUnlinked', {
         actor,
-        key: String(change('externalKey')?.from ?? ''),
+        key: typeof key === 'string' ? key : '',
       });
+    }
     case 'externalUpdated': {
       const title = change('title');
       return title
         ? t('tasks.activity.externalTitle', {
             actor,
-            to: String(title.to ?? ''),
+            to: typeof title.to === 'string' ? title.to : '',
           })
         : t('tasks.activity.externalDescription', { actor });
     }

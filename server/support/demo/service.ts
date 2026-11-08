@@ -5,6 +5,7 @@
 // failed dataset is removed like a present one.
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
 import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server';
 import { executeIdempotentMutation } from '@nocobase/app-server/router';
@@ -69,6 +70,8 @@ export interface SupportDemoDependencies {
     userId: string,
   ) => Promise<void>;
   readonly inApp: () => InAppStore | undefined;
+  /** Where the dataset's help and internal articles go. */
+  readonly knowledge: () => Knowledge;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -338,6 +341,7 @@ export class SupportDemo {
         users: this.deps.users(),
         accounts: this.deps.accounts(),
         withoutRoles: this.deps.withoutRoles,
+        knowledge: this.deps.knowledge(),
         content: demoContent[language],
         now,
         progress: this.progress,
@@ -370,6 +374,7 @@ export class SupportDemo {
         users: this.deps.users(),
         accounts: this.deps.accounts(),
         inApp: this.deps.inApp(),
+        knowledge: this.deps.knowledge(),
         actorId,
         progress: this.progress,
         warn: this.deps.warn,

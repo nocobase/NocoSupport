@@ -30,10 +30,11 @@ import {
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
 import { emitTicketWebhooks } from '../support/webhook-events.js';
-import { ruleApprover } from '../support/approvals.js';
+import { configuredApprovers } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
+import { queueFollowUp, queueFollowUps } from '../support/agent-runs.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
 import { approvalNotices } from '../support/inbox-senders.js';
 import {
@@ -153,9 +154,15 @@ export function ticketLifecycleServices(
   };
 }
 
+/** Whether a transition may give the agents work: not when the demo dataset writes its story. */
+interface AgentWork {
+  readonly agents: boolean;
+}
+
 /** The tasks lifecycle's writes, through the transaction a transition runs in. */
 export function taskLifecycleServices(
   connection: DatabaseConnection,
+  { agents }: AgentWork = { agents: true },
 ): TaskLifecycleServices {
   const entry = (actorSystem: boolean | undefined, actorId: string) => ({
     actorType: actorSystem ? 'system' : 'person',
@@ -216,6 +223,8 @@ export function taskLifecycleServices(
             actorId,
             entryId,
           });
+          // What the task means for each customer is drafted for the ticket's owner to send.
+          if (agents) await queueFollowUps(connection, taskId, new Date());
         } catch (error) {
           inboxRuntime.current?.warn(
             "Telling tickets' owners about a task failed.",
@@ -233,6 +242,7 @@ export function taskLifecycleServices(
 /** The approvals lifecycle's reads and writes, through the transaction a transition runs in. */
 export function approvalLifecycleServices(
   connection: DatabaseConnection,
+  { agents }: AgentWork = { agents: true },
 ): ApprovalLifecycleServices {
   return {
     approvals: {
@@ -255,7 +265,7 @@ export function approvalLifecycleServices(
         (await activeUsers(connection, [userId])).has(userId),
       personName: async (userId) =>
         (await userNames(connection, [userId])).get(userId)?.name ?? null,
-      ruleApprover: (input) => ruleApprover(connection, input),
+      configuredApprovers: (input) => configuredApprovers(connection, input),
     },
     timeline: {
       ticket: async (ticketId, { at, actor, action, changes }) => {
@@ -281,10 +291,18 @@ export function approvalLifecycleServices(
       },
     },
     inbox: {
-      approval: (record, fact, actorId) =>
-        noticeSafely(connection, 'approval', (savepoint) =>
+      approval: async (record, fact, actorId) => {
+        await noticeSafely(connection, 'approval', (savepoint) =>
           approvalNotices(savepoint, record, fact, actorId),
-        ),
+        );
+        // What the decision means for the customer is drafted for the ticket's owner to send.
+        if (
+          agents &&
+          (fact === 'approved' || fact === 'rejected') &&
+          record.ticketId
+        )
+          await queueFollowUp(connection, String(record.ticketId), new Date());
+      },
     },
   };
 }
@@ -294,6 +312,7 @@ export function registerLifecycles(
   runtime: LifecycleRuntime,
   database: DatabaseManager,
   parameters: LifecycleParameterStore,
+  work: AgentWork = { agents: true },
 ): void {
   runtime.register(ticketLifecycle, {
     // A transition hands its transaction's connection; outside one, reads go through the default connection.
@@ -310,12 +329,18 @@ export function registerLifecycles(
     services: (handle) =>
       approvalLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
+        work,
       ),
+    parameterConfiguration: {
+      store: parameters,
+      scope: () => LIFECYCLE_PARAMETER_SCOPE,
+    },
   });
   runtime.register(taskLifecycle, {
     services: (handle) =>
       taskLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
+        work,
       ),
   });
 }
@@ -336,7 +361,8 @@ export function createClockedLifecycleRuntime(
     }),
     clock,
   });
-  registerLifecycles(runtime, database, parameters);
+  // The story's tasks and approvals are history: they give the agents nothing to do.
+  registerLifecycles(runtime, database, parameters, { agents: false });
   return runtime;
 }
 
@@ -355,12 +381,15 @@ export default class LifecycleProvider extends ServiceProvider<Application> {
       this.parameters(),
     );
     // The preset workflows read the tickets lifecycle's saved groups where no transition runs (the reminder sweep).
+    // A caller may hand the root connection, which is no transaction: the store reads on its own then.
     presetParameters.current = async (groupKey, transaction) =>
       (
         await this.parameters().read(
           LIFECYCLE_PARAMETER_SCOPE,
           groupKey,
-          transaction,
+          transaction && transaction !== this.database().connection()
+            ? transaction
+            : undefined,
         )
       )?.values;
   }

@@ -41,9 +41,24 @@ async function setup(
     clients?: () => unknown;
     portal?: (call: ApiCall) => unknown;
     feishu?: () => unknown;
+    impact?: (call: ApiCall) => unknown;
   } = {},
 ) {
   const api = vi.fn((call: ApiCall) => {
+    if (call.path === 'supportSettings/portalImpact')
+      return (
+        answers.impact?.(call) ?? {
+          data: {
+            values: {
+              unsure: 'normal',
+              self: 'normal',
+              team: 'high',
+              business: 'urgent',
+            },
+            version: 1,
+          },
+        }
+      );
     if (call.path === 'supportSettings/portal')
       return (
         answers.portal?.(call) ?? {
@@ -272,6 +287,70 @@ it('turns the portal off after asking, and shows what was saved', async () => {
       json: { version: 2, values: { enabled: false } },
     }),
   );
+});
+
+it('sets the priority by impact below the channels, for the portal and the API alike', async () => {
+  const api = await setup(
+    { 'settings:support.workflows': ['read', 'update'] },
+    {
+      impact: (call) => ({
+        data: {
+          values: {
+            unsure: 'normal',
+            self: call.method === 'PUT' ? 'low' : 'normal',
+            team: 'high',
+            business: 'urgent',
+          },
+          version: call.method === 'PUT' ? 2 : 1,
+        },
+      }),
+    },
+  );
+  const card = (
+    await screen.findByRole('heading', {
+      name: enUS.workflowPresets.portalImpact.title,
+    })
+  ).closest('[data-setting]') as HTMLElement;
+  // Not one of the channel cards: it serves two of them.
+  expect(card.closest('li')).toBeNull();
+  await userEvent.click(
+    within(card).getByRole('combobox', { name: enUS.tickets.impact.self }),
+  );
+  await userEvent.click(
+    await screen.findByRole('option', { name: enUS.services.priority.low }),
+  );
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'supportSettings/portalImpact',
+        method: 'PUT',
+        json: {
+          version: 1,
+          values: {
+            unsure: 'normal',
+            self: 'low',
+            team: 'high',
+            business: 'urgent',
+          },
+        },
+      }),
+    ),
+  );
+});
+
+it('leaves the priority by impact out for who may not read the workflow settings', async () => {
+  const api = await setup(both);
+  await screen.findByText(copy.api.summary_one.replace('{{count}}', '1'));
+  expect(
+    screen.queryByRole('heading', {
+      name: enUS.workflowPresets.portalImpact.title,
+    }),
+  ).toBeNull();
+  expect(
+    api.mock.calls.some(
+      ([call]) => call.path === 'supportSettings/portalImpact',
+    ),
+  ).toBe(false);
 });
 
 it('shows the portal state but no switch to who may only read it', async () => {

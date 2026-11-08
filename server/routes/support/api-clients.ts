@@ -17,6 +17,8 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { companyLogos } from '../../support/files.js';
+import { CompanySummary } from './schemas.js';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -319,7 +321,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         'One short page of active companies, by name. Requires `support.apiClients` `update`.',
       responses: {
         '200': dataResponse(
-          z.array(z.object({ id: z.string(), name: z.string() })),
+          CompanySummary.pick({ id: true, name: true, logo: true }).array(),
         ),
         ...apiErrorResponses,
       },
@@ -329,12 +331,18 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
       const { q } = c.req.valid('query');
       let query = root()
         .query.selectFrom('companies')
-        .select(['id', 'name'])
+        .select(['id', 'name', 'logoFileId'])
         .where('status', '=', 'active');
       if (q) query = query.where('name', 'like', `%${q}%`);
       const rows = await query.orderBy('name', 'asc').limit(20).execute();
+      // With its logo, as every company picker shows one.
+      const logos = await companyLogos(root(), rows);
       return c.json({
-        data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),
+        data: rows.map((row) => ({
+          id: str(row.id),
+          name: str(row.name),
+          logo: logos.get(str(row.id)) ?? null,
+        })),
         meta: { total: rows.length },
       });
     },

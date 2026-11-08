@@ -34,10 +34,13 @@ import {
   TICKET_SOURCES,
   type AssignmentRule,
 } from '../../support/assignment.js';
+import { customerTrustOf } from '../../support/agent-runs.js';
 import { ticketParameters } from '../../support/presets.js';
 import {
   ASSIGNMENT_RULES_SETTINGS,
   FILES_SETTINGS,
+  AGENT_SETTINGS,
+  HELP_CENTER_SETTINGS,
   WEB_FORM_SETTINGS,
   WORKFLOWS_SETTINGS,
 } from '../../support/resources.js';
@@ -45,6 +48,7 @@ import {
   readSetting,
   saveSetting,
   SETTINGS,
+  type AgentSettings,
   type WebFormSettings,
   settingHistory,
   type SettingKey,
@@ -209,6 +213,8 @@ const ReminderValues = SETTINGS.reminders.schema;
 const AssignmentValues = SETTINGS.assignment.schema;
 const PortalImpactValues = SETTINGS.portalImpact.schema;
 const PortalValues = SETTINGS.portal.schema;
+const AgentValues = SETTINGS.agent.schema;
+const HelpCenterValues = SETTINGS.helpCenter.schema;
 const WebFormValues = SETTINGS.webForm.schema;
 const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
@@ -238,6 +244,8 @@ const SettingParams = z.object({
     'assignment',
     'portalImpact',
     'portal',
+    'agent',
+    'helpCenter',
     'webForm',
     'uploads',
   ]),
@@ -252,7 +260,6 @@ const Preset = z
     key: z.enum([
       'autoAssignment',
       'waitingCustomer',
-      'taskReturn',
       'reopening',
       'serviceExpiring',
       'slaReminders',
@@ -799,7 +806,11 @@ export function presetRoutes(
         ? FILES_SETTINGS
         : key === 'webForm'
           ? WEB_FORM_SETTINGS
-          : ASSIGNMENT_RULES_SETTINGS;
+          : key === 'agent'
+            ? AGENT_SETTINGS
+            : key === 'helpCenter'
+              ? HELP_CENTER_SETTINGS
+              : ASSIGNMENT_RULES_SETTINGS;
   /** Admits a caller who may `action` any of the record's settings items. */
   const settingGuard =
     (action: 'read' | 'update'): MiddlewareHandler<SupportEnv> =>
@@ -846,7 +857,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -855,6 +866,8 @@ export function presetRoutes(
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
+              AgentValues,
+              HelpCenterValues,
               WebFormValues,
               UploadValues,
             ]),
@@ -886,6 +899,8 @@ export function presetRoutes(
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
+              AgentValues,
+              HelpCenterValues,
               WebFormValues,
               UploadValues,
             ]),
@@ -894,7 +909,7 @@ export function presetRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A value is invalid (`INVALID_INPUT`, under `values`), or the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`).',
+          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the agents are being turned on with no model (`AGENT_MODEL_REQUIRED`), or the customer agent is being let send while its latest decided drafts fall short of `customerTrust` (`AGENT_TRUST_NOT_MET`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -920,6 +935,31 @@ export function presetRoutes(
             description: issue.message,
           })),
         });
+      if (key === 'agent') {
+        const { enabled, model, customerAgent, customerTrust } =
+          parsed.data as AgentSettings;
+        if (enabled && !model)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'AGENT_MODEL_REQUIRED',
+            domain: SUPPORT_DOMAIN,
+            message: 'Choose a model before turning the agents on.',
+          });
+        // Sending directly is earned by the figures. Once on, each reply reads them again and drafts while they fall short.
+        if (
+          customerAgent === 'auto' &&
+          (await readSetting(root(), 'agent')).values.customerAgent !==
+            'auto' &&
+          !(await customerTrustOf(root(), customerTrust)).met
+        )
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'AGENT_TRUST_NOT_MET',
+            domain: SUPPORT_DOMAIN,
+            message:
+              'Too few of the customer agent’s recent drafts went out unchanged to let it send.',
+          });
+      }
       if (key === 'webForm') {
         const { enabled, mailboxId } = parsed.data as WebFormSettings;
         const mailbox =
@@ -1045,9 +1085,8 @@ export function presetRoutes(
         };
       };
       const ticket = await ticketParameters();
-      const [waiting, taskReturn, reopening] = await Promise.all([
+      const [waiting, reopening] = await Promise.all([
         group(TICKET_LIFECYCLE, 'waitingCustomer'),
-        group(TICKET_LIFECYCLE, 'taskReturn'),
         group(TICKET_LIFECYCLE, 'reopening'),
       ]);
       const reminderSource = {
@@ -1082,13 +1121,6 @@ export function presetRoutes(
               closeAfterDays: ticket.closeAfterDays,
             },
             source: waiting,
-            can: { update: workflowsUpdate },
-          },
-          {
-            key: 'taskReturn',
-            enabled: ticket.taskReturnEnabled,
-            summary: {},
-            source: taskReturn,
             can: { update: workflowsUpdate },
           },
           {

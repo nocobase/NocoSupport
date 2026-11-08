@@ -10,6 +10,7 @@ import {
   SquareCheckBigIcon,
   StampIcon,
   TicketIcon,
+  TrendingUpIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -26,6 +27,7 @@ import { useApprovalFormat } from '../../support/approvals/format.js';
 import { useWhen, useCalendarDate } from '../when.js';
 import {
   ApprovalDecidedBody,
+  CustomerSpikeBody,
   ServiceBody,
   TaskBody,
   TicketBody,
@@ -114,6 +116,41 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       return {
         title,
         sentence: t('supportInbox.types.taskSyncFailed.sentence'),
+      };
+    },
+  },
+  agentRunFailed: {
+    icon: TicketIcon,
+    open: 'ticket',
+    Body: TicketBody,
+    text: (entry, { t }) => {
+      const title = ticketTitle(entry);
+      if (!title) return null;
+      return {
+        title,
+        sentence: t(
+          textAt(dataOf(entry), 'failure') === 'installation'
+            ? 'supportInbox.types.agentRunFailed.installation'
+            : 'supportInbox.types.agentRunFailed.sentence',
+        ),
+      };
+    },
+  },
+  agentHandoff: {
+    icon: TicketIcon,
+    open: 'ticket',
+    Body: TicketBody,
+    text: (entry, { t }) => {
+      const title = ticketTitle(entry);
+      if (!title) return null;
+      const reason = textAt(dataOf(entry), 'reason');
+      return {
+        title,
+        sentence: t('supportInbox.types.agentHandoff.sentence', {
+          reason: t(`ticketAgent.handoffReasons.${reason ?? 'noKnowledge'}`, {
+            defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+          }),
+        }),
       };
     },
   },
@@ -260,6 +297,24 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
                 actor,
                 task,
               }),
+      };
+    },
+  },
+  customerSpike: {
+    icon: TrendingUpIcon,
+    open: 'company',
+    Body: CustomerSpikeBody,
+    text: (entry, { t }) => {
+      const data = dataOf(entry);
+      const company = nameAt(data, 'company');
+      const tickets = numberAt(data, 'tickets');
+      if (!company || tickets === null) return null;
+      return {
+        title: company,
+        sentence: t('supportInbox.types.customerSpike.sentence', {
+          tickets,
+          usual: numberAt(data, 'usual') ?? 0,
+        }),
       };
     },
   },

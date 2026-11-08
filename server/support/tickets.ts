@@ -5,6 +5,10 @@ import { randomUUID } from 'node:crypto';
 
 import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
+import {
+  queueTicketAgentRuns,
+  reconsiderAfterCustomerMessage,
+} from './agent-runs.js';
 import { noticeSafely } from './inbox.js';
 import { serviceExpiringDays } from './settings.js';
 import { autoAssign } from './assignment.js';
@@ -60,7 +64,7 @@ type Row = Record<string, unknown>;
 
 export const SUPPORT_DOMAIN = 'support';
 const TICKET_NUMBER_COUNTER = 'ticketNumber';
-const FIRST_TICKET_NUMBER = 1001;
+const FIRST_TICKET_NUMBER = 1;
 
 const str = (value: unknown): string =>
   typeof value === 'string'
@@ -529,6 +533,38 @@ export async function allocateNumber(
   throw new Error(`Could not allocate a number from ${key}.`);
 }
 
+/** The numbered records and the counters their numbers come from. */
+const NUMBER_COUNTERS: readonly {
+  readonly key: string;
+  readonly table: string;
+}[] = [
+  { key: TICKET_NUMBER_COUNTER, table: 'tickets' },
+  { key: 'taskNumber', table: 'tasks' },
+  { key: 'approvalNumber', table: 'approvals' },
+];
+
+/**
+ * Starts numbering over from 1 for each kind of record none is left of, as after the demo dataset is removed from an
+ * application that had nothing else. A kind with records left keeps counting, so no number is given out twice.
+ */
+export async function restartEmptyNumbering(
+  connection: DatabaseConnection,
+): Promise<void> {
+  for (const { key, table } of NUMBER_COUNTERS) {
+    const any = await connection.query
+      .selectFrom(table)
+      .select('id')
+      .limit(1)
+      .executeTakeFirst();
+    if (any) continue;
+    await connection.query
+      .updateTable('supportCounters')
+      .set({ value: 0 })
+      .where('key', '=', key)
+      .execute();
+  }
+}
+
 /** The next ticket number. */
 export function allocateTicketNumber(
   connection: DatabaseConnection,
@@ -575,6 +611,8 @@ export interface TimelineEntryValues {
   customerVisible?: boolean;
   /** The writer's own unattached uploads to send with it (`attachFiles`): a refusal fails the whole write. */
   fileIds?: readonly string[];
+  /** The agent's run behind a change a person accepted from it. */
+  agentRunId?: string | null;
 }
 
 export async function appendEntry(
@@ -593,6 +631,7 @@ export async function appendEntry(
       action: entry.action ?? null,
       changes: entry.changes ? entry.changes.map((c) => ({ ...c })) : null,
       customerVisible: entry.customerVisible ?? false,
+      agentRunId: entry.agentRunId ?? null,
     },
   });
   const fileCount = entry.fileIds?.length
@@ -616,6 +655,8 @@ export async function appendEntry(
     changes: entry.changes ?? null,
     customerVisible: entry.customerVisible ?? false,
   });
+  if (entry.type === 'customerMessage')
+    await reconsiderAfterCustomerMessage(connection, entry.ticketId, entry.at);
   // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
   if (entry.customerVisible)
     await connection.repository('tickets').updateMany({
@@ -633,6 +674,8 @@ export interface CreateTicketOptions {
   readonly autoAssign?: boolean;
   /** The configured service of a support mailbox; otherwise use the company's matching service. */
   readonly serviceId?: string | null;
+  /** Whether the agents take it up; true by default. The demo dataset's story has happened already. */
+  readonly agents?: boolean;
 }
 
 /** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
@@ -731,6 +774,8 @@ export async function createTicket(
       priority: input.priority,
       at: now,
     });
+  if (options.agents !== false)
+    await queueTicketAgentRuns(connection, id, now, input.source ?? 'manual');
   return { id, number };
 }
 
@@ -1138,6 +1183,8 @@ export interface EntryView {
   customerVisible: boolean;
   /** When its author last corrected it; only a note can change. */
   editedAt: string | null;
+  /** Whether it is a change a person accepted from an agent. */
+  viaAgent: boolean;
   files: FileView[];
 }
 
@@ -1244,6 +1291,7 @@ export async function entryViews(
       changes,
       customerVisible: Boolean(row.customerVisible),
       editedAt: iso(row.editedAt),
+      viaAgent: Boolean(row.agentRunId),
       files: files.get(str(row.id)) ?? [],
     };
   });

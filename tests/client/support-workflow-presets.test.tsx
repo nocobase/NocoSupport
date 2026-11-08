@@ -9,9 +9,9 @@ import AssignmentRuleEditorPage from '../../client/pages/support/assignment-rule
 import AssignmentRulesPage from '../../client/pages/support/assignment-rules/index.js';
 import type { AssignmentRule } from '../../client/pages/support/assignment-rules/types.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
-import { ParameterGroupCard } from '../../client/pages/support/workflows/parameter-cards.js';
-import WorkflowPresetsPage from '../../client/pages/support/workflows/presets.js';
-import ReminderSettingsDialog from '../../client/pages/support/workflows/reminders-dialog.js';
+import { ParameterGroupDialog } from '../../client/pages/support/workflows/parameter-dialog.js';
+import { RemindersSection } from '../../client/pages/support/reminders/card.js';
+import ReminderSettingsDialog from '../../client/pages/support/reminders/dialog.js';
 import {
   apiError,
   renderSupport,
@@ -63,19 +63,6 @@ function presets(update = true) {
         group: 'waitingCustomer',
         revision: 4,
         values: waitingValues,
-      },
-      can: { update },
-    },
-    {
-      key: 'taskReturn',
-      enabled: true,
-      summary: {},
-      source: {
-        kind: 'lifecycleGroup',
-        workflow: 'tickets',
-        group: 'taskReturn',
-        revision: 0,
-        values: { taskReturnEnabled: true },
       },
       can: { update },
     },
@@ -169,6 +156,13 @@ const api = vi.fn((call: ApiCall): unknown => {
         updatedBy: null,
       },
     };
+  if (method === 'GET' && path.startsWith('approvalApproverOptions'))
+    return {
+      data: [
+        { id: 'role:support-agent', type: 'role', name: null, title: 'Agent' },
+        { id: 'user:u-1', type: 'user', name: 'Wang', title: null },
+      ],
+    };
   if (method === 'GET' && path === 'assignmentRules') return rulesAnswer();
   if (path.startsWith('assignmentRules')) return ruleWrite(call);
   if (method === 'GET' && path === 'assignmentCandidates')
@@ -204,12 +198,8 @@ const workflows: Grants = {
 function Pages() {
   return (
     <Routes>
-      <Route
-        path='/settings/workflows/presets'
-        element={<WorkflowPresetsPage />}
-      >
+      <Route path='/settings/notification-logs' element={<RemindersSection />}>
         <Route path='reminders' element={<ReminderSettingsDialog />} />
-        <Route path=':lifecycle' element={<p>Definition page</p>} />
       </Route>
       <Route
         path='/settings/assignment-rules'
@@ -218,11 +208,34 @@ function Pages() {
         <Route path='new' element={<AssignmentRuleEditorPage />} />
         <Route path=':ruleId/edit' element={<AssignmentRuleEditorPage />} />
       </Route>
+      <Route
+        path='/approvers'
+        element={
+          <ParameterGroupDialog
+            workflow='approvals'
+            group={{
+              key: 'approvers',
+              title: 'Approvers',
+              revision: 2,
+              values: {
+                refund: [{ group: 1, type: 'user', referenceId: 'u-1' }],
+                discount: [],
+                extendService: [],
+                outOfScope: [],
+                other: [],
+              },
+            }}
+            canUpdate
+            onSaved={() => undefined}
+            onClose={() => undefined}
+          />
+        }
+      />
       <Route path='/card' element={<Outlet />}>
         <Route
           index
           element={
-            <ParameterGroupCard
+            <ParameterGroupDialog
               workflow='tickets'
               group={{
                 key: 'waitingCustomer',
@@ -232,6 +245,7 @@ function Pages() {
               }}
               canUpdate
               onSaved={() => undefined}
+              onClose={() => undefined}
             />
           }
         />
@@ -265,45 +279,37 @@ beforeEach(() => {
   ruleWrite = () => apiError(500);
 });
 
-describe('预置流程 overview', () => {
-  it('shows each preset with its summary, and its edit way', async () => {
-    await render('/settings/workflows/presets');
+describe('自动提醒 on the Notifications page', () => {
+  it('shows the reminders with their summaries and edit way, and no preset set elsewhere', async () => {
+    await render('/settings/notification-logs');
     expect(
-      await screen.findByRole('heading', { name: 'Auto-assignment' }),
+      await screen.findByRole('heading', { name: 'Reminders' }),
     ).toBeVisible();
     expect(
-      screen.getByText(
-        '2 of 3 rules enabled, checked in order; unmatched tickets stay unassigned',
-      ),
+      screen.getByText('Remind owners 24 hours before a task is due'),
     ).toBeVisible();
-    expect(
-      screen.getByText(
-        'Remind the owner after 3 days without a reply; close after 7 days',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByText('Can be reopened within 7 days of being done'),
-    ).toBeVisible();
-    expect(
-      (await screen.findByText('Manage assignment rules')).closest('a'),
-    ).toHaveAttribute('href', '/settings/assignment-rules');
-    expect(
-      screen.getAllByText('Edit parameters')[0]?.closest('a'),
-    ).toHaveAttribute(
+    expect(screen.getByText('Edit').closest('a')).toHaveAttribute(
       'href',
-      '/settings/workflows/presets/tickets#waiting-customer',
+      '/settings/notification-logs/reminders',
     );
+    // Only the reminders: every other preset is set where it acts.
+    for (const name of [
+      'Auto-assignment',
+      'Waiting for the customer',
+      'Reopening window',
+    ])
+      expect(screen.queryByRole('heading', { name })).toBeNull();
   });
 
   it('asks before turning a preset off, keeps it on when cancelled, and saves the whole record when confirmed', async () => {
     const user = userEvent.setup();
-    const view = await render('/settings/workflows/presets');
+    const view = await render('/settings/notification-logs');
     const toggle = await screen.findByRole('switch', {
-      name: 'Auto-assignment',
+      name: 'SLA reminders',
     });
     await user.click(toggle);
     let dialog = await screen.findByRole('alertdialog', {
-      name: 'Turn off "Auto-assignment"?',
+      name: 'Turn off "SLA reminders"?',
     });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(toggle).toBeChecked();
@@ -312,15 +318,18 @@ describe('预置流程 overview', () => {
     );
     await user.click(toggle);
     dialog = await screen.findByRole('alertdialog', {
-      name: 'Turn off "Auto-assignment"?',
+      name: 'Turn off "SLA reminders"?',
     });
     await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         expect.objectContaining({
           method: 'PUT',
-          path: 'supportSettings/assignment',
-          json: { version: 1, values: { enabled: false } },
+          path: 'supportSettings/reminders',
+          json: {
+            version: 2,
+            values: { ...reminders, slaRemindersEnabled: false },
+          },
         }),
       ),
     );
@@ -328,105 +337,16 @@ describe('预置流程 overview', () => {
       expect(view.toasts()).toEqual([
         expect.objectContaining({
           type: 'success',
-          title: 'Turned off "Auto-assignment"',
+          title: 'Turned off "SLA reminders"',
         }),
       ]),
     );
   });
 
-  it('saves a lifecycle switch as its complete group, and re-sends once after a 409 when the wish still differs', async () => {
-    const user = userEvent.setup();
-    let puts = 0;
-    putAnswer = (call) => {
-      puts += 1;
-      return puts === 1
-        ? apiError(409, 'CONFIGURATION_CONFLICT', {
-            metadata: {
-              current: {
-                key: 'waitingCustomer',
-                title: 'x',
-                revision: 6,
-                values: { ...waitingValues, remindAfterDays: 4 },
-              },
-            },
-          })
-        : {
-            data: {
-              revision: 7,
-              values: (call.json as { values: unknown }).values,
-            },
-          };
-    };
-    await render('/settings/workflows/presets');
-    await user.click(
-      await screen.findByRole('switch', { name: 'Waiting for the customer' }),
-    );
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
-    await waitFor(() => expect(puts).toBe(2));
-    const calls = api.mock.calls
-      .map(([call]) => call)
-      .filter((call) => call.method === 'PUT');
-    expect(calls[0]).toMatchObject({
-      path: 'workflows/tickets/parameters/waitingCustomer',
-      json: {
-        revision: 4,
-        values: { ...waitingValues, waitingCustomerEnabled: false },
-        requestId: expect.any(String),
-      },
-    });
-    expect(calls[1]).toMatchObject({
-      json: {
-        revision: 6,
-        values: {
-          ...waitingValues,
-          remindAfterDays: 4,
-          waitingCustomerEnabled: false,
-        },
-      },
-    });
-  });
-
-  it('keeps a retry when the outcome is unknown, replaying the same request id', async () => {
-    const user = userEvent.setup();
-    putAnswer = () => apiError(503);
-    await render('/settings/workflows/presets');
-    await user.click(
-      await screen.findByRole('switch', {
-        name: 'Tell the owner when a task is done',
-      }),
-    );
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Turn off',
-      }),
-    );
-    const line = await screen.findAllByText(
-      'Couldn\'t confirm that "Tell the owner when a task is done" was changed.',
-    );
-    expect(line.length).toBeGreaterThan(0);
-    putAnswer = (call) => ({
-      data: { revision: 1, values: (call.json as { values: unknown }).values },
-    });
-    const card = screen
-      .getByRole('heading', { name: 'Tell the owner when a task is done' })
-      .closest('[data-preset]') as HTMLElement;
-    await user.click(within(card).getByRole('button', { name: 'Retry' }));
-    await waitFor(() => {
-      const puts = api.mock.calls
-        .map(([call]) => call)
-        .filter((call) => call.method === 'PUT');
-      expect(puts).toHaveLength(2);
-      expect((puts[1]?.json as { requestId: string }).requestId).toBe(
-        (puts[0]?.json as { requestId: string }).requestId,
-      );
-    });
-  });
-
   it('says a retried switch saved when its 409 shows the first save landed', async () => {
     const user = userEvent.setup();
     putAnswer = () => apiError(503);
-    await render('/settings/workflows/presets');
+    await render('/settings/notification-logs');
     await user.click(
       await screen.findByRole('switch', { name: 'Task due reminders' }),
     );
@@ -458,15 +378,13 @@ describe('预置流程 overview', () => {
 
   it('shows switches as text to a reader', async () => {
     presetsAnswer = () => ({ data: presets(false) });
-    await render('/settings/workflows/presets', {
+    await render('/settings/notification-logs', {
       'settings:support.workflows': ['read'],
     });
     expect(
       await screen.findByText(enUS.workflowPresets.readOnly),
     ).toBeVisible();
     expect(screen.queryByRole('switch')).toBeNull();
-    // Without the assignment rules' read, no way there.
-    expect(screen.queryByText('Manage assignment rules')).toBeNull();
   });
 });
 
@@ -544,10 +462,69 @@ describe('parameter group Card', () => {
   });
 });
 
+describe('approvers dialog', () => {
+  it('names what each item has, adds a role, and saves every item with groups from one', async () => {
+    const user = userEvent.setup();
+    putAnswer = (call) => ({
+      data: {
+        key: 'approvers',
+        title: 'Approvers',
+        revision: 3,
+        values: (call.json as { values: unknown }).values,
+      },
+    });
+    await render('/approvers');
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.workflows.params.groups.approvers,
+    });
+    expect(await within(dialog).findByText('Wang')).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByLabelText(enUS.approvals.items.discount),
+    );
+    // Roles and people are listed under their own headings.
+    const agent = await screen.findByRole('option', { name: /Agent/u });
+    expect(
+      within(agent.closest('[role="group"]') as HTMLElement).getByText(
+        enUS.workflows.params.optionGroups.role,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enUS.workflows.params.optionGroups.user),
+    ).toBeInTheDocument();
+    await user.click(agent);
+    // The picker's list stays open after a choice; leaving the field closes it.
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByText('Agent')).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', { name: enUS.actions.save }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PUT',
+          path: 'workflows/approvals/parameters/approvers',
+          json: expect.objectContaining({
+            revision: 2,
+            values: {
+              refund: [{ group: 1, type: 'user', referenceId: 'u-1' }],
+              discount: [
+                { group: 1, type: 'role', referenceId: 'support-agent' },
+              ],
+              extendService: [],
+              outOfScope: [],
+              other: [],
+            },
+          }),
+        }),
+      ),
+    );
+  });
+});
+
 describe('编辑提醒设置', () => {
   it('validates, then saves the complete record with its version and closes', async () => {
     const user = userEvent.setup();
-    const view = await render('/settings/workflows/presets/reminders');
+    const view = await render('/settings/notification-logs/reminders');
     const days = await screen.findByLabelText('Service ending reminder');
     await user.clear(days);
     await user.type(days, '200');
@@ -570,7 +547,7 @@ describe('编辑提醒设置', () => {
         }),
       ),
     );
-    await waitFor(() => expect(location()).toBe('/settings/workflows/presets'));
+    await waitFor(() => expect(location()).toBe('/settings/notification-logs'));
     expect(view.toasts()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ title: 'Saved the reminder settings' }),
@@ -579,7 +556,7 @@ describe('编辑提醒设置', () => {
   });
 
   it('shows the values and a single Close to a reader', async () => {
-    await render('/settings/workflows/presets/reminders', {
+    await render('/settings/notification-logs/reminders', {
       'settings:support.workflows': ['read'],
     });
     expect(

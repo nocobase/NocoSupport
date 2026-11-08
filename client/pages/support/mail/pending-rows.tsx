@@ -1,0 +1,230 @@
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { PaperclipIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { Link, type To } from 'react-router';
+
+import { StatusBadge } from '#components/status-badge';
+import { Skeleton } from '#components/ui/skeleton';
+import { cn } from 'cn';
+
+import {
+  relativeTime,
+  ROW_STACK,
+  rowSkeletonClass,
+  RULED_ROW,
+} from '../list-row-styles.js';
+import { RowTitles } from '../list-rows.js';
+import type { PendingMail } from './types.js';
+import { useMailReason } from './use-mail-reason.js';
+
+// A pending mail on its list, laid out as the company list's rows: the subject and the start of the message, who
+// wrote it, why it waits, and when it came. The whole row opens the mail through the subject's link, stretched over
+// the row.
+
+// The columns' widths, shared by the rows and the titles over them: the mail takes what is left. Each column's first
+// line is the same size, its second line smaller and muted.
+const SENDER_COLUMN = 'md:w-52 md:shrink-0';
+const REASON_COLUMN = 'md:w-60 md:shrink-0';
+const RECEIVED_COLUMN = 'md:w-28 md:shrink-0';
+
+/** One mail's row. */
+export function PendingMailRow({
+  mail,
+  to,
+}: {
+  readonly mail: PendingMail;
+  /** Where the row opens: the mail, or for processed mail its ticket; nothing when there is none. */
+  readonly to: To | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const reason = useMailReason();
+  const address = mail.from?.address ?? '';
+  const sender = mail.from?.name?.trim() || address || t('mail.noSender');
+  const named = Boolean(mail.from?.name?.trim());
+  const received = mail.receivedAt ?? mail.createdAt;
+  const ignored = mail.state === 'ignored';
+  return (
+    <li
+      className={cn(
+        RULED_ROW,
+        // The link's focus shows on the whole row it opens.
+        'has-[[data-slot=pending-mail-link]:focus-visible]:ring-[3px] has-[[data-slot=pending-mail-link]:focus-visible]:ring-ring/50',
+      )}
+    >
+      {/* The mail: its subject, and the start of what it says. */}
+      <div className='flex min-w-0 flex-col gap-0.5 md:flex-1'>
+        {/* The paperclip after the subject, as mail lists show it. */}
+        <div className='flex min-w-0 items-center gap-1.5'>
+          {to ? (
+            <Link
+              to={to}
+              data-slot='pending-mail-link'
+              className='truncate text-sm leading-snug font-medium outline-none after:absolute after:inset-0'
+            >
+              {mail.subject || t('mail.noSubject')}
+            </Link>
+          ) : (
+            <span className='truncate text-sm leading-snug font-medium'>
+              {mail.subject || t('mail.noSubject')}
+            </span>
+          )}
+          {mail.hasAttachments ? (
+            <PaperclipIcon
+              aria-label={t('mail.attachments')}
+              className='size-3.5 shrink-0 text-muted-foreground'
+            />
+          ) : null}
+        </div>
+        {mail.preview.trim() ? (
+          <span
+            className='truncate text-xs text-muted-foreground'
+            title={mail.preview}
+          >
+            {mail.preview}
+          </span>
+        ) : null}
+      </div>
+      {/* Who wrote it: their name over their address, or the address alone. */}
+      <div className={cn(SENDER_COLUMN, 'flex min-w-0 items-center')}>
+        <span className='sr-only'>{t('mail.from')}</span>
+        <div className='flex min-w-0 flex-col'>
+          <span className='truncate text-sm leading-snug' title={sender}>
+            {sender}
+          </span>
+          {named ? (
+            <span
+              className='truncate text-xs text-muted-foreground'
+              title={address}
+            >
+              {address}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <div className={cn(REASON_COLUMN, 'min-w-0')}>
+        {/* Processed mail names the ticket it went into instead of why it waited. */}
+        {mail.state === 'processed' ? (
+          <div className='flex min-w-0 flex-col gap-0.5'>
+            {mail.ticket ? (
+              <span
+                className='block truncate text-sm'
+                title={`#${mail.ticket.number} ${mail.ticket.title}`}
+              >
+                <span className='text-muted-foreground tabular-nums'>
+                  #{mail.ticket.number}
+                </span>{' '}
+                {/* Weighted as the mail's subject is in the first column. */}
+                <span className='font-medium'>{mail.ticket.title}</span>
+              </span>
+            ) : (
+              <span className='text-sm text-muted-foreground'>
+                {t('mail.ticketGone')}
+              </span>
+            )}
+            {/* How it went in: on its own, as a new ticket or into one, or by someone's hand. */}
+            {mail.outcome ? (
+              <span className='truncate text-xs text-muted-foreground'>
+                {mail.processedBy
+                  ? t('mail.claimedBy', {
+                      name: mail.processedBy.name || t('mail.someone'),
+                    })
+                  : t(
+                      mail.outcome === 'created'
+                        ? 'mail.autoCreated'
+                        : 'mail.autoAdded',
+                    )}
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          <StatusBadge
+            tone={ignored ? 'neutral' : 'warning'}
+            className='max-w-full'
+            title={reason(mail.reason)}
+          >
+            <span className='truncate'>{reason(mail.reason)}</span>
+          </StatusBadge>
+        )}
+      </div>
+      <div
+        className={cn(
+          RECEIVED_COLUMN,
+          'flex items-center text-xs whitespace-nowrap text-muted-foreground',
+        )}
+      >
+        <span title={new Date(received).toLocaleString(locale)}>
+          <span className='sr-only'>{t('mail.received')}</span>
+          {relativeTime(received, locale)}
+        </span>
+      </div>
+      {ignored ? (
+        <div
+          className={cn(
+            RECEIVED_COLUMN,
+            'flex items-center text-xs whitespace-nowrap text-muted-foreground',
+          )}
+        >
+          {mail.ignoredAt ? (
+            <span title={new Date(mail.ignoredAt).toLocaleString(locale)}>
+              <span className='sr-only'>{t('mail.ignoredAt')}</span>
+              {relativeTime(mail.ignoredAt, locale)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** The titles over the rows' parts, on wide screens where the parts sit side by side. */
+export function PendingMailRowsHeader({
+  view,
+}: {
+  /** Ignored mail has a last column of when it was ignored; processed mail names its ticket instead of a reason. */
+  readonly view: 'pending' | 'ignored' | 'processed';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <RowTitles>
+      <span className='min-w-0 md:flex-1'>{t('mail.message')}</span>
+      <span className={SENDER_COLUMN}>{t('mail.from')}</span>
+      <span className={REASON_COLUMN}>
+        {t(view === 'processed' ? 'mail.ticket' : 'mail.reason')}
+      </span>
+      <span className={RECEIVED_COLUMN}>{t('mail.received')}</span>
+      {view === 'ignored' ? (
+        <span className={RECEIVED_COLUMN}>{t('mail.ignoredAt')}</span>
+      ) : null}
+    </RowTitles>
+  );
+}
+
+/** The list's first load: rows shaped like the real ones. */
+export function PendingMailRowsSkeleton({
+  rows = 5,
+}: {
+  readonly rows?: number;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div role='status' aria-label={t('status.loading')} className={ROW_STACK}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className={rowSkeletonClass()}>
+          <div className='flex flex-col gap-1.5 md:flex-1'>
+            <Skeleton className='h-4 w-48' />
+            <Skeleton className='h-3 w-72' />
+          </div>
+          <div className={cn(SENDER_COLUMN, 'flex flex-col gap-1.5')}>
+            <Skeleton className='h-3 w-24' />
+            <Skeleton className='h-3 w-32' />
+          </div>
+          <Skeleton className={cn(REASON_COLUMN, 'h-5 rounded-md')} />
+          <Skeleton className={cn(RECEIVED_COLUMN, 'h-3')} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export { ROW_STACK } from '../list-row-styles.js';

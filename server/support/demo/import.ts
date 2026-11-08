@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
@@ -17,28 +18,46 @@ import {
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { writeTriageSuggestions } from '../agent-runs.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
-import { slaPolicyOfRow, slaRecordOf, slaValues } from '../ticket-rows.js';
+import {
+  slaPolicyOfRow,
+  slaRecordOf,
+  slaValues,
+  sortableId,
+} from '../ticket-rows.js';
 import {
   appendEntry,
   createTicket,
   slaPolicyFor,
   updateTicketIf,
 } from '../tickets.js';
+import { customerStatus } from '../customer-status.js';
+import { readSetting } from '../settings.js';
+import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
   DemoStep,
   DemoTicket,
+  DemoTriage,
   ServiceKey,
   StaffKey,
 } from './content/index.js';
 import { DEMO_LOGOS } from './logos.js';
+import {
+  addedByMail,
+  createDemoMailbox,
+  type DemoThread,
+  importMails,
+  openedByMail,
+  recordSent,
+} from './mail.js';
 import {
   DEMO_EMAIL_DOMAIN,
   isDemoEmail,
@@ -214,6 +233,8 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
     userId: string,
   ) => Promise<void>;
+  /** Where the help and internal articles go, written as the demo's supervisor. */
+  readonly knowledge: Knowledge;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -248,6 +269,16 @@ export async function importDemo(
     await database.transaction((connection) =>
       createCustomers(connection, context, staff),
     );
+  // Before the tickets: the email tickets came through it.
+  const mailbox = await database.transaction((connection) =>
+    createDemoMailbox(
+      connection,
+      content.mailbox,
+      staff.get('supervisor')!.userId,
+      context.now,
+    ),
+  );
+  const threads = new Map<string, DemoThread>();
   await context.progress(25);
 
   const tickets = new Map<string, string>();
@@ -260,6 +291,8 @@ export async function importDemo(
         companies,
         contacts,
         portalUsers,
+        mailbox,
+        threads,
       }),
     );
     tickets.set(ticket.key, id);
@@ -267,6 +300,22 @@ export async function importDemo(
       25 + Math.round(((index + 1) / content.tickets.length) * 50),
     );
   }
+
+  await database.transaction((connection) =>
+    leaveFewUnread(connection, context, contacts, portalUsers, [
+      ...tickets.values(),
+    ]),
+  );
+  await database.transaction((connection) =>
+    importMails(connection, {
+      mailbox,
+      content,
+      now: context.now,
+      tickets,
+      threads,
+      staff,
+    }),
+  );
 
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
@@ -363,10 +412,65 @@ export async function importDemo(
         transaction: connection,
       });
     });
+  await importArticles(context, staff.get('supervisor')!.userId);
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
   return [...content.staff.map(({ key }) => staff.get(key)!), ...customers];
+}
+
+/**
+ * The knowledge base the agents answer from, written as the demo's supervisor through the plugin. An article already
+ * in its space by that title, as after an earlier import and removal, is brought up to date and out of the archive
+ * rather than written twice.
+ */
+async function importArticles(
+  context: DemoImportContext,
+  supervisorId: string,
+): Promise<void> {
+  const { docs } = context.knowledge;
+  const reader = { userId: supervisorId };
+  for (const space of [HELP_SPACE, INTERNAL_SPACE]) {
+    const articles = context.content.articles.filter(
+      (article) => article.space === space.scope,
+    );
+    if (!articles.length) continue;
+    const tree = await docs.tree(reader, space, { archived: true });
+    type Summary = (typeof tree.spaces)[number]['docs'][number];
+    const all: Summary[] = [];
+    const walk = (list: readonly Summary[]) => {
+      for (const doc of list) {
+        all.push(doc);
+        walk((doc as { children?: readonly Summary[] }).children ?? []);
+      }
+    };
+    for (const entry of tree.spaces) walk(entry.docs);
+    for (const article of articles) {
+      const found = all.find(
+        (doc) => doc.title === article.title && doc.kind === 'article',
+      );
+      let id: string;
+      if (found) {
+        if (found.archivedAt) await docs.restore(reader, found.id);
+        const current = await docs.get(reader, found.id);
+        await docs.update(reader, found.id, {
+          expectedVersion: current.version,
+          content: article.content,
+        });
+        id = found.id;
+      } else {
+        const created = await docs.create(reader, {
+          ...space,
+          title: article.title,
+          content: article.content,
+        });
+        id = created.id;
+      }
+      await context.database.transaction((connection) =>
+        track(connection, 'knowledgeDocs', [id]),
+      );
+    }
+  }
 }
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {
@@ -731,6 +835,74 @@ async function createCustomers(
 
 // Tickets.
 
+/** How many tickets beyond those waiting for them each customer has yet to read. */
+const UNREAD_LATEST = 2;
+
+/**
+ * A customer of the story has been following their tickets, so a new reply stands out in the portal: only what waits for
+ * them and their latest replies are unread, and the rest of what they can see is marked read. Removal takes the marks with
+ * their tickets.
+ */
+async function leaveFewUnread(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  contacts: Map<string, Row>,
+  portalUsers: Map<string, string>,
+  ticketIds: readonly string[],
+): Promise<void> {
+  if (ticketIds.length === 0) return;
+  const [rows, replies, substatuses] = await Promise.all([
+    connection.query
+      .selectFrom('tickets')
+      .select(['id', 'companyId', 'status', 'substatusId'])
+      .where('id', 'in', [...ticketIds])
+      .execute(),
+    connection.query
+      .selectFrom('ticketEntries')
+      .select((eb) => ['ticketId', eb.fn.max('at').as('at')])
+      .where('ticketId', 'in', [...ticketIds])
+      .where('type', '=', 'reply')
+      .groupBy('ticketId')
+      .execute(),
+    connection.query
+      .selectFrom('ticketSubstatuses')
+      .select(['id', 'key'])
+      .execute(),
+  ]);
+  const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
+  const repliedAt = new Map(
+    replies.map((row) => [str(row.ticketId), new Date(str(row.at)).getTime()]),
+  );
+  for (const [contactKey, userId] of portalUsers) {
+    const companyId = str(contacts.get(contactKey)?.companyId);
+    const replied = rows
+      .filter(
+        (row) => str(row.companyId) === companyId && repliedAt.has(str(row.id)),
+      )
+      .sort(
+        (a, b) =>
+          (repliedAt.get(str(b.id)) ?? 0) - (repliedAt.get(str(a.id)) ?? 0),
+      );
+    const others = replied.filter(
+      (row) =>
+        customerStatus(row.status, keys.get(str(row.substatusId))) !==
+        'waitingForYou',
+    );
+    const read = others.slice(UNREAD_LATEST);
+    if (read.length > 0)
+      await connection.query
+        .insertInto('portalTicketReads')
+        .values(
+          read.map((row) => ({
+            ticketId: str(row.id),
+            userId,
+            readAt: context.now,
+          })),
+        )
+        .execute();
+  }
+}
+
 interface TicketRefs {
   staff: Map<StaffKey, DemoAccount>;
   tags: Map<string, string>;
@@ -738,6 +910,9 @@ interface TicketRefs {
   companies: Map<string, Row>;
   contacts: Map<string, Row>;
   portalUsers: Map<string, string>;
+  /** The demo mailbox, and each email ticket's mail so far. */
+  mailbox: Row;
+  threads: Map<string, DemoThread>;
 }
 
 async function substatusId(
@@ -798,7 +973,7 @@ async function createDemoTicket(
     },
     portalUser ?? userOf(ticket.createdBy),
     // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
-    { now: created, autoAssign: false },
+    { now: created, autoAssign: false, agents: false },
   );
   await track(connection, 'tickets', [id]);
   if (ticket.service) {
@@ -818,18 +993,70 @@ async function createDemoTicket(
     )
       throw new Error('A demo ticket changed while its service was set.');
   }
+  // An email ticket came from its contact's mail, which is its first message, as the mailbox's processing writes it.
+  const byMail = ticket.source === 'email';
+  let thread: DemoThread | undefined;
+  if (byMail) {
+    const first = await appendEntry(connection, {
+      ticketId: id,
+      // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
+      at: new Date(created.getTime() + 1000),
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: refs.portalUsers.get(ticket.contact) ?? null,
+      content: ticket.description,
+      customerVisible: true,
+    });
+    thread = await openedByMail(connection, {
+      mailbox: refs.mailbox,
+      ticket,
+      ticketId: id,
+      number: Number((await ticketRow(connection, id)).number),
+      contact,
+      entryId: str(first.id),
+      at: created,
+      claimedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
+    });
+    refs.threads.set(ticket.key, thread);
+  }
   let owner = ticket.owner;
   let participants: string[] = [];
   for (const step of ticket.steps) {
     const at = after(context, created, step.at);
     context.setClock(at);
     const by = step.by ?? owner ?? ticket.createdBy;
-    await runStep(connection, context, id, step, {
+    const viaMail = Boolean(thread && step.kind === 'customer' && step.viaMail);
+    const entryId = await runStep(connection, context, id, step, {
       at,
       actorId: userOf(by),
       portalUser,
       contactUser: refs.portalUsers.get(ticket.contact),
+      viaMail,
     });
+    if (thread && entryId && step.kind === 'customer' && viaMail) {
+      const row = await ticketRow(connection, id);
+      await addedByMail(connection, {
+        mailbox: refs.mailbox,
+        thread,
+        ticketId: id,
+        number: Number(row.number),
+        title: str(row.title),
+        contact,
+        entryId,
+        text: step.text,
+        at,
+      });
+    }
+    // A reply on an email ticket went out by mail.
+    if (thread && entryId && step.kind === 'reply')
+      await recordSent(connection, {
+        mailbox: refs.mailbox,
+        ticketId: id,
+        entryId,
+        key: `entry:${entryId}`,
+        text: step.text,
+        at,
+      });
     if (step.kind === 'assign') {
       owner = step.to;
       const row = await ticketRow(connection, id);
@@ -879,7 +1106,51 @@ async function createDemoTicket(
       participants = next;
     }
   }
+  for (const triage of ticket.triages ?? [])
+    await recordTriage(connection, id, triage, {
+      at: after(context, created, triage.at),
+      tagIds: triage.tags.map((key) => tags.get(key)!).filter(Boolean),
+    });
   return id;
+}
+
+/**
+ * A triage that ran on a demo ticket, as a finished run with what it proposed waiting for a person: through the same
+ * write a real run's suggestions go through, so what the ticket already has is left out and what the run before it
+ * proposed, still undecided, expires. On the word of whoever turned the agents on, as a real run is. Written after the
+ * story's steps, since a customer message written through the domain would queue a real triage on a demo ticket.
+ */
+async function recordTriage(
+  connection: DatabaseConnection,
+  ticketId: string,
+  triage: DemoTriage,
+  { at, tagIds }: { readonly at: Date; readonly tagIds: readonly string[] },
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const slash = triage.model.indexOf('/');
+  const runId = sortableId();
+  const result = { tagIds, priority: triage.priority, reason: triage.reason };
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'triage',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: triage.model.slice(0, slash),
+      model: triage.model.slice(slash + 1),
+      skillVersion: 'v1',
+      attempts: 1,
+      nextAttemptAt: at,
+      result: JSON.stringify(result),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  await writeTriageSuggestions(connection, { id: runId, ticketId }, result, at);
 }
 
 /** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */
@@ -895,8 +1166,10 @@ async function runStep(
     portalUser: string | undefined;
     /** The contact's portal account, if they have one. */
     contactUser: string | undefined;
+    /** A customer message that came by mail on an email ticket: the customer's own, not recorded by a colleague. */
+    viaMail?: boolean;
   },
-): Promise<void> {
+): Promise<string | undefined> {
   const { at, actorId } = who;
   const runtime = context.runtime;
   const fire = (
@@ -943,13 +1216,15 @@ async function runStep(
     case 'reply':
     case 'customer': {
       const customer = step.kind === 'customer';
-      await appendEntry(connection, {
+      const own = customer && (who.portalUser || who.viaMail);
+      const entry = await appendEntry(connection, {
         ticketId,
         at,
         type: customer ? 'customerMessage' : 'reply',
-        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does.
-        actorType: customer && who.portalUser ? 'customer' : 'person',
-        actorId: customer && who.portalUser ? who.portalUser : actorId,
+        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does; one
+        // that came by mail is the contact's, under their portal account if they have one.
+        actorType: own ? 'customer' : 'person',
+        actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
         content: step.text,
         customerVisible: true,
       });
@@ -975,7 +1250,7 @@ async function runStep(
         ))
       )
         throw new Error('A demo ticket changed while a message was written.');
-      return;
+      return str(entry.id);
     }
     case 'pause': {
       const substatus = await substatusId(connection, 'paused', step.substatus);

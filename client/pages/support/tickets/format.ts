@@ -14,11 +14,11 @@ export interface TicketFormat {
     substatus: Pick<SubstatusRef, 'key' | 'name'> | null | undefined,
   ) => string;
   readonly number: (number: number) => string;
-  /** A date and time, short, in the current language. */
+  /** A date and time, short, in the current language; without the year when it is this year. */
   readonly dateTime: (iso: string) => string;
   /** The full date and time, for a `title`. */
   readonly fullDateTime: (iso: string) => string;
-  /** A calendar date `YYYY-MM-DD` (or an instant), in the current language. */
+  /** A calendar date `YYYY-MM-DD` (or an instant), in the current language; without the year when it is this year. */
   readonly date: (value: string) => string;
   /** Business minutes as "2h 15m", "3d 4h" or "45m". */
   readonly duration: (minutes: number) => string;
@@ -43,11 +43,26 @@ export function useTicketFormat(): TicketFormat {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
+    // A date in the current year leaves its year out: the year says nothing there.
+    const shortThisYear = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
     const full = new Intl.DateTimeFormat(locale, {
       dateStyle: 'full',
       timeStyle: 'medium',
     });
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    const dayThisYear = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+    });
+    const thisYear = (date: Date): boolean =>
+      date.getFullYear() === new Date().getFullYear();
+    const dayOf = (date: Date): string =>
+      (thisYear(date) ? dayThisYear : day).format(date);
     const substatusName: TicketFormat['substatusName'] = (ref) => {
       if (!ref) return '—';
       if (ref.name) return ref.name;
@@ -76,14 +91,16 @@ export function useTicketFormat(): TicketFormat {
       statusLine: (status, substatus) =>
         substatus ? substatusName(substatus) : t(`tickets.status.${status}`),
       number: (number) => t('tickets.number', { number }),
-      dateTime: (iso) => short.format(new Date(iso)),
+      dateTime: (iso) => {
+        const date = new Date(iso);
+        return (thisYear(date) ? shortThisYear : short).format(date);
+      },
       fullDateTime: (iso) => full.format(new Date(iso)),
       date: (value) => {
         // A calendar date is a local day; an instant is formatted where the viewer is.
-        if (!/^\d{4}-\d{2}-\d{2}$/u.test(value))
-          return day.format(new Date(value));
+        if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return dayOf(new Date(value));
         const [y = 0, m = 1, d = 1] = value.split('-').map(Number);
-        return day.format(new Date(y, m - 1, d));
+        return dayOf(new Date(y, m - 1, d));
       },
       duration,
     };

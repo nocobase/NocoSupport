@@ -39,6 +39,9 @@ export const NOTIFICATION_TYPES = [
   'approvalDecided',
   'ticketReplyUndelivered',
   'taskSyncFailed',
+  'agentRunFailed',
+  'agentHandoff',
+  'customerSpike',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

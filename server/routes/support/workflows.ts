@@ -20,7 +20,10 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import {
+  APPROVAL_LIFECYCLE,
+  approvalLifecycle,
+} from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { ticketLifecycle, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
@@ -84,7 +87,7 @@ const WORKFLOWS: readonly Workflow[] = [
     name: APPROVAL_LIFECYCLE,
     title: 'Approvals',
     collection: 'approvals',
-    groups: [],
+    groups: approvalLifecycle.parameterConfiguration?.groups ?? [],
     numbered: true,
     titleField: null,
     ownerField: 'approverId',

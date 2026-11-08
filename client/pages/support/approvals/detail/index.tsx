@@ -74,6 +74,7 @@ import { usePropertyLabels } from '../../use-property-labels.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { useApprovalFormat } from '../format.js';
 import {
+  soleApprover,
   APPROVAL_LIFECYCLE,
   type ApprovalDetail,
   type ApprovalPageOutletContext,
@@ -544,7 +545,7 @@ function ApprovalPageContent({
       ? t('approvals.submitBlocked.description')
       : !(
             (approval.approverSource === 'manual' && approval.approver) ||
-            approval.suggestedApprover?.approver
+            soleApprover(approval.approverChoices)
           )
         ? t('approvals.submitBlocked.approver')
         : undefined

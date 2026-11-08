@@ -44,6 +44,8 @@ import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketDetail } from '../types.js';
+import { useTriages, withTriages } from './agent-triage-data.js';
+import { TriageActivity } from './agent-triage.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
@@ -65,6 +67,8 @@ export function Timeline({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const { entries, refs } = timeline;
+  // Read again with the timeline: a write, a refresh or a new message moves `entries`.
+  const triages = useTriages(ticket.id, entries);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -114,8 +118,16 @@ export function Timeline({
     );
 
   const contactName = ticket.contact?.name ?? t('tickets.timeline.customer');
+  // A ticket made from a mail keeps the mail twice: as its description, and as its first message, which carries the
+  // mail's attachments and its place in the thread. The message alone is shown then.
+  const firstMessage = entries.find((entry) => entry.type !== 'activity');
+  const repeatsDescription =
+    firstMessage?.type === 'customerMessage' &&
+    Boolean(ticket.description?.trim()) &&
+    firstMessage.content?.trim() === ticket.description?.trim();
   const opensWithDescription =
     !timeline.hasMore &&
+    !repeatsDescription &&
     Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
   // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
   // the description reads as the customer's, so that line is the only one saying who wrote it down.
@@ -202,7 +214,20 @@ export function Timeline({
             </MessageCard>
           </li>
         ) : null}
-        {shown.filter((entry) => !opening.includes(entry)).map(entryItem)}
+        {withTriages(
+          shown.filter((entry) => !opening.includes(entry)),
+          customerOnly ? [] : triages,
+          // An earlier page not read yet holds what came before the first entry shown.
+          timeline.hasMore ? entries[0]?.at : undefined,
+        ).map((item) =>
+          'runId' in item ? (
+            <li key={`triage-${item.runId}`} data-activity=''>
+              <TriageActivity triage={item} format={format} />
+            </li>
+          ) : (
+            entryItem(item)
+          ),
+        )}
       </ol>
     </section>
   );
@@ -229,7 +254,12 @@ function EntryItem({
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
     (entry.actorType === 'system'
       ? t('tickets.timeline.system')
-      : t('tickets.timeline.someone'));
+      : entry.actorType === 'agent'
+        ? t('tickets.timeline.agent')
+        : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
+          entry.actorType === 'customer'
+          ? contactName
+          : t('tickets.timeline.someone'));
   // A customer writing in the portal reads as one, in words (portal design §3.8).
   const customer = entry.actorType === 'customer';
   const actorName = customer
@@ -261,16 +291,17 @@ function EntryItem({
             </span>
           </span>
         </span>
-        <div className='flex min-w-0 flex-1 items-start gap-2.5 px-3'>
-          <p className='min-w-0 break-words'>
-            {sentences.join(t('tickets.activity.separator'))}
-          </p>
+        {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
+            as text instead of being squeezed beside it. */}
+        <p className='min-w-0 flex-1 px-3 break-words'>
+          {sentences.join(t('tickets.activity.separator'))}
+          {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
           <RelativeTime
             at={entry.at}
             full={format.fullDateTime(entry.at)}
-            className='shrink-0'
+            className='ml-2.5 whitespace-nowrap'
           />
-        </div>
+        </p>
       </div>
     );
   }
@@ -375,6 +406,15 @@ function NoteEntry({
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
       editedAt={entry.editedAt}
+      agentMark={
+        entry.type !== 'reply'
+          ? undefined
+          : entry.actorType === 'agent'
+            ? 'sent'
+            : entry.viaAgent
+              ? 'drafted'
+              : undefined
+      }
       entryId={entry.id}
       onEdit={mine ? () => setEditing(true) : undefined}
       body={
@@ -526,6 +566,7 @@ export function MessageCard({
   children,
   files,
   editedAt,
+  agentMark,
   entryId,
   onEdit,
   body,
@@ -549,6 +590,9 @@ export function MessageCard({
   readonly files?: readonly AttachedFile[];
   /** When its author last corrected it. */
   readonly editedAt?: string | null;
+  /** A reply a person sent from an agent's draft. */
+  /** A reply an agent drafted for a person, or sent itself. */
+  readonly agentMark?: 'drafted' | 'sent';
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
@@ -598,6 +642,13 @@ export function MessageCard({
             !speaker && 'ml-auto',
           )}
         />
+        {agentMark ? (
+          <span className='text-xs text-muted-foreground'>
+            {agentMark === 'sent'
+              ? t('tickets.activity.sentByAgent')
+              : t('tickets.activity.draftedByAgent')}
+          </span>
+        ) : null}
         {editedAt ? (
           <span
             className='text-xs text-muted-foreground'

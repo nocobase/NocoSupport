@@ -38,6 +38,10 @@ export interface PortalTicket {
   readonly canResolve: boolean;
   /** A reply now reopens it: resolved, and within the reopen period. */
   readonly reopensOnReply?: boolean;
+  /** How many days after finishing a reply still reopens it. */
+  readonly reopenWithinDays: number;
+  /** When a reply stops reopening it, while one still does. */
+  readonly reopensUntil: string | null;
   /** `noReply`: closed automatically after the customer stopped replying (preset workflows design §8). */
   readonly closedReason?: 'noReply' | null;
   /** Submitted by the calling contact; a colleague of the same name is not. */
@@ -50,6 +54,8 @@ export interface PortalMessage {
   readonly id: string;
   readonly at: string;
   readonly kind: 'customer' | 'support';
+  /** A reply an agent sent itself; its author's name is empty. */
+  readonly byAgent?: boolean;
   readonly author: { readonly name: string };
   /** Written by the calling contact; a colleague of the same name is not. */
   readonly fromMe: boolean;
@@ -69,6 +75,13 @@ export interface PortalOverview {
     readonly id: string;
     readonly name: string;
     readonly status: 'notStarted' | 'active' | 'expiring';
+    readonly startDate: string;
+    readonly endDate: string;
+  }[];
+  readonly submitters: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly ticketCount: number;
   }[];
   readonly counts: Readonly<Record<CustomerStatus, number>>;
 }

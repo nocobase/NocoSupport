@@ -76,7 +76,9 @@ export async function world(
   let failSend = false;
   const mock = {
     listProviders: vi.fn(async () => []),
-    startSync: vi.fn(async () => ({ id: 'sync', status: 'running' })),
+    // A synchronization that is over at once; a test that needs one under way says so.
+    startSync: vi.fn(async () => ({ id: 'sync', status: 'completed' })),
+    getSyncRun: vi.fn(async () => ({ id: 'sync', status: 'completed' })),
     listMessages: vi.fn(async (_ctx, input) => {
       const ordered = [
         ...new Map(

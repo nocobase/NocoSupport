@@ -1,0 +1,741 @@
+import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import {
+  customerTrustOf,
+  markedAsAgents,
+  queueGrouping,
+  queueInsight,
+  queueReviews,
+  writeCustomerReplyOutcome,
+  writeDraftOutcome,
+  writeFollowUpOutcome,
+  writeGroupingOutcome,
+  writeInsightOutcome,
+  writeReviewOutcome,
+  writeTriageSuggestions,
+  type AgentAction,
+  type AgentRunStatus,
+  type HeldReason,
+  type SuggestionStatus,
+} from '../../support/agent-runs.js';
+import { myTicketPath } from '../../support/inbox-senders.js';
+import {
+  noticeSafely,
+  recordNotices,
+  ticketLabel,
+} from '../../support/inbox.js';
+import { readSetting, type AgentSettings } from '../../support/settings.js';
+import {
+  writeTicketEntry,
+  type ReplyMail,
+} from '../../support/ticket-reply.js';
+import { parseJson, sortableId } from '../../support/ticket-rows.js';
+import {
+  asksForAPerson,
+  customerReplyRequest,
+  draftRequest,
+  draftSubject,
+  parseCustomerReply,
+  type CustomerReplyResult,
+  findSources,
+  parseDraft,
+  parseQueries,
+  queryRequest,
+} from './draft.js';
+import {
+  HELP_CENTER_READER,
+  HELP_SPACE,
+} from '../../support/knowledge-spaces.js';
+import {
+  followUpRequest,
+  followUpSubject,
+  parseFollowUp,
+} from './follow-up.js';
+import {
+  groupingRequest,
+  groupingSubject,
+  parseGrouping,
+  type FoundGroup,
+} from './grouping.js';
+import {
+  insightRequest,
+  insightSubject,
+  parseThemes,
+  WEEK_MS,
+  type Theme,
+} from './insight.js';
+import { parseReview, reviewRequest, reviewSubject } from './review.js';
+import {
+  librarySkills,
+  readSkill,
+  type ShippedSkill,
+  type Skill,
+  type SkillLibrary,
+  SkillMissing,
+} from './skills.js';
+import { parseSummary, summaryRequest } from './summary.js';
+import {
+  InvalidModelOutput,
+  parseTriage,
+  triagePrompt,
+  triageSubject,
+} from './triage.js';
+
+type Row = Record<string, unknown>;
+
+/** Runs taken at each turn of the schedule: a burst of tickets waits rather than hitting a provider's limits at once. */
+const BATCH = 5;
+export const MOST_ATTEMPTS = 3;
+const MODEL_TIMEOUT_MS = 90_000;
+/** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
+const LEASE_MS = 5 * 60_000;
+const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
+/** Roomy, because a reasoning model spends these on thinking before it says anything. */
+const MOST_OUTPUT_TOKENS = 4000;
+/**
+ * Work that reads many tickets at once: a reasoning model thinks for longer over them, and with 4000 tokens on a real
+ * week it was found to spend them all and answer nothing, and to take over 90 seconds with more. Within the lease.
+ */
+const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
+export const MOST_OUTPUT_TOKENS_OVER_MANY = 16_000;
+const MODEL_TIMEOUT_OVER_MANY_MS = 4 * 60_000;
+
+/** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
+const INSTALLATION_FAILURES = new Set([
+  'config',
+  'auth',
+  'quota',
+  'skillMissing',
+]);
+/** Failures that end a run at once: the same request would fail the same way. */
+const FINAL_FAILURES = new Set([
+  ...INSTALLATION_FAILURES,
+  'contextOverflow',
+  'filtered',
+]);
+
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+function failureCodeOf(error: unknown): string {
+  if (error instanceof InvalidModelOutput) return 'invalidOutput';
+  if (error instanceof SkillMissing) return 'skillMissing';
+  // By name and code rather than by class: the plugin's class may reach us through another copy of its module.
+  const code = (error as { readonly code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : 'unknown';
+}
+
+/** The ticket changed while a reply was being sent; the run is tried again on the ticket as it is now. */
+class TicketChanged extends Error {
+  readonly code = 'ticketChanged';
+}
+
+/** What sending a reply needs of the mail service: recording the delivery, and sending it once committed. */
+export interface AgentMail extends ReplyMail {
+  submitTicket(ticketId: string): Promise<void>;
+}
+
+interface Logger {
+  warn(details: Record<string, unknown>, message: string): void;
+}
+
+/**
+ * Carries out queued agent runs. Each is claimed by a conditional update, so several processes can drain at once. A run
+ * ends with a recorded result or a recorded reason, and only failures that may pass are tried again.
+ */
+export class SupportAgentService {
+  constructor(
+    private readonly databases: DatabaseManager,
+    private readonly gateway: () => Pick<
+      Agents['models']['gateway'],
+      'generate'
+    >,
+    private readonly logger: Logger,
+    private readonly knowledge: () => Knowledge,
+    /** Absent where mail is not set up: a reply then goes out through the portal and the chat channels alone. */
+    private readonly mail: () => AgentMail | undefined = () => undefined,
+    /** The skill library, where people edit the methods; absent, each run follows the skill as shipped. */
+    private readonly skills: () => SkillLibrary | undefined = () => undefined,
+  ) {}
+
+  /** Each shipped skill as the library holds it, for the Agent settings. */
+  librarySkills(): ReturnType<typeof librarySkills> {
+    return librarySkills(this.skills(), this.root());
+  }
+
+  /** The method a run follows: the library's current version, else what shipped. */
+  private skill(name: ShippedSkill): Promise<Skill> {
+    return readSkill(name, { library: this.skills(), connection: this.root() });
+  }
+
+  private root(): DatabaseConnection {
+    return this.databases.connection();
+  }
+
+  /** Asks for a grouping run when one is due; the drain then takes it up. */
+  async group(now: Date = new Date()): Promise<boolean> {
+    return queueGrouping(this.root(), now);
+  }
+
+  /** Asks for the week's summary when one is due; the drain then takes it up. */
+  async summarize(now: Date = new Date()): Promise<boolean> {
+    return queueInsight(this.root(), now, WEEK_MS);
+  }
+
+  /** Samples replies for review when a pass is due; the drain then takes them up. */
+  async review(now: Date = new Date()): Promise<number> {
+    return queueReviews(this.root(), now);
+  }
+
+  /** Takes up what is due without waiting for the schedule, for someone looking at the page. */
+  kick(): void {
+    this.drain().catch((error: unknown) => {
+      this.logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'Agent runs could not be taken up.',
+      );
+    });
+  }
+
+  /** Takes up what is due. Answers how many runs it took. */
+  async drain(now: Date = new Date()): Promise<number> {
+    const due = await this.root()
+      .query.selectFrom('supportAgentRuns')
+      .selectAll()
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb('status', '=', 'queued' satisfies AgentRunStatus),
+            eb('nextAttemptAt', '<=', now),
+          ]),
+          // Whatever was running here lost its process: nothing else will finish it.
+          eb.and([
+            eb('status', '=', 'running' satisfies AgentRunStatus),
+            eb('leaseUntil', '<=', now),
+          ]),
+        ]),
+      )
+      .orderBy('nextAttemptAt')
+      .limit(BATCH)
+      .execute();
+    let taken = 0;
+    for (const run of due) {
+      if (!(await this.claim(run, now))) continue;
+      taken += 1;
+      await this.carryOut(run, now);
+    }
+    return taken;
+  }
+
+  private async claim(run: Row, now: Date): Promise<boolean> {
+    const result = await this.root()
+      .query.updateTable('supportAgentRuns')
+      .set({
+        status: 'running' satisfies AgentRunStatus,
+        attempts: Number(run.attempts) + 1,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        startedAt: now,
+      })
+      .where('id', '=', str(run.id))
+      .where('status', '=', str(run.status))
+      .where('attempts', '=', Number(run.attempts))
+      .execute();
+    return result.updatedCount === 1;
+  }
+
+  private async carryOut(run: Row, now: Date): Promise<void> {
+    const id = str(run.id);
+    const attempts = Number(run.attempts) + 1;
+    // Lost its process on every attempt: this one is not worth another.
+    if (attempts > MOST_ATTEMPTS)
+      return this.fail(run, 'interrupted', new Date());
+    const { values } = await readSetting(this.root(), 'agent');
+    // Turned off since it was queued: no more calls are made in its name.
+    if (!values.enabled) return this.finish(id, 'skipped', 'agentDisabled');
+    if (!values.model) return this.fail(run, 'config', new Date());
+    const { model } = values;
+    try {
+      const work = await this.prepare(run, model);
+      if (!work) return await this.finish(id, 'skipped', 'ticketGone');
+      await this.root()
+        .query.updateTable('supportAgentRuns')
+        .set({
+          modelService: model.modelService,
+          model: model.model,
+          skillVersion: work.skillVersion,
+          sourceEntryId: work.sourceEntryId ?? null,
+        })
+        .where('id', '=', id)
+        .execute();
+      const { answered, finish } = work;
+      if (answered) {
+        await this.root().transaction((tx) => answered(tx));
+        return;
+      }
+      const { text } = await this.gateway().generate({
+        system: work.system,
+        prompt: work.prompt,
+        model,
+        source: `nocosupport.${str(run.capability)}`,
+        ...(OVER_MANY_TICKETS.has(str(run.capability))
+          ? {
+              maxOutputTokens: MOST_OUTPUT_TOKENS_OVER_MANY,
+              signal: AbortSignal.timeout(MODEL_TIMEOUT_OVER_MANY_MS),
+            }
+          : {
+              maxOutputTokens: MOST_OUTPUT_TOKENS,
+              signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+            }),
+      });
+      await this.root().transaction((tx) => finish!(tx, text));
+      if (run.capability === 'reply') await this.submitMail(str(run.ticketId));
+    } catch (error) {
+      const code = failureCodeOf(error);
+      // A provider's own words may hold anything: they go to the log, and the run keeps the code.
+      this.logger.warn(
+        {
+          runId: id,
+          code,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An agent run failed.',
+      );
+      if (FINAL_FAILURES.has(code) || attempts >= MOST_ATTEMPTS)
+        return this.fail(run, code, new Date());
+      await this.root()
+        .query.updateTable('supportAgentRuns')
+        .set({
+          status: 'queued' satisfies AgentRunStatus,
+          nextAttemptAt: new Date(now.getTime() + RETRY_AFTER_MS[attempts - 1]),
+          leaseUntil: null,
+          failureCode: code,
+        })
+        .where('id', '=', id)
+        .execute();
+    }
+  }
+
+  /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
+  private async prepare(
+    run: Row,
+    model: { readonly modelService: string; readonly model: string },
+  ): Promise<{
+    readonly system?: string;
+    readonly prompt: string;
+    readonly skillVersion: string;
+    readonly sourceEntryId?: string | null;
+    readonly finish?: (tx: DatabaseConnection, text: string) => Promise<void>;
+    /** Settled without asking a model. */
+    readonly answered?: (tx: DatabaseConnection) => Promise<void>;
+  } | null> {
+    const id = str(run.id);
+    const ticketId = str(run.ticketId);
+    if (run.capability === 'summary') {
+      const skill = await this.skill('ticket-summary');
+      const request = await summaryRequest(this.root(), ticketId, skill.text);
+      if (!request) return null;
+      return {
+        ...request,
+        skillVersion: skill.version,
+        finish: (tx, text) =>
+          this.finish(id, 'succeeded', null, parseSummary(text), tx),
+      };
+    }
+    if (run.capability === 'reply') {
+      const { customerAgent: mode, customerTrust } = (
+        await readSetting(this.root(), 'agent')
+      ).values;
+      if (mode === 'off') return null;
+      const skill = await this.skill('customer-reply');
+      const subject = await draftSubject(this.root(), ticketId);
+      if (!subject) return null;
+      const finish =
+        (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
+          const now = new Date();
+          const sending =
+            mode === 'auto'
+              ? await this.sendDirectly(
+                  tx,
+                  { id, ticketId },
+                  result,
+                  customerTrust,
+                  now,
+                )
+              : null;
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            { ...result, mode, ...sending },
+            tx,
+          );
+          // Anything it does not send waits for a person, as when it only suggests.
+          if (!sending?.sent)
+            await writeCustomerReplyOutcome(
+              tx,
+              { id, ticketId },
+              result,
+              mode === 'auto' ? 'suggest' : mode,
+              now,
+            );
+        };
+      if (asksForAPerson(subject.ticket))
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          sourceEntryId: subject.sourceEntryId,
+          answered: finish({
+            text: '',
+            answerable: false,
+            gap: null,
+            citations: [],
+            // The reason says it all, in the reader's language.
+            handoff: { reason: 'requestedHuman', note: '' },
+          }),
+        };
+      const looked = await this.gateway().generate({
+        ...queryRequest(subject.ticket),
+        model,
+        source: 'nocosupport.reply',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      // What a customer is told rests only on what any customer may read.
+      const sources = await findSources(
+        this.knowledge(),
+        HELP_CENTER_READER,
+        parseQueries(looked.text),
+        [HELP_SPACE],
+      );
+      return {
+        ...customerReplyRequest(skill.text, subject.ticket, sources),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
+      };
+    }
+    if (run.capability === 'insight') {
+      const skill = await this.skill('weekly-insight');
+      const subject = await insightSubject(this.root(), new Date());
+      const finish =
+        (themes: readonly Theme[]) => async (tx: DatabaseConnection) => {
+          const insight = { ...subject, themes };
+          await writeInsightOutcome(tx, id, insight, new Date());
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            {
+              tickets: subject.tickets,
+              themes: themes.map((theme) => ({
+                theme: theme.theme,
+                tickets: theme.ticketIds.length,
+              })),
+              spikes: subject.spikes.length,
+            },
+            tx,
+          );
+        };
+      // Too few tickets to have themes: the counts stand alone.
+      if (!subject.prompt)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          answered: finish([]),
+        };
+      const { prompt } = subject;
+      return {
+        ...insightRequest(skill.text, prompt),
+        skillVersion: skill.version,
+        finish: (tx, text) => finish(parseThemes(text, subject.shown))(tx),
+      };
+    }
+    if (run.capability === 'review') {
+      const entryId = str(run.sourceEntryId);
+      const skill = await this.skill('reply-review');
+      const subject = await reviewSubject(this.root(), ticketId, entryId);
+      if (!subject) return null;
+      return {
+        ...reviewRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: entryId,
+        finish: async (tx, text) => {
+          const review = parseReview(text);
+          await this.finish(id, 'succeeded', null, review, tx);
+          await writeReviewOutcome(
+            tx,
+            { id, ticketId, entryId },
+            subject,
+            review,
+            new Date(),
+          );
+        },
+      };
+    }
+    if (run.capability === 'grouping') {
+      const skill = await this.skill('ticket-grouping');
+      const subject = await groupingSubject(this.root(), new Date());
+      const finish =
+        (groups: readonly FoundGroup[]) => async (tx: DatabaseConnection) => {
+          const written = await writeGroupingOutcome(
+            tx,
+            id,
+            groups,
+            new Date(),
+          );
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            {
+              groups: groups.map((group) => ({
+                theme: group.theme,
+                tickets: group.ticketIds.length,
+              })),
+              proposed: written,
+            },
+            tx,
+          );
+        };
+      // Fewer than two companies with an open ticket: nothing can be reported by several.
+      if (!subject)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          answered: finish([]),
+        };
+      return {
+        ...groupingRequest(skill.text, subject),
+        skillVersion: skill.version,
+        finish: (tx, text) => finish(parseGrouping(text, subject))(tx),
+      };
+    }
+    if (run.capability === 'followUp') {
+      const skill = await this.skill('follow-up');
+      const subject = await followUpSubject(this.root(), ticketId);
+      if (!subject) return null;
+      return {
+        ...followUpRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseFollowUp(text, subject.ref);
+          await this.finish(id, 'succeeded', null, result, tx);
+          await writeFollowUpOutcome(tx, { id, ticketId }, result, new Date());
+        },
+      };
+    }
+    if (run.capability === 'draft') {
+      const skill = await this.skill('reply-draft');
+      const subject = await draftSubject(this.root(), ticketId);
+      if (!subject) return null;
+      const looked = await this.gateway().generate({
+        ...queryRequest(subject.ticket),
+        model,
+        source: 'nocosupport.draft',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const sources = await findSources(
+        this.knowledge(),
+        { userId: str(run.authorizedById) },
+        parseQueries(looked.text),
+      );
+      return {
+        ...draftRequest(skill.text, subject.ticket, sources),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseDraft(text, sources);
+          await this.finish(id, 'succeeded', null, result, tx);
+          await writeDraftOutcome(tx, { id, ticketId }, result, new Date());
+        },
+      };
+    }
+    const skill = await this.skill('ticket-triage');
+    const subject = await triageSubject(this.root(), ticketId);
+    if (!subject) return null;
+    return {
+      ...triagePrompt(skill.text, subject.tags, subject.ticket),
+      skillVersion: skill.version,
+      finish: async (tx, text) => {
+        const result = parseTriage(
+          text,
+          subject.tags.map((tag) => str(tag.id)),
+        );
+        await this.finish(id, 'succeeded', null, result, tx);
+        await writeTriageSuggestions(tx, { id, ticketId }, result, new Date());
+      },
+    };
+  }
+
+  /**
+   * Sends a reply itself when everything allows it: it rests on the help center, the figures meet the bar, and no person
+   * has answered this customer yet, since a conversation a person has taken up is theirs. Through the same entry a
+   * person's reply writes, marked as an agent's. Null when there is nothing to send.
+   */
+  private async sendDirectly(
+    tx: DatabaseConnection,
+    run: { readonly id: string; readonly ticketId: string },
+    result: CustomerReplyResult,
+    bar: AgentSettings['customerTrust'],
+    now: Date,
+  ): Promise<{ sent: true } | { sent: false; held: HeldReason } | null> {
+    if (result.handoff || !result.text) return null;
+    const held = (reason: HeldReason) => ({
+      sent: false as const,
+      held: reason,
+    });
+    if (!result.answerable || !result.citations.length)
+      return held('notGrounded');
+    if (!(await customerTrustOf(tx, bar)).met) return held('trust');
+    const answered = await tx.query
+      .selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', '=', run.ticketId)
+      .where('type', '=', 'reply')
+      .where('actorType', '=', 'person')
+      .limit(1)
+      .executeTakeFirst();
+    if (answered) return held('personReplied');
+    const ticket = await tx
+      .repository('tickets')
+      .findOne({ filter: { id: run.ticketId } });
+    if (!ticket || ticket.mergedIntoId) return null;
+    const entry = await writeTicketEntry(
+      tx,
+      ticket,
+      {
+        type: 'reply',
+        actorType: 'agent',
+        actorId: null,
+        content: markedAsAgents(result.text),
+        agentRunId: run.id,
+      },
+      this.mail(),
+      now,
+    );
+    if (!entry)
+      throw new TicketChanged('The ticket changed while a reply was sent.');
+    await tx.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId: run.id,
+        ticketId: run.ticketId,
+        action: 'customerReply' satisfies AgentAction,
+        value: run.id,
+        reason: '',
+        status: 'sent' satisfies SuggestionStatus,
+        createdAt: now,
+        decidedAt: now,
+      })
+      .execute();
+    return { sent: true };
+  }
+
+  /** Sends the mail a reply recorded, once it has committed. A failure stays with the delivery, which says so. */
+  private async submitMail(ticketId: string): Promise<void> {
+    try {
+      await this.mail()?.submitTicket(ticketId);
+    } catch (error) {
+      this.logger.warn(
+        {
+          ticketId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An agent reply’s mail could not be submitted.',
+      );
+    }
+  }
+
+  private async finish(
+    id: string,
+    status: AgentRunStatus,
+    failureCode: string | null,
+    result?: unknown,
+    connection: DatabaseConnection = this.root(),
+  ): Promise<void> {
+    await connection.query
+      .updateTable('supportAgentRuns')
+      .set({
+        status,
+        failureCode,
+        result: result === undefined ? null : JSON.stringify(result),
+        leaseUntil: null,
+        finishedAt: new Date(),
+      })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  /** Ends a run as failed and says so to whoever can act on it, in one transaction: a failure is never only a row. */
+  private async fail(run: Row, code: string, at: Date): Promise<void> {
+    await this.root().transaction(async (tx) => {
+      await this.finish(str(run.id), 'failed', code, undefined, tx);
+      await this.tell(tx, run, code, at);
+    });
+  }
+
+  /**
+   * A failure of the installation goes to whoever turned the agents on, once a day for each cause, since every ticket
+   * would otherwise repeat it. Any other goes to the ticket's owner, or to that person while it has none.
+   */
+  private async tell(
+    connection: DatabaseConnection,
+    run: Row,
+    code: string,
+    at: Date,
+  ): Promise<void> {
+    const ticketId = str(run.ticketId);
+    // A run over many tickets has no owner to tell; the next one tries again, and Runs shows it.
+    if (!ticketId) return;
+    const ticket = await connection.query
+      .selectFrom('tickets')
+      .select(['number', 'title', 'ownerId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    if (!ticket) return;
+    const installation = INSTALLATION_FAILURES.has(code);
+    // Whoever asked for a summary or a draft is looking at the ticket, which says so in its place.
+    if (!installation && run.capability !== 'triage') return;
+    const authorizer = str(run.authorizedById);
+    const userId = installation
+      ? authorizer
+      : str(ticket.ownerId) || authorizer;
+    if (!userId) {
+      this.logger.warn(
+        { runId: run.id, code },
+        'Nobody to tell of a failed agent run.',
+      );
+      return;
+    }
+    const label = ticketLabel(ticket.number);
+    const title = str(ticket.title);
+    await noticeSafely(connection, 'agentRunFailed', (savepoint) =>
+      recordNotices(savepoint, [
+        {
+          key: installation
+            ? `agentRunFailed:${code}:${at.toISOString().slice(0, 10)}:${userId}`
+            : `agentRunFailed:${str(run.id)}`,
+          userId,
+          type: 'agentRunFailed',
+          subject: { type: 'ticket', id: ticketId, label },
+          data: {
+            ticket: { id: ticketId, number: Number(ticket.number), title },
+            failure: installation ? 'installation' : 'ticket',
+          },
+          targetPath: installation ? '/agent-runs' : myTicketPath(ticketId),
+          params: { label, title },
+        },
+      ]),
+    );
+  }
+}
+
+/** A run's stored result, as written by `finish`. */
+export function agentRunResult(value: unknown): Row | null {
+  return parseJson<Row>(value) ?? null;
+}

@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { CircleCheckIcon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -130,6 +130,32 @@ const keepRefs = (refs: NoRefs): NoRefs => refs;
 export default function PortalTicketPage(): ReactElement {
   const { ticketId = '' } = useParams();
   return <PortalTicketContent key={ticketId} ticketId={ticketId} />;
+}
+
+/**
+ * How long a reply still reopens the ticket, in days and hours and in words a customer reads, where the staff's duration
+ * abbreviates. Rounded down, so the time promised is never more than what is left.
+ */
+function ReopensOnReplyNote({
+  until,
+}: {
+  readonly until: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [now] = useState(() => Date.now());
+  const minutes = Math.max(1, Math.floor((Date.parse(until) - now) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const remaining =
+    minutes < 60
+      ? t('services.duration.minutes', { count: minutes })
+      : [
+          days ? t('services.duration.days', { count: days }) : '',
+          hours ? t('services.duration.hours', { count: hours }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+  return <>{t('portal.ticket.reopensOnReplyNote', { remaining })}</>;
 }
 
 function PortalTicketContent({
@@ -357,6 +383,10 @@ function PortalTicketContent({
                   setConfirming('open');
                 }}
               >
+                <CircleCheckIcon
+                  data-icon='inline-start'
+                  className='text-(--status-success)'
+                />
                 {t('portal.resolve.action')}
               </Button>
             ) : null}
@@ -437,11 +467,13 @@ function PortalTicketContent({
               // A note, not an alert: it informs and does not interrupt a screen reader (A8).
               <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
                 <p>
-                  {ticket.reopensOnReply
-                    ? t('portal.ticket.reopensOnReplyNote')
-                    : ticket.closedReason === 'noReply'
-                      ? t('portal.ticket.autoClosedNote')
-                      : t('portal.ticket.closedNote')}
+                  {ticket.reopensUntil ? (
+                    <ReopensOnReplyNote until={ticket.reopensUntil} />
+                  ) : ticket.closedReason === 'noReply' ? (
+                    t('portal.ticket.autoClosedNote')
+                  ) : (
+                    t('portal.ticket.closedNote')
+                  )}
                 </p>
                 {/* A reply brings this one back: a new ticket is for when it no longer can. */}
                 {ticket.reopensOnReply ? null : (
@@ -501,7 +533,9 @@ function PortalTicketContent({
 
   return (
     <>
-      <RouteChildPage>
+      {/* Against the window, below the header: the portal scrolls as a document, so a layer as tall as the list under it
+          would scroll away with a long list and leave blank page below its own full height. */}
+      <RouteChildPage className='fixed top-16'>
         {/* Centred as the portal's home is, wider by the column of particulars beside the conversation. */}
         <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
           {body}
@@ -520,7 +554,9 @@ function PortalTicketContent({
                 {t('portal.resolve.title', { title: ticket.title })}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {t('portal.resolve.description')}
+                {t('portal.resolve.description', {
+                  count: ticket.reopenWithinDays,
+                })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             {resolveError ? (
@@ -564,6 +600,14 @@ function Conversation({
   const listRef = useRef<HTMLOListElement>(null);
   const firstRef = useRef<HTMLLIElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
+  // A ticket made from a mail keeps it as its description and as its first message, which carries the mail's files:
+  // the message alone is shown then.
+  const first = timeline.entries?.[0];
+  const description = ticket.description?.trim();
+  const repeatsDescription =
+    first?.kind === 'customer' &&
+    Boolean(description) &&
+    first.content.trim() === description;
 
   return (
     <section
@@ -581,6 +625,7 @@ function Conversation({
       />
       <ol ref={listRef} className='flex flex-col gap-3'>
         {!timeline.hasMore &&
+        !repeatsDescription &&
         (ticket.description?.trim() || ticket.descriptionFiles?.length) ? (
           <li
             ref={firstRef}
@@ -614,8 +659,9 @@ function Conversation({
           </li>
         ) : (
           timeline.entries.map((message, index) => {
-            const author =
-              message.kind === 'support'
+            const author = message.byAgent
+              ? t('portal.ticket.agent')
+              : message.kind === 'support'
                 ? t('portal.ticket.support', { name: message.author.name })
                 : message.author.name;
             return (
@@ -635,9 +681,9 @@ function Conversation({
                   speaker={{
                     side: message.kind === 'support' ? 'staff' : 'customer',
                     // The name is all the portal is told of who wrote it, and it colours the avatar alike each time.
-                    id: message.author.name,
+                    id: message.author.name || author,
                     name: author,
-                    avatarName: message.author.name,
+                    avatarName: message.author.name || author,
                   }}
                   files={message.files}
                 >

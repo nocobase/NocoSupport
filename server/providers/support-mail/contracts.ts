@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { MailMessage } from '@nocobase/app-plugin-mail';
 import { compile } from 'html-to-text';
 
@@ -32,6 +33,18 @@ export const MAIL_OPERATIONS = 'support.mailOperations';
 export function normalizeMessageId(value: string | undefined): string {
   return (value ?? '').trim().replace(/^<|>$/g, '');
 }
+/** How a mail is known again, whichever way it comes: by its Message-ID, or by the provider's id without one. */
+export function mailDedupKey(message: {
+  readonly internetMessageId?: string | null;
+  readonly providerMessageId?: string | null;
+}): string {
+  const internet = normalizeMessageId(message.internetMessageId ?? undefined);
+  return createHash('sha256')
+    .update(
+      internet ? `mid:${internet}` : `provider:${message.providerMessageId}`,
+    )
+    .digest('hex');
+}
 export function mailSubject(number: number, subject: string): string {
   // tickets.number formats the existing numeric ticket number as #<number>.
   return `[#${number}] ${subject
@@ -45,11 +58,38 @@ const htmlText = compile({
   selectors: [{ selector: 'img', format: 'skip' }],
 });
 
+/**
+ * A mail's text as tickets keep it, which their timeline renders as Markdown: no blank lines around it, at most one
+ * between paragraphs, and each line break kept as one (two trailing spaces), since mail is written line by line and
+ * Markdown would join the lines. The pending mail page shows mail the same way (`client/pages/support/mail/body.ts`).
+ */
+export function mailText(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t\u00a0]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .replace(/([^\n])\n(?=[^\n])/g, '$1  \n');
+}
+
+/**
+ * A ticket's title for mail sent without a subject: said in the language the mail is written in, Chinese when its text
+ * has Chinese in it. The title can be edited on the ticket, and replies then take it as their subject.
+ */
+export function noSubjectTitle(
+  message: Pick<MailMessage, 'text' | 'html' | 'preview'>,
+): string {
+  const text = `${message.text ?? ''}${message.preview ?? ''}${message.html ?? ''}`;
+  return /[\u3400-\u9fff]/u.test(text) ? '（无主题）' : '(No subject)';
+}
+
 /** Ticket conversations store plain text; HTML-only providers must not lose everything beyond their preview. */
 export function mailBody(message: MailMessage): string {
-  return message.text?.trim()
-    ? message.text
-    : message.html
-      ? htmlText(message.html)
-      : (message.text ?? message.preview ?? '');
+  return mailText(
+    message.text?.trim()
+      ? message.text
+      : message.html
+        ? htmlText(message.html)
+        : (message.text ?? message.preview ?? ''),
+  );
 }

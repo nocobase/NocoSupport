@@ -10,6 +10,18 @@ const zhCN: AppServerResource = {
       title: '任务同步不到 GitHub issue',
       body: '{{title}}',
     },
+    agentHandoff: {
+      title: 'Agent 建议由你接手 {{label}}',
+      body: '{{title}}',
+    },
+    customerSpike: {
+      title: '{{company}} 本周提了 {{tickets}} 张工单',
+      body: '平时每周大约 {{usual}} 张。',
+    },
+    agentRunFailed: {
+      title: 'Agent 没能处理 {{label}}',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} 把 {{label}} 分给了你',
       body: '{{title}}',

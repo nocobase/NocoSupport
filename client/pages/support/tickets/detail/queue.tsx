@@ -1,5 +1,11 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 
@@ -21,6 +27,19 @@ import type {
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
+
+/** Whether a row is wholly shown in the nearest box that scrolls it; with nothing laid out, it is not. */
+function inSight(row: Element): boolean {
+  let box = row.parentElement;
+  while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY))
+    box = box.parentElement;
+  const view = (box ?? document.documentElement).getBoundingClientRect();
+  const own = row.getBoundingClientRect();
+  return view.height > 0 && own.top >= view.top && own.bottom <= view.bottom;
+}
+
+/** How far the list loads on its own looking for the open ticket: ten pages of the lists' usual size. */
+const SEEK_LIMIT = 200;
 
 /**
  * The tickets of the list the ticket was opened from, beside its page, as Plain and Chatwoot keep the inbox beside a
@@ -53,8 +72,33 @@ export function TicketQueue({
   const shownTools = tools ?? parent?.queueTools;
   const shownMore = more ?? parent?.queueMore;
   const beside = currentId !== undefined;
+  // The open ticket brought into view once, when it opens or first appears in the list, as when it was opened from
+  // somewhere else and sits further down; later reloads and the person's own scrolling are left alone.
+  const navRef = useRef<HTMLElement>(null);
+  const shownRef = useRef<string | undefined>(undefined);
+  const listed =
+    currentId !== undefined &&
+    tickets.some((ticket) => ticket.id === currentId);
+  // Opened from elsewhere, the ticket may sit beyond the pages loaded: the next ones load until it is there, as far as
+  // SEEK_LIMIT rows, since a ticket the list's filters leave out is never found.
+  const seeking =
+    beside &&
+    !listed &&
+    tickets.length < SEEK_LIMIT &&
+    Boolean(shownMore?.hasMore && !shownMore.loading && !shownMore.failed);
+  useEffect(() => {
+    if (seeking) shownMore?.load();
+  }, [seeking, shownMore]);
+  useLayoutEffect(() => {
+    if (!listed || shownRef.current === currentId) return;
+    shownRef.current = currentId;
+    const row = navRef.current?.querySelector('[aria-current="page"]');
+    // Out of sight, it comes to the middle of the list rather than its edge; in sight, as when it was clicked there,
+    // the list stays where it is.
+    if (row && !inSight(row)) row.scrollIntoView?.({ block: 'center' });
+  }, [currentId, listed]);
   return (
-    <nav aria-label={t('tickets.title')}>
+    <nav ref={navRef} aria-label={t('tickets.title')}>
       {shownTools ? (
         <QueueBar tools={shownTools} currentId={currentId} />
       ) : null}

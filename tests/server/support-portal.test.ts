@@ -595,6 +595,58 @@ test('the list holds every status by default, and can keep each status together,
   expect(await pageOf(4)).toEqual([]);
 });
 
+test('what has ended stands last, resolved and closed mixed by the order asked for', async ({
+  testApp,
+}) => {
+  const { lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const submit = async (title: string) =>
+    (
+      await send(
+        customer,
+        'POST',
+        '/portal/tickets',
+        { title, description: '看看' },
+        operationKey(),
+      )
+    ).body.data;
+  const firstResolved = await submit('first resolved');
+  const closed = await submit('closed');
+  const lastResolved = await submit('last resolved');
+  const underWay = await submit('under way');
+  for (const ticket of [firstResolved, closed, lastResolved])
+    await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
+  const done = (await send(lead, 'GET', `/tickets/${closed.id}`)).body.data;
+  expect(
+    (
+      await send(lead, 'POST', `/lifecycles/tickets/${closed.id}/fire`, {
+        transition: 'changeDoneSubstatus',
+        input: { substatusId: 'substatus-closed' },
+        requestId: randomUUID(),
+        expectVersion: done.version,
+      })
+    ).status,
+  ).toBe(200);
+
+  const { body } = await send(
+    customer,
+    'GET',
+    '/portal/tickets?group=status&sort=createdAt&order=desc',
+  );
+  expect(body.data.map((ticket: Body) => ticket.id)).toEqual([
+    underWay.id,
+    lastResolved.id,
+    closed.id,
+    firstResolved.id,
+  ]);
+  expect(body.data.map((ticket: Body) => ticket.customerStatus)).toEqual([
+    'inProgress',
+    'resolved',
+    'closed',
+    'resolved',
+  ]);
+});
+
 test('a customer submits, follows and resolves their tickets, and sees only the conversation', async ({
   testApp,
   connection,
@@ -615,12 +667,16 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     fromMe: true,
     canReply: true,
     canResolve: true,
+    reopenWithinDays: 7,
+    reopensUntil: null,
   });
   expect(Object.keys(ticket).sort()).toEqual(
     [
       'canReply',
       'canResolve',
       'reopensOnReply',
+      'reopenWithinDays',
+      'reopensUntil',
       'closedReason',
       'contact',
       'createdAt',
@@ -715,6 +771,7 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
       at: expect.any(String),
       kind: 'support',
       author: { name: lead.user.name },
+      byAgent: false,
       fromMe: false,
       content: '请清除缓存后再试。',
       files: [],
@@ -753,6 +810,24 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     canReply: true,
     reopensOnReply: true,
   });
+  // What the customer is told beforehand follows the setting.
+  const period = await send(
+    lead,
+    'PUT',
+    '/workflows/tickets/parameters/reopening',
+    {
+      revision: 0,
+      requestId: randomUUID(),
+      values: { reopenWithinDays: 14 },
+    },
+  );
+  expect(period.status).toBe(200);
+  const told = (await send(customer, 'GET', `/portal/tickets/${ticket.id}`))
+    .body.data;
+  expect(told.reopenWithinDays).toBe(14);
+  const left = Date.parse(told.reopensUntil) - Date.now();
+  expect(left).toBeGreaterThan(13 * 86_400_000);
+  expect(left).toBeLessThanOrEqual(14 * 86_400_000);
   expect(
     (await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`)).body
       .error.reason,
@@ -866,7 +941,16 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   ).toEqual([false, false]);
   for (const message of seenByColleague)
     expect(Object.keys(message).sort()).toEqual(
-      ['at', 'author', 'content', 'files', 'fromMe', 'id', 'kind'].sort(),
+      [
+        'at',
+        'author',
+        'byAgent',
+        'content',
+        'files',
+        'fromMe',
+        'id',
+        'kind',
+      ].sort(),
     );
 
   // Another company's customer never does.
@@ -1232,6 +1316,8 @@ test('the overview shows the company’s services not yet over, and the caller�
       id: live.body.data.id,
       name: services[0].name,
       status: 'active',
+      startDate: day(-10),
+      endDate: day(300),
     },
   ]);
   // Their own, not the colleague's.
@@ -1250,6 +1336,20 @@ test('the overview shows the company’s services not yet over, and the caller�
   expect(await list('inProgress')).toEqual([mine.body.data.id]);
   expect(await list('waitingForYou')).toEqual([]);
 
+  // Part of a number finds it, among what the caller may see and no further.
+  const number = String(mine.body.data.number);
+  const searched = async (q: string) =>
+    (
+      await send(
+        customer,
+        'GET',
+        `/portal/tickets?scope=mine&q=${encodeURIComponent(q)}`,
+      )
+    ).body.data.map((row: Body) => row.id);
+  for (const q of [number, `#${number}`, number.slice(-1), number.slice(0, 1)])
+    expect(await searched(q)).toEqual([mine.body.data.id]);
+  expect(await searched('987654')).toEqual([]);
+
   // The company's on asking, once it shares them.
   const overviewOfCompany = () =>
     send(customer, 'GET', '/portal/overview?scope=company');
@@ -1262,12 +1362,49 @@ test('the overview shows the company’s services not yet over, and the caller�
     version: companyRow.version,
     shareTickets: true,
   });
-  expect((await overviewOfCompany()).body.data.counts).toEqual({
+  const ofCompany = (await overviewOfCompany()).body.data;
+  expect(ofCompany.counts).toEqual({
     inProgress: 2,
     waitingForYou: 0,
     resolved: 0,
     closed: 0,
   });
+  expect(ofCompany.submitters.map((item: Body) => item.id).sort()).toEqual(
+    [alice.id, bob.id].sort(),
+  );
+
+  // Narrowed to who submitted them: the list and its counts alike, the choice of people unchanged.
+  const ofBob = await send(
+    customer,
+    'GET',
+    `/portal/overview?scope=company&contactId=${bob.id}`,
+  );
+  expect(ofBob.body.data.counts.inProgress).toBe(1);
+  expect(ofBob.body.data.submitters).toHaveLength(2);
+  expect(
+    ofBob.body.data.submitters.map((item: Body) => item.ticketCount),
+  ).toEqual([1, 1]);
+  const bobs = await send(
+    customer,
+    'GET',
+    `/portal/tickets?scope=company&status=all&contactId=${bob.id}`,
+  );
+  expect(bobs.body.data.map((row: Body) => row.title)).toEqual(['Theirs']);
+
+  // Whoever has submitted the most comes first, by name where they are level.
+  const names = async () =>
+    (await overviewOfCompany()).body.data.submitters.map(
+      (item: Body) => item.id,
+    );
+  const level = [alice, bob].sort((a, b) => a.name.localeCompare(b.name));
+  expect(await names()).toEqual(level.map((person) => person.id));
+  const busier = level[1];
+  const busierSession = busier.id === bob.id ? colleague : customer;
+  await send(busierSession, 'POST', '/portal/tickets', {
+    title: 'Another',
+    description: 'Another.',
+  });
+  expect(await names()).toEqual([busier.id, level[0].id]);
 
   // Customers only, with a session.
   expect((await send(lead, 'GET', '/portal/overview')).status).toBe(403);
@@ -1332,4 +1469,48 @@ test('a support reply is unread to each customer until they open the ticket', as
       })
     ).status,
   ).toBe(401);
+});
+
+test('an account is deleted only once nothing rests on it, and a customer’s never here', async ({
+  testApp,
+}) => {
+  const { admin, lead, agent, company, alice, bob } = await world(testApp);
+  const remove = (userId: string) =>
+    send(admin, 'DELETE', `/users/${userId}?confirm=true`);
+
+  // A customer's account is turned off on the contact, not deleted here.
+  const { contact } = await admit(testApp, lead, bob);
+  expect(
+    (await remove(contact.portal.userId as string)).body.error.reason,
+  ).toBe('CUSTOMER_ACCOUNT_DELETE');
+
+  // Someone who still owns an open ticket hands it over first.
+  const ticket = (
+    await send(lead, 'POST', '/tickets', {
+      title: '待交接',
+      companyId: company.id,
+      contactId: alice.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  expect((await remove(agent.user.id)).body.error.reason).toBe(
+    'USER_HAS_OPEN_WORK',
+  );
+
+  // Once it is handed over, the account goes, and what only served it goes too; the timeline keeps naming it.
+  const handed = await send(lead, 'PATCH', `/tickets/${ticket.id}`, {
+    version: ticket.version,
+    ownerId: lead.user.id,
+    participantIds: [agent.user.id],
+  });
+  expect(handed.status).toBe(200);
+  const removed = await remove(agent.user.id);
+  expect(removed.status).toBeLessThan(300);
+  expect((await send(admin, 'GET', `/users/${agent.user.id}`)).status).toBe(
+    404,
+  );
+  const after = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  expect(after.participants.map((p: Body) => p.id)).not.toContain(
+    agent.user.id,
+  );
 });

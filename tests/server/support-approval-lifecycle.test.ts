@@ -6,78 +6,13 @@ import {
   type ApprovalActivity,
   type ApprovalLifecycleServices,
 } from '../../server/lifecycles/approvals.js';
-import {
-  matchApprovalRule,
-  type ApprovalRule,
-} from '../../server/support/approvals.js';
-
-const rule = (
-  id: string,
-  sort: number,
-  approverId: string,
-  extra: Partial<ApprovalRule> = {},
-): ApprovalRule => ({
-  id,
-  sort,
-  approverId,
-  itemId: null,
-  minAmount: null,
-  enabled: true,
-  ...extra,
-});
-
-describe('approval rules', () => {
-  const everyone = () => true;
-  const request = { itemId: 'refund', amount: 500, applicantId: 'lin' };
-
-  it('takes the first enabled rule by sort whose item and amount match', () => {
-    const rules = [
-      rule('any', 30, 'boss'),
-      rule('big-refund', 10, 'cfo', { itemId: 'refund', minAmount: 1000 }),
-      rule('refund', 20, 'lead', { itemId: 'refund' }),
-      rule('off', 5, 'nobody', { enabled: false }),
-      rule('discount', 1, 'sales', { itemId: 'discount' }),
-    ];
-    expect(matchApprovalRule(rules, request, everyone)?.id).toBe('refund');
-    expect(
-      matchApprovalRule(rules, { ...request, amount: 1000 }, everyone)?.id,
-    ).toBe('big-refund');
-    expect(
-      matchApprovalRule(rules, { ...request, itemId: 'other' }, everyone)?.id,
-    ).toBe('any');
-  });
-
-  it('matches a request without an amount only to rules without a minimum', () => {
-    const rules = [
-      rule('min', 1, 'cfo', { minAmount: 0 }),
-      rule('plain', 2, 'lead'),
-    ];
-    expect(
-      matchApprovalRule(rules, { ...request, amount: null }, everyone)?.id,
-    ).toBe('plain');
-  });
-
-  it('skips a rule whose approver is the applicant or can no longer decide', () => {
-    const rules = [
-      rule('self', 1, 'lin'),
-      rule('gone', 2, 'former'),
-      rule('lead', 3, 'lead'),
-    ];
-    expect(matchApprovalRule(rules, request, (id) => id !== 'former')?.id).toBe(
-      'lead',
-    );
-    expect(matchApprovalRule([rule('self', 1, 'lin')], request, everyone)).toBe(
-      null,
-    );
-  });
-});
-
 const items = new Map([
   ['refund', { id: 'refund', key: 'refund', name: null, enabled: true }],
   ['old', { id: 'old', key: 'old', name: '旧事项', enabled: false }],
 ]);
 
-function setup(rules: ApprovalRule[] = [rule('r1', 1, 'wang')]) {
+/** `configured`: whom the item's approvers setting names, before the applicant is taken out. */
+function setup(configured: readonly string[] = ['wang']) {
   const log: (ApprovalActivity & { ticketId: string })[] = [];
   const told: [string, string | null, string | null][] = [];
   const services: ApprovalLifecycleServices = {
@@ -85,12 +20,8 @@ function setup(rules: ApprovalRule[] = [rule('r1', 1, 'wang')]) {
       item: async (id) => items.get(id),
       eligibleApprover: async (id) => id !== 'customer',
       personName: async (id) => `Name of ${id}`,
-      ruleApprover: async (input) => {
-        const found = matchApprovalRule(rules, input, () => true);
-        return found
-          ? { approverId: found.approverId, ruleId: found.id, source: 'rule' }
-          : null;
-      },
+      configuredApprovers: async ({ applicantId }) =>
+        configured.filter((id) => id !== applicantId),
     },
     timeline: {
       ticket: async (ticketId, entry) => {
@@ -125,7 +56,7 @@ function setup(rules: ApprovalRule[] = [rule('r1', 1, 'wang')]) {
 const as = (id: string) => ({ actor: id });
 
 describe('the approvals lifecycle', () => {
-  it('submits with the rule’s approver, fixed from then on, and tells the ticket', async () => {
+  it('submits with the one approver the item’s setting names, fixed from then on, and tells the ticket', async () => {
     const { kit, draft, log } = setup();
     const approval = draft();
     await expect(
@@ -139,7 +70,6 @@ describe('the approvals lifecycle', () => {
       status: 'pending',
       approverId: 'wang',
       approverSource: 'rule',
-      ruleId: 'r1',
     });
     expect(submitted.submittedAt).toBeTruthy();
     expect(log).toEqual([
@@ -160,12 +90,11 @@ describe('the approvals lifecycle', () => {
   });
 
   it('keeps the applicant’s own choice of approver, and refuses themselves or a customer', async () => {
-    const { kit, draft } = setup();
+    const { kit, draft } = setup([]);
     const manual = draft({ approverId: 'zhao', approverSource: 'manual' });
     expect(await kit.fire(manual, 'submit', {}, as('lin'))).toMatchObject({
       approverId: 'zhao',
       approverSource: 'manual',
-      ruleId: null,
     });
     await expect(
       kit.fire(
@@ -191,8 +120,37 @@ describe('the approvals lifecycle', () => {
     });
   });
 
+  it('with several approvers set, the applicant picks one of them, never someone else', async () => {
+    const { kit, draft } = setup(['wang', 'zhao']);
+    await expect(
+      kit.fire(draft(), 'submit', {}, as('lin')),
+    ).rejects.toMatchObject({
+      submitProblems: [{ field: 'approverId', reason: 'APPROVER_REQUIRED' }],
+    });
+    await expect(
+      kit.fire(
+        draft({ approverId: 'qian', approverSource: 'manual' }),
+        'submit',
+        {},
+        as('lin'),
+      ),
+    ).rejects.toMatchObject({
+      submitProblems: [
+        { field: 'approverId', reason: 'APPROVER_NOT_CONFIGURED' },
+      ],
+    });
+    expect(
+      await kit.fire(
+        draft({ approverId: 'zhao', approverSource: 'manual' }),
+        'submit',
+        {},
+        as('lin'),
+      ),
+    ).toMatchObject({ approverId: 'zhao', approverSource: 'manual' });
+  });
+
   it('needs an approver, a description and an item in use to submit', async () => {
-    const { kit, draft } = setup([rule('self', 1, 'lin')]);
+    const { kit, draft } = setup(['lin']);
     await expect(
       kit.fire(draft(), 'submit', {}, as('lin')),
     ).rejects.toMatchObject({

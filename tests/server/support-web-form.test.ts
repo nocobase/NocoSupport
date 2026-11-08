@@ -10,7 +10,7 @@ import {
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { mailSubject } from '../../server/providers/support-mail/contracts.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -321,9 +321,12 @@ test('a person makes a ticket of it, answered by email, and the customer’s ans
     content: 'Please open tray two.',
   });
   expect(reply.status).toBe(201);
-  expect(w.sent.at(-1)).toMatchObject({
-    to: [expect.objectContaining({ address: w.customerEmail })],
-  });
+  // Sent after the answer.
+  await vi.waitFor(() =>
+    expect(w.sent.at(-1)).toMatchObject({
+      to: [expect.objectContaining({ address: w.customerEmail })],
+    }),
+  );
 
   // Their answer finds the ticket by the number in the subject, though no mail of theirs started it.
   w.message({

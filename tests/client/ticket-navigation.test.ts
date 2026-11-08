@@ -128,6 +128,13 @@ describe('tickets in the sidebar', () => {
       (child) => child.route.name === 'tickets-group-status',
     );
     expect(status?.children).toHaveLength(5);
+    // The statuses fold at their heading, open at first; only SLA risk stays always shown.
+    expect(status?.fold).toBe('open');
+    expect(
+      ticketsItem()?.children.find(
+        (child) => child.route.name === 'tickets-group-sla',
+      )?.fold,
+    ).toBeUndefined();
     for (const child of status?.children ?? [])
       expect(child.route.navigation?.icon).toBeDefined();
   });
@@ -142,7 +149,7 @@ describe('tickets in the sidebar', () => {
     const group = extend(
       buildRouteNavigation(routes, new Set()),
     )[0]?.children[0]?.children.at(-1);
-    expect(group).toMatchObject({ section: true, foldedByDefault: true });
+    expect(group).toMatchObject({ section: true, fold: 'closed' });
     expect(group?.route.navigation?.title).toBe('navigation.ticketViews.tags');
     expect(
       group?.children.map((child) => [
@@ -248,5 +255,75 @@ describe('channels in the sidebar', () => {
     expect(buildRouteNavigation(channelRoutes, new Set([api, mail]))).toEqual(
       [],
     );
+  });
+});
+
+describe('what came in through a channel, in the sidebar', () => {
+  const intakeRoutes = [
+    route({
+      name: 'support',
+      navigation: { title: 'navigation.support' },
+      children: [
+        route({
+          name: 'tickets',
+          path: '/tickets',
+          componentLoader: page,
+          navigation: { title: 'navigation.tickets' },
+        }),
+        route({
+          name: 'contacts',
+          path: '/contacts',
+          componentLoader: page,
+          navigation: { title: 'navigation.contacts' },
+        }),
+        route({
+          name: 'formRequests',
+          path: '/form-requests',
+          componentLoader: page,
+          authz: { resource: { type: 'settings', id: 'f' }, action: 'read' },
+          navigation: { title: 'formRequests.title' },
+        }),
+        route({
+          name: 'pendingMail',
+          path: '/pending-mail',
+          componentLoader: page,
+          authz: { resource: { type: 'settings', id: 'p' }, action: 'read' },
+          navigation: { title: 'mail.pending' },
+        }),
+      ],
+    }),
+  ];
+  const forms = 'app:/form-requests:formRequests';
+  const mail = 'app:/pending-mail:pendingMail';
+  const support = (denied: ReadonlySet<string>) =>
+    buildRouteNavigation(intakeRoutes, denied)[0]?.children ?? [];
+
+  it('groups mail and forms under Channels, keeping their own pages', () => {
+    const items = support(new Set());
+    // Right under All tickets, wherever the two are declared.
+    expect(items.map((item) => item.route.name)).toEqual([
+      'tickets',
+      'supportIntake',
+      'contacts',
+    ]);
+    const channels = items[1];
+    expect(channels?.route.navigation?.title).toBe('navigation.channels');
+    expect(channels?.route.componentLoader).toBeUndefined();
+    expect(channels?.children.map((child) => child.route.path)).toEqual([
+      '/pending-mail',
+      '/form-requests',
+    ]);
+    expect(
+      selectedNavigationId(intakeRoutes, '/pending-mail/mail-1', new Set()),
+    ).toBe(mail);
+  });
+
+  it('keeps the group with one of them, and drops it with neither', () => {
+    expect(
+      support(new Set([forms]))[1]?.children.map((child) => child.route.name),
+    ).toEqual(['pendingMail']);
+    expect(
+      support(new Set([forms, mail])).map((item) => item.route.name),
+    ).toEqual(['tickets', 'contacts']);
   });
 });

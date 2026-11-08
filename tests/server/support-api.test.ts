@@ -6,9 +6,11 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
+import { appendEntry } from '../../server/support/tickets.js';
 
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -377,6 +379,7 @@ test('an external reference and an operation key each keep a ticket from being m
 });
 
 test('the conversation goes both ways, resumes and reopens, and nothing internal leaves', async ({
+  app,
   testApp,
   request,
 }) => {
@@ -408,6 +411,7 @@ test('the conversation goes both ways, resumes and reopens, and nothing internal
   const reply = (read.body.data as Body[])[0];
   expect(reply).toMatchObject({
     kind: 'support',
+    byAgent: false,
     content: '请确认型号。',
     attachments: [],
   });
@@ -462,6 +466,24 @@ test('the conversation goes both ways, resumes and reopens, and nothing internal
   });
   expect(reopened.status).toBe(201);
   expect(reopened.body.data.ticket.status).toBe('inProgress');
+
+  // A reply an agent sent says so, with no person's name on it.
+  await appendEntry(app.container.resolve(databaseManagerToken).connection(), {
+    ticketId: ticket.id as string,
+    at: new Date(),
+    type: 'reply',
+    actorType: 'agent',
+    actorId: null,
+    content: '请重启设备。',
+    customerVisible: true,
+  });
+  const latest = (await w.call(secret, 'GET', `${path}/messages`)).body
+    .data as Body[];
+  expect(latest.at(-1)).toMatchObject({
+    kind: 'support',
+    byAgent: true,
+    author: { name: '' },
+  });
 
   // An empty message says nothing.
   expect(

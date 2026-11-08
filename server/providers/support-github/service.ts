@@ -1,7 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type {
+  DatabaseConnection,
+  DatabaseManager,
+  RepositoryRecord,
+} from '@nocobase/db';
 import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
@@ -126,7 +130,7 @@ export class SupportGithubService {
   }
 
   /** Saves the connection: the row there is, or the first. */
-  async save(values: Row, exists: boolean): Promise<void> {
+  async save(values: RepositoryRecord, exists: boolean): Promise<void> {
     const apps = this.root().repository('supportGithubApps');
     if (exists)
       await apps.updateMany({ filter: { id: GITHUB_APP_ID }, values });
@@ -137,7 +141,7 @@ export class SupportGithubService {
     return this.gatewayFor(this.open(str(app.token)));
   }
 
-  private async noteApp(values: Row): Promise<void> {
+  private async noteApp(values: RepositoryRecord): Promise<void> {
     await this.root()
       .repository('supportGithubApps')
       .updateMany({ filter: { id: GITHUB_APP_ID }, values });

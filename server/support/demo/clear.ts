@@ -12,6 +12,7 @@
 // It works from ids, so records edited or deleted by hand since the import are no obstacle, and it can run again
 // after a failure.
 
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { removeUserApiKeys } from '@nocobase/app-plugin-api-keys/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
@@ -25,6 +26,7 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
 import { deleteFiles, FILES_COLLECTION } from '../files.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
+import { restartEmptyNumbering } from '../tickets.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -41,6 +43,8 @@ export interface DemoClearContext {
   readonly users: UserManagementService;
   readonly accounts: UserAdministrationService;
   readonly inApp: InAppStore | undefined;
+  /** The articles go back into the archive through it: the plugin deletes none. */
+  readonly knowledge: Knowledge;
   /** Who removes it: the person taking the dataset away, named on the timelines of real records it touches. */
   readonly actorId: string;
   readonly progress: (percent: number) => Promise<void>;
@@ -283,6 +287,11 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'ticketParticipants',
       'ticketTaskLinks',
       'portalTicketReads',
+      'supportAssistantSessions',
+      'supportKnowledgeGaps',
+      'supportReplyReviews',
+      'supportAgentSuggestions',
+      'supportAgentRuns',
     ])
       await deleteWhere(connection, table, 'ticketId', tickets);
     await deleteWhere(connection, 'tickets', 'id', tickets);
@@ -399,6 +408,18 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
   });
   await context.progress(80);
 
+  // The articles, archived as whoever removes the dataset, who may manage the knowledge base; a later import brings
+  // them back. One already archived or gone is passed over.
+  for (const docId of tracked.knowledgeDocs)
+    try {
+      await context.knowledge.docs.archive({ userId: context.actorId }, docId);
+    } catch (error) {
+      context.warn('A demo article could not be archived.', {
+        docId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
   // The demo accounts, and the portal accounts of contacts deleted with a demo company, are disabled: a customer
   // account without its contact would be a colleague account without roles.
   const disable = union(tracked.user, portalAccounts.filter(Boolean));
@@ -442,5 +463,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     }
   }
   await root.query.deleteFrom('supportDemoRecords').allowAllRows().execute();
+  // With nothing left but what was here before, numbering carries on from that; with nothing at all, it starts at 1.
+  await restartEmptyNumbering(root);
   await context.progress(100);
 }

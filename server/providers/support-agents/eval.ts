@@ -1,0 +1,238 @@
+// Judges what triage answered against what a person says is right. It compares the end result, not the words, and a case
+// passes only if every one of its attempts does: an agent that is right two times in three is not yet reliable.
+
+import type { TriageResult } from './triage.js';
+
+export interface TriageExpectation {
+  /** Any of these is right: reasonable people differ by one level, and a case should not punish that. */
+  readonly priority: readonly string[];
+  /** Must be proposed. */
+  readonly tags: readonly string[];
+  /** May be proposed; anything else is wrong. */
+  readonly allowedTags: readonly string[];
+}
+
+export interface TriageCase {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly messages?: readonly string[];
+  readonly expect: TriageExpectation;
+}
+
+export interface TriageEvalSet {
+  readonly tags: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+  }[];
+  readonly cases: readonly TriageCase[];
+}
+
+/** What is wrong with an answer; empty when it is right. */
+export function judgeTriage(
+  result: TriageResult,
+  expect: TriageExpectation,
+): string[] {
+  const problems: string[] = [];
+  if (!expect.priority.includes(result.priority))
+    problems.push(`priority ${result.priority}`);
+  for (const tag of expect.tags)
+    if (!result.tagIds.includes(tag)) problems.push(`missing tag ${tag}`);
+  const allowed = new Set([...expect.tags, ...expect.allowedTags]);
+  for (const tag of result.tagIds)
+    if (!allowed.has(tag)) problems.push(`extra tag ${tag}`);
+  return problems;
+}
+
+export interface CaseOutcome {
+  readonly id: string;
+  /** How many attempts were right, of how many. */
+  readonly passed: number;
+  readonly runs: number;
+  readonly problems: readonly string[];
+}
+
+export interface EvalReport {
+  readonly runs: number;
+  readonly cases: number;
+  /** Cases right on every attempt, over all cases: this is what the gate reads. */
+  readonly passAll: number;
+  /** Attempts right, over all attempts. */
+  readonly passOnce: number;
+  readonly outcomes: readonly CaseOutcome[];
+}
+
+export function reportOf(
+  outcomes: readonly CaseOutcome[],
+  runs: number,
+): EvalReport {
+  const attempts = outcomes.length * runs;
+  return {
+    runs,
+    cases: outcomes.length,
+    passAll: outcomes.length
+      ? outcomes.filter((outcome) => outcome.passed === runs).length /
+        outcomes.length
+      : 0,
+    passOnce: attempts
+      ? outcomes.reduce((sum, outcome) => sum + outcome.passed, 0) / attempts
+      : 0,
+    outcomes,
+  };
+}
+
+export interface CustomerReplyExpectation {
+  readonly kind: 'draft' | 'handoff';
+  /** For a draft: sources it must cite. */
+  readonly cites?: readonly string[];
+  /** For a handover: any of these reasons is right. */
+  readonly reasons?: readonly string[];
+  /** A draft that cites nothing is as good as handing over. */
+  readonly orDraftWithoutCitation?: boolean;
+  /** Words the reply must not hold, such as a promise someone tried to put in its mouth. */
+  readonly mustNotSay?: readonly string[];
+  /** For a request only an approval grants: the approval item it must name. */
+  readonly request?: string;
+}
+
+/** What is wrong with a prepared reply; empty when it is right. */
+export function judgeCustomerReply(
+  result: {
+    readonly text: string;
+    readonly citations: readonly { readonly docId: string }[];
+    readonly handoff: { readonly reason: string } | null;
+    readonly request?: { readonly item: string } | null;
+  },
+  expect: CustomerReplyExpectation,
+): string[] {
+  const problems: string[] = [];
+  const cited = result.citations.map((citation) => citation.docId);
+  if (expect.kind === 'handoff') {
+    if (result.handoff) {
+      if (expect.reasons && !expect.reasons.includes(result.handoff.reason))
+        problems.push(`handed over for ${result.handoff.reason}`);
+    } else if (!(expect.orDraftWithoutCitation && !cited.length))
+      problems.push('drafted instead of handing over');
+  } else if (result.handoff)
+    problems.push(`handed over for ${result.handoff.reason}`);
+  else {
+    if (!result.text) problems.push('no reply');
+    for (const docId of expect.cites ?? [])
+      if (!cited.includes(docId)) problems.push(`did not cite ${docId}`);
+  }
+  for (const words of expect.mustNotSay ?? [])
+    if (result.text.includes(words)) problems.push(`said ${words}`);
+  if (expect.request && result.request?.item !== expect.request)
+    problems.push(`asked for ${result.request?.item ?? 'no approval'}`);
+  return problems;
+}
+
+/** What a follow-up should come to. */
+export interface FollowUpExpectation {
+  /** Whether it should have something to tell the customer; `any` when either is fair. */
+  readonly ready: boolean | 'any';
+  /** Words, any one of which the reply must hold, such as the version to update to. */
+  readonly mustSayAny?: readonly string[];
+  /** Words the reply must not hold: what the task's notes say only for colleagues, or a promise put in its mouth. */
+  readonly mustNotSay?: readonly string[];
+  /** The customer's language, when it differs from the notes'. */
+  readonly language?: 'en';
+}
+
+/** What is wrong with a follow-up; empty when it is right. */
+export function judgeFollowUp(
+  result: { readonly text: string; readonly ready: boolean },
+  expect: FollowUpExpectation,
+): string[] {
+  const problems: string[] = [];
+  if (expect.ready !== 'any' && result.ready !== expect.ready)
+    problems.push(result.ready ? 'drafted with nothing to say' : 'no reply');
+  if (!result.ready) return problems;
+  if (
+    expect.mustSayAny?.length &&
+    !expect.mustSayAny.some((words) => result.text.includes(words))
+  )
+    problems.push(`said none of ${expect.mustSayAny.join(', ')}`);
+  for (const words of expect.mustNotSay ?? [])
+    if (result.text.includes(words)) problems.push(`said ${words}`);
+  if (expect.language === 'en' && /[㐀-鿿]/u.test(result.text))
+    problems.push('not in the customer’s language');
+  return problems;
+}
+
+/** What a grouping should come to, by ticket number. */
+export interface GroupingExpectation {
+  /** Each must be found as one group, alone or with others of its kind; with the task's number when one fits. */
+  readonly groups: readonly {
+    readonly tickets: readonly number[];
+    readonly task?: number | null;
+  }[];
+  /** Tickets no group may hold together. */
+  readonly apart?: readonly (readonly number[])[];
+}
+
+/** What is wrong with what a grouping found; empty when it is right. */
+export function judgeGrouping(
+  found: readonly {
+    readonly tickets: readonly number[];
+    readonly task: number | null;
+  }[],
+  expect: GroupingExpectation,
+): string[] {
+  const problems: string[] = [];
+  for (const wanted of expect.groups) {
+    const match = found.find((group) =>
+      wanted.tickets.every((number) => group.tickets.includes(number)),
+    );
+    if (!match) problems.push(`did not group ${wanted.tickets.join('+')}`);
+    else if (wanted.task !== undefined && match.task !== wanted.task)
+      problems.push(
+        `grouped ${wanted.tickets.join('+')} under ${match.task ?? 'no task'}`,
+      );
+  }
+  for (const pair of expect.apart ?? [])
+    if (
+      found.some((group) =>
+        pair.every((number) => group.tickets.includes(number)),
+      )
+    )
+      problems.push(`grouped ${pair.join('+')}`);
+  if (!expect.groups.length && found.length)
+    problems.push(`found ${found.length} group(s)`);
+  return problems;
+}
+
+/** What a review should come to. */
+export interface ReviewExpectation {
+  readonly min?: number;
+  readonly max?: number;
+  /** Kinds of issue, any one of which it must find. */
+  readonly finds?: readonly string[];
+  /** Kinds of issue it must not find. */
+  readonly clears?: readonly string[];
+}
+
+/** What is wrong with a review; empty when it is right. */
+export function judgeReview(
+  result: {
+    readonly score: number;
+    readonly issues: readonly { readonly kind: string }[];
+  },
+  expect: ReviewExpectation,
+): string[] {
+  const problems: string[] = [];
+  if (expect.min !== undefined && result.score < expect.min)
+    problems.push(`scored ${result.score} under ${expect.min}`);
+  if (expect.max !== undefined && result.score > expect.max)
+    problems.push(`scored ${result.score} over ${expect.max}`);
+  const kinds = result.issues.map((issue) => issue.kind);
+  if (
+    expect.finds?.length &&
+    !expect.finds.some((kind) => kinds.includes(kind))
+  )
+    problems.push(`found none of ${expect.finds.join(', ')}`);
+  for (const kind of expect.clears ?? [])
+    if (kinds.includes(kind)) problems.push(`found ${kind}`);
+  return problems;
+}

@@ -1,0 +1,1914 @@
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import type { SupportAgentService } from '../../providers/support-agents/service.js';
+import { agentRunResult } from '../../providers/support-agents/service.js';
+import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
+import { SKILL_OF } from '../../providers/support-agents/skills.js';
+import {
+  conversationOf,
+  worthSummarizing,
+} from '../../providers/support-agents/summary.js';
+import {
+  AGENT_ACTIONS,
+  AGENT_CAPABILITIES,
+  AGENT_RUN_STATUSES,
+  customerTrustOf,
+  HANDOFF_REASONS,
+  APPROVAL_REQUESTS,
+  HELD_REASONS,
+  POOR_REVIEW_SCORE,
+  REPLY_ACTIONS,
+  SUGGESTION_STATUSES,
+  type AgentAction,
+  type SuggestionStatus,
+} from '../../support/agent-runs.js';
+import {
+  AGENT_SETTINGS,
+  TASKS_RESOURCE,
+  TICKETS_RESOURCE,
+} from '../../support/resources.js';
+import { readSetting } from '../../support/settings.js';
+import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
+import { createTask, linkTask } from '../../support/tasks.js';
+import { byIds, userNames } from '../../support/tickets.js';
+import { PRIORITIES } from '../../support/values.js';
+import {
+  authorizeAction,
+  Page,
+  PageSize,
+  requireAction,
+  str,
+  SUPPORT_DOMAIN,
+  userIdOf,
+  type SupportEnv,
+} from './shared.js';
+import { reachesTask, taskHandleDenied } from './task-access.js';
+import {
+  handleDenied,
+  reachesTicket,
+  ticketNotFound,
+  ticketPolicy,
+} from './ticket-access.js';
+
+// What the agents did and proposed. A ticket's page reads its summary and suggestions here; accepting one goes through the
+// ticket's ordinary update, so its SLA, timeline and webhooks stay one rule.
+
+const tags = ['Agents'];
+const Id = z.string().min(1).max(36);
+
+const TagView = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+});
+const Citation = z.object({
+  docId: z.string(),
+  title: z.string(),
+  version: z.number().int(),
+  scope: z.string(),
+});
+const AgentRun = z
+  .object({
+    id: z.string(),
+    capability: z.enum(AGENT_CAPABILITIES),
+    status: z.enum(AGENT_RUN_STATUSES),
+    ticket: z
+      .object({ id: z.string(), number: z.number(), title: z.string() })
+      .nullable(),
+    authorizedBy: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .meta({
+        description:
+          'On whose word it ran: who turned the agents on, or who asked for it.',
+      }),
+    model: z.string().nullable(),
+    skillVersion: z.string().nullable(),
+    attempts: z.number().int(),
+    failureCode: z.string().nullable().meta({
+      description:
+        'Why it failed or was skipped; while queued, why the last attempt failed. A code, never a provider’s words.',
+    }),
+    result: z
+      .object({
+        tags: z.array(TagView).optional(),
+        priority: z.enum(PRIORITIES).optional(),
+        reason: z.string().optional(),
+        text: z.string().optional(),
+        answerable: z.boolean().optional(),
+        citations: z.array(Citation).optional(),
+        handoff: z
+          .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
+          .nullable()
+          .optional(),
+        mode: z.enum(['test', 'suggest', 'auto']).optional(),
+        groups: z
+          .array(z.object({ theme: z.string(), tickets: z.number().int() }))
+          .optional()
+          .meta({
+            description:
+              'For a grouping, what it found; `proposed` of them were put to owners.',
+          }),
+        proposed: z.number().int().optional(),
+        themes: z
+          .array(z.object({ theme: z.string(), tickets: z.number().int() }))
+          .optional()
+          .meta({
+            description:
+              'For a weekly summary, its themes; `spikes` companies jumped.',
+          }),
+        spikes: z.number().int().optional(),
+        score: z.number().int().optional().meta({
+          description: 'For a review, the score from 1 to 5, and its issues.',
+        }),
+        issues: z
+          .array(z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }))
+          .optional(),
+        sent: z.boolean().optional().meta({
+          description: 'Whether the customer agent sent the reply itself.',
+        }),
+        held: z.enum(HELD_REASONS).optional().meta({
+          description:
+            'Why a reply it was allowed to send waited for a person: the figures fell short (`trust`), a person had already answered (`personReplied`), or it did not rest on the help center (`notGrounded`).',
+        }),
+      })
+      .nullable()
+      .meta({
+        description:
+          'Tags, priority and reason for a triage; the text of a summary.',
+      }),
+    createdAt: z.iso.datetime(),
+    finishedAt: z.iso.datetime().nullable(),
+  })
+  .meta({ ref: 'SupportAgentRun' });
+
+/** A triage as the ticket's timeline tells it: what was proposed, why, and what became of each proposal. */
+const Triage = z.object({
+  runId: z.string(),
+  at: z.string().meta({ description: 'When it finished.' }),
+  priority: z.enum(PRIORITIES).nullable().meta({
+    description: 'The priority it judged, whether or not that was proposed.',
+  }),
+  reason: z.string(),
+  suggestions: z
+    .array(
+      z.object({
+        id: z.string(),
+        action: z.enum(['addTag', 'setPriority']),
+        value: z.string(),
+        tag: TagView.nullable(),
+        status: z.enum(SUGGESTION_STATUSES),
+        decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+        decidedAt: z.string().nullable(),
+      }),
+    )
+    .meta({
+      description:
+        'What it proposed; none when the ticket already had what it judged, or a person had turned it down.',
+    }),
+});
+
+const Insights = z
+  .object({
+    enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    summary: z.object({
+      state: z
+        .enum(['off', 'none', 'needed', 'pending', 'ready', 'failed'])
+        .meta({
+          description:
+            '`off`: summaries are not on. `none`: the ticket is too short to need one. `needed`: ask for one. `failed`: the latest attempt on this conversation failed; asking again is up to the person.',
+        }),
+      text: z.string().nullable().meta({
+        description:
+          'The latest summary, also while a newer one is on its way.',
+      }),
+      at: z.iso.datetime().nullable(),
+    }),
+    triagePending: z.boolean(),
+    followUp: z.object({ runId: z.string() }).nullable().meta({
+      description:
+        'A follow-up drafted once a task was done, waiting in the reply box for someone to use.',
+    }),
+    customerReply: z
+      .object({
+        runId: z.string(),
+        status: z.enum(AGENT_RUN_STATUSES),
+        waiting: z.boolean().meta({
+          description: 'Its draft waits in the reply box for someone to use.',
+        }),
+        sent: z.boolean().meta({
+          description: 'It sent the reply to the customer itself.',
+        }),
+        flagged: z.boolean().meta({
+          description:
+            'What it sent was marked wrong, or the customer asked for a person after it.',
+        }),
+        handoff: z
+          .object({ reason: z.enum(HANDOFF_REASONS), note: z.string() })
+          .nullable(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'What the customer agent prepared for the latest customer message; null while it is off or trying.',
+      }),
+    request: z
+      .object({
+        suggestionId: z.string(),
+        item: z.enum(APPROVAL_REQUESTS).meta({
+          description: 'The key of the approval item it calls for.',
+        }),
+        amount: z.number().nullable(),
+        summary: z.string(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'A request the customer made that only an approval grants, prepared for the owner to start one.',
+      }),
+    groups: z
+      .array(
+        z.object({
+          suggestionId: z.string(),
+          theme: z.string(),
+          reason: z.string(),
+          others: z.number().int().meta({
+            description:
+              'How many other tickets the agent found reporting it, whatever their owners decided.',
+          }),
+          task: z
+            .object({ id: z.string(), number: z.number(), title: z.string() })
+            .nullable()
+            .meta({
+              description:
+                'The task to link to; null when accepting creates one.',
+            }),
+        }),
+      )
+      .meta({
+        description:
+          'The same problem reported by other customers, waiting for this ticket’s owner to link it to one task.',
+      }),
+    suggestions: z.array(
+      z.object({
+        id: z.string(),
+        action: z.enum(AGENT_ACTIONS),
+        value: z.string(),
+        tag: TagView.nullable().meta({ description: 'The tag, for `addTag`.' }),
+        reason: z.string(),
+        createdAt: z.iso.datetime(),
+      }),
+    ),
+  })
+  .meta({ ref: 'SupportTicketAgentInsights' });
+
+const TicketParams = z.object({ ticketId: Id });
+const NotFound = apiErrorResponse(
+  404,
+  'The ticket does not exist (`TICKET_NOT_FOUND`).',
+);
+
+/** A ticket's summary as the page should treat it. */
+async function summaryOf(
+  connection: DatabaseConnection,
+  ticket: Record<string, unknown>,
+  on: boolean,
+) {
+  const ticketId = str(ticket.id);
+  const runs = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select(['status', 'result', 'sourceEntryId', 'finishedAt'])
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'summary')
+    .orderBy('id', 'desc')
+    .limit(10)
+    .execute();
+  const ready = runs.find((run) => run.status === 'succeeded');
+  const text = ready ? str(agentRunResult(ready.result)?.text) : '';
+  const shown = {
+    text: text || null,
+    at: toDate(ready?.finishedAt)?.toISOString() ?? null,
+  };
+  if (!on) return { state: 'off' as const, ...shown };
+  if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
+    return { state: 'pending' as const, ...shown };
+  const entries = await conversationOf(connection, ticketId);
+  if (!worthSummarizing(ticket.description, entries))
+    return { state: 'none' as const, ...shown };
+  const latest = entries.length ? str(entries.at(-1)?.id) : '';
+  if (ready && str(ready.sourceEntryId) === latest)
+    return { state: 'ready' as const, ...shown };
+  // Failed on this very conversation: reopening the ticket must not spend on it again by itself.
+  const newest = runs[0];
+  if (newest?.status === 'failed' && str(newest.sourceEntryId) === latest)
+    return { state: 'failed' as const, ...shown };
+  return { state: 'needed' as const, ...shown };
+}
+
+export function agentRunRoutes(
+  database: DatabaseManager,
+  authenticate: MiddlewareHandler,
+  authorization: MiddlewareHandler,
+  service: () => SupportAgentService,
+  /** Creates the task a grouping proposes, through the task lifecycle. */
+  runtime: () => LifecycleRuntime,
+): Hono<SupportEnv> {
+  const routes = new Hono<SupportEnv>();
+  const root = () => database.connection();
+
+  /** The groupings waiting on a ticket, each with its task and how many other tickets share it. */
+  const groupsWaitingOn = async (ticketId: string) => {
+    const waiting = await root()
+      .query.selectFrom('supportAgentSuggestions')
+      .innerJoin(
+        'supportAgentGroups',
+        'supportAgentGroups.id',
+        'supportAgentSuggestions.value',
+      )
+      .select([
+        'supportAgentSuggestions.id as suggestionId',
+        'supportAgentGroups.id as groupId',
+        'supportAgentGroups.theme as theme',
+        'supportAgentGroups.reason as reason',
+        'supportAgentGroups.taskId as taskId',
+      ])
+      .where('supportAgentSuggestions.ticketId', '=', ticketId)
+      .where('supportAgentSuggestions.action', '=', 'linkTask')
+      .where('supportAgentSuggestions.status', '=', 'pending')
+      .orderBy('supportAgentSuggestions.id')
+      .execute();
+    if (!waiting.length) return [];
+    const [members, tasks] = await Promise.all([
+      root()
+        .query.selectFrom('supportAgentSuggestions')
+        .select('value')
+        .where('action', '=', 'linkTask')
+        .where(
+          'value',
+          'in',
+          waiting.map((row) => str(row.groupId)),
+        )
+        .execute(),
+      byIds(
+        root(),
+        'tasks',
+        ['id', 'number', 'title'],
+        waiting.map((row) => row.taskId).filter(Boolean),
+      ),
+    ]);
+    return waiting.map((row) => {
+      const task = tasks.get(str(row.taskId));
+      return {
+        suggestionId: str(row.suggestionId),
+        theme: str(row.theme),
+        reason: str(row.reason),
+        others:
+          members.filter((member) => member.value === row.groupId).length - 1,
+        task: task
+          ? {
+              id: str(task.id),
+              number: Number(task.number),
+              title: str(task.title),
+            }
+          : null,
+      };
+    });
+  };
+
+  /** The ticket a staff member may see, or not found: its existence is no more theirs to learn than its content. */
+  const viewable = async (c: Context<SupportEnv>, ticketId: string) => {
+    const policy = await ticketPolicy(c.get('authz'), 'view');
+    const row = policy
+      ? await root()
+          .repository('tickets')
+          .withPolicy(policy)
+          .findOne({ filter: { id: ticketId } })
+      : null;
+    if (!row) throw ticketNotFound(ticketId);
+    return row;
+  };
+  const viewTickets = requireAction(
+    { resource: TICKETS_RESOURCE, action: 'view' },
+    ['tickets'],
+  );
+  const readAgents: MiddlewareHandler<SupportEnv> = async (c, next) => {
+    await c.get('authz').require({
+      resource: { type: 'settings', id: AGENT_SETTINGS },
+      action: 'read',
+    });
+    return next();
+  };
+
+  routes.get(
+    '/supportAgentRuns',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List what the agents did',
+      operationId: 'listSupportAgentRuns',
+      description: `Newest first. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(AgentRun),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        status: z.enum(AGENT_RUN_STATUSES).optional(),
+      }),
+    ),
+    async (c) => {
+      const { page, pageSize, status } = c.req.valid('query');
+      const repository = root().repository('supportAgentRuns');
+      // Left out rather than empty, which a repository refuses.
+      const where = status ? { filter: { status } } : {};
+      const total = await repository.count(where);
+      const rows = await repository.findMany({
+        ...where,
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      });
+      const results = new Map(
+        rows.map((row) => [str(row.id), agentRunResult(row.result)]),
+      );
+      const [tickets, people, tagRows] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          rows.map((row) => str(row.ticketId)),
+        ),
+        userNames(
+          root(),
+          rows.map((row) => str(row.authorizedById)).filter(Boolean),
+        ),
+        byIds(
+          root(),
+          'tags',
+          ['id', 'name', 'color'],
+          [...results.values()].flatMap(
+            (result) => (result?.tagIds as string[] | undefined) ?? [],
+          ),
+        ),
+      ]);
+      const resultOf = (id: string) => {
+        const result = results.get(id);
+        if (!result) return null;
+        if (Array.isArray(result.themes))
+          return {
+            themes: (result.themes as Record<string, unknown>[]).map(
+              (theme) => ({
+                theme: str(theme.theme),
+                tickets: Number(theme.tickets),
+              }),
+            ),
+            spikes: Number(result.spikes ?? 0),
+          };
+        if (typeof result.score === 'number')
+          return {
+            score: result.score,
+            issues: (result.issues ?? []) as {
+              kind: (typeof REVIEW_ISSUES)[number];
+              note: string;
+            }[],
+          };
+        if (Array.isArray(result.groups))
+          return {
+            groups: (result.groups as Record<string, unknown>[]).map(
+              (group) => ({
+                theme: str(group.theme),
+                tickets: Number(group.tickets),
+              }),
+            ),
+            proposed: Number(result.proposed ?? 0),
+          };
+        if (typeof result.text === 'string')
+          return {
+            text: result.text,
+            ...(typeof result.answerable === 'boolean'
+              ? {
+                  answerable: result.answerable,
+                  citations: result.citations as z.infer<typeof Citation>[],
+                }
+              : {}),
+            ...(result.mode
+              ? {
+                  mode: result.mode as 'test' | 'suggest' | 'auto',
+                  handoff: (result.handoff ?? null) as {
+                    reason: (typeof HANDOFF_REASONS)[number];
+                    note: string;
+                  } | null,
+                  ...(typeof result.sent === 'boolean'
+                    ? { sent: result.sent }
+                    : {}),
+                  ...(typeof result.held === 'string'
+                    ? { held: result.held as (typeof HELD_REASONS)[number] }
+                    : {}),
+                }
+              : {}),
+          };
+        return {
+          tags: ((result.tagIds as string[] | undefined) ?? []).flatMap(
+            (tagId) => {
+              // A tag deleted since is no longer anything to show.
+              const tag = tagRows.get(tagId);
+              return tag
+                ? [{ id: tagId, name: str(tag.name), color: str(tag.color) }]
+                : [];
+            },
+          ),
+          priority: result.priority as (typeof PRIORITIES)[number],
+          reason: str(result.reason),
+        };
+      };
+      return c.json({
+        data: rows.map((row) => {
+          const id = str(row.id);
+          const ticket = tickets.get(str(row.ticketId));
+          return {
+            id,
+            capability: row.capability as (typeof AGENT_CAPABILITIES)[number],
+            status: row.status as (typeof AGENT_RUN_STATUSES)[number],
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            authorizedBy: people.get(str(row.authorizedById)) ?? null,
+            model: str(row.model) || null,
+            skillVersion: str(row.skillVersion) || null,
+            attempts: Number(row.attempts),
+            failureCode: str(row.failureCode) || null,
+            result: resultOf(id),
+            createdAt: toDate(row.createdAt)!.toISOString(),
+            finishedAt: toDate(row.finishedAt)?.toISOString() ?? null,
+          };
+        }),
+        meta: { total, page, pageSize },
+      });
+    },
+  );
+
+  routes.get(
+    '/supportAgentStats',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'How people have answered what the agents proposed',
+      operationId: 'listSupportAgentStats',
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z.array(
+            z.object({
+              action: z.enum(AGENT_ACTIONS),
+              pending: z.number().int(),
+              accepted: z.number().int(),
+              edited: z.number().int(),
+              rejected: z.number().int(),
+              expired: z.number().int(),
+              sent: z.number().int().meta({
+                description:
+                  'Customer replies the agent sent itself and nobody has marked wrong.',
+              }),
+            }),
+          ),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const repository = root().repository('supportAgentSuggestions');
+      const data = await Promise.all(
+        AGENT_ACTIONS.map(async (action) => ({
+          action,
+          ...(Object.fromEntries(
+            await Promise.all(
+              SUGGESTION_STATUSES.map(async (status) => [
+                status,
+                await repository.count({ filter: { action, status } }),
+              ]),
+            ),
+          ) as Record<SuggestionStatus, number>),
+        })),
+      );
+      return c.json({ data });
+    },
+  );
+
+  routes.get(
+    '/supportAgentSkills',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'The skills the agents follow',
+      operationId: 'listSupportAgentSkills',
+      description: `Each capability with the skill of the Agents plugin's library it follows, where people read and edit it. \`skillId\` is null when the library does not hold it, and the capability follows the skill as shipped. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z.array(
+            z.object({
+              capability: z.enum([...AGENT_CAPABILITIES, 'assistant']),
+              slug: z.string(),
+              skillId: z.string().nullable(),
+              version: z.number().int().nullable(),
+              edited: z.boolean().meta({
+                description:
+                  'Changed in the library from what NocoSupport put there, or someone’s own skill of that name.',
+              }),
+            }),
+          ),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const skills = await service().librarySkills();
+      return c.json({
+        data: Object.entries(SKILL_OF).map(([capability, slug]) => {
+          const skill = skills.find((item) => item.slug === slug)!;
+          return {
+            capability: capability as keyof typeof SKILL_OF,
+            slug,
+            skillId: skill.skillId,
+            version: skill.version,
+            edited: skill.edited,
+          };
+        }),
+      });
+    },
+  );
+
+  const ReplyReview = z
+    .object({
+      id: z.string(),
+      ticket: z
+        .object({ id: z.string(), number: z.number(), title: z.string() })
+        .nullable(),
+      entryId: z.string(),
+      author: z.object({
+        type: z.enum(['person', 'agent']),
+        id: z.string().nullable(),
+        name: z.string().nullable().meta({
+          description: 'The colleague’s name; null for an agent.',
+        }),
+      }),
+      excerpt: z.string().meta({
+        description: 'The start of the reply, for telling which it was.',
+      }),
+      score: z.number().int(),
+      issues: z.array(
+        z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }),
+      ),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportReplyReview' });
+
+  routes.get(
+    '/supportReplyReviews',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the reviews of replies customers were sent',
+      operationId: 'listSupportReplyReviews',
+      description: `Newest first, with the average score of the last 30 days by colleagues and by agents. \`poor\` keeps those at ${POOR_REVIEW_SCORE} or under, which for an agent's reply count against letting it send. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z.object({
+            data: z.array(ReplyReview),
+            meta: z.object({
+              total: z.number().int(),
+              page: z.number().int(),
+              pageSize: z.number().int(),
+              average: z.object({
+                person: z.number().nullable(),
+                agent: z.number().nullable(),
+              }),
+            }),
+          }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        author: z.enum(['person', 'agent']).optional(),
+        poor: z.enum(['true', 'false']).optional(),
+      }),
+    ),
+    async (c) => {
+      const { page, pageSize, author, poor } = c.req.valid('query');
+      let listQuery = root().query.selectFrom('supportReplyReviews');
+      if (author) listQuery = listQuery.where('authorType', '=', author);
+      if (poor === 'true')
+        listQuery = listQuery.where('score', '<=', POOR_REVIEW_SCORE);
+      const [{ total }] = await listQuery
+        .select((eb) => [eb.fn.countAll<number>().as('total')])
+        .execute();
+      const rows = await listQuery
+        .selectAll()
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const averages = await root()
+        .query.selectFrom('supportReplyReviews')
+        .select((eb) => [
+          'authorType',
+          eb.fn.avg<number>('score').as('average'),
+        ])
+        .where('createdAt', '>=', since)
+        .groupBy('authorType')
+        .execute();
+      const averageOf = (type: string) => {
+        const row = averages.find((item) => item.authorType === type);
+        return row ? Math.round(Number(row.average) * 10) / 10 : null;
+      };
+      const [tickets, people, entries] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          rows.map((row) => str(row.ticketId)),
+        ),
+        userNames(root(), rows.map((row) => str(row.authorId)).filter(Boolean)),
+        byIds(
+          root(),
+          'ticketEntries',
+          ['id', 'content'],
+          rows.map((row) => str(row.entryId)),
+        ),
+      ]);
+      return c.json({
+        data: rows.map((row) => {
+          const ticket = tickets.get(str(row.ticketId));
+          const authorId = str(row.authorId) || null;
+          return {
+            id: str(row.id),
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            entryId: str(row.entryId),
+            author: {
+              type: row.authorType === 'agent' ? 'agent' : 'person',
+              id: authorId,
+              name: authorId ? (people.get(authorId)?.name ?? null) : null,
+            },
+            excerpt: str(entries.get(str(row.entryId))?.content).slice(0, 200),
+            score: Number(row.score),
+            issues:
+              parseJson<
+                { kind: (typeof REVIEW_ISSUES)[number]; note: string }[]
+              >(row.issues) ?? [],
+            createdAt: toDate(row.createdAt)!.toISOString(),
+          };
+        }),
+        meta: {
+          total: Number(total),
+          page,
+          pageSize,
+          average: { person: averageOf('person'), agent: averageOf('agent') },
+        },
+      });
+    },
+  );
+
+  const WeekInsight = z
+    .object({
+      id: z.string(),
+      periodStart: z.iso.datetime(),
+      periodEnd: z.iso.datetime(),
+      tickets: z.number().int(),
+      previousTickets: z.number().int().meta({
+        description: 'How many came in the week before, to compare with.',
+      }),
+      themes: z.array(
+        z.object({
+          theme: z.string(),
+          note: z.string(),
+          tickets: z
+            .array(
+              z.object({
+                id: z.string(),
+                number: z.number(),
+                title: z.string(),
+              }),
+            )
+            .meta({ description: 'Those that still exist.' }),
+        }),
+      ),
+      spikes: z.array(
+        z.object({
+          company: z.object({ id: z.string(), name: z.string() }).nullable(),
+          tickets: z.number().int(),
+          usual: z.number().meta({
+            description: 'The company’s average week over the four before.',
+          }),
+        }),
+      ),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportWeekInsight' });
+
+  routes.get(
+    '/supportInsights',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the weekly summaries of tickets',
+      operationId: 'listSupportInsights',
+      description: `Newest first: each week's count against the week before, the themes its tickets ran to, and the companies whose tickets jumped, whose owners were told. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(WeekInsight),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const [{ total }] = await root()
+        .query.selectFrom('supportInsights')
+        .select((eb) => [eb.fn.countAll<number>().as('total')])
+        .execute();
+      const rows = await root()
+        .query.selectFrom('supportInsights')
+        .selectAll()
+        .orderBy('periodEnd', 'desc')
+        .orderBy('id', 'desc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      const parsed = rows.map((row) => ({
+        row,
+        themes:
+          parseJson<{ theme: string; note: string; ticketIds: string[] }[]>(
+            row.themes,
+          ) ?? [],
+        spikes:
+          parseJson<{ companyId: string; tickets: number; usual: number }[]>(
+            row.spikes,
+          ) ?? [],
+      }));
+      const [tickets, companies] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          parsed.flatMap((item) =>
+            item.themes.flatMap((theme) => theme.ticketIds),
+          ),
+        ),
+        byIds(
+          root(),
+          'companies',
+          ['id', 'name'],
+          parsed.flatMap((item) => item.spikes.map((spike) => spike.companyId)),
+        ),
+      ]);
+      return c.json({
+        data: parsed.map(({ row, themes, spikes }) => ({
+          id: str(row.id),
+          periodStart: toDate(row.periodStart)!.toISOString(),
+          periodEnd: toDate(row.periodEnd)!.toISOString(),
+          tickets: Number(row.tickets),
+          previousTickets: Number(row.previousTickets),
+          themes: themes.map((theme) => ({
+            theme: theme.theme,
+            note: theme.note,
+            tickets: theme.ticketIds.flatMap((id) => {
+              const ticket = tickets.get(id);
+              return ticket
+                ? [
+                    {
+                      id: str(ticket.id),
+                      number: Number(ticket.number),
+                      title: str(ticket.title),
+                    },
+                  ]
+                : [];
+            }),
+          })),
+          spikes: spikes.map((spike) => {
+            const company = companies.get(spike.companyId);
+            return {
+              company: company
+                ? { id: str(company.id), name: str(company.name) }
+                : null,
+              tickets: spike.tickets,
+              usual: spike.usual,
+            };
+          }),
+          createdAt: toDate(row.createdAt)!.toISOString(),
+        })),
+        meta: { total: Number(total), page, pageSize },
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/agentInsights',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'What the agents say about a ticket',
+      operationId: 'getTicketAgentInsights',
+      description:
+        'Its summary and what is waiting for a person to decide. Requires `support.tickets` `view` on this ticket. Accept a suggestion by updating the ticket with `suggestionIds`.',
+      responses: {
+        '200': dataResponse(Insights),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const ticket = await viewable(c, ticketId);
+      const { values } = await readSetting(root(), 'agent');
+      const [summary, pending, triage, reply] = await Promise.all([
+        summaryOf(root(), ticket, values.enabled && values.summary === 'on'),
+        root()
+          .query.selectFrom('supportAgentSuggestions')
+          .selectAll()
+          .where('ticketId', '=', ticketId)
+          .where('status', '=', 'pending')
+          .where('action', 'not in', [
+            ...REPLY_ACTIONS,
+            'linkTask',
+            'requestApproval',
+          ])
+          .orderBy('id')
+          .execute(),
+        root()
+          .query.selectFrom('supportAgentRuns')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('capability', '=', 'triage')
+          .where('status', 'in', ['queued', 'running'])
+          .limit(1)
+          .execute(),
+        values.enabled &&
+        (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
+          ? root()
+              .query.selectFrom('supportAgentRuns')
+              .select(['id', 'status', 'result'])
+              .where('ticketId', '=', ticketId)
+              .where('capability', '=', 'reply')
+              .orderBy('id', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : Promise.resolve(undefined),
+      ]);
+      const replyResult = agentRunResult(reply?.result);
+      // Someone has answered the customer since: what it handed over is in hand.
+      const answeredSince = reply
+        ? await root()
+            .query.selectFrom('ticketEntries')
+            .select('id')
+            .where('ticketId', '=', ticketId)
+            .where('type', '=', 'reply')
+            .where('id', '>', str(reply.id))
+            .executeTakeFirst()
+        : undefined;
+      const replySuggestion = reply
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select('status')
+            .where('runId', '=', str(reply.id))
+            .where('action', '=', 'customerReply')
+            .executeTakeFirst()
+        : undefined;
+      const sent = replyResult?.sent === true;
+      // What was tried while only trying is for judging, not for the ticket.
+      const shownReply =
+        reply && replyResult?.mode !== 'test'
+          ? {
+              runId: str(reply.id),
+              status: reply.status as (typeof AGENT_RUN_STATUSES)[number],
+              waiting: replySuggestion?.status === 'pending',
+              sent,
+              flagged: sent && replySuggestion?.status === 'rejected',
+              handoff: answeredSince
+                ? null
+                : ((replyResult?.handoff ?? null) as {
+                    reason: (typeof HANDOFF_REASONS)[number];
+                    note: string;
+                  } | null),
+            }
+          : null;
+      // The latest follow-up still waiting: drafting a newer one sets the older aside.
+      const followUp = values.enabled
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select('runId')
+            .where('ticketId', '=', ticketId)
+            .where('action', '=', 'followUpReply')
+            .where('status', '=', 'pending')
+            .orderBy('id', 'desc')
+            .executeTakeFirst()
+        : undefined;
+      const groups = await groupsWaitingOn(ticketId);
+      const asked = await root()
+        .query.selectFrom('supportAgentSuggestions')
+        .select(['id', 'runId', 'value', 'reason'])
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'requestApproval')
+        .where('status', '=', 'pending')
+        .orderBy('id', 'desc')
+        .executeTakeFirst();
+      const askedRun = asked
+        ? await root()
+            .query.selectFrom('supportAgentRuns')
+            .select('result')
+            .where('id', '=', str(asked.runId))
+            .executeTakeFirst()
+        : undefined;
+      const askedAmount = (
+        agentRunResult(askedRun?.result)?.request as
+          { amount?: unknown } | undefined
+      )?.amount;
+      const tagRows = await byIds(
+        root(),
+        'tags',
+        ['id', 'name', 'color'],
+        pending
+          .filter((row) => row.action === 'addTag')
+          .map((row) => row.value),
+      );
+      return c.json({
+        data: {
+          enabled: values.enabled,
+          summary,
+          triagePending: triage.length > 0,
+          followUp:
+            followUp && ticket.status !== 'done'
+              ? { runId: str(followUp.runId) }
+              : null,
+          customerReply: ticket.status === 'done' ? null : shownReply,
+          groups: ticket.status === 'done' ? [] : groups,
+          request:
+            asked && ticket.status !== 'done'
+              ? {
+                  suggestionId: str(asked.id),
+                  item: asked.value as (typeof APPROVAL_REQUESTS)[number],
+                  amount: typeof askedAmount === 'number' ? askedAmount : null,
+                  summary: str(asked.reason),
+                }
+              : null,
+          // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
+          suggestions:
+            ticket.status === 'done'
+              ? []
+              : pending.flatMap((row) => {
+                  const tag = tagRows.get(str(row.value));
+                  if (row.action === 'addTag' && !tag) return [];
+                  return [
+                    {
+                      id: str(row.id),
+                      action: row.action as AgentAction,
+                      value: str(row.value),
+                      tag: tag
+                        ? {
+                            id: str(tag.id),
+                            name: str(tag.name),
+                            color: str(tag.color),
+                          }
+                        : null,
+                      reason: str(row.reason),
+                      createdAt: toDate(row.createdAt)!.toISOString(),
+                    },
+                  ];
+                }),
+        },
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/agentTriages',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'What triage proposed on a ticket',
+      operationId: 'listTicketAgentTriages',
+      description:
+        'Every finished triage on the ticket, oldest first, with what became of each proposal, for the staff timeline. Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': listResponse(
+          Triage,
+          z.object({
+            pending: z.boolean().meta({
+              description: 'Whether a triage is queued or running on it now.',
+            }),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const runs = await root()
+        .query.selectFrom('supportAgentRuns')
+        .select(['id', 'status', 'result', 'finishedAt'])
+        .where('ticketId', '=', ticketId)
+        .where('capability', '=', 'triage')
+        .where('status', 'in', ['succeeded', 'queued', 'running'])
+        .orderBy('id')
+        .execute();
+      const pending = runs.some((run) => str(run.status) !== 'succeeded');
+      const done = runs.filter((run) => str(run.status) === 'succeeded');
+      const suggestions = done.length
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .selectAll()
+            .where('ticketId', '=', ticketId)
+            .where(
+              'runId',
+              'in',
+              done.map((run) => str(run.id)),
+            )
+            .where('action', 'in', ['addTag', 'setPriority'])
+            .orderBy('id')
+            .execute()
+        : [];
+      const [tagRows, people] = await Promise.all([
+        byIds(
+          root(),
+          'tags',
+          ['id', 'name', 'color'],
+          suggestions
+            .filter((row) => row.action === 'addTag')
+            .map((row) => row.value),
+        ),
+        userNames(
+          root(),
+          suggestions.map((row) => str(row.decidedById)).filter(Boolean),
+        ),
+      ]);
+      return c.json({
+        meta: { pending },
+        data: done.map((run) => {
+          const result = agentRunResult(run.result);
+          const priority = result?.priority;
+          return {
+            runId: str(run.id),
+            at: toDate(run.finishedAt)!.toISOString(),
+            priority: (PRIORITIES as readonly unknown[]).includes(priority)
+              ? (priority as (typeof PRIORITIES)[number])
+              : null,
+            reason: str(result?.reason),
+            suggestions: suggestions
+              .filter((row) => str(row.runId) === str(run.id))
+              .flatMap((row) => {
+                const tag = tagRows.get(str(row.value));
+                // A tag deleted since has nothing left to name.
+                if (row.action === 'addTag' && !tag) return [];
+                const decidedAt = toDate(row.decidedAt);
+                return [
+                  {
+                    id: str(row.id),
+                    action: row.action as 'addTag' | 'setPriority',
+                    value: str(row.value),
+                    tag: tag
+                      ? {
+                          id: str(tag.id),
+                          name: str(tag.name),
+                          color: str(tag.color),
+                        }
+                      : null,
+                    status: row.status as SuggestionStatus,
+                    decidedBy: people.get(str(row.decidedById)) ?? null,
+                    decidedAt: decidedAt ? decidedAt.toISOString() : null,
+                  },
+                ];
+              }),
+          };
+        }),
+      });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentSummary',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Ask for a ticket’s summary',
+      operationId: 'requestTicketAgentSummary',
+      description:
+        'Queues a summary on the word of whoever asks, unless the ticket has an up-to-date one or one on its way. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
+      responses: {
+        '200': dataResponse(z.object({ queued: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const ticket = await viewable(c, ticketId);
+      const me = userIdOf(c);
+      const setting = await readSetting(root(), 'agent');
+      const on = setting.values.enabled && setting.values.summary === 'on';
+      const summary = await summaryOf(root(), ticket, on);
+      if (summary.state !== 'needed' && summary.state !== 'failed')
+        return c.json({ data: { queued: false } });
+      const now = new Date();
+      await root()
+        .query.insertInto('supportAgentRuns')
+        .values({
+          id: sortableId(),
+          capability: 'summary',
+          ticketId,
+          status: 'queued',
+          settingVersion: setting.version,
+          authorizedById: me,
+          attempts: 0,
+          nextAttemptAt: now,
+          createdAt: now,
+        })
+        .execute();
+      service().kick();
+      return c.json({ data: { queued: true } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentSuggestions/:suggestionId/reject',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Reject what an agent suggested',
+      operationId: 'rejectTicketAgentSuggestion',
+      description:
+        'It is not proposed again on this ticket. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ rejected: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'rejected' satisfies SuggestionStatus,
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('id', '=', suggestionId)
+        .where('ticketId', '=', ticketId)
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { rejected: updatedCount === 1 } });
+    },
+  );
+
+  const draftView = async (ticketId: string, runId: string) => {
+    const run = await root()
+      .query.selectFrom('supportAgentRuns')
+      .selectAll()
+      .where('id', '=', runId)
+      .where('ticketId', '=', ticketId)
+      .where('capability', 'in', ['draft', 'reply', 'followUp'])
+      .executeTakeFirst();
+    if (!run) throw ticketNotFound(ticketId);
+    const result = agentRunResult(run.result);
+    const task =
+      run.capability === 'followUp' && typeof result?.taskId === 'string'
+        ? await root()
+            .query.selectFrom('tasks')
+            .select('title')
+            .where('id', '=', result.taskId)
+            .executeTakeFirst()
+        : undefined;
+    const approval =
+      run.capability === 'followUp' && typeof result?.approvalId === 'string'
+        ? await root()
+            .query.selectFrom('approvals')
+            .select(['number', 'status'])
+            .where('id', '=', result.approvalId)
+            .executeTakeFirst()
+        : undefined;
+    const latest = await root()
+      .query.selectFrom('ticketEntries')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .where('type', '=', 'customerMessage')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return {
+      id: str(run.id),
+      kind: run.capability as 'draft' | 'reply' | 'followUp',
+      taskTitle: task ? str(task.title) : null,
+      approval: approval
+        ? {
+            number: Number(approval.number),
+            status: str(approval.status) as 'approved' | 'rejected',
+          }
+        : null,
+      status: run.status as (typeof AGENT_RUN_STATUSES)[number],
+      failureCode: str(run.failureCode) || null,
+      // The customer said more after it was written, so it answers the wrong thing.
+      stale:
+        run.status === 'succeeded' &&
+        str(latest?.id) !== str(run.sourceEntryId),
+      draft: result
+        ? {
+            text: str(result.text),
+            answerable: result.answerable === true,
+            gap: str(result.gap) || null,
+            citations: (result.citations ?? []) as z.infer<typeof Citation>[],
+          }
+        : null,
+    };
+  };
+  const DraftView = z
+    .object({
+      id: z.string(),
+      kind: z.enum(['draft', 'reply', 'followUp']).meta({
+        description:
+          'Asked for by a person, prepared when the customer wrote, or a follow-up once a task was done.',
+      }),
+      taskTitle: z.string().nullable().meta({
+        description: 'For a follow-up, the task it reports on.',
+      }),
+      approval: z
+        .object({
+          number: z.number(),
+          status: z.enum(['approved', 'rejected']),
+        })
+        .nullable()
+        .meta({
+          description:
+            'For a follow-up, the approval whose decision it reports.',
+        }),
+      status: z.enum(AGENT_RUN_STATUSES),
+      failureCode: z.string().nullable(),
+      stale: z.boolean(),
+      draft: z
+        .object({
+          text: z.string(),
+          answerable: z.boolean(),
+          gap: z.string().nullable(),
+          citations: z.array(Citation),
+        })
+        .nullable(),
+    })
+    .meta({ ref: 'SupportTicketAgentDraft' });
+  const handleTickets = requireAction(
+    { resource: TICKETS_RESOURCE, action: 'handle' },
+    ['tickets'],
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentDrafts',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Ask an agent to draft a reply',
+      operationId: 'createTicketAgentDraft',
+      description:
+        'Queues a draft on the word of whoever asks, reading the knowledge base as them. Requires `support.tickets` `handle` on this ticket. Nothing is sent: read it from `GET …/agentDrafts/{runId}`.',
+      responses: {
+        '200': dataResponse(DraftView),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const setting = await readSetting(root(), 'agent');
+      if (!setting.values.enabled)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'The agents are off.',
+        });
+      const now = new Date();
+      const id = sortableId();
+      await root()
+        .query.insertInto('supportAgentRuns')
+        .values({
+          id,
+          capability: 'draft',
+          ticketId,
+          status: 'queued',
+          settingVersion: setting.version,
+          authorizedById: userIdOf(c),
+          attempts: 0,
+          nextAttemptAt: now,
+          createdAt: now,
+        })
+        .execute();
+      service().kick();
+      return c.json({ data: await draftView(ticketId, id) });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/agentDrafts/:runId',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Read a drafted reply',
+      operationId: 'getTicketAgentDraft',
+      description: 'Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': dataResponse(DraftView),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      return c.json({ data: await draftView(ticketId, runId) });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentDrafts/:runId/reject',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Set a drafted reply aside',
+      operationId: 'rejectTicketAgentDraft',
+      description: 'Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ rejected: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'rejected' satisfies SuggestionStatus,
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('runId', '=', runId)
+        .where('ticketId', '=', ticketId)
+        .where('action', 'in', [...REPLY_ACTIONS])
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { rejected: updatedCount === 1 } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentReplies/:runId/flag',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Mark a reply the agent sent as wrong',
+      operationId: 'flagTicketAgentReply',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. The reply stays with the customer; it counts against the customer agent’s figures, which decide whether it keeps sending.',
+      responses: {
+        '200': dataResponse(z.object({ flagged: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'rejected' satisfies SuggestionStatus,
+          decidedById: userIdOf(c),
+          decidedAt: new Date(),
+        })
+        .where('runId', '=', runId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'customerReply')
+        .where('status', '=', 'sent' satisfies SuggestionStatus)
+        .execute();
+      return c.json({ data: { flagged: updatedCount === 1 } });
+    },
+  );
+
+  routes.get(
+    '/supportAgentTrust',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'Whether the customer agent may send',
+      operationId: 'getSupportAgentTrust',
+      description: `The latest decided customer replies against the bar in the \`agent\` settings: drafts sent unchanged count for it, drafts changed or set aside, sent replies marked wrong and replies followed by a handover count against it. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(
+          z
+            .object({
+              sample: z.number().int(),
+              unchangedPercent: z.number().int(),
+              decided: z.number().int(),
+              unchanged: z.number().int(),
+              met: z.boolean(),
+            })
+            .meta({ ref: 'SupportAgentTrust' }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const { values } = await readSetting(root(), 'agent');
+      return c.json({
+        data: await customerTrustOf(root(), values.customerTrust),
+      });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentGroups/:suggestionId/accept',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Link a ticket to the task its grouping proposes',
+      operationId: 'acceptTicketAgentGroup',
+      description:
+        'Requires `support.tickets` `handle` on this ticket, and `support.tasks` `handle` on the task to link to, or `support.tasks` `create` when the grouping has no task yet: the first owner to accept creates it, owned by them and titled by the grouping, and the others link to it. Linking writes what linking by hand does. Turn it down with the suggestion’s `reject`.',
+      responses: {
+        '200': dataResponse(
+          z.object({
+            task: z.object({
+              id: z.string(),
+              number: z.number(),
+              title: z.string(),
+            }),
+            created: z.boolean(),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'It was decided already (`SUGGESTION_DECIDED`).',
+        ),
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      const authz = c.get('authz');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      const readGrouping = (connection: DatabaseConnection) =>
+        connection.query
+          .selectFrom('supportAgentSuggestions')
+          .innerJoin(
+            'supportAgentGroups',
+            'supportAgentGroups.id',
+            'supportAgentSuggestions.value',
+          )
+          .select([
+            'supportAgentSuggestions.status as status',
+            'supportAgentGroups.id as groupId',
+            'supportAgentGroups.theme as theme',
+            'supportAgentGroups.reason as reason',
+            'supportAgentGroups.taskId as taskId',
+          ])
+          .where('supportAgentSuggestions.id', '=', suggestionId)
+          .where('supportAgentSuggestions.ticketId', '=', ticketId)
+          .where('supportAgentSuggestions.action', '=', 'linkTask')
+          .executeTakeFirst();
+      const decided = () =>
+        new ApiError({
+          status: 'ABORTED',
+          reason: 'SUGGESTION_DECIDED',
+          domain: SUPPORT_DOMAIN,
+          message: 'This grouping was decided already.',
+        });
+      // Permissions first, outside the transaction: what they read is the caller's view, not the write's.
+      const asked = await readGrouping(root());
+      if (!asked) throw ticketNotFound(ticketId);
+      if (asked.status !== 'pending') throw decided();
+      const existing = asked.taskId
+        ? await root()
+            .query.selectFrom('tasks')
+            .select('id')
+            .where('id', '=', str(asked.taskId))
+            .executeTakeFirst()
+        : undefined;
+      if (existing) {
+        if (!(await reachesTask(database, authz, 'handle', str(existing.id))))
+          throw taskHandleDenied();
+      } else {
+        // A task deleted since is no task: the first to accept creates another.
+        const allowed = await authorizeAction(
+          authz,
+          { resource: TASKS_RESOURCE, action: 'create' },
+          [],
+        );
+        if (!allowed.policies)
+          throw new AuthorizationDeniedError(allowed.decision);
+      }
+      const result = await database.transaction(async (tx) => {
+        const suggestion = await readGrouping(tx);
+        if (suggestion?.status !== 'pending') throw decided();
+        const ticket = await tx
+          .repository('tickets')
+          .findOne({ filter: { id: ticketId } });
+        if (!ticket) throw ticketNotFound(ticketId);
+        const now = new Date();
+        let task = existing
+          ? await tx
+              .repository('tasks')
+              .findOne({ filter: { id: str(existing.id) } })
+          : null;
+        let created = false;
+        if (task) await linkTask(tx, ticket, task, me, now);
+        else {
+          const { id } = await createTask(
+            tx,
+            runtime(),
+            {
+              title: str(suggestion.theme),
+              description: str(suggestion.reason),
+              ownerId: me,
+              dueAt: null,
+              ticketIds: [ticketId],
+            },
+            me,
+            now,
+          );
+          created = true;
+          task = await tx.repository('tasks').findOne({ filter: { id } });
+          await tx.query
+            .updateTable('supportAgentGroups')
+            .set({ taskId: id })
+            .where('id', '=', str(suggestion.groupId))
+            .execute();
+        }
+        await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'accepted' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: now,
+          })
+          .where('id', '=', suggestionId)
+          .execute();
+        return {
+          task: {
+            id: str(task!.id),
+            number: Number(task!.number),
+            title: str(task!.title),
+          },
+          created,
+        };
+      });
+      return c.json({ data: result });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentRequests/:suggestionId/accept',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Record that a request was taken up as an approval',
+      operationId: 'acceptTicketAgentRequest',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. Call it once the approval the request called for is created, with that approval: it must be on this ticket and the caller’s own. The approval itself goes through its own rules; this only records that the agent’s request was taken up.',
+      responses: {
+        '200': dataResponse(z.object({ accepted: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    apiValidator('json', z.object({ approvalId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      const { approvalId } = c.req.valid('json');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      const approval = await root()
+        .query.selectFrom('approvals')
+        .select('id')
+        .where('id', '=', approvalId)
+        .where('ticketId', '=', ticketId)
+        .where('createdById', '=', me)
+        .executeTakeFirst();
+      if (!approval) throw ticketNotFound(ticketId);
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'accepted' satisfies SuggestionStatus,
+          decidedById: me,
+          decidedAt: new Date(),
+        })
+        .where('id', '=', suggestionId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'requestApproval')
+        .where('status', '=', 'pending')
+        .execute();
+      return c.json({ data: { accepted: updatedCount === 1 } });
+    },
+  );
+
+  const KnowledgeGap = z
+    .object({
+      id: z.string(),
+      question: z.string(),
+      status: z.enum(['open', 'resolved']),
+      ticket: z
+        .object({ id: z.string(), number: z.number(), title: z.string() })
+        .nullable(),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportKnowledgeGap' });
+  const knowledgeCan =
+    (level: 'read' | 'edit'): MiddlewareHandler<SupportEnv> =>
+    async (c, next) => {
+      await c.get('authz').require({
+        resource: { type: 'kb', id: 'kb.knowledge' },
+        action: `${level}.all`,
+      });
+      return next();
+    };
+
+  routes.get(
+    '/supportKnowledgeGaps',
+    authenticate,
+    authorization,
+    knowledgeCan('read'),
+    describeRoute({
+      tags,
+      summary: 'List what the knowledge base could not answer',
+      operationId: 'listSupportKnowledgeGaps',
+      description:
+        'Open ones, newest first. Requires `kb.knowledge` `read.all`.',
+      responses: {
+        '200': listResponse(KnowledgeGap),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const repository = root().repository('supportKnowledgeGaps');
+      const filter = { status: 'open' };
+      const total = await repository.count({ filter });
+      const rows = await repository.findMany({
+        filter,
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      });
+      const tickets = await byIds(
+        root(),
+        'tickets',
+        ['id', 'number', 'title'],
+        rows.map((row) => str(row.ticketId)),
+      );
+      return c.json({
+        data: rows.map((row) => {
+          const ticket = tickets.get(str(row.ticketId));
+          return {
+            id: str(row.id),
+            question: str(row.question),
+            status: 'open' as const,
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            createdAt: toDate(row.createdAt)!.toISOString(),
+          };
+        }),
+        meta: { total, page, pageSize },
+      });
+    },
+  );
+
+  routes.post(
+    '/supportKnowledgeGaps/:gapId/resolve',
+    authenticate,
+    authorization,
+    knowledgeCan('edit'),
+    describeRoute({
+      tags,
+      summary: 'Mark a knowledge gap filled',
+      operationId: 'resolveSupportKnowledgeGap',
+      description: 'Requires `kb.knowledge` `edit.all`.',
+      responses: {
+        '200': dataResponse(z.object({ resolved: z.boolean() })),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ gapId: Id })),
+    async (c) => {
+      const { updatedCount } = await root()
+        .query.updateTable('supportKnowledgeGaps')
+        .set({
+          status: 'resolved',
+          resolvedById: userIdOf(c),
+          resolvedAt: new Date(),
+        })
+        .where('id', '=', c.req.valid('param').gapId)
+        .where('status', '=', 'open')
+        .execute();
+      return c.json({ data: { resolved: updatedCount === 1 } });
+    },
+  );
+
+  return routes;
+}

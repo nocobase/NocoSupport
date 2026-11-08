@@ -38,7 +38,14 @@ import type {
 } from '../../support/tickets/types.js';
 import type { CompanyService } from '../../support/types.js';
 import { usePropertyLabels } from '../../support/use-property-labels.js';
-import { dataOf, nameAt, objectAt, subjectId, textAt } from './data.js';
+import {
+  dataOf,
+  nameAt,
+  numberAt,
+  objectAt,
+  subjectId,
+  textAt,
+} from './data.js';
 import { ApprovalInfoCard } from '../approval-info.js';
 import { useCalendarDate } from '../when.js';
 
@@ -388,6 +395,36 @@ export function ServiceBody({
         </PropertyRow>
         <PropertyRow label={t('companyServices.field.status')}>
           <ServiceTermBadge status={term.status} />
+        </PropertyRow>
+      </PropertyCard>
+      <OpenButton onOpen={onOpen} label={t('supportInbox.open.company')} />
+    </div>
+  );
+}
+
+/** A company's tickets jumped this week: the figures as they were when the week was summed up. */
+export function CustomerSpikeBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  const labels = usePropertyLabels();
+  const data = dataOf(entry);
+  return (
+    <div className='flex flex-col gap-4'>
+      <PropertyCard
+        title={t('supportInbox.types.customerSpike.label')}
+        variant='inline'
+        labels={labels}
+      >
+        <PropertyRow label={t('companies.fields.name')}>
+          {nameAt(data, 'company') ?? <EmptyValue />}
+        </PropertyRow>
+        <PropertyRow label={t('supportInbox.types.customerSpike.thisWeek')}>
+          {numberAt(data, 'tickets') ?? <EmptyValue />}
+        </PropertyRow>
+        <PropertyRow label={t('supportInbox.types.customerSpike.usual')}>
+          {numberAt(data, 'usual') ?? <EmptyValue />}
         </PropertyRow>
       </PropertyCard>
       <OpenButton onOpen={onOpen} label={t('supportInbox.open.company')} />

@@ -190,7 +190,7 @@ export function ticketOptionRoutes(
       const { q, limit, companyId } = c.req.valid('query');
       let rows = query()
         .selectFrom('contacts')
-        .select(['id', 'name', 'email', 'phone'])
+        .select(['id', 'name', 'email', 'phone', 'jobTitle'])
         .where('companyId', '=', companyId)
         .where('employed', '=', true);
       if (q) rows = rows.where('name', 'like', `%${q}%`);
@@ -201,6 +201,7 @@ export function ticketOptionRoutes(
           name: str(row.name),
           email: text(row.email),
           phone: text(row.phone),
+          jobTitle: text(row.jobTitle),
         })),
       });
     },

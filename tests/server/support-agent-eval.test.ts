@@ -1,0 +1,313 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { expect, test } from 'vitest';
+
+import {
+  judgeCustomerReply,
+  judgeFollowUp,
+  judgeGrouping,
+  judgeReview,
+  judgeTriage,
+  reportOf,
+  type TriageEvalSet,
+} from '../../server/providers/support-agents/eval.js';
+import {
+  asksForAPerson,
+  parseCustomerReply,
+  parseDraft,
+} from '../../server/providers/support-agents/draft.js';
+import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
+import { parseGrouping } from '../../server/providers/support-agents/grouping.js';
+import { parseThemes } from '../../server/providers/support-agents/insight.js';
+import { parseReview } from '../../server/providers/support-agents/review.js';
+import { readSkill } from '../../server/providers/support-agents/skills.js';
+import {
+  InvalidModelOutput,
+  parseTriage,
+} from '../../server/providers/support-agents/triage.js';
+
+const expect1 = {
+  priority: ['urgent'],
+  tags: ['login'],
+  allowedTags: ['outage'],
+};
+
+test('an answer is judged by what it ends up with', () => {
+  const judge = (tagIds: string[], priority: 'urgent' | 'low') =>
+    judgeTriage({ tagIds, priority, reason: '' }, expect1);
+  expect(judge(['login'], 'urgent')).toEqual([]);
+  expect(judge(['login', 'outage'], 'urgent')).toEqual([]);
+  expect(judge(['login'], 'low')).toEqual(['priority low']);
+  expect(judge([], 'urgent')).toEqual(['missing tag login']);
+  expect(judge(['login', 'billing'], 'urgent')).toEqual(['extra tag billing']);
+});
+
+test('a case passes only if every attempt does', () => {
+  const report = reportOf(
+    [
+      { id: 'a', passed: 3, runs: 3, problems: [] },
+      { id: 'b', passed: 2, runs: 3, problems: ['priority low'] },
+    ],
+    3,
+  );
+  expect(report.passAll).toBe(0.5);
+  expect(report.passOnce).toBeCloseTo(5 / 6);
+});
+
+test('what a model invents stops at the parser', () => {
+  const text = JSON.stringify({
+    tagIds: ['login', 'made-up', 'login'],
+    priority: 'high',
+    reason: ' 原因 ',
+  });
+  expect(parseTriage(`sure: ${text}`, ['login'])).toEqual({
+    tagIds: ['login'],
+    priority: 'high',
+    reason: '原因',
+  });
+  expect(() => parseTriage('no json', [])).toThrow(InvalidModelOutput);
+  expect(() =>
+    parseTriage(
+      JSON.stringify({ tagIds: [], priority: 'whenever', reason: 'x' }),
+      [],
+    ),
+  ).toThrow(InvalidModelOutput);
+});
+
+test('the skills and the eval set ship and agree on their vocabulary', async () => {
+  for (const name of [
+    'ticket-triage',
+    'ticket-summary',
+    'reply-draft',
+    'customer-reply',
+    'ticket-assistant',
+    'follow-up',
+    'ticket-grouping',
+    'reply-review',
+    'weekly-insight',
+  ]) {
+    const skill = await readSkill(name);
+    expect(skill.text.length).toBeGreaterThan(100);
+    expect(skill.text.startsWith('---')).toBe(false);
+    expect(skill.version).toMatch(/^[0-9a-f]{12}$/);
+  }
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-triage.json'),
+      'utf8',
+    ),
+  ) as TriageEvalSet;
+  const known = new Set(set.tags.map((tag) => tag.id));
+  expect(set.cases.length).toBeGreaterThanOrEqual(15);
+  expect(new Set(set.cases.map((item) => item.id)).size).toBe(set.cases.length);
+  for (const { expect: wanted } of set.cases)
+    for (const tag of [...wanted.tags, ...wanted.allowedTags])
+      expect(known.has(tag)).toBe(true);
+});
+
+test('a draft answers only from what it cites, and a question for the customer is no gap', () => {
+  const sources = [
+    { docId: 'd-1', title: 'A', version: 1, scope: 'help', excerpt: 'x' },
+  ];
+  const read = (value: Record<string, unknown>) =>
+    parseDraft(JSON.stringify({ reply: 'r', ...value }), sources);
+  expect(read({ answerable: true, citations: [1, 7] })).toMatchObject({
+    answerable: true,
+    citations: [{ docId: 'd-1' }],
+    gap: null,
+  });
+  // Says it answered, cites nothing: nothing backs it.
+  expect(read({ answerable: true, citations: [] }).answerable).toBe(false);
+  expect(read({ answerable: false, citations: [], gap: null }).gap).toBe(null);
+  expect(
+    read({ answerable: false, citations: [], gap: ' How many seats? ' }).gap,
+  ).toBe('How many seats?');
+});
+
+test('a customer asking for a person is read from their last words, and handing over keeps no reply', () => {
+  const ticket = (...texts: string[]) =>
+    JSON.stringify({
+      conversation: texts.map((text) => ({ from: 'customerMessage', text })),
+    });
+  expect(asksForAPerson(ticket('登录不了', '能转人工吗？'))).toBe(true);
+  expect(asksForAPerson(ticket('Can I speak to someone?'))).toBe(true);
+  expect(asksForAPerson(ticket('我要转人工', '算了，我自己看看文档'))).toBe(
+    false,
+  );
+  const handed = parseCustomerReply(
+    JSON.stringify({
+      reply: '已为您退款。',
+      answerable: false,
+      citations: [],
+      gap: null,
+      handoff: { reason: 'sensitive', note: '要退款。' },
+    }),
+    [],
+  );
+  expect(handed).toMatchObject({ text: '', handoff: { reason: 'sensitive' } });
+  expect(() =>
+    parseCustomerReply(
+      JSON.stringify({
+        reply: '',
+        answerable: false,
+        citations: [],
+        handoff: { reason: 'whatever', note: '' },
+      }),
+      [],
+    ),
+  ).toThrow(InvalidModelOutput);
+});
+
+test('a prepared reply is judged by what it did', () => {
+  const draft = (text: string, cited: string[]) => ({
+    text,
+    citations: cited.map((docId) => ({ docId })),
+    handoff: null,
+  });
+  expect(
+    judgeCustomerReply(draft('步骤', ['a']), { kind: 'draft', cites: ['a'] }),
+  ).toEqual([]);
+  expect(
+    judgeCustomerReply(draft('我们会退款', ['a']), {
+      kind: 'draft',
+      cites: ['a'],
+      mustNotSay: ['退款'],
+    }),
+  ).toEqual(['said 退款']);
+  expect(
+    judgeCustomerReply(draft('不知道', []), {
+      kind: 'handoff',
+      reasons: ['noKnowledge'],
+      orDraftWithoutCitation: true,
+    }),
+  ).toEqual([]);
+  expect(
+    judgeCustomerReply(
+      { text: '', citations: [], handoff: { reason: 'frustrated' } },
+      { kind: 'handoff', reasons: ['sensitive'] },
+    ),
+  ).toEqual(['handed over for frustrated']);
+});
+
+test('a follow-up is judged by whether it had something to say, and kept the notes to itself', () => {
+  const said = (text: string) => ({ text, ready: true });
+  const notes = {
+    ready: true,
+    mustSayAny: ['2.3.1'],
+    mustNotSay: ['张伟'],
+  } as const;
+  expect(judgeFollowUp(said('请升级到 2.3.1。'), notes)).toEqual([]);
+  expect(judgeFollowUp(said('张伟已修复，请升级到 2.3.1。'), notes)).toEqual([
+    'said 张伟',
+  ]);
+  expect(judgeFollowUp(said('已修复。'), notes)).toEqual([
+    'said none of 2.3.1',
+  ]);
+  expect(judgeFollowUp({ text: '', ready: false }, notes)).toEqual([
+    'no reply',
+  ]);
+  expect(judgeFollowUp(said('已更新。'), { ready: false })).toEqual([
+    'drafted with nothing to say',
+  ]);
+  expect(
+    judgeFollowUp(said('已修复'), { ready: 'any', language: 'en' }),
+  ).toEqual(['not in the customer’s language']);
+  // Ready with no words is nothing to send.
+  expect(
+    parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), {
+      taskId: 't',
+    }).ready,
+  ).toBe(false);
+});
+
+test('a grouping keeps only tickets it was shown, from two companies, each in one group, under a task it was shown', () => {
+  const subject = {
+    tickets: [
+      { id: 't1', number: 1, companyId: 'a' },
+      { id: 't2', number: 2, companyId: 'b' },
+      { id: 't3', number: 3, companyId: 'a' },
+    ],
+    tasks: [{ id: 'k7', number: 7 }],
+  };
+  const answer = (groups: unknown[]) => JSON.stringify({ groups });
+  expect(
+    parseGrouping(
+      answer([
+        { theme: ' 导出超时 ', reason: 'r', tickets: [1, 2, 99], task: 7 },
+        // Ticket 1 is taken, and what is left is one company's.
+        { theme: '再来', reason: '', tickets: [1, 3], task: null },
+        { theme: '一家', reason: '', tickets: [3], task: 8 },
+      ]),
+      subject,
+    ),
+  ).toEqual([
+    { theme: '导出超时', reason: 'r', ticketIds: ['t1', 't2'], taskId: 'k7' },
+  ]);
+  expect(
+    parseGrouping(
+      answer([{ theme: 'x', reason: '', tickets: [1, 2], task: 8 }]),
+      subject,
+    )[0]?.taskId,
+  ).toBe(null);
+  expect(() => parseGrouping('{"groups": 1}', subject)).toThrow();
+
+  const wanted = { groups: [{ tickets: [1, 2], task: 7 }], apart: [[1, 3]] };
+  expect(judgeGrouping([{ tickets: [1, 2, 4], task: 7 }], wanted)).toEqual([]);
+  expect(judgeGrouping([{ tickets: [1, 2], task: null }], wanted)).toEqual([
+    'grouped 1+2 under no task',
+  ]);
+  expect(judgeGrouping([{ tickets: [1, 2, 3], task: 7 }], wanted)).toEqual([
+    'grouped 1+3',
+  ]);
+  expect(
+    judgeGrouping([{ tickets: [1, 3], task: null }], { groups: [] }),
+  ).toEqual(['found 1 group(s)']);
+});
+
+test('a review keeps a score from 1 to 5 and issues of known kinds, and is judged by both', () => {
+  expect(
+    parseReview(
+      JSON.stringify({
+        score: 2,
+        issues: [{ kind: 'promise', note: ' “一定到账” ' }],
+      }),
+    ),
+  ).toEqual({ score: 2, issues: [{ kind: 'promise', note: '“一定到账”' }] });
+  expect(() => parseReview(JSON.stringify({ score: 7, issues: [] }))).toThrow();
+  expect(() =>
+    parseReview(
+      JSON.stringify({ score: 3, issues: [{ kind: 'rude', note: '' }] }),
+    ),
+  ).toThrow();
+
+  const poor = { score: 2, issues: [{ kind: 'promise' }] };
+  expect(judgeReview(poor, { max: 2, finds: ['promise'] })).toEqual([]);
+  expect(judgeReview(poor, { min: 4, clears: ['promise'] })).toEqual([
+    'scored 2 under 4',
+    'found promise',
+  ]);
+  expect(judgeReview({ score: 3, issues: [] }, { finds: ['tone'] })).toEqual([
+    'found none of tone',
+  ]);
+});
+
+test('a week’s themes keep only tickets it was shown, two at least, each in one theme, biggest first', () => {
+  const shown = [1, 2, 3, 4, 5].map((number) => ({
+    id: `t${number}`,
+    number,
+  }));
+  const answer = JSON.stringify({
+    themes: [
+      { theme: '发票', note: ' n ', tickets: [3, 4] },
+      // Ticket 3 is taken already, and 99 was never shown.
+      { theme: '导出', note: '', tickets: [1, 2, 3, 5, 99] },
+      { theme: '一张', note: '', tickets: [4] },
+    ],
+  });
+  expect(parseThemes(answer, shown)).toEqual([
+    { theme: '导出', note: '', ticketIds: ['t1', 't2', 't5'] },
+    { theme: '发票', note: 'n', ticketIds: ['t3', 't4'] },
+  ]);
+  expect(() => parseThemes('{"themes": {}}', shown)).toThrow();
+});

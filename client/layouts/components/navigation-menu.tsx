@@ -46,6 +46,10 @@ import {
 const SELECTED =
   'data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground';
 
+// A sub-menu keeps its indent on the left but reaches the row's right edge, so its entries' highlight and counts line
+// up with the top-level entries'; the primitive's own right margin and padding are dropped from outside.
+const SUB_MENU = 'mr-0 pr-0';
+
 /**
  * A count beside a menu entry. A number is what waits on the viewer, such as unread messages or requests to decide;
  * `live` is work under way, such as runs in progress, with `hint` as its words for the tooltip and screen readers. Zero
@@ -69,6 +73,25 @@ function useNavigationBadge(item: RouteNavigationItem): {
   if (typeof badge === 'object')
     return { count: badge.count, live: true, text: badge.hint };
   const count = badge ?? 0;
+  return { count, live: false, text: String(count) };
+}
+
+/**
+ * Application addition (`.agents/rules/shell.md`): a group without a page of its own, folded, counts what its entries
+ * count so what waits under it is not hidden; open, each entry shows its own.
+ */
+function useGroupBadge(item: RouteNavigationItem): {
+  readonly count: number;
+  readonly live: boolean;
+  readonly text: string;
+} {
+  const badges = useContext(NavigationBadgesContext);
+  let count = 0;
+  for (const child of item.children) {
+    const badge = badges[child.route.name];
+    count += typeof badge === 'object' ? badge.count : (badge ?? 0);
+  }
+  // A plain number: the sum says how much waits, not that work is under way.
   return { count, live: false, text: String(count) };
 }
 
@@ -179,7 +202,7 @@ function NavigationSection({
   inPopover = false,
 }: ItemProps): ReactElement {
   const label = useItemLabel(item);
-  if (item.foldedByDefault && !inPopover)
+  if (item.fold && !inPopover)
     return (
       <FoldedSection
         item={item}
@@ -220,15 +243,19 @@ function NavigationSection({
 const foldStorageKey = (item: RouteNavigationItem): string =>
   `nocobase:sidebar:section:${item.route.name}`;
 
+// A section that first shows open remembers being put away; one that first shows folded, such as a long list of tags,
+// starts folded on every visit, so only a section the person asked to keep out of sight is remembered.
 function readFold(item: RouteNavigationItem): boolean {
+  if (item.fold !== 'open') return false;
   try {
-    return localStorage.getItem(foldStorageKey(item)) === 'open';
+    return localStorage.getItem(foldStorageKey(item)) !== 'closed';
   } catch {
-    return false;
+    return true;
   }
 }
 
 function writeFold(item: RouteNavigationItem, open: boolean): void {
+  if (item.fold !== 'open') return;
   try {
     localStorage.setItem(foldStorageKey(item), open ? 'open' : 'closed');
   } catch {
@@ -237,8 +264,8 @@ function writeFold(item: RouteNavigationItem, open: boolean): void {
 }
 
 /**
- * Application addition (`.agents/rules/shell.md`): a section folded until opened, as this browser last left it, which
- * opens by itself on holding the page shown.
+ * Application addition (`.agents/rules/shell.md`): a section its heading folds and opens, first as `fold` says (an open
+ * one as this browser last left it), which opens by itself on holding the page shown.
  */
 function FoldedSection({
   item,
@@ -339,6 +366,9 @@ function NavigationItem({
   const disclosure = useDisclosure(item, selectedKey);
   const badge = useNavigationBadge(item);
   const counted = badge.count > 0 ? `${label} · ${badge.text}` : null;
+  const group = useGroupBadge(item);
+  const folded =
+    !disclosure.expanded && group.count > 0 ? group : { ...group, count: 0 };
   const tooltip = inPopover
     ? undefined
     : { children: label, role: 'tooltip', sideOffset: 8 };
@@ -425,14 +455,33 @@ function NavigationItem({
           </SidebarMenuAction>
         </>
       ) : (
-        <SidebarMenuButton render={<CollapsibleTrigger />} tooltip={tooltip}>
-          {Icon ? <Icon /> : null}
-          <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform group-data-panel-open/menu-button:rotate-90' />
-        </SidebarMenuButton>
+        <>
+          <SidebarMenuButton
+            render={<CollapsibleTrigger />}
+            aria-label={
+              folded.count > 0 ? `${label} · ${folded.text}` : undefined
+            }
+            tooltip={tooltip}
+          >
+            {Icon ? <Icon /> : null}
+            <span>{label}</span>
+          </SidebarMenuButton>
+          {/* Application change: the chevron takes the place a parent page's toggle has, so every group's chevron
+              lines up; the whole row stays the toggle. */}
+          <SidebarMenuAction
+            render={<span aria-hidden />}
+            className='pointer-events-none group-data-open/menu-item:rotate-90'
+          >
+            <ChevronRight />
+          </SidebarMenuAction>
+          {folded.count > 0 && (
+            // Left of the chevron, which keeps the row's end.
+            <EntryBadge {...folded} dot={false} className='right-7' />
+          )}
+        </>
       )}
       <CollapsibleContent>
-        <SidebarMenuSub>
+        <SidebarMenuSub className={SUB_MENU}>
           {children.map((child) => (
             <NavigationSubItem
               key={routeKey(child.route)}
@@ -457,11 +506,13 @@ function EntryBadge({
   live,
   text,
   dot,
+  className = '',
 }: {
   readonly count: number;
   readonly live: boolean;
   readonly text: string;
   readonly dot: boolean;
+  readonly className?: string;
 }): ReactElement {
   const pulse = 'animate-pulse motion-reduce:animate-none';
   return (
@@ -469,11 +520,12 @@ function EntryBadge({
       <SidebarMenuBadge
         aria-hidden
         title={live ? text : undefined}
-        className={
+        className={`${
           live
             ? 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20'
-            : 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15'
-        }
+            : // A plain count: the number alone, in the muted text, with no pill around it.
+              'text-muted-foreground'
+        } ${className}`}
       >
         {live && (
           <span className={`size-1.5 rounded-full bg-primary ${pulse}`} />
@@ -501,6 +553,8 @@ function NavigationSubItem({
   const Icon = item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
   const disclosure = useDisclosure(item, selectedKey);
+  const badge = useNavigationBadge(item);
+  const counted = badge.count > 0 ? `${label} · ${badge.text}` : null;
   const children = item.children;
   if (item.section)
     return (
@@ -532,10 +586,15 @@ function NavigationSubItem({
         <SidebarMenuSubButton
           render={link}
           isActive={isSelected}
-          className={SELECTED}
+          aria-label={counted ?? undefined}
+          className={counted ? `${SELECTED} pr-8` : SELECTED}
         >
           {content}
         </SidebarMenuSubButton>
+        {/* The sub-menu button is no `menu-button` peer, so the badge's height is set here, and its right a pixel in to undo the sub-menu's own nudge, in line with the top-level counts. */}
+        {badge.count > 0 && (
+          <EntryBadge {...badge} dot={false} className='top-1 right-1.25' />
+        )}
       </SidebarMenuSubItem>
     );
 
@@ -570,7 +629,7 @@ function NavigationSubItem({
         </SidebarMenuSubButton>
       )}
       <CollapsibleContent>
-        <SidebarMenuSub>
+        <SidebarMenuSub className={SUB_MENU}>
           {children.map((child) => (
             <NavigationSubItem
               key={routeKey(child.route)}

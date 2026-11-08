@@ -21,16 +21,14 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { queueImReply } from '../../support/im-outbox.js';
-import { TICKETS_RESOURCE } from '../../support/resources.js';
-import { recordEndedNextResponse } from '../../support/next-responses.js';
-import { slaOnReply, slaSchedule, startOfLocalDay } from '../../support/sla.js';
 import {
-  parseJson,
-  slaPolicyOfRow,
-  slaRecordOf,
-  slaValues,
-} from '../../support/ticket-rows.js';
+  settleDraftOnReply,
+  settleSuggestionsOnUpdate,
+} from '../../support/agent-runs.js';
+import { TICKETS_RESOURCE } from '../../support/resources.js';
+import { writeTicketEntry } from '../../support/ticket-reply.js';
+import { slaSchedule, startOfLocalDay } from '../../support/sla.js';
+import { parseJson, slaRecordOf } from '../../support/ticket-rows.js';
 import {
   activeUsers,
   appendEntry,
@@ -40,8 +38,6 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
-  hasMailThread,
-  portalAudienceOf,
   ticketSummaries,
   updateTicketIf,
   type TicketDetailView,
@@ -235,6 +231,9 @@ const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
+/** The most numbers a search by part of one looks among, newest first. */
+const NUMBER_MATCHES = 500;
+
 async function tagIdsOf(connection: DatabaseConnection, ticketId: string) {
   const rows = await connection.query
     .selectFrom('ticketTags')
@@ -369,6 +368,21 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       const number = query.q
         ? /^(?:#|NS-)?(\d{1,9})$/i.exec(query.q.trim())
         : null;
+      // Any part of a number finds it, as people recall one by a few digits. Worked out here, as the column is not text and
+      // filters have no list of values; past this many a term that short is no search anyone reads to its end.
+      const numbered = number
+        ? (
+            await database
+              .connection()
+              .query.selectFrom('tickets')
+              .select('number')
+              .execute()
+          )
+            .map((row) => Number(row.number))
+            .filter((value) => String(value).includes(number[1] ?? ''))
+            .sort((a, b) => b - a)
+            .slice(0, NUMBER_MATCHES)
+        : [];
       const createdFrom = query.createdFrom
         ? query.createdFrom.length === 10
           ? startOfLocalDay(query.createdFrom, query.timezone)
@@ -422,7 +436,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           ((f) =>
             f.or([
               f.string('title').includes(query.q!, { mode: 'insensitive' }),
-              ...(number ? [f.number('number').eq(Number(number[1]))] : []),
+              ...numbered.map((value) => f.number('number').eq(value)),
             ])),
       ];
 
@@ -988,6 +1002,17 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
+        const { runId } = await settleSuggestionsOnUpdate(
+          connection,
+          ticketId,
+          {
+            suggestionIds: input.suggestionIds ?? [],
+            ...(input.tagIds ? { tagIds: input.tagIds } : {}),
+            ...(input.priority ? { priority: input.priority } : {}),
+          },
+          me,
+          now,
+        );
         if (!activities.length) return 'unchanged' as const;
         if (
           !(await updateTicketIf(connection, ticketId, input.version, {
@@ -1003,6 +1028,11 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             type: 'activity',
             actorType: 'person',
             actorId: me,
+            agentRunId:
+              activity.action === 'tagsChanged' ||
+              activity.action === 'priorityChanged'
+                ? runId
+                : null,
             ...activity,
           });
         return 'saved' as const;
@@ -1297,63 +1327,34 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 'TICKET_MERGED',
                 'Reply on the merged ticket instead.',
               );
-            const entry = await appendEntry(transaction, {
-              ticketId,
-              at: now,
-              type: input.type,
-              actorType: 'person',
-              actorId: me,
-              content: content || null,
-              customerVisible: input.type !== 'note',
-              // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
-              fileIds: input.fileIds,
-            });
-            if (input.type === 'reply')
-              await queueImReply(transaction, {
-                ticketId,
-                entryId: str(entry.id),
+            const draftRunId =
+              input.type === 'reply' && input.agentDraftRunId
+                ? await settleDraftOnReply(
+                    transaction,
+                    ticketId,
+                    input.agentDraftRunId,
+                    content || '',
+                    me,
+                    now,
+                  )
+                : null;
+            const entry = await writeTicketEntry(
+              transaction,
+              row,
+              {
+                type: input.type,
+                actorType: 'person',
+                actorId: me,
                 content: content || '',
-                fileCount: input.fileIds?.length ?? 0,
+                agentRunId: draftRunId,
+                fileIds: input.fileIds,
                 payload: template?.payload,
-              });
-            if (input.type === 'reply')
-              await deps
-                .mail?.()
-                .recordReply(
-                  transaction,
-                  ticketId,
-                  str(entry.id),
-                  input.content || '',
-                );
-            const policy = slaPolicyOfRow(row);
-            // Notes record a response only when neither the portal nor an email thread can carry a public reply.
-            const responds =
-              input.type === 'reply' ||
-              (row.source !== 'api' &&
-                row.source !== 'feishu' &&
-                row.source !== 'slack' &&
-                row.source !== 'whatsapp' &&
-                row.source !== 'discord' &&
-                row.source !== 'teams' &&
-                row.source !== 'wechat' &&
-                !(await hasMailThread(transaction, ticketId)) &&
-                (await portalAudienceOf(transaction, row)) === null);
-            const changes = responds
-              ? slaOnReply(policy, slaRecordOf(row), now)
-              : null;
-            if (responds) await recordEndedNextResponse(transaction, row, now);
-            if (
-              !(await updateTicketIf(
-                transaction,
-                ticketId,
-                Number(row.lifecycleVersion),
-                {
-                  ...(changes ? slaValues(changes) : {}),
-                  updatedAt: now,
-                },
-              ))
-            )
-              throw recordChanged(null);
+                mailContent: input.content || '',
+              },
+              deps.mail?.(),
+              now,
+            );
+            if (!entry) throw recordChanged(null);
             if (input.then)
               await runtime.fire(
                 TICKET_LIFECYCLE,
@@ -1390,7 +1391,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       } catch (error) {
         throw lifecycleApiError(error, 'then');
       }
-      await deps.mail?.().submitTicket(ticketId);
+      // The mail goes out after the answer: a provider can take many seconds to accept it, while the entry is already
+      // written and shown. What is not sent stays queued, and every mailbox poll sends it again.
+      void deps
+        .mail?.()
+        .submitTicket(ticketId)
+        .catch(() => undefined);
       c.header('Idempotency-Replayed', String(result.replayed));
       const rows = result.data.entryIds.length
         ? await database.repository('ticketEntries').findMany({

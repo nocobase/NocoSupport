@@ -1,0 +1,379 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import AgentSettingsPage from '../../client/pages/support/agent/index.js';
+import InsightsPage from '../../client/pages/support/agent/insights.js';
+import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
+import AgentRunsPage from '../../client/pages/support/agent/runs.js';
+import {
+  apiError,
+  renderSupport,
+  type Grants,
+} from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const copy = enUS.agentSettings;
+const runs = enUS.agentRuns;
+const lead: Grants = { 'settings:support.agent': ['read', 'update'] };
+const reader: Grants = { 'settings:support.agent': ['read'] };
+
+const services = [
+  {
+    name: 'deepseek',
+    title: 'DeepSeek',
+    models: [{ value: 'deepseek-chat', label: 'DeepSeek Chat' }],
+  },
+];
+
+const bar = { sample: 30, unchangedPercent: 90 };
+const trustFigures = (met: boolean) => ({
+  ...bar,
+  decided: 30,
+  unchanged: met ? 28 : 20,
+  met,
+});
+
+function settingsApi(
+  given: {
+    enabled: boolean;
+    model: unknown;
+    triage?: string;
+    summary?: string;
+    customerAgent?: string;
+  } = {
+    enabled: false,
+    model: null,
+    triage: 'suggest',
+    summary: 'on',
+  },
+  options: {
+    services?: typeof services;
+    onSave?: () => unknown;
+    trustMet?: boolean;
+  } = {},
+) {
+  // The server answers every value, merged over its defaults.
+  const values = {
+    customerAgent: 'off',
+    followUp: 'suggest',
+    grouping: 'suggest',
+    review: 'off',
+    insights: 'on',
+    customerTrust: bar,
+    ...given,
+  };
+  return vi.fn((call: ApiCall) => {
+    if (call.path === 'supportAgentTrust')
+      return { data: trustFigures(options.trustMet ?? false) };
+    if (call.path === 'supportSettings/agent' && call.method === 'PUT')
+      return options.onSave?.() ?? { data: { version: 2, values } };
+    if (call.path === 'supportSettings/agent')
+      return { data: { version: 1, values } };
+    if (call.path === 'supportAgentStats')
+      return {
+        data: [
+          {
+            action: 'addTag',
+            pending: 1,
+            accepted: 3,
+            edited: 0,
+            rejected: 1,
+            expired: 2,
+          },
+          {
+            action: 'setPriority',
+            pending: 0,
+            accepted: 0,
+            edited: 0,
+            rejected: 0,
+            expired: 0,
+          },
+        ],
+      };
+    if (call.path.startsWith('agents/models'))
+      return { data: options.services ?? services };
+    throw new Error(`Unexpected call: ${call.path}`);
+  });
+}
+
+it('asks for a model before the agent can be turned on, and says where ticket content goes', async () => {
+  const api = settingsApi();
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(copy.enabledHint)).toBeTruthy();
+  await user.click(screen.getByRole('switch', { name: copy.enabled }));
+  await user.click(screen.getByRole('button', { name: copy.save }));
+
+  expect(await screen.findByText(copy.modelRequired)).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+});
+
+it('saves the switch with the model and the version it read', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const api = settingsApi({
+    enabled: false,
+    model,
+    triage: 'suggest',
+    summary: 'on',
+  });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole('switch', { name: copy.enabled }));
+  await user.click(screen.getByRole('button', { name: copy.save }));
+
+  await waitFor(() => {
+    const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
+    expect(saved?.[0].json).toEqual({
+      version: 1,
+      values: {
+        enabled: true,
+        model,
+        triage: 'suggest',
+        summary: 'on',
+        customerAgent: 'off',
+        followUp: 'suggest',
+        grouping: 'suggest',
+        review: 'off',
+        insights: 'on',
+        customerTrust: bar,
+      },
+    });
+  });
+});
+
+it('tells who has no model yet to add a service, and who may only read cannot change anything', async () => {
+  const api = settingsApi(undefined, { services: [] });
+  renderSupport(<AgentSettingsPage />, { api, grants: reader });
+
+  expect(await screen.findByText(copy.noModels)).toBeTruthy();
+  expect(
+    screen
+      .getByRole('switch', { name: copy.enabled })
+      .getAttribute('aria-disabled'),
+  ).toBe('true');
+  expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
+});
+
+it('lists what the agents did, what came of it and why it failed', async () => {
+  const api = vi.fn(() => ({
+    data: [
+      {
+        id: 'r-1',
+        capability: 'triage',
+        status: 'succeeded',
+        ticket: { id: 't-1', number: 1024, title: 'Cannot sign in' },
+        authorizedBy: { id: 'u-1', name: 'Lead' },
+        model: 'deepseek-chat',
+        attempts: 1,
+        failureCode: null,
+        result: {
+          tags: [{ id: 'tag-1', name: 'Outage', color: 'red' }],
+          priority: 'high',
+          reason: 'The customer cannot sign in.',
+        },
+        createdAt: '2026-11-07T08:00:00.000Z',
+        finishedAt: '2026-11-07T08:00:02.000Z',
+      },
+      {
+        id: 'r-2',
+        capability: 'triage',
+        status: 'failed',
+        ticket: null,
+        authorizedBy: null,
+        model: 'deepseek-chat',
+        attempts: 1,
+        failureCode: 'auth',
+        result: null,
+        createdAt: '2026-11-07T08:00:00.000Z',
+        finishedAt: '2026-11-07T08:00:02.000Z',
+      },
+    ],
+    meta: { total: 2 },
+  }));
+  renderSupport(<AgentRunsPage />, { api, grants: reader });
+
+  expect(await screen.findByText(/Cannot sign in/)).toBeTruthy();
+  expect(screen.getByText('The customer cannot sign in.')).toBeTruthy();
+  expect(screen.getByText('Outage')).toBeTruthy();
+  expect(screen.getByText('Lead')).toBeTruthy();
+  expect(screen.getByText(runs.statuses.failed)).toBeTruthy();
+  expect(screen.getByText(runs.failure.auth)).toBeTruthy();
+  expect(screen.getByText(runs.ticketGone)).toBeTruthy();
+});
+
+it('shows acceptance per action, counting only what was decided', async () => {
+  renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
+  expect(await screen.findByText(/75%/)).toBeTruthy();
+  expect(screen.getByText(copy.noDecisions)).toBeTruthy();
+});
+
+it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const short = settingsApi({ enabled: true, model });
+  renderSupport(<AgentSettingsPage />, { api: short, grants: lead });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
+  expect(screen.getByText(/20 went out as drafted \(67%\)/)).toBeTruthy();
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  expect(
+    (
+      await screen.findByRole('option', { name: copy.customerLevels.auto })
+    ).getAttribute('aria-disabled'),
+  ).toBe('true');
+  cleanup();
+
+  const met = settingsApi({ enabled: true, model }, { trustMet: true });
+  renderSupport(<AgentSettingsPage />, { api: met, grants: lead });
+  expect(await screen.findByText(copy.trust.met)).toBeTruthy();
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  await user.click(
+    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+  );
+  await user.click(screen.getByRole('button', { name: copy.save }));
+  await waitFor(() => {
+    const saved = met.mock.calls.find(([call]) => call.method === 'PUT');
+    expect(saved?.[0].json).toMatchObject({
+      values: { customerAgent: 'auto', customerTrust: bar },
+    });
+  });
+});
+
+it('says when sending was turned on but the figures have since fallen, and when the server refuses it', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  renderSupport(<AgentSettingsPage />, {
+    api: settingsApi({ enabled: true, model, customerAgent: 'auto' }),
+    grants: lead,
+  });
+  expect(await screen.findByText(copy.trust.fellBack)).toBeTruthy();
+  cleanup();
+
+  const refused = settingsApi(
+    { enabled: true, model },
+    {
+      trustMet: true,
+      onSave: () => apiError(400, 'AGENT_TRUST_NOT_MET'),
+    },
+  );
+  renderSupport(<AgentSettingsPage />, { api: refused, grants: lead });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', { name: copy.customerAgent }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+  );
+  await user.click(screen.getByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
+});
+
+it('lists reviews with their issues and the averages, and narrows to poor ones by agents', async () => {
+  const reviews = enUS.replyReviews;
+  const api = vi.fn((_call: ApiCall) => ({
+    data: [
+      {
+        id: 'v-1',
+        ticket: { id: 't-1', number: 1024, title: 'Refund' },
+        entryId: 'e-1',
+        author: { type: 'agent', id: null, name: null },
+        excerpt: 'It will arrive tomorrow for sure.',
+        score: 2,
+        issues: [{ kind: 'promise', note: 'Nothing backs “for sure”.' }],
+        createdAt: '2026-11-07T08:00:00.000Z',
+      },
+    ],
+    meta: {
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      average: { person: 4.2, agent: null },
+    },
+  }));
+  renderSupport(<ReplyReviewsPage />, { api, grants: reader });
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(/Refund/)).toBeTruthy();
+  expect(screen.getByText('Nothing backs “for sure”.')).toBeTruthy();
+  expect(screen.getByText(reviews.kinds.promise)).toBeTruthy();
+  expect(
+    screen.getByText(
+      reviews.averages.replace('{{person}}', '4.2').replace('{{agent}}', '—'),
+    ),
+  ).toBeTruthy();
+  await user.click(screen.getByRole('checkbox', { name: reviews.poorOnly }));
+  await user.click(screen.getByRole('combobox', { name: reviews.author }));
+  await user.click(
+    await screen.findByRole('option', { name: reviews.authors.agent }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path === 'supportReplyReviews' &&
+          call.query?.author === 'agent' &&
+          call.query.poor === 'true',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('shows each week with its themes, linked tickets and the customers whose tickets jumped', async () => {
+  const insights = enUS.agentInsights;
+  const api = vi.fn((_call: ApiCall) => ({
+    data: [
+      {
+        id: 'w-1',
+        periodStart: '2026-11-01T00:00:00.000Z',
+        periodEnd: '2026-11-08T00:00:00.000Z',
+        tickets: 12,
+        previousTickets: 8,
+        themes: [
+          {
+            theme: 'Export times out',
+            note: 'A help article would answer most.',
+            tickets: [
+              { id: 't-1', number: 1024, title: 'Export' },
+              { id: 't-2', number: 1025, title: 'Download' },
+            ],
+          },
+        ],
+        spikes: [
+          {
+            company: { id: 'c-1', name: 'Harbour Freight' },
+            tickets: 6,
+            usual: 1.5,
+          },
+        ],
+        createdAt: '2026-11-08T00:00:00.000Z',
+      },
+    ],
+    meta: { total: 1, page: 1, pageSize: 8 },
+  }));
+  renderSupport(<InsightsPage />, { api, grants: reader });
+
+  expect(
+    await screen.findByText(
+      insights.theme_other
+        .replace('{{theme}}', 'Export times out')
+        .replace('{{count}}', '2'),
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('A help article would answer most.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      insights.count_other
+        .replace('{{count}}', '12')
+        .replace('{{previous}}', '8'),
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Harbour Freight' }).getAttribute('href'),
+  ).toContain('/companies/c-1');
+  expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
+});

@@ -64,13 +64,6 @@ export interface ApprovalSummary {
   readonly updatedAt: string;
 }
 
-export interface ApprovalRuleRef {
-  readonly id: string;
-  /** Null: any item. */
-  readonly item: ApprovalItemRef | null;
-  readonly minAmount: string | null;
-}
-
 export interface ApprovalHistoryEntry {
   /** `create`, `submit`, `approve`, `reject` or `withdraw`. */
   readonly transition: string;
@@ -82,9 +75,18 @@ export interface ApprovalHistoryEntry {
   readonly approver: Named | null;
 }
 
-export interface ApproverSuggestion {
-  readonly approver: Named | null;
-  readonly rule: ApprovalRuleRef;
+/** Whom an item's approvers setting offers: one person decides; several, the applicant picks; none, anyone. */
+export interface ApproverChoices {
+  readonly approvers: readonly Named[];
+}
+
+/** The one person an approvers setting comes to, if it comes to exactly one. */
+export function soleApprover(
+  choices: ApproverChoices | null | undefined,
+): Named | null {
+  return choices?.approvers.length === 1
+    ? (choices.approvers[0] ?? null)
+    : null;
 }
 
 export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
@@ -100,13 +102,12 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
   } | null;
   readonly description: string | null;
   readonly approverSource: 'rule' | 'manual' | null;
-  readonly rule: ApprovalRuleRef | null;
   readonly decisionComment: string | null;
   readonly statusChangedAt: string;
   /** The lifecycle version: `version` for PATCH, `expectVersion` for a transition. */
   readonly version: number;
-  /** For a draft: whom the current rules would pick. */
-  readonly suggestedApprover: ApproverSuggestion | null;
+  /** For a draft: whom the item's approvers setting offers. */
+  readonly approverChoices: ApproverChoices | null;
   readonly isApplicant: boolean;
   readonly isApprover: boolean;
   readonly available: readonly AvailableTransition[];
@@ -141,23 +142,6 @@ export interface ApprovalItem {
   readonly sort: number;
   readonly enabled: boolean;
   readonly approvalCount: number;
-  readonly updatedAt: string;
-  readonly version: number;
-}
-
-export interface ApprovalRule {
-  readonly id: string;
-  readonly itemId: string | null;
-  readonly item: (ApprovalItemRef & { readonly enabled: boolean }) | null;
-  readonly minAmount: string | null;
-  readonly approverId: string;
-  readonly approver: {
-    readonly id: string;
-    readonly name: string | null;
-    readonly enabled: boolean;
-  };
-  readonly sort: number;
-  readonly enabled: boolean;
   readonly updatedAt: string;
   readonly version: number;
 }

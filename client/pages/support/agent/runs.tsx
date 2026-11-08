@@ -1,0 +1,291 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { RefreshCwIcon } from 'lucide-react';
+import { type ReactElement, useState } from 'react';
+import { Link } from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { useListData } from '#hooks/use-list-data';
+
+import { PriorityBadge, TagBadge } from '../badges.js';
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
+import type { TagRef } from '../tickets/types.js';
+import type { Priority } from '../values.js';
+
+type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+
+/** One run as `GET /supportAgentRuns` answers it. */
+interface AgentRun {
+  readonly id: string;
+  readonly capability:
+    | 'triage'
+    | 'summary'
+    | 'draft'
+    | 'reply'
+    | 'followUp'
+    | 'grouping'
+    | 'review'
+    | 'insight';
+  readonly status: Status;
+  readonly ticket: {
+    readonly id: string;
+    readonly number: number;
+    readonly title: string;
+  } | null;
+  readonly authorizedBy: { readonly name: string } | null;
+  /** `v<n>`: the skill library's version it followed; else the shipped file's hash. */
+  readonly skillVersion: string | null;
+  readonly failureCode: string | null;
+  readonly result: {
+    readonly tags?: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly color: TagRef['color'];
+    }[];
+    readonly priority?: Priority;
+    readonly reason?: string;
+    readonly text?: string;
+    readonly mode?: 'test' | 'suggest' | 'auto';
+    readonly sent?: boolean;
+    readonly held?: 'trust' | 'personReplied' | 'notGrounded';
+    /** For a grouping: what it found, and how many were put to owners. */
+    readonly groups?: readonly {
+      readonly theme: string;
+      readonly tickets: number;
+    }[];
+    readonly proposed?: number;
+    /** For a review: its score from 1 to 5. */
+    readonly score?: number;
+    /** For a weekly summary: its themes, and how many companies jumped. */
+    readonly themes?: readonly {
+      readonly theme: string;
+      readonly tickets: number;
+    }[];
+    readonly spikes?: number;
+    readonly handoff?: {
+      readonly reason: string;
+      readonly note: string;
+    } | null;
+  } | null;
+  readonly createdAt: string;
+}
+
+const TONES: Readonly<
+  Record<Status, 'neutral' | 'info' | 'success' | 'danger'>
+> = {
+  queued: 'neutral',
+  running: 'info',
+  succeeded: 'success',
+  failed: 'danger',
+  skipped: 'neutral',
+};
+
+/** What came of a run: what it found, or why it found nothing. */
+function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
+  const { t } = useTranslation();
+  if (run.result?.themes)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {t('agentRuns.insight', {
+          themes: run.result.themes.length,
+          spikes: run.result.spikes ?? 0,
+        })}
+      </p>
+    );
+  if (typeof run.result?.score === 'number')
+    return (
+      <p className='text-xs text-muted-foreground'>
+        {t('replyReviews.scoreValue', { score: run.result.score })}
+      </p>
+    );
+  if (run.result?.groups)
+    return (
+      <ul className='flex w-72 flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.groups.length ? (
+          run.result.groups.map((group) => (
+            <li key={group.theme}>
+              {t('agentRuns.group', {
+                theme: group.theme,
+                count: group.tickets,
+              })}
+            </li>
+          ))
+        ) : (
+          <li>{t('agentRuns.noGroups')}</li>
+        )}
+      </ul>
+    );
+  if (run.result?.handoff)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {t('ticketAgent.handoffTitle', {
+          reason: t(`ticketAgent.handoffReasons.${run.result.handoff.reason}`, {
+            defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+          }),
+        })}
+        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
+      </p>
+    );
+  if (run.result?.text)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.text}
+        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
+        {run.result.sent ? ` · ${t('agentRuns.sent')}` : ''}
+        {run.result.held ? ` · ${t(`agentRuns.held.${run.result.held}`)}` : ''}
+      </p>
+    );
+  if (run.result?.priority)
+    return (
+      // Wide enough for its one sentence to read as a sentence: the table scrolls before it squeezes this.
+      <div className='flex w-72 flex-col gap-1'>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <PriorityBadge priority={run.result.priority} />
+          {run.result.tags?.length ? (
+            run.result.tags.map((tag) => <TagBadge key={tag.id} tag={tag} />)
+          ) : (
+            <span className='text-xs text-muted-foreground'>
+              {t('agentRuns.noTags')}
+            </span>
+          )}
+        </div>
+        <p className='text-xs whitespace-normal text-muted-foreground'>
+          {run.result.reason}
+        </p>
+      </div>
+    );
+  if (!run.failureCode) return null;
+  return (
+    <p className='text-xs whitespace-normal text-muted-foreground'>
+      {t(`agentRuns.failure.${run.failureCode}`, {
+        defaultValue: t('agentRuns.failure.unknown'),
+      })}
+    </p>
+  );
+}
+
+/** Route `/agent-runs`: everything the agents did, newest first. */
+export default function AgentRunsPage(): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+  const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
+    `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+  );
+  const columns: ColumnDef<AgentRun>[] = [
+    {
+      id: 'ticket',
+      header: t('agentRuns.ticket'),
+      cell: ({ row }) => {
+        const { ticket, capability } = row.original;
+        // A grouping and a weekly summary read the tickets at large.
+        if (capability === 'grouping' || capability === 'insight')
+          return (
+            <span className='text-muted-foreground'>
+              {t(
+                capability === 'insight'
+                  ? 'agentRuns.weekTickets'
+                  : 'agentRuns.openTickets',
+              )}
+            </span>
+          );
+        if (!ticket)
+          return (
+            <span className='text-muted-foreground'>
+              {t('agentRuns.ticketGone')}
+            </span>
+          );
+        return (
+          <Link
+            className='font-medium hover:underline'
+            to={`/tickets/all/${ticket.id}`}
+          >
+            {format.number(ticket.number)} {ticket.title}
+          </Link>
+        );
+      },
+    },
+    {
+      id: 'capability',
+      header: t('agentRuns.capability'),
+      cell: ({ row }) => {
+        const version = row.original.skillVersion;
+        return (
+          <div className='flex flex-col'>
+            <span>
+              {t(`agentRuns.capabilities.${row.original.capability}`)}
+            </span>
+            {version ? (
+              // Which version of its skill it worked by: a library version, or the method as shipped.
+              <span className='text-xs text-muted-foreground'>
+                {/^v\d+$/u.test(version)
+                  ? t('agentRuns.skillVersion', { version: version.slice(1) })
+                  : t('agentRuns.skillShipped')}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'status',
+      header: t('agentRuns.status'),
+      cell: ({ row }) => (
+        <StatusBadge tone={TONES[row.original.status]} size='sm'>
+          {t(`agentRuns.statuses.${row.original.status}`)}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'result',
+      header: t('agentRuns.result'),
+      cell: ({ row }) => <Outcome run={row.original} />,
+    },
+    {
+      id: 'authorizedBy',
+      header: t('agentRuns.authorizedBy'),
+      cell: ({ row }) => row.original.authorizedBy?.name ?? '—',
+    },
+    {
+      id: 'createdAt',
+      header: t('agentRuns.createdAt'),
+      cell: ({ row }) => format.dateTime(row.original.createdAt),
+    },
+  ];
+  return (
+    <PageContainer>
+      <PageHeader
+        title={t('agentRuns.title')}
+        description={t('agentRuns.description')}
+        actions={
+          <Button variant='outline' onClick={request.reload}>
+            <RefreshCwIcon data-icon='inline-start' />
+            {t('agentRuns.refresh')}
+          </Button>
+        }
+      />
+      {request.error ? (
+        <LoadError error={request.error} onRetry={request.reload} />
+      ) : request.loading ? (
+        <TableSkeleton />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={request.data?.data ?? []}
+          manualPagination
+          rowCount={request.data?.meta.total ?? 0}
+          paginationState={pagination}
+          onPaginationChange={setPagination}
+          pageSizeOptions={[20, 50, 100]}
+          emptyMessage={t('agentRuns.empty')}
+        />
+      )}
+    </PageContainer>
+  );
+}

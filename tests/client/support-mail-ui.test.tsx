@@ -10,12 +10,14 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  agent,
   renderSupport,
   apiError,
   type Grants,
 } from '../helpers/support-client.js';
 import MailboxesPage from '../../client/pages/support/mail/mailboxes.js';
 import MailboxEditor from '../../client/pages/support/mail/mailbox-editor.js';
+import MailServerDialog from '../../client/pages/support/mail/mail-server-dialog.js';
 import PendingMailPage from '../../client/pages/support/mail/pending.js';
 import PendingMailDetail from '../../client/pages/support/mail/pending-detail.js';
 import { TicketMailPanel } from '../../client/pages/support/mail/ticket-panel.js';
@@ -35,9 +37,7 @@ const mailbox = {
   priority: 'normal',
   tagIds: [],
   acknowledge: true,
-  ackEn: 'Received #{{number}}',
-  ackZh: '已收到 #{{number}}',
-  locale: 'en-US',
+  ack: 'Received #{{number}}',
   syncError: null,
 };
 const grants: Grants = {
@@ -61,7 +61,9 @@ function Pages() {
     <Routes>
       <Route path='/mailboxes' element={<MailboxesPage />}>
         <Route path='new' element={<MailboxEditor />} />
-        <Route path=':mailboxId/edit' element={<MailboxEditor />} />
+        <Route path=':mailboxId/edit' element={<MailboxEditor />}>
+          <Route path='server/:serverId' element={<MailServerDialog />} />
+        </Route>
       </Route>
       <Route path='/pending-mail' element={<PendingMailPage />}>
         <Route path=':id' element={<PendingMailDetail />} />
@@ -94,10 +96,23 @@ function answers(call: ApiCall): unknown {
           message: {
             ...pending,
             from: pending.from,
-            text: 'Customer body',
+            text: '\n\nCustomer body\n\n\n\nSecond paragraph  \n\n',
             attachments: [],
           },
         },
+        files: [
+          {
+            id: 'att-1',
+            filename: 'invoice.pdf',
+            ext: 'pdf',
+            mimeType: 'application/pdf',
+            size: 2048,
+            createdAt: '2026-11-05T10:00:00Z',
+            updatedAt: '2026-11-05T10:00:00Z',
+            contentUrl: '/api/pendingMail/pending-1/attachments/att-1',
+            inline: true,
+          },
+        ],
       },
     };
   if (call.path === 'companyOptions')
@@ -118,8 +133,24 @@ it('lists mailbox status and hides configuration actions without update permissi
     screen.queryByRole('link', { name: mailbox.displayName }),
   ).not.toBeInTheDocument();
 });
+it('opens a mailbox from anywhere on its row to change its settings', async () => {
+  await renderSupport(<Pages />, {
+    route: '/mailboxes',
+    grants,
+    api: answers,
+  });
+  // A real link stretched over the row: the whole row opens it, a new tab included.
+  const link = await screen.findByRole('link', { name: mailbox.displayName });
+  expect(link).toHaveAttribute('href', '/mailboxes/box-1/edit');
+  expect(link).toHaveClass('after:absolute', 'after:inset-0');
+  expect(link.closest('tr')).toHaveClass('relative');
+  fireEvent.click(link);
+  expect(
+    await screen.findByRole('heading', { name: enUS.mail.editMailbox }),
+  ).toBeInTheDocument();
+});
 it.each(['en-US', 'zh-CN'] as const)(
-  'saves sender and both acknowledgement templates with one operation key in %s',
+  'saves sender and the acknowledgement with one operation key in %s',
   async (locale) => {
     const copy = locale === 'en-US' ? enUS : zhCN;
     const save = vi.fn((call: ApiCall) => ({
@@ -143,15 +174,18 @@ it.each(['en-US', 'zh-CN'] as const)(
     const user = userEvent.setup();
     await user.clear(name);
     await user.type(name, 'Shared Service Desk');
-    expect(screen.getByRole('textbox', { name: copy.mail.ackZh })).toHaveValue(
-      mailbox.ackZh,
-    );
+    // One message, sent as written: no language to choose.
+    expect(
+      screen.getByRole('textbox', { name: copy.mail.ackContent }),
+    ).toHaveValue(mailbox.ack);
+    expect(
+      screen.queryByRole('combobox', { name: /language|语言/i }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: copy.actions.save }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0]![0].json).toMatchObject({
       displayName: 'Shared Service Desk',
-      ackEn: mailbox.ackEn,
-      ackZh: mailbox.ackZh,
+      ack: mailbox.ack,
     });
     expect(keys[0]).toMatch(/^\d+\.[0-9a-f-]+$/);
     await waitFor(() =>
@@ -161,8 +195,199 @@ it.each(['en-US', 'zh-CN'] as const)(
     );
   },
 );
+it('opens pending mail from anywhere on its row', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: answers,
+  });
+  // A real link stretched over the row: the whole row opens it, a new tab included.
+  const link = await screen.findByRole('link', { name: pending.subject });
+  expect(link).toHaveAttribute('href', '/pending-mail/pending-1');
+  expect(link).toHaveClass('after:absolute', 'after:inset-0');
+  expect(link.closest('li')).toHaveClass('relative');
+  fireEvent.click(link);
+  expect(
+    await screen.findByRole('dialog', { name: pending.subject }),
+  ).toBeInTheDocument();
+});
+it("shows a pending mail's body under its heading, tidied, and its attachments to open", async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: answers,
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.messageBody }),
+  ).toBeInTheDocument();
+  // Rendered as the ticket's timeline renders it: no blank paragraphs around it, one per paragraph.
+  expect(
+    [...dialog.querySelectorAll('.max-h-96 p')].map((p) => p.textContent),
+  ).toEqual(['Customer body', 'Second paragraph']);
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.attachments }),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText('invoice.pdf')).toBeInTheDocument();
+});
+it("warns under a chosen contact's other address and does not claim for it", async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) =>
+      call.path === 'ticketOptions/contacts'
+        ? {
+            data: [
+              {
+                id: 'contact-1',
+                name: 'Lin Xiao',
+                email: 'lin@example.test',
+                phone: null,
+                jobTitle: null,
+              },
+            ],
+          }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
+  );
+  await user.click(await screen.findByRole('option', { name: /Lin Xiao/ }));
+  const address = within(dialog).getByRole('textbox', {
+    name: enUS.mail.email,
+  });
+  expect(address).toHaveValue('lin@example.test');
+  // In the address's own cell, right under it, so the label stays beside the address.
+  const warning = within(address.parentElement!).getByText(
+    /already uses another address/,
+  );
+  expect(warning).toHaveClass('text-destructive');
+  expect(
+    within(dialog).getByRole('button', { name: enUS.mail.claim }),
+  ).toBeDisabled();
+});
+it('lists processed mail with the ticket it went into, each row opening that ticket', async () => {
+  const processed = {
+    ...pending,
+    state: 'processed',
+    reason: null,
+    ticket: { id: 'ticket-1', number: 1679, title: 'Login help' },
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'processed'
+        ? { data: [processed], meta: { total: 1 } }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+  );
+  expect(await screen.findByText('Login help')).toBeInTheDocument();
+  expect(screen.getByText('#1679')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: pending.subject })).toHaveAttribute(
+    'href',
+    '/tickets/all/ticket-1',
+  );
+});
+it('says how processed mail went in: on its own or by whose hand', async () => {
+  const processed = (id: string, extra: object) => ({
+    ...pending,
+    id,
+    state: 'processed',
+    reason: null,
+    ticket: { id: `ticket-${id}`, number: 1, title: `Ticket ${id}` },
+    ...extra,
+  });
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'processed'
+        ? {
+            data: [
+              processed('a', { outcome: 'created', processedBy: null }),
+              processed('b', { outcome: 'added', processedBy: null }),
+              processed('c', {
+                outcome: 'created',
+                processedBy: { id: 'u1', name: 'Zhang San' },
+              }),
+              processed('d', { outcome: null, processedBy: null }),
+            ],
+            meta: { total: 4 },
+          }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+  );
+  expect(await screen.findByText(enUS.mail.autoCreated)).toBeInTheDocument();
+  expect(screen.getByText(enUS.mail.autoAdded)).toBeInTheDocument();
+  expect(
+    screen.getByText(enUS.mail.claimedBy.replace('{{name}}', 'Zhang San')),
+  ).toBeInTheDocument();
+  // Mail processed before this was recorded says nothing rather than guess.
+  expect(screen.getAllByText(/automatically|Made a ticket/)).toHaveLength(3);
+});
+it('lists ignored mail apart and processes one again from its page', async () => {
+  const restore = vi.fn(() => ({ data: { id: pending.id } }));
+  const ignored = {
+    ...pending,
+    state: 'ignored',
+    reason: 'MAIL_SENDER_UNKNOWN',
+    ignoredAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) => {
+      if (call.path.endsWith('/restore')) return restore();
+      if (call.path === 'pendingMail' && call.query?.view === 'ignored')
+        return { data: [ignored], meta: { total: 1 } };
+      if (call.path === 'pendingMail/pending-1') {
+        const response = answers(call) as { data: object };
+        return { data: { ...response.data, ...ignored } };
+      }
+      return answers(call);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.ignoredTab }),
+  );
+  // Why it waited stays with it once ignored.
+  expect(
+    await screen.findByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN),
+  ).toBeVisible();
+  // When it was ignored, in a column of its own.
+  // The column's title, and its name read out with the row's value.
+  expect(screen.getAllByText(enUS.mail.ignoredAt)).toHaveLength(2);
+  expect(screen.getByText('3 hours ago')).toBeInTheDocument();
+  await user.click(screen.getByRole('link', { name: pending.subject }));
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // Read only: no claim, only processing it again.
+  const again = await within(dialog).findByRole('button', {
+    name: enUS.mail.restore,
+  });
+  expect(
+    within(dialog).queryByRole('button', { name: enUS.mail.claim }),
+  ).not.toBeInTheDocument();
+  await user.click(again);
+  await waitFor(() => expect(restore).toHaveBeenCalledOnce());
+});
 it('claims unknown mail while creating a matching contact, then refreshes the pending list', async () => {
-  const claim = vi.fn(() => ({ data: { id: pending.id } }));
+  const claim = vi.fn((_json: unknown) => ({ data: { id: pending.id } }));
   let converted = false;
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
@@ -170,7 +395,7 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
     api: (call) => {
       if (call.path.endsWith('/claim')) {
         converted = true;
-        return claim();
+        return claim(call.json);
       }
       if (call.path === 'pendingMail' && converted)
         return { data: [], meta: { total: 0 } };
@@ -179,10 +404,24 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   });
   const user = userEvent.setup();
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // The new ticket is called by the subject until someone renames it here.
+  const title = await within(dialog).findByRole('textbox', {
+    name: enUS.mail.ticketTitle,
+  });
+  expect(title).toHaveValue(pending.subject);
+  await user.clear(title);
+  await user.type(title, 'Export fails for large reports');
+  // Without `assign` on tickets, the owner is nobody or oneself.
+  const owner = within(dialog).getByRole('combobox', {
+    name: enUS.tickets.fields.owner,
+  });
+  expect(owner).toHaveTextContent(enUS.tickets.unassigned);
+  await user.click(owner);
   await user.click(
-    await within(dialog).findByRole('checkbox', {
-      name: enUS.mail.createContact,
-    }),
+    await screen.findByRole('option', { name: enUS.tickets.create.ownerMe }),
+  );
+  await user.click(
+    await within(dialog).findByRole('button', { name: enUS.mail.newContact }),
   );
   await user.click(
     within(dialog).getByRole('combobox', { name: enUS.mail.company }),
@@ -194,10 +433,27 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
     within(dialog).getByRole('textbox', { name: enUS.mail.contactName }),
     'Alex Rivera',
   );
+  // A new contact takes the sender's address and what is filled in beside it.
+  expect(
+    within(dialog).getByRole('textbox', { name: enUS.mail.email }),
+  ).toHaveValue(pending.from.address);
+  expect(
+    within(dialog).getByRole('textbox', { name: enUS.mail.email }),
+  ).toBeDisabled();
+  await user.type(
+    within(dialog).getByRole('textbox', { name: enUS.mail.phone }),
+    '+1 555 0100',
+  );
   await user.click(
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
   );
   await waitFor(() => expect(claim).toHaveBeenCalledOnce());
+  expect(claim).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'Export fails for large reports',
+      ownerId: agent.id,
+    }),
+  );
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: pending.subject }),
@@ -211,7 +467,7 @@ it('keeps sender content visible and hides actions for read-only pending mail', 
     api: answers,
   });
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
-  expect(await within(dialog).findByText('Customer body')).toBeInTheDocument();
+  expect(await within(dialog).findByText(/Customer body/)).toBeInTheDocument();
   expect(
     within(dialog).queryByRole('button', { name: enUS.mail.claim }),
   ).not.toBeInTheDocument();
@@ -315,6 +571,50 @@ it('retries a failed incoming message independently and removes it after success
     ).not.toBeInTheDocument(),
   );
 });
+it('settles an unknown claim from the mail itself: gone from pending mail, it became a ticket', async () => {
+  let claimed = false;
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      // The ticket was made, but the answer was lost.
+      if (call.path.endsWith('/claim')) {
+        claimed = true;
+        return apiError(503);
+      }
+      if (call.path === 'pendingMail/pending-1' && claimed)
+        return apiError(404, 'MAIL_PENDING_NOT_FOUND');
+      return answers(call);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.newContact }),
+  );
+  await user.click(screen.getByRole('combobox', { name: enUS.mail.company }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.type(
+    screen.getByRole('textbox', { name: enUS.mail.contactName }),
+    'Alex Rivera',
+  );
+  await user.click(screen.getByRole('button', { name: enUS.mail.claim }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: enUS.support.unknownOutcome.check,
+    }),
+  );
+  // No asking: it is settled, and the mail closes.
+  expect(
+    await screen.findByText(enUS.support.unknownOutcome.found),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: pending.subject }),
+    ).not.toBeInTheDocument(),
+  );
+});
 it('retains the claim form after a rejected mutation', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
@@ -326,7 +626,7 @@ it('retains the claim form after a rejected mutation', async () => {
   });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('checkbox', { name: enUS.mail.createContact }),
+    await screen.findByRole('button', { name: enUS.mail.newContact }),
   );
   await user.click(screen.getByRole('combobox', { name: enUS.mail.company }));
   await user.click(
@@ -344,4 +644,375 @@ it('retains the claim form after a rejected mutation', async () => {
   expect(
     screen.getByRole('dialog', { name: pending.subject }),
   ).toBeInTheDocument();
+});
+
+const server = {
+  id: 'server-1',
+  key: 'imap-example-test',
+  name: 'Example Mail',
+  imapHost: 'imap.example.test',
+  imapPort: 993,
+  imapSecure: true,
+  smtpHost: 'smtp.example.test',
+  smtpPort: 465,
+  smtpSecure: true,
+  sentCopyMode: 'server',
+};
+
+const workspace = {
+  imapHost: 'imap.gmail.com',
+  imapPort: 993,
+  imapSecure: true,
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 465,
+  smtpSecure: true,
+  sentCopyMode: 'server',
+};
+
+/** A new mailbox, which opens on its connect card, with what detection finds for each domain. */
+async function openConnect(
+  posted: { path: string; json: unknown }[],
+  detect: Record<string, unknown>,
+  accounts: () => unknown = () => ({
+    accounts: [],
+    identities: [],
+    providers: [],
+  }),
+) {
+  const asked: string[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new',
+    grants,
+    api: (call) => {
+      if (call.method === 'POST')
+        posted.push({ path: call.path, json: call.json });
+      if (call.path === 'supportMailboxes/detect') {
+        const domain = String(call.query?.domain);
+        asked.push(domain);
+        return { data: detect[domain] ?? { kind: 'unknown' } };
+      }
+      if (
+        call.path === 'supportMailboxes/serviceUsers' &&
+        call.method === 'POST'
+      )
+        return { data: { id: 'service-1', name: 'help@acme.test' } };
+      if (call.path === 'supportMailboxes/connect')
+        return { data: { id: 'account-new' } };
+      if (call.path.startsWith('supportMailboxes/accounts'))
+        return { data: accounts() };
+      return answers(call);
+    },
+  });
+  await screen.findByText(enUS.mail.connectHint);
+  return asked;
+}
+
+it('finds the servers from the address, so a mailbox connects with its address and code alone', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  let connected = false;
+  const asked = await openConnect(
+    posted,
+    {
+      'acme.test': {
+        kind: 'server',
+        name: 'Google Workspace',
+        server: workspace,
+      },
+    },
+    () => ({
+      accounts: connected
+        ? [
+            {
+              id: 'account-new',
+              address: 'help@acme.test',
+              provider: { type: 'imap-smtp', name: 'imap-gmail-com' },
+            },
+          ]
+        : [],
+      identities: connected
+        ? [
+            {
+              id: 'identity-new',
+              accountId: 'account-new',
+              address: 'help@acme.test',
+              canSend: true,
+            },
+          ]
+        : [],
+      providers: [],
+    }),
+  );
+  // Nothing else is asked for until the mailbox is connected.
+  expect(screen.getByLabelText(enUS.mail.displayName)).not.toBeVisible();
+  const connect = screen.getByRole('button', { name: enUS.mail.connect });
+  expect(connect).toBeDisabled();
+  expect(
+    screen.queryByRole('button', { name: enUS.actions.save }),
+  ).not.toBeInTheDocument();
+  // The only Cancel is the one beside Connect.
+  expect(
+    screen.getAllByRole('button', { name: enUS.actions.cancel }),
+  ).toHaveLength(1);
+  await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
+  expect(
+    await screen.findByText(/Connects through Google Workspace/),
+  ).toBeInTheDocument();
+  // Only the domain is sent to be looked up, never the address.
+  expect(asked).toEqual(['acme.test']);
+  expect(screen.queryByLabelText(/^IMAP server/)).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText(/^Password/), 'code-123');
+  connected = true;
+  await user.click(connect);
+  await waitFor(() =>
+    expect(
+      posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+    ).toEqual({
+      serviceUserId: 'service-1',
+      server: { name: 'Google Workspace', ...workspace },
+      address: 'help@acme.test',
+      password: 'code-123',
+    }),
+  );
+  // The service account is made on the way, named after the mailbox.
+  expect(
+    posted.find((p) => p.path === 'supportMailboxes/serviceUsers')?.json,
+  ).toEqual({ name: 'help@acme.test', address: 'help@acme.test' });
+  // The account just connected is chosen, and the rest of the form follows.
+  await waitFor(() =>
+    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+  );
+  expect(screen.getByText('help@acme.test')).toBeInTheDocument();
+  expect(screen.getByRole('switch', { name: enUS.mail.enabled })).toBeChecked();
+  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Atlas');
+  expect(screen.getByRole('button', { name: enUS.actions.save })).toBeEnabled();
+});
+
+it('comes back from signing in at the provider and carries on with the account it connected', async () => {
+  sessionStorage.setItem(
+    'nocosupport:mail-authorizing',
+    JSON.stringify({
+      serviceUserId: 'service-9',
+      address: 'help@contoso.test',
+      provider: 'microsoft-365',
+      at: Date.now(),
+    }),
+  );
+  const asked: string[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new?mailAuthorization=success',
+    grants,
+    api: (call) => {
+      if (call.path.startsWith('supportMailboxes/accounts')) {
+        asked.push(String(call.query?.serviceUserId ?? ''));
+        return {
+          data: {
+            accounts: [
+              {
+                id: 'account-ms',
+                address: 'help@contoso.test',
+                provider: { type: 'microsoft', name: 'microsoft-365' },
+              },
+            ],
+            identities: [
+              {
+                id: 'identity-ms',
+                accountId: 'account-ms',
+                address: 'help@contoso.test',
+                canSend: true,
+              },
+            ],
+            providers: [],
+          },
+        };
+      }
+      return answers(call);
+    },
+  });
+  // The rest of the form, for the account the sign-in connected under the same service account.
+  await waitFor(() =>
+    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+  );
+  expect(screen.getByText('help@contoso.test')).toBeInTheDocument();
+  expect(asked).toContain('service-9');
+  expect(sessionStorage.getItem('nocosupport:mail-authorizing')).toBeNull();
+});
+
+it('says a sign-in at the provider did not finish, and keeps its service account for the next try', async () => {
+  sessionStorage.setItem(
+    'nocosupport:mail-authorizing',
+    JSON.stringify({
+      serviceUserId: 'service-9',
+      address: 'help@contoso.test',
+      provider: 'microsoft-365',
+      at: Date.now(),
+    }),
+  );
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new?mailAuthorization=failure',
+    grants,
+    api: answers,
+  });
+  expect(
+    await screen.findByText(enUS.mail.authorizeFailed),
+  ).toBeInTheDocument();
+  expect(screen.getByText(enUS.mail.connectHint)).toBeInTheDocument();
+  expect(sessionStorage.getItem('nocosupport:mail-authorizing')).not.toBeNull();
+  sessionStorage.clear();
+});
+
+it('keeps what was typed while connecting, and after a refused connection', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  let refuse = true;
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/new',
+    grants,
+    api: (call) => {
+      if (call.method === 'POST')
+        posted.push({ path: call.path, json: call.json });
+      if (call.path === 'supportMailboxes/detect')
+        return {
+          data: { kind: 'server', name: 'Google Workspace', server: workspace },
+        };
+      if (
+        call.path === 'supportMailboxes/serviceUsers' &&
+        call.method === 'POST'
+      )
+        return { data: { id: 'service-1', name: 'help@acme.test' } };
+      if (call.path === 'supportMailboxes/connect')
+        return refuse
+          ? apiError(400, 'MAIL_ACCOUNT_INVALID')
+          : { data: { id: 'account-new' } };
+      if (call.path.startsWith('supportMailboxes/accounts'))
+        return { data: { accounts: [], identities: [], providers: [] } };
+      return answers(call);
+    },
+  });
+  await user.type(
+    await screen.findByLabelText(/^Email address/),
+    'help@acme.test',
+  );
+  await screen.findByText(/Connects through Google Workspace/);
+  await user.type(screen.getByLabelText(/^Password/), 'wrong-code');
+  // Unchanged servers keep the found service's name.
+  await user.click(
+    screen.getByRole('button', { name: enUS.mail.changeServer }),
+  );
+  await user.click(screen.getByRole('button', { name: enUS.mail.connect }));
+  await screen.findByText(enUS.mail.reasons.MAIL_ACCOUNT_INVALID);
+  expect(screen.getByLabelText(/^Email address/)).toHaveValue('help@acme.test');
+  expect(screen.getByLabelText(/^Password/)).toHaveValue('wrong-code');
+  expect(
+    posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+  ).toMatchObject({ server: { name: 'Google Workspace' } });
+  refuse = false;
+});
+
+it('asks for the servers when none are found, and lets found ones be changed', async () => {
+  const user = userEvent.setup();
+  const posted: { path: string; json: unknown }[] = [];
+  await openConnect(posted, {
+    'acme.test': {
+      kind: 'server',
+      name: 'Google Workspace',
+      server: workspace,
+    },
+  });
+  await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.changeServer }),
+  );
+  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('imap.gmail.com');
+
+  await user.clear(screen.getByLabelText(/^Email address/));
+  await user.type(screen.getByLabelText(/^Email address/), 'help@corp.test');
+  expect(await screen.findByText(enUS.mail.notDetected)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^IMAP server/)).toHaveValue('');
+  await user.type(screen.getByLabelText(/^Password/), 'secret');
+  await user.type(screen.getByLabelText(/^IMAP server/), 'mail.corp.test');
+  await user.type(screen.getByLabelText(/^SMTP server/), 'mail.corp.test');
+  await user.click(screen.getByRole('button', { name: enUS.mail.connect }));
+  await waitFor(() =>
+    expect(
+      posted.find((p) => p.path === 'supportMailboxes/connect')?.json,
+    ).toMatchObject({
+      server: {
+        name: 'corp.test',
+        imapHost: 'mail.corp.test',
+        smtpHost: 'mail.corp.test',
+      },
+      address: 'help@corp.test',
+    }),
+  );
+});
+
+it('says a Microsoft 365 mailbox needs OAuth set up, instead of trying a password', async () => {
+  const user = userEvent.setup();
+  await openConnect([], {
+    'contoso.test': { kind: 'oauth', name: 'Microsoft 365', type: 'microsoft' },
+  });
+  await user.type(screen.getByLabelText(/^Email address/), 'help@contoso.test');
+  expect(
+    await screen.findByText(
+      /cannot connect with a password, only by signing in/,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: enUS.mail.connect }),
+  ).toBeDisabled();
+});
+
+it('edits the server a mailbox connects through over its form, without asking to discard the form', async () => {
+  const user = userEvent.setup();
+  const saved: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/box-1/edit',
+    grants,
+    api: (call) => {
+      if (call.path === 'supportMailServers') return { data: [server] };
+      if (
+        call.path === 'supportMailServers/server-1' &&
+        call.method === 'PUT'
+      ) {
+        saved.push(call.json);
+        return { data: server };
+      }
+      if (call.path === 'supportMailboxes/accounts')
+        return {
+          data: {
+            accounts: [
+              {
+                id: mailbox.accountId,
+                address: mailbox.address,
+                provider: { type: 'imap-smtp', name: server.key },
+              },
+            ],
+            identities: [],
+            providers: [],
+          },
+        };
+      return answers(call);
+    },
+  });
+  expect(await screen.findByText(enUS.mail.server)).toBeInTheDocument();
+  await user.clear(screen.getByLabelText(enUS.mail.displayName));
+  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Unsaved');
+  await user.click(screen.getByRole('button', { name: enUS.mail.editServer }));
+  const port = await screen.findByLabelText(/^IMAP port/);
+  expect(
+    screen.queryByText(enUS.settings.discardTitle),
+  ).not.toBeInTheDocument();
+  await user.clear(port);
+  await user.type(port, '143');
+  await user.click(screen.getByRole('button', { name: enUS.actions.save }));
+  await waitFor(() => expect(saved).toMatchObject([{ imapPort: 143 }]));
+  await waitFor(() =>
+    expect(screen.queryByLabelText(/^IMAP port/)).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByText(enUS.settings.discardTitle),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Unsaved');
 });

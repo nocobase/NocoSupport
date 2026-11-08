@@ -1,0 +1,56 @@
+import type { ReactElement, ReactNode } from 'react';
+
+// A part of a form in a drawer: a heading over its fields, set apart from the part before by a rule rather than a card
+// of its own, since the drawer is the frame.
+
+export function Section({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section className='flex flex-col gap-4 not-first:border-t not-first:pt-6'>
+      {children}
+    </section>
+  );
+}
+
+/** The heading and its description, with an action beside them when there is one. */
+export function SectionHeader({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1'>
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return <h3 className='col-start-1 font-semibold'>{children}</h3>;
+}
+
+export function SectionDescription({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <p className='col-start-1 text-sm text-muted-foreground'>{children}</p>
+  );
+}
+
+/** Beside the heading, on its first line. */
+export function SectionAction({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return <div className='col-start-2 row-span-2 row-start-1'>{children}</div>;
+}

@@ -11,9 +11,15 @@ import {
   findApiDocumentSchemaProblems,
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { key, send, world } from '../helpers/support-mail-world.js';
+import {
+  key,
+  send,
+  send as sendRequest,
+  world,
+} from '../helpers/support-mail-world.js';
 import { SupportMailService } from '../../server/providers/support-mail/service.js';
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { mailSubject } from '../../server/providers/support-mail/contracts.js';
@@ -65,6 +71,8 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['POST', '/supportMailboxes/authorize'],
     ['GET', '/pendingMail'],
     ['GET', '/pendingMail/missing'],
+    ['GET', '/pendingMail/missing/attachments/missing'],
+    ['POST', '/pendingMail/missing/restore'],
     ['POST', '/pendingMail/missing/claim'],
     ['POST', '/pendingMail/missing/ignore'],
     ['GET', '/tickets/missing/mail'],
@@ -95,6 +103,12 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   });
   expect(messages).toHaveLength(1);
   expect(messages[0]!.state).toBe('processed');
+  // It opened its ticket on its own: nobody claimed it.
+  expect(messages[0]).toMatchObject({
+    outcome: 'created',
+    processedById: null,
+  });
+  expect(messages[0]!.processedAt).toBeTruthy();
   const ticket = (
     await w.rows('tickets', { id: String(messages[0]!.ticketId) })
   )[0]!;
@@ -106,7 +120,9 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]).toMatchObject({
     subject: `[#${ticket.number}] Help with login`,
-    text: `We received your message. Your ticket number is #${ticket.number}.`,
+    text: expect.stringContaining(
+      `We have received your message and opened ticket #${ticket.number} for it.`,
+    ),
     inReplyToMessageId: mail.message.id,
     identityId: w.config.identityId,
   });
@@ -137,6 +153,235 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   ).toContain(ticket.id);
 });
 
+test('a pending mail lists its attachments and serves each one as a download', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message({
+    from: { address: 'files@example.test' },
+    hasAttachments: true,
+    attachments: [
+      {
+        id: 'file-1',
+        fileName: 'Quote (final).pdf',
+        contentType: 'application/pdf',
+        size: 15,
+      },
+    ],
+  });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const detail = await send(w.admin, 'GET', `/pendingMail/${pending!.id}`);
+  expect(detail.body.data.files).toEqual([
+    expect.objectContaining({
+      id: 'file-1',
+      filename: 'Quote (final).pdf',
+      ext: 'pdf',
+      inline: true,
+      contentUrl: `${testApp.application.publicBasePath}/api/pendingMail/${pending!.id}/attachments/file-1`,
+    }),
+  ]);
+  const file = await w.admin.fetch(
+    `/pendingMail/${pending!.id}/attachments/file-1`,
+  );
+  expect(file.status).toBe(200);
+  expect(await file.text()).toBe('mail attachment');
+  // Served as a ticket's files are: a download, never rendered as a page.
+  expect(file.headers.get('content-type')).toBe('application/pdf');
+  expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(file.headers.get('content-security-policy')).toContain('sandbox');
+  expect(file.headers.get('content-disposition')).toBe(
+    "attachment; filename*=UTF-8''Quote%20%28final%29.pdf",
+  );
+  expect(w.mock.getAttachment).toHaveBeenLastCalledWith(
+    { actorId: w.serviceUser.id },
+    expect.any(String),
+    String(pending!.messageId),
+    'file-1',
+  );
+  // Only what the message carries.
+  const other = await w.admin.fetch(
+    `/pendingMail/${pending!.id}/attachments/other`,
+  );
+  expect(other.status).toBe(404);
+});
+
+test('claiming for an existing contact adds what it lacks and never replaces its address', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const contact = async (values: Record<string, unknown>) =>
+    (
+      await send(w.admin, 'POST', '/contacts', {
+        companyId: w.company.id,
+        ownerId: w.admin.user.id,
+        ...values,
+      })
+    ).body.data;
+  const withOther = await contact({
+    name: 'Has another address',
+    email: 'other@example.test',
+  });
+  const without = await contact({ name: 'No address', jobTitle: 'Buyer' });
+  const sender = `new-${w.num}@example.test`;
+  w.message({ from: { address: sender } });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const claim = (body: Record<string, unknown>) =>
+    send(w.admin, 'POST', `/pendingMail/${pending!.id}/claim`, body, key());
+  // Another address is how they are reached and sign in: refused, nothing changed.
+  const refused = await claim({ contactId: withOther.id });
+  expect(refused.status).toBe(400);
+  expect(JSON.stringify(refused.body)).toContain('MAIL_CONTACT_EMAIL_DIFFERS');
+  expect(
+    (await w.rows('contacts', { id: String(withOther.id) }))[0]!.email,
+  ).toBe('other@example.test');
+  // No address yet: it takes the sender's, and a phone it lacks; its job title stays.
+  const claimed = await claim({
+    contactId: without.id,
+    phone: '+1 555 0100',
+    jobTitle: 'Ignored',
+  });
+  expect(claimed.status).toBe(200);
+  expect(
+    (await w.rows('contacts', { id: String(without.id) }))[0],
+  ).toMatchObject({ email: sender, phone: '+1 555 0100', jobTitle: 'Buyer' });
+  expect(
+    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
+      .state,
+  ).toBe('processed');
+});
+
+test('ignored mail is listed apart, can be read, and comes back when processed again', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  // One a person ignores, one the automatic filter sets aside although the sender is a contact.
+  const unknown = w.message({
+    from: { address: `later-${w.num}@example.test` },
+  });
+  const automatic = w.message({ subject: 'Automatic reply: away' });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const person = rows.find((r) => r.messageId === unknown.message.id)!;
+  const filtered = rows.find((r) => r.messageId === automatic.message.id)!;
+  expect(filtered).toMatchObject({ state: 'ignored', reason: 'MAIL_FILTERED' });
+  expect(filtered.ignoredAt).toBeTruthy();
+  expect(
+    (await send(w.admin, 'POST', `/pendingMail/${person.id}/ignore`, {}, key()))
+      .status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(person.id) }))[0]!
+      .ignoredAt,
+  ).toBeTruthy();
+  const list = (view?: string) =>
+    send(w.admin, 'GET', `/pendingMail${view ? `?view=${view}` : ''}`);
+  expect(
+    (await list()).body.data.map((m: { id: string }) => m.id),
+  ).not.toContain(person.id);
+  expect(
+    (await list('ignored')).body.data.map(
+      (m: { id: string; reason: string }) => [m.id, m.reason],
+    ),
+  ).toEqual(
+    expect.arrayContaining([
+      // Ignoring keeps why it waited.
+      [person.id, 'MAIL_SENDER_UNKNOWN'],
+      [filtered.id, 'MAIL_FILTERED'],
+    ]),
+  );
+  expect(
+    (await send(w.admin, 'GET', `/pendingMail/${person.id}`)).body.data.state,
+  ).toBe('ignored');
+  // Ignored mail cannot be claimed as it is.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/pendingMail/${person.id}/claim`,
+        { contactId: w.contact.id },
+        key(),
+      )
+    ).status,
+  ).toBe(404);
+  // Processed again: an unknown sender waits for a person once more.
+  const restored = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${person.id}/restore`,
+    {},
+    key(),
+  );
+  expect(restored.status).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(person.id) }))[0],
+  ).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_SENDER_UNKNOWN',
+    ignoredAt: null,
+  });
+  // The filter is left out for mail a person brings back: the contact's mail becomes a ticket.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/pendingMail/${filtered.id}/restore`,
+        {},
+        key(),
+      )
+    ).status,
+  ).toBe(200);
+  const [after] = await w.rows('supportMailMessages', {
+    id: String(filtered.id),
+  });
+  expect(after!.state).toBe('processed');
+  expect(after!.ticketId).toBeTruthy();
+  // Listed as processed, with the ticket it went into.
+  const [ticket] = await w.rows('tickets', { id: String(after!.ticketId) });
+  const processed = (await list('processed')).body.data.find(
+    (m: { id: string }) => m.id === filtered.id,
+  );
+  expect(processed).toMatchObject({
+    state: 'processed',
+    ticket: { id: after!.ticketId, number: Number(ticket!.number) },
+  });
+});
+
+test('a claim cannot give the ticket to someone who is not an active colleague', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message({ from: { address: 'stranger@example.test' } });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const refused = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${pending!.id}/claim`,
+    {
+      ownerId: randomUUID(),
+      companyId: w.company.id,
+      name: 'Stranger',
+    },
+    key(),
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('OWNER_INVALID');
+  expect(
+    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
+      .state,
+  ).toBe('pending');
+});
+
 test('unknown senders wait for claim, can create a contact, and ignored mail stays ignored', async ({
   testApp,
 }) => {
@@ -154,7 +399,12 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
       w.admin,
       'POST',
       `/pendingMail/${pending!.id}/claim`,
-      { companyId: w.company.id, name: 'Stranger' },
+      {
+        title: 'Cannot export reports',
+        ownerId: w.admin.user.id,
+        companyId: w.company.id,
+        name: 'Stranger',
+      },
       operationKey,
     );
   expect((await claim()).status).toBe(200);
@@ -164,10 +414,29 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   expect(
     await w.rows('contacts', { email: 'stranger@example.test' }),
   ).toHaveLength(1);
-  expect(
-    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
-      .state,
-  ).toBe('processed');
+  const [claimed] = await w.rows('supportMailMessages', {
+    id: String(pending!.id),
+  });
+  // The ticket is called what the person named it, not by the subject.
+  const [claimedTicket] = await w.rows('tickets', {
+    id: String(claimed!.ticketId),
+  });
+  expect(claimedTicket!.title).toBe('Cannot export reports');
+  // And goes to whom it was given.
+  expect(claimedTicket!.ownerId).toBe(w.admin.user.id);
+  expect(claimed).toMatchObject({
+    state: 'processed',
+    outcome: 'created',
+    processedById: w.admin.user.id,
+  });
+  // The processed list names who made it a ticket.
+  const listed = (
+    await send(w.admin, 'GET', '/pendingMail?view=processed')
+  ).body.data.find((m: { id: string }) => m.id === pending!.id);
+  expect(listed).toMatchObject({
+    outcome: 'created',
+    processedBy: { id: w.admin.user.id },
+  });
   const ignored = w.message({ from: { address: 'ignore@example.test' } });
   await w.poll();
   const row = (
@@ -183,6 +452,107 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   ).toBe('ignored');
 });
 
+test('mail without a subject is titled so, in its language, and replies take the title as edited', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const chinese = w.message({ subject: '', text: '登录不了，请帮忙看看。' });
+  const english = w.message({ subject: '', text: 'I cannot sign in.' });
+  await w.poll();
+  const ticketOf = async (id: string) => {
+    const [row] = await w.rows('supportMailMessages', { messageId: id });
+    return (await w.rows('tickets', { id: String(row!.ticketId) }))[0]!;
+  };
+  expect((await ticketOf(chinese.message.id)).title).toBe('（无主题）');
+  const ticket = await ticketOf(english.message.id);
+  expect(ticket.title).toBe('(No subject)');
+  // Someone names it; the reply goes out under that name.
+  await testApp.application.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('tickets')
+    .set({ title: 'Sign-in fails' })
+    .where('id', '=', String(ticket.id))
+    .execute();
+  w.sent.length = 0;
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${String(ticket.id)}/entries`, {
+        type: 'reply',
+        content: 'We are on it.',
+      })
+    ).status,
+  ).toBe(201);
+  // Sent after the answer, so looked for until it is.
+  await vi.waitFor(() =>
+    expect(w.sent.at(-1)?.subject).toBe(
+      `[#${Number(ticket.number)}] Sign-in fails`,
+    ),
+  );
+});
+
+test('mail the provider synchronization brings is taken in by the check that started it', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  // The synchronization is under way when the check starts it, and brings the mail before it is over.
+  vi.mocked(w.mock.startSync).mockResolvedValueOnce({
+    id: 'sync-under-way',
+    status: 'running',
+  } as never);
+  let brought: { message: { id: string } } | undefined;
+  vi.mocked(w.mock.getSyncRun).mockImplementationOnce(async () => {
+    brought = w.message();
+    return { id: 'sync-under-way', status: 'completed' } as never;
+  });
+  await w.poll();
+  expect(brought).toBeDefined();
+  const [row] = await w.rows('supportMailMessages', {
+    messageId: brought!.message.id,
+  });
+  expect(row?.state).toBe('processed');
+});
+
+test('a reply answers before the provider has taken its mail, which goes out after', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message();
+  await w.poll();
+  const [row] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(row!.ticketId);
+  // A provider that takes its time, as Gmail can take many seconds.
+  let accept!: () => void;
+  const accepted = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  const send = vi.mocked(w.mock.sendMessage);
+  const quick = send.getMockImplementation()!;
+  send.mockImplementationOnce(async (...args) => {
+    await accepted;
+    return quick(...args);
+  });
+  const answered = await sendRequest(
+    w.admin,
+    'POST',
+    `/tickets/${ticketId}/entries`,
+    {
+      type: 'reply',
+      content: 'We are on it.',
+    },
+  );
+  expect(answered.status).toBe(201);
+  const pending = await w.rows('supportMailDeliveries', { ticketId });
+  expect(pending.some((d) => !d.submissionId)).toBe(true);
+  accept();
+  await vi.waitFor(async () => {
+    const deliveries = await w.rows('supportMailDeliveries', { ticketId });
+    expect(deliveries.every((d) => d.submissionId)).toBe(true);
+  });
+});
+
 test('HTML-only mail keeps its complete visible body as plain text', async ({
   testApp,
 }) => {
@@ -191,7 +561,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
     w.admin,
     'PUT',
     `/supportMailboxes/${w.mailbox.id}`,
-    { ...w.config, locale: 'zh-CN', ackZh: '您的编号 #{{number}}' },
+    { ...w.config, ack: '您的编号 #{{number}}' },
   );
   expect(saved.status).toBe(200);
   const message = w.message({
@@ -299,13 +669,26 @@ test('public sender and subject fields filter automatic mail, bounces and self m
   w.message({ from: { address: 'mailer-daemon@example.test' } });
   w.message({ subject: 'Delivery Status Notification (Failure)' });
   w.message({ from: { address: 'noreply@example.test' } });
-  w.message({ from: { address: w.mailboxAddress } });
+  const sent = w.message({ from: { address: w.mailboxAddress } });
   await w.poll();
+  const rows = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  expect(rows.map((r) => r.state)).toEqual(Array(5).fill('ignored'));
+  // The mailbox's own sent copy is told apart from automatic mail, and listed nowhere.
+  const copy = rows.find((r) => r.messageId === sent.message.id)!;
+  expect(copy.reason).toBe('MAIL_SENT');
   expect(
-    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })).map(
-      (r) => r.state,
-    ),
-  ).toEqual(Array(5).fill('ignored'));
+    rows.filter((r) => r.messageId !== sent.message.id).map((r) => r.reason),
+  ).toEqual(Array(4).fill('MAIL_FILTERED'));
+  // Other tests' mailboxes share the list: only this mailbox's mail is looked at.
+  const ignored = (
+    await send(w.admin, 'GET', '/pendingMail?view=ignored&pageSize=100')
+  ).body.data
+    .filter((m: { mailboxId: string }) => m.mailboxId === w.mailbox.id)
+    .map((m: { id: string }) => m.id);
+  expect(ignored).toHaveLength(4);
+  expect(ignored).not.toContain(copy.id);
   w.message({ subject: 'Please help with email delivery' });
   await w.poll();
   expect(
@@ -429,14 +812,18 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
     (
       await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
         type: 'reply',
-        content: 'Try again',
+        content: 'Please **try again**.',
         fileIds: [uploaded.data.record.id],
       })
     ).status,
   ).toBe(201);
-  expect(w.sent).toHaveLength(1);
+  // Sent after the answer.
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
   expect(w.sent[0]!.cc).toEqual([{ address: cc.email }]);
   expect(w.sent[0]!.attachmentIds).toHaveLength(1);
+  // The formatting as the reply box wrote it, and clean text beside it.
+  expect(w.sent[0]!.html).toContain('<strong>try again</strong>');
+  expect(w.sent[0]!.text).toBe('Please try again.');
   expect(w.mock.uploadAttachment).toHaveBeenCalledOnce();
 });
 
@@ -841,10 +1228,13 @@ test('consumption is bounded to 100 messages per sweep and idle consumption perf
   const observe = (query: { sql: string }) => {
     statements.push(query.sql);
   };
+  // Once, so the tables' descriptions are read before counting.
+  await w.poll();
   client.on('query', observe);
   try {
     await w.poll();
-    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(2);
+    // The enabled mailboxes, whether this one is the demo's, and what it has yet to send.
+    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(3);
     expect(
       statements.filter((sql) => /^(insert|update|delete|begin)/i.test(sql)),
     ).toHaveLength(0);
@@ -1143,7 +1533,8 @@ test('email merged into a manual ticket preserves source and carries replies whi
       })
     ).status,
   ).toBe(201);
-  expect(w.sent).toHaveLength(1);
+  // Sent after the answer.
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
   expect(w.sent[0]).toMatchObject({
     to: [{ address: w.contact.email }],
     text: 'An email response from the manual target',

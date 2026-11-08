@@ -13,6 +13,9 @@ import {
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 
+import { agentRunRoutes } from './agent-runs.js';
+import { helpCenterRoutes } from './help-center.js';
+import { ticketAssistantRoutes } from './ticket-assistant.js';
 import { approvalSettingsRoutes } from './approval-settings.js';
 import { approvalRoutes } from './approvals.js';
 import { assigneeRoutes } from './assignees.js';
@@ -24,6 +27,9 @@ import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
+import { supportAgentsToken } from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
@@ -259,6 +265,29 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
+    router.route(
+      '/',
+      ticketAssistantRoutes(
+        database,
+        authenticate,
+        authorization,
+        () => app.container.resolve(agentsToken).onlineAgent,
+      ),
+    );
+    router.route(
+      '/',
+      helpCenterRoutes(database, () => app.container.resolve(knowledgeToken)),
+    );
+    router.route(
+      '/',
+      agentRunRoutes(
+        database,
+        authenticate,
+        authorization,
+        () => app.container.resolve(supportAgentsToken),
+        runtime,
+      ),
+    );
     router.route(
       '/',
       demoDataRoutes(

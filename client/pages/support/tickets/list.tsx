@@ -38,7 +38,7 @@ import { readTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 
 import { LoadError } from '../load-error.js';
-import { CompanyLogo } from '../companies/company-logo.js';
+import { companyMark } from '../option-marks.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import type { CompanySummary, ListBody, Named } from '../types.js';
 import { PriorityMark, TagMark } from '../badges.js';
@@ -67,6 +67,7 @@ import {
 } from './types.js';
 import { SubstatusIcon } from './substatus-icon.js';
 import { TICKET_STATUSES, type TicketStatusSlug } from './ticket-statuses.js';
+import { useTicketsChanged } from '../live.js';
 
 const PAGE_SIZE = 20;
 // What the list can be ordered by; the title, company, owner and tags cannot: the database does not order Chinese by
@@ -325,6 +326,11 @@ export function TicketList({
     }, LIST_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [reload, revision]);
+  // At once when any ticket changes, as a read of the same kind.
+  useTicketsChanged(() => {
+    setPolledRevision(revision + 1);
+    reload();
+  });
   const backgroundFailure =
     polledRevision === revision && request.data !== undefined;
   const error = backgroundFailure ? undefined : request.error;
@@ -569,13 +575,7 @@ export function TicketList({
       options: (companyOptions.data?.data ?? []).map((company) => ({
         value: company.id,
         label: company.name,
-        icon: (
-          <CompanyLogo
-            company={company}
-            size='sm'
-            className='size-5 [&_svg]:size-3'
-          />
-        ),
+        icon: companyMark(company),
       })),
       value: companyId ?? null,
       valueLabel: companyLabel,

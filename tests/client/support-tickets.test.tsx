@@ -1,3 +1,4 @@
+import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import {
   act,
@@ -1053,6 +1054,43 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it("shows a ticket made from a mail once, as the contact's message with its files", async () => {
+    const body = 'Login fails since this morning.';
+    detailAnswer = () => ({
+      data: { ...detail, source: 'email', description: body },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        {
+          id: 'e-mail',
+          ticketId: 't-1',
+          at: '2026-10-29T08:00:00.000Z',
+          // Mail has no account behind it: no actor.
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: null,
+          actor: null,
+          content: body,
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+
+    // Once, not as the description and again as the message.
+    await waitFor(() => expect(screen.getAllByText(body)).toHaveLength(1));
+    const message = screen.getByText(body).closest('article')!;
+    expect(message).toHaveAttribute(
+      'aria-label',
+      enUS.tickets.timeline.customerMessage,
+    );
+    // Named by the ticket's contact rather than "someone".
+    expect(within(message).getByRole('banner')).toHaveTextContent(/^Li Lei/u);
+  });
+
   const createdBy = (actorType: 'customer' | 'person') => ({
     id: 'e-created',
     ticketId: 't-1',
@@ -1195,6 +1233,128 @@ describe('ticket page', () => {
     });
     expect(unowned).toHaveTextContent(enUS.tickets.unassigned);
     expect(unowned).toHaveAttribute('href', '/tickets/all/t-2');
+  });
+
+  it('brings the open ticket into view in the list beside it, once', async () => {
+    listAnswer = () =>
+      page([
+        summary,
+        {
+          ...summary,
+          id: 't-2',
+          number: 1025,
+          title: 'Export times out',
+        },
+      ]);
+    // jsdom lays nothing out and has no scrollIntoView: record what is brought into view instead.
+    const shown: Element[] = [];
+    const before = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollIntoView',
+    );
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        shown.push(this);
+      },
+    });
+    try {
+      await render('/tickets/all/t-2');
+      const queue = await screen.findByRole('navigation', {
+        name: enUS.tickets.title,
+      });
+      const open = await within(queue).findByRole('link', {
+        current: 'page',
+      });
+      await waitFor(() => expect(shown).toContain(open));
+      expect(shown.filter((element) => element === open)).toHaveLength(1);
+    } finally {
+      if (before)
+        Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+      else
+        delete (Element.prototype as { scrollIntoView?: unknown })
+          .scrollIntoView;
+    }
+  });
+
+  it('loads the list on until the open ticket is in it, when it sits beyond the first page', async () => {
+    const first = Array.from({ length: 20 }, (_, i) => ({
+      ...summary,
+      id: `t-${i + 10}`,
+      number: 2000 + i,
+      title: `Ticket ${i}`,
+    }));
+    const pagesAsked: unknown[] = [];
+    listAnswer = (call) => {
+      pagesAsked.push(call.query?.page);
+      return call.query?.page === '2'
+        ? {
+            data: [
+              {
+                ...summary,
+                id: 't-2',
+                number: 1025,
+                title: 'Export times out',
+              },
+            ],
+            meta: { page: 2, pageSize: 20, total: 21 },
+          }
+        : page(first, 21);
+    };
+    await render('/tickets/all/t-2');
+    const queue = await screen.findByRole('navigation', {
+      name: enUS.tickets.title,
+    });
+    // Opened from elsewhere, as from processed mail: the second page comes in without anyone asking.
+    expect(
+      await within(queue).findByRole('link', { current: 'page' }),
+    ).toHaveTextContent('Export times out');
+    expect(pagesAsked).toContain('2');
+  });
+
+  it('reads the open ticket and the list again at once when tickets change', async () => {
+    // Keep the realtime hooks real without a connection, and keep what each topic is told to the test.
+    const watches: {
+      topic: string;
+      onEvent?: (event: { payload: unknown }) => void;
+    }[] = [];
+    await renderSupport(<Pages />, {
+      route: '/tickets/all/t-1',
+      grants: handler,
+      api,
+      services: (app) => {
+        const realtime = app.container.resolve(realtimeClientToken);
+        vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+          watches.push({ topic, ...(options as object) });
+          return { close: vi.fn() } as never;
+        });
+      },
+    });
+    await screen.findByRole('article');
+    const reads = (path: string) =>
+      api.mock.calls.filter(
+        ([call]) => call.method === 'GET' && call.path === path,
+      ).length;
+    await waitFor(() =>
+      expect(watches.some((w) => w.topic === 'support:tickets')).toBe(true),
+    );
+    // Every view watching the topic is told, as the host client tells each of its watches.
+    const tell = (ids: string[]) =>
+      act(() => {
+        for (const watch of watches)
+          if (watch.topic === 'support:tickets')
+            watch.onEvent?.({ payload: { ids } });
+      });
+    // Another ticket changed: the list reads again, this one does not.
+    const before = { ticket: reads('tickets/t-1'), list: reads('tickets') };
+    await tell(['t-9']);
+    await waitFor(() => expect(reads('tickets')).toBeGreaterThan(before.list));
+    expect(reads('tickets/t-1')).toBe(before.ticket);
+    // This one changed, as when mail came in for it: it reads again by itself.
+    await tell(['t-1']);
+    await waitFor(() =>
+      expect(reads('tickets/t-1')).toBeGreaterThan(before.ticket),
+    );
   });
 
   it('keeps the list beside the tickets where it was when another of them opens', async () => {
@@ -2280,7 +2440,8 @@ describe('ticket page', () => {
         'u',
       ),
     );
-    expect(tooltip()).toHaveTextContent(/2026/u);
+    // The day it was due; its year only when that is not this year.
+    expect(tooltip()).toHaveTextContent(/Oct 29/u);
   });
 
   it('counts down and turns to at risk only once the warning starts', async () => {

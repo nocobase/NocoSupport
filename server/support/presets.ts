@@ -31,7 +31,7 @@ export const presetParameters: {
     | null;
 } = { current: null };
 
-const TICKET_GROUPS = ['reopening', 'waitingCustomer', 'taskReturn'] as const;
+const TICKET_GROUPS = ['reopening', 'waitingCustomer'] as const;
 
 /**
  * The tickets lifecycle's current parameters: the code defaults, then every saved group over them. Pass the
@@ -61,15 +61,13 @@ export interface CompletedTask {
 }
 
 /**
- * The `taskReturn` preset: the owner of each ticket the completed task is linked to that is still open is told
- * (`ticketTaskCompleted`, unless the owner completed the task). The ticket's status stays as it is.
+ * The owner of each ticket the completed task is linked to that is still open is told, always (`ticketTaskCompleted`,
+ * unless the owner completed the task). The ticket's status stays as it is.
  */
 export async function returnTicketsForTask(
   connection: DatabaseConnection,
   task: CompletedTask,
 ): Promise<void> {
-  const parameters = await ticketParameters(connection);
-  if (!parameters.taskReturnEnabled) return;
   const links = await connection.query
     .selectFrom('ticketTaskLinks')
     .select('ticketId')

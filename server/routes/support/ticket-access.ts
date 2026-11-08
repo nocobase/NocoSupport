@@ -121,3 +121,28 @@ export function availableTransitions(
     'TICKET_HANDLE_DENIED',
   );
 }
+
+/** The ticket if `authz` may view it, as anything outside a request also has to ask. */
+export async function viewableTicket(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  ticketId: string,
+): Promise<Record<string, unknown> | null> {
+  const policy = await ticketPolicy(authz, 'view');
+  if (!policy) return null;
+  const row = await database
+    .connection()
+    .repository('tickets')
+    .withPolicy(policy)
+    .findOne({ filter: { id: ticketId } });
+  return row ?? null;
+}
+
+/** Whether `authz` may work on this ticket, for what writes to it outside a route. */
+export function handleTicketAllowed(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  ticketId: string,
+): Promise<boolean> {
+  return reachesTicket(database, authz, 'handle', ticketId);
+}

@@ -199,6 +199,7 @@ export const CompanyOption = CompanyRef.extend({
 export const ContactOption = Named.extend({
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  jobTitle: z.string().nullable().optional(),
 });
 export const ServiceFilterOption = Named.extend({
   enabled: z.boolean(),
@@ -303,7 +304,8 @@ export const ListTicketsQuery = z.object({
       'With `view=mine`: also list done tickets (last). They are left out by default unless `status` is given.',
   }),
   q: Search.meta({
-    description: 'A number, with or without `#`, or words of the title.',
+    description:
+      'Part of a number, with or without `#`, or words of the title.',
   }),
   page: Page,
   pageSize: PageSize,
@@ -497,6 +499,10 @@ export const UpdateTicketInput = z
     ownerId: Id.nullable().optional(),
     participantIds: z.array(Id).max(50).optional(),
     serviceId: Id.optional(),
+    suggestionIds: z.array(Id).max(10).optional().meta({
+      description:
+        'An agent’s suggestions this update accepts; each counts as accepted only if the update carries it out.',
+    }),
   })
   .refine((input) => Object.keys(input).length > 1, {
     message: 'Send at least one field to change.',
@@ -538,6 +544,10 @@ export const Entry = z
       )
       .nullable(),
     customerVisible: z.boolean(),
+    viaAgent: z.boolean().meta({
+      description:
+        'Whether a person made this change by accepting an agent’s suggestion.',
+    }),
     editedAt: Instant.nullable().meta({
       description:
         'When its author last corrected it; only an internal note can change.',
@@ -589,6 +599,10 @@ export const CreateEntryInput = z
       description: 'May be empty when files are sent.',
     }),
     fileIds: FileIds,
+    agentDraftRunId: Id.optional().meta({
+      description:
+        'The agent’s draft this reply was written from; a reply records whether it went out as drafted or changed.',
+    }),
     whatsappTemplate: z
       .strictObject({
         templateId: Id,

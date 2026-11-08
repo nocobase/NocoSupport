@@ -29,7 +29,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RouteDrawer } from '#components/route-drawer';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import { cn } from 'cn';
+import { tabLinkClassName } from '#components/tab-link';
 
 import { DeleteDialog } from '../../delete-dialog.js';
 import { statusOf } from '../../errors.js';
@@ -454,10 +454,7 @@ function CompanyPageContent({
                 {tabs.map((tab) => (
                   <NavLink
                     key={tab.path}
-                    className={cn(
-                      buttonVariants({ variant: 'ghost', size: 'sm' }),
-                      'text-muted-foreground aria-[current=page]:bg-tint aria-[current=page]:text-foreground',
-                    )}
+                    className={tabLinkClassName()}
                     to={{ pathname: tab.path, search: location.search }}
                   >
                     {tab.label}

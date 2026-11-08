@@ -1,19 +1,25 @@
 import {
+  BookOpenText,
+  Bot,
   Building2,
+  CircleHelp,
+  ClipboardCheck,
   ClipboardList,
   Contact,
+  Cpu,
   DatabaseZap,
   FileClock,
+  History,
   Home,
   Inbox,
   KeyRound,
+  LifeBuoy,
   FileText,
-  ListTree,
   Mail,
   MessageCircle,
   MessagesSquare,
   Paperclip,
-  Route,
+  ScrollText,
   Shuffle,
   Github,
   Slack,
@@ -22,10 +28,15 @@ import {
   Tags,
   Tickets,
   Timer,
+  TrendingUp,
   UserRoundCheck,
   Waypoints,
   Workflow,
 } from 'lucide-react';
+import {
+  modelsRoute,
+  skillsRoute,
+} from '@nocobase/app-plugin-agents/client/routes';
 import {
   defineAppRoutes,
   type AppClientRouteContribution,
@@ -485,6 +496,21 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/reset-password',
   },
   {
+    // The public help center. Optional so a customer signed in to their portal reads the same pages.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/help/index.js'),
+    name: 'help',
+    path: '/help',
+  },
+  {
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/help/article.js'),
+    name: 'helpArticle',
+    path: '/help/:articleId',
+  },
+  {
     // The public web form. Optional rather than guest so staff can open the address they hand out to check it; a signed-in
     // customer goes to their portal, which does this better.
     auth: 'optional',
@@ -508,7 +534,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.support' },
     children: [
       {
-        // My tickets: beside all tickets, the first of the section. No count beside it (design §10).
+        // My tickets: beside all tickets, the first of the section, its unfinished tickets counted beside it.
         name: 'myTickets',
         path: '/my-tickets',
         auth: 'required',
@@ -699,6 +725,80 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
+    // The agents' section of the sidebar. It starts with what they did, and gains skills and knowledge as they arrive.
+    name: 'agentTeam',
+    navigation: { title: 'navigation.agentTeam' },
+    children: [
+      {
+        // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
+        name: 'knowledge',
+        path: '/knowledge',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledge', icon: BookOpenText },
+        componentLoader: () => import('./pages/support/knowledge/index.js'),
+      },
+      {
+        // Questions the knowledge base could not answer, for a person to fill.
+        name: 'knowledgeGaps',
+        path: '/knowledge-gaps',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
+        componentLoader: () =>
+          import('./pages/support/knowledge-gaps/index.js'),
+      },
+      {
+        // The Agents plugin's skill library, where the agents' methods are read and edited (the support skills are put
+        // there at start). It declares the route and its page grant; placing it is ours.
+        ...skillsRoute,
+        navigation: { title: 'navigation.skills', icon: ScrollText },
+      },
+      {
+        name: 'agentRuns',
+        path: '/agent-runs',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentRuns', icon: History },
+        componentLoader: () => import('./pages/support/agent/runs.js'),
+      },
+      {
+        // How the replies customers were sent were reviewed. Read like the runs: the team's view of how agents and
+        // colleagues answer, which also decides how far the customer agent may go.
+        name: 'replyReviews',
+        path: '/agent-reviews',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.replyReviews', icon: ClipboardCheck },
+        componentLoader: () => import('./pages/support/agent/reviews.js'),
+      },
+      {
+        // Each week of tickets summed up: their themes, and the companies whose tickets jumped.
+        name: 'agentInsights',
+        path: '/agent-insights',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentInsights', icon: TrendingUp },
+        componentLoader: () => import('./pages/support/agent/insights.js'),
+      },
+    ],
+  },
+  {
     // The service catalog, appended to the template's System settings group: /settings/services. It checks the
     // `support.services` settings item, `read` to open and `update` to change, as its endpoints do. Services are
     // created and edited in place on the page, so it has no child routes.
@@ -744,79 +844,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // What an approval can be for: /settings/approval-items (approvals design §3.9). `read` opens it; the dialogs
-    // change it, so they need `update`.
-    parent: 'settings',
-    name: 'approvalItems',
-    path: '/approval-items',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.approvalItems' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.approvalItems', icon: ListTree },
-    componentLoader: () => import('./pages/support/approval-items/index.js'),
-    children: [
-      {
-        name: 'approvalItemsNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalItems' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-items/dialog.js'),
-      },
-      {
-        name: 'approvalItemsEdit',
-        path: ':itemId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalItems' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-items/dialog.js'),
-      },
-    ],
-  },
-  {
-    // Who approves what, in matching order: /settings/approval-rules (approvals design §3.10).
-    parent: 'settings',
-    name: 'approvalRules',
-    path: '/approval-rules',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.approvalRules' },
-      action: 'read',
-    },
-    navigation: { title: 'navigation.approvalRules', icon: Route },
-    componentLoader: () => import('./pages/support/approval-rules/index.js'),
-    children: [
-      {
-        name: 'approvalRulesNew',
-        path: 'new',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalRules' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-rules/dialog.js'),
-      },
-      {
-        name: 'approvalRulesEdit',
-        path: ':ruleId/edit',
-        authz: {
-          resource: { type: 'settings', id: 'support.approvalRules' },
-          action: 'update',
-        },
-        componentLoader: () =>
-          import('./pages/support/approval-rules/dialog.js'),
-      },
-    ],
-  },
-  {
-    // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5), right
-    // after Approval rules. `read` opens it; the editor pages and every change need `update`.
+    // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5). `read` opens it; the editor pages and every change need `update`.
     parent: 'settings',
     name: 'assignmentRules',
     path: '/assignment-rules',
@@ -854,6 +882,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
+    // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
     parent: 'settings',
     name: 'workflows',
     path: '/workflows',
@@ -865,30 +894,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.workflows', icon: Workflow },
     componentLoader: () => import('./pages/support/workflows/index.js'),
     children: [
-      {
-        // Presets (preset workflows design §3): the overview, the ticket workflow's page opened from it, and
-        // Edit reminder settings over it.
-        name: 'workflowPresets',
-        path: 'presets',
-        breadcrumb: { title: 'workflows.tabs.presets' },
-        componentLoader: () => import('./pages/support/workflows/presets.js'),
-        children: [
-          {
-            name: 'workflowReminderSettings',
-            path: 'reminders',
-            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/reminders-dialog.js'),
-          },
-          {
-            name: 'workflowPresetDefinition',
-            path: ':lifecycle',
-            breadcrumb: { title: 'workflows.definitions.detailTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/definition.js'),
-          },
-        ],
-      },
       {
         name: 'workflowDefinitions',
         path: 'definitions',
@@ -1196,6 +1201,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'mail.editMailbox' },
             componentLoader: () =>
               import('./pages/support/mail/mailbox-editor.js'),
+            children: [
+              {
+                // The server this mailbox connects through, over its form.
+                name: 'supportMailboxServerEdit',
+                path: 'server/:serverId',
+                authz: {
+                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  action: 'connect',
+                },
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+            ],
           },
         ],
       },
@@ -1257,6 +1275,38 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/support/github/index.js'),
   },
   {
+    // Whether the agents are on and with which model (.agents/rules/agent-runs.md).
+    parent: 'settings',
+    name: 'supportAgent',
+    path: '/agent',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.agent' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.agent', icon: Bot },
+    componentLoader: () => import('./pages/support/agent/index.js'),
+  },
+  {
+    // Whether the public help center is open.
+    parent: 'settings',
+    name: 'supportHelpCenter',
+    path: '/help-center',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.helpCenter' },
+      action: 'read',
+    },
+    navigation: { title: 'navigation.helpCenter', icon: LifeBuoy },
+    componentLoader: () => import('./pages/support/help-center/index.js'),
+  },
+  {
+    // The Agents plugin's model services, where the keys are kept: it declares the route and leaves placing it to us.
+    ...modelsRoute,
+    parent: 'settings',
+    navigation: { title: 'navigation.models', icon: Cpu },
+  },
+  {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
     // item `support.demoData` its endpoints check, `read` to open and `update` to import or remove.
     parent: 'settings',
@@ -1295,8 +1345,9 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Notification delivery records (inbox design §10): the UI Library's notification logs block, behind the grant
-    // `/api/notifications/logs` checks, the page `notification.logs` / `access`.
+    // Notifications: the automatic reminders above the delivery records (inbox design §10), the UI Library's
+    // notification logs block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` /
+    // `access`. Its name and page id stay those of the logs page, which stored grants name.
     parent: 'settings',
     name: 'notificationLogs',
     path: '/notification-logs',
@@ -1305,8 +1356,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'page', id: 'notification.logs' },
       action: 'access',
     },
-    navigation: { title: 'navigation.notificationLogs', icon: FileClock },
+    navigation: { title: 'navigation.notifications', icon: FileClock },
     componentLoader: () => import('./pages/settings/notification-logs.js'),
+    children: [
+      {
+        // Edit reminder settings over the page; saving checks the workflow settings item, as before.
+        name: 'reminderSettings',
+        path: 'reminders',
+        breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
+        componentLoader: () => import('./pages/support/reminders/dialog.js'),
+      },
+    ],
   },
 ]);
 

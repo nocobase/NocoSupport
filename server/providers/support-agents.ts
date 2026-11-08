@@ -1,0 +1,124 @@
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
+import type { Application } from '@nocobase/app-server/application';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import type { ScheduleExecutor } from '@nocobase/jobs';
+import {
+  createServiceToken,
+  ServiceProvider,
+} from '@nocobase/service-provider';
+
+import {
+  ASSISTANT_SOURCE,
+  configureAssistant,
+} from './support-agents/assistant.js';
+import { supportMailToken } from './support-mail.js';
+import { SupportAgentService } from './support-agents/service.js';
+import { provisionSkills } from './support-agents/skills.js';
+
+export const supportAgentsToken =
+  createServiceToken<SupportAgentService>('app/support-agents');
+
+const DRAIN_EVERY_MS = 10_000;
+const GROUP_CHECK_EVERY_MS = 5 * 60_000;
+
+/** Carries out the agents' queued work on a short schedule; see `.agents/rules/agent-runs.md`. */
+export default class SupportAgentsProvider extends ServiceProvider<Application> {
+  readonly name = 'app/support-agents';
+  private schedule?: ScheduleExecutor;
+
+  override register(): void {
+    this.app.container.singleton(
+      supportAgentsToken,
+      () =>
+        new SupportAgentService(
+          this.app.container.resolve(databaseManagerToken),
+          () => this.app.container.resolve(agentsToken).models.gateway,
+          this.app.container.resolve(loggingToken).getLogger('support-agents'),
+          () => this.app.container.resolve(knowledgeToken),
+          () => this.app.container.resolve(supportMailToken),
+          () => this.app.container.resolve(agentsToken).skills,
+        ),
+    );
+  }
+
+  override boot(): Promise<void> {
+    const { container } = this.app;
+    const agents = container.resolve(agentsToken);
+    agents.conversations.sources.register({
+      key: ASSISTANT_SOURCE,
+      title: { key: 'supportAgents.assistantSource', ns: 'app' },
+    });
+    configureAssistant(
+      agents.onlineAgent,
+      container.resolve(databaseManagerToken),
+      () => container.resolve(knowledgeToken),
+      () => agents.skills,
+    );
+    return Promise.resolve();
+  }
+
+  override async start(): Promise<void> {
+    const service = this.app.container.resolve(supportAgentsToken);
+    // The methods into the skill library, where people read and edit them; never in the way of starting.
+    const logger = this.app.container
+      .resolve(loggingToken)
+      .getLogger('support-agents');
+    await provisionSkills(
+      this.app.container.resolve(agentsToken).skills,
+      this.app.container.resolve(databaseManagerToken).connection(),
+      (message, details) => logger.warn(details, message),
+    ).catch((error: unknown) =>
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'The support skills could not be put into the skill library.',
+      ),
+    );
+    this.schedule = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('app.support-agents');
+    await this.schedule.addJob({
+      name: 'drain',
+      options: { every: DRAIN_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.drain();
+      },
+    });
+    // Whether the open tickets are due to be read for one problem from several customers; `queueGrouping` decides.
+    await this.schedule.addJob({
+      name: 'group',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.group();
+      },
+    });
+    // Whether replies are due to be sampled for review; `queueReviews` decides.
+    await this.schedule.addJob({
+      name: 'review',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.review();
+      },
+    });
+    // Whether the week is due to be summed up; `queueInsight` decides.
+    await this.schedule.addJob({
+      name: 'insight',
+      options: { every: GROUP_CHECK_EVERY_MS },
+      payload: {},
+      execute: async () => {
+        await service.summarize();
+      },
+    });
+    await this.schedule.setup();
+  }
+
+  // Whatever is running keeps its lease and is taken up again after a restart.
+  override async shutdown(): Promise<void> {
+    await this.schedule?.shutdown();
+  }
+}

@@ -18,6 +18,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 
 import { reasonOf, statusOf } from '../errors.js';
+import { companyMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
@@ -215,6 +216,7 @@ function NewApiClientForm({
             id={`${FORM_ID}-company`}
             name='companyId'
             path='supportApiClients/companyOptions'
+            mark={companyMark}
             value={company}
             onChange={(value) => {
               setCompany(value);

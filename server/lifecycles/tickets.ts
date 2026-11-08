@@ -51,8 +51,6 @@ export interface TicketParameters {
   readonly remindAfterDays: number;
   /** Calendar days of waiting for the customer after which the ticket closes; more than `remindAfterDays`. */
   readonly closeAfterDays: number;
-  /** Whether a completed task brings its linked tickets back to their owners. */
-  readonly taskReturnEnabled: boolean;
 }
 
 export interface SubstatusRef {
@@ -108,7 +106,6 @@ export const TICKET_PARAMETER_DEFAULTS: TicketParameters = {
   waitingCustomerEnabled: true,
   remindAfterDays: 3,
   closeAfterDays: 7,
-  taskReturnEnabled: true,
 };
 
 /** The fewest days `closeAfterDays` allows: the auto-close trigger looks at tickets idle at least this long. */
@@ -172,22 +169,6 @@ const waitingCustomer: ParameterGroup = {
   validate: (values) => {
     if (Number(values.closeAfterDays) <= Number(values.remindAfterDays))
       throw new Error('closeAfterDays must be greater than remindAfterDays.');
-  },
-};
-
-// When a task is completed, the owner of each linked ticket still open is told in their inbox. The status stays.
-const taskReturn: ParameterGroup = {
-  key: 'taskReturn',
-  title: 'Tell the owner when a task is done',
-  schemaVersion: 1,
-  fields: {
-    taskReturnEnabled: {
-      type: 'boolean',
-      title: 'Tell owners when their task is done',
-      readMode: 'live',
-      bindings: [{ state: 'open' }],
-      parse: (value) => z.boolean().parse(value),
-    },
   },
 };
 
@@ -410,7 +391,7 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
     parameters: TICKET_PARAMETER_DEFAULTS,
     parameterConfiguration: {
       readMode: 'live',
-      groups: [reopening, waitingCustomer, taskReturn],
+      groups: [reopening, waitingCustomer],
     },
     transitions: {
       pause: {

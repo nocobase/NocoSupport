@@ -13,6 +13,18 @@ const enUS = {
       title: 'A task lost its GitHub issue',
       body: '{{title}}',
     },
+    agentHandoff: {
+      title: 'An agent suggests you take {{label}}',
+      body: '{{title}}',
+    },
+    customerSpike: {
+      title: '{{company}} sent {{tickets}} tickets this week',
+      body: 'Its usual week has about {{usual}}.',
+    },
+    agentRunFailed: {
+      title: 'An agent could not work on {{label}}',
+      body: '{{title}}',
+    },
     ticketAssigned: {
       title: '{{actor}} assigned {{label}} to you',
       body: '{{title}}',

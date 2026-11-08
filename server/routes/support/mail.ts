@@ -20,7 +20,15 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { supportMailToken } from '../../providers/support-mail.js';
+import {
+  supportMailServersToken,
+  supportMailToken,
+} from '../../providers/support-mail.js';
+import { MailServerSchema } from './mail-servers.js';
+import {
+  detectMailServer,
+  systemDns,
+} from '../../providers/support-mail/detect.js';
 import {
   mailError,
   type MailboxInput,
@@ -31,15 +39,18 @@ import {
   MAIL_OPERATIONS,
 } from '../../providers/support-mail/contracts.js';
 import {
+  fieldError,
   requireSettings,
   str,
   userIdOf,
+  userNames,
   type SupportEnv,
   Page,
   PageSize,
   type Condition,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
+import { servedMimeType } from '../../support/files.js';
 import {
   reachesTicket,
   denied,
@@ -47,6 +58,7 @@ import {
   ticketPolicy,
 } from './ticket-access.js';
 import { PRIORITIES } from '../../support/values.js';
+import { activeUsers } from '../../support/tickets.js';
 
 const Id = z.string().min(1).max(255);
 const Params = z.object({ id: Id });
@@ -67,20 +79,19 @@ const Mailbox = z.object({
   priority: z.enum(PRIORITIES).default('normal'),
   tagIds: z.array(Id).max(100).default([]),
   acknowledge: z.boolean().default(false),
-  ackEn: z
+  // Sent as written, in whatever language it is written in. The page fills it in the administrator's language.
+  ack: z
     .string()
     .min(1)
     .max(10000)
-    .default('We received your message. Your ticket number is #{{number}}.'),
-  ackZh: z
-    .string()
-    .min(1)
-    .max(10000)
-    .default('已收到您的邮件，工单编号 #{{number}}。'),
-  locale: z.enum(['en-US', 'zh-CN']).default('en-US'),
+    .default(
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
+    ),
 });
 const MailboxView = Mailbox.extend({
   id: Id,
+  // The demo dataset's mailbox: no account behind it, so it takes in no mail and sends none.
+  demo: z.boolean(),
   address: z.string(),
   cursor: z.string().nullable(),
   enabledAt: z.unknown(),
@@ -98,7 +109,31 @@ const PendingView = z.object({
   entryId: Id.nullable(),
   createdAt: z.unknown(),
 });
+// The message's attachments as the staff pages show files, read from Mail until the mail is claimed.
+const PendingFile = z.object({
+  id: Id,
+  filename: z.string(),
+  ext: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+  createdAt: z.unknown(),
+  updatedAt: z.unknown(),
+  contentUrl: z.string(),
+  inline: z.boolean(),
+});
 const PendingSummary = PendingView.omit({ snapshot: true }).extend({
+  // When the mailbox received it, or when it was recorded when the provider does not say.
+  receivedAt: z.unknown(),
+  // When it was ignored, by a person or the automatic filter; null while it waits.
+  ignoredAt: z.unknown(),
+  // How processed mail went into its ticket: opened it or was added to it, and who did it by hand (null on its own).
+  outcome: z.enum(['created', 'added']).nullable(),
+  processedAt: z.unknown(),
+  processedBy: z.object({ id: Id, name: z.string() }).nullable(),
+  // The ticket processed mail went into; null otherwise or once that ticket is gone.
+  ticket: z
+    .object({ id: Id, number: z.number(), title: z.string() })
+    .nullable(),
   subject: z.string(),
   from: z.unknown(),
   preview: z.string(),
@@ -119,9 +154,16 @@ const DeliveryView = z.object({
 });
 const claimInput = z
   .object({
+    // The new ticket's title, as the person named it; mail that goes into an existing ticket leaves its title alone.
+    title: z.string().trim().min(1).max(255).optional(),
+    // Whom the new ticket goes to: someone else only with `assign` on tickets, as when creating one.
+    ownerId: Id.nullable().optional(),
     contactId: Id.optional(),
     companyId: Id.optional(),
     name: z.string().trim().min(1).max(64).optional(),
+    // A new contact's, or what an existing contact does not have yet; an existing value is never replaced here.
+    phone: z.string().trim().max(64).optional(),
+    jobTitle: z.string().trim().max(255).optional(),
   })
   .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
 const tags = ['Support mail'];
@@ -158,6 +200,56 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken).required();
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = () => database.connection();
+    type Connection = ReturnType<typeof root>;
+    /** A message still waiting for a person, or not found. */
+    /** A message waiting for a person, or one that was ignored, which can be read and restored; not found otherwise. */
+    async function pendingMail(id: string) {
+      const row = await root()
+        .repository('supportMailMessages')
+        .findOne({ filter: { id } });
+      if (!row || !['pending', 'retry', 'ignored'].includes(str(row.state)))
+        throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+      return row;
+    }
+    type SnapshotAttachment = {
+      id: string;
+      fileName: string;
+      contentType: string;
+      size: number;
+    };
+    const attachmentsOf = (row: Record<string, unknown>) =>
+      (
+        (row.snapshot as { message?: { attachments?: SnapshotAttachment[] } })
+          ?.message?.attachments ?? []
+      ).filter((a) => a && typeof a.id === 'string');
+    const extensionOf = (name: string) =>
+      /\.([A-Za-z0-9]{1,16})$/.exec(name)?.[1]?.toLowerCase() ?? '';
+    /** Mail accounts already holding an address, read before a transaction since Mail reads on its own. */
+    async function holdersOf(address: string, actorId: string) {
+      return (
+        await app.container
+          .resolve(mailServiceToken)
+          .listManagedAccounts({ actorId })
+      ).filter((a) => a.address.toLowerCase() === address.toLowerCase());
+    }
+    /** The service account holding an address no support mailbox has taken yet, if there is one. */
+    async function unsavedOwnerOf(
+      connection: Connection,
+      holders: readonly { id: string; userId: string }[],
+    ) {
+      for (const account of holders) {
+        const taken = await connection
+          .repository('supportMailboxes')
+          .findOne({ filter: { accountId: account.id } });
+        if (taken) continue;
+        const user = await connection
+          .repository('user')
+          .findOne({ filter: { id: account.userId } });
+        if (user?.kind === 'service' && !user.disabledAt && !user.deletedAt)
+          return { id: str(user.id), name: str(user.name) };
+      }
+      return undefined;
+    }
     for (const path of [
       '/supportMailboxes',
       '/supportMailboxes/*',
@@ -200,7 +292,20 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const rows = await root()
           .repository('supportMailboxes')
           .findMany({ limit: 100 });
-        return c.json({ data: rows, meta: { total: rows.length } });
+        const demo = new Set(
+          (
+            await root()
+              .query.selectFrom('supportDemoRecords')
+              .select('recordId')
+              .where('collection', '=', 'supportMailboxes')
+              .execute()
+          ).map((row) => str(row.recordId)),
+        );
+        const data = rows.map((row) => ({
+          ...row,
+          demo: demo.has(str(row.id)),
+        }));
+        return c.json({ data, meta: { total: data.length } });
       },
     );
     routes.get(
@@ -285,19 +390,28 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('header', IdempotencyHeader),
       apiValidator(
         'json',
-        z.object({ name: z.string().trim().min(1).max(255) }),
+        z.object({
+          name: z.string().trim().min(1).max(255),
+          // The address about to connect: a service account already holding it is handed back instead.
+          address: z.email().optional(),
+        }),
       ),
       async (c) => {
-        const input = c.req.valid('json');
+        const { address, ...input } = c.req.valid('json');
+        const holders = address ? await holdersOf(address, userIdOf(c)) : [];
         const result = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
           principal: `${app.appName}:${userIdOf(c)}`,
           operation: 'supportMailboxes:createServiceUser',
-          input,
+          input: { ...input, address },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (connection) => {
+            // A connection whose mailbox was never saved left its account behind; Mail will not connect the same
+            // address under a second user, so the next try continues with the first.
+            const left = await unsavedOwnerOf(connection, holders);
+            if (left) return left;
             const user = await app.container
               .resolve(userAdministrationServiceToken)
               .withConnection(connection)
@@ -327,22 +441,62 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ...apiErrorResponses,
         },
       }),
-      apiValidator('query', accountOwner),
+      // Without a service account yet, as when a new mailbox is about to connect, only the providers.
+      apiValidator('query', z.object({ serviceUserId: Id.optional() })),
       async (c) => {
-        const actorId = await service().serviceActor(
-          c.req.valid('query').serviceUserId,
-        );
+        const serviceUserId = c.req.valid('query').serviceUserId;
+        const actorId = serviceUserId
+          ? await service().serviceActor(serviceUserId)
+          : undefined;
         const mail = app.container.resolve(mailServiceToken);
-        const accounts = await mail.listAccounts({ actorId });
+        const accounts = actorId ? await mail.listAccounts({ actorId }) : [];
         const identities = [];
         for (const account of accounts)
           identities.push(
-            ...(await mail.listIdentities({ actorId }, account.id)),
+            ...(await mail.listIdentities({ actorId: actorId! }, account.id)),
           );
-        return c.json({
-          data: { accounts, identities, providers: await mail.listProviders() },
-        });
+        const servers = await app.container
+          .resolve(supportMailServersToken)
+          .refresh();
+        const names = new Map(servers.map((s) => [s.key, s.name]));
+        // A provider nobody configured is left out: IMAP/SMTP is set up by adding a server beside this list, and
+        // telling an administrator about the rest asks for what only the configuration file can give.
+        const providers = (await mail.listProviders())
+          .filter((p) => p.configured !== false)
+          .map((p) => ({ ...p, label: names.get(p.name) ?? p.label }));
+        return c.json({ data: { accounts, identities, providers } });
       },
+    );
+    const dns = systemDns();
+    routes.get(
+      '/supportMailboxes/detect',
+      permission(MAILBOX_SETTINGS, 'connect'),
+      describeRoute({
+        tags,
+        summary: 'Find the mail servers of an email domain',
+        operationId: 'detectSupportMailServer',
+        description:
+          'Takes the domain only, never the address. Looks at known consumer domains, then MX and SRV records.',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              kind: z.enum(['server', 'oauth', 'unknown']),
+              name: z.string().optional(),
+              type: z.literal('microsoft').optional(),
+              server: z.unknown().optional(),
+            }),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({ domain: z.string().trim().min(3).max(255) }),
+      ),
+      async (c) =>
+        c.json({
+          data: await detectMailServer(c.req.valid('query').domain, dns),
+        }),
     );
     const Provider = z.object({
       type: z.enum(['gmail', 'microsoft', 'imap-smtp']),
@@ -365,29 +519,45 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('header', IdempotencyHeader),
       apiValidator(
         'json',
-        accountOwner.extend({
-          provider: Provider,
-          address: z.email(),
-          displayName: z.string().max(255).optional(),
-          username: z.string().max(255).optional(),
-          password: z.string().min(1).max(4096),
-        }),
+        accountOwner
+          .extend({
+            // A configured provider, or an IMAP/SMTP server to set up (or reuse) on the way.
+            provider: Provider.optional(),
+            server: MailServerSchema.optional(),
+            address: z.email(),
+            displayName: z.string().max(255).optional(),
+            username: z.string().max(255).optional(),
+            password: z.string().min(1).max(4096),
+          })
+          .refine((v) => Boolean(v.provider) !== Boolean(v.server), {
+            message: 'Give either a provider or a server.',
+          }),
       ),
       async (c) => {
-        const { serviceUserId, ...input } = c.req.valid('json');
+        const { serviceUserId, server, provider, ...credentials } =
+          c.req.valid('json');
         const actorId = await service().serviceActor(serviceUserId);
+        const servers = app.container.resolve(supportMailServersToken);
         const intent = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
           principal: `${app.appName}:${userIdOf(c)}`,
           operation: 'supportMailboxes:connect',
-          input: { serviceUserId, ...input },
+          input: { serviceUserId, server, provider, ...credentials },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
-          execute: async () => ({
+          execute: async (connection) => ({
             initialSyncReceivedAfter: new Date().toISOString(),
+            serverKey: server ? await servers.ensure(connection, server) : null,
           }),
         });
+        if (server) await servers.refresh();
+        const input = {
+          ...credentials,
+          provider: intent.data.serverKey
+            ? { type: 'imap-smtp' as const, name: intent.data.serverKey }
+            : provider!,
+        };
         // Credentials are hashed with the input, never stored in the receipt. Mail owns account uniqueness/vault writes.
         const mail = app.container.resolve(mailServiceToken);
         const existing = (await mail.listAccounts({ actorId })).find(
@@ -396,6 +566,14 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             account.provider.name === input.provider.name &&
             account.address.toLowerCase() === input.address.toLowerCase(),
         );
+        // Mail refuses an address another user holds with a bare error; say which.
+        if (
+          !existing &&
+          (await holdersOf(input.address, actorId)).some(
+            (a) => a.userId !== actorId,
+          )
+        )
+          throw mailError('MAIL_ADDRESS_TAKEN');
         const account =
           existing ??
           (await mail.connectAccount(
@@ -529,22 +707,70 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ...apiErrorResponses,
         },
       }),
-      apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+      apiValidator(
+        'query',
+        z.object({
+          page: Page,
+          pageSize: PageSize,
+          // What waits for a person, what was ignored, by a person or the automatic filter, or what became part of a
+          // ticket.
+          view: z.enum(['pending', 'ignored', 'processed']).default('pending'),
+        }),
+      ),
       async (c) => {
-        const { page, pageSize } = c.req.valid('query');
+        const { page, pageSize, view } = c.req.valid('query');
         const repository = root().repository('supportMailMessages');
-        const filter: Condition = (f) =>
+        // A support mailbox's own sent copies are listed nowhere: they did not come in.
+        const notSent = (f: Parameters<Condition>[0]) =>
           f.or([
-            f.string('state').eq('pending'),
-            f.string('state').eq('retry'),
+            f.string('reason').empty(),
+            f.string('reason').ne('MAIL_SENT'),
           ]);
+        const filter: Condition = (f) =>
+          view === 'ignored'
+            ? f.and([f.string('state').eq('ignored'), notSent(f)])
+            : view === 'processed'
+              ? f.and([f.string('state').eq('processed'), notSent(f)])
+              : f.or([
+                  f.string('state').eq('pending'),
+                  f.string('state').eq('retry'),
+                ]);
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
-          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          // Ignored mail by when it was ignored, the latest first; waiting mail by when it came.
+          sort: (s) =>
+            view === 'ignored'
+              ? [
+                  s.field('ignoredAt').desc(),
+                  s.field('createdAt').desc(),
+                  s.field('id').desc(),
+                ]
+              : [s.field('createdAt').desc(), s.field('id').desc()],
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
+        // The ticket each processed mail went into, by its number and title.
+        const ticketIds = [
+          ...new Set(rows.map((r) => str(r.ticketId)).filter(Boolean)),
+        ];
+        const tickets = new Map(
+          (ticketIds.length
+            ? await root()
+                .query.selectFrom('tickets')
+                .select(['id', 'number', 'title'])
+                .where('id', 'in', ticketIds)
+                .execute()
+            : []
+          ).map((t) => [
+            str(t.id),
+            { id: str(t.id), number: Number(t.number), title: str(t.title) },
+          ]),
+        );
+        const people = await userNames(
+          database,
+          rows.map((r) => r.processedById).filter(Boolean),
+        );
         return c.json({
           data: rows.map((r) => {
             const item: unknown =
@@ -558,6 +784,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   from?: unknown;
                   preview?: string;
                   text?: string;
+                  receivedAt?: string;
                   hasAttachments: boolean;
                 };
               }
@@ -570,6 +797,20 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ticketId: r.ticketId ?? null,
               entryId: r.entryId ?? null,
               createdAt: r.createdAt,
+              receivedAt: message.receivedAt ?? r.createdAt,
+              ignoredAt: r.ignoredAt ?? null,
+              ticket: tickets.get(str(r.ticketId)) ?? null,
+              outcome:
+                r.outcome === 'created' || r.outcome === 'added'
+                  ? r.outcome
+                  : null,
+              processedAt: r.processedAt ?? null,
+              processedBy: r.processedById
+                ? (people.get(str(r.processedById)) ?? {
+                    id: str(r.processedById),
+                    name: '',
+                  })
+                : null,
               subject: message.subject,
               from: message.from ?? null,
               preview: (message.preview ?? message.text ?? '').slice(0, 500),
@@ -588,32 +829,95 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         summary: 'Read one pending mail',
         operationId: 'getPendingSupportMail',
         responses: {
-          '200': dataResponse(PendingView),
+          '200': dataResponse(
+            PendingView.extend({ files: z.array(PendingFile) }),
+          ),
           ...apiErrorResponses,
           '404': apiErrorResponse(404),
         },
       }),
       apiValidator('param', Params),
       async (c) => {
-        const row = await root()
-          .repository('supportMailMessages')
-          .findOne({ filter: { id: c.req.valid('param').id } });
-        if (!row || !['pending', 'retry'].includes(str(row.state)))
-          throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
-        return c.json({
-          data: Object.fromEntries(
-            [
-              'id',
-              'mailboxId',
-              'state',
-              'reason',
-              'snapshot',
-              'ticketId',
-              'entryId',
-              'createdAt',
-            ].map((k) => [k, row[k] ?? null]),
-          ),
+        const row = await pendingMail(c.req.valid('param').id);
+        const base = app.publicBasePath.replace(/\/$/, '');
+        const files = attachmentsOf(row).map((a) => {
+          const ext = extensionOf(a.fileName);
+          return {
+            id: a.id,
+            filename: a.fileName,
+            ext,
+            mimeType: a.contentType,
+            size: a.size,
+            createdAt: row.createdAt,
+            updatedAt: row.createdAt,
+            contentUrl: `${base}/api/pendingMail/${encodeURIComponent(str(row.id))}/attachments/${encodeURIComponent(a.id)}`,
+            inline: servedMimeType(ext) !== 'application/octet-stream',
+          };
         });
+        return c.json({
+          data: {
+            ...Object.fromEntries(
+              [
+                'id',
+                'mailboxId',
+                'state',
+                'reason',
+                'snapshot',
+                'ticketId',
+                'entryId',
+                'createdAt',
+              ].map((k) => [k, row[k] ?? null]),
+            ),
+            files,
+          },
+        });
+      },
+    );
+    routes.get(
+      '/pendingMail/:id/attachments/:attachmentId',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'Read one attachment of a pending mail',
+        operationId: 'getPendingSupportMailAttachment',
+        description:
+          'The bytes from Mail, served as an attachment (`nosniff`, sandboxed), as the files of a ticket are.',
+        responses: {
+          '200': { description: 'The attachment.' },
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', z.object({ id: Id, attachmentId: Id })),
+      async (c) => {
+        const { id, attachmentId } = c.req.valid('param');
+        const row = await pendingMail(id);
+        // Only what this message carries: its snapshot names the attachments a reader may open.
+        const attachment = attachmentsOf(row).find(
+          (a) => a.id === attachmentId,
+        );
+        if (!attachment) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+        const mailbox = await service().mailbox(str(row.mailboxId));
+        const content = await app.container
+          .resolve(mailServiceToken)
+          .getAttachment(
+            { actorId: str(mailbox.serviceUserId) },
+            str(mailbox.accountId),
+            str(row.messageId),
+            attachment.id,
+          );
+        c.header('Cache-Control', 'private, no-store');
+        c.header(
+          'Content-Type',
+          servedMimeType(extensionOf(attachment.fileName)),
+        );
+        c.header('X-Content-Type-Options', 'nosniff');
+        c.header('Content-Security-Policy', "sandbox; default-src 'none'");
+        c.header(
+          'Content-Disposition',
+          `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+        );
+        return c.body(content.stream);
       },
     );
     routes.post(
@@ -654,6 +958,48 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         return c.json({ data: { id } });
       },
     );
+    routes.post(
+      '/pendingMail/:id/restore',
+      permission(PENDING_MAIL_SETTINGS, 'ignore'),
+      describeRoute({
+        tags,
+        summary: 'Process ignored mail again',
+        operationId: 'restoreIgnoredSupportMail',
+        description:
+          'As if it had just arrived, the automatic filter left out: a ticket when its sender is a contact, pending mail otherwise. Requires `support.pendingMail` `ignore`.',
+        responses: {
+          '200': dataResponse(z.object({ id: Id })),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+          '409': apiErrorResponse(409),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const receipt = await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${userIdOf(c)}`,
+          operation: `pendingMail:${id}:restore`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async () => ({ id }),
+        });
+        // A replay after it went through has nothing left to do; one that stopped before does it now.
+        const row = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { id } });
+        if (!receipt.replayed || row?.state === 'ignored')
+          await service().restoreIgnored(id);
+        else if (row?.state === 'retry') await service().retryIncoming(id);
+        return c.json({ data: { id } });
+      },
+    );
     for (const action of ['claim', 'ignore'] as const) {
       routes.post(
         `/pendingMail/:id/${action}`,
@@ -676,6 +1022,27 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         async (c) => {
           const { id } = c.req.valid('param');
           const input = c.req.valid('json');
+          const ownerId =
+            action === 'claim'
+              ? (input as z.infer<typeof claimInput>).ownerId
+              : null;
+          if (ownerId) {
+            if (
+              ownerId !== userIdOf(c) &&
+              !(await ticketPolicy(c.get('authz'), 'assign'))
+            )
+              throw fieldError(
+                'ownerId',
+                'OWNER_INVALID',
+                'Without `assign`, only yourself can be the owner.',
+              );
+            if (!(await activeUsers(root(), [ownerId])).has(ownerId))
+              throw fieldError(
+                'ownerId',
+                'OWNER_INVALID',
+                'The owner does not exist or is disabled.',
+              );
+          }
           const prepared =
             action === 'claim' ? await service().prepareClaim(id) : undefined;
           const result = await executeIdempotentMutation({
@@ -688,7 +1055,13 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             authorizeReplay: async () => undefined,
             execute: async (connection) => {
               if (action === 'claim')
-                return service().claim(connection, id, input, prepared!);
+                return service().claim(
+                  connection,
+                  id,
+                  input,
+                  prepared!,
+                  userIdOf(c),
+                );
               const row = await connection
                 .repository('supportMailMessages')
                 .findOne({ filter: { id } });
@@ -705,7 +1078,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                         f.string('state').eq('retry'),
                       ]),
                     ]),
-                  values: { state: 'ignored', reason: 'MAIL_IGNORED' },
+                  // Ignoring is a decision, not a reason: why it waited for a person stays with it.
+                  values: { state: 'ignored', ignoredAt: new Date() },
                 });
               if (!ignored.updatedCount)
                 throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');

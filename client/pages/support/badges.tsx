@@ -1,6 +1,11 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import {
+  ArchiveIcon,
+  CircleCheckIcon,
+  CircleDotDashedIcon,
+  type LucideIcon,
+  MessageCircleQuestionIcon,
   SignalHighIcon,
   SignalIcon,
   SignalLowIcon,
@@ -460,6 +465,25 @@ const PORTAL_STATUS_TONE = {
   closed: 'neutral',
 } as const satisfies Record<CustomerStatus, string>;
 
+const PORTAL_STATUS_ICON: Readonly<Record<CustomerStatus, LucideIcon>> = {
+  waitingForYou: MessageCircleQuestionIcon,
+  inProgress: CircleDotDashedIcon,
+  resolved: CircleCheckIcon,
+  closed: ArchiveIcon,
+};
+
+/** The mark of a status as the customer is told it, in its badge and wherever else it stands. */
+export function PortalStatusIcon({
+  status,
+  className,
+}: {
+  readonly status: CustomerStatus;
+  readonly className?: string;
+}): ReactElement {
+  const Icon = PORTAL_STATUS_ICON[status];
+  return <Icon aria-hidden='true' className={className} />;
+}
+
 /** A ticket's status as the customer is told it: In progress, Waiting for you, Resolved or Closed. */
 export function PortalStatusBadge({
   status,
@@ -471,6 +495,7 @@ export function PortalStatusBadge({
   const { t } = useTranslation();
   return (
     <StatusBadge tone={PORTAL_STATUS_TONE[status]} size={size}>
+      <PortalStatusIcon status={status} />
       {t(`portal.status.${status}`)}
     </StatusBadge>
   );

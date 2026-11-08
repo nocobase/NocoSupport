@@ -68,3 +68,22 @@ describeMigration('202610300008_create_support_approvals', {
     await expectCollection('tickets').toExist();
   },
 });
+
+describeMigration('202611070060_drop_support_approval_rules', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('approvalRules').not.toExist();
+    // Approvals keep the rule that once picked their approver, as history.
+    await expectCollection('approvals').toHaveField('ruleId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('approvalRules').toHaveField('itemId', {
+      nullable: true,
+    });
+    await expectCollection('approvalRules').toHaveField('approverId', {
+      nullable: false,
+    });
+  },
+});

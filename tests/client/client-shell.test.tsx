@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import {
   createAppSidebarPreferenceStore,
   SidebarPreferenceProvider,
@@ -111,6 +112,64 @@ describe('application shell', () => {
     ).toHaveAttribute('title', 'Expand or collapse navigation');
     expect(
       await screen.findByRole('heading', { name: 'App client is ready' }),
+    ).toBeVisible();
+  });
+
+  it('counts the mail waiting to be claimed on Channels while folded, and beside its entry once open', async () => {
+    const support = createRoute(
+      'support',
+      '/support',
+      'required',
+      HomePage,
+      'application',
+      'Support',
+    );
+    renderApplication('/', true, [
+      {
+        ...support,
+        // A group: no page and no path of its own, as the Support section is declared.
+        path: '',
+        componentLoader: undefined,
+        children: [
+          createRoute(
+            'pendingMail',
+            '/pending-mail',
+            'required',
+            HomePage,
+            'application',
+            'Pending mail',
+          ),
+        ],
+      },
+    ]);
+    // The shell renders without the application's locales: the group is named by its key.
+    const channels = await screen.findByRole('button', {
+      name: 'navigation.channels · 3',
+    });
+    expect(screen.queryByRole('link', { name: /Pending mail/ })).toBeNull();
+    await userEvent.setup().click(channels);
+    expect(
+      await screen.findByRole('link', { name: 'Pending mail · 3' }),
+    ).toBeVisible();
+    // Open, the count is the entry's alone.
+    expect(
+      screen.getByRole('button', { name: 'navigation.channels' }),
+    ).toBeVisible();
+  });
+
+  it('counts my unfinished tickets beside My tickets', async () => {
+    renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    expect(
+      await screen.findByRole('link', { name: 'My tickets · 7' }),
     ).toBeVisible();
   });
 
@@ -296,19 +355,37 @@ function renderApplication(
   );
   const apiClient = {
     // The Inbox entry's count reads the approver's queue (inbox design §3); everything else is the locale sync.
-    request: vi.fn().mockImplementation(({ path }: { path: string }) =>
-      Promise.resolve(
-        path === 'approvals'
-          ? { data: [], meta: { total: 0 } }
-          : {
-              data: {
-                fallback: false,
-                locale: 'en-US',
-                requestedLocale: 'en-US',
-              },
-            },
+    request: vi
+      .fn()
+      .mockImplementation(
+        ({
+          path,
+          query,
+        }: {
+          path: string;
+          query?: Readonly<Record<string, unknown>>;
+        }) =>
+          Promise.resolve(
+            path === 'approvals'
+              ? { data: [], meta: { total: 0 } }
+              : // Pending mail's count, beside its entry in the sidebar.
+                path === 'pendingMail'
+                ? { data: [], meta: { total: 3 } }
+                : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+                  path === 'tickets'
+                  ? {
+                      data: [],
+                      meta: { total: query?.view === 'mine' ? 7 : 0 },
+                    }
+                  : {
+                      data: {
+                        fallback: false,
+                        locale: 'en-US',
+                        requestedLocale: 'en-US',
+                      },
+                    },
+          ),
       ),
-    ),
   };
   // The inbox count's refresh subscribes to realtime; no connection in this shell test.
   const realtimeClient = {

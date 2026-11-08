@@ -12,6 +12,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { supportTitle } from '../support/resources.js';
+import { SupportMailServers } from './support-mail/servers.js';
 import { SupportMailService } from './support-mail/service.js';
 import {
   MAILBOX_SETTINGS,
@@ -25,11 +26,28 @@ import {
 
 export const supportMailToken =
   createServiceToken<SupportMailService>('app/support-mail');
+export const supportMailServersToken = createServiceToken<SupportMailServers>(
+  'app/support-mail-servers',
+);
+
+// How often each mailbox is checked: a provider synchronization, waited for, then the mail it brought taken in.
+const CHECK_MS = 15_000;
+// How soon another process sees a server set up in this one.
+const SERVERS_REFRESH_MS = 60_000;
 
 export default class SupportMailProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-mail';
   private schedule?: ScheduleExecutor;
+  private serversTimer?: ReturnType<typeof setInterval>;
   override register(): void {
+    this.app.container.singleton(
+      supportMailServersToken,
+      () =>
+        new SupportMailServers(
+          this.app.container.resolve(databaseManagerToken),
+          this.app.config,
+        ),
+    );
     this.app.container.singleton(
       supportMailToken,
       () =>
@@ -41,7 +59,11 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
         ),
     );
   }
-  override boot(): Promise<void> {
+  override async boot(): Promise<void> {
+    // Before any provider starts: Mail resumes synchronization in its start, and an account on a server set up here
+    // would otherwise fail, not to be retried, because its provider configuration is not there yet. Migrations run in
+    // the database provider's boot, which comes first.
+    await this.app.container.resolve(supportMailServersToken).refresh();
     const authz = this.app.container.resolve(authorizationToken);
     for (const [id, label, actions] of [
       [MAILBOX_SETTINGS, 'mailboxes', ['read', 'update', 'connect']],
@@ -60,9 +82,18 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       });
       authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
     }
-    return Promise.resolve();
   }
   override async start(): Promise<void> {
+    const servers = this.app.container.resolve(supportMailServersToken);
+    this.serversTimer = setInterval(() => {
+      servers.refresh().catch(() => {
+        this.app.container
+          .resolve(loggingToken)
+          .getLogger('support-mail')
+          .warn('Refreshing the mail servers failed; will try again.');
+      });
+    }, SERVERS_REFRESH_MS);
+    this.serversTimer.unref();
     const poll = async (accountId?: string) => {
       try {
         await this.app.container.resolve(supportMailToken).poll(accountId);
@@ -78,13 +109,14 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       .getScheduleExecutor('app.support-mail');
     await this.schedule.addJob({
       name: 'consume',
-      options: { every: 60_000 },
+      options: { every: CHECK_MS },
       payload: {},
       execute: () => poll(),
     });
     await this.schedule.setup();
   }
   override async shutdown(): Promise<void> {
+    clearInterval(this.serversTimer);
     await this.schedule?.shutdown();
     await this.app.container.resolve(supportMailToken).drain();
   }

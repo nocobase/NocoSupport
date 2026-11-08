@@ -1,8 +1,8 @@
 import { MAIL_REASONS, useMailReason } from './use-mail-reason.js';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId } from 'react';
-import { Field, FieldLabel } from '#components/ui/field';
+import { useId, type ReactNode } from 'react';
+import { Field, FieldDescription, FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -21,6 +21,7 @@ export function TextField({
   type = 'text',
   required = false,
   disabled = false,
+  description,
 }: {
   label: string;
   value: string;
@@ -28,6 +29,8 @@ export function TextField({
   type?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Below the input, inside the field, so it takes the field's spacing. */
+  description?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -41,6 +44,9 @@ export function TextField({
         required={required}
         disabled={disabled}
       />
+      {description ? (
+        <FieldDescription aria-live='polite'>{description}</FieldDescription>
+      ) : null}
     </Field>
   );
 }

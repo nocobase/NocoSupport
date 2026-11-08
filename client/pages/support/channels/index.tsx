@@ -17,6 +17,8 @@ import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
+import { ImpactPriorityCard } from './impact-priority-card.js';
+
 import type { ApiClient } from '../api-clients/types.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { statusOf } from '../errors.js';
@@ -513,6 +515,8 @@ export default function ChannelsPage(): ReactElement {
         {form.can ? <FormChannel /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>
+      {/* Shared by the portal and the customer API, so below the channels rather than in either card. */}
+      {portal.can ? <ImpactPriorityCard /> : null}
     </PageContainer>
   );
 }

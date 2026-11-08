@@ -146,6 +146,11 @@ describe('app client routes', () => {
       ...skipped(['formRequestDetail']),
       { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
+      { name: 'knowledge', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
+      { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
+      { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
+      { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
@@ -154,21 +159,12 @@ describe('app client routes', () => {
         authorizedAs: 'settings:support.tags',
       })),
       ...systemSettingsAuthorizations,
-      ...['approvalItems', 'approvalItemsNew', 'approvalItemsEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.approvalItems' }),
-      ),
-      ...['approvalRules', 'approvalRulesNew', 'approvalRulesEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.approvalRules' }),
-      ),
       // Assignment rules (preset workflows design §5): read opens it, update the editor pages.
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
       ),
       ...[
         'workflows',
-        'workflowPresets',
-        'workflowReminderSettings',
-        'workflowPresetDefinition',
         'workflowDefinitions',
         'workflowDefinition',
         'workflowExecutions',
@@ -212,17 +208,28 @@ describe('app client routes', () => {
         'supportApiClientNew',
         'supportApiClientWebhook',
       ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
-      ...['supportMailboxes', 'supportMailboxNew', 'supportMailboxEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.mailboxes' }),
-      ),
+      ...[
+        'supportMailboxes',
+        'supportMailboxNew',
+        'supportMailboxEdit',
+        'supportMailboxServerEdit',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
       // Settings → GitHub: the connection tasks follow their issues through.
       { name: 'supportGithub', authorizedAs: 'settings:support.github' },
       // Settings → Demo data: import and remove the demo dataset.
+      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      {
+        name: 'supportHelpCenter',
+        authorizedAs: 'settings:support.helpCenter',
+      },
+      { name: 'models', authorizedAs: 'settings:agents.services' },
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
+      // Edit reminder settings over the Notifications page; saving checks the workflow settings item.
+      { name: 'reminderSettings', authorizedAs: 'notification.logs' },
     ]);
   });
 
@@ -239,8 +246,6 @@ describe('app client routes', () => {
         '/settings/default-access',
         '/settings/services',
         '/settings/tags',
-        '/settings/approval-items',
-        '/settings/approval-rules',
         '/settings/assignment-rules',
         '/settings/workflows',
         '/settings/attachments',

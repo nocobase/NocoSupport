@@ -51,10 +51,13 @@ export interface NotificationLogsViewProps {
   readonly loadLogs: (
     signal: AbortSignal,
   ) => Promise<readonly NotificationLogDetails[]>;
+  /** Under another page's title: a section heading, not the page's own. */
+  readonly embedded?: boolean;
 }
 
 export function NotificationLogsView({
   loadLogs,
+  embedded = false,
 }: NotificationLogsViewProps): React.ReactElement {
   const { t } = useTranslation();
 
@@ -102,17 +105,29 @@ export function NotificationLogsView({
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
       <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
         <div>
-          <div className='mb-2 flex items-center gap-2 text-sm font-medium text-primary'>
-            <FileClock className='size-4' />{' '}
-            {t('notificationLogs.logs.deliveryOperations', {
-              defaultValue: 'Delivery operations',
-            })}
-          </div>
-          <h1 className='text-2xl font-semibold tracking-tight'>
-            {t('notificationLogs.logs.title', {
-              defaultValue: 'Notification logs',
-            })}
-          </h1>
+          {/* Application change (recorded in `.agents/rules/components.md`): `embedded` puts the logs under another
+              page's title, as a section with its own heading instead of the page's. */}
+          {embedded ? null : (
+            <div className='mb-2 flex items-center gap-2 text-sm font-medium text-primary'>
+              <FileClock className='size-4' />{' '}
+              {t('notificationLogs.logs.deliveryOperations', {
+                defaultValue: 'Delivery operations',
+              })}
+            </div>
+          )}
+          {embedded ? (
+            <h2 className='text-lg font-semibold'>
+              {t('notificationLogs.logs.title', {
+                defaultValue: 'Notification logs',
+              })}
+            </h2>
+          ) : (
+            <h1 className='text-2xl font-semibold tracking-tight'>
+              {t('notificationLogs.logs.title', {
+                defaultValue: 'Notification logs',
+              })}
+            </h1>
+          )}
           <p className='mt-1 text-sm text-muted-foreground'>
             {t('notificationLogs.logs.recipeDescription', {
               defaultValue:

@@ -1,3 +1,4 @@
+import type { AttachedFile } from '../attachments/types.js';
 import type {
   MailAccountView,
   MailIdentity,
@@ -17,10 +18,24 @@ export interface Mailbox {
   priority: Priority;
   tagIds: string[];
   acknowledge: boolean;
-  ackEn: string;
-  ackZh: string;
-  locale: 'en-US' | 'zh-CN';
+  ack: string;
   syncError: string | null;
+  /** The demo dataset's mailbox, which takes in and sends no mail. */
+  demo?: boolean;
+}
+export interface MailServerInput {
+  name: string;
+  imapHost: string;
+  imapPort: number;
+  imapSecure: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  sentCopyMode: 'server' | 'client';
+}
+export interface MailServer extends MailServerInput {
+  id: string;
+  key: string;
 }
 export interface AccountOptions {
   accounts: MailAccountView[];
@@ -36,10 +51,20 @@ export interface PendingMail {
   from?: { address: string; name?: string };
   preview: string;
   createdAt: string;
+  receivedAt?: string;
+  ignoredAt?: string | null;
+  /** How processed mail went into its ticket, and who did it by hand. */
+  outcome?: 'created' | 'added' | null;
+  processedAt?: string | null;
+  processedBy?: { id: string; name: string } | null;
+  /** The ticket processed mail went into. */
+  ticket?: { id: string; number: number; title: string } | null;
   hasAttachments: boolean;
 }
 export interface PendingDetail extends PendingMail {
   snapshot: { message: MailMessage; ready: boolean };
+  /** Its attachments, opened from Mail until the mail is claimed. */
+  files: AttachedFile[];
 }
 export interface Delivery {
   id: string;

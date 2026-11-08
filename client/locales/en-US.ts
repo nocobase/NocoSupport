@@ -312,6 +312,345 @@ const enUS = {
       'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
+  supportAgents: { assistantSource: 'Ticket assistant' },
+  knowledge: {
+    space: 'Space',
+    spaces: { help: 'Public', internal: 'Internal' },
+  },
+  knowledgeGaps: {
+    title: 'Knowledge gaps',
+    description:
+      'Questions the knowledge base could not answer when drafting a reply. Mark one resolved once the answer is written down.',
+    empty: 'Nothing is waiting to be written down.',
+    question: 'Question',
+    ticket: 'Ticket',
+    createdAt: 'Found',
+    resolve: 'Mark resolved',
+    resolveFailed: 'That did not work. Try again.',
+  },
+  helpCenter: {
+    title: 'Help center',
+    description:
+      'Opens the articles of the Public knowledge space, so that anyone can read and search them with no account.',
+    enabled: 'Open the help center',
+    enabledHint:
+      'Before opening it, make sure customers may see everything in the Public space.',
+    address: 'Address',
+    saved: 'Help center settings saved',
+    changed: 'Someone just changed this. Refresh and try again.',
+    closed: 'The help center is not open yet.',
+    search: 'Search help articles',
+    empty: 'No articles found.',
+    back: 'Back to the help center',
+    notFound: 'This article could not be found.',
+  },
+  ticketAgent: {
+    title: 'Agent',
+    summary: 'Summary',
+    summarizing: 'Writing a summary…',
+    summaryFailed: 'The summary could not be written.',
+    retry: 'Retry',
+    thinking: 'Reading this ticket…',
+    suggestions: 'Suggestions',
+    addTag: 'Add tag',
+    setPriority: 'Set priority',
+    accept: 'Accept',
+    reject: 'Reject',
+    acceptAll: 'Accept all',
+    triage: {
+      line: 'Agent triage suggested {{items}}',
+      none: 'Agent triage: nothing new to suggest',
+      noneWithPriority:
+        'Agent triage judged the priority {{priority}}, nothing new to suggest',
+      priority: 'priority {{priority}}',
+      tag: 'tag {{name}}',
+      item: '{{item}} ({{outcome}})',
+      separator: ', ',
+      reason: 'Why',
+      outcome: {
+        pending: 'waiting',
+        accepted: 'accepted by {{name}}',
+        acceptedNoName: 'accepted',
+        edited: 'accepted with changes by {{name}}',
+        editedNoName: 'accepted with changes',
+        rejected: 'rejected by {{name}}',
+        rejectedNoName: 'rejected',
+        expired: 'expired',
+      },
+    },
+    rejectFailed: 'Could not reject it. Try again.',
+    source: 'Written by AI. Check it before relying on it.',
+    ask: 'Ask the assistant',
+    assistantTitle: 'Ticket assistant',
+    assistantHint:
+      "It can look at this ticket, this company's other tickets and the knowledge base. Only you can see this conversation, and it cannot reach the customer.",
+    assistantPlaceholder: 'Ask about this ticket, or have it write a note',
+    assistantSend: 'Send',
+    assistantClose: 'Close the assistant',
+    assistantStop: 'Stop',
+    assistantThinking: 'Working on it…',
+    assistantBusy: 'The assistant is still answering.',
+    assistantFailed: 'That did not go through. Try again.',
+    assistantInterrupted:
+      'This answer was cut short. It may already have written a note or a tag, so check the ticket before trying again.',
+    tools: {
+      support_get_ticket: 'Read this ticket',
+      support_company_tickets: "Looked at this company's tickets",
+      support_search_knowledge: 'Searched the knowledge base',
+      support_read_article: 'Read an article',
+      support_add_note: 'Wrote an internal note',
+      support_add_tags: 'Added tags',
+    },
+    draft: 'Draft a reply',
+    drafting: 'Drafting…',
+    draftTitle: 'Reply drafted by an agent',
+    followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
+    groupTitle: 'Same problem: {{theme}}',
+    groupOthers_one:
+      '{{count}} other customer’s ticket reports the same thing.',
+    groupOthers_other:
+      '{{count}} other customers’ tickets report the same thing.',
+    groupLink: 'Link to task #{{number}} {{title}}',
+    groupCreate: 'Create a task and link',
+    groupReject: 'Not the same thing',
+    groupLinked: 'Linked to task #{{number}}',
+    groupCreated: 'Created task #{{number}} and linked it',
+    groupFailed: 'It did not go through. Try again shortly.',
+    draftUse: 'Put in the editor',
+    draftFailed: 'The draft could not be written. You can try again.',
+    draftStale: 'The customer has written since, so this draft is out of date.',
+    draftNoSource:
+      'The knowledge base does not back this, so check it before sending.',
+    draftGapNoted: 'The question was added to knowledge gaps.',
+    handoffTitle: 'An agent suggests a person takes this: {{reason}}',
+    handoffReasons: {
+      requestedHuman: 'the customer asked for a person',
+      frustrated: 'the customer is upset',
+      sensitive: 'it concerns money, a contract or security',
+      outOfScope: 'it is not a support question',
+      repeated: 'the customer is asking again',
+      noKnowledge: 'the knowledge base does not answer it',
+      approval: 'it needs an approval',
+    },
+    requestTitle: 'The customer asks for: {{item}}',
+    requestStart: 'Start an approval',
+    requestDismiss: 'No approval needed',
+    followUpApproval: {
+      approved: 'Approval #{{number}} was approved: an agent drafted the reply',
+      rejected: 'Approval #{{number}} was rejected: an agent drafted the reply',
+    },
+    sentReply:
+      'An agent replied to the customer directly, saying in the reply that AI wrote it.',
+    sentFlagged:
+      'This reply from the agent is marked wrong, which counts in its figures.',
+    flag: 'Mark as wrong',
+    flagFailed: 'It was not marked. Try again shortly.',
+  },
+  agentSettings: {
+    title: 'Agent',
+    description:
+      'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It replies to customers by itself only if you let the customer agent send directly.',
+    enabled: 'Turn on the agent',
+    enabledHint: "Ticket content is sent to the selected model's provider.",
+    model: 'Model',
+    chooseModel: 'Choose a model',
+    modelHint: 'Lists the chat models of enabled model services.',
+    noModels: 'No model is available yet. Add a model service first.',
+    manageModels: 'Manage model services',
+    modelRequired: 'Choose a model before turning the agent on.',
+    boundary: 'Boundary',
+    boundaryHint:
+      'How far each kind of action may go now. For now it only proposes and a person decides; acting directly opens once acceptance holds up.',
+    action: 'Action',
+    level: 'Level',
+    acceptance: 'Acceptance',
+    noDecisions: 'No data yet',
+    skills: {
+      title: 'Skills',
+      hint: 'Each capability works by a skill in the skill library. Open one to read or change it; the next run follows what you save. Run the evaluation before changing one.',
+      assistant: 'Ticket assistant',
+      version: 'Version {{version}}',
+      edited: 'Edited',
+      shipped: 'As shipped',
+      notInLibrary: 'Not in the skill library: it runs as shipped',
+      newTitle: 'New skill',
+      detailTitle: 'Skill',
+    },
+    sent: '{{count}} sent directly',
+    trust: {
+      met: 'The figures are there: the customer agent may send directly.',
+      notYet: 'The figures are not there yet, so it cannot send directly.',
+      fellBack:
+        'The figures have fallen below the bar, so the customer agent drafts for a person until they recover.',
+      figures:
+        'Of the latest {{decided}} replies decided, {{unchanged}} went out as drafted ({{percent}}%).',
+      none: 'No reply has been decided yet.',
+      needs:
+        'Sending directly needs at least {{sample}}, with at least {{percent}}% sent as drafted. A reply marked wrong, or followed by the customer asking for a person, counts as a miss.',
+      sample: 'Replies to look at',
+      percent: 'Sent as drafted, at least (%)',
+      barHint:
+        'While it sends, the figures are checked before every reply, and it drafts instead when they fall short. New values count once saved.',
+      invalid:
+        'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
+      notMet: 'The figures are not there yet, so it cannot send directly.',
+    },
+    decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
+    actions: {
+      addTag: 'Add tag',
+      setPriority: 'Set priority',
+      draftReply: 'Draft a reply',
+      customerReply: 'Customer agent reply',
+      followUpReply: 'Follow-up reply',
+      linkTask: 'Same-problem grouping',
+      requestApproval: 'Start an approval',
+    },
+    levels: {
+      suggest: 'Needs confirmation',
+      off: 'Off',
+      auto: 'Act directly (opens once the data supports it)',
+    },
+    triage: 'Triage (tags and priority)',
+    summary: 'Ticket summary',
+    customerAgent: 'Customer agent',
+    customerAgentHint:
+      'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
+    customerLevels: {
+      off: 'Off',
+      test: 'Trying (records only)',
+      suggest: 'Needs confirmation (drafts in the reply box)',
+      auto: 'Send directly (marked as written by AI)',
+    },
+    followUp: 'Draft a follow-up when a task is done',
+    followUpHint:
+      'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    insights: 'Weekly insights',
+    insightsHint:
+      'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
+    review: 'Review replies',
+    reviewHint:
+      'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
+    grouping: 'Find the same problem across customers',
+    groupingHint:
+      'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
+    summaryHint:
+      'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
+    save: 'Save',
+    saved: 'Agent settings saved',
+    changed: 'Someone just changed these settings. Refresh and try again.',
+  },
+  agentInsights: {
+    title: 'Weekly insights',
+    description:
+      'Each week of tickets summed up: how many against the week before, the themes they ran to, and the customers whose tickets jumped. Only the team sees this.',
+    week: '{{start}} to {{end}}',
+    count_one: '{{count}} ticket ({{previous}} the week before)',
+    count_other: '{{count}} tickets ({{previous}} the week before)',
+    themes: 'Themes',
+    theme_one: '{{theme}} ({{count}} ticket)',
+    theme_other: '{{theme}} ({{count}} tickets)',
+    noThemes: 'This week’s tickets had no theme in common.',
+    spikes: 'Customers whose tickets jumped',
+    spike: '{{tickets}} this week, about {{usual}} in a usual week',
+    companyGone: 'Deleted company',
+    emptyTitle: 'No insights yet',
+    empty: 'Once the agents are on, each week of tickets is summed up here.',
+  },
+  replyReviews: {
+    title: 'Reply review',
+    description:
+      'Replies customers were sent, checked for answering what was asked, being right, promising nothing unbacked and their tone. Only the team sees this.',
+    ticket: 'Ticket',
+    author: 'Written by',
+    agent: 'Agent',
+    someone: 'Deleted user',
+    reply: 'Reply',
+    score: 'Score',
+    scoreValue: '{{score}} / 5',
+    issues: 'Issues',
+    noIssues: 'Nothing found',
+    createdAt: 'Reviewed',
+    poorOnly: 'Poor only (2 or under)',
+    averages: 'Last 30 days: colleagues {{person}}, agents {{agent}}',
+    empty:
+      'Nothing has been reviewed yet. Turn on Review replies in the Agent settings, and replies are checked every hour.',
+    authors: {
+      all: 'All replies',
+      person: 'Colleagues’ replies',
+      agent: 'Agents’ replies',
+    },
+    kinds: {
+      unanswered: 'Unanswered',
+      wrong: 'Wrong',
+      promise: 'Unbacked promise',
+      tone: 'Tone',
+    },
+  },
+  agentRuns: {
+    title: 'Runs',
+    description:
+      'Everything an agent did: who authorized it, what came of it, and why it failed.',
+    empty: 'No runs yet. Once the agent is on, new tickets appear here.',
+    refresh: 'Refresh',
+    ticket: 'Ticket',
+    capability: 'Work',
+    status: 'Status',
+    result: 'Result',
+    authorizedBy: 'Authorized by',
+    createdAt: 'Started',
+    ticketGone: 'Ticket deleted',
+    testMode: 'trying',
+    openTickets: 'Open tickets',
+    weekTickets: 'This week’s tickets',
+    insight: '{{themes}} themes, {{spikes}} companies jumped',
+    group_one: '{{theme}} ({{count}} ticket)',
+    group_other: '{{theme}} ({{count}} tickets)',
+    noGroups: 'No shared problem found',
+    sent: 'sent directly',
+    held: {
+      trust: 'drafted: the figures fall short',
+      personReplied: 'drafted: a person has replied',
+      notGrounded: 'drafted: the help center does not support it',
+    },
+    noTags: 'No tag fits',
+    skillVersion: 'Skill version {{version}}',
+    skillShipped: 'Skill as shipped',
+    capabilities: {
+      triage: 'Triage',
+      summary: 'Summary',
+      draft: 'Reply draft',
+      reply: 'Customer agent',
+      followUp: 'Follow-up',
+      grouping: 'Grouping',
+      review: 'Review',
+      insight: 'Weekly insight',
+    },
+    statuses: {
+      queued: 'Queued',
+      running: 'Running',
+      succeeded: 'Done',
+      failed: 'Failed',
+      skipped: 'Skipped',
+    },
+    failure: {
+      config:
+        'The model is unavailable. Check the agent settings and model services.',
+      auth: 'The model service refused the key.',
+      quota: 'The model service has run out of quota.',
+      rateLimit: 'Too many requests: the model service limited them.',
+      network: 'Could not reach the model service.',
+      contextOverflow: "The content is longer than the model's limit.",
+      filtered: "The model service's safety policy stopped the content.",
+      badResponse: 'The model service answered with something unreadable.',
+      aborted: 'The model call timed out.',
+      invalidOutput: 'The model did not answer in the required format.',
+      interrupted: 'Interrupted too many times, so it was given up.',
+      unknown: 'The model call failed.',
+      agentDisabled: 'The agent was turned off.',
+      skillMissing: 'A skill file is missing. Check the deployment.',
+      ticketGone: 'The ticket was deleted.',
+    },
+  },
   webForm: {
     title: 'Web form',
     description:
@@ -353,7 +692,7 @@ const enUS = {
     failed: 'This could not be sent. Please try again.',
   },
   formRequests: {
-    title: 'Form requests',
+    title: 'Forms',
     description:
       'What came in through the web form. Nobody who writes there has proved who they are, so a person decides what becomes of each.',
     empty: 'Nothing is waiting.',
@@ -552,7 +891,7 @@ const enUS = {
     mailboxes: 'Support mailboxes',
     description:
       'Receive customer email and reply from your shared support address.',
-    pending: 'Pending mail',
+    pending: 'Mail',
     pendingHint:
       'Review unfamiliar senders and messages that need attention before creating a ticket.',
     displayName: 'Sender display name',
@@ -563,42 +902,70 @@ const enUS = {
     acknowledge: 'Acknowledgement',
     sync: 'Mail checks',
     syncFailed: 'Mail checks need attention',
-    pollHint: 'Checked every minute',
+    pollHint: 'Checked every 15 seconds',
+    demo: 'Demo',
+    demoNoMail: 'Demo mailbox: no mail in or out',
+    demoHint:
+      'This mailbox comes with the demo data and has no real account behind it: it takes in no new mail, and replies and acknowledgements are recorded, not sent. It goes when the demo data is removed.',
     refresh: 'Refresh',
     addMailbox: 'Add support mailbox',
     editMailbox: 'Edit support mailbox',
     noMailboxes: 'No support mailboxes yet',
     activationHint:
-      'Only messages dated after activation are processed. Turning off a mailbox stops ticket email.',
+      'Once enabled, new mail to this mailbox becomes tickets or goes to pending mail; mail already in the mailbox before then is left alone. Turned off, it takes in no new mail and cannot reply to customers; turned on again, mail that came while it was off is not taken in.',
     sender: 'Mailbox and sender',
     senderHint:
       'Customers see this shared name, regardless of which colleague replies.',
-    serviceUser: 'Service account',
-    chooseServiceUser: 'Choose a service account',
-    createServiceUser: 'Create dedicated service account',
     serviceName: 'Customer support mailbox',
-    account: 'Connected mailbox',
-    chooseAccount: 'Choose a connected mailbox',
     defaults: 'Ticket defaults',
     defaultsHint: 'Applied when a new message creates a ticket.',
     service: 'Default service',
     companyService: 'Use the company’s service',
     priority: 'Priority',
     tags: 'Tags',
-    ackHint: 'Optionally confirm receipt with the new ticket number.',
+    ackHint:
+      'Optionally confirm receipt with the new ticket number. It is sent as written, in whatever language you write it.',
     sendAck: 'Send an acknowledgement for new tickets',
-    language: 'Acknowledgement language',
-    english: 'English',
-    chinese: 'Chinese',
-    ackEn: 'English message',
-    ackZh: 'Chinese message',
+    ackOn: 'Sent for new tickets',
+    ackOff: 'Not sent',
+    ackContent: 'Message',
     numberHint: 'Use {{number}} for the ticket number.',
-    defaultAckEn:
-      'We received your message. Your ticket number is #{{number}}.',
-    defaultAckZh: '已收到您的邮件，工单编号 #{{number}}。',
+    defaultAck:
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
     connect: 'Connect mailbox',
     connectHint:
-      'Connect the shared mailbox to the selected dedicated service account.',
+      'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',
+    authorizeFailed:
+      'Signing in did not finish, so the mailbox is not connected. Try again.',
+    authorizeNotFound:
+      'Signing in finished, but the mailbox it connected was not found. Connect it again.',
+    changeMailbox: 'Change mailbox',
+    server: 'Mail server',
+    serverHint: 'Changes apply to every mailbox connected through this server.',
+    passwordHint:
+      'Most mailboxes need an app password or authorization code here, not the sign-in password.',
+    detecting: 'Finding the mail servers…',
+    detected: 'Connects through {{name}}.',
+    changeServer: 'Change servers',
+    notDetected:
+      'The mail servers for this address were not found. Enter them below.',
+    detectedOauth:
+      'This is a {{name}} mailbox. Connecting opens its sign-in page.',
+    oauthOnly:
+      'This is a {{name}} mailbox. Microsoft mailboxes cannot connect with a password, only by signing in with a Microsoft account. An administrator first registers an app in Microsoft Entra, adds its clientId and clientSecret under mail.providers in the server configuration (config.yml) and restarts the server; this mailbox can then connect here by signing in.',
+    editServer: 'Edit mail server',
+    serverName: 'Name',
+    imapHost: 'IMAP server',
+    imapPort: 'IMAP port',
+    imapSecure: 'IMAP uses TLS from the start',
+    smtpHost: 'SMTP server',
+    smtpPort: 'SMTP port',
+    smtpSecure: 'SMTP uses TLS from the start',
+    sentCopies: 'Sent copies',
+    sentCopyServer: 'The mail server saves them',
+    sentCopyClient: 'NocoSupport saves them',
+    sentCopiesHint:
+      'Replies from customers are matched to tickets through sent copies. Choose NocoSupport when the server does not keep what is sent over SMTP.',
     provider: 'Email provider',
     chooseProvider: 'Choose an email provider',
     connecting: 'Connecting…',
@@ -615,14 +982,47 @@ const enUS = {
     noSubject: '(No subject)',
     noSender: 'Unknown sender',
     noPending: 'No mail waiting for review',
+    pendingView: 'Show',
+    pendingTab: 'Waiting',
+    ignoredTab: 'Ignored',
+    processedTab: 'Processed',
+    ticket: 'Ticket',
+    ticketGone: 'Ticket no longer exists',
+    autoCreated: 'Ticket created automatically',
+    autoAdded: 'Added to the ticket automatically',
+    claimedBy: 'Made a ticket by {{name}}',
+    someone: 'someone',
+    noProcessed: 'No processed mail',
+    noProcessedHint: 'Mail that became a ticket, or went into one, shows here.',
+    noIgnored: 'No ignored mail',
+    message: 'Mail',
+    received: 'Received',
+    ignoredAt: 'Ignored at',
+    noPendingHint:
+      'Mail that needs a person, such as from an unknown sender, shows here.',
+    noIgnoredHint:
+      'Mail ignored by a person or set aside as automatic mail shows here.',
+    restore: 'Process again',
+    restoreHint:
+      'It is processed as if it had just arrived: a ticket when the sender is a contact, back to pending mail otherwise.',
+    restored: 'Mail processed again',
     noBody: 'No message body is available yet.',
-    attachmentsHint:
-      '{{count}} attachments will be saved with the ticket after claiming.',
+    messageBody: 'Message',
+    attachments: 'Attachments',
     claim: 'Create ticket',
+    ticketTitle: 'Ticket title',
     claimed: 'Mail converted to a ticket',
     company: 'Company',
     chooseCompany: 'Choose a company',
-    createContact: 'Create a contact for this sender',
+    existingContact: 'Existing contact',
+    newContact: 'New contact',
+    email: 'Email',
+    phone: 'Phone',
+    jobTitle: 'Job title',
+    addedOnClaim:
+      'This address is added to the contact when the mail becomes a ticket.',
+    otherAddress:
+      'This contact already uses another address. Choose another contact or create one for {{sender}}.',
     contactName: 'Contact name',
     contact: 'Contact',
     chooseContact: 'Choose a matching contact',
@@ -630,7 +1030,7 @@ const enUS = {
     ignore: 'Ignore mail',
     ignoreTitle: 'Ignore “{{subject}}”?',
     ignoreHint:
-      'It will leave the pending list and will not create a ticket when checked again.',
+      'It moves to Ignored and repeated syncs will not create a ticket from it. It can be processed again at any time.',
     ignored: 'Mail ignored',
     retried: 'Mail processing retried',
     ticketMail: 'Email and merging',
@@ -656,8 +1056,20 @@ const enUS = {
     failed:
       'Could not complete this action. Check the current state and try again.',
     reasons: {
+      MAIL_SERVER_IN_USE:
+        'A mailbox is connected through this server. Remove that connection first.',
+      MAIL_SERVER_NOT_FOUND: 'This mail server no longer exists.',
+      MAIL_ADDRESS_TAKEN:
+        'This address is already connected for another user or support mailbox.',
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
+      MAIL_IGNORED: 'Ignored by a person',
+      MAIL_FILTERED:
+        'Filtered: automatic mail such as a bounce or an auto-reply',
+      MAIL_CONTACT_EMAIL_DIFFERS:
+        'This contact already uses another address. Choose another contact or create one.',
+      MAIL_CONTACT_EMAIL_TAKEN:
+        'Another contact of this company already uses the sender’s address.',
       MAIL_CONTENT_INCOMPLETE:
         'The message body is not ready. Recover it in Mail, then retry.',
       MAIL_PROCESSING_FAILED:
@@ -835,6 +1247,16 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
+    agent: 'Agent',
+    agentTeam: 'Agent team',
+    agentRuns: 'Runs',
+    replyReviews: 'Reply review',
+    agentInsights: 'Weekly insights',
+    skills: 'Skills',
+    knowledge: 'Knowledge',
+    knowledgeGaps: 'Knowledge gaps',
+    helpCenter: 'Help center',
+    models: 'Models',
     apiClients: 'API access',
     feishu: 'Feishu',
     slack: 'Slack',
@@ -855,8 +1277,6 @@ const enUS = {
     workflows: 'Workflow management',
     tasks: 'Tasks',
     approvals: 'Approvals',
-    approvalItems: 'Approval items',
-    approvalRules: 'Approval rules',
     assignmentRules: 'Assignment rules',
     attachments: 'Attachments',
     demoData: 'Demo data',
@@ -864,6 +1284,7 @@ const enUS = {
     notificationPreferences: 'Notification settings',
     scheduledTasks: 'Scheduled tasks',
     notificationLogs: 'Notification logs',
+    notifications: 'Notifications',
   },
   // The application's name, read out for the logo on the sign-in pages.
   app: { ...systemEnUS.app, title: 'NocoSupport' },
@@ -937,6 +1358,8 @@ const enUS = {
       decide: 'Decide',
     },
     settings: {
+      agent: 'Agent',
+      helpCenter: 'Help center',
       apiClients: 'API access',
       feishu: 'Feishu',
       slack: 'Slack',
@@ -952,8 +1375,6 @@ const enUS = {
       mailOperations: 'Ticket mail operations',
       services: 'Service catalog',
       tags: 'Tags',
-      approvalItems: 'Approval items',
-      approvalRules: 'Approval rules',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
       attachments: 'Attachments',
@@ -1842,6 +2263,7 @@ const enUS = {
       replyManual: 'Logged reply',
       note: 'Internal note',
       system: 'System',
+      agent: 'Agent',
       customer: 'Customer',
       someone: 'Someone',
     },
@@ -1877,6 +2299,9 @@ const enUS = {
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (customer)',
       customerResolved: '{{actor}} marked it as resolved',
+      viaAgent: '(accepting an agent’s suggestion)',
+      draftedByAgent: 'Drafted by an agent',
+      sentByAgent: 'Sent by AI',
       assignedByRule: 'Assigned to {{to}} by the assignment rule "{{rule}}"',
       assignedByRuleNoName: 'Assigned to {{to}} by an assignment rule',
       autoClosed:
@@ -2214,10 +2639,6 @@ const enUS = {
     retry: 'Retry',
     back: 'Back',
     list: {
-      showUnfinished: 'View unfinished tickets ({{count}})',
-      showUnfinishedAll: 'View unfinished tickets',
-      showFinished: 'View finished tickets ({{count}})',
-      noUnfinished: 'No unfinished tickets',
       greeting: {
         morning: 'Good morning, {{name}}',
         afternoon: 'Good afternoon, {{name}}',
@@ -2229,6 +2650,8 @@ const enUS = {
       services: {
         title: 'Support services',
         none: 'No services in force',
+        from: 'From {{date}}',
+        until: 'Until {{date}}',
       },
       unread: 'New reply',
       title: 'Tickets',
@@ -2237,11 +2660,11 @@ const enUS = {
       descriptionNoCompany: 'Submit problems here and follow their progress.',
       tabs: { label: 'Ticket views', mine: 'Mine', company: "My company's" },
       new: 'New ticket',
-      status: { field: 'Status', open: 'Open', done: 'Done', all: 'All' },
-      group: {
-        label: 'Group',
-        status: 'By status',
-        contact: 'By submitter',
+      status: { all: 'All' },
+      submitter: {
+        label: 'Submitter',
+        search: 'Search submitters',
+        none: 'No matching submitters',
       },
       sort: {
         label: 'Sort',
@@ -2293,10 +2716,11 @@ const enUS = {
       submittedAt: 'Submitted',
       lastActivity: 'Last update',
       support: 'Support · {{name}}',
+      agent: 'AI assistant',
       notFound: 'This ticket does not exist, or you cannot view it.',
       conversation: 'Conversation',
       reopensOnReplyNote:
-        'This ticket has ended. If the problem is still there, reply and it reopens.',
+        'This ticket has ended. If the problem is still there, reply within {{remaining}} and it reopens.',
       closedNote:
         'This ticket has ended and can no longer be replied to. If you still need help, open a new ticket.',
       autoClosedNote:
@@ -2319,8 +2743,10 @@ const enUS = {
     resolve: {
       action: 'Mark as resolved',
       title: 'Mark "{{title}}" as resolved?',
-      description:
-        'The ticket will be marked resolved. You can still add information later, but it will not reopen.',
+      description_one:
+        'The ticket will be marked resolved. If the problem is still there, reply within {{count}} day and it reopens.',
+      description_other:
+        'The ticket will be marked resolved. If the problem is still there, reply within {{count}} days and it reopens.',
       confirm: 'Confirm',
       cancel: 'Cancel',
       done: 'Marked "{{title}}" as resolved',
@@ -2442,9 +2868,6 @@ const enUS = {
       updatedAt: 'Updated',
       comment: 'Comment',
     },
-    anyItem: 'Any item',
-    anyAmount: 'Any amount',
-    ruleWithAmount: '{{item}}, amount ≥ {{amount}}',
     empty: {
       approverTitle: 'No approvals assigned to you',
       approverDescription: 'Approvals submitted to you appear here.',
@@ -2477,15 +2900,18 @@ const enUS = {
       someone: 'Someone',
     },
     approverHint: {
-      rule: 'By rule: {{rule}}',
+      rule: 'Set by the approvers setting',
       manual: 'Picked by hand',
-      atSubmit: 'Chosen by the rules at submission: {{name}}',
-      rematch: 'The rules are applied again when you submit.',
+      atSubmit: 'Set by the approvers setting at submission: {{name}}',
+      rematch:
+        'The approver is settled again from the latest approvers setting at submission.',
       none: 'No approver yet',
-      matching: 'Matching the approval rules…',
-      noRule: 'No rule matches; pick an approver.',
-      ruleFailed: 'The approval rules could not be read.',
-      useRule: 'Use the rule ({{name}})',
+      matching: 'Reading the approvers setting…',
+      noRule: 'No approver is set for this item: choose one.',
+      ruleFailed: "Couldn't read the approvers setting.",
+      useRule: 'Use the approvers setting ({{name}})',
+      choose_one: 'Choose the approver set for this item.',
+      choose_other: 'Choose one of the {{count}} approvers set for this item.',
     },
     actions: {
       submit: 'Submit',
@@ -2497,14 +2923,14 @@ const enUS = {
     },
     submitBlocked: {
       description: 'Add a description first',
-      approver: 'Pick an approver, or add a matching approval rule',
+      approver: 'Choose an approver first',
     },
     submitConfirm: {
       title: 'Submit approval "{{number}}"?',
       description:
         '{{name}} will decide it ({{source}}). It cannot be changed while pending, but you can withdraw it.',
-      ruleNote: 'The approver follows the current approval rules.',
-      noApprover: 'No rule matches now; edit the draft to pick an approver.',
+      ruleNote: 'The approver is settled from the latest approvers setting.',
+      noApprover: 'No approver is settled: edit the draft and choose one.',
       noDescription: 'Add a description first.',
       loadFailed: 'Could not read the approver. Try again.',
       edit: 'Edit',
@@ -2556,6 +2982,7 @@ const enUS = {
       approverRequired: 'Pick an approver before submitting',
       approverSelf: 'You cannot approve your own request',
       approverInvalid: 'This person cannot approve; pick someone else',
+      approverNotConfigured: 'Choose one of the approvers set for this item',
       itemDisabled: 'This item is disabled; pick another',
       sourceItemDisabled: 'The original item is disabled; pick another',
       requiredToSubmit: 'Required to submit',
@@ -2615,105 +3042,6 @@ const enUS = {
         reject: 'Reject',
         withdraw: 'Withdraw',
       },
-    },
-  },
-
-  approvalItems: {
-    title: 'Approval items',
-    description:
-      'What an approval can be for. A disabled item can no longer be picked; existing approvals keep it.',
-    new: 'New item',
-    newTitle: 'New approval item',
-    editTitle: 'Edit approval item',
-    readOnly: 'You can only view this; ask an administrator to change it.',
-    builtIn: 'Built-in',
-    builtInNameHint: 'Leave empty to use the system name.',
-    sortHint: 'Smaller first.',
-    fields: {
-      name: 'Name',
-      approvalCount: 'Approvals',
-      sort: 'Order',
-      enabled: 'Enabled',
-    },
-    created: 'Created item "{{name}}"',
-    saved: 'Saved item "{{name}}"',
-    enabledToast: 'Enabled item "{{name}}"',
-    disabledToast: 'Disabled item "{{name}}"',
-    empty: {
-      title: 'No approval items yet',
-      description: 'Add an item so approvals can use it.',
-      readOnly: 'Ask an administrator to add approval items.',
-    },
-    delete: {
-      title: 'Delete item "{{name}}"?',
-      description: 'This cannot be undone.',
-      done: 'Deleted item "{{name}}"',
-      inUse: 'Approvals use this item; disable it instead.',
-      builtIn: 'Built-in items cannot be deleted; disable it instead.',
-    },
-    form: {
-      nameRequired: 'Enter a name',
-      nameTaken: 'An item with this name exists',
-      sortInvalid: 'Enter a whole number',
-    },
-  },
-
-  approvalRules: {
-    title: 'Approval rules',
-    description:
-      'On submission, the first matching rule from the top decides who approves.',
-    note: 'Rules apply only when an approval is submitted; submitted approvals are not affected by changes.',
-    new: 'New rule',
-    newTitle: 'New approval rule',
-    editTitle: 'Edit approval rule',
-    readOnly: 'You can only view this; ask an administrator to change it.',
-    fields: {
-      order: 'Order',
-      item: 'Item',
-      minAmount: 'Minimum amount',
-      approver: 'Approver',
-      enabled: 'Enabled',
-    },
-    minAmountValue: '≥ {{amount}}',
-    minAmountHint:
-      'Applies when the amount is at least this; leave empty for any amount (including none).',
-    orderHint: 'New rules go last; reorder them in the list.',
-    approverDisabled: 'Approver disabled',
-    approverDisabledHint: 'This rule is skipped.',
-    itemDisabled: 'Item disabled',
-    unknownPerson: 'Deleted user',
-    moveUp: 'Move up',
-    moveDown: 'Move down',
-    moveFailed: 'The order did not change. Try again later.',
-    moveChanged: 'The rules just changed; they have been refreshed.',
-    created: 'Created rule {{order}}',
-    createdLast: 'Created approval rule',
-    saved: 'Saved rule {{order}}',
-    enabledToast: 'Enabled rule {{order}}',
-    disabledToast: 'Disabled rule {{order}}',
-    rowActions: 'Actions for rule {{order}}',
-    enableRule: 'Enable rule {{order}}',
-    disable: {
-      title: 'Disable rule {{order}}?',
-      description:
-        'Approvals will no longer get their approver from this rule.',
-      confirm: 'Disable',
-    },
-    empty: {
-      title: 'No approval rules yet',
-      description:
-        'Add a rule so submitted approvals get their approver automatically.',
-      readOnly: 'Ask an administrator to add approval rules.',
-    },
-    delete: {
-      title: 'Delete rule {{order}}?',
-      description:
-        'Submissions will no longer use this rule to choose an approver.',
-      done: 'Deleted rule {{order}}',
-    },
-    form: {
-      approverRequired: 'Pick an approver',
-      amountInvalid: 'Enter an amount of 0 or more with at most two decimals',
     },
   },
 
@@ -2791,7 +3119,6 @@ const enUS = {
     title: 'Workflow management',
     description: 'Business processes and their runs.',
     tabs: {
-      presets: 'Presets',
       definitions: 'Definitions',
       executions: 'Executions',
     },
@@ -2806,7 +3133,8 @@ const enUS = {
         autoClose_other: 'After {{count}} days',
         reopen_one: 'Customer replies within {{count}} day',
         reopen_other: 'Customer replies within {{count}} days',
-        customerResolved: 'Customer confirms resolved',
+        customerResolved: 'Customer resolves',
+        groups: { unfinished: 'Unfinished', ended: 'Ended' },
         routesLabel: 'Changes no person makes',
         route: '{{from}} to {{to}}: {{label}}',
         listSeparator: ', ',
@@ -2825,10 +3153,8 @@ const enUS = {
     approvals: {
       title: 'Approval process',
       description:
-        'Approvals go from draft to pending, then approved, rejected or withdrawn. The approver is chosen by the approval rules on submission.',
+        'Approvals go from draft to pending, then approved, rejected or withdrawn. The approver is chosen by the approvers setting on submission.',
       diagramLabel: 'Approval process diagram',
-      approverCard: 'Approver',
-      rulesLink: 'Set approval rules',
     },
 
     empty: 'No workflows yet',
@@ -2896,31 +3222,27 @@ const enUS = {
       },
     },
     params: {
-      reopenWithinDays: 'Days a done ticket can be reopened',
-      hint: 'Within this period a done ticket can be reopened; after it, create a new ticket.',
+      reopenWithinDays: 'Days after a ticket ends that it can be reopened',
       unit: 'days',
       invalid: 'Enter a whole number from 1 to 90',
       effective: 'Applies at once to every done ticket.',
       groups: {
         waitingCustomer: 'Waiting for the customer',
-        taskReturn: 'Tell the owner when a task is done',
         reopening: 'Reopening',
+        approvers: 'Approvers',
       },
       enabled: 'Enabled',
-      enabledHint:
-        'Saved with the parameters below; the switch on Presets applies at once.',
+      approversDescription:
+        'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone.',
+      approversPlaceholder: 'Choose people or roles',
+      approversNone: 'None set: the applicant chooses',
+      optionGroups: { role: 'Roles', user: 'People' },
       remindAfterDays: 'Remind the owner after',
-      remindAfterDaysHint:
-        'After the ticket has waited this many days for the customer, remind its owner.',
       closeAfterDays: 'Close after',
-      closeAfterDaysHint:
-        'If there is still no reply after this many days, close the ticket (status Closed).',
       closeAfterRemind: 'The closing day must come after the reminder.',
       daysRange: 'Enter a whole number from {{min}} to {{max}}',
       waitingTiming:
-        'Calendar days from when the ticket started waiting for the customer; changing the status and back starts again. Applies from the next check; closed tickets are not reopened.',
-      taskReturnExplain:
-        'Task done: owners of its linked open tickets are told in their inbox, unless they completed it. The status stays.',
+        'Calendar days from when the ticket starts waiting for the customer; a status change restarts them.',
       invalidValues: "These values aren't accepted. Check them and try again.",
       savedGroup: 'Saved the "{{group}}" parameters',
       conflict:
@@ -2935,9 +3257,7 @@ const enUS = {
         'You can view the parameters; changing them needs an administrator.',
       configureLabel: 'Set {{label}}',
       nodeLinks: {
-        reopening: 'Reopening',
         waitingCustomer: 'Waiting for the customer',
-        taskReturn: 'After a task',
       },
       rulesLink: 'Assignment rules',
       saved: 'Saved workflow parameters',
@@ -3011,6 +3331,24 @@ const enUS = {
         sentence:
           'GitHub no longer shows this task’s issue. Check it, or stop following it.',
       },
+      customerSpike: {
+        label: 'A customer’s tickets jumped',
+        sentence:
+          '{{tickets}} tickets this week; a usual week has about {{usual}}.',
+        thisWeek: 'This week',
+        usual: 'A usual week',
+      },
+      agentHandoff: {
+        label: 'Agent hands over',
+        sentence: 'Because {{reason}}. Please take this ticket.',
+      },
+      agentRunFailed: {
+        label: 'Agent run failed',
+        sentence:
+          'An agent could not analyze this ticket. Handling it is not affected.',
+        installation:
+          'The agent cannot call its model. Check the model services. You will not be told again today.',
+      },
       ticketReplyUndelivered: {
         label: 'Reply not delivered to the customer',
         sentence:
@@ -3080,6 +3418,12 @@ const enUS = {
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
       taskSyncFailed: 'When a task you own can no longer read its GitHub issue',
+      agentHandoff:
+        'When the customer agent thinks a person should take a ticket you own',
+      customerSpike:
+        'When a company you own sends more than twice its usual tickets in a week',
+      agentRunFailed:
+        'When an agent could not work on a ticket you own, or cannot call its model',
       ticketReplyUndelivered:
         'When a reply on a ticket you own could not be sent to its group or number',
       ticketAssigned:
@@ -3227,6 +3571,8 @@ const enUS = {
     },
   },
   supportNotificationLogs: {
+    description:
+      'The reminders sent automatically, and the delivery record of every notification.',
     loadFailed: "Couldn't load the notification logs. Try again.",
     forbidden: "You don't have permission to view the notification logs.",
     sessionExpired: 'Your session has expired. Sign in again.',
@@ -3244,6 +3590,11 @@ const enUS = {
       quote: 'Quote',
       insertFile: 'Insert an image or file here',
       emoji: 'Emoji',
+      link: 'Link',
+      linkAddress: 'Link address',
+      linkInvalid: 'Enter a web address or an email address.',
+      linkApply: 'Apply',
+      unlink: 'Remove link',
       emojiSearch: 'Search emoji',
       emojiEmpty: 'No emoji found',
       emojiGroups: {
@@ -3421,9 +3772,6 @@ const enUS = {
       title: 'Auto-assignment',
       description:
         'Assign new tickets without an owner by the assignment rules.',
-      summary:
-        '{{enabled}} of {{count}} rules enabled, checked in order; unmatched tickets stay unassigned',
-      summaryNone: 'No rules yet; new tickets stay unassigned',
       offConfirm:
         'New tickets will no longer be assigned automatically. Assigned tickets are not affected.',
     },
@@ -3431,22 +3779,11 @@ const enUS = {
       title: 'Waiting for the customer',
       description:
         'When a ticket waits too long for the customer, remind its owner, then close it.',
-      summary:
-        'Remind the owner after {{remindText}} without a reply; close after {{closeText}}',
-      offConfirm:
-        'Owners are no longer reminded and waiting tickets are no longer closed. Closed tickets are not reopened.',
-    },
-    taskReturn: {
-      title: 'Tell the owner when a task is done',
-      description:
-        "When a task is done, the owners of its linked tickets are told. The tickets' status stays.",
-      summary: 'Owners of linked tickets are notified',
-      offConfirm: "Owners aren't told when a task is done.",
     },
     portalImpact: {
-      title: 'Priority from the customer portal',
+      title: 'Priority by impact',
       description:
-        'Customers choose an impact when submitting a ticket in the portal, and the ticket starts with the priority set here. Staff can change it afterwards.',
+        'A ticket a customer submits in the portal, or one created through the API with an impact, starts with the priority set here. Staff can change it afterwards.',
       changed:
         'Someone just changed this setting. The latest is shown; choose again.',
       failed: "Couldn't save. Try again in a moment.",
@@ -3455,7 +3792,6 @@ const enUS = {
       title: 'Reopening window',
       description:
         'A done ticket can be reopened within the window; after it, open a new ticket.',
-      summary: 'Can be reopened within {{daysText}} of being done',
     },
     reminders: {
       title: 'Reminders',
@@ -3492,8 +3828,6 @@ const enUS = {
       check: 'Check',
       notSavedYet: 'Not saved yet; you can save again.',
     },
-    editParameters: 'Edit parameters',
-    manageRules: 'Manage assignment rules',
     edit: 'Edit',
     offTitle: 'Turn off "{{preset}}"?',
     offButton: 'Turn off',
@@ -3507,6 +3841,7 @@ const enUS = {
     readOnly: 'You can view presets; changing them needs an administrator.',
   },
   assignmentRules: {
+    unknownPerson: 'Deleted user',
     title: 'Assignment rules',
     description:
       'Tickets created without an owner are assigned by these rules.',

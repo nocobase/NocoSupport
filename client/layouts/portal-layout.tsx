@@ -99,16 +99,13 @@ export function PortalLayout({ routes }: PortalLayoutProps): ReactElement {
                 <span className='truncate text-sm font-medium'>
                   {t('portal.header.title')}
                 </span>
-                {/* The company name, or its skeleton while /portal/me loads; nothing (no separator) when it failed. */}
-                {me || !request.error ? (
-                  <span className='hidden min-w-0 items-center gap-1 text-sm text-muted-foreground sm:flex'>
-                    <span aria-hidden='true'>·</span>
-                    {me ? (
-                      <span className='truncate'>{me.company.name}</span>
-                    ) : (
-                      <Skeleton className='h-4 w-24' />
-                    )}
+                {/* Whose portal this is, set apart as a label, or its skeleton while /portal/me loads; nothing when it failed. */}
+                {me ? (
+                  <span className='hidden max-w-64 min-w-0 truncate rounded-md bg-tint px-2 py-0.5 text-xs text-muted-foreground sm:block'>
+                    {me.company.name}
                   </span>
+                ) : !request.error ? (
+                  <Skeleton className='hidden h-5 w-24 sm:block' />
                 ) : null}
               </div>
               <TooltipProvider>
