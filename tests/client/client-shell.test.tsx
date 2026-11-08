@@ -130,6 +130,22 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
+  it('counts my unfinished tickets beside My tickets', async () => {
+    renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    expect(
+      await screen.findByRole('link', { name: 'My tickets · 7' }),
+    ).toBeVisible();
+  });
+
   it('renders no Settings or Inbox entry in the header', async () => {
     renderApplication('/', true);
     await screen.findByRole('heading', { name: 'App client is ready' });
@@ -312,22 +328,37 @@ function renderApplication(
   );
   const apiClient = {
     // The Inbox entry's count reads the approver's queue (inbox design §3); everything else is the locale sync.
-    request: vi.fn().mockImplementation(({ path }: { path: string }) =>
-      Promise.resolve(
-        path === 'approvals'
-          ? { data: [], meta: { total: 0 } }
-          : // Pending mail's count, beside its entry in the sidebar.
-            path === 'pendingMail'
-            ? { data: [], meta: { total: 3 } }
-            : {
-                data: {
-                  fallback: false,
-                  locale: 'en-US',
-                  requestedLocale: 'en-US',
-                },
-              },
+    request: vi
+      .fn()
+      .mockImplementation(
+        ({
+          path,
+          query,
+        }: {
+          path: string;
+          query?: Readonly<Record<string, unknown>>;
+        }) =>
+          Promise.resolve(
+            path === 'approvals'
+              ? { data: [], meta: { total: 0 } }
+              : // Pending mail's count, beside its entry in the sidebar.
+                path === 'pendingMail'
+                ? { data: [], meta: { total: 3 } }
+                : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+                  path === 'tickets'
+                  ? {
+                      data: [],
+                      meta: { total: query?.view === 'mine' ? 7 : 0 },
+                    }
+                  : {
+                      data: {
+                        fallback: false,
+                        locale: 'en-US',
+                        requestedLocale: 'en-US',
+                      },
+                    },
+          ),
       ),
-    ),
   };
   // The inbox count's refresh subscribes to realtime; no connection in this shell test.
   const realtimeClient = {

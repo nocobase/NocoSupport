@@ -529,7 +529,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.support' },
     children: [
       {
-        // My tickets: beside all tickets, the first of the section. No count beside it (design §10).
+        // My tickets: beside all tickets, the first of the section, its unfinished tickets counted beside it.
         name: 'myTickets',
         path: '/my-tickets',
         auth: 'required',

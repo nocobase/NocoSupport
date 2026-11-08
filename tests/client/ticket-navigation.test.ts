@@ -128,6 +128,13 @@ describe('tickets in the sidebar', () => {
       (child) => child.route.name === 'tickets-group-status',
     );
     expect(status?.children).toHaveLength(5);
+    // The statuses fold at their heading, open at first; only SLA risk stays always shown.
+    expect(status?.fold).toBe('open');
+    expect(
+      ticketsItem()?.children.find(
+        (child) => child.route.name === 'tickets-group-sla',
+      )?.fold,
+    ).toBeUndefined();
     for (const child of status?.children ?? [])
       expect(child.route.navigation?.icon).toBeDefined();
   });
@@ -142,7 +149,7 @@ describe('tickets in the sidebar', () => {
     const group = extend(
       buildRouteNavigation(routes, new Set()),
     )[0]?.children[0]?.children.at(-1);
-    expect(group).toMatchObject({ section: true, foldedByDefault: true });
+    expect(group).toMatchObject({ section: true, fold: 'closed' });
     expect(group?.route.navigation?.title).toBe('navigation.ticketViews.tags');
     expect(
       group?.children.map((child) => [

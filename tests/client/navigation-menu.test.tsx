@@ -207,6 +207,47 @@ describe('sections', () => {
     expect(screen.getByRole('group', { name: 'Business' })).toBeVisible();
   });
 
+  // An open section remembers being folded; a folded one, such as Tags, starts folded again on the next visit.
+  it.each([
+    { fold: 'open' as const, expanded: true, next: false },
+    { fold: 'closed' as const, expanded: false, next: false },
+  ])(
+    'folds a $fold section at its heading, and the next visit shows it expanded: $next',
+    async ({ fold, expanded, next }) => {
+      const user = userEvent.setup();
+      // As All tickets' Status and Tags: a section inside an entry's sub-menu.
+      const parent: RouteNavigationItem = {
+        route: page('Flows'),
+        children: [{ ...group, section: true, fold }],
+      };
+      const { unmount } = render(shell([parent], routeKey(page('Flows'))), {
+        wrapper: I18n,
+      });
+      const heading = screen.getByRole('button', { name: 'Group' });
+      expect(heading).toHaveAttribute('aria-expanded', String(expanded));
+      await user.click(heading);
+      expect(heading).toHaveAttribute('aria-expanded', String(!expanded));
+      unmount();
+      render(shell([parent], routeKey(page('Flows'))), { wrapper: I18n });
+      expect(screen.getByRole('button', { name: 'Group' })).toHaveAttribute(
+        'aria-expanded',
+        String(next),
+      );
+    },
+  );
+
+  it('opens a folded section by itself while its page is shown', () => {
+    const parent: RouteNavigationItem = {
+      route: page('Flows'),
+      children: [{ ...group, section: true, fold: 'closed' }],
+    };
+    render(shell([parent], routeKey(child)), { wrapper: I18n });
+    expect(screen.getByRole('button', { name: 'Group' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
   it('shows a section entries as icons, not a popup, in the collapsed sidebar', () => {
     setCollapsed(true);
     render(shell([group], routeKey(child)), { wrapper: I18n });
@@ -265,6 +306,45 @@ describe('entry counts', () => {
     const archive = screen.getByRole('link', { name: 'archive' });
     expect(
       archive.parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+    ).toBeNull();
+  });
+
+  it('shows a count beside an entry in a sub-menu and in a section inside it', () => {
+    const parent: RouteNavigationItem = {
+      route: page('tickets'),
+      children: [
+        { route: page('unassigned'), children: [] },
+        {
+          section: true,
+          route: { ...page('sla'), componentLoader: undefined },
+          children: [
+            { route: page('breached'), children: [] },
+            { route: page('warning'), children: [] },
+          ],
+        },
+      ],
+    };
+    render(
+      shell([parent], routeKey(page('unassigned')), false, {
+        unassigned: 4,
+        breached: 2,
+      }),
+      { wrapper: I18n },
+    );
+    for (const [name, count] of [
+      ['unassigned', '4'],
+      ['breached', '2'],
+    ] as const) {
+      const link = screen.getByRole('link', { name: `${name} · ${count}` });
+      expect(link).toHaveClass('pr-8');
+      expect(
+        link.parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+      ).toHaveTextContent(count);
+    }
+    expect(
+      screen
+        .getByRole('link', { name: 'warning' })
+        .parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
     ).toBeNull();
   });
 

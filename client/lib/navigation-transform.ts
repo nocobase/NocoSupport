@@ -71,8 +71,10 @@ export function ticketViewNavigation(
     const section = (
       key: string,
       children: readonly RouteNavigationItem[],
+      fold?: RouteNavigationItem['fold'],
     ): RouteNavigationItem => ({
       section: true,
+      ...(fold ? { fold } : {}),
       route: {
         ...route,
         name: `tickets-group-${key}`,
@@ -89,7 +91,8 @@ export function ticketViewNavigation(
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),
         section('sla', TICKET_MENU_SLA_VIEWS.map(viewEntry)),
-        section('status', TICKET_STATUSES.map(statusEntry)),
+        // Every status is a long list the person may put away; it shows open until they do.
+        section('status', TICKET_STATUSES.map(statusEntry), 'open'),
       ],
     };
   });
@@ -124,7 +127,7 @@ export function ticketTagNavigation(
         ...item.children,
         {
           section: true,
-          foldedByDefault: true,
+          fold: 'closed',
           route: {
             ...route,
             name: 'tickets-group-tags',
