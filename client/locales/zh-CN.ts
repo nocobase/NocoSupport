@@ -804,6 +804,8 @@ const zhCN: AppResource = {
     ackHint:
       '可在建单后自动发送带工单编号的确认邮件，用什么语言写就以什么语言发送。',
     sendAck: '新工单自动发送确认邮件',
+    ackOn: '建单后自动发送',
+    ackOff: '不发送',
     ackContent: '邮件内容',
     numberHint: '使用 {{number}} 插入工单编号。',
     defaultAck:
@@ -857,6 +859,10 @@ const zhCN: AppResource = {
     processedTab: '已处理',
     ticket: '工单',
     ticketGone: '工单已不存在',
+    autoCreated: '自动建单',
+    autoAdded: '自动归入工单',
+    claimedBy: '{{name}} 手动转为工单',
+    someone: '有人',
     noProcessed: '没有已处理的邮件',
     noProcessedHint: '转成工单或归入已有工单的邮件会显示在这里。',
     noIgnored: '没有已忽略的邮件',

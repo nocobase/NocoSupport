@@ -51,6 +51,10 @@ export interface PendingMail {
   createdAt: string;
   receivedAt?: string;
   ignoredAt?: string | null;
+  /** How processed mail went into its ticket, and who did it by hand. */
+  outcome?: 'created' | 'added' | null;
+  processedAt?: string | null;
+  processedBy?: { id: string; name: string } | null;
   /** The ticket processed mail went into. */
   ticket?: { id: string; number: number; title: string } | null;
   hasAttachments: boolean;

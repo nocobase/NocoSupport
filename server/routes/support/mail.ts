@@ -42,6 +42,7 @@ import {
   requireSettings,
   str,
   userIdOf,
+  userNames,
   type SupportEnv,
   Page,
   PageSize,
@@ -121,6 +122,10 @@ const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   receivedAt: z.unknown(),
   // When it was ignored, by a person or the automatic filter; null while it waits.
   ignoredAt: z.unknown(),
+  // How processed mail went into its ticket: opened it or was added to it, and who did it by hand (null on its own).
+  outcome: z.enum(['created', 'added']).nullable(),
+  processedAt: z.unknown(),
+  processedBy: z.object({ id: Id, name: z.string() }).nullable(),
   // The ticket processed mail went into; null otherwise or once that ticket is gone.
   ticket: z
     .object({ id: Id, number: z.number(), title: z.string() })
@@ -741,6 +746,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             { id: str(t.id), number: Number(t.number), title: str(t.title) },
           ]),
         );
+        const people = await userNames(
+          database,
+          rows.map((r) => r.processedById).filter(Boolean),
+        );
         return c.json({
           data: rows.map((r) => {
             const item: unknown =
@@ -770,6 +779,17 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               receivedAt: message.receivedAt ?? r.createdAt,
               ignoredAt: r.ignoredAt ?? null,
               ticket: tickets.get(str(r.ticketId)) ?? null,
+              outcome:
+                r.outcome === 'created' || r.outcome === 'added'
+                  ? r.outcome
+                  : null,
+              processedAt: r.processedAt ?? null,
+              processedBy: r.processedById
+                ? (people.get(str(r.processedById)) ?? {
+                    id: str(r.processedById),
+                    name: '',
+                  })
+                : null,
               subject: message.subject,
               from: message.from ?? null,
               preview: (message.preview ?? message.text ?? '').slice(0, 500),
@@ -993,7 +1013,13 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             authorizeReplay: async () => undefined,
             execute: async (connection) => {
               if (action === 'claim')
-                return service().claim(connection, id, input, prepared!);
+                return service().claim(
+                  connection,
+                  id,
+                  input,
+                  prepared!,
+                  userIdOf(c),
+                );
               const row = await connection
                 .repository('supportMailMessages')
                 .findOne({ filter: { id } });

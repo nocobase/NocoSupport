@@ -299,6 +299,46 @@ it('lists processed mail with the ticket it went into, each row opening that tic
     '/tickets/all/ticket-1',
   );
 });
+it('says how processed mail went in: on its own or by whose hand', async () => {
+  const processed = (id: string, extra: object) => ({
+    ...pending,
+    id,
+    state: 'processed',
+    reason: null,
+    ticket: { id: `ticket-${id}`, number: 1, title: `Ticket ${id}` },
+    ...extra,
+  });
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'processed'
+        ? {
+            data: [
+              processed('a', { outcome: 'created', processedBy: null }),
+              processed('b', { outcome: 'added', processedBy: null }),
+              processed('c', {
+                outcome: 'created',
+                processedBy: { id: 'u1', name: 'Zhang San' },
+              }),
+              processed('d', { outcome: null, processedBy: null }),
+            ],
+            meta: { total: 4 },
+          }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+  );
+  expect(await screen.findByText(enUS.mail.autoCreated)).toBeInTheDocument();
+  expect(screen.getByText(enUS.mail.autoAdded)).toBeInTheDocument();
+  expect(
+    screen.getByText(enUS.mail.claimedBy.replace('{{name}}', 'Zhang San')),
+  ).toBeInTheDocument();
+  // Mail processed before this was recorded says nothing rather than guess.
+  expect(screen.getAllByText(/automatically|Made a ticket/)).toHaveLength(3);
+});
 it('lists ignored mail apart and processes one again from its page', async () => {
   const restore = vi.fn(() => ({ data: { id: pending.id } }));
   const ignored = {

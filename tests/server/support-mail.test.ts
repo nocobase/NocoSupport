@@ -98,6 +98,12 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   });
   expect(messages).toHaveLength(1);
   expect(messages[0]!.state).toBe('processed');
+  // It opened its ticket on its own: nobody claimed it.
+  expect(messages[0]).toMatchObject({
+    outcome: 'created',
+    processedById: null,
+  });
+  expect(messages[0]!.processedAt).toBeTruthy();
   const ticket = (
     await w.rows('tickets', { id: String(messages[0]!.ticketId) })
   )[0]!;
@@ -370,10 +376,22 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   expect(
     await w.rows('contacts', { email: 'stranger@example.test' }),
   ).toHaveLength(1);
-  expect(
-    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
-      .state,
-  ).toBe('processed');
+  const [claimed] = await w.rows('supportMailMessages', {
+    id: String(pending!.id),
+  });
+  expect(claimed).toMatchObject({
+    state: 'processed',
+    outcome: 'created',
+    processedById: w.admin.user.id,
+  });
+  // The processed list names who made it a ticket.
+  const listed = (
+    await send(w.admin, 'GET', '/pendingMail?view=processed')
+  ).body.data.find((m: { id: string }) => m.id === pending!.id);
+  expect(listed).toMatchObject({
+    outcome: 'created',
+    processedBy: { id: w.admin.user.id },
+  });
   const ignored = w.message({ from: { address: 'ignore@example.test' } });
   await w.poll();
   const row = (

@@ -739,6 +739,8 @@ export class SupportMailService {
     contact: Row,
     existing?: Row,
     incomingFiles: readonly File[] = [],
+    // Who turned it into a ticket by hand; nobody when it went in on its own.
+    claimedById: string | null = null,
   ) {
     const company = await connection
       .repository('companies')
@@ -862,6 +864,9 @@ export class SupportMailService {
         reason: null,
         ticketId,
         entryId: str(entry.id),
+        outcome: created ? 'created' : 'added',
+        processedAt: new Date(),
+        processedById: claimedById,
       },
     });
     if (created && mailbox.acknowledge) {
@@ -968,6 +973,8 @@ export class SupportMailService {
       jobTitle?: string;
     },
     prepared: { item: IncomingMail; files: File[] },
+    // The person claiming it, recorded as who turned it into a ticket.
+    claimedById: string | null = null,
   ) {
     const row = await connection.repository('supportMailMessages').findOne({
       filter: (f) =>
@@ -1035,6 +1042,7 @@ export class SupportMailService {
       contact,
       target.ticket,
       files,
+      claimedById,
     );
     const converted = await connection
       .repository('supportMailMessages')

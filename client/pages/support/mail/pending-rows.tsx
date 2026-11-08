@@ -105,21 +105,37 @@ export function PendingMailRow({
       <div className={cn(REASON_COLUMN, 'min-w-0')}>
         {/* Processed mail names the ticket it went into instead of why it waited. */}
         {mail.state === 'processed' ? (
-          mail.ticket ? (
-            <span
-              className='block truncate text-sm'
-              title={`#${mail.ticket.number} ${mail.ticket.title}`}
-            >
-              <span className='text-muted-foreground tabular-nums'>
-                #{mail.ticket.number}
-              </span>{' '}
-              {mail.ticket.title}
-            </span>
-          ) : (
-            <span className='text-sm text-muted-foreground'>
-              {t('mail.ticketGone')}
-            </span>
-          )
+          <div className='flex min-w-0 flex-col gap-0.5'>
+            {mail.ticket ? (
+              <span
+                className='block truncate text-sm'
+                title={`#${mail.ticket.number} ${mail.ticket.title}`}
+              >
+                <span className='text-muted-foreground tabular-nums'>
+                  #{mail.ticket.number}
+                </span>{' '}
+                {mail.ticket.title}
+              </span>
+            ) : (
+              <span className='text-sm text-muted-foreground'>
+                {t('mail.ticketGone')}
+              </span>
+            )}
+            {/* How it went in: on its own, as a new ticket or into one, or by someone's hand. */}
+            {mail.outcome ? (
+              <span className='truncate text-xs text-muted-foreground'>
+                {mail.processedBy
+                  ? t('mail.claimedBy', {
+                      name: mail.processedBy.name || t('mail.someone'),
+                    })
+                  : t(
+                      mail.outcome === 'created'
+                        ? 'mail.autoCreated'
+                        : 'mail.autoAdded',
+                    )}
+              </span>
+            ) : null}
+          </div>
         ) : (
           <StatusBadge
             tone={ignored ? 'neutral' : 'warning'}

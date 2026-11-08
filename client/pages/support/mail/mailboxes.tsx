@@ -2,14 +2,15 @@ import { useMailReason } from './use-mail-reason.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
+import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { DataTable } from '#components/data-table';
 import { Button } from '#components/ui/button';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -23,6 +24,20 @@ export default function MailboxesPage() {
     action: 'update',
   });
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
+  // No refresh button: mail is checked every minute, so whether a mailbox's check failed is read again at that pace,
+  // and at once when the page is looked at again.
+  const { reload } = request;
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') reload();
+    };
+    const timer = setInterval(again, 60_000);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [reload]);
   const editPath = (mailbox: Mailbox) => ({
     pathname: `${encodeURIComponent(mailbox.id)}/edit`,
     search: location.search,
@@ -49,16 +64,18 @@ export default function MailboxesPage() {
       id: 'enabled',
       header: t('mail.status'),
       cell: ({ row }) => (
-        <Badge variant='outline'>
+        // As every status in the lists reads: green while it works, grey while it is off.
+        <StatusBadge tone={row.original.enabled ? 'success' : 'neutral'}>
           {t(row.original.enabled ? 'mail.enabled' : 'mail.disabled')}
-        </Badge>
+        </StatusBadge>
       ),
     },
     {
       id: 'acknowledge',
       header: t('mail.acknowledge'),
+      // Said as what happens, not yes or no.
       cell: ({ row }) =>
-        t(row.original.acknowledge ? 'support.yes' : 'support.no'),
+        t(row.original.acknowledge ? 'mail.ackOn' : 'mail.ackOff'),
     },
     {
       id: 'syncError',
@@ -77,10 +94,6 @@ export default function MailboxesPage() {
           description={t('mail.description')}
           actions={
             <>
-              <Button variant='outline' onClick={request.reload}>
-                <RefreshCwIcon data-icon='inline-start' />
-                {t('mail.refresh')}
-              </Button>
               {can.can ? (
                 <Button
                   render={

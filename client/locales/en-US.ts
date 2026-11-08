@@ -856,6 +856,8 @@ const enUS = {
     ackHint:
       'Optionally confirm receipt with the new ticket number. It is sent as written, in whatever language you write it.',
     sendAck: 'Send an acknowledgement for new tickets',
+    ackOn: 'Sent for new tickets',
+    ackOff: 'Not sent',
     ackContent: 'Message',
     numberHint: 'Use {{number}} for the ticket number.',
     defaultAck:
@@ -916,6 +918,10 @@ const enUS = {
     processedTab: 'Processed',
     ticket: 'Ticket',
     ticketGone: 'Ticket no longer exists',
+    autoCreated: 'Ticket created automatically',
+    autoAdded: 'Added to the ticket automatically',
+    claimedBy: 'Made a ticket by {{name}}',
+    someone: 'someone',
     noProcessed: 'No processed mail',
     noProcessedHint: 'Mail that became a ticket, or went into one, shows here.',
     noIgnored: 'No ignored mail',
