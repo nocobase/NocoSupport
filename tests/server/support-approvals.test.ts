@@ -331,7 +331,7 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
       { transition: 'create', to: 'draft', actor: { id: agent.user.id } },
     ],
   });
-  expect(draft.number).toBeGreaterThanOrEqual(1001);
+  expect(draft.number).toBeGreaterThanOrEqual(1);
   const replay = await send(agent, 'POST', '/approvals', input, key);
   expect(replay.body.data.id).toBe(draft.id);
   const next = (await send(agent, 'POST', '/approvals', input)).body.data;

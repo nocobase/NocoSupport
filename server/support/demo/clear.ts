@@ -26,6 +26,7 @@ import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
 import { deleteFiles, FILES_COLLECTION } from '../files.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
+import { restartEmptyNumbering } from '../tickets.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -462,5 +463,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     }
   }
   await root.query.deleteFrom('supportDemoRecords').allowAllRows().execute();
+  // With nothing left but what was here before, numbering carries on from that; with nothing at all, it starts at 1.
+  await restartEmptyNumbering(root);
   await context.progress(100);
 }

@@ -6,8 +6,8 @@ import { defineSeed } from '@nocobase/db';
 
 const items = ['refund', 'discount', 'extendService', 'outOfScope', 'other'];
 
-/** Approval numbers start at 1001: the counter holds the last number given out. */
-const APPROVAL_NUMBER_COUNTER = { key: 'approvalNumber', value: 1000 };
+/** Approval numbers start at 1: the counter holds the last number given out. */
+const APPROVAL_NUMBER_COUNTER = { key: 'approvalNumber', value: 0 };
 
 export default defineSeed({
   name: '202610300009_support_approval_settings',

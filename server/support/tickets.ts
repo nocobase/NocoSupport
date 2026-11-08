@@ -64,7 +64,7 @@ type Row = Record<string, unknown>;
 
 export const SUPPORT_DOMAIN = 'support';
 const TICKET_NUMBER_COUNTER = 'ticketNumber';
-const FIRST_TICKET_NUMBER = 1001;
+const FIRST_TICKET_NUMBER = 1;
 
 const str = (value: unknown): string =>
   typeof value === 'string'
@@ -531,6 +531,38 @@ export async function allocateNumber(
     if (Number(result.updatedCount ?? 0) > 0) return current + 1;
   }
   throw new Error(`Could not allocate a number from ${key}.`);
+}
+
+/** The numbered records and the counters their numbers come from. */
+const NUMBER_COUNTERS: readonly {
+  readonly key: string;
+  readonly table: string;
+}[] = [
+  { key: TICKET_NUMBER_COUNTER, table: 'tickets' },
+  { key: 'taskNumber', table: 'tasks' },
+  { key: 'approvalNumber', table: 'approvals' },
+];
+
+/**
+ * Starts numbering over from 1 for each kind of record none is left of, as after the demo dataset is removed from an
+ * application that had nothing else. A kind with records left keeps counting, so no number is given out twice.
+ */
+export async function restartEmptyNumbering(
+  connection: DatabaseConnection,
+): Promise<void> {
+  for (const { key, table } of NUMBER_COUNTERS) {
+    const any = await connection.query
+      .selectFrom(table)
+      .select('id')
+      .limit(1)
+      .executeTakeFirst();
+    if (any) continue;
+    await connection.query
+      .updateTable('supportCounters')
+      .set({ value: 0 })
+      .where('key', '=', key)
+      .execute();
+  }
 }
 
 /** The next ticket number. */

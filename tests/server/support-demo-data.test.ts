@@ -618,6 +618,21 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
     [],
   );
+  // Numbering starts over at 1 where nothing is left, and carries on where a real ticket stays.
+  const counters = Object.fromEntries(
+    (
+      await query()
+        .selectFrom('supportCounters')
+        .select(['key', 'value'])
+        .where('key', 'in', ['ticketNumber', 'taskNumber', 'approvalNumber'])
+        .execute()
+    ).map((row) => [row.key, Number(row.value)]),
+  );
+  expect(counters.taskNumber).toBe(0);
+  expect(counters.approvalNumber).toBe(0);
+  expect(counters.ticketNumber).toBeGreaterThanOrEqual(
+    Number(realTicket.body.data.number),
+  );
   expect(
     (await query().selectFrom('services').select('name').execute()).map(
       (r) => r.name,

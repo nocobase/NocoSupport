@@ -15,8 +15,8 @@ const substatuses = [
   { key: 'closed', status: 'done', isDefault: false, sort: 20 },
 ];
 
-/** Ticket numbers start at 1001: the counter holds the last number given out. */
-const TICKET_NUMBER_COUNTER = { key: 'ticketNumber', value: 1000 };
+/** Ticket numbers start at 1: the counter holds the last number given out. */
+const TICKET_NUMBER_COUNTER = { key: 'ticketNumber', value: 0 };
 
 export default defineSeed({
   name: '202610300002_support_ticket_settings',
