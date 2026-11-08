@@ -154,9 +154,15 @@ export function ticketLifecycleServices(
   };
 }
 
+/** Whether a transition may give the agents work: not when the demo dataset writes its story. */
+interface AgentWork {
+  readonly agents: boolean;
+}
+
 /** The tasks lifecycle's writes, through the transaction a transition runs in. */
 export function taskLifecycleServices(
   connection: DatabaseConnection,
+  { agents }: AgentWork = { agents: true },
 ): TaskLifecycleServices {
   const entry = (actorSystem: boolean | undefined, actorId: string) => ({
     actorType: actorSystem ? 'system' : 'person',
@@ -218,7 +224,7 @@ export function taskLifecycleServices(
             entryId,
           });
           // What the task means for each customer is drafted for the ticket's owner to send.
-          await queueFollowUps(connection, taskId, new Date());
+          if (agents) await queueFollowUps(connection, taskId, new Date());
         } catch (error) {
           inboxRuntime.current?.warn(
             "Telling tickets' owners about a task failed.",
@@ -236,6 +242,7 @@ export function taskLifecycleServices(
 /** The approvals lifecycle's reads and writes, through the transaction a transition runs in. */
 export function approvalLifecycleServices(
   connection: DatabaseConnection,
+  { agents }: AgentWork = { agents: true },
 ): ApprovalLifecycleServices {
   return {
     approvals: {
@@ -289,7 +296,11 @@ export function approvalLifecycleServices(
           approvalNotices(savepoint, record, fact, actorId),
         );
         // What the decision means for the customer is drafted for the ticket's owner to send.
-        if ((fact === 'approved' || fact === 'rejected') && record.ticketId)
+        if (
+          agents &&
+          (fact === 'approved' || fact === 'rejected') &&
+          record.ticketId
+        )
           await queueFollowUp(connection, String(record.ticketId), new Date());
       },
     },
@@ -301,6 +312,7 @@ export function registerLifecycles(
   runtime: LifecycleRuntime,
   database: DatabaseManager,
   parameters: LifecycleParameterStore,
+  work: AgentWork = { agents: true },
 ): void {
   runtime.register(ticketLifecycle, {
     // A transition hands its transaction's connection; outside one, reads go through the default connection.
@@ -317,6 +329,7 @@ export function registerLifecycles(
     services: (handle) =>
       approvalLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
+        work,
       ),
     parameterConfiguration: {
       store: parameters,
@@ -327,6 +340,7 @@ export function registerLifecycles(
     services: (handle) =>
       taskLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
+        work,
       ),
   });
 }
@@ -347,7 +361,8 @@ export function createClockedLifecycleRuntime(
     }),
     clock,
   });
-  registerLifecycles(runtime, database, parameters);
+  // The story's tasks and approvals are history: they give the agents nothing to do.
+  registerLifecycles(runtime, database, parameters, { agents: false });
   return runtime;
 }
 

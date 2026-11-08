@@ -13,9 +13,15 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
+
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
+import {
+  HELP_SPACE,
+  INTERNAL_SPACE,
+} from '../../server/support/knowledge-spaces.js';
 import { DEMO_LOGOS } from '../../server/support/demo/logos.js';
 
 // Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
@@ -681,8 +687,43 @@ test('reimport enables the same demo accounts after removal', async ({
   const initial = (await send(lead, 'GET', '/demoData')).body.data;
   expect(initial.error).toBeNull();
   expect(initial.status).toBe('present');
+  // The articles, in each space, as the dataset has them.
+  const docs = app.container.resolve(knowledgeToken).docs;
+  const articlesIn = async (space: typeof HELP_SPACE | typeof INTERNAL_SPACE) =>
+    (
+      await docs.tree({ userId: lead.user.id }, space, { archived: true })
+    ).spaces
+      .flatMap((entry) => entry.docs)
+      .filter((doc) =>
+        zhCN.articles.some(
+          (article) =>
+            article.title === doc.title && article.space === space.scope,
+        ),
+      );
+  const help = await articlesIn(HELP_SPACE);
+  const internal = await articlesIn(INTERNAL_SPACE);
+  expect(help).toHaveLength(
+    zhCN.articles.filter((article) => article.space === 'help').length,
+  );
+  expect(internal).toHaveLength(
+    zhCN.articles.filter((article) => article.space === 'internal').length,
+  );
+  expect([...help, ...internal].every((doc) => !doc.archivedAt)).toBe(true);
+  // Only the help space reaches a customer: an internal article is not among what the help center reads.
+  const fromHelpCenter = await docs.searchMany(
+    { userId: 'help-center' },
+    [HELP_SPACE, INTERNAL_SPACE],
+    zhCN.articles.find((article) => article.space === 'internal')!.title,
+  );
+  expect(fromHelpCenter.every((hit) => hit.scope === 'help')).toBe(true);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
+  // The plugin deletes no article: removal archives them.
+  expect(
+    [...(await articlesIn(HELP_SPACE)), ...(await articlesIn(INTERNAL_SPACE))]
+      .map((doc) => Boolean(doc.archivedAt))
+      .every(Boolean),
+  ).toBe(true);
   const demoUsers = await query()
     .selectFrom('user')
     .select(['id', 'disabledAt'])
@@ -702,6 +743,15 @@ test('reimport enables the same demo accounts after removal', async ({
   expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
     demoUsers.map((u) => String(u.id)).sort(),
   );
+  // The same articles come back out of the archive, not a second set.
+  const back = [
+    ...(await articlesIn(HELP_SPACE)),
+    ...(await articlesIn(INTERNAL_SPACE)),
+  ];
+  expect(back.map((doc) => doc.id).sort()).toEqual(
+    [...help, ...internal].map((doc) => doc.id).sort(),
+  );
+  expect(back.every((doc) => !doc.archivedAt)).toBe(true);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');

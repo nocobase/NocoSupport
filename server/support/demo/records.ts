@@ -40,6 +40,8 @@ export const DEMO_COLLECTIONS = [
   'supportMailDeliveries',
   'tasks',
   'approvals',
+  // Knowledge articles: the plugin keeps them, so removal archives them rather than deleting.
+  'knowledgeDocs',
 ] as const;
 export type DemoCollection = (typeof DEMO_COLLECTIONS)[number];
 

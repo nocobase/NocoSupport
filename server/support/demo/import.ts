@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
@@ -31,6 +32,7 @@ import {
   updateTicketIf,
 } from '../tickets.js';
 import { customerStatus } from '../customer-status.js';
+import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
@@ -215,6 +217,8 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
     userId: string,
   ) => Promise<void>;
+  /** Where the help and internal articles go, written as the demo's supervisor. */
+  readonly knowledge: Knowledge;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -370,10 +374,65 @@ export async function importDemo(
         transaction: connection,
       });
     });
+  await importArticles(context, staff.get('supervisor')!.userId);
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
   return [...content.staff.map(({ key }) => staff.get(key)!), ...customers];
+}
+
+/**
+ * The knowledge base the agents answer from, written as the demo's supervisor through the plugin. An article already
+ * in its space by that title, as after an earlier import and removal, is brought up to date and out of the archive
+ * rather than written twice.
+ */
+async function importArticles(
+  context: DemoImportContext,
+  supervisorId: string,
+): Promise<void> {
+  const { docs } = context.knowledge;
+  const reader = { userId: supervisorId };
+  for (const space of [HELP_SPACE, INTERNAL_SPACE]) {
+    const articles = context.content.articles.filter(
+      (article) => article.space === space.scope,
+    );
+    if (!articles.length) continue;
+    const tree = await docs.tree(reader, space, { archived: true });
+    type Summary = (typeof tree.spaces)[number]['docs'][number];
+    const all: Summary[] = [];
+    const walk = (list: readonly Summary[]) => {
+      for (const doc of list) {
+        all.push(doc);
+        walk((doc as { children?: readonly Summary[] }).children ?? []);
+      }
+    };
+    for (const entry of tree.spaces) walk(entry.docs);
+    for (const article of articles) {
+      const found = all.find(
+        (doc) => doc.title === article.title && doc.kind === 'article',
+      );
+      let id: string;
+      if (found) {
+        if (found.archivedAt) await docs.restore(reader, found.id);
+        const current = await docs.get(reader, found.id);
+        await docs.update(reader, found.id, {
+          expectedVersion: current.version,
+          content: article.content,
+        });
+        id = found.id;
+      } else {
+        const created = await docs.create(reader, {
+          ...space,
+          title: article.title,
+          content: article.content,
+        });
+        id = created.id;
+      }
+      await context.database.transaction((connection) =>
+        track(connection, 'knowledgeDocs', [id]),
+      );
+    }
+  }
 }
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {

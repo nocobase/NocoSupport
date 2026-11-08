@@ -12,6 +12,7 @@
 // It works from ids, so records edited or deleted by hand since the import are no obstacle, and it can run again
 // after a failure.
 
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { removeUserApiKeys } from '@nocobase/app-plugin-api-keys/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
@@ -41,6 +42,8 @@ export interface DemoClearContext {
   readonly users: UserManagementService;
   readonly accounts: UserAdministrationService;
   readonly inApp: InAppStore | undefined;
+  /** The articles go back into the archive through it: the plugin deletes none. */
+  readonly knowledge: Knowledge;
   /** Who removes it: the person taking the dataset away, named on the timelines of real records it touches. */
   readonly actorId: string;
   readonly progress: (percent: number) => Promise<void>;
@@ -403,6 +406,18 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     }
   });
   await context.progress(80);
+
+  // The articles, archived as whoever removes the dataset, who may manage the knowledge base; a later import brings
+  // them back. One already archived or gone is passed over.
+  for (const docId of tracked.knowledgeDocs)
+    try {
+      await context.knowledge.docs.archive({ userId: context.actorId }, docId);
+    } catch (error) {
+      context.warn('A demo article could not be archived.', {
+        docId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
   // The demo accounts, and the portal accounts of contacts deleted with a demo company, are disabled: a customer
   // account without its contact would be a colleague account without roles.

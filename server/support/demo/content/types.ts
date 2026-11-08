@@ -159,6 +159,16 @@ export interface DemoApproval {
   readonly comment?: string;
 }
 
+/** A knowledge base article: in the help space any customer reads, or the team's internal one. */
+export interface DemoArticle {
+  readonly key: string;
+  readonly space: 'help' | 'internal';
+  /** Found by title in its space: a later import updates the article rather than adding another. */
+  readonly title: string;
+  /** Markdown. */
+  readonly content: string;
+}
+
 export interface DemoContent {
   readonly language: DemoLanguage;
   readonly staff: readonly DemoStaff[];
@@ -170,4 +180,5 @@ export interface DemoContent {
   readonly tickets: readonly DemoTicket[];
   readonly tasks: readonly DemoTask[];
   readonly approvals: readonly DemoApproval[];
+  readonly articles: readonly DemoArticle[];
 }

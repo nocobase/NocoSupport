@@ -1,7 +1,27 @@
 import type { DemoContent } from './types.js';
 
-// The demo dataset in Simplified Chinese: a B2B software provider's support team, one supervisor and two agents, and
-// seven customer companies. Times are relative to the import (types.ts).
+// The demo dataset in Simplified Chinese. The vendor is NocoBase: an open-source platform for developing and running
+// business systems with AI, sold as the free Core and Community edition and the one-time Professional and Enterprise
+// editions (with Studio, the governance platform for Agent teams), each with a year of upgrades and technical support.
+// Its support team, one supervisor and two agents, serves fifteen companies that build on it: manufacturers, a medical
+// device maker, logistics, retail, education, leasing, energy, construction, health, hotels, a Community user on
+// trial, an implementation partner and a channel partner.
+//
+// The story, for the support agents to be tried against:
+// - About six weeks of history: tickets done one to six weeks ago, most companies with a ticket or two a week.
+// - A spike: the manufacturer opening its third plant with Studio has six tickets this week against one a week before;
+//   every other company keeps to what its earlier weeks make usual.
+// - One fault from three customers in their own words: scheduled workflows firing twice since the same Core release,
+//   with an open R&D task linked to one of them, so grouping can propose linking the others.
+// - How-to questions the help articles answer (backup and restore, rolling back an upgrade, field permissions, an
+//   external MySQL source), and one they do not (connecting a Kingdee ERP), which makes a knowledge gap.
+// - Requests only an approval grants, waiting: a refund of a duplicate payment, a discount on an Enterprise quote,
+//   extending upgrades and support, on-site training beyond what was bought; beside approvals already drafted,
+//   pending, approved, rejected and withdrawn.
+// - A ticket waiting on an R&D task that is ready to be completed, its notes saying what was fixed and in which version.
+// - Replies worth reviewing: one promising what nobody can back, one curt; and a customer asking for a person.
+//
+// Times are relative to the import (types.ts).
 
 const content: DemoContent = {
   language: 'zh-CN',
@@ -28,44 +48,83 @@ const content: DemoContent = {
   services: [
     {
       key: 'standard',
-      name: '标准支持',
-      description: '工作日问题响应与远程处理，适合大多数客户。',
+      name: '专业版技术支持',
+      description:
+        '专业版附带的升级与技术支持：工作日 9:00–18:00 远程处理部署、升级、配置和故障问题，按优先级设定响应时限。',
     },
     {
       key: 'premium',
-      name: '高级支持',
-      description: '7×24 小时响应，紧急问题 30 分钟内响应，配专属客服。',
+      name: '企业版优先支持',
+      description:
+        '企业版附带的优先支持：7×24 小时响应，紧急故障 30 分钟内响应，配专属技术顾问。',
     },
     {
       key: 'basic',
-      name: '基础咨询',
-      description: '使用咨询与问题转交，不承诺响应和解决时限。',
+      name: '社区咨询',
+      description:
+        '社区版用户与未购买支持服务的咨询：使用问题解答与转交，不承诺响应和解决时限。',
     },
   ],
   tags: [
     {
-      key: 'login',
-      name: '登录问题',
+      key: 'deploy',
+      name: '部署升级',
       color: 'blue',
-      description: '账号、密码、单点登录相关',
+      description: '安装部署、版本升级、回滚、备份与迁移',
     },
     {
-      key: 'sync',
-      name: '数据同步',
+      key: 'modeling',
+      name: '数据建模',
       color: 'teal',
-      description: '与客户其他系统之间的数据对接',
+      description: '数据表、字段、关系、导入导出',
+    },
+    {
+      key: 'workflow',
+      name: '工作流',
+      color: 'green',
+      description: '触发器、节点、审批、定时任务、通知',
+    },
+    {
+      key: 'permission',
+      name: '权限',
+      color: 'pink',
+      description: '角色、页面与操作权限、数据范围、字段权限',
+    },
+    {
+      key: 'plugin',
+      name: '插件',
+      color: 'gray',
+      description: '官方插件、商业插件和客户自研插件',
+    },
+    {
+      key: 'datasource',
+      name: '数据源',
+      color: 'orange',
+      description: '外部数据库、API 与第三方系统对接',
+    },
+    {
+      key: 'auth',
+      name: '认证登录',
+      color: 'blue',
+      description: '登录、会话、API Key、LDAP、SAML、企业微信、飞书、钉钉登录',
+    },
+    {
+      key: 'studio',
+      name: 'Studio 与 Agent',
+      color: 'violet',
+      description: '运行环境、Agent 任务、质量门禁、成本控制、Core 升级 Agent',
     },
     {
       key: 'performance',
       name: '性能',
-      color: 'orange',
-      description: '页面慢、接口超时',
+      color: 'amber',
+      description: '页面慢、接口超时、执行积压',
     },
     {
-      key: 'billing',
-      name: '计费',
+      key: 'license',
+      name: '授权许可',
       color: 'amber',
-      description: '许可、报价、发票、退款',
+      description: '版本、授权激活、续购、报价、发票与退款',
     },
     {
       key: 'feature',
@@ -95,7 +154,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '2860000000.00',
       description:
-        '汽车零部件精密加工企业，三个生产基地共用我们的 MES 集成与设备管理模块，同时购买了高级支持和标准支持。',
+        '汽车零部件精密加工企业，两个生产基地的 MES、设备管理和质量系统都建在 NocoBase 企业版上。本月起用 Studio 让 Agent 团队为新投产的三号基地搭建系统，问题集中在这几周。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -113,7 +172,7 @@ const content: DemoContent = {
       employees: '501-1000',
       annualRevenue: '960000000.00',
       description:
-        '城配物流服务商，使用调度看板与司机 App。标准支持将在本月到期，正在沟通续约。',
+        '城配物流服务商，调度看板、运单管理和司机移动端都用 NocoBase 专业版搭建。一年的升级与技术支持 20 天后到期，正在走续购流程。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -131,7 +190,7 @@ const content: DemoContent = {
       employees: '201-500',
       annualRevenue: '420000000.00',
       description:
-        '二类医疗器械生产商，重视合规与追溯，质量部通过客户门户提交问题。',
+        '二类医疗器械生产商，质量与追溯系统建在 NocoBase 企业版上，重视合规与审计日志，质量部通过客户门户提交问题。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -149,7 +208,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '3500000000.00',
       description:
-        '西南地区 120 家门店的生活超市连锁。标准支持已于半个月前到期，续约尚未签署。',
+        '西南地区 120 家门店的生活超市连锁，门店运营和价目管理系统用 NocoBase 专业版搭建。升级与技术支持已于半个月前到期，续购尚未签署。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -166,7 +225,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/qingshi-edu',
       employees: '51-200',
       annualRevenue: '32000000.00',
-      description: 'K12 教务平台运营方，开学季访问量是平时的五倍。',
+      description:
+        'K12 教务平台运营方，排课和选课系统基于 NocoBase 专业版，开学季访问量是平时的五倍。',
       owner: 'agentA',
       shareTickets: false,
     },
@@ -184,7 +244,7 @@ const content: DemoContent = {
       employees: '11-50',
       annualRevenue: '18000000.00',
       description:
-        '实施合作伙伴，为华南客户部署我们的产品并提供一线支持。高级支持十天后到期。',
+        'NocoBase 实施合作伙伴，为华南的制造和贸易企业交付基于 NocoBase 的业务系统，并提供一线支持。企业版的升级与技术支持十天后到期。',
       owner: 'supervisor',
       shareTickets: true,
     },
@@ -201,7 +261,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/haichuan-fresh',
       employees: '51-200',
       annualRevenue: '45000000.00',
-      description: '生鲜电商平台，订单与仓储系统通过接口和我们对接。',
+      description:
+        '生鲜电商平台，订单中台用 NocoBase 专业版搭建，通过工作流和仓储系统对接。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -219,7 +280,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '1650000000.00',
       description:
-        '区域运营商的 IT 服务商，计费与工单系统接入我们的平台，夜间变更窗口多。',
+        '区域运营商的 IT 服务商，工单与计费管理一直跑在 NocoBase 2 企业版上，升级期内正在迁移到 NocoBase 3，夜间变更窗口多。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -236,7 +297,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/jinhe-leasing',
       employees: '201-500',
       annualRevenue: '520000000.00',
-      description: '设备融资租赁公司，审计要求严格，所有变更需要留痕。',
+      description:
+        '设备融资租赁公司，合同审批和租后管理建在 NocoBase 专业版上，审计要求严格，所有变更需要留痕。',
       owner: 'supervisor',
       shareTickets: false,
     },
@@ -253,7 +315,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/lvyuan-energy',
       employees: '501-1000',
       annualRevenue: '1200000000.00',
-      description: '光伏电站运维企业，现场工程师通过手机端报修设备故障。',
+      description:
+        '光伏电站运维企业，巡检和报修系统基于 NocoBase 专业版，现场工程师用手机端填报。下个月起升级到企业版，并为两家子公司各部署一套。',
       owner: 'agentB',
       shareTickets: true,
     },
@@ -270,7 +333,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/zhongjian-yuanhang',
       employees: '5000+',
       annualRevenue: '18600000000.00',
-      description: '大型施工企业，项目部分散在全国，使用我们的项目协同模块。',
+      description:
+        '大型施工企业，项目部分散在全国。项目协同系统部署在内网的 NocoBase 企业版上，有信创数据库和离线交付的要求。',
       owner: 'agentA',
       shareTickets: false,
     },
@@ -287,7 +351,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/renhe-health',
       employees: '51-200',
       annualRevenue: '38000000.00',
-      description: '连锁体检机构，预约与报告系统高峰在每年三到五月。',
+      description:
+        '连锁体检机构，刚购买 NocoBase 专业版搭建预约与报告系统，技术支持两周后随部署开始。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -304,7 +369,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/yuelai-hotels',
       employees: '1001-5000',
       annualRevenue: '2100000000.00',
-      description: '西南地区 40 家中高端酒店，前台与会员系统通过接口对接。',
+      description:
+        '西南地区 40 家中高端酒店，用 NocoBase 社区版自建了营业日报和会员管理，只购买了基础咨询。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -321,7 +387,8 @@ const content: DemoContent = {
       linkedin: null,
       employees: '11-50',
       annualRevenue: null,
-      description: '短视频内容公司，正在试用，尚未购买服务。',
+      description:
+        '短视频内容公司，用 NocoBase 社区版管理素材和项目，正在试用商业插件，尚未购买任何服务。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -338,7 +405,8 @@ const content: DemoContent = {
       linkedin: 'https://www.linkedin.com/company/tongda-digital',
       employees: '201-500',
       annualRevenue: '880000000.00',
-      description: '华东区域分销商，代理我们的产品并转交下游客户的问题。',
+      description:
+        'NocoBase 渠道合作伙伴，用企业版为华东的分销商交付经销商门户和订单系统，并转交下游客户的问题。',
       owner: 'supervisor',
       shareTickets: true,
     },
@@ -363,6 +431,18 @@ const content: DemoContent = {
       jobTitle: '生产信息化专员',
       phone: '13800000102',
       email: 'wumin@hengtong.demo.example',
+      gender: 'female',
+      employed: true,
+      primary: false,
+      portal: true,
+    },
+    {
+      key: 'qianli',
+      company: 'hengtong',
+      name: '钱丽',
+      jobTitle: '采购主管',
+      phone: '13800000103',
+      email: 'qianli@hengtong.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -774,7 +854,7 @@ const content: DemoContent = {
       gender: 'male',
       employed: true,
       primary: false,
-      portal: false,
+      portal: true,
     },
     {
       key: 'zhangweidong',
@@ -831,16 +911,18 @@ const content: DemoContent = {
     { company: 'tongda', service: 'premium', startDays: -120, endDays: 245 },
   ],
   tickets: [
+    // hengtong: this week's spike while the third plant is set up, against a ticket a week before.
     {
       key: 'mesSync',
       company: 'hengtong',
       contact: 'wumin',
-      title: '二号基地 MES 下达的生产工单从 9 点起没有同步到 ERP，报工全部卡住',
+      title:
+        '二号基地 MES 下达的工单从 9 点起没有通过工作流同步到 ERP，报工全部卡住',
       description:
-        '今天上午开始，接口日志里有大量 504，下达的工单都停在“待同步”。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
+        '今天上午开始，“工单下达后同步 ERP”这条工作流的 HTTP 请求节点大量返回 504，执行记录里全是失败。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
       priority: 'urgent',
       source: 'email',
-      tags: ['sync', 'outage'],
+      tags: ['workflow', 'outage'],
       owner: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 5,
@@ -853,7 +935,7 @@ const content: DemoContent = {
         {
           at: 0.4,
           kind: 'note',
-          text: '已电话回复：吴老师您好，已收到。我们正在排查同步服务，初步看是 ERP 网关超时，30 分钟内给您进展。',
+          text: '已电话回复：吴老师您好，已收到。我们正在看工作流的执行记录，初步看是 ERP 网关超时，30 分钟内给您进展。',
         },
         {
           at: 0.6,
@@ -863,27 +945,27 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'note',
-          text: '网关连接池被打满，重启后恢复了一部分，积压的消息需要重放，已建任务。',
+          text: 'ERP 网关连接池被打满，客户重启网关后恢复了一部分。失败的执行需要在工作流里按顺序重新执行，已建任务。',
         },
         {
           at: 1.1,
           kind: 'note',
-          text: '已电话回复：吴老师，网关已恢复，新下达的工单可以正常同步了。之前积压的工单正在重放，大约一小时内完成。',
+          text: '已电话回复：吴老师，网关已恢复，新下达的工单可以正常同步了。之前失败的执行正在重新执行，大约一小时内完成。',
         },
         {
           at: 1.6,
           kind: 'customer',
-          text: '新工单确实过去了，谢谢。积压的那些下午两点交货要用，来得及吗？',
+          text: '新工单确实过去了，谢谢。失败的那些下午两点交货要用，来得及吗？',
         },
         {
           at: 1.8,
           kind: 'note',
-          text: '已电话回复：来得及，重放按下达时间排序，两点前能处理完，有异常我马上告诉您。',
+          text: '已电话回复：来得及，按下达时间顺序重新执行，两点前能处理完，有异常我马上告诉您。',
         },
         {
           at: 2.5,
           kind: 'note',
-          text: '已重放 28 张，剩余 12 张校验失败，正在核对失败原因。',
+          text: '已重新执行 28 条，剩余 12 条在 ERP 侧校验失败，正在核对失败原因。',
         },
         { at: 2.6, kind: 'participants', add: ['supervisor'] },
         {
@@ -894,12 +976,12 @@ const content: DemoContent = {
         {
           at: 3.5,
           kind: 'note',
-          text: '失败的 12 张物料编码在 ERP 里不存在，需要客户 ERP 管理员确认编码映射。',
+          text: '失败的 12 张工单物料编码在 ERP 里不存在，需要客户 ERP 管理员确认编码映射。',
         },
         {
           at: 4.2,
           kind: 'note',
-          text: '已联系客户 ERP 管理员，对方正在核对编码，核对完由我们重放。',
+          text: '已联系客户 ERP 管理员，对方正在核对编码，核对完由我们协助重新执行。',
         },
       ],
     },
@@ -907,12 +989,12 @@ const content: DemoContent = {
       key: 'terminalLogin',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: '三号车间 6 台终端提示会话已过期，重新登录后马上又被退出',
+      title: '三号基地 6 台车间终端提示登录已过期，重新登录后马上又被退出',
       description:
-        '从早班开始，这几台终端一登录就被退回登录页，其他车间的终端都正常。工人现在只能到班组长的电脑上报工。',
+        '从早班开始，这几台终端一登录系统就被退回登录页，其他基地的终端都正常。工人现在只能到班组长的电脑上报工。',
       priority: 'high',
       source: 'portal',
-      tags: ['login'],
+      tags: ['auth'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 3,
@@ -921,12 +1003,12 @@ const content: DemoContent = {
         {
           at: 0.8,
           kind: 'customer',
-          text: '补充一下：这 6 台都是上周新换的终端，旧终端没有这个问题。',
+          text: '补充一下：这 6 台都是上周给三号基地新装的终端，老基地的终端没有这个问题。',
         },
         {
           at: 1.5,
           kind: 'note',
-          text: '日志里是令牌校验失败，怀疑新终端的系统时间不对，等现场确认。',
+          text: '服务端日志里是令牌校验失败，怀疑新终端的系统时间不对，等现场确认。',
         },
         {
           at: 2,
@@ -936,7 +1018,7 @@ const content: DemoContent = {
         {
           at: 2.6,
           kind: 'note',
-          text: '已和研发确认可以放宽时间校验作为临时方案，准备回复客户。',
+          text: '确认是新终端没有开启网络对时，时间差了十几分钟。临时办法是手工校准时间，准备回复客户，同时建议统一开启自动对时。',
         },
       ],
     },
@@ -944,12 +1026,13 @@ const content: DemoContent = {
       key: 'licenseQuota',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: '新基地投产需要增加 20 个用户许可，请提供报价和开通时间',
+      title:
+        '三号基地要单独部署一套系统，想确认授权怎么买，请提供报价和开通流程',
       description:
-        '现有的许可已经用完了，新基地投产前要把账号开好。麻烦一起说明开通需要我们准备什么。',
+        '三号基地的网络和总部隔离，要单独部署。想确认现有的企业版授权能不能用在这套部署上，如果不能，新授权要怎么买、需要我们准备什么。',
       priority: 'normal',
       source: 'portal',
-      tags: ['billing'],
+      tags: ['license'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 30,
@@ -958,28 +1041,118 @@ const content: DemoContent = {
         {
           at: 0.8,
           kind: 'customer',
-          text: '都是新基地的生产账号，大约 20 人，后面可能还会加。',
+          text: '三号基地大约 200 个账号，下个月投产。',
         },
         {
           at: 1.2,
           kind: 'reply',
-          text: '明白，账号可以先开 20 个，后续增购按同样的单价走。新基地需要单独的组织架构吗？',
+          text: '明白。单独部署的环境要不要另外购买授权，取决于部署方式，我们和销售确认后给您报价。三号基地用的和总部是同一套应用吗？',
         },
         {
           at: 1.6,
           kind: 'customer',
-          text: '我们内部还在讨论组织架构，今天下午给您答复。',
+          text: '应用一样，只是数据分开。网络方案我们内部还在定，今天下午给您答复。',
         },
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，报价单正在准备，想确认一下：新增的许可是否都用于新基地的生产账号？是否需要单独的组织架构？',
+          text: '周经理您好，报价单正在准备，想再确认一下：三号基地的应用是从总部环境发布过去，还是独立维护？这会影响建议的方案。',
         },
         { at: 2.1, kind: 'pause', substatus: 'waitingCustomer' },
         {
           at: 6,
           kind: 'note',
-          text: '报价单草稿已发给销售复核，等客户确认组织架构后发出。',
+          text: '报价单草稿已发给销售复核，等客户确认网络方案后发出。',
+        },
+      ],
+    },
+    // On the 24×7 service: its first response is close.
+    {
+      key: 'billingReconcile',
+      company: 'hengtong',
+      contact: 'zhoujg',
+      title: 'Studio 用量记录和模型服务商账单差了 3 笔，请帮忙核对差异原因',
+      description:
+        '我们按 Studio 的运行记录和用量统计逐笔核对了本月三号基地项目的模型调用，和模型服务商的账单对不上。财务要据此把费用分摊到各项目预算，想弄清楚应该以哪边为准。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['studio'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 1.75,
+      steps: [
+        { at: 0.25, kind: 'assign', to: 'agentB' },
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '差异的 3 笔调用记录已发到您的邮箱。',
+        },
+        {
+          at: 0.8,
+          kind: 'note',
+          text: '3 笔都是月底最后一小时的调用，服务商按结算时区归到了下月，等客户确认结算口径。',
+        },
+        { at: 1.4, kind: 'customer', text: '我们月底要结账，今天能有结果吗？' },
+      ],
+    },
+    // A how-to the help center answers, waiting for its first reply.
+    {
+      key: 'backupRestore',
+      company: 'hengtong',
+      contact: 'wumin',
+      title: '三号基地的新环境想做定期备份，备份和恢复具体怎么操作？',
+      description:
+        '三号基地的 Agent 团队刚把应用搭起来，上线前想先把备份做好。想知道数据库和上传的附件分别怎么备份，出问题时怎么恢复。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 4,
+      steps: [
+        {
+          at: 0.3,
+          kind: 'customer',
+          text: '我们是 Docker 部署的，数据库是 PostgreSQL，附件存在服务器本地。',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '备份能不能每天自动做？一般保留多少份比较合适？',
+        },
+        { at: 2.5, kind: 'customer', text: '恢复的时候需要先停掉服务吗？' },
+      ],
+    },
+    // A refund only an approval grants: the customer asks for it, nobody has started one.
+    {
+      key: 'duplicatePurchase',
+      company: 'hengtong',
+      contact: 'qianli',
+      title: '续购升级与技术支持时重复付了一次款，请退回多付的 20,000 元',
+      description:
+        '本月初 IT 部在线下单续购了一年的升级与技术支持，采购部不知道，又按合同走了一遍付款。两笔各 20,000 元都已付出，实际只需要续购一次。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['license'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 20,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'agentA' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '钱主管您好，已收到，我们正在和财务核对这两笔订单和付款记录，核对清楚后给您答复。',
+        },
+        {
+          at: 3,
+          kind: 'note',
+          text: '财务确认两笔付款都已到账，服务期只按第一笔延长。第二笔属于重复付款，可以原路退回；金额超过 1000 元，需要走退款审批，由财务复核。',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '既然已经核对清楚，麻烦尽快把多付的 20,000 元原路退回，我们月底要关账。',
         },
       ],
     },
@@ -987,12 +1160,12 @@ const content: DemoContent = {
       key: 'excelEncoding',
       company: 'hengtong',
       contact: 'zhenghao',
-      title: '设备点检报表导出为 Excel 后中文列名全部显示为乱码',
+      title: '设备点检表格区块导出为 Excel 后中文列名全部显示为乱码',
       description:
         '页面上显示都正常，下载下来用 Excel 打开才乱。换了两台电脑、两个 Excel 版本，结果都一样。',
       priority: 'low',
       source: 'email',
-      tags: [],
+      tags: ['modeling'],
       owner: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 200,
@@ -1000,7 +1173,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: '已电话回复：郑工您好，已复现，是导出时的编码设置问题，我们会在下个补丁中修复，临时可以用 CSV 导入 Excel。',
+          text: '已电话回复：郑工您好，已复现，是导出时的编码设置问题，会在下个补丁版本中修复，临时可以先导出 CSV 再用 Excel 导入。',
         },
         {
           at: 5,
@@ -1010,17 +1183,13 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'note',
-          text: '已电话回复：可以在导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
+          text: '已电话回复：导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
         },
-        {
-          at: 20,
-          kind: 'note',
-          text: '补丁已合入，预计周四发布。',
-        },
+        { at: 20, kind: 'note', text: '补丁已合入，预计周四发布。' },
         {
           at: 25,
           kind: 'customer',
-          text: '步骤可行，谢谢。补丁大概几点发布？我们周四要交月度报表。',
+          text: '步骤可行，谢谢。补丁大概什么时候发布？我们周四要交月度报表。',
         },
         {
           at: 26,
@@ -1030,12 +1199,12 @@ const content: DemoContent = {
         {
           at: 46,
           kind: 'note',
-          text: '已电话回复：补丁已发布，请刷新页面后再导出一次，如还有问题随时联系。',
+          text: '已电话回复：补丁已发布，升级后再导出一次即可，如还有问题随时联系。',
         },
         {
           at: 47,
           kind: 'customer',
-          text: '刚试了一下，中文列名正常了，谢谢。',
+          text: '升级后试了一下，中文列名正常了，谢谢。',
         },
         {
           at: 47.5,
@@ -1046,12 +1215,155 @@ const content: DemoContent = {
       ],
     },
     {
+      key: 'inspectionField',
+      company: 'hengtong',
+      contact: 'wumin',
+      title: '设备点检记录希望增加“点检人工号”字段，方便追溯到人',
+      description:
+        '质量部门抽查时要能查到每条点检是谁做的，现在记录上只有姓名，重名的时候分不清。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['modeling'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 350,
+      steps: [
+        { at: 2, kind: 'assign', to: 'agentA' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '吴老师您好，可以在“设备点检”数据表里加一个工号字段，再放到表单区块里，我们明天远程帮您配置。',
+        },
+        { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
+        {
+          at: 5.5,
+          kind: 'reply',
+          text: '可以在表单区块里设为必填，历史记录不受影响。',
+        },
+        { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
+        {
+          at: 9,
+          kind: 'reply',
+          text: '可以，字段配置里加上 6 位数字的校验规则就行，明天一起配好。',
+        },
+        { at: 30, kind: 'customer', text: '配好了，质量部抽查过，没有问题。' },
+        { at: 30.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'agentTaskStuck',
+      company: 'hengtong',
+      contact: 'zhoujg',
+      title: 'Studio 里一个 Agent 任务一直停在“执行中”，两个小时没有进展',
+      description:
+        '我们让 Agent 给三号基地的仓储模块加一个出库审批，任务开始后一直显示执行中，运行记录里最后一条是两个小时前的。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['studio'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 520,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '周经理您好，请在运行记录里看一下这个任务最后一步的输出，并告诉我们它用的是哪个运行环境。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '最后一步在跑测试，运行环境是车间机房那台服务器。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '那台服务器的运行环境上午离线过一次，任务没有自动接续。已帮您把任务转到另一个在线的运行环境重新执行，现在可以看到在继续了。',
+        },
+        { at: 6, kind: 'customer', text: '已经跑完了，测试也过了，谢谢。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'upgradeGate',
+      company: 'hengtong',
+      contact: 'zhoujg',
+      title: 'Core 升级 Agent 开的升级 PR 没有通过质量门禁，不知道该怎么处理',
+      description:
+        'Core 发布新版本后，升级 Agent 自动开了升级 PR，但质量门禁一直是红的，PR 合并不了。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['deploy', 'studio'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 690,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '周经理您好，请把质量门禁里失败的那一项和报错发给我们看一下。',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '是插件兼容检查失败，说我们自己写的一个报工插件用了已经调整过的接口。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '是的，这个版本调整了插件的服务端接口，按发布说明把插件里的旧写法改为新接口即可。也可以让 Agent 按报错修改插件，再重新跑质量门禁。',
+        },
+        {
+          at: 7,
+          kind: 'customer',
+          text: '让 Agent 改完已经通过了，PR 也合并了。',
+        },
+        { at: 7.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'studioOnboarding',
+      company: 'hengtong',
+      contact: 'zhoujg',
+      title: '准备用 Studio 让 Agent 团队搭建三号基地的系统，想了解上手步骤',
+      description:
+        '三号基地下个季度投产，系统想交给 Agent 团队来搭，我们的工程师负责审查和验收。想先了解要做哪些准备。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['studio'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 900,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '周经理您好，一般先在 Studio 里建项目、接入代码仓库，再准备运行环境，给 Agent 配好技能和项目记忆，最后定好测试验收和发布审批的规则。入门文档已发到您邮箱。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '运行环境可以放在我们自己的服务器上吗？',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '可以，运行环境跑在你们自己的机器上，Studio 负责调度、记录和治理。',
+        },
+        { at: 6, kind: 'customer', text: '明白了，我们先准备机器。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    // yunfan.
+    {
       key: 'dispatchSlow',
       company: 'yunfan',
       contact: 'linxiao',
       title: '早高峰调度看板要 30 秒以上才能打开，调度员只能先用纸质单派车',
       description:
-        '这周开始越来越明显，其他页面打开都正常，只有调度看板一直转圈，刷新也没用。',
+        '调度看板是用表格区块搭的，运单表里有 80 万条记录。这周开始越来越明显，其他页面都正常，只有这个看板一直转圈，刷新也没用。',
       priority: 'high',
       source: 'portal',
       tags: ['performance'],
@@ -1078,7 +1390,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: '慢查询集中在车辆位置汇总，缺少复合索引。',
+          text: '慢查询集中在运单表按“车辆 + 状态”的筛选和排序，数据库里缺少复合索引。',
         },
         { at: 3.1, kind: 'participants', add: ['agentA'] },
         {
@@ -1094,7 +1406,7 @@ const content: DemoContent = {
         {
           at: 12,
           kind: 'note',
-          text: '索引变更需要停写 5 分钟，已排到今晚 11 点的窗口。',
+          text: '加索引需要客户在数据库上执行，会锁表几分钟，建议排到今晚 11 点的窗口。',
         },
         {
           at: 20,
@@ -1105,12 +1417,45 @@ const content: DemoContent = {
         {
           at: 22,
           kind: 'note',
-          text: '今晚的索引变更已执行，但车辆位置汇总还是慢，研发继续分析执行计划。',
+          text: '索引已经加上，但看板默认按关联字段“车辆位置”排序，还是慢，研发继续分析执行计划。',
         },
         {
           at: 24,
           kind: 'note',
-          text: '临时方案：把看板的自动刷新从 10 秒调到 60 秒，等客户同意后操作。',
+          text: '临时方案：把看板表格的默认排序改为创建时间，自动刷新从 10 秒调到 60 秒，等客户同意后操作。',
+        },
+      ],
+    },
+    // Extending upgrades and support, which only an approval grants.
+    {
+      key: 'renewalQuote',
+      company: 'yunfan',
+      contact: 'chensy',
+      title: '升级与技术支持 20 天后到期，续购流程要三周，能否先顺延一个月',
+      description:
+        '我们打算续购升级与技术支持，也在考虑升级到企业版，但采购要走比价和法务，预计三周左右。担心中间断了支持，正好赶上我们下个月的版本升级。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['license'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 3.4,
+      steps: [
+        { at: 0.75, kind: 'assign', to: 'agentB' },
+        {
+          at: 1.5,
+          kind: 'customer',
+          text: '另外想了解一下，企业版的优先支持和现在的支持在响应时间上差多少？',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '客户的升级与技术支持 20 天后到期，续购合同预计三周后才能签。顺延服务需要走服务延期审批。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '如果合同来不及，能不能先把现在的升级与技术支持延长一个月，等合同签了再接上？',
         },
       ],
     },
@@ -1118,15 +1463,15 @@ const content: DemoContent = {
       key: 'gpsDrift',
       company: 'yunfan',
       contact: 'chensy',
-      title: '部分安卓机型的司机 App 在地下车库出口定位漂移，导致签到失败',
+      title: '司机移动端的“获取定位”在部分安卓机型上偏差很大，签到失败',
       description:
-        '漂移时定位会偏出两三公里，司机人在仓库门口也签不上到，只能打电话找调度确认。开到地面之后基本就正常了。',
+        '司机在地下车库出口用移动端签到时，定位会偏出两三公里，人在仓库门口也签不上，只能找调度确认。开到地面之后基本就正常了。',
       priority: 'normal',
       source: 'portal',
-      tags: [],
+      tags: ['feature'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 70,
+      createdHoursAgo: 200,
       steps: [
         { at: 1.5, kind: 'assign', to: 'admin' },
         {
@@ -1142,7 +1487,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '可以，签到失败的名单发给我们，我们当天帮您补签。机型信息也请一并提供。',
+          text: '补签在你们系统里由调度在签到表上补录即可。签到失败的名单和机型信息也请发给我们。',
         },
         {
           at: 24,
@@ -1152,51 +1497,19 @@ const content: DemoContent = {
         {
           at: 25,
           kind: 'note',
-          text: '已在两款机型上复现，地下车库出口首次定位误差最大。',
+          text: '已在两款机型上复现，浏览器首次定位用的是网络定位，误差最大。',
         },
         { at: 25.5, kind: 'participants', add: ['agentA'] },
         {
           at: 26,
           kind: 'reply',
-          text: '收到，新版本加入了定位纠偏，下周二发布，发布后我们回访确认效果。',
+          text: '收到，移动端的定位字段会在下个版本里改为优先使用高精度定位，发布后我们回访确认效果。',
         },
         { at: 26.1, kind: 'pause', substatus: 'scheduled', untilHours: 20 },
         {
           at: 40,
           kind: 'note',
-          text: '定位纠偏已进入测试，两款机型的误差降到 50 米以内。',
-        },
-      ],
-    },
-    {
-      key: 'renewalQuote',
-      company: 'yunfan',
-      contact: 'chensy',
-      title: '标准支持下月到期，想了解续约和升级到高级支持的价格差异',
-      description:
-        '我们想在到期前定下来。请发一下两档服务的价格，以及响应时间和支持范围有什么不同。',
-      priority: 'normal',
-      source: 'portal',
-      tags: ['billing'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 3.4,
-      steps: [
-        { at: 0.75, kind: 'assign', to: 'agentB' },
-        {
-          at: 1.5,
-          kind: 'customer',
-          text: '另外想问一下，按年付有没有折扣？我们这周五前要提预算。',
-        },
-        {
-          at: 2,
-          kind: 'note',
-          text: '客户标准支持下月到期，升级可走老客户折扣，已向销售要价格表。',
-        },
-        {
-          at: 3,
-          kind: 'customer',
-          text: '如果升级的话，服务能不能从现在就开始算？',
+          text: '改动已进入测试，两款机型的误差降到 50 米以内。',
         },
       ],
     },
@@ -1206,18 +1519,18 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '批量导入 35 个仓库账号时提示第 12 行格式错误，看不出问题在哪',
       description:
-        '用的是官方模板，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
+        '用的是用户导入的模板，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
       priority: 'normal',
       source: 'email',
-      tags: ['login'],
+      tags: ['modeling'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 120,
+      createdHoursAgo: 190,
       steps: [
         {
           at: 1,
           kind: 'note',
-          text: '已电话回复：林主管您好，第 12 行的手机号带了空格，去掉后再导入即可。',
+          text: '已电话回复：林主管您好，第 12 行的手机号末尾带了空格，去掉后再导入即可。',
         },
         {
           at: 2,
@@ -1227,27 +1540,27 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'note',
-          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。也可以先用模板里的校验列检查一遍。',
+          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。导入前也可以先用模板里的校验列检查一遍。',
         },
         {
           at: 3,
           kind: 'customer',
-          text: '改了以后可以了，但还有几个人收不到初始密码短信。',
+          text: '改了以后导入成功了，但还有几个人收不到初始密码邮件。',
         },
         {
           at: 4,
           kind: 'customer',
-          text: '是哪几个号码收不到？我们可以换个号码。',
+          text: '是哪几个邮箱收不到？我们可以换个邮箱。',
         },
         {
           at: 4.5,
           kind: 'note',
-          text: '已电话回复：正在查短信发送记录，查到后马上告诉您。',
+          text: '已电话回复：正在查邮件发送记录，查到后马上告诉您。',
         },
         {
           at: 5,
           kind: 'note',
-          text: '已电话回复：这几个号码在短信黑名单里，已帮您改为邮件发送，请他们查收邮箱。',
+          text: '已电话回复：这几个邮箱的公司邮件网关把通知当成了垃圾邮件，请贵司 IT 把发件地址加入白名单，我们已重新发送。',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         {
@@ -1264,16 +1577,84 @@ const content: DemoContent = {
       ],
     },
     {
+      key: 'approvalNotify',
+      company: 'yunfan',
+      contact: 'linxiao',
+      title: '用车申请审批通过后，申请人收不到站内信通知',
+      description:
+        '用车申请走的是工作流里的审批节点，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 450,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '林主管您好，请问审批节点后面有没有加通知节点？收件人选的是谁？',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '加了，选的是站内信，收件人是“触发者”。',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '这条工作流是数据新增时触发的，触发者在这里是系统而不是申请人。把收件人改为申请记录上的“申请人”字段就可以了。',
+        },
+        { at: 5, kind: 'customer', text: '改完以后申请人收到了，谢谢。' },
+        { at: 5.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'oracleTimeout',
+      company: 'yunfan',
+      contact: 'chensy',
+      title: '接入 Oracle 外部数据源后，查询运单历史表经常超时',
+      description:
+        '运单历史在原来的 Oracle 里，我们接成了外部数据源。表格区块打开那张表经常转一会儿就报超时。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['datasource', 'performance'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 880,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '陈总您好，请问超时的这张表有多少数据？表格区块默认按哪个字段筛选和排序？',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '2000 万行左右，默认按运单日期筛选最近一个月。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '运单日期在 Oracle 上没有索引，每次都是全表扫描。建议请 DBA 在 Oracle 上给这个字段加索引，表格区块的默认排序也用同一个字段。',
+        },
+        { at: 30, kind: 'customer', text: '加了索引以后 3 秒就出来了。' },
+        { at: 30.5, kind: 'complete' },
+      ],
+    },
+    // kangrui.
+    {
       key: 'udiUpload',
       company: 'kangrui',
       contact: 'zhaoxue',
-      title:
-        '向监管平台上传本周 UDI 追溯数据时提示签名校验失败，今天下班前必须报送',
+      title: '上报 UDI 追溯数据的工作流今天一直签名校验失败，下班前必须报送',
       description:
-        '页面只返回一条错误提示，重试了三次都一样。这是监管要求的定期报送，不能延期。',
+        '我们用工作流的 HTTP 请求节点向监管平台上报本周的 UDI 数据，执行记录里只返回一条错误，重试了三次都一样。这是监管要求的定期报送，不能延期。',
       priority: 'urgent',
       source: 'portal',
-      tags: ['sync'],
+      tags: ['workflow', 'outage'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 0.42,
@@ -1281,12 +1662,12 @@ const content: DemoContent = {
         {
           at: 0.2,
           kind: 'customer',
-          text: '补充错误码：SIGN_VERIFY_FAILED。昨天还是好的，今天早上换过一次证书。',
+          text: '补充错误码：SIGN_VERIFY_FAILED。昨天还是好的，今天早上我们在监管平台换过一次证书。',
         },
         {
           at: 0.3,
           kind: 'note',
-          text: '高度怀疑新证书没有同步到上传服务，准备核对证书指纹。',
+          text: '高度怀疑新证书没有更新到工作流用的密钥变量里，准备核对证书指纹。',
         },
         {
           at: 0.38,
@@ -1296,29 +1677,67 @@ const content: DemoContent = {
       ],
     },
     {
+      key: 'firmwareSchedule',
+      company: 'kangrui',
+      contact: 'sunli',
+      title: '质量系统要升级到最新的 Core 版本，希望排在周末停产窗口内完成',
+      description:
+        '这次版本带安全修复，我们要跟上。升级期间系统要停服，只能放在不生产的时间做，需要你们的工程师远程配合。',
+      priority: 'high',
+      source: 'manual',
+      tags: ['deploy'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 20,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '周六上午我们停产，窗口最好在 12 点前结束。',
+        },
+        {
+          at: 1,
+          kind: 'note',
+          text: '已电话回复：孙工您好，已为您预约本周六上午的升级窗口，工程师远程协助，预计两小时，出问题可以回滚。',
+        },
+        { at: 1.2, kind: 'customer', text: '升级前需要我们做备份吗？' },
+        {
+          at: 1.3,
+          kind: 'note',
+          text: '已电话回复：需要，请周五下班前按备份手册做一次完整备份，工程师升级前会再核对一次。',
+        },
+        { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
+        {
+          at: 6,
+          kind: 'note',
+          text: '已核对目标版本的发布说明和回滚方案，周六 8 点开始操作。',
+        },
+      ],
+    },
+    {
       key: 'auditExport',
       company: 'kangrui',
       contact: 'zhaoxue',
-      title: '内审需要导出一年内的操作日志，希望增加审计日志导出功能',
+      title: '内审需要导出一年内的审计日志，页面上逐页翻不过来',
       description:
-        '目前操作日志只能在页面上逐页看，一年的量翻不过来，也没法交给审计。内审组希望能按时间段导出成文件。',
+        '内审组要检查一年内所有关键数据的修改记录。审计日志在页面上只能逐页看，想按时间段导出成文件交给审计。',
       priority: 'low',
       source: 'portal',
       tags: ['feature'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 50,
+      createdHoursAgo: 220,
       steps: [
         { at: 1, by: 'supervisor', kind: 'assign', to: 'agentA' },
         {
           at: 3,
           kind: 'reply',
-          text: '赵经理您好，这个需求我们已经提交给产品团队评估，目前可以由我们后台导出给您，需要哪个时间段？',
+          text: '赵经理您好，审计日志可以先按时间段筛选再导出。一年的量比较大，我们建议按季度分四次导出，需要的话我们远程协助。',
         },
         {
           at: 4,
           kind: 'note',
-          text: '已在产品需求池登记，排在下个季度。',
+          text: '客户希望能一次导出全年，已登记为功能建议。',
         },
         {
           at: 20,
@@ -1328,36 +1747,29 @@ const content: DemoContent = {
         {
           at: 22,
           kind: 'reply',
-          text: '好的，导出文件生成后会在这里回复您。',
+          text: '好的，我们约个时间远程协助，导出后在这里回复您。',
         },
-        { at: 23, kind: 'customer', text: '大概多久能导出来？' },
-        {
-          at: 24,
-          kind: 'reply',
-          text: '数据量比较大，预计明天中午前可以给您。',
-        },
+        { at: 23, kind: 'customer', text: '明天上午可以吗？' },
+        { at: 24, kind: 'reply', text: '可以，明天上午 10 点。' },
         {
           at: 40,
           kind: 'customer',
-          text: '内审下周一开始，文件能不能再带上操作人的部门？',
+          text: '文件导出来了。内审下周一开始，能不能再带上操作人的部门？',
         },
         {
           at: 41,
           kind: 'reply',
-          text: '可以加上部门列，已重新生成，稍后把下载链接发给您。',
+          text: '可以，在导出字段里勾上操作人的关联字段“部门”即可，已帮您重新导出。',
         },
-        {
-          at: 45,
-          kind: 'note',
-          text: '导出已完成，文件 86 MB，走安全链接发送。',
-        },
+        { at: 45, kind: 'customer', text: '内审要的都有了，谢谢。' },
+        { at: 45.5, kind: 'complete' },
       ],
     },
     {
       key: 'complianceReport',
       company: 'kangrui',
       contact: 'zhaoxue',
-      title: '按服务协议申请提供第三季度的系统合规巡检报告',
+      title: '按服务协议申请提供第三季度的系统巡检报告',
       description:
         '这是服务协议约定的季度交付内容，我们要归档并提交给质量部门。麻烦告知大概什么时候能出。',
       priority: 'normal',
@@ -1365,7 +1777,7 @@ const content: DemoContent = {
       tags: [],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 90,
+      createdHoursAgo: 260,
       steps: [
         { at: 1, kind: 'assign', to: 'admin' },
         {
@@ -1389,54 +1801,85 @@ const content: DemoContent = {
         {
           at: 31,
           kind: 'customer',
-          text: '收到了。第二项建议里的日志留存周期，改成 180 天够吗？',
+          text: '收到了。第二项建议里的审计日志留存周期，改成 180 天够吗？',
         },
         {
           at: 33,
           kind: 'reply',
-          text: '180 天满足当前要求，建议同时开启归档。需要的话我们可以远程帮您配置。',
+          text: '180 天满足当前要求，建议同时定期把日志导出归档。需要的话我们可以远程帮您配置。',
         },
         { at: 40, kind: 'customerResolved' },
       ],
     },
     {
-      key: 'firmwareSchedule',
+      key: 'ldapDisabled',
       company: 'kangrui',
-      contact: 'sunli',
-      title: '设备接口模块升级到 3.2 版本，希望排在周末停产窗口内完成',
+      contact: 'zhaoxue',
+      title: 'LDAP 同步后，已经离职的员工账号还能登录',
       description:
-        '厂商通知旧版本年底停止维护。升级期间设备接口会中断，只能放在不生产的时间做，需要你们的工程师配合。',
+        '我们用 LDAP 登录，离职员工在目录里已经删除了，但他们在系统里的账号还在，内审发现有一个还能用旧会话访问。',
       priority: 'high',
-      source: 'manual',
-      tags: [],
-      owner: 'agentA',
+      source: 'portal',
+      tags: ['auth'],
+      owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 20,
+      createdHoursAgo: 600,
       steps: [
-        {
-          at: 0.5,
-          kind: 'customer',
-          text: '周六上午我们停产，窗口最好在 12 点前结束。',
-        },
+        { at: 0.5, kind: 'assign', to: 'agentA' },
         {
           at: 1,
-          kind: 'note',
-          text: '已电话回复：孙工您好，已为您预约本周六上午的升级窗口，届时工程师远程操作，预计两小时。',
+          kind: 'reply',
+          text: '赵经理您好，目录里删除用户不会自动禁用系统里的账号，已登录的会话也会持续到过期。建议先在用户管理里禁用这些账号，会话会随之失效。',
         },
-        { at: 1.2, kind: 'customer', text: '升级前需要我们做备份吗？' },
         {
-          at: 1.3,
-          kind: 'note',
-          text: '已电话回复：不需要，工程师会先做配置备份。请周五下班前确认设备处于待机状态。',
+          at: 2,
+          kind: 'customer',
+          text: '禁用了。以后有没有办法离职就自动禁用？',
         },
-        { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
         {
-          at: 6,
-          kind: 'note',
-          text: '已确认升级包和回滚包，周六 8 点开始操作。',
+          at: 3,
+          kind: 'reply',
+          text: '可以用定时工作流对比目录和系统里的账号，把目录里已不存在的账号自动禁用，我们把配置方法发给您。',
         },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '配置好了，测试的离职账号已经被自动禁用。',
+        },
+        { at: 20.5, kind: 'complete' },
       ],
     },
+    {
+      key: 'printTemplate',
+      company: 'kangrui',
+      contact: 'zhaoxue',
+      title: '批记录的打印模板里，明细表格只打印出第一行',
+      description:
+        '我们用模板打印生成批记录，主表信息都对，但下面的物料明细只有第一行，其余的行都没有出来。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['plugin'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 950,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '赵经理您好，麻烦把模板文件发给我们看一下。',
+        },
+        { at: 4, kind: 'customer', text: '模板已发到您邮箱。' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '模板里明细表格那一行没有写循环标记，所以只取了第一条。已在模板里加上循环，发回给您，重新上传即可。',
+        },
+        { at: 6, kind: 'customer', text: '重新上传后明细全部打出来了。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    // xinghe: its support term lapsed, so its tickets follow it as expired.
     {
       key: 'posPrice',
       company: 'xinghe',
@@ -1444,10 +1887,10 @@ const content: DemoContent = {
       service: 'standard',
       title: '总部调价后约三成门店的收银系统仍按旧价格结算，需要尽快恢复',
       description:
-        '昨晚总部下发了新价目表，今天开门后发现部分门店的小票还是旧价格。收银员现在只能手工改价，结账越来越慢。',
+        '昨晚总部在系统里发布了新价目表，靠“价目表变更后推送门店”的工作流下发到门店收银。今天开门后发现部分门店的小票还是旧价格，收银员只能手工改价，结账越来越慢。',
       priority: 'urgent',
       source: 'portal',
-      tags: ['sync', 'outage'],
+      tags: ['workflow', 'outage'],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 48,
@@ -1456,12 +1899,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          text: '杨工您好，已收到，正在检查价格下发队列。',
+          text: '杨工您好，已收到，正在查这条工作流昨晚的执行记录。',
         },
         {
           at: 1,
           kind: 'note',
-          text: '队列里有一批消息因门店网络中断积压，已手动重推。',
+          text: '有一批执行因门店接口超时失败，已协助客户在执行记录里重新执行。',
         },
         {
           at: 2,
@@ -1471,7 +1914,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '明白，重推完成前建议门店按小票人工核对。多收的订单我们会导出清单给您。',
+          text: '明白，重新执行完成前建议门店按小票人工核对。多收的订单可以在订单表里按时间筛选后导出给财务。',
         },
         {
           at: 6,
@@ -1481,12 +1924,12 @@ const content: DemoContent = {
         {
           at: 7,
           kind: 'reply',
-          text: '这 5 家门店的收银机版本较旧，已远程升级，请再确认一下。',
+          text: '这 5 家门店在门店表里登记的还是旧的接口地址，已协助更正并重新推送，请再确认一下。',
         },
         {
           at: 8,
           kind: 'note',
-          text: '已导出多收订单清单 37 笔，发给客户财务。',
+          text: '已协助客户导出多收订单清单 37 笔，发给客户财务。',
         },
         { at: 9, kind: 'customer', text: '这 5 家也恢复了，谢谢。' },
         {
@@ -1505,7 +1948,7 @@ const content: DemoContent = {
         {
           at: 31,
           kind: 'reply',
-          text: '抱歉给您带来不便，我们重新开启了这张工单，正在排查这两家门店的同步记录。',
+          text: '抱歉给您带来不便，我们重新开启了这张工单，正在查这两家门店的推送记录。',
         },
         {
           at: 33,
@@ -1515,12 +1958,12 @@ const content: DemoContent = {
         {
           at: 34,
           kind: 'reply',
-          text: '很可能有关，新门店的价格组没有同步，我们正在补齐，下午给您结果。',
+          text: '很可能有关，这两家门店没有关联价格组，工作流的条件节点把它们过滤掉了，我们正在协助补齐，下午给您结果。',
         },
         {
           at: 40,
           kind: 'note',
-          text: '新门店开店流程漏了价格组同步，已提给研发修复。',
+          text: '客户的开店表单没有要求选择价格组，建议把价格组设为必填，已发给客户确认。',
         },
       ],
     },
@@ -1529,12 +1972,12 @@ const content: DemoContent = {
       company: 'xinghe',
       contact: 'hejing',
       service: 'standard',
-      title: '会员积分有效期想从一年改成两年，请问系统里在哪里设置',
+      title: '想把会员积分到期提醒从每天一次改成每周一次，请问在哪里改',
       description:
-        '下季度的会员活动要延长积分有效期，运营在后台没找到对应的设置项。',
+        '积分到期提醒是之前请实施方配的定时任务，现在每天都发，会员觉得打扰。运营在后台没找到修改的地方。',
       priority: 'low',
       source: 'manual',
-      tags: [],
+      tags: ['workflow'],
       owner: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 240,
@@ -1542,21 +1985,17 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'customer',
-          text: '修改以后，已经发出去的积分会受影响吗？',
+          text: '修改以后，已经在排队的提醒会受影响吗？',
         },
-        { at: 3, kind: 'customer', text: '还有，到期提醒的短信能不能改文案？' },
+        { at: 3, kind: 'customer', text: '还有，提醒邮件的内容能不能改？' },
         {
           at: 5,
           kind: 'note',
-          text: '已电话回复：何经理您好，在“会员中心 → 积分规则”里可以修改有效期，修改后只对新产生的积分生效。需要我们远程协助吗？',
+          text: '已电话回复：何经理您好，在工作流里打开这条定时任务，把触发器的重复周期改为每周即可，只影响之后的触发；邮件内容在邮件节点里改。需要我们远程协助吗？',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 100, kind: 'note', text: '电话回访未接通，已留言。' },
-        {
-          at: 200,
-          kind: 'note',
-          text: '客户一周未回复，按流程关闭。',
-        },
+        { at: 200, kind: 'note', text: '客户一周未回复，按流程关闭。' },
         { at: 200.1, kind: 'complete', substatus: 'closed' },
       ],
     },
@@ -1565,12 +2004,12 @@ const content: DemoContent = {
       company: 'xinghe',
       contact: 'hejing',
       service: 'standard',
-      title: '支持服务已到期、续约流程还在走，这段时间出现问题还能处理吗',
+      title: '升级与技术支持已到期，续购还在走流程，这段时间出问题还能处理吗',
       description:
-        '合同已经到期半个月，续约卡在我们财务走流程。这期间业务还在跑，想先确认哪些问题你们能继续支持，是否另外收费。',
+        '一年的升级与技术支持已经到期半个月，续购卡在我们财务走流程。系统还在正常跑，想先确认这期间你们能不能继续支持，是否另外收费。',
       priority: 'normal',
       source: 'portal',
-      tags: ['billing'],
+      tags: ['license'],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 6,
@@ -1579,48 +2018,109 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '何经理您好，我们先按单次支持为您处理，同时申请续约期间的支持安排，有结论后第一时间告知。',
+          text: '何经理您好，授权本身不会过期，系统可以继续正常使用。支持方面我们先按单次支持为您处理，同时申请续购期间的支持安排，有结论后第一时间告知。',
         },
         {
           at: 1.2,
           kind: 'customer',
-          text: '好的。今天有个报表导不出来，这种情况也能处理吗？',
+          text: '好的。今天有个图表区块加载不出来，这种情况也能处理吗？',
         },
         {
           at: 1.4,
           kind: 'reply',
-          text: '可以，这个问题我们先处理。请把报表名称和报错截图发给我们。',
+          text: '可以，这个问题我们先处理。请把页面地址和报错截图发给我们。',
         },
-        {
-          at: 1.5,
-          kind: 'note',
-          text: '已提交超范围支持审批，等待主管意见。',
-        },
+        { at: 1.5, kind: 'note', text: '已提交超范围支持审批，等待主管意见。' },
         { at: 1.55, kind: 'participants', add: ['supervisor'] },
         {
           at: 3,
           kind: 'customer',
-          text: '截图已发。续约合同财务说这周能走完。',
+          text: '截图已发。续购合同财务说这周能走完。',
         },
         {
           at: 3.5,
           kind: 'reply',
-          text: '收到，报表问题已定位，今天内修复。续约完成后支持范围会自动恢复。',
+          text: '收到，图表问题已定位，是筛选条件引用了已删除的字段，今天内帮您改好。续购完成后支持会照常恢复。',
         },
         {
           at: 4.5,
           kind: 'note',
-          text: '主管同意续约期内按单次支持处理，不另外收费。',
+          text: '主管未批准免费支持：续购期内按单次支持收费处理，需先和客户确认续购时间。',
         },
       ],
     },
     {
+      key: 'storageSwitch',
+      company: 'xinghe',
+      contact: 'yangfan',
+      title: '附件存储从本地改成 S3 兼容存储后，以前上传的附件打不开了',
+      description:
+        '为了节省服务器磁盘，我们把文件存储改成了对象存储，新上传的附件都正常，但之前的商品图片和合同附件都显示不出来。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 400,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '杨工您好，请问切换时是把原来的本地存储删掉了，还是新建了一个存储并设为默认？',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '把本地存储删掉了，新建了对象存储设为默认。',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '已有附件记录的是原来的存储，删掉后就找不到文件了。请先把本地存储按原来的配置加回来，旧附件就能打开；新附件会继续存到对象存储。',
+        },
+        { at: 6, kind: 'customer', text: '加回来以后旧附件都能打开了，谢谢。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'storeScope',
+      company: 'xinghe',
+      contact: 'hejing',
+      title: '店长角色能看到其他门店的销售数据，想限制只看本店',
+      description:
+        '店长现在打开销售报表能看到全部 120 家门店的数据，总部希望店长只能看自己门店的。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['permission'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 760,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '何经理您好，可以在角色权限里给“店长”的销售数据表设置数据范围：门店等于当前用户所属的门店。',
+        },
+        { at: 5, kind: 'customer', text: '用户表里没有门店字段，要先加吗？' },
+        {
+          at: 6,
+          kind: 'reply',
+          text: '是的，先在用户上加一个关联门店的字段并填好，再按这个字段设置数据范围。',
+        },
+        { at: 20, kind: 'customer', text: '配置好了，店长现在只能看到本店。' },
+        { at: 20.5, kind: 'complete' },
+      ],
+    },
+    // qingshi.
+    {
       key: 'peakTimeout',
       company: 'qingshi',
       contact: 'liuyang',
-      title: '开学第一周选课高峰，排课系统页面频繁超时，学生反馈很多',
+      title: '开学第一周选课高峰，选课页面频繁超时，学生反馈很多',
       description:
-        '上午选课一开放，页面要么转很久，要么直接报超时，学生只能反复刷新。这一周是选课最集中的时候，等不到下周。',
+        '上午选课一开放，页面要么转很久，要么直接报超时，学生只能反复刷新。我们是 Docker 单机部署，这一周是选课最集中的时候，等不到下周。',
       priority: 'high',
       source: 'portal',
       tags: ['performance'],
@@ -1632,7 +2132,7 @@ const content: DemoContent = {
         {
           at: 0.8,
           kind: 'reply',
-          text: '刘老师您好，我们已临时调高了服务器配额，同时评估扩容方案，今晚 8 点前给您结论。',
+          text: '刘老师您好，建议先把应用容器的 CPU 和内存调高，我们同时评估扩容方案，今晚 8 点前给您结论。',
         },
         {
           at: 2,
@@ -1642,12 +2142,12 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'reply',
-          text: '午休是第二个高峰，我们已把配额再调高一档，请继续观察。',
+          text: '午休是第二个高峰，请把数据库连接池也调大一档，再继续观察。',
         },
         {
           at: 4,
           kind: 'note',
-          text: '数据库连接数接近上限，扩容需要加只读副本。',
+          text: '数据库连接数接近上限，单机扛不住，建议加数据库只读副本，并评估多实例部署。',
         },
         { at: 4.1, kind: 'participants', add: ['agentB'] },
         {
@@ -1662,6 +2162,39 @@ const content: DemoContent = {
         },
       ],
     },
+    // A how-to the help center answers, unassigned.
+    {
+      key: 'parentPush',
+      company: 'qingshi',
+      contact: 'huanglei',
+      title:
+        '昨晚升级后我们自己写的插件报错了，想先回滚到升级前的版本，怎么操作？',
+      description:
+        '我们是 Docker 部署的，昨晚把镜像升级到了最新版本，今天发现自研的成绩单打印插件报错。想先回滚，等插件改好再升级。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['deploy', 'plugin'],
+      owner: null,
+      createdBy: 'supervisor',
+      createdHoursAgo: 2,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '升级前我们按文档做过一次数据库备份。',
+        },
+        {
+          at: 0.8,
+          kind: 'note',
+          text: '帮助中心有回滚的步骤，关键是镜像和升级前的数据库备份要一起回退。',
+        },
+        {
+          at: 1.5,
+          kind: 'customer',
+          text: '回滚的话，今天上午老师们新录入的数据会丢吗？',
+        },
+      ],
+    },
     {
       key: 'teacherReset',
       company: 'qingshi',
@@ -1671,73 +2204,110 @@ const content: DemoContent = {
         '名单已按模板整理好，都是这学期重新分配账号的老师。希望开学前处理完，初始密码请直接发给老师本人。',
       priority: 'normal',
       source: 'portal',
-      tags: ['login'],
+      tags: ['auth'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 30,
+      createdHoursAgo: 300,
       steps: [
         { at: 1, kind: 'assign', to: 'admin' },
         {
           at: 2,
           kind: 'reply',
-          text: '黄老师您好，已按名单重置，初始密码已通过短信发送给各位老师，首次登录需修改。',
+          text: '黄老师您好，已远程协助按名单批量重置，初始密码已通过邮件发给各位老师，首次登录需修改。',
         },
         {
           at: 2.5,
           kind: 'customer',
-          text: '有 3 位老师说没收到短信，名单发您了。',
+          text: '有 3 位老师说没收到邮件，名单发您了。',
         },
         {
           at: 3,
           kind: 'reply',
-          text: '这 3 位的手机号有变更，已更新并重新发送，请他们查收。',
+          text: '这 3 位的邮箱在用户信息里填错了，已更正并重新发送，请他们查收。',
         },
         { at: 3.5, kind: 'customer', text: '都收到了，谢谢。' },
         { at: 4, kind: 'complete' },
       ],
     },
     {
-      key: 'parentPush',
+      key: 'campusIsolation',
       company: 'qingshi',
       contact: 'liuyang',
-      title: '昨晚发布的停课通知，部分家长今天早上才收到，家长端推送延迟',
+      title: '三个校区的数据想彼此隔离，有什么推荐做法',
       description:
-        '这次是临时停课，通知时效很重要。后台显示已经发送，但不少家长说没有及时看到，想知道是哪里慢了。',
-      priority: 'normal',
+        '我们有三个校区，排课和学生数据都在一个应用里。校区教务只应该看到本校区的数据，有没有现成的做法？',
+      priority: 'low',
       source: 'portal',
-      tags: [],
+      tags: ['permission'],
       owner: null,
-      createdBy: 'supervisor',
-      createdHoursAgo: 2,
+      createdBy: 'agentA',
+      createdHoursAgo: 520,
       steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
         {
-          at: 0.5,
+          at: 2,
+          kind: 'reply',
+          text: '刘老师您好，同一个应用里可以用角色的数据范围按校区隔离；如果要完全独立的应用和数据库，需要企业版的多租户架构，具体以官网为准。',
+        },
+        {
+          at: 4,
           kind: 'customer',
-          text: '昨晚 9 点发的通知，有的家长今早 8 点才收到，家委会在问原因。',
+          text: '先用数据范围就够了，每个校区一个角色吗？',
         },
         {
-          at: 0.8,
-          kind: 'note',
-          text: '初步看是推送渠道昨晚有限流，正在查具体时段。',
+          at: 5,
+          kind: 'reply',
+          text: '一个“校区教务”角色就够，数据范围设为“校区等于当前用户的校区”，用户上维护所属校区即可。',
         },
         {
-          at: 1.5,
+          at: 8,
           kind: 'customer',
-          text: '今晚还要发一次通知，会不会再延迟？',
+          text: '配好了，三个校区的教务都只能看到自己的。',
         },
+        { at: 8.5, kind: 'complete' },
       ],
     },
+    {
+      key: 'smtpAuth',
+      company: 'qingshi',
+      contact: 'huanglei',
+      title: '工作流的邮件节点发不出去，执行记录提示认证失败',
+      description:
+        '我们配了一个工作流，在调课时给老师发邮件，执行记录里邮件节点一直失败，提示 SMTP 认证失败，账号密码确认过是对的。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 700,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '黄老师您好，学校的邮箱是否开启了“客户端授权码”？开启后 SMTP 要填授权码，不能填登录密码。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '开了，我去邮箱设置里生成一个授权码试试。',
+        },
+        { at: 4, kind: 'customer', text: '换成授权码以后发出去了，谢谢。' },
+        { at: 4.5, kind: 'complete' },
+      ],
+    },
+    // dingxin, the implementation partner. Its primary contact follows one of each state a customer can find their ticket in; most of
+    // theirs are a week or more old, so their usual week is busy too and this one reads as ordinary.
     {
       key: 'apiQuota',
       company: 'dingxin',
       contact: 'gaofeng',
-      title:
-        '客户项目上线后接口调用超出每分钟 600 次的限制，申请提升到 2000 次',
+      title: '客户项目要采购专业版，申请合作伙伴价，客户下周要定预算',
       description:
-        '现在高峰时段已经开始返回 429，客户的部分调用被限流。想了解提升限额要走什么流程、费用怎么算。',
+        '我们给华南一家制造企业交付的项目要上专业版，客户下周开预算会。想了解合作伙伴采购有什么价格政策、要走什么流程。',
       priority: 'high',
       source: 'portal',
-      tags: ['billing'],
+      tags: ['license'],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 52,
@@ -1746,40 +2316,32 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '高总您好，提升限额需要调整套餐，我们先评估一下资源，再给您方案。',
+          text: '高总您好，合作伙伴采购可以申请合作伙伴价，我们先确认项目信息，再给您方案。',
         },
         {
           at: 4,
           kind: 'customer',
-          text: '客户下周就要做压测，能否先临时放开？价格可以后谈。',
+          text: '客户下周就要上会，能否先给个参考价？正式报价可以后谈。',
         },
         {
           at: 5,
           kind: 'reply',
-          text: '已临时提升到 1200 次，正式方案按合作伙伴折扣走审批，今天提交。',
+          text: '参考价可以先按官网的专业版价格报，合作伙伴折扣走审批，今天提交。',
         },
-        {
-          at: 6,
-          kind: 'note',
-          text: '合作伙伴折扣需主管审批，已提交。',
-        },
+        { at: 6, kind: 'note', text: '合作伙伴折扣需主管审批，已提交。' },
         { at: 6.05, kind: 'participants', add: ['supervisor'] },
         {
           at: 7,
           kind: 'customer',
-          text: '1200 次够这次压测了，谢谢。正式方案大概什么时候有？',
+          text: '好的，我们先按这个报。正式报价大概什么时候有？',
         },
         { at: 8, kind: 'reply', text: '主管审批后就能给您，预计两个工作日。' },
         {
           at: 30,
           kind: 'customer',
-          text: '压测通过了，峰值到了 1100 次。正式上线后估计要 1800 次。',
+          text: '客户的预算会通过了，希望本月内签约。',
         },
-        {
-          at: 31,
-          kind: 'reply',
-          text: '好的，方案按 2000 次来做，留一些余量。',
-        },
+        { at: 31, kind: 'reply', text: '好的，我们按本月签约准备合同。' },
         { at: 32, kind: 'note', text: '审批还在主管处，已提醒。' },
       ],
     },
@@ -1787,15 +2349,15 @@ const content: DemoContent = {
       key: 'sandboxCert',
       company: 'dingxin',
       contact: 'xunan',
-      title: '沙箱环境 HTTPS 证书今天过期，客户联调全部中断',
+      title: '合作伙伴演示环境的 HTTPS 证书今天过期，给客户的演示全部中断',
       description:
-        '从今天上午开始，所有调用沙箱的请求都报证书错误，我们这边没有做过任何改动。今天的联调现在完全进行不下去。',
+        '从今天上午开始，打开合作伙伴演示环境都提示证书错误，我们这边没有做过任何改动。下午约了客户看演示，现在完全进行不下去。',
       priority: 'urgent',
       source: 'portal',
       tags: ['outage'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 75,
+      createdHoursAgo: 190,
       steps: [
         { at: 0.15, kind: 'assign', to: 'agentB' },
         {
@@ -1803,7 +2365,11 @@ const content: DemoContent = {
           kind: 'reply',
           text: '徐工您好，证书已在更新，预计 20 分钟内恢复。',
         },
-        { at: 0.5, kind: 'customer', text: '客户在现场等着联调，还需要多久？' },
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '客户已经在会议室等了，还需要多久？',
+        },
         {
           at: 0.7,
           kind: 'reply',
@@ -1812,9 +2378,9 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '证书已更新，联调已恢复。我们会配置自动续期，避免再次发生。',
+          text: '证书已更新，演示环境已恢复。我们会配置自动续期，避免再次发生。',
         },
-        { at: 1.2, kind: 'customer', text: '确认联调恢复了，谢谢。' },
+        { at: 1.2, kind: 'customer', text: '确认可以打开了，谢谢。' },
         {
           at: 1.5,
           kind: 'reply',
@@ -1827,22 +2393,26 @@ const content: DemoContent = {
       key: 'partnerField',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '合作伙伴门户的客户资料希望增加“所属行业”和“实施阶段”两个字段',
+      title: '合作伙伴后台的客户资料希望增加“所属行业”和“实施阶段”两个字段',
       description:
-        '我们的销售按行业和实施进度跟进客户，现在只能另外维护一张表，希望能直接在门户里填写和查看。',
+        '我们的顾问按行业和实施进度跟进客户，现在只能另外维护一张表，希望能直接在合作伙伴后台里填写和查看。',
       priority: 'low',
       source: 'portal',
       tags: ['feature'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 100,
+      createdHoursAgo: 200,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
-        { at: 2, kind: 'customer', text: '这个需求有排期吗？客户那边在等。' },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '这个需求有排期吗？我们的项目经理在等。',
+        },
         {
           at: 6,
           kind: 'reply',
-          text: '高总您好，这两个字段已排入下个版本，预计三天后发布，发布后我们通知您。',
+          text: '高总您好，这两个字段已排入合作伙伴后台的下个版本，发布时间确定后通知您。',
         },
         {
           at: 6.4,
@@ -1852,41 +2422,432 @@ const content: DemoContent = {
         {
           at: 6.6,
           kind: 'reply',
-          text: '可以自定义，发布后在“字段设置”里维护选项。',
+          text: '可以自定义，发布后在字段设置里维护选项。',
         },
         {
           at: 7,
           kind: 'note',
-          text: '研发确认在 4.8 版本中提供。',
+          text: '合作伙伴后台团队确认在下个版本中提供，发布后再回访。',
         },
         { at: 7.1, kind: 'pause', substatus: 'scheduled', untilHours: 72 },
         {
           at: 30,
           kind: 'note',
-          text: '4.8 版本提测通过，字段和选项配置都正常。',
+          text: '新版本提测通过，字段和选项配置都正常，发布日期定在本周五。',
         },
       ],
     },
+    // Its first reply came late, which its timer keeps; that is over, so the ticket is not overdue for it.
+    {
+      key: 'webhookRetry',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '工作流 HTTP 请求节点调用客户接口失败后没有重试，漏推了几笔数据',
+      description:
+        '我们给客户配的工作流在订单审批通过后，用 HTTP 请求节点推送到客户的财务系统。财务系统短暂重启那段时间的推送全部失败，之后也没有重试。想确认是配置问题还是重试没有生效。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 30,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
+        { at: 1, kind: 'customer', text: '有人在看吗？这个问题影响客户对账。' },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '客户今天下午要出对账结果，麻烦尽快回复。',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '高总您好，抱歉回复晚了。我们确认是这个节点没有开启失败重试，漏掉的执行可以在执行记录里筛出来重新执行。',
+        },
+        { at: 6, kind: 'customer', text: '漏掉的大概有多少？我们要评估影响。' },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '初步统计 46 条执行失败，明细今晚发给您，确认后统一重新执行。',
+        },
+        {
+          at: 10,
+          kind: 'note',
+          text: '这条工作流是从旧版本迁移过来的，重试配置在迁移时丢了，已提给研发确认是不是迁移的问题。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '明细收到了，和我们这边对得上，什么时候重新执行？',
+        },
+        {
+          at: 21,
+          kind: 'reply',
+          text: '今晚 10 点统一重新执行，完成后我们再核对一次。',
+        },
+      ],
+    },
+    {
+      key: 'oauthDocMissing',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '文档站的“OIDC 登录”页面打不开，客户的开发在等这份资料',
+      description:
+        '从文档站点“OIDC 登录”会跳到 404 页面，换浏览器也一样。客户那边今天要开始对接他们的统一身份平台，能不能先单独发一份给我们？',
+      priority: 'high',
+      source: 'portal',
+      tags: ['auth'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 1.5,
+      steps: [
+        {
+          at: 0.2,
+          kind: 'customer',
+          text: '补充一下：文档首页能打开，只有“OIDC 登录”这一篇是 404。',
+        },
+        {
+          at: 0.6,
+          kind: 'customer',
+          text: '客户问能不能先给一份 PDF，不用等网站修好。',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '客户下午 3 点开对接会，会前拿到就可以。',
+        },
+      ],
+    },
+    {
+      key: 'callbackSignature',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '用 API Key 调用 HTTP API 一直返回 401，按文档配置了还是不行',
+      description:
+        '我们给客户的 ERP 建了一个 API Key，ERP 调用接口时每次都返回 401。用同一个 Key 在接口文档页面里调试是正常的，现在只能先让客户手工导入，上线前必须解决。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['auth', 'datasource'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 28,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '高总您好，麻烦提供一条失败请求的请求头（密钥隐去后几位）和时间，我们对照日志看一下。',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '请求已经发到客户成功的邮箱了，今天上午 10 点左右的那几条都是。',
+        },
+        {
+          at: 8,
+          kind: 'reply',
+          text: '收到了，请求头格式没有问题。还需要 ERP 发请求的代码片段，确认一下请求头的名称写法，以及这个 Key 所属的角色。',
+        },
+        { at: 8.1, kind: 'pause', substatus: 'waitingCustomer' },
+      ],
+    },
+    // Waits on an R&D task whose notes say the fix shipped: completing the task drafts the follow-up.
+    {
+      key: 'batchQueryDuplicates',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title:
+        '通过 HTTP API 分页拉取订单时偶尔返回重复记录，客户对账时多算了几笔',
+      description:
+        '翻页拉取订单列表时，同一条记录偶尔会在相邻两页各出现一次，客户月底对账才发现。想确认是我们的调用方式问题还是接口的问题。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['datasource'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 240,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '高总您好，我们已经复现了，正在定位。这段时间对账可以先按订单 ID 去重。',
+        },
+        {
+          at: 6,
+          kind: 'note',
+          text: '列表接口按创建时间排序，同一秒写入的记录顺序不固定，翻页时会重复或遗漏。已提给研发，修复要等补丁排期。',
+        },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '原因找到了，是接口分页排序的问题，研发正在安排修复，排期确定后第一时间告诉您。',
+        },
+        {
+          at: 100,
+          kind: 'customer',
+          text: '修复排期定了吗？客户下个月还要对账。',
+        },
+        {
+          at: 101,
+          kind: 'reply',
+          text: '已排进下一个补丁版本，发布后我们会第一时间通知您。',
+        },
+      ],
+    },
+    {
+      key: 'ipAllowlist',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '客户的内网环境不能联网，申请离线激活企业版授权',
+      description:
+        '这个客户的生产环境在隔离网里，授权页面上的在线激活用不了。想确认离线激活要提供什么信息。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['license'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 200,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '高总您好，请在授权页面复制机器码发给我们，我们生成离线激活文件，在同一页面上传即可。',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '机器码已发。上传后提示机器码不匹配，客户的服务器上周换过网卡。',
+        },
+        {
+          at: 30,
+          kind: 'reply',
+          text: '机器码和网卡有关，已按新的机器码重新生成激活文件，请再试一下。',
+        },
+        {
+          at: 98,
+          kind: 'customer',
+          text: '客户机房这周才放我们进去，刚试过，激活成功了。',
+        },
+        {
+          at: 99,
+          kind: 'reply',
+          text: '好的，这张工单先完成，有问题随时回复。',
+        },
+        { at: 99.1, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'sdkLargeUpload',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '自研插件上传大文件时，服务进程内存一路涨到溢出',
+      description:
+        '我们给客户写的图纸归档插件，上传超过 500 MB 的文件时，进程内存持续上涨直到崩溃。运行环境是 Node 20，容器内存 2 GB。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['plugin'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 800,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '高总您好，插件里是把整个文件读进内存再写入存储的，大文件请改为流式读写，开发文档“文件存储”一节有示例。',
+        },
+        { at: 6, kind: 'customer', text: '流式写入支持断点续传吗？' },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '对象存储支持分片上传，失败后带上同一个上传 ID 继续即可，已上传的分片不会重传。',
+        },
+        { at: 30, kind: 'customer', text: '改成流式之后内存稳定了，谢谢。' },
+        { at: 48, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'tokenLifetime',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '想确认登录令牌和 API Key 的有效期，客户的安全部门在问',
+      description:
+        '客户的安全评审要求我们说明登录令牌多久过期、API Key 能不能设有效期、能不能主动吊销。文档里没有找到完整的说明。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['auth'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 200,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: 'API Key 创建时可以选择有效期，也可以随时删除；登录会话的有效期可以在认证设置里调整。需要的话我们可以出一份正式说明。',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '删除 Key 之后，正在用它的调用多久失效？',
+        },
+        { at: 4.5, kind: 'reply', text: '立即失效，下一次调用就会被拒绝。' },
+        { at: 5, kind: 'customer', text: '这些够回复客户了，不用再出说明。' },
+        { at: 5.1, kind: 'customerResolved' },
+      ],
+    },
+    {
+      key: 'trainingSlides',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '上次合作伙伴培训的课件能不能发一份，我们内部想再讲一次',
+      description:
+        '上个月的合作伙伴培训有几位顾问没赶上，想用课件在内部再讲一次。如果有录屏也可以一起发。',
+      priority: 'low',
+      source: 'portal',
+      tags: [],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 200,
+      steps: [
+        { at: 2, kind: 'assign', to: 'agentB' },
+        { at: 4, kind: 'reply', text: '课件已经发到您的邮箱，录屏还在剪辑。' },
+        { at: 30, kind: 'customer', text: '课件收到了，录屏大概什么时候有？' },
+        {
+          at: 32,
+          kind: 'reply',
+          text: '录屏剪辑完还要过一遍内容审核，预计下周初给您。',
+        },
+        {
+          at: 90,
+          kind: 'reply',
+          text: '录屏也发到您的邮箱了，链接 30 天内有效。',
+        },
+        { at: 90.1, kind: 'complete', substatus: 'closed' },
+      ],
+    },
+    {
+      key: 'logExportGap',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '导出的审计日志中间有几天是空的，想查一下原因',
+      description:
+        '我们给客户导出上个月的审计日志做合规检查，发现有几天完全没有记录，但那几天业务是正常的。',
+      priority: 'normal',
+      source: 'portal',
+      tags: [],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 300,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '高总您好，麻烦告知具体是哪几天，我们核对一下。',
+        },
+        { at: 3, kind: 'customer', text: '是上个月 12 号到 15 号这四天。' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '这几天的日志在环境里是有的。麻烦再提供导出时选择的筛选条件和时区，我们按同样的条件试一下。',
+        },
+        { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
+        { at: 200, kind: 'autoClose' },
+      ],
+    },
+    {
+      key: 'importDateCheck',
+      company: 'dingxin',
+      contact: 'gaofeng',
+      title: '数据表导入 Excel 时日期字段报“格式不正确”，格式是按模板写的',
+      description:
+        '给客户导入历史合同时，日期字段报格式不正确，我们填的是导入模板示例里的格式。单条新增时用同样的值没有问题。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['modeling'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 250,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 8,
+          kind: 'reply',
+          text: 'Excel 把这一列存成了文本，导入时校验不通过。把这一列设为日期格式后重新导入即可。',
+        },
+        { at: 10, kind: 'customer', text: '可以了，导入成功。' },
+        { at: 20, kind: 'complete' },
+        {
+          at: 50,
+          kind: 'customer',
+          text: '今天导入带时区的日期又报同样的错，问题没有完全解决。',
+        },
+        { at: 50.1, kind: 'reopen' },
+        {
+          at: 52,
+          kind: 'reply',
+          text: '确实，带时区的写法导入时还不支持，已提给研发，修好之前请先转成不带时区的日期。',
+        },
+      ],
+    },
+    {
+      key: 'wecomSso',
+      company: 'dingxin',
+      contact: 'xunan',
+      title: '给客户配置企业微信登录，回调地址填完提示 redirect_uri 不合法',
+      description:
+        '客户买的是专业版，要用企业微信登录。按文档在企业微信后台建了应用，登录时一直提示 redirect_uri 参数错误。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['auth'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 600,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '徐工您好，企业微信要求回调地址的域名和应用的“可信域名”完全一致，包括子域名和端口，请检查一下。',
+        },
+        {
+          at: 4,
+          kind: 'customer',
+          text: '可信域名少了子域名，加上以后可以跳转了，但登录后提示账号未绑定。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '还需要在企业微信登录的设置里选择按手机号或邮箱匹配已有用户，或者允许自动注册。',
+        },
+        {
+          at: 7,
+          kind: 'customer',
+          text: '开了按手机号匹配，可以登录了，谢谢。',
+        },
+        { at: 7.5, kind: 'complete' },
+      ],
+    },
+    // haichuan.
     {
       key: 'promoSync',
       company: 'haichuan',
       contact: 'luoting',
       title: '大促开始后订单同步到仓储系统延迟 20 分钟以上，已经出现超卖',
       description:
-        '大促开场后，仓储系统里待处理的订单越积越多，库存数字也跟不上，热门商品最明显。',
+        '订单是靠工作流同步到仓储系统的。大促开场后，待执行的工作流越积越多，库存数字也跟不上，热门商品最明显。',
       priority: 'urgent',
       source: 'portal',
-      tags: ['sync', 'performance'],
+      tags: ['workflow', 'performance'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 30,
+      createdHoursAgo: 260,
       steps: [
         { at: 0.1, kind: 'assign', to: 'agentB' },
-        {
-          at: 0.2,
-          kind: 'reply',
-          text: '罗总您好，已收到，正在紧急处理。',
-        },
+        { at: 0.2, kind: 'reply', text: '罗总您好，已收到，正在紧急处理。' },
         {
           at: 1,
           kind: 'customer',
@@ -1896,17 +2857,17 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'reply',
-          text: '明白，我们正在扩容。同步恢复前建议暂时调低热门商品的可售库存。',
+          text: '明白，我们正在协助调整。同步恢复前建议暂时调低热门商品的可售库存。',
         },
         {
           at: 2,
           kind: 'note',
-          text: '同步队列消费者数量不足，已扩容到 8 个。',
+          text: '工作流异步执行的并发还是默认值，已协助客户调高并发并加了一个工作进程。',
         },
         {
           at: 4,
           kind: 'reply',
-          text: '已扩容同步服务，目前延迟降到 30 秒以内，我们会持续监控到大促结束。',
+          text: '已调高工作流的执行并发，目前延迟降到 30 秒以内，我们会持续盯到大促结束。',
         },
         {
           at: 5,
@@ -1921,40 +2882,41 @@ const content: DemoContent = {
         {
           at: 10,
           kind: 'customer',
-          text: '现在稳定了。超卖的订单我们需要给客户补偿，这部分能否由你们承担一些？',
+          text: '现在稳定了。大促开场时你们的首次响应超过了服务协议的时限，这部分能否给些补偿？',
         },
         {
           at: 10.5,
           kind: 'reply',
-          text: '理解，我们已提交补偿申请，审批后会通知您具体金额。',
+          text: '理解，我们已按服务协议提交补偿申请，审批后会通知您具体金额。',
         },
-        { at: 12, kind: 'note', text: '大促峰值已过，消费者保持 8 个到明早。' },
+        { at: 12, kind: 'note', text: '大促峰值已过，并发设置保持到明早。' },
         { at: 15, kind: 'customer', text: '补偿申请大概什么时候有结果？' },
-        { at: 16, kind: 'reply', text: '主管正在审批，预计明天给您答复。' },
+        {
+          at: 16,
+          kind: 'reply',
+          text: '申请已经批准，补偿 3000 元会从下次续购的费用中抵扣，明细稍后发到您邮箱。',
+        },
         { at: 20, kind: 'complete' },
       ],
     },
+    // One of the replies worth reviewing: correct, but curt.
     {
       key: 'messageLoss',
       company: 'haichuan',
       contact: 'xielei',
-      title: '客服工作台偶尔收不到买家新消息，刷新页面后才出现',
+      title: '客服工作台偶尔收不到新消息的站内信提醒，刷新页面后才出现',
       description:
         '客服说有时候买家发了消息，工作台上没有任何提示，已经有买家抱怨没人回复。',
       priority: 'high',
       source: 'portal',
-      tags: [],
+      tags: ['performance'],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 4.4,
       steps: [
         { at: 0.1, kind: 'assign', to: 'agentB' },
         { at: 0.2, kind: 'customer', text: '今天下午咨询量大的时候特别明显。' },
-        {
-          at: 0.5,
-          kind: 'reply',
-          text: '谢主管您好，请问是所有客服都有这个情况，还是个别人？方便的话提供一下浏览器版本。',
-        },
+        { at: 0.5, kind: 'reply', text: '所有人都这样？浏览器版本发来。' },
         {
           at: 0.7,
           kind: 'customer',
@@ -1973,9 +2935,13 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'note',
-          text: '实时连接在高峰时有断开，正在看网关日志。',
+          text: '实时连接在高峰时有断开，怀疑客户的反向代理没有放开 WebSocket 的超时。',
         },
-        { at: 3.2, kind: 'note', text: '疑似网关连接数限制，已请运维一起看。' },
+        {
+          at: 3.2,
+          kind: 'note',
+          text: '代理的空闲超时只有 60 秒，已请客户运维一起看。',
+        },
         { at: 3.25, kind: 'participants', add: ['agentA'] },
       ],
     },
@@ -1988,7 +2954,7 @@ const content: DemoContent = {
         '工商变更上个月已经办完，上月开给我们的发票还是旧名称，财务入账时被退了回来。麻烦告知需要提供哪些材料。',
       priority: 'low',
       source: 'portal',
-      tags: ['billing'],
+      tags: ['license'],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 26,
@@ -2017,20 +2983,20 @@ const content: DemoContent = {
       key: 'refundProcess',
       company: 'haichuan',
       contact: 'handong',
-      title: '咨询未使用的增值模块能否按剩余月份退款，以及审批流程怎么走',
+      title: '咨询未参加的开发者培训能否退款，以及流程怎么走',
       description:
-        '去年加购的增值模块我们一直没有启用，预算调整后想停掉。还没用到的月份如果能退，想了解要走哪些手续。',
+        '年初加购了两期开发者培训，因为人员调整一直没有参加。预算调整后想退掉，想了解要走哪些手续。',
       priority: 'normal',
       source: 'manual',
-      tags: ['billing'],
+      tags: ['license'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 55,
+      createdHoursAgo: 230,
       steps: [
         {
           at: 2,
           kind: 'note',
-          text: '已电话回复：韩经理您好，增值模块可以按剩余月份退款，我们先为您提交申请。',
+          text: '已电话回复：韩经理您好，未参加的培训名额可以退款，我们先为您提交申请。',
         },
         { at: 2.5, kind: 'customer', text: '退款大概多久到账？' },
         {
@@ -2041,58 +3007,63 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: '客户随后来电表示继续使用，撤回退款申请。',
+          text: '客户随后表示新同事下个月入职，培训名额继续保留，撤回退款申请。',
         },
         {
           at: 4,
           kind: 'customer',
-          text: '就按刚才电话里说的，继续使用，退款先不办了。',
+          text: '就按刚才说的，名额留给新同事，退款先不办了。',
         },
         {
           at: 5,
           kind: 'note',
-          text: '已电话回复：好的，退款申请已撤回，模块继续正常使用。',
+          text: '已电话回复：好的，退款申请已撤回，培训名额保留到年底。',
         },
         { at: 6, kind: 'complete' },
       ],
     },
     {
-      key: 'inspectionField',
-      company: 'hengtong',
-      contact: 'wumin',
-      title: '设备点检记录希望增加“点检人工号”字段，方便追溯到人',
+      key: 'qrPrint',
+      company: 'haichuan',
+      contact: 'xielei',
+      title: '发货单打印模板里的二维码打出来扫不了',
       description:
-        '质量部门抽查时要能查到每条点检是谁做的，现在记录上只有姓名，重名的时候分不清。',
-      priority: 'low',
+        '我们用模板打印发货单，二维码是订单号。打出来的二维码很小，扫码枪和手机都扫不出来。',
+      priority: 'normal',
       source: 'portal',
-      tags: ['feature'],
+      tags: ['plugin'],
       owner: null,
-      createdBy: 'agentA',
-      createdHoursAgo: 12,
+      createdBy: 'agentB',
+      createdHoursAgo: 700,
       steps: [
-        { at: 2, kind: 'assign', to: 'agentA' },
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '谢主管您好，麻烦把模板文件和一张打印出来的照片发给我们。',
+        },
+        { at: 3, kind: 'customer', text: '已发到您的邮箱。' },
         {
           at: 4,
           kind: 'reply',
-          text: '吴老师您好，这个字段可以通过自定义字段配置实现，我们明天远程帮您配置。',
+          text: '模板里二维码的尺寸设得太小，热敏打印机分辨率不够。把二维码放大到 3 厘米以上再打印就可以扫了。',
         },
-        { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
-        { at: 5.5, kind: 'reply', text: '可以设为必填，历史记录不受影响。' },
-        { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
-        { at: 9, kind: 'reply', text: '可以，配置时加上 6 位数字的校验规则。' },
+        { at: 5, kind: 'customer', text: '放大以后能扫了，谢谢。' },
+        { at: 5.5, kind: 'complete' },
       ],
     },
-    // Overdue by days, on the 24×7 service: its tag says the days alone. Its latest reply keeps it near the top of a list.
+    // huaxin: overdue by days on the 24×7 service. Its latest reply keeps it near the top of a list.
     {
       key: 'dataMigration',
       company: 'huaxin',
       contact: 'caizhiqiang',
-      title: '上周提交的历史工单数据迁移还卡在 60%，旧系统下个月就要下线',
+      title:
+        '从 NocoBase 2 迁到 3 的历史工单数据迁移卡在 60%，旧系统下个月就要下线',
       description:
-        '任务提交后前两天进度正常，之后就一直停着，页面上也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
+        '迁移任务提交后前两天进度正常，之后就一直停着，页面上也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
       priority: 'normal',
       source: 'portal',
-      tags: ['sync'],
+      tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 120,
@@ -2116,7 +3087,7 @@ const content: DemoContent = {
         {
           at: 30,
           kind: 'note',
-          text: '分批策略调整后速度还是不够，需要研发加一台迁移机器。',
+          text: '分批策略调整后速度还是不够，需要客户再加一台迁移用的机器。',
         },
         { at: 30.1, kind: 'participants', add: ['supervisor'] },
         {
@@ -2127,7 +3098,7 @@ const content: DemoContent = {
         {
           at: 71,
           kind: 'reply',
-          text: '抱歉让您久等。新机器已申请，到位后预计两天迁完，我们明天给您确切时间。',
+          text: '抱歉让您久等。新机器到位后预计两天迁完，我们明天给您确切时间。',
         },
         {
           at: 118,
@@ -2141,42 +3112,18 @@ const content: DemoContent = {
         },
       ],
     },
-    // One for each way an SLA stands that the others leave to chance. On the 24×7 service (or none), so they read the same
-    // whenever the dataset is imported.
-    {
-      key: 'billingReconcile',
-      company: 'huaxin',
-      contact: 'caizhiqiang',
-      title: '本月计费账单和我们的对账结果差了 3 笔，请帮忙核对差异原因',
-      description:
-        '我们按订单明细逐笔核对过，总额对不上。财务要据此付款，想弄清楚应该以哪边为准。',
-      priority: 'normal',
-      source: 'portal',
-      tags: ['billing'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 1.75,
-      steps: [
-        { at: 0.25, kind: 'assign', to: 'agentB' },
-        { at: 0.5, kind: 'customer', text: '差异的 3 笔单号已发到您的邮箱。' },
-        {
-          at: 0.8,
-          kind: 'note',
-          text: '3 笔都是月底跨月的调整单，等财务确认归属月份。',
-        },
-        { at: 1.4, kind: 'customer', text: '我们月底要结账，今天能有结果吗？' },
-      ],
-    },
+    // On the 24×7 service with nobody on it: its first response is overdue.
     {
       key: 'nightChangeFailed',
       company: 'huaxin',
       contact: 'caizhiqiang',
-      title: '昨晚变更窗口之后工单同步接口一直返回 502，运维值班在等回复',
+      title:
+        '昨晚变更窗口升级 Core 之后，工单接口一直返回 502，运维值班在等回复',
       description:
-        '今早上班发现工单全部同步不过去，我们这边没有改过配置。从时间上看，是你们昨晚变更之后开始的。',
+        '今早上班发现计费系统调用工单接口全部 502。昨晚按升级 Agent 开的 PR 升级了 Core，我们这边没有改别的配置。',
       priority: 'high',
       source: 'portal',
-      tags: ['sync', 'outage'],
+      tags: ['deploy', 'outage'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 3,
@@ -2189,27 +3136,366 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'note',
-          text: '暂时还没有分配负责人，已在群里找昨晚的变更负责人。',
+          text: '暂时还没有分配负责人，已在群里找熟悉这个客户部署的同事。',
         },
         { at: 1.6, kind: 'participants', add: ['supervisor'] },
         { at: 2.2, kind: 'customer', text: '已经影响到早班了，请尽快回复。' },
         {
           at: 2.6,
           kind: 'note',
-          text: '变更负责人还在路上，初步怀疑网关配置没有一起发布。',
+          text: '初步怀疑升级后应用的监听端口变了，客户反向代理的上游配置没有一起改。',
         },
       ],
     },
     {
+      key: 'v2License',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title:
+        '我们是 NocoBase 2 企业版用户，升级期还没过，能直接用 NocoBase 3 吗',
+      description:
+        '今年想把工单系统迁到 NocoBase 3。我们的 2.x 企业版升级与技术支持还有半年，想确认要不要重新购买。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['license'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 330,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '蔡经理您好，升级期内的 NocoBase 2 商业版用户可以直接使用 NocoBase 3，不用重新购买；2.x 和 3.x 会长期并行维护，具体以官网说明为准。',
+        },
+        { at: 3, kind: 'customer', text: '那 3 的环境要重新激活授权吗？' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '需要在 3 的环境里用原来的授权重新激活一次，步骤已发到您的邮箱。',
+        },
+        { at: 6, kind: 'customer', text: '测试环境已经激活了，谢谢。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'scheduleTimezone',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title: '定时任务的触发时间比设置的晚了 8 个小时',
+      description:
+        '我们设置了每天 8 点生成前一天的工单日报，结果每天下午 4 点才生成。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 640,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '蔡经理您好，请问应用容器的时区是怎么设置的？',
+        },
+        { at: 3, kind: 'customer', text: '没有专门设置过。' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '容器默认是 UTC，比北京时间晚 8 小时。给应用容器设置环境变量 TZ=Asia/Shanghai 后重启即可。',
+        },
+        { at: 20, kind: 'customer', text: '今天 8 点准时生成了。' },
+        { at: 20.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'migrationPlan',
+      company: 'huaxin',
+      contact: 'caizhiqiang',
+      title: '计划把工单系统从 NocoBase 2 迁到 3，想了解迁移方案',
+      description:
+        '旧系统里有五年的工单和附件，想先了解迁移要分几步、需要停机多久。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 1000,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '蔡经理您好，建议先在测试环境演练：迁结构和配置，再迁业务数据，最后迁附件。附件可以在切换前后台分批迁。',
+        },
+        { at: 4, kind: 'customer', text: '切换当天要停机多久？' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '取决于最后一批增量数据的量，一般安排在夜间变更窗口，几个小时内完成。',
+        },
+        { at: 7, kind: 'customer', text: '明白了，我们按这个排期。' },
+        { at: 7.5, kind: 'complete' },
+      ],
+    },
+    // One fault from three customers in their own words, since the same Core release. lvyuan's is linked to the R&D
+    // task; grouping can propose linking the other two.
+    {
+      key: 'scheduleTwiceJinhe',
+      company: 'jinhe',
+      contact: 'pengshuhua',
+      title: '每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封',
+      description:
+        '我们用定时任务工作流每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'supervisor',
+      createdHoursAgo: 56,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'supervisor' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '彭主管您好，已收到，请把这条工作流最近两天的执行记录截图发给我们。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '截图已发。执行记录里每天 9 点都有两条，时间只差几毫秒。',
+        },
+        {
+          at: 3,
+          kind: 'note',
+          text: '同一个定时触发在同一时刻生成了两条执行。客户是单实例部署，不是多实例重复调度。',
+        },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '初步判断和这次升级有关，研发在确认。修好之前，可以在工作流开头加一个条件判断，当天已经发过的就跳过，配置方法已发到您的邮箱。',
+        },
+        {
+          at: 30,
+          kind: 'customer',
+          text: '今天又发了两遍，我们财务已经开始质疑系统了，什么时候能彻底修好？',
+        },
+      ],
+    },
+    // A question the knowledge base cannot answer.
+    {
+      key: 'kingdeeErp',
+      company: 'jinhe',
+      contact: 'pengshuhua',
+      title:
+        '想把租赁合同和金蝶云星空打通，审批通过后自动生成应收单，有现成方案吗',
+      description:
+        '我们的合同审批在 NocoBase 里，财务用的是金蝶云星空。现在合同审批通过后，财务要在金蝶里再手工录一遍应收单。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['datasource'],
+      owner: null,
+      createdBy: 'supervisor',
+      createdHoursAgo: 10,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: '金蝶用的是公有云版本，财务那边已经开通了开放平台。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '有没有现成的插件或者连接器？需要我们在金蝶那边准备什么接口权限？',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '下个月起所有合同都要走这个流程，麻烦尽快告诉我们能不能做。',
+        },
+      ],
+    },
+    {
+      key: 'contractUnique',
+      company: 'jinhe',
+      contact: 'pengshuhua',
+      title: '合同编号字段想加唯一校验，避免重复录入',
+      description:
+        '前几天两个同事录了同一个合同编号，审批也都通过了，内审要求合同编号不能重复。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['modeling'],
+      owner: null,
+      createdBy: 'supervisor',
+      createdHoursAgo: 450,
+      steps: [
+        { at: 1, kind: 'assign', to: 'supervisor' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '彭主管您好，可以在字段设置里把合同编号设为唯一。设置前要先处理掉已经重复的记录，否则保存不了。',
+        },
+        { at: 4, kind: 'customer', text: '重复的有两条，删掉一条就行吗？' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '是的，先确认保留哪一条，另一条删除或改号后再设置唯一。',
+        },
+        { at: 6, kind: 'customer', text: '设置好了，再录重复编号会提示了。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'scheduleTwiceLvyuan',
+      company: 'lvyuan',
+      contact: 'cuiguoliang',
+      title: '巡检工单每天生成了两份，现场工程师不知道该填哪一份',
+      description:
+        '定时任务每天 6 点按巡检计划生成当天的巡检工单。这两天每个电站都多出一份一模一样的工单，工程师两份都填了，统计也翻了一倍。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 40,
+      steps: [
+        { at: 0.3, kind: 'assign', to: 'agentB' },
+        {
+          at: 0.6,
+          kind: 'reply',
+          text: '崔总您好，已收到，正在查这条定时任务的执行记录。',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '今天已经多出 120 多张工单了。最近的变更只有前天升级了 Core。',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '定时触发在同一时刻执行了两次，已建任务请研发排查定时触发的调度。',
+        },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '我们确认是定时任务重复执行导致的，研发正在处理。多出来的工单可以按“创建时间 + 电站”筛选后批量删除，筛选条件已发给您。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '已经清理掉了。修好之前每天都要这样清理吗？',
+        },
+        {
+          at: 21,
+          kind: 'reply',
+          text: '修好之前，可以在工作流开头加一个条件：当天这个电站已有巡检工单就结束，这样就不会再多出来。',
+        },
+      ],
+    },
+    // A discount only an approval grants, waiting.
+    {
+      key: 'enterpriseDiscount',
+      company: 'lvyuan',
+      contact: 'cuiguoliang',
+      title: '下个月升级企业版，两家子公司也各部署一套，报价能不能打个折',
+      description:
+        '我们准备从专业版升级到企业版，同时给两家子公司各部署一套。三套一起采购，想看看价格上有没有空间。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['license'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 12,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '崔总您好，企业版按需报价，三套部署的报价单今天发到您的邮箱。',
+        },
+        {
+          at: 3,
+          kind: 'note',
+          text: '报价单已按三套企业版发出。客户下个月从专业版升级，两家子公司各部署一套。',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '报价收到了。三套一起买，我们也是老客户了，能不能按八五折？',
+        },
+      ],
+    },
+    {
+      key: 'dingtalkNotice',
+      company: 'lvyuan',
+      contact: 'cuiguoliang',
+      title: '报修工单的钉钉通知发不出去',
+      description:
+        '工作流里加了钉钉通知节点，报修提交后执行记录显示失败，工程师收不到消息。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 280,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '崔总您好，请把执行记录里通知节点的报错发给我们。',
+        },
+        { at: 3, kind: 'customer', text: '报错是“用户未关联钉钉账号”。' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '收件的工程师还没有用钉钉登录过，系统里没有他们的钉钉账号。请他们先用钉钉登录一次，或者在用户上维护钉钉的用户 ID。',
+        },
+        { at: 20, kind: 'customer', text: '工程师都登录过一次以后能收到了。' },
+        { at: 20.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'stationScope',
+      company: 'lvyuan',
+      contact: 'cuiguoliang',
+      title: '现场工程师只应该看到自己负责的电站，现在能看到全部',
+      description:
+        '工程师打开电站列表能看到全省 300 多个电站，总部希望每个人只看自己负责的那几个。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['permission'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 450,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '崔总您好，可以在“现场工程师”角色的电站数据表上设置数据范围：负责人包含当前用户。',
+        },
+        { at: 3, kind: 'customer', text: '巡检工单和报修单也要一样吗？' },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '是的，这两张表可以按“所属电站的负责人包含当前用户”来设置，关联字段可以直接用在数据范围里。',
+        },
+        { at: 6, kind: 'customer', text: '都配好了，工程师现在只看到自己的。' },
+        { at: 6.5, kind: 'complete' },
+      ],
+    },
+    // zhongjian: two timers on the 24×7 service, at risk and overdue.
+    {
       key: 'siteAttendance',
       company: 'zhongjian',
       contact: 'songjianhua',
-      title: '长沙二号项目部昨天的考勤记录没有同步到项目协同模块',
+      title: '长沙二号项目部昨天的考勤记录没有从外部数据源同步过来',
       description:
-        '项目部的人都正常打了卡，考勤机上也能看到记录，但系统里有一部分人昨天的记录是空的。',
+        '考勤机的数据写在一个 SQL Server 里，我们接成了外部数据源，再用定时工作流同步到项目协同里。二号项目部有一部分人昨天的记录是空的。',
       priority: 'normal',
       source: 'portal',
-      tags: ['sync'],
+      tags: ['datasource', 'workflow'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 8,
@@ -2219,7 +3505,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '宋经理您好，我们在排查考勤同步任务，麻烦提供一下缺失的人员名单。',
+          text: '宋主任您好，我们在排查考勤同步的工作流，麻烦提供一下缺失的人员名单。',
         },
         {
           at: 2,
@@ -2239,12 +3525,12 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'note',
-          text: '新考勤机的设备编号没有登记，导致数据被过滤。',
+          text: '新考勤机的设备编号没有登记在映射表里，工作流的条件节点把这些记录过滤掉了。',
         },
         {
           at: 7,
           kind: 'note',
-          text: '已补登设备编号，准备重新拉取昨天的记录。',
+          text: '已协助客户补登设备编号，准备重新执行昨天的同步。',
         },
       ],
     },
@@ -2281,7 +3567,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'note',
-          text: '分片上传在最后合并时超时，正在和研发确认合并的时限。',
+          text: '内网的反向代理对上传请求有大小和超时限制，最后一段写入对象存储时超时。',
         },
         { at: 2.1, kind: 'participants', add: ['agentA'] },
         {
@@ -2292,20 +3578,318 @@ const content: DemoContent = {
         {
           at: 4.5,
           kind: 'note',
-          text: '可以先调大合并超时作为临时方案，需要运维今晚操作。',
+          text: '可以先调大代理的上传大小和超时作为临时方案，需要客户运维今晚操作。',
         },
       ],
     },
     {
+      key: 'damengMigration',
+      company: 'zhongjian',
+      contact: 'songjianhua',
+      title: '集团要求国产化，想把主数据库从 PostgreSQL 换成达梦',
+      description:
+        '今年集团的信创检查要求核心系统用国产数据库。想确认达梦能不能用，迁移要怎么做。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 380,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 2,
+          kind: 'reply',
+          text: '宋主任您好，达梦是专业版和企业版支持的信创数据库。建议先在测试环境用达梦新建应用，把数据迁过去验证，再安排生产切换。',
+        },
+        { at: 4, kind: 'customer', text: '自定义的 SQL 报表要改吗？' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '用到 PostgreSQL 专有语法的 SQL 需要改写，我们可以先帮您过一遍有哪些。',
+        },
+        { at: 30, kind: 'customer', text: '清单收到了，我们安排改写和演练。' },
+        { at: 30.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'offlineUpgrade',
+      company: 'zhongjian',
+      contact: 'songjianhua',
+      title: '内网环境不能访问外网，升级时拉不到镜像和插件',
+      description:
+        '我们的生产环境在内网，按升级文档执行时拉取镜像失败，商业插件也下载不下来。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 700,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'agentA' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '宋主任您好，企业版支持离线交付。我们把目标版本的镜像包、插件包和校验文件发给您，导入内网的镜像仓库后再升级。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '收到了，导入镜像仓库后要改哪些配置？',
+        },
+        {
+          at: 4,
+          kind: 'reply',
+          text: '把部署文件里的镜像地址改成内网仓库的地址即可，插件包放到插件目录。',
+        },
+        { at: 30, kind: 'customer', text: '升级完成了，谢谢。' },
+        { at: 30.5, kind: 'complete' },
+      ],
+    },
+    // A term signed but not begun: the ticket follows it, and the service row says it has not started. The customer
+    // asks for on-site training beyond what was bought, which only an approval grants.
+    {
+      key: 'renheHandover',
+      company: 'renhe',
+      contact: 'xiaoyating',
+      service: 'standard',
+      title: '两周后服务才开始，想提前确认部署安排和需要准备的资料',
+      description:
+        '合同约定两周后开始服务，我们想趁现在把准备工作做好。服务器要准备什么配置？部署是远程做还是现场做？',
+      priority: 'low',
+      source: 'portal',
+      tags: ['deploy'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 20,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentB' },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '肖经理您好，专业版包含一次部署服务，由我们远程完成。建议先确定服务器和数据库，资料清单稍后发您。',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          text: '好的，服务器我们内部定一下，这两天告诉你们。',
+        },
+        {
+          at: 6,
+          kind: 'reply',
+          text: '好的，资料清单已发到您邮箱，服务器准备好告诉我，我们按服务开始日期排期。',
+        },
+        {
+          at: 8,
+          kind: 'customer',
+          text: '服务器定了。部署那天能不能再派工程师到青岛现场，给我们 20 位业务人员做两天培训？',
+        },
+      ],
+    },
+    // A how-to the help center answers, assigned, its last word the customer's.
+    {
+      key: 'fieldPermission',
+      company: 'renhe',
+      contact: 'xiaoyating',
+      service: 'standard',
+      title: '怎么设置字段级权限？想让前台看不到体检报告里的诊断结论',
+      description:
+        '我们在搭体检预约和报告管理。前台要能看到客户的预约和报告状态，但不能看到报告里的诊断结论和医生建议。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['permission'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 5,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'agentB' },
+        {
+          at: 1,
+          kind: 'customer',
+          text: '前台和医生用的是同一张“体检报告”数据表。',
+        },
+        {
+          at: 2.5,
+          kind: 'customer',
+          text: '另外，前台导出数据的时候，这两个字段也不能导出。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '配置好以后，要让前台重新登录才生效吗？',
+        },
+      ],
+    },
+    // On a service with no targets: its SLA is untracked.
+    {
+      key: 'roomSystemQuestion',
+      company: 'yuelai',
+      contact: 'weiqiming',
+      title: '想了解能否把集团现有的会员卡系统接进来，没有时间要求',
+      description:
+        '集团今年想统一会员权益，前台办理入住时希望能直接查到会员卡信息。会员卡系统是第三方的，想先了解有没有做过类似的对接，需要我们提供什么资料。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['datasource'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 6,
+      steps: [
+        { at: 0.5, kind: 'assign', to: 'agentA' },
+        {
+          at: 1,
+          kind: 'reply',
+          text: '魏总您好，可以对接。想确认一下，会员卡系统是提供接口，还是可以直接读它的数据库？',
+        },
+        { at: 2, kind: 'customer', text: '对方有接口文档，我发给您。' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '收到，我们看过文档后给您一个对接思路和大致工作量。',
+        },
+        {
+          at: 4.5,
+          kind: 'customer',
+          text: '不着急，下季度做预算前有方案就可以。',
+        },
+        { at: 5, kind: 'reply', text: '好的，下周给您方案。' },
+      ],
+    },
+    // The third customer with the same fault, who now asks for a person.
+    {
+      key: 'scheduleTwiceYuelai',
+      company: 'yuelai',
+      contact: 'weiqiming',
+      title: '每天的营业日报邮件发了两封，店长们都在问是不是数据错了',
+      description:
+        '我们用社区版搭了营业日报，每天 23 点用定时任务汇总并发邮件。升级以后每家酒店的店长每天都收到两封日报，内容一模一样。',
+      priority: 'high',
+      source: 'portal',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 30,
+      steps: [
+        {
+          at: 0.2,
+          kind: 'customer',
+          text: '是前天晚上升级以后开始的，之前一直正常。',
+        },
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '魏总您好，请问是所有酒店都收到两封，还是个别酒店？',
+        },
+        { at: 3, kind: 'customer', text: '40 家酒店都是两封，昨晚又是这样。' },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '在线来回问了两天还是没解决，请安排人工技术支持直接联系我们的 IT。',
+        },
+      ],
+    },
+    {
+      key: 'reportPrint',
+      company: 'yuelai',
+      contact: 'weiqiming',
+      title: '营业日报导出 Excel 时，金额列都变成了文本',
+      description:
+        '财务拿到导出的日报要再求和，结果金额列全是文本，要一列列转成数字。',
+      priority: 'low',
+      source: 'portal',
+      tags: ['modeling'],
+      owner: null,
+      createdBy: 'agentA',
+      createdHoursAgo: 550,
+      steps: [
+        { at: 1, kind: 'assign', to: 'agentA' },
+        {
+          at: 3,
+          kind: 'reply',
+          text: '魏总您好，请问金额字段在数据表里是什么类型？',
+        },
+        { at: 4, kind: 'customer', text: '当时建成了单行文本。' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '文本字段导出就是文本。新建一个数字字段，把数据迁过去后替换掉原来的字段，导出就是数字了。',
+        },
+        { at: 30, kind: 'customer', text: '换成数字字段以后导出正常了。' },
+        { at: 30.5, kind: 'complete' },
+      ],
+    },
+    // A company with no service term at all: the ticket falls to the default service, with no mark.
+    {
+      key: 'mingshiTrial',
+      company: 'mingshi',
+      contact: 'sujiaxin',
+      title: '社区版用户，创始人咨询素材库能否按项目分权限，并想试用商业插件',
+      description:
+        '苏总来电：团队二十来人，想按项目隔开素材的查看权限，也想试一下企业 SSO 和高级审批。还在比较方案，暂未购买服务。',
+      priority: 'normal',
+      source: 'manual',
+      tags: ['permission'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 9,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'note',
+          text: '已电话回复：社区版的角色和数据范围就能按项目隔离，发了权限配置的文档。苏总下周内部讨论后再联系。',
+        },
+        {
+          at: 2,
+          kind: 'note',
+          text: '苏总想先试用商业插件，已转给销售开通 48 小时的试用沙箱。',
+        },
+        {
+          at: 6,
+          kind: 'note',
+          text: '销售已联系，沙箱开好了。这家还没有服务期，先走默认服务。',
+        },
+      ],
+    },
+    // A how-to the help center answers, unassigned.
+    {
+      key: 'externalMysql',
+      company: 'mingshi',
+      contact: 'lihaoyu',
+      title: '社区版怎么接入我们已有的 MySQL 数据库，作为外部数据源？',
+      description:
+        '素材的元数据在一个现有的 MySQL 里，别的系统也在用，不想迁移，想直接在 NocoBase 里查看和编辑。',
+      priority: 'normal',
+      source: 'portal',
+      tags: ['datasource'],
+      owner: null,
+      createdBy: 'agentB',
+      createdHoursAgo: 7,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'customer',
+          text: 'MySQL 版本是 8.0，和 NocoBase 不在同一台服务器上。',
+        },
+        {
+          at: 2,
+          kind: 'customer',
+          text: '接进来以后，原来的表结构会被改动吗？',
+        },
+        { at: 3, kind: 'customer', text: '需要给数据库账号开哪些权限？' },
+      ],
+    },
+    // tongda: two timers on the 24×7 service, at risk and overdue; one reply promises what nobody can back.
+    {
       key: 'dealerPortal',
       company: 'tongda',
       contact: 'zhangweidong',
-      title: '厦门两家下游经销商登录后看不到授权列表，影响今天的报价',
+      title: '两家下游经销商登录我们交付的门户后看不到授权列表，影响今天的报价',
       description:
-        '两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
+        '经销商门户是我们用 NocoBase 交付的。两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
       priority: 'high',
       source: 'portal',
-      tags: ['login'],
+      tags: ['permission'],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 20.5,
@@ -2314,7 +3898,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          text: '张总您好，我们已定位到是授权范围的配置问题，正在修复。',
+          text: '张经理您好，我们已定位到是经销商角色的数据范围配置问题，正在协助修复。',
         },
         {
           at: 2,
@@ -2324,11 +3908,15 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '预计明天上午修复。今天需要报价的话，我们可以先把授权清单导出发给您。',
+          text: '明天一定修好，您放心，保证不会再出问题。今天需要报价的话，可以先从后台把授权清单导出发给他们。',
         },
-        { at: 4, kind: 'customer', text: '好的，先发清单吧，谢谢。' },
-        { at: 4.5, kind: 'reply', text: '清单已发到您的邮箱。' },
-        { at: 10, kind: 'note', text: '授权范围的配置已修复，等灰度验证。' },
+        { at: 4, kind: 'customer', text: '好的，先导出清单吧，谢谢。' },
+        { at: 4.5, kind: 'reply', text: '导出的步骤已发到您的邮箱。' },
+        {
+          at: 10,
+          kind: 'note',
+          text: '数据范围里引用的“所属经销商”关系字段在升级后换了名字，已改好，等客户在测试环境验证。',
+        },
         {
           at: 15,
           kind: 'customer',
@@ -2337,7 +3925,7 @@ const content: DemoContent = {
         {
           at: 15.5,
           kind: 'reply',
-          text: '还在灰度，今天中午前全量，上线后马上通知您。',
+          text: '还在测试环境验证，今天中午前发布到生产，发布后马上通知您。',
         },
       ],
     },
@@ -2345,12 +3933,12 @@ const content: DemoContent = {
       key: 'orderApiDown',
       company: 'tongda',
       contact: 'zhangweidong',
-      title: '分销订单下发接口从今早开始全部超时，所有下游客户都下不了单',
+      title: '交付给分销商的订单系统从今早开始接口全部超时，下游客户都下不了单',
       description:
-        '这个接口是我们的主要下单通道，现在所有调用都超时，也没有替代办法。我们这边的系统近期没有发布过。',
+        '这套订单系统是我们用企业版交付的，集群部署。现在所有下单调用都超时，也没有替代办法。我们这边近期没有发布过。',
       priority: 'urgent',
       source: 'manual',
-      tags: ['outage'],
+      tags: ['performance', 'outage'],
       owner: 'supervisor',
       createdBy: 'supervisor',
       createdHoursAgo: 7,
@@ -2358,23 +3946,23 @@ const content: DemoContent = {
         {
           at: 0.2,
           kind: 'note',
-          text: '已电话回复：张总您好，已升级处理，技术团队正在排查，有进展马上同步。',
+          text: '已电话回复：张经理您好，已升级处理，技术团队正在排查，有进展马上同步。',
         },
         { at: 0.25, kind: 'participants', add: ['agentA', 'agentB'] },
         {
           at: 1,
           kind: 'customer',
-          text: '有初步原因了吗？下游已经开始打电话了。',
+          text: '有初步原因了吗？下游已经在群里催了。',
         },
         {
           at: 1.2,
           kind: 'note',
-          text: '已电话回复：初步看是数据库连接耗尽，正在扩容和限流。一小时内给您下一步进展。',
+          text: '已电话回复：初步看是数据库连接耗尽，正在协助扩容和限流。一小时内给您下一步进展。',
         },
         {
           at: 2,
           kind: 'note',
-          text: '连接耗尽由一个慢查询引发，已杀掉并加索引。',
+          text: '连接耗尽由一个没走索引的慢查询引发，已协助客户结束查询并加索引。',
         },
         {
           at: 3,
@@ -2390,445 +3978,76 @@ const content: DemoContent = {
       ],
     },
     {
-      key: 'webhookRetry',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: 'Webhook 回调失败之后没有按文档重试，我们漏了几笔数据',
+      key: 'resaleQuestion',
+      company: 'tongda',
+      contact: 'zhangweidong',
+      title: '用专业版做的经销商门户，能不能卖给我们的多个下游客户',
       description:
-        '接口文档写的是失败后会按间隔重试，但我们的服务短暂重启之后，那段时间的回调就再也没有收到。想确认是配置问题还是重试没有生效。',
+        '我们想把这套门户做成标准方案，卖给更多分销商。想确认授权上是否允许，要不要每家另外买。',
       priority: 'normal',
       source: 'portal',
-      tags: ['sync'],
+      tags: ['license'],
       owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 30,
-      steps: [
-        { at: 0.5, kind: 'assign', to: 'agentB' },
-        { at: 1, kind: 'customer', text: '有人在看吗？这个问题影响我们对账。' },
-        {
-          at: 3,
-          kind: 'customer',
-          text: '今天下午要出对账结果，麻烦尽快回复。',
-        },
-        {
-          at: 4,
-          kind: 'reply',
-          text: '高总您好，抱歉回复晚了。我们确认是重试队列的配置问题，正在修复，漏掉的数据稍后帮您补发。',
-        },
-        {
-          at: 6,
-          kind: 'customer',
-          text: '漏掉的数据大概有多少？我们要评估影响。',
-        },
-        {
-          at: 7,
-          kind: 'reply',
-          text: '初步统计 46 笔，明细今晚发给您，修复后统一补发。',
-        },
-        {
-          at: 10,
-          kind: 'note',
-          text: '重试队列的消费者配置被上次发布覆盖了，已恢复。',
-        },
-        {
-          at: 20,
-          kind: 'customer',
-          text: '明细收到了，和我们这边对得上，什么时候补发？',
-        },
-        {
-          at: 21,
-          kind: 'reply',
-          text: '今晚 10 点补发，完成后我们再核对一次。',
-        },
-      ],
-    },
-    // 高峰 follows one of each state a customer can find their ticket in, beside the two above.
-    {
-      key: 'oauthDocMissing',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '开发者中心的 OAuth 接入文档打不开，客户的开发在等这份资料',
-      description:
-        '从开发者中心点“OAuth 接入”会跳到 404 页面，换浏览器也一样。客户那边今天要开始对接，能不能先单独发一份给我们？',
-      priority: 'high',
-      source: 'portal',
-      tags: [],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 1.5,
-      steps: [
-        {
-          at: 0.2,
-          kind: 'customer',
-          text: '补充一下：文档首页能打开，只有“OAuth 接入”这一篇是 404。',
-        },
-        {
-          at: 0.6,
-          kind: 'customer',
-          text: '客户问能不能先给一份 PDF，不用等网站修好。',
-        },
-        {
-          at: 1,
-          kind: 'customer',
-          text: '客户下午 3 点开对接会，会前拿到就可以。',
-        },
-      ],
-    },
-    {
-      key: 'callbackSignature',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '回调验签一直不通过，按文档算出来的签名和收到的对不上',
-      description:
-        '我们按文档里的步骤拼接参数后计算签名，每次都和请求头里的不一样，现在只能先跳过验签，上线前必须解决。',
-      priority: 'normal',
-      source: 'portal',
-      tags: ['sync'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 28,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 2,
-          kind: 'reply',
-          text: '高总您好，麻烦提供一条验签失败的原始请求（含时间戳和签名），我们对照看一下。',
-        },
-        {
-          at: 5,
-          kind: 'customer',
-          text: '原始请求已经发到客户经理的邮箱了，今天上午 10 点左右的那几条都是。',
-        },
-        {
-          at: 8,
-          kind: 'reply',
-          text: '收到了，请求本身没有问题。还需要你们计算签名的代码片段，确认一下参数的拼接顺序和编码方式。',
-        },
-        { at: 8.1, kind: 'pause', substatus: 'waitingCustomer' },
-      ],
-    },
-    {
-      key: 'batchQueryDuplicates',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '批量查询接口偶尔返回重复记录，客户对账时多算了几笔',
-      description:
-        '翻页拉取订单时，同一条记录偶尔会在相邻两页各出现一次，客户月底对账才发现。想确认是我们的调用方式问题还是接口的问题。',
-      priority: 'high',
-      source: 'portal',
-      tags: ['billing'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 40,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 3,
-          kind: 'reply',
-          text: '高总您好，我们已经复现了，正在定位。这段时间对账可以先按订单号去重。',
-        },
-        {
-          at: 6,
-          kind: 'note',
-          text: '分页的排序字段不唯一，同一时间写入的记录顺序不固定。已提给研发，修复要等下个版本排期。',
-        },
-        {
-          at: 7,
-          kind: 'reply',
-          text: '原因找到了，是接口分页的问题，研发正在安排修复，排期确定后第一时间告诉您。',
-        },
-      ],
-    },
-    {
-      key: 'ipAllowlist',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '生产环境新增了两个出口 IP，需要加到接口白名单里',
-      description:
-        '我们这周扩容，新增了两个出口 IP，地址已经发给客户经理了。麻烦今天内加上，否则新节点调不通接口。',
-      priority: 'normal',
-      source: 'portal',
-      tags: [],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 30,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 3,
-          kind: 'reply',
-          text: '两个 IP 都已加入白名单并生效，请用新节点试一下。',
-        },
-        { at: 5, kind: 'customer', text: '试过了，新节点可以正常调用。' },
-        {
-          at: 6,
-          kind: 'reply',
-          text: '好的，这张工单先完成，有问题随时回复。',
-        },
-        { at: 6.1, kind: 'complete' },
-      ],
-    },
-    {
-      key: 'sdkLargeUpload',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: 'SDK 升级到 3.x 之后，上传大文件时进程内存一路涨到溢出',
-      description:
-        '升级后上传超过 500 MB 的文件，进程内存持续上涨直到崩溃，旧版本没有这个现象。我们的运行环境是 Node 20，容器内存 2 GB。',
-      priority: 'high',
-      source: 'portal',
-      tags: ['feature'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 800,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 4,
-          kind: 'reply',
-          text: '高总您好，3.x 默认把文件读入内存再分片，大文件请改用流式上传接口，示例已放在 SDK 文档的“大文件上传”一节。',
-        },
-        { at: 6, kind: 'customer', text: '流式接口支持断点续传吗？' },
-        {
-          at: 7,
-          kind: 'reply',
-          text: '支持，失败后带上返回的上传 ID 重新调用即可，已上传的分片不会重传。',
-        },
-        { at: 30, kind: 'customer', text: '改成流式之后内存稳定了，谢谢。' },
-        { at: 48, kind: 'complete' },
-      ],
-    },
-    {
-      key: 'tokenLifetime',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '想确认访问令牌的有效期和刷新规则，客户安全部门在问',
-      description:
-        '客户的安全评审要求我们说明访问令牌多久过期、刷新令牌能用多久、能不能主动吊销。文档里没有找到完整的说明。',
-      priority: 'low',
-      source: 'portal',
-      tags: [],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 60,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 3,
-          kind: 'reply',
-          text: '访问令牌 2 小时过期，刷新令牌 30 天过期，两者都可以通过管理接口主动吊销。需要的话我们可以出一份正式说明。',
-        },
-        { at: 4, kind: 'customer', text: '吊销之后，已经发出的令牌多久失效？' },
-        { at: 4.5, kind: 'reply', text: '立即失效，下一次调用就会被拒绝。' },
-        { at: 5, kind: 'customer', text: '这些够回复客户了，不用再出说明。' },
-        { at: 5.1, kind: 'customerResolved' },
-      ],
-    },
-    {
-      key: 'trainingSlides',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '上次合作伙伴培训的课件能不能发一份，我们内部想再讲一次',
-      description:
-        '上个月的合作伙伴培训有几位同事没赶上，想用课件在内部再讲一次。如果有录屏也可以一起发。',
-      priority: 'low',
-      source: 'portal',
-      tags: [],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 200,
-      steps: [
-        { at: 2, kind: 'assign', to: 'agentB' },
-        {
-          at: 4,
-          kind: 'reply',
-          text: '课件已经发到您的邮箱，录屏还在整理。',
-        },
-        { at: 30, kind: 'customer', text: '课件收到了，录屏大概什么时候有？' },
-        {
-          at: 32,
-          kind: 'reply',
-          text: '录屏也发到您的邮箱了，链接 30 天内有效。',
-        },
-        { at: 32.1, kind: 'complete', substatus: 'closed' },
-      ],
-    },
-    {
-      key: 'logExportGap',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '导出的接口调用日志中间有几天是空的，想查一下原因',
-      description:
-        '我们导出上个月的调用日志做用量分析，发现有几天完全没有记录，但那几天业务是正常的。',
-      priority: 'normal',
-      source: 'portal',
-      tags: [],
-      owner: null,
-      createdBy: 'agentB',
+      createdBy: 'supervisor',
       createdHoursAgo: 300,
       steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
+        { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
           kind: 'reply',
-          text: '高总您好，麻烦告知具体是哪几天，我们核对一下。',
-        },
-        { at: 3, kind: 'customer', text: '是上个月 12 号到 15 号这四天。' },
-        {
-          at: 5,
-          kind: 'reply',
-          text: '这几天的日志在我们这边是有的。麻烦再提供导出时选择的项目和筛选条件，我们按同样的条件试一下。',
-        },
-        { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
-        { at: 200, kind: 'autoClose' },
-      ],
-    },
-    {
-      key: 'importDateCheck',
-      company: 'dingxin',
-      contact: 'gaofeng',
-      title: '批量导入接口校验日期字段时报错，格式是按文档写的',
-      description:
-        '批量导入时日期字段报“格式不正确”，我们传的是文档示例里的格式。单条接口用同样的值没有问题。',
-      priority: 'high',
-      source: 'portal',
-      tags: ['sync'],
-      owner: null,
-      createdBy: 'agentB',
-      createdHoursAgo: 72,
-      steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 8,
-          kind: 'reply',
-          text: '批量接口的校验规则比单条接口严格，我们已调整为一致，请再试一下。',
-        },
-        { at: 10, kind: 'customer', text: '可以了，导入成功。' },
-        { at: 20, kind: 'complete' },
-        {
-          at: 50,
-          kind: 'customer',
-          text: '今天带时区的日期又报同样的错，问题没有完全解决。',
-        },
-        { at: 50.1, kind: 'reopen' },
-        {
-          at: 52,
-          kind: 'reply',
-          text: '确实还漏了带时区的格式，我们继续处理，修好后告诉您。',
-        },
-      ],
-    },
-    {
-      key: 'roomSystemQuestion',
-      company: 'yuelai',
-      contact: 'weiqiming',
-      title: '想了解客房系统能否对接集团现有的会员卡系统，没有时间要求',
-      description:
-        '集团今年想统一会员权益，客人入住时希望能直接识别会员卡。想先了解有没有做过类似的对接，需要我们提供什么资料。',
-      priority: 'low',
-      source: 'portal',
-      tags: ['feature'],
-      owner: null,
-      createdBy: 'agentA',
-      createdHoursAgo: 6,
-      steps: [
-        { at: 0.5, kind: 'assign', to: 'agentA' },
-        {
-          at: 1,
-          kind: 'reply',
-          text: '魏总您好，可以对接。想确认一下，会员卡系统是集团自建的，还是第三方的？',
-        },
-        {
-          at: 2,
-          kind: 'customer',
-          text: '是第三方的，对方有接口文档，我发给您。',
+          text: '张经理您好，用专业版或企业版构建的应用可以销售给任意数量的客户，不需要额外付费；但专业版、企业版本身和 Studio 不能部署给未授权的公司。具体以授权协议为准。',
         },
         {
           at: 3,
-          kind: 'reply',
-          text: '收到，我们看过文档后给您一个对接方案和大致工期。',
+          kind: 'customer',
+          text: '那每家分销商都部署一套的话，需要他们自己买授权吗？',
         },
         {
-          at: 4.5,
-          kind: 'customer',
-          text: '不着急，下季度做预算前有方案就可以。',
+          at: 4,
+          kind: 'reply',
+          text: '如果给每家单独部署并使用商业版功能，就需要为这些部署购买授权，我们可以按合作伙伴政策一起报价。',
         },
-        { at: 5, kind: 'reply', text: '好的，下周给您方案。' },
+        { at: 6, kind: 'customer', text: '明白了，我们先整理一下客户名单。' },
+        { at: 6.5, kind: 'complete' },
       ],
     },
-    // A term signed but not begun: the ticket follows it, and the service row says it has not started.
     {
-      key: 'renheHandover',
-      company: 'renhe',
-      contact: 'xiaoyating',
-      service: 'standard',
-      title: '两周后服务才开始，想提前确认门店账号的开通安排和资料清单',
+      key: 'studioForClient',
+      company: 'tongda',
+      contact: 'zhangweidong',
+      title: '能不能把 Studio 单独卖给我们的客户，让他们自己用 Agent 改系统',
       description:
-        '合同约定两周后开始服务，我们想趁现在把准备工作做好。需要提供哪些门店资料？账号是统一开通还是分批开通？',
+        '有几家客户看了演示，想自己用 Studio 维护我们交付的系统。想了解 Studio 能不能单独购买。',
       priority: 'low',
       source: 'portal',
-      tags: ['login'],
+      tags: ['license', 'studio'],
       owner: null,
-      createdBy: 'agentA',
-      createdHoursAgo: 20,
+      createdBy: 'supervisor',
+      createdHoursAgo: 870,
       steps: [
-        { at: 1, kind: 'assign', to: 'agentB' },
-        {
-          at: 1.5,
-          kind: 'reply',
-          text: '肖经理您好，账号建议分批开通，先开总部和两家试点门店。资料清单稍后发您。',
-        },
-        {
-          at: 5,
-          kind: 'customer',
-          text: '好的，试点门店我们内部定一下，这两天告诉你们。',
-        },
-        {
-          at: 6,
-          kind: 'reply',
-          text: '好的，资料清单已发到您邮箱，定了门店告诉我，我们按服务开始日期排期。',
-        },
-      ],
-    },
-    // A company with no service term at all: the ticket falls to the default service, with no mark.
-    {
-      key: 'mingshiTrial',
-      company: 'mingshi',
-      contact: 'sujiaxin',
-      title: '还没签服务，创始人电话咨询素材库能否按项目分权限',
-      description:
-        '苏总来电：团队二十来人，想按项目隔开素材库的查看权限。还在比较方案，暂未购买服务。',
-      priority: 'normal',
-      source: 'manual',
-      tags: ['feature'],
-      owner: 'agentA',
-      createdBy: 'agentA',
-      createdHoursAgo: 9,
-      steps: [
-        {
-          at: 0.5,
-          kind: 'note',
-          text: '已电话回复：可以按项目分权限，发了说明文档。苏总下周内部讨论后再联系。',
-        },
+        { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
-          kind: 'note',
-          text: '苏总追问能否先试用两周。已转给销售，试用期按默认服务支持。',
+          kind: 'reply',
+          text: '张经理您好，Studio 不单独销售，包含在专业版和企业版中，以官网为准。客户想自己用的话，需要他们自己购买专业版或企业版。',
         },
+        { at: 3, kind: 'customer', text: '那我们可以帮客户采购吗？' },
         {
-          at: 6,
-          kind: 'note',
-          text: '销售已联系，试用账号开好了。这家还没有服务期，先走默认服务。',
+          at: 4,
+          kind: 'reply',
+          text: '可以，以合作伙伴身份帮客户采购，授权登记在客户名下。',
         },
+        { at: 6, kind: 'customer', text: '好的，我们和客户沟通一下。' },
+        { at: 6.5, kind: 'complete' },
       ],
     },
   ],
   tasks: [
     {
       key: 'replayMes',
-      title: '重放 MES 积压的工单消息',
+      title: '重新执行 MES 同步工作流的失败记录',
       description:
-        '网关恢复后，按时间顺序重放今天 9 点以后失败的工单同步消息，并核对 ERP 中的工单数量。',
+        'ERP 网关恢复后，按时间顺序重新执行今天 9 点以后失败的“工单同步 ERP”执行，并核对 ERP 中的工单数量。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['mesSync'],
@@ -2837,27 +4056,32 @@ const content: DemoContent = {
       notes: [
         {
           at: 1,
-          text: '已重放 31 条，剩余 12 条报主数据缺失，需要客户补物料编码。',
+          text: '已重新执行 31 条，剩余 12 条报主数据缺失，需要客户补物料编码。',
         },
       ],
     },
     {
       key: 'slowQuery',
       title: '排查调度看板慢查询',
-      description: '分析早高峰的慢查询日志，给出索引或缓存优化方案。',
+      description:
+        '分析早高峰的慢查询日志，给出索引和表格区块默认排序的优化方案。',
       owner: 'agentA',
       createdBy: 'agentB',
       tickets: ['dispatchSlow'],
       createdHoursAgo: 24,
       dueHours: 24,
       notes: [
-        { at: 2, text: '定位到车辆位置查询没有走索引，正在验证优化效果。' },
+        {
+          at: 2,
+          text: '定位到按关联字段“车辆位置”排序时没有走索引，正在验证改为创建时间排序的效果。',
+        },
       ],
     },
     {
       key: 'scaleOut',
-      title: '排课系统扩容评估',
-      description: '评估开学季的并发量，确定临时扩容的规格与费用。',
+      title: '选课系统扩容评估',
+      description:
+        '评估开学季的并发量，确定数据库只读副本和多实例部署的规格与费用。',
       owner: 'supervisor',
       createdBy: 'agentA',
       tickets: ['peakTimeout'],
@@ -2867,8 +4091,9 @@ const content: DemoContent = {
     },
     {
       key: 'licenseOffer',
-      title: '准备恒通 20 个许可的报价单',
-      description: '按年度合同价格准备报价，注明开通时间与付款方式。',
+      title: '准备恒通三号基地独立部署的授权报价',
+      description:
+        '按独立部署的方案准备报价，注明授权激活方式、付款方式和升级与技术支持期限。',
       owner: 'supervisor',
       createdBy: 'agentA',
       tickets: ['licenseQuota'],
@@ -2878,8 +4103,8 @@ const content: DemoContent = {
     },
     {
       key: 'firmwareCall',
-      title: '周六固件升级前电话确认',
-      description: '升级前一天与孙工确认停产窗口和回退方案。',
+      title: '周六升级前电话确认',
+      description: '升级前一天与孙工确认停产窗口、备份情况和回滚方案。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['firmwareSchedule'],
@@ -2889,8 +4114,8 @@ const content: DemoContent = {
     },
     {
       key: 'renewalPlan',
-      title: '云帆续约与升级方案沟通',
-      description: '整理标准支持与高级支持的差异，约陈总下周沟通。',
+      title: '云帆续购与升级企业版方案沟通',
+      description: '整理专业版与企业版的差异和续购方案，约陈总下周沟通。',
       owner: 'agentB',
       createdBy: 'supervisor',
       tickets: ['renewalQuote'],
@@ -2900,8 +4125,8 @@ const content: DemoContent = {
     },
     {
       key: 'fixEncoding',
-      title: '修复报表导出编码',
-      description: '导出 Excel 时统一使用 UTF-8 BOM。',
+      title: '修复表格导出 Excel 的编码',
+      description: '导出 Excel 时统一使用 UTF-8 BOM，随下个补丁版本发布。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['excelEncoding'],
@@ -2912,27 +4137,696 @@ const content: DemoContent = {
     },
     {
       key: 'promoLogs',
-      title: '整理大促期间同步日志',
-      description: '汇总延迟时段的订单号，作为补偿依据。',
+      title: '整理大促期间工作流执行记录',
+      description: '汇总延迟时段的订单号和首次响应时间，作为补偿依据。',
       owner: 'agentB',
       createdBy: 'agentB',
       tickets: ['promoSync'],
-      createdHoursAgo: 29,
+      createdHoursAgo: 259,
       dueHours: null,
       notes: [{ at: 6, text: '共 214 单受影响，明细已发给罗总。' }],
       doneAt: 15,
     },
     {
       key: 'certRenewal',
-      title: '配置沙箱证书自动续期',
-      description: '为沙箱与预发环境配置证书自动续期和到期提醒。',
+      title: '配置合作伙伴演示环境证书自动续期',
+      description: '为合作伙伴演示环境配置证书自动续期和到期提醒。',
       owner: 'agentB',
       createdBy: 'agentB',
       tickets: ['sandboxCert'],
-      createdHoursAgo: 74,
+      createdHoursAgo: 189,
       dueHours: null,
       notes: [],
       doneAt: 30,
+    },
+    // The R&D task the three customers' fault waits on, linked to one of them.
+    {
+      key: 'scheduleFix',
+      title: '排查 Core 升级后定时任务重复触发',
+      description:
+        '多家客户升级到最新的 Core 后，定时任务工作流在同一时刻执行两次。排查定时触发的调度，修复后发布补丁。',
+      owner: 'agentA',
+      createdBy: 'agentB',
+      tickets: ['scheduleTwiceLvyuan'],
+      createdHoursAgo: 38,
+      dueHours: 10,
+      notes: [
+        {
+          at: 4,
+          text: '复现了：应用启动时定时触发被注册了两次，单实例部署也会出现。',
+        },
+        { at: 20, text: '修复已提交，补丁版本在测试，计划今晚发布。' },
+      ],
+    },
+    // Ready to be completed: its notes say what was fixed and in which version.
+    {
+      key: 'pagingFix',
+      title: '修复列表接口分页时返回重复记录',
+      description:
+        '列表接口按非唯一字段排序时，同一时刻写入的记录在相邻两页重复出现。排序时补上主键，修复后随补丁发布。',
+      owner: 'agentB',
+      createdBy: 'agentB',
+      tickets: ['batchQueryDuplicates'],
+      createdHoursAgo: 234,
+      dueHours: 24,
+      notes: [
+        { at: 6, text: '已提给研发：排序字段值相同时再按主键排序。' },
+        {
+          at: 220,
+          text: '研发已在 Core 3.2.4 中修复：列表接口在排序字段相同时会再按主键排序，相邻两页不再出现重复记录。补丁已发布，客户升级到 3.2.4 或更高版本即可，调用方式不用改。之前拉取的数据建议按 ID 去重后复核一次。',
+        },
+      ],
+    },
+  ],
+  // The knowledge base: how-tos and FAQs any customer may read in the help space, the team's runbooks and rules in the
+  // internal one. The help articles answer the how-to questions waiting above, and none covers connecting a Kingdee
+  // ERP, which is the gap. Prices and policies stated in the help space are the published ones; anything else says the
+  // website decides.
+  articles: [
+    {
+      key: 'backupRestore',
+      space: 'help',
+      title: '备份与恢复（Docker 部署）',
+      content: `NocoBase 的数据分两部分：**数据库**和**上传的文件**（附件、图片）。备份时两者都要备，恢复时也要一起恢复，否则会出现记录还在、附件打不开的情况。
+
+## 需要备份什么
+
+- 主数据库：PostgreSQL、MySQL 等，用数据库自带的工具导出。
+- 上传的文件：使用本地存储时，是应用存储目录（Docker 部署通常是挂载到宿主机的 storage 目录）；使用 S3 兼容存储时，按对象存储的方式备份或开启版本保留。
+- 部署配置：docker-compose 文件和环境变量文件，记下当前使用的镜像版本。
+
+## 每天自动备份
+
+1. 在宿主机上写一个备份脚本：先用 pg_dump（或 mysqldump）导出数据库，再把存储目录打包，文件名带上日期。
+2. 用 crontab 在业务低峰（例如每天凌晨 2 点）执行。
+3. 把备份文件同步到另一台机器或对象存储，不要只放在同一台服务器上。
+4. 保留策略建议：最近 7 天每天一份，最近 4 周每周一份，最近 3 个月每月一份。可按磁盘和合规要求调整。
+5. 每月至少做一次恢复演练，确认备份真的能用。
+
+## 恢复
+
+1. 停止应用容器：\`docker compose stop app\`（服务名以你的 compose 文件为准）。数据库容器保持运行。
+2. 把数据库恢复为备份时的内容：先清空或新建数据库，再用 pg_restore / psql（或 mysql）导入备份。
+3. 用备份的文件覆盖存储目录。
+4. 确认镜像版本和备份时一致，再启动应用容器：\`docker compose up -d\`。
+5. 登录检查关键数据和附件。
+
+> 恢复会把数据回到备份那一刻，之后新增的数据会丢失。恢复前如有需要，先把这段时间的数据导出保存。
+
+## 常见问题
+
+- **恢复需要停服务吗？** 需要停止应用容器，避免恢复过程中有新数据写入；数据库本身不用停。
+- **能不能只备份数据库？** 不建议。附件不在数据库里，只备份数据库会丢附件。
+- **升级前要备份吗？** 每次升级前都要做一次完整备份，回滚时要用到它。`,
+    },
+    {
+      key: 'rollback',
+      space: 'help',
+      title: '升级后插件不兼容：如何回滚到升级前的版本',
+      content: `升级 Core 后，如果自研插件或第三方插件报错，可以先回滚到升级前的版本，等插件适配好再升级。
+
+## 回滚前要知道
+
+- 升级时数据库结构可能已经迁移到新版本，**只换回旧镜像是不够的**，必须同时把数据库恢复到升级前的备份。
+- 因此，升级后新录入的数据会随回滚丢失。回滚前请先把这段时间新增和修改的数据导出（例如在表格区块里按“更新时间”筛选后导出），回滚后再补录或导入。
+- 如果升级前没有做备份，请不要自行回滚，先联系技术支持评估。
+
+## Docker 部署的回滚步骤
+
+1. 导出升级后新增的数据（见上）。
+2. 停止应用容器。
+3. 把 compose 文件里的镜像版本改回升级前的版本号。
+4. 用升级前的备份恢复数据库，并恢复存储目录（参见《备份与恢复（Docker 部署）》）。
+5. 启动应用容器，确认版本号和功能正常。
+6. 补录或导入第 1 步导出的数据。
+
+## 源码部署
+
+切回升级前的代码版本，重新安装依赖并构建，再按同样的方法恢复数据库和存储目录。
+
+## 之后怎么办
+
+- 按新版本的发布说明修改插件（插件接口的调整都会写在发布说明里），在测试环境验证后再升级生产。
+- 使用 Studio 的团队，可以让 Agent 按报错修改插件，通过质量门禁后再合并升级 PR。`,
+    },
+    {
+      key: 'upgrade',
+      space: 'help',
+      title: '升级 NocoBase 的步骤与注意事项',
+      content: `## 升级前
+
+1. 阅读目标版本的发布说明，尤其是“不兼容变更”和插件接口的调整。
+2. 在测试环境先升级一遍，确认自研插件和关键流程正常。
+3. 生产环境升级前做一次完整备份（数据库和上传文件）。
+4. 选在业务低峰的变更窗口进行，提前通知用户。
+
+## Docker 部署
+
+1. 修改 compose 文件里的镜像版本号。
+2. 拉取新镜像：\`docker compose pull\`。
+3. 重启：\`docker compose up -d\`。应用启动时会自动执行数据库迁移，迁移完成前页面可能暂时不可用。
+4. 查看应用日志，确认没有迁移报错，再登录检查。
+
+## 源码部署
+
+拉取新版本代码，安装依赖，执行升级命令后重启。具体命令以官方文档为准。
+
+## 升级后
+
+- 检查插件是否都已启用，自研插件有没有报错。
+- 检查反向代理：如果新版本调整了监听端口或路径，要同步修改 Nginx 等代理的上游配置，否则会出现 502。
+- 检查定时任务和工作流的执行记录是否正常。
+
+## 出问题时
+
+参见《升级后插件不兼容：如何回滚到升级前的版本》。使用 Studio 的团队，可以由 Core 升级 Agent 开升级 PR，经过测试和质量门禁后再发布到生产，并可回滚。`,
+    },
+    {
+      key: 'fieldPermission',
+      space: 'help',
+      title: '设置字段级权限：隐藏字段、禁止导出',
+      content: `同一张数据表，不同角色可以看到和操作不同的字段。例如前台能看到体检报告的状态，但看不到诊断结论。
+
+## 配置步骤
+
+1. 进入角色与权限设置，选择要限制的角色（例如“前台”）。
+2. 在该角色的数据表权限里找到对应的数据表（例如“体检报告”），开启单独配置。
+3. 分别设置每个操作可用的字段：
+   - **查看**：取消勾选“诊断结论”“医生建议”，该角色在列表、详情和关联数据里都看不到这两个字段。
+   - **编辑**：只勾选允许修改的字段。
+   - **导出**：取消勾选不允许导出的字段，导出的文件里不会包含它们。
+4. 保存。
+
+## 常见问题
+
+- **配置后要重新登录吗？** 不需要。权限在服务端校验，保存后用户刷新页面即生效。
+- **页面上还能看到这一列的标题吗？** 没有查看权限的字段不会返回数据。如果区块里配置了这一列，建议给不同角色使用不同的页面或区块，避免出现空列。
+- **通过 API 能绕过吗？** 不能。权限在服务端校验，人和 Agent 遵守同一套规则，API Key 按它所属角色的权限执行。
+- **一个用户有多个角色时？** 按角色设置的规则合并生效，请检查用户的所有角色。`,
+    },
+    {
+      key: 'dataScope',
+      space: 'help',
+      title: '用数据范围让用户只看到自己负责的数据',
+      content: `数据范围决定一个角色在某张数据表上能看到、修改哪些记录，常用于“店长只看本店”“工程师只看自己负责的站点”“校区教务只看本校区”。
+
+## 配置步骤
+
+1. 进入角色与权限设置，选择角色，打开对应数据表的权限。
+2. 在查看（以及编辑、删除）操作上设置数据范围，例如：
+   - 负责人 **等于** 当前用户；
+   - 门店 **等于** 当前用户的所属门店；
+   - 所属站点的负责人 **包含** 当前用户（可以使用关系字段）。
+3. 保存后刷新页面即生效。
+
+## 准备工作
+
+如果条件要用“当前用户的门店、校区、部门”，需要先在用户上维护对应的字段（例如给用户加一个关联门店的字段并填好）。
+
+## 注意
+
+- 关联的数据表要分别设置，例如电站、巡检工单、报修单各自配置。
+- 管理员角色不受数据范围限制，测试时请用实际的业务角色登录。
+- 需要完全独立的应用和数据库时，可以考虑企业版的多租户架构，以官网为准。`,
+    },
+    {
+      key: 'externalDatabase',
+      space: 'help',
+      title: '接入外部数据库作为数据源',
+      content: `NocoBase 可以直接连接已有的数据库，把其中的表作为外部数据源在页面里查看和编辑，不需要把数据迁过来。主数据库和外部数据库支持 SQLite、MySQL、PostgreSQL、SQL Server、Oracle；专业版及以上还支持达梦、人大金仓、OceanBase 等信创数据库。
+
+## 接入步骤
+
+1. 确认 NocoBase 所在的服务器能访问数据库的地址和端口（跨服务器时检查防火墙和白名单）。
+2. 在数据源管理里新增数据源，选择数据库类型，填写地址、端口、数据库名、账号和密码。
+3. 测试连接通过后，选择要接入的表。
+4. 在页面里添加区块时选择这个数据源和表即可。
+
+## 会改动原来的表吗
+
+不会。接入外部数据源时只读取表结构，不会修改原有的表和字段。在 NocoBase 里新增、编辑、删除记录，会直接写入原数据库。
+
+## 账号需要哪些权限
+
+- 只需要查看：对要接入的表授予 SELECT。
+- 需要在页面里编辑：再授予 INSERT、UPDATE、DELETE。
+- 建议单独建一个账号，只授权要接入的表，不要使用数据库管理员账号。
+
+## 性能
+
+大表请在原数据库上为常用的筛选和排序字段建索引。表格区块的默认筛选和排序尽量使用有索引的字段。`,
+    },
+    {
+      key: 'scheduleWorkflow',
+      space: 'help',
+      title: '定时任务工作流：触发时间、时区与重复执行',
+      content: `定时任务用于每天、每周或按固定间隔执行的工作，例如生成日报、发送提醒、生成巡检工单。
+
+## 修改重复周期
+
+打开这条工作流，编辑定时触发器，修改重复周期（每天、每周、自定义表达式）。修改只影响之后的触发，已经执行过的记录不受影响。
+
+## 触发时间不对
+
+如果实际执行时间和设置差了整 8 小时，通常是服务器或容器的时区是 UTC。Docker 部署可以给应用容器设置环境变量 \`TZ=Asia/Shanghai\` 后重启。
+
+## 同一时刻执行了两次
+
+1. 打开工作流的执行记录，看同一时刻是否有两条执行。
+2. 如果是多实例部署，检查是否所有实例都在调度定时任务。
+3. 升级后才出现的，请联系技术支持并提供执行记录截图。
+
+修复之前，可以在工作流开头加一个条件判断（例如“当天已发送过就结束”），避免重复发送或重复生成数据。
+
+## 消息通知
+
+工作流的通知节点支持站内信、邮件、飞书、钉钉。收件人选择“触发者”时，由数据变更或定时任务触发的流程里，触发者可能是系统而不是业务上的申请人，请改为选择记录上的人员字段。`,
+    },
+    {
+      key: 'approvalNotify',
+      space: 'help',
+      title: '审批与通知：让申请人收到审批结果',
+      content: `## 审批节点
+
+在工作流里添加审批节点，设置审批人和审批方式。专业版及以上提供高级审批：多级条件路由、会签或签、加签转交、退回撤回。
+
+## 申请人收不到结果
+
+审批节点本身只通知审批人。要让申请人知道结果，需要在审批节点之后加一个通知节点：
+
+1. 在审批通过和驳回的分支上分别添加通知节点。
+2. 通知方式选择站内信、邮件、飞书或钉钉。
+3. 收件人选择申请记录上的“申请人”字段，而不是“触发者”（数据新增触发时，触发者可能是系统）。
+4. 在通知内容里引用审批结果和审批意见。
+
+## 飞书、钉钉收不到
+
+收件人需要先关联飞书或钉钉账号（例如用对应方式登录过一次，或在用户上维护了对应的用户 ID），否则执行记录里会提示用户未关联账号。`,
+    },
+    {
+      key: 'httpRequestNode',
+      space: 'help',
+      title: '工作流 HTTP 请求节点：超时与失败重试',
+      content: `HTTP 请求节点用来在流程里调用外部系统（ERP、财务、监管平台等）。
+
+## 设置超时
+
+在节点配置里设置超时时间。对方接口慢时适当调大，但不建议超过对方系统的处理能力。
+
+## 失败重试
+
+在节点配置里开启失败重试，设置重试次数和间隔。对方系统短暂不可用（重启、网关超时）时，重试可以避免漏推。
+
+> 从旧版本迁移过来的工作流，请检查重试配置是否还在。
+
+## 漏掉的执行怎么补
+
+1. 打开工作流的执行记录，按状态筛选“失败”和时间段。
+2. 确认失败原因已经排除后，对失败的执行重新执行。
+3. 补完后与对方系统核对数量。
+
+## 签名和证书
+
+调用需要签名的接口时，密钥或证书一般放在变量或密钥配置里。对方更换证书后，要同步更新这里的配置，否则会出现签名校验失败。`,
+    },
+    {
+      key: 'enterpriseSso',
+      space: 'help',
+      title: '企业微信、飞书、钉钉登录与 LDAP、SAML 单点登录',
+      content: `企业级单点登录（SAML 2.0、LDAP、企业微信、飞书、钉钉登录）在专业版和企业版中提供。
+
+## 企业微信、飞书、钉钉
+
+1. 在对应平台的开放平台或管理后台创建应用，取得应用 ID 和密钥。
+2. 在 NocoBase 的认证设置里新增对应的认证方式，填入应用 ID 和密钥，复制回调地址。
+3. 回到平台，把回调地址的域名配置为可信域名。**域名必须完全一致**，包括子域名和端口，否则会提示 redirect_uri 不合法。
+4. 设置用户匹配方式：按手机号或邮箱匹配已有用户，或允许首次登录自动注册。没有匹配到又不允许注册时，会提示账号未绑定。
+
+## LDAP
+
+1. 填写 LDAP 服务器地址、绑定账号和用户搜索范围。
+2. 设置登录名对应的属性（例如 sAMAccountName）。
+3. 目录里删除用户不会自动禁用系统里的账号。员工离职时请在用户管理里禁用账号，也可以用定时工作流定期对比后自动禁用。
+
+## SAML 2.0
+
+在身份提供方配置 NocoBase 的回调地址和实体 ID，把身份提供方的元数据填入 NocoBase。`,
+    },
+    {
+      key: 'apiKey',
+      space: 'help',
+      title: '使用 API Key 调用 HTTP API（含 401 排查）',
+      content: `外部系统可以用 API Key 调用 NocoBase 的 HTTP API。
+
+## 创建 API Key
+
+1. 在 API Key 管理里新建，选择 Key 所属的角色和有效期。
+2. 复制生成的密钥，只显示一次，请妥善保存。
+3. Key 的权限等于它所属角色的权限。
+
+## 调用
+
+在请求头中携带：\`Authorization: Bearer <你的 API Key>\`。接口文档页面可以直接调试。
+
+## 返回 401 时逐项检查
+
+1. 请求头名称是否为 Authorization，前缀是否为“Bearer ”加一个空格。
+2. 密钥是否完整，没有多余的换行或空格。
+3. Key 是否已过期或被删除。
+4. 请求的地址是否包含应用的路径前缀（部署在子路径下时）。
+5. 返回 403 而不是 401 时，是 Key 所属的角色没有这个操作的权限。
+
+## 有效期与吊销
+
+创建时可以选择有效期。删除 Key 后立即失效，正在使用它的下一次调用就会被拒绝。登录会话的有效期可以在认证设置里调整。`,
+    },
+    {
+      key: 'fileStorage',
+      space: 'help',
+      title: '文件存储：本地与 S3 兼容存储、大文件上传',
+      content: `文件可以存在服务器本地，也可以存在 S3 兼容的对象存储里。
+
+## 切换到对象存储
+
+1. 新增一个 S3 兼容存储，填写地址、桶、访问密钥。
+2. 把它设为默认存储，之后上传的文件会存到这里。
+3. **不要删除原来的本地存储**。已有附件仍然记录在原存储上，删除后会打不开。
+
+## 上传大文件失败
+
+上传到快结束时失败，常见原因是反向代理（Nginx 等）的限制：
+
+- 调大请求体大小限制（client_max_body_size）。
+- 调大读写超时。
+- 内网有多层代理时，每一层都要检查。
+
+## 自研插件处理大文件
+
+不要把整个文件读入内存再写入存储，请使用流式读写，避免进程内存溢出。`,
+    },
+    {
+      key: 'importExcel',
+      space: 'help',
+      title: '导入 Excel 的模板与常见错误',
+      content: `## 导入步骤
+
+1. 在表格区块的导入操作里下载模板。
+2. 按模板填写数据，不要修改表头。
+3. 上传文件，等待导入结果；失败时会提示出错的行。
+
+## 常见错误
+
+- **第 N 行格式错误**：检查这一行有没有多余的空格（尤其是手机号、编号末尾）、邮箱是否多了点或少了 @。
+- **日期格式不正确**：Excel 把这一列存成了文本。把整列设置为日期格式后重新导入。带时区的日期写法请先转成不带时区的日期。
+- **关联字段找不到**：关联字段填的是对方记录的标题字段值，请确认对方记录已经存在且名称一致。
+- **重复**：字段设为唯一后，重复的值会导入失败。
+
+## 导出
+
+导出的数字和日期类型跟随字段类型。如果金额导出后是文本，说明字段建成了文本类型，需要改为数字字段。`,
+    },
+    {
+      key: 'editions',
+      space: 'help',
+      title: 'NocoBase 3 的版本与购买方式',
+      content: `NocoBase 3 由三部分组成：开源免费的 **NocoBase Core**（应用底座）、商业的 **NocoBase Studio**（让团队带领 Agent 团队开发、测试、发布的治理平台），以及开源免费的 **NocoBase Solution**（基于 Core 构建、内置业务 Agent 的业务应用）。
+
+## 版本
+
+| 版本 | 价格 | 说明 |
+| --- | --- | --- |
+| 社区版 | 免费 | 包含 Core 全部能力和全部 Solution，可用于生产和商业交付，提供文档和社区支持 |
+| 专业版 | ¥50,000，一次性购买 | 增加 Studio、高级审批、信创数据库、企业级单点登录、Core 升级 Agent、质量门禁、成本控制，以及一次部署服务；含 1 年升级和技术支持，首次响应 12 小时内 |
+| 企业版 | 按需报价 | 在专业版基础上增加跨环境发布、审计日志、集群与高可用、多租户架构、离线交付等；优先支持，首次响应 4 小时内，含 3 天的部署、培训和实施服务 |
+
+商业版是一次性购买的永久授权。服务器、大模型和 Coding Agent 由客户自行选择并直接付费。
+
+价格和权益以官网为准。需要先试用时，可以申请开通包含全部商业插件的 48 小时沙箱。`,
+    },
+    {
+      key: 'supportExpiry',
+      space: 'help',
+      title: '升级与技术支持到期后怎么办',
+      content: `商业版授权永久有效，不会过期。购买时包含 1 年的升级和技术支持。
+
+## 到期后
+
+- 系统继续正常运行，已有功能不受影响。
+- 不能再获取到期后发布的新版本升级，也不再享有购买时包含的技术支持。
+- 可以随时单独续购升级和技术支持，不要求连续购买。
+
+## 续购期间出现问题
+
+续购流程未完成时，可以先提交工单说明情况，我们会告知可提供的支持方式和费用。
+
+具体条款以官网和购买合同为准。`,
+    },
+    {
+      key: 'v2ToV3',
+      space: 'help',
+      title: 'NocoBase 2 商业版用户如何使用 NocoBase 3',
+      content: `- 升级期内的 NocoBase 2 商业版用户，可以直接使用 NocoBase 3，无需重新购买。
+- NocoBase 2.x 和 3.x 会长期并行维护，可以按自己的节奏迁移。
+- 在 NocoBase 3 的环境中使用原授权重新激活即可。
+
+## 迁移建议
+
+1. 在测试环境演练：先迁结构和配置，再迁业务数据，最后迁附件。
+2. 附件量大时分批迁移，切换前后可以持续进行。
+3. 切换安排在夜间变更窗口，最后迁移增量数据。
+4. 迁移前后都做完整备份。
+
+是否在升级期内、授权如何激活等，以官网说明和授权页面为准。`,
+    },
+    {
+      key: 'resale',
+      space: 'help',
+      title: '用商业版构建的应用能否销售给客户',
+      content: `- 使用专业版或企业版构建的应用，可以销售给任意数量的客户，不需要额外付费。
+- 但专业版、企业版本身以及 Studio，不能部署给未经授权的公司使用。
+- 商业版为自部署产品。
+- Studio 不单独销售，包含在专业版和企业版中。
+
+如果要给每个客户单独部署并使用商业版功能，需要为这些部署购买授权。合作伙伴可以代客户采购，授权登记在客户名下。
+
+具体以授权协议和官网为准。`,
+    },
+    {
+      key: 'studioStart',
+      space: 'help',
+      title: 'Studio 入门：项目、运行环境与 Agent 团队',
+      content: `Studio 是让团队带领 Agent 团队开发、测试、发布业务系统的治理平台，包含在专业版和企业版中。
+
+## 上手步骤
+
+1. **建项目**：接入应用的代码仓库。
+2. **准备运行环境**：运行环境运行在你们自己的机器上，Studio 负责调度和记录。可以准备多台机器，让 Agent 团队跨机器工作。
+3. **配置 Agent**：为 Agent 配好技能、知识和项目记忆。
+4. **定规则**：设置测试与验收、质量门禁、生产发布审批和成本预算。
+5. **派任务**：在工作台上给 Agent 分派任务，在运行记录里查看过程和用量。
+
+## 任务一直“执行中”
+
+1. 在运行记录里查看任务最后一步的输出和时间。
+2. 检查任务所在的运行环境是否在线。运行环境离线后，任务可能不会自动接续。
+3. 运行环境恢复后重新执行，或把任务转到另一个在线的运行环境。`,
+    },
+    {
+      key: 'upgradeAgent',
+      space: 'help',
+      title: 'Core 升级 Agent 的升级 PR 未通过质量门禁怎么办',
+      content: `Core 发布新版本后，Core 升级 Agent 会为你的应用自动开升级 PR，经过测试和质量门禁后再合并发布。
+
+## 质量门禁失败时
+
+1. 打开 PR，查看质量门禁里失败的检查项和报错。
+2. 常见的是**插件兼容检查**：自研插件用了新版本调整过的接口。对照发布说明修改插件，或让 Agent 按报错修改。
+3. 测试失败时，查看失败的用例，确认是业务逻辑需要调整，还是测试本身需要更新。
+4. 修改后重新运行质量门禁，通过后再合并。
+
+## 不建议的做法
+
+不要跳过质量门禁直接合并到生产。确实需要紧急发布时，按团队的生产发布审批流程处理，并保留回滚方案。`,
+    },
+    {
+      key: 'costControl',
+      space: 'help',
+      title: '成本控制：Agent 因预算用尽暂停后如何恢复',
+      content: `Studio 的成本控制可以按项目、成员和 Agent 设置预算。预算用尽时，相关的 Agent 会暂停，避免费用超支。
+
+## 恢复
+
+1. 在用量统计里查看是哪一级预算用尽（项目、成员还是 Agent）。
+2. 由有权限的人调高预算，或等到下一个预算周期。
+3. 恢复后重新执行被暂停的任务。
+
+## 用量和模型账单对不上
+
+Studio 的用量统计按调用发生的时间记录；模型服务商可能按结算时区或结算周期归集。月底跨月的调用最容易出现差异，请按同一时区和口径核对。模型费用由客户直接向模型服务商支付。`,
+    },
+    {
+      key: 'offlineDelivery',
+      space: 'help',
+      title: '内网（离线）环境的部署、升级与授权激活',
+      content: `企业版支持离线（内网）交付。
+
+## 部署和升级
+
+1. 向技术支持获取目标版本的镜像包、插件包和校验文件。
+2. 校验文件完整性后，把镜像导入内网的镜像仓库，插件包放到插件目录。
+3. 把部署文件里的镜像地址改为内网仓库地址，再按《升级 NocoBase 的步骤与注意事项》升级。
+
+## 授权离线激活
+
+1. 在授权页面复制机器码，发给技术支持。
+2. 收到离线激活文件后，在同一页面上传。
+3. 更换服务器、网卡等硬件后，机器码可能变化，需要重新生成激活文件。`,
+    },
+    // The team's own.
+    {
+      key: 'refundPolicy',
+      space: 'internal',
+      title: '退款审批规定',
+      content: `## 适用
+
+重复付款、未使用的服务（培训名额、未开始的服务）、按服务协议的补偿。
+
+## 审批权限
+
+- 1000 元及以下：支持主管审批。
+- **超过 1000 元：必须经财务审批**，支持主管先审，财务复核到账记录后再批准。
+- 授权本身一经激活不退款；未激活的重复购买可以退。
+
+## 流程
+
+1. 核对订单、付款记录和授权激活情况，在工单里写内部备注。
+2. 发起退款审批，写明金额、原因和原支付方式。
+3. 审批通过前，不向客户承诺退款时间和金额；只说“正在核对、审批后告知”。
+4. 审批通过后由财务原路退回，一般 5 个工作日内到账，再回复客户。
+5. 补偿可以选择从下次续购费用中抵扣，同样走审批。`,
+    },
+    {
+      key: 'discountPolicy',
+      space: 'internal',
+      title: '折扣权限与报价规则',
+      content: `- 一线支持没有折扣权限，不在工单里承诺任何折扣。可以说“会提交申请，审批后答复”。
+- 官网价格以官网为准，报参考价时按官网价报。
+- 合作伙伴：按合作伙伴政策，最多八五折，支持主管审批。
+- 多套部署或老客户增购：九折以内支持主管审批；超过九折、或与合作伙伴折扣叠加，需要销售总监审批。
+- 企业版按需报价，报价单由销售出具，折扣同样走审批。
+- 审批时写明：客户、版本、套数、原价、申请折扣后的金额、理由。`,
+    },
+    {
+      key: 'extensionPolicy',
+      space: 'internal',
+      title: '升级与技术支持延期规定',
+      content: `客户续购流程来不及时，可以申请临时顺延升级与技术支持。
+
+- 顺延最长 30 天，每个客户每年一次。
+- 条件：客户已确认续购意向（有采购申请、合同在审或报价已确认）。
+- 已经到期超过 30 天的不顺延，按续购处理；续购期间的问题按单次支持收费。
+- 审批：支持主管。超过 30 天或第二次申请，需要销售总监审批。
+- 审批通过前不向客户承诺顺延，回复时说明“已提交申请，审批后告知”。`,
+    },
+    {
+      key: 'onsitePolicy',
+      space: 'internal',
+      title: '现场服务与培训收费标准',
+      content: `## 购买时包含的服务
+
+- 专业版：一次部署服务，远程完成。
+- 企业版：3 天服务，用于部署、培训、实施，可以现场或远程。
+
+## 超出部分
+
+- 现场服务和现场培训：3000 元/人·天，差旅实报实销，至少提前 10 个工作日预约。
+- 远程培训：1500 元/半天。
+- 超出购买范围的服务都要走“超范围服务”审批，写明天数、地点、人数和费用；审批通过前不向客户承诺排期。`,
+    },
+    {
+      key: 'scheduleIncident',
+      space: 'internal',
+      title: '事故手册：Core 升级后定时任务重复触发',
+      content: `## 现象
+
+升级到最新的 Core 后，定时任务工作流在同一时刻执行两次：提醒邮件发两封、日报发两遍、定时生成的工单多一份。客户的说法各不相同，注意识别是同一个问题。
+
+## 判断
+
+1. 请客户提供执行记录截图：同一时刻两条执行，时间只差几毫秒。
+2. 确认是单实例部署（多实例部署另行排查调度配置）。
+3. 确认是最近一次 Core 升级后才出现。
+
+## 处理
+
+1. 把工单关联到研发任务“排查 Core 升级后定时任务重复触发”，不要各自新建任务。
+2. 告诉客户临时办法：在工作流开头加条件判断，当天已执行过的就结束。
+3. 协助清理重复数据：按创建时间和业务字段筛选后批量删除；重复发出的邮件向客户说明原因。
+4. 补丁发布后，通知所有关联工单的客户升级，并确认不再重复。
+
+## 对外口径
+
+确认是版本问题后可以说明“已定位、研发在修复”，不承诺具体修复时间，以研发任务里的计划为准。`,
+    },
+    {
+      key: 'workflowBacklog',
+      space: 'internal',
+      title: '排查手册：工作流执行积压与失败',
+      content: `1. 看执行记录：失败的节点、报错、开始和结束时间。
+2. 积压：检查异步执行的并发设置和工作进程数量，大促等高峰提前调高。
+3. HTTP 请求节点失败：区分对方超时（504）、对方拒绝（4xx）和签名错误；检查超时和失败重试配置，从旧版本迁移的工作流重点检查重试是否丢失。
+4. 补数据：原因排除后，按时间段筛选失败执行重新执行，完成后与对方系统核对数量。
+5. 条件节点过滤掉数据：检查条件引用的字段和映射表（新门店、新设备经常漏登记）。`,
+    },
+    {
+      key: 'upgradeFailure',
+      space: 'internal',
+      title: '排查手册：升级后容器起不来、迁移报错或 502',
+      content: `1. **先要日志**：应用容器启动日志里的迁移报错和堆栈。
+2. 迁移报错：多为自研插件或手工改过的表结构与新版本冲突。记录报错的表和字段，提给研发；需要恢复业务时按回滚流程处理（镜像和数据库备份一起回退）。
+3. 容器反复重启：检查环境变量是否齐全、数据库能否连接、磁盘是否已满。
+4. 升级后 502：应用本身正常但代理报错，多半是监听端口或路径变了，客户反向代理的上游没有同步修改。
+5. 插件报错：对照发布说明里的插件接口调整，告诉客户修改方法；使用 Studio 的客户可以让 Agent 修改后过质量门禁。
+6. 客户没有升级前备份时，不要指导客户自行回滚，升级给主管评估。`,
+    },
+    {
+      key: 'ssoTroubleshooting',
+      space: 'internal',
+      title: '排查手册：企业 SSO 登录失败',
+      content: `- **redirect_uri 不合法**（企业微信、飞书、钉钉）：回调域名和可信域名不完全一致，常见是少了子域名或带了端口。
+- **账号未绑定**：用户匹配方式没有开（按手机号、邮箱匹配），或用户上没有对应的手机号、邮箱。
+- **LDAP 登录失败**：先用绑定账号测试连接，再检查用户搜索范围和登录名属性；离职用户不会自动禁用，需要客户自己处理或用定时工作流同步。
+- **SAML**：核对实体 ID、回调地址和证书是否过期。
+- 企业级单点登录是专业版及以上的功能，社区版客户要先确认版本。`,
+    },
+    {
+      key: 'largeTable',
+      space: 'internal',
+      title: '排查手册：大表页面慢',
+      content: `1. 问清楚：哪个页面、哪张表、数据量、默认筛选和排序、什么时段慢。
+2. 拿慢查询：主数据库看慢查询日志；外部数据源请客户 DBA 提供。
+3. 常见原因：按没有索引的字段筛选或排序；默认按关联字段排序；表格区块一次加载太多列和关联数据；自动刷新太频繁。
+4. 处理：给常用筛选和排序字段加索引（会锁表的安排在变更窗口）；默认排序改为有索引的字段；减少默认加载的关联字段；调低自动刷新频率。
+5. 高峰期整体超时：检查容器资源和数据库连接池，评估只读副本和多实例部署（集群与高可用是企业版功能）。`,
+    },
+    {
+      key: 'expiredCustomers',
+      space: 'internal',
+      title: '升级与支持到期客户的处理口径',
+      content: `- 先说明授权永久有效，系统可以继续使用。
+- 到期后的问题，默认按单次支持处理并说明收费；免费支持需要走超范围服务审批。
+- 客户续购流程在走、即将到期的，可以按《升级与技术支持延期规定》申请顺延。
+- 影响生产的严重故障先响应、先止血，费用事后按审批结果处理，并在工单里写内部备注。`,
+    },
+    {
+      key: 'licenseCheck',
+      space: 'internal',
+      title: '授权核对：重复购买、激活与多套部署',
+      content: `- 重复购买：核对两笔订单、付款记录，以及授权是否已激活。未激活的那一笔按退款流程处理（超过 1000 元需财务审批）。
+- 续购重复付款：服务期只按一笔延长，另一笔按退款流程处理。
+- 多套部署：每套使用商业版功能的独立部署都需要授权，报价交给销售。
+- 离线激活：客户提供机器码，生成离线激活文件；更换硬件后机器码会变。
+- NocoBase 2 客户：升级期内可以直接使用 NocoBase 3，在 3 的环境里重新激活原授权。`,
     },
   ],
   approvals: [
@@ -2942,22 +4836,22 @@ const content: DemoContent = {
       item: 'refund',
       amount: 3000,
       description:
-        '大促期间订单同步延迟导致 214 单超卖，按服务协议申请补偿客户 3000 元。',
+        '大促开场时首次响应超出服务协议时限，影响 214 单，按服务协议补偿客户 3000 元，从下次续购费用中抵扣。',
       applicant: 'agentB',
       approver: 'supervisor',
-      createdHoursAgo: 19,
+      createdHoursAgo: 249,
       outcome: 'approved',
       submitAt: 0.2,
       decideAt: 3,
-      comment: '同意，按服务协议补偿，后续请跟进根因改进。',
+      comment: '同意，按服务协议补偿，后续请复盘大促期间的值班安排。',
     },
     {
       key: 'partnerDiscount',
       ticket: 'apiQuota',
       item: 'discount',
-      amount: 15000,
+      amount: 42500,
       description:
-        '鼎信为合作伙伴，API 限额提升到每分钟 2000 次，申请按八五折报价，年费 15000 元。',
+        '鼎信为实施合作伙伴，为其客户项目采购专业版，申请按合作伙伴八五折报价 42,500 元。',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 46,
@@ -2970,22 +4864,22 @@ const content: DemoContent = {
       item: 'outOfScope',
       amount: null,
       description:
-        '星禾标准支持已到期 15 天，续约合同在走流程，申请续约期间继续提供免费支持。',
+        '星禾的升级与技术支持已到期 15 天，续购合同在走流程，申请续购期间继续提供免费支持。',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 4.5,
       outcome: 'rejected',
       submitAt: 0.1,
       decideAt: 1,
-      comment: '续约期间按单次支持收费处理，请先与客户确认续约时间。',
+      comment: '续购期间按单次支持收费处理，请先与客户确认续购时间。',
     },
     {
       key: 'licenseQuote',
       ticket: 'licenseQuota',
       item: 'other',
-      amount: 24000,
+      amount: 50000,
       description:
-        '恒通新增 20 个用户许可，按年度合同价报价 24000 元，待报价单确认后提交。',
+        '恒通三号基地独立部署的授权报价，暂按 50,000 元起草，待客户确认网络和发布方案后提交。',
       applicant: 'agentA',
       approver: 'supervisor',
       createdHoursAgo: 27,
@@ -2996,10 +4890,10 @@ const content: DemoContent = {
       ticket: 'refundProcess',
       item: 'refund',
       amount: 800,
-      description: '海川申请退还未使用的增值模块剩余 4 个月费用，共 800 元。',
+      description: '海川申请退还未参加的两期开发者培训费用，共 800 元。',
       applicant: 'agentB',
       approver: 'supervisor',
-      createdHoursAgo: 53,
+      createdHoursAgo: 228,
       outcome: 'withdrawn',
       submitAt: 0.2,
       decideAt: 1,
