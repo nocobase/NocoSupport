@@ -131,6 +131,13 @@ const api = vi.fn((call: ApiCall) => {
           title: 'First',
           status: 'pending',
           company: null,
+          substatus: {
+            id: 's-1',
+            key: 'waitingCustomer',
+            name: null,
+            status: 'paused',
+            needsPausedUntil: false,
+          },
         },
         {
           id: 't-2',
@@ -1022,9 +1029,20 @@ describe('new task', () => {
       name: enUS.tasks.form.linkedTicket,
     });
     await userEvent.click(picker);
+    // Each ticket says how it stands.
+    expect(
+      await screen.findByRole('option', {
+        name: new RegExp(enUS.tickets.substatus.waitingCustomer, 'u'),
+      }),
+    ).toHaveTextContent('#21');
     await userEvent.click(await screen.findByRole('option', { name: /#21/u }));
     await userEvent.click(await screen.findByRole('option', { name: /#22/u }));
     await userEvent.keyboard('{Escape}');
+    // The number apart from the title on each chip, the whole of it on hover.
+    const chips = dialog.querySelectorAll('[data-slot="combobox-chip"]');
+    expect(chips).toHaveLength(2);
+    expect(chips[0]?.querySelector('.tabular-nums')).toHaveTextContent('#21');
+    expect(chips[0]?.getAttribute('title')).toMatch(/^#21 ./u);
     await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Follow up');
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.actions.create }),

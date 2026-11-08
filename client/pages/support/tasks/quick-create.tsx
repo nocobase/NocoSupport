@@ -35,7 +35,8 @@ import { usePendingOutcome } from '../use-pending-outcome.js';
 import { type DueErrors, type DueValue, readDue } from './due.js';
 import { DuePicker } from './due-input.js';
 import { TaskMark } from './task-mark.js';
-import type { TicketRef } from './types.js';
+import { ticketOption } from './ticket-option.js';
+import type { TicketOption } from './types.js';
 import { FromIntegrationMenu } from './add-task-menu.js';
 
 const FORM_ID = 'task-quick-create';
@@ -69,7 +70,7 @@ export function QuickCreateTask({
   if (!open)
     return (
       // New task, and right after it adding one from an integration, the two ways to start one.
-      <div className='-mx-4 flex h-12 shrink-0 items-center gap-1 border-b px-4'>
+      <div className='-mx-6 flex h-12 shrink-0 items-center gap-1 border-b border-b-border px-6 md:-mx-8 md:px-8'>
         <Button
           variant='ghost'
           // Drawn as From an integration is; pulled left by its padding so the plus stays on the rows' left edge.
@@ -292,7 +293,7 @@ function QuickCreateForm({
     <div
       role='group'
       aria-label={t(following ? 'tasks.form.followTitle' : 'tasks.new')}
-      className='-mx-4 flex flex-col gap-2 border-b bg-tint px-4 py-3'
+      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8'
     >
       <div className='flex min-h-7 items-center gap-3'>
         {following ? (
@@ -391,10 +392,7 @@ function QuickCreateForm({
                 value={tickets}
                 placeholder={t('tasks.quickCreate.ticketPlaceholder')}
                 aria-label={t('tasks.form.linkedTicket')}
-                toOption={(row: TicketRef) => ({
-                  id: row.id,
-                  name: `${format.number(row.number)} · ${row.title}`,
-                })}
+                toOption={(row: TicketOption) => ticketOption(row, format)}
                 onChange={setTickets}
               />
             </div>

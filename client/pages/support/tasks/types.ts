@@ -92,6 +92,7 @@ export interface LinkedTask extends TaskSummary {
 
 export interface TicketOption extends TicketRef {
   readonly status: TicketState;
+  readonly substatus: SubstatusRef | null;
   readonly company: Named | null;
 }
 

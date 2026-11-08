@@ -6,6 +6,7 @@ import { useOutletContext } from 'react-router';
 import { reasonOf, statusOf } from '../errors.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { LinkDialog, type LinkOutcome } from './link-dialog.js';
+import { ticketOption } from './ticket-option.js';
 import type { TaskPageOutletContext, TicketOption } from './types.js';
 
 /**
@@ -68,6 +69,7 @@ export default function LinkTicketPage(): ReactElement {
         name: [format.number(row.number), row.title, row.company?.name]
           .filter(Boolean)
           .join(' · '),
+        trailing: ticketOption(row, format).trailing,
       })}
       onLink={link}
     />

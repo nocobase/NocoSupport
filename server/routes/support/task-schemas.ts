@@ -278,5 +278,6 @@ export const TicketOptionsQuery = z.object({
 
 export const TicketOption = TicketRef.extend({
   status: z.enum(TICKET_STATES),
+  substatus: SubstatusRef.nullable(),
   company: Named.nullable(),
 }).meta({ ref: 'SupportTaskTicketOption' });

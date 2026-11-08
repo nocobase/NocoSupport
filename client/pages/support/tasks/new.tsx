@@ -36,7 +36,11 @@ import {
   violatedFields,
 } from '../errors.js';
 import { personMark } from '../option-marks.js';
-import { RemoteMultiPicker, RemotePicker } from '../remote-picker.js';
+import {
+  type CodedOption,
+  RemoteMultiPicker,
+  RemotePicker,
+} from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { useNow } from '../tickets/columns.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
@@ -56,8 +60,9 @@ import type {
   TaskDetail,
   TaskSummary,
   TasksOutletContext,
-  TicketRef,
+  TicketOption,
 } from './types.js';
+import { ticketOption } from './ticket-option.js';
 
 const FORM_ID = 'task-new-form';
 
@@ -81,17 +86,6 @@ type Failure =
       readonly generic?: boolean;
     }
   | { readonly kind: 'sessionExpired' };
-
-/** A ticket as the picker lists it, the same as the ticket a new task starts linked to. */
-function ticketOption(
-  ticket: TicketRef,
-  format: { readonly number: (value: number) => string },
-): Named {
-  return {
-    id: ticket.id,
-    name: `${format.number(ticket.number)} · ${ticket.title}`,
-  };
-}
 
 /** Whether this dialog was opened to follow a GitHub issue: a ticket's Add task → From an integration → GitHub. */
 function useFollowing(): boolean {
@@ -225,7 +219,7 @@ function NewTaskForm({
     readonly onTicket: boolean;
   }>();
   const [linkingTaken, setLinkingTaken] = useState(false);
-  const [tickets, setTickets] = useState<readonly Named[]>(() =>
+  const [tickets, setTickets] = useState<readonly CodedOption[]>(() =>
     fromTicket ? [ticketOption(fromTicket, format)] : [],
   );
   // The endpoint lists what the viewer may handle; without that, a ticket opened here is all there is to link.
@@ -421,7 +415,7 @@ function NewTaskForm({
         const refused = tickets.find((ticket) =>
           unreachableTickets(error).includes(ticket.id),
         );
-        const number = refused?.name.split(' · ')[0];
+        const number = refused?.code;
         setErrors({
           tickets:
             reason === 'TICKET_INVALID'
@@ -607,7 +601,7 @@ function NewTaskForm({
               invalid={Boolean(errors.tickets)}
               placeholder={t('tasks.links.ticketPlaceholder')}
               aria-label={t('tasks.form.linkedTicket')}
-              toOption={(row: TicketRef) => ticketOption(row, format)}
+              toOption={(row: TicketOption) => ticketOption(row, format)}
               onChange={(next) => {
                 setTickets(next);
                 if (errors.tickets)

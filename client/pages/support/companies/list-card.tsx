@@ -151,7 +151,7 @@ export function CompanyListCard({
     <li
       className={cn(
         // No frame: a rule under each row, the light blue-grey under the pointer; its content in line with the page's
-        // heading, the fill reaching a little past it.
+        // heading, the rule and the fill reaching the page's edges.
         RULED_ROW,
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=company-card-link]:focus-visible]:ring-[3px] has-[[data-slot=company-card-link]:focus-visible]:ring-ring/50',

@@ -485,7 +485,13 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
   expect(
     (await send(agent, 'GET', `/taskTicketOptions?q=NS-${another.number}`)).body
       .data,
-  ).toMatchObject([{ id: another.id, company: { id: company.id } }]);
+  ).toMatchObject([
+    {
+      id: another.id,
+      company: { id: company.id },
+      substatus: { key: 'open', status: 'open' },
+    },
+  ]);
   // A number found by how it begins, as it is typed, but not by what is inside it.
   const typed = String(another.number);
   const startsWith = await send(

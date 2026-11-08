@@ -35,19 +35,45 @@ import type { Named } from './types.js';
 /** A heading and its options, the shape the combobox takes for a grouped list. */
 interface OptionGroup {
   readonly value: string;
-  readonly items: Named[];
+  readonly items: CodedOption[];
 }
 
 function groupOptions(
-  options: readonly Named[],
-  groupOf: (item: Named) => string,
+  options: readonly CodedOption[],
+  groupOf: (item: CodedOption) => string,
 ): OptionGroup[] {
-  const groups = new Map<string, Named[]>();
+  const groups = new Map<string, CodedOption[]>();
   for (const option of options) {
     const key = groupOf(option);
     groups.set(key, [...(groups.get(key) ?? []), option]);
   }
   return [...groups].map(([value, items]) => ({ value, items }));
+}
+
+/** A record that may have a short code to read apart from its name, such as a ticket's number. */
+export interface CodedOption extends Named {
+  readonly code?: string;
+  /** What qualifies it at the row's end in the list, such as a status. */
+  readonly trailing?: ReactNode;
+}
+
+/** The whole of an option, in one line of text: for typing, for a tooltip. */
+function optionLabel(item: CodedOption): string {
+  return item.code ? `${item.code} ${item.name}` : item.name;
+}
+
+/** A code quieter than the name, in figures of one width so the names start in line; the name gives way when long. */
+function OptionText({ item }: { readonly item: CodedOption }): ReactElement {
+  return (
+    <>
+      {item.code ? (
+        <span className='shrink-0 font-normal text-muted-foreground tabular-nums'>
+          {item.code}
+        </span>
+      ) : null}
+      <span className='min-w-0 truncate'>{item.name}</span>
+    </>
+  );
 }
 
 export interface RemotePickerProps {
@@ -85,7 +111,7 @@ function useRemoteSearch({
 }: {
   readonly path: string;
   readonly fixedQuery?: Readonly<Record<string, string>>;
-  readonly toOption?: (row: never) => Named;
+  readonly toOption?: (row: never) => CodedOption;
   readonly disabled: boolean;
 }) {
   const { t } = useTranslation();
@@ -95,7 +121,7 @@ function useRemoteSearch({
   const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState<{
     readonly key: string;
-    readonly options?: Named[];
+    readonly options?: CodedOption[];
     readonly error?: unknown;
   }>();
   const timerRef = useRef<number | undefined>(undefined);
@@ -270,6 +296,7 @@ export function RemotePicker({
             <ComboboxItem key={item.id} value={item}>
               {mark?.(item)}
               {item.name}
+              {(item as CodedOption).trailing}
             </ComboboxItem>
           )}
         </ComboboxList>
@@ -294,14 +321,14 @@ export function RemoteMultiPicker({
   readonly id?: string;
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
-  readonly value: readonly Named[];
-  readonly onChange: (value: Named[]) => void;
+  readonly value: readonly CodedOption[];
+  readonly onChange: (value: CodedOption[]) => void;
   readonly placeholder: string;
   readonly invalid?: boolean;
   readonly 'aria-label'?: string;
-  readonly toOption?: (row: never) => Named;
+  readonly toOption?: (row: never) => CodedOption;
   /** The heading an option's group takes in the list; groups follow the order they first appear in. */
-  readonly groupOf?: (item: Named) => string;
+  readonly groupOf?: (item: CodedOption) => string;
 }): ReactElement {
   const { t } = useTranslation();
   const anchor = useComboboxAnchor();
@@ -317,9 +344,10 @@ export function RemoteMultiPicker({
     ...found,
   ];
   const groups = groupOf ? groupOptions(options, groupOf) : null;
-  const item = (option: Named): ReactElement => (
-    <ComboboxItem key={option.id} value={option}>
-      <span className='truncate'>{option.name}</span>
+  const item = (option: CodedOption): ReactElement => (
+    <ComboboxItem key={option.id} value={option} title={optionLabel(option)}>
+      <OptionText item={option} />
+      {option.trailing}
     </ComboboxItem>
   );
   return (
@@ -329,20 +357,25 @@ export function RemoteMultiPicker({
       value={[...value]}
       // The endpoint has already matched the text; filtering again in the browser would hide nothing it found.
       filter={null}
-      onValueChange={(next: Named[]) => onChange(next)}
+      onValueChange={(next: CodedOption[]) => onChange(next)}
       onInputValueChange={typed}
-      itemToStringLabel={(item: Named) => item.name}
-      isItemEqualToValue={(item: Named, current: Named) =>
+      itemToStringLabel={optionLabel}
+      isItemEqualToValue={(item: CodedOption, current: CodedOption) =>
         item.id === current.id
       }
     >
       <ComboboxChips ref={anchor} className='w-full'>
         <ComboboxValue>
-          {(chosen: Named[]) => (
+          {(chosen: CodedOption[]) => (
             <>
+              {/* One line each and short, so several sit side by side: the whole of it on hover. */}
               {chosen.map((item) => (
-                <ComboboxChip key={item.id} className='max-w-full'>
-                  <span className='truncate'>{item.name}</span>
+                <ComboboxChip
+                  key={item.id}
+                  className='max-w-60'
+                  title={optionLabel(item)}
+                >
+                  <OptionText item={item} />
                 </ComboboxChip>
               ))}
               <ComboboxChipsInput

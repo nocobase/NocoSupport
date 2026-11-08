@@ -30,7 +30,7 @@ import {
   type TaskDetailView,
 } from '../../support/tasks.js';
 import { toDate } from '../../support/ticket-rows.js';
-import { activeUsers, byIds } from '../../support/tickets.js';
+import { activeUsers, byIds, substatusesById } from '../../support/tickets.js';
 import { recordLifecycleRoutes } from './lifecycle-routes.js';
 import {
   allOf,
@@ -1023,12 +1023,18 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
           limit,
         });
-      const companies = await byIds(
-        database.connection(),
-        'companies',
-        ['id', 'name'],
-        rows.map((row) => row.companyId),
-      );
+      const [companies, substatuses] = await Promise.all([
+        byIds(
+          database.connection(),
+          'companies',
+          ['id', 'name'],
+          rows.map((row) => row.companyId),
+        ),
+        substatusesById(
+          database.connection(),
+          rows.map((row) => row.substatusId),
+        ),
+      ]);
       return c.json({
         data: rows.map((row) => {
           const company = companies.get(str(row.companyId));
@@ -1037,6 +1043,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             number: Number(row.number),
             title: str(row.title),
             status: str(row.status) as 'open' | 'paused' | 'done',
+            substatus: substatuses.get(str(row.substatusId)) ?? null,
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,
