@@ -4261,6 +4261,149 @@ const content: DemoContent = {
       notes: [{ at: 18, text: '模板已整理好，第三季度报告已发给客户。' }],
       doneAt: 20,
     },
+    {
+      key: 'adminNightChange',
+      title: '复盘华信夜间变更后工单接口 502 的原因',
+      description:
+        '华信昨晚在变更窗口升级 Core 后，工单接口一直返回 502。查清是新版本启动失败还是反向代理配置的问题，写一份变更复盘，附上以后升级前的检查项。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['nightChangeFailed'],
+      createdHoursAgo: 2,
+      dueHours: 22,
+      notes: [],
+    },
+    {
+      key: 'adminKingdee',
+      title: '评估金蝶云星空的对接方案，整理成帮助文章',
+      description:
+        '金禾想在租赁合同审批通过后自动生成金蝶云星空的应收单。评估用工作流的 HTTP 请求节点调用金蝶开放接口的做法，确认鉴权方式和失败重试，整理成帮助文章，知识库里还没有这一篇。',
+      owner: 'admin',
+      createdBy: 'admin',
+      tickets: ['kingdeeErp'],
+      createdHoursAgo: 8,
+      dueHours: 40,
+      notes: [
+        {
+          at: 3,
+          text: '金蝶开放平台用应用签名鉴权，需要客户在金蝶后台先创建第三方应用。',
+        },
+      ],
+    },
+    {
+      key: 'adminDrawingUpload',
+      title: '验证中建 200 MB 以上图纸的上传',
+      description:
+        '中建反馈超过 200 MB 的施工图纸上传到 90% 就报错。核对反向代理的请求体上限和上传超时，在测试环境用同样大小的文件验证通过后，给客户调整步骤。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['drawingUpload'],
+      createdHoursAgo: 6,
+      dueHours: -1,
+      notes: [
+        {
+          at: 2,
+          text: '客户的 Nginx 把 client_max_body_size 设成了 200m，需要调大并延长读取超时。',
+        },
+      ],
+    },
+    {
+      key: 'adminWebhookRetry',
+      title: '给鼎信的 HTTP 请求节点配置失败重试，补推漏掉的数据',
+      description:
+        '客户接口偶发超时，工作流 HTTP 请求节点失败后没有重试，漏推了几笔数据。配置重试次数和间隔，并按执行记录补推失败的那几笔。',
+      owner: 'admin',
+      createdBy: 'agentB',
+      tickets: ['webhookRetry'],
+      createdHoursAgo: 26,
+      dueHours: 4,
+      notes: [
+        { at: 2, text: '已在节点上开启失败重试：3 次，间隔 1 分钟。' },
+        { at: 8, text: '漏推的 7 笔已列出，等客户确认补推范围。' },
+      ],
+    },
+    {
+      key: 'adminScheduleTimezone',
+      title: '把华信服务器的时区改为东八区，核对定时任务',
+      description:
+        '定时任务比设置的时间晚了 8 小时，服务器容器用的是 UTC。在部署配置里设置时区，重启后核对所有定时任务的下次执行时间。',
+      owner: 'admin',
+      createdBy: 'agentA',
+      tickets: ['scheduleTimezone'],
+      createdHoursAgo: 630,
+      dueHours: null,
+      notes: [
+        {
+          at: 10,
+          text: '已设置 TZ=Asia/Shanghai，12 个定时任务的时间都已对上。',
+        },
+      ],
+      doneAt: 12,
+    },
+    {
+      key: 'adminLdap',
+      title: '调整康瑞 LDAP 同步，停用离职员工的账号',
+      description:
+        'LDAP 同步只新增和更新账号，没有处理目录里已禁用的用户。调整同步规则，让目录中禁用的用户同步后在系统里也被停用。',
+      owner: 'admin',
+      createdBy: 'agentA',
+      tickets: ['ldapDisabled'],
+      createdHoursAgo: 590,
+      dueHours: null,
+      notes: [
+        { at: 20, text: '同步规则已调整，17 个离职账号已停用，客户已确认。' },
+      ],
+      doneAt: 24,
+    },
+    {
+      key: 'adminOfflineUpgrade',
+      title: '整理内网环境的离线升级步骤',
+      description:
+        '中建的内网环境拉不到镜像和插件。整理在外网导出镜像和插件包、拷入内网后导入并升级的完整步骤，写成内部手册。',
+      owner: 'admin',
+      createdBy: 'admin',
+      tickets: ['offlineUpgrade'],
+      createdHoursAgo: 690,
+      dueHours: null,
+      notes: [{ at: 30, text: '手册已写好，客户按步骤完成了升级。' }],
+      doneAt: 40,
+    },
+    {
+      key: 'adminMigrationPlan',
+      title: '给华信出 NocoBase 2 迁到 3 的迁移方案',
+      description:
+        '华信计划把工单系统从 NocoBase 2 迁到 3。梳理数据表、附件和工作流的迁移顺序，评估停机时间，出一份方案和排期。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['migrationPlan'],
+      createdHoursAgo: 990,
+      dueHours: null,
+      notes: [
+        {
+          at: 24,
+          text: '方案已发给客户，按先测试环境、再正式环境的顺序执行。',
+        },
+      ],
+      doneAt: 30,
+    },
+    {
+      key: 'adminV2License',
+      title: '核对华信 NocoBase 2 企业版的升级期',
+      description:
+        '华信是 NocoBase 2 企业版用户，想直接用 NocoBase 3。核对其升级期是否还在有效期内，确认后告诉客户怎么激活。',
+      owner: 'admin',
+      createdBy: 'agentA',
+      tickets: ['v2License'],
+      createdHoursAgo: 320,
+      dueHours: null,
+      notes: [
+        {
+          at: 4,
+          text: '升级期到明年 3 月，可以直接使用 NocoBase 3，已回复客户。',
+        },
+      ],
+      doneAt: 6,
+    },
   ],
   // The knowledge base: how-tos and FAQs any customer may read in the help space, the team's runbooks and rules in the
   // internal one. The help articles answer the how-to questions waiting above, and none covers connecting a Kingdee
