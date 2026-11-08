@@ -4222,7 +4222,8 @@ const content: DemoContent = {
         '华信从 NocoBase 2 迁到 3，历史工单迁移停在 60%，旧系统下个月下线。查清是附件表过大还是迁移任务超时，给出续跑方案。',
       owner: 'admin',
       createdBy: 'supervisor',
-      tickets: ['dataMigration'],
+      // The same migration the customer asked about long before: one task, both of its tickets.
+      tickets: ['dataMigration', 'migrationPlan'],
       createdHoursAgo: 30,
       dueHours: -6,
       notes: [
@@ -4245,7 +4246,7 @@ const content: DemoContent = {
       createdBy: 'admin',
       tickets: ['gpsDrift'],
       createdHoursAgo: 48,
-      dueHours: 30,
+      dueHours: null,
       notes: [{ at: 10, text: '研发预计下周二随补丁版本发布。' }],
     },
     {
@@ -4282,7 +4283,7 @@ const content: DemoContent = {
       createdBy: 'admin',
       tickets: ['kingdeeErp'],
       createdHoursAgo: 8,
-      dueHours: 40,
+      dueHours: null,
       notes: [
         {
           at: 3,
@@ -4403,6 +4404,25 @@ const content: DemoContent = {
         },
       ],
       doneAt: 6,
+    },
+    // One task for the same question from two companies.
+    {
+      key: 'adminAuditLogGuide',
+      title: '整理审计日志导出与排查说明',
+      description:
+        '康瑞要导出一年的审计日志，鼎信导出的审计日志中间缺了几天。两家问的都是审计日志的导出：整理按时间段分批导出的方法，以及日志缺失时先查保留期和清理任务的排查步骤，发给两家客户。',
+      owner: 'admin',
+      createdBy: 'agentB',
+      tickets: ['auditExport', 'logExportGap'],
+      createdHoursAgo: 210,
+      dueHours: null,
+      notes: [
+        {
+          at: 20,
+          text: '鼎信缺的几天正好是清理任务把保留期设成 30 天的那段时间，说明已发给两家客户。',
+        },
+      ],
+      doneAt: 30,
     },
   ],
   // The knowledge base: how-tos and FAQs any customer may read in the help space, the team's runbooks and rules in the
