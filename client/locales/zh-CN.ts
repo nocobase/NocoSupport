@@ -1973,7 +1973,7 @@ const zhCN: AppResource = {
     },
     marks: {
       awaitingReply: '待回复',
-      openWork: '内部处理中',
+      openWork: '等内部',
       openWorkHint: '有未完成的关联任务或审批',
     },
     substatus: {
