@@ -1,7 +1,13 @@
 import { TicketImPanel } from '../../im-channel/ticket-panel.js';
-import { TicketMailPanel } from '../../mail/ticket-panel.js';
+import { TicketMailNotice } from '../../mail/delivery-line.js';
+import {
+  TicketMailContext,
+  useTicketMailState,
+} from '../../mail/ticket-mail.js';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  MergeIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -71,7 +77,11 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAgentCard } from './agent-card.js';
-import { TicketAssistant } from './ticket-assistant.js';
+import {
+  AskAssistantButton,
+  TicketAssistant,
+  TicketAssistantPanel,
+} from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -229,6 +239,21 @@ function TicketPageContent({
   const assistant = agentsOn ? (
     <TicketAssistant ticketId={ticketId} onChanged={refreshAll} />
   ) : null;
+  // Within the composer, its box opening where a reply's or a note's does.
+  const composerAssistant = agentsOn
+    ? {
+        button: (open: boolean, toggle: () => void) => (
+          <AskAssistantButton open={open} onClick={toggle} />
+        ),
+        panel: (close: () => void) => (
+          <TicketAssistantPanel
+            ticketId={ticketId}
+            onChanged={refreshAll}
+            onClose={close}
+          />
+        ),
+      }
+    : undefined;
 
   const onSaved = useCallback(
     (saved: TicketDetail) => {
@@ -361,6 +386,28 @@ function TicketPageContent({
   );
 
   const canDelete = ticket?.can.delete === true;
+  // A ticket with mail shows how each reply's mail went beside the reply, and may be merged into another (mail design).
+  const hasMail = Boolean(
+    ticket &&
+    (ticket.hasMailThread ||
+      ticket.source === 'email' ||
+      ticket.source === 'form'),
+  );
+  const ticketMail = useTicketMailState(ticket?.id ?? ticketId, {
+    enabled: hasMail,
+    canHandle: ticket?.can.handle === true,
+    revision: `${request.revision}:${ticket?.version ?? ''}`,
+  });
+  const mergeGrant = useCan({
+    resource: { type: 'settings', id: 'support.mailOperations' },
+    action: 'merge',
+  });
+  const canMerge =
+    hasMail &&
+    ticket?.can.handle === true &&
+    mergeGrant.can &&
+    ticketMail !== null &&
+    !ticketMail.mergedIntoId;
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
@@ -457,6 +504,19 @@ function TicketPageContent({
                         {t('support.actions.edit')}
                       </DropdownMenuItem>
                     ) : null}
+                    {canMerge ? (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          void navigate({
+                            pathname: 'merge',
+                            search: location.search,
+                          })
+                        }
+                      >
+                        <MergeIcon />
+                        {t('mail.merge')}
+                      </DropdownMenuItem>
+                    ) : null}
                     {canDelete ? (
                       <DropdownMenuItem
                         variant='destructive'
@@ -541,13 +601,16 @@ function TicketPageContent({
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
-            <Timeline
-              ticket={ticket}
-              timeline={timeline}
-              customerOnly={customerOnly}
-              onSaved={onSaved}
-              onNotFound={onNotFound}
-            />
+            <TicketMailContext value={ticketMail}>
+              <TicketMailNotice />
+              <Timeline
+                ticket={ticket}
+                timeline={timeline}
+                customerOnly={customerOnly}
+                onSaved={onSaved}
+                onNotFound={onNotFound}
+              />
+            </TicketMailContext>
             <div className={cn(COMPOSER_FOOT, edges)}>
               {ticket.can.handle ? (
                 <Composer
@@ -558,7 +621,7 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
-                  aside={assistant}
+                  assistant={composerAssistant}
                 />
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
@@ -616,11 +679,6 @@ function TicketPageContent({
               revision={`${request.revision}:${ticket.version}`}
             />
           ) : null}
-          <TicketMailPanel
-            ticketId={ticket.id}
-            canHandle={ticket.can.handle}
-            revision={`${request.revision}:${ticket.version}`}
-          />
           <CustomerCard
             ticket={ticket}
             onSaved={onSaved}

@@ -58,6 +58,20 @@ it('shows what was said and which tools were used, not what they read', async ()
   expect(screen.getByText(copy.assistantHint)).toBeTruthy();
 });
 
+it('offers ways to begin before anything is asked, asking the one chosen', async () => {
+  const api = apiFor({});
+  const user = await open(api);
+  await user.click(
+    await screen.findByRole('button', { name: copy.suggested.history }),
+  );
+  await waitFor(() => {
+    const sent = api.mock.calls.find(([call]) =>
+      call.path.endsWith('/assistant/messages'),
+    );
+    expect(sent?.[0].json).toEqual({ text: copy.suggested.history });
+  });
+});
+
 it('sends what is typed, and clears it', async () => {
   const api = apiFor({});
   const user = await open(api);

@@ -2587,6 +2587,8 @@ describe('ticket page', () => {
   });
 
   it('replies and waits for the customer in one request', async () => {
+    // A ticket with an email thread: its mail is read again once the reply is in, for how that went.
+    detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });
     postEntry = vi.fn((call: ApiCall) => ({
       data: {
         entries: [
@@ -2604,7 +2606,12 @@ describe('ticket page', () => {
             customerVisible: true,
           },
         ],
-        ticket: { ...detail, status: 'paused', version: 5 },
+        ticket: {
+          ...detail,
+          hasMailThread: true,
+          status: 'paused',
+          version: 5,
+        },
       },
     }));
     const view = await render('/tickets/all/t-1');
@@ -2749,6 +2756,35 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers Merge in the menu only on a ticket with mail, to whoever may merge', async () => {
+    const withMerge: Grants = {
+      ...handler,
+      'settings:support.mailOperations': ['merge'],
+    };
+    const openMenu = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.support.actions.moreActions,
+        }),
+      );
+      await screen.findByRole('menuitem', { name: enUS.support.actions.edit });
+    };
+    // No mail on it: nothing to merge, and no mail card in the side column either.
+    await render('/tickets/all/t-1', withMerge);
+    await openMenu();
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.mail.merge }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    // With an email thread, it is offered.
+    detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });
+    await render('/tickets/all/t-1', withMerge);
+    await openMenu();
+    expect(
+      await screen.findByRole('menuitem', { name: enUS.mail.merge }),
+    ).toBeInTheDocument();
+  });
+
   it('replies and closes in one request, from the send menu', async () => {
     detailAnswer = () => ({
       data: {
@@ -2831,6 +2867,60 @@ describe('ticket page', () => {
         enUS.tickets.lifecycle.pausedUntilRequired,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('opens the assistant where a reply is written, one box at a time, while the agents are on', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: null,
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/assistant')
+        return { data: { enabled: true, running: false, messages: [] } };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const ask = await within(composer).findByRole('button', {
+        name: enUS.ticketAgent.ask,
+      });
+      await userEvent.click(ask);
+      expect(
+        within(composer).getByRole('region', {
+          name: enUS.ticketAgent.assistantTitle,
+        }),
+      ).toBeInTheDocument();
+      expect(ask).toHaveAttribute('aria-expanded', 'true');
+
+      // Choosing Reply puts its box in the assistant's place.
+      await userEvent.click(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      );
+      expect(
+        within(composer).queryByRole('region', {
+          name: enUS.ticketAgent.assistantTitle,
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(composer).getByRole('textbox', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toBeInTheDocument();
+    } finally {
+      api.mockImplementation(answer);
+    }
   });
 
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {

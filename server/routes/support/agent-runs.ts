@@ -281,16 +281,21 @@ const NotFound = apiErrorResponse(
   'The ticket does not exist (`TICKET_NOT_FOUND`).',
 );
 
+/** `?again=true`: write the summary again though it is up to date. */
+const SummaryAgain = z.object({ again: z.enum(['true']).optional() });
+
 /** A ticket's summary as the page should treat it. */
 async function summaryOf(
   connection: DatabaseConnection,
   ticket: Record<string, unknown>,
   on: boolean,
+  /** The version of the summary skill a run would follow now: one written by another is out of date. */
+  skillVersion: string,
 ) {
   const ticketId = str(ticket.id);
   const runs = await connection.query
     .selectFrom('supportAgentRuns')
-    .select(['status', 'result', 'sourceEntryId', 'finishedAt'])
+    .select(['status', 'result', 'sourceEntryId', 'skillVersion', 'finishedAt'])
     .where('ticketId', '=', ticketId)
     .where('capability', '=', 'summary')
     .orderBy('id', 'desc')
@@ -309,7 +314,12 @@ async function summaryOf(
   if (!worthSummarizing(ticket.description, entries))
     return { state: 'none' as const, ...shown };
   const latest = entries.length ? str(entries.at(-1)?.id) : '';
-  if (ready && str(ready.sourceEntryId) === latest)
+  // Up to date with what was said and with how it is to be written: a changed skill writes it again when it is read.
+  if (
+    ready &&
+    str(ready.sourceEntryId) === latest &&
+    str(ready.skillVersion) === skillVersion
+  )
     return { state: 'ready' as const, ...shown };
   // Failed on this very conversation: reopening the ticket must not spend on it again by itself.
   const newest = runs[0];
@@ -966,7 +976,16 @@ export function agentRunRoutes(
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
       const [summary, pending, triage, reply] = await Promise.all([
-        summaryOf(root(), ticket, values.enabled && values.summary === 'on'),
+        service()
+          .skillVersion('ticket-summary')
+          .then((version) =>
+            summaryOf(
+              root(),
+              ticket,
+              values.enabled && values.summary === 'on',
+              version,
+            ),
+          ),
         root()
           .query.selectFrom('supportAgentSuggestions')
           .selectAll()
@@ -1243,7 +1262,7 @@ export function agentRunRoutes(
       summary: 'Ask for a ticket’s summary',
       operationId: 'requestTicketAgentSummary',
       description:
-        'Queues a summary on the word of whoever asks, unless the ticket has an up-to-date one or one on its way. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
+        'Queues a summary on the word of whoever asks, unless the ticket has an up-to-date one or one on its way; with `again`, also over an up-to-date one, as when a person finds it wanting. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
       responses: {
         '200': dataResponse(z.object({ queued: z.boolean() })),
         ...apiErrorResponses,
@@ -1251,15 +1270,25 @@ export function agentRunRoutes(
       },
     }),
     apiValidator('param', TicketParams),
+    apiValidator('query', SummaryAgain),
     async (c) => {
       const { ticketId } = c.req.valid('param');
+      const { again } = c.req.valid('query');
       const ticket = await viewable(c, ticketId);
       const me = userIdOf(c);
       const setting = await readSetting(root(), 'agent');
       const on = setting.values.enabled && setting.values.summary === 'on';
-      const summary = await summaryOf(root(), ticket, on);
-      if (summary.state !== 'needed' && summary.state !== 'failed')
-        return c.json({ data: { queued: false } });
+      const summary = await summaryOf(
+        root(),
+        ticket,
+        on,
+        await service().skillVersion('ticket-summary'),
+      );
+      const asked =
+        summary.state === 'needed' ||
+        summary.state === 'failed' ||
+        (again === 'true' && summary.state === 'ready');
+      if (!asked) return c.json({ data: { queued: false } });
       const now = new Date();
       await root()
         .query.insertInto('supportAgentRuns')

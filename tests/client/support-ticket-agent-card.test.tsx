@@ -111,6 +111,24 @@ it('says when the summary was written, and that a newer one is coming', async ()
   expect(line.querySelector('time')?.getAttribute('datetime')).toBe(at);
 });
 
+it('writes an up-to-date summary again on the asker’s word', async () => {
+  const at = new Date(Date.now() - 60 * 60_000).toISOString();
+  const api = apiFor({
+    summary: { state: 'ready', text: 'Old summary.', at },
+  });
+  render(api);
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: copy.summaryAgain }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) => call.path.endsWith('/agentSummary'))?.[0]
+        .query,
+    ).toEqual({ again: 'true' }),
+  );
+});
+
 it('offers a failed summary again, without asking by itself', async () => {
   const api = apiFor({ summary: { state: 'failed', text: null } });
   render(api);

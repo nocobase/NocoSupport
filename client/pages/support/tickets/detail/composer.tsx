@@ -136,8 +136,14 @@ export interface ComposerProps {
   readonly onStale: () => void;
   readonly onForbidden: () => void;
   readonly onNotFound: () => void;
-  /** Beside the actions at the foot and not one of them, such as the ticket assistant. */
-  readonly aside?: ReactNode;
+  /**
+   * The ticket assistant beside Reply and Note: its button joins theirs, and its box opens where theirs does, one open
+   * at a time, what was written in either kept.
+   */
+  readonly assistant?: {
+    readonly button: (open: boolean, toggle: () => void) => ReactNode;
+    readonly panel: (close: () => void) => ReactNode;
+  };
 }
 
 /**
@@ -154,7 +160,7 @@ export function Composer({
   onStale,
   onForbidden,
   onNotFound,
-  aside,
+  assistant,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
@@ -453,6 +459,9 @@ export function Composer({
   const blockedReason = sendBlockedReason(pending, t);
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
+  // The assistant's box, in place of the reply and note box while it is open.
+  const [asking, setAsking] = useState(false);
+  const asked = asking && assistant !== undefined;
   // A box opened by choosing an action takes the caret; one opened by a restored draft leaves the page's focus alone.
   useEffect(() => {
     if (!open || !focusOnOpenRef.current) return;
@@ -518,7 +527,8 @@ export function Composer({
         }
       }}
     >
-      {open ? (
+      {asked ? assistant.panel(() => setAsking(false)) : null}
+      {open && !asked ? (
         <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'>
           <div className='flex items-center justify-between gap-2'>
             {/* What is being written, and to whom. */}
@@ -712,17 +722,18 @@ export function Composer({
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
-      <div className='flex flex-wrap items-center justify-center gap-2'>
+      {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
+      <div className='flex items-center justify-center gap-2'>
         <div
           ref={restingRef}
           role='tablist'
           tabIndex={-1}
           aria-label={t('tickets.composer.label')}
-          className='flex flex-wrap items-center justify-center gap-2 outline-none'
+          className='flex min-w-0 items-center gap-2 outline-none'
         >
           {MODES.map((item) => {
             const Icon = MODE_ICONS[item];
-            const selected = open && item === mode;
+            const selected = open && !asked && item === mode;
             const unavailable = item === 'reply' && !canReply;
             const button = (
               <Button
@@ -731,8 +742,11 @@ export function Composer({
                 aria-selected={selected}
                 variant='outline'
                 disabled={unavailable}
-                className='shadow-md shadow-foreground/5 aria-selected:bg-tint'
+                aria-label={t(`tickets.composer.modes.${item}`)}
+                // In one row however narrow: the words give way before the icons do.
+                className='min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {
+                  setAsking(false);
                   changeMode(item);
                   if (open) {
                     requestAnimationFrame(() => focusBox());
@@ -743,7 +757,9 @@ export function Composer({
                 }}
               >
                 <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
-                {t(`tickets.composer.modes.${item}`)}
+                <span className='truncate'>
+                  {t(`tickets.composer.modes.${item}`)}
+                </span>
               </Button>
             );
             // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
@@ -761,7 +777,15 @@ export function Composer({
             );
           })}
         </div>
-        {aside}
+        {assistant?.button(asked, () => {
+          if (asked) {
+            setAsking(false);
+            return;
+          }
+          // Set aside, what was written kept, unless a send is still to settle.
+          if (!mustStayOpen) setOpened(false);
+          setAsking(true);
+        })}
       </div>
     </section>
   );

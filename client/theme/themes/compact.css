@@ -60,6 +60,8 @@
   --status-success-background: rgb(236 249 241);
   --status-warning: rgb(150 79 10);
   --status-warning-background: rgb(255 246 229);
+  /* Application token: what the agents do, such as the ticket assistant's mark. */
+  --ai: rgb(109 40 217);
   --primary-foreground: rgb(255 255 255);
   --secondary: oklch(0.96 0 0);
   --secondary-foreground: oklch(0.22 0 0);
@@ -115,6 +117,7 @@
   --status-success-background: rgb(23 49 37);
   --status-warning: rgb(242 190 103);
   --status-warning-background: rgb(57 43 24);
+  --ai: rgb(196 167 255);
   --primary-foreground: rgb(10 24 64);
   --secondary: oklch(0.24 0 0);
   --secondary-foreground: oklch(0.985 0 0);

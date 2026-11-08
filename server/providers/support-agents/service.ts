@@ -165,6 +165,11 @@ export class SupportAgentService {
     return librarySkills(this.skills(), this.root());
   }
 
+  /** The version of a skill a run would follow now, to tell what an older one wrote. */
+  async skillVersion(name: ShippedSkill): Promise<string> {
+    return (await this.skill(name)).version;
+  }
+
   /** The method a run follows: the library's current version, else what shipped. */
   private skill(name: ShippedSkill): Promise<Skill> {
     return readSkill(name, { library: this.skills(), connection: this.root() });

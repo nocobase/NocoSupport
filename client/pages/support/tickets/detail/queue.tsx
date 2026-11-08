@@ -184,7 +184,8 @@ export function TicketQueue({
                   {ticket.hasOpenWork ? (
                     <StatusBadge
                       size='sm'
-                      className='shrink-0'
+                      // Its own colour beside Awaiting reply's blue and the SLA's amber and red: waiting on the team.
+                      className='shrink-0 bg-tag-teal/15 text-tag-teal'
                       title={t('tickets.marks.openWorkHint')}
                     >
                       {t('tickets.marks.openWork')}
