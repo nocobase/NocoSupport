@@ -58,11 +58,16 @@ export function Timeline({
   ticket,
   timeline,
   customerOnly = false,
+  onSaved,
+  onNotFound,
 }: {
   readonly ticket: TicketDetail;
   readonly timeline: TimelineState;
   /** Only what passed between the team and the customer. */
   readonly customerOnly?: boolean;
+  /** Where a decision on the waiting triage's proposals saves the ticket; without them it is only shown. */
+  readonly onSaved?: (ticket: TicketDetail) => void;
+  readonly onNotFound?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -222,7 +227,20 @@ export function Timeline({
         ).map((item) =>
           'runId' in item ? (
             <li key={`triage-${item.runId}`} data-activity=''>
-              <TriageActivity triage={item} format={format} />
+              <TriageActivity
+                triage={item}
+                format={format}
+                // Only the latest triage's proposals can still be waiting, and they are decided as on the Agent card.
+                decisions={
+                  item === triages.at(-1) &&
+                  onSaved &&
+                  onNotFound &&
+                  ticket.can.handle &&
+                  ticket.status !== 'done'
+                    ? { ticket, onSaved, onNotFound }
+                    : undefined
+                }
+              />
             </li>
           ) : (
             entryItem(item)

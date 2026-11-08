@@ -327,6 +327,10 @@ const enUS = {
     acceptAll: 'Accept all',
     triage: {
       line: 'Agent triage suggested {{items}}',
+      lineAll: 'Agent triage ({{outcome}}) suggested {{items}}',
+      waiting: 'Agent triage suggests:',
+      priorityRow: 'Priority:',
+      tagsRow: 'Tags:',
       none: 'Agent triage: nothing new to suggest',
       noneWithPriority:
         'Agent triage judged the priority {{priority}}, nothing new to suggest',

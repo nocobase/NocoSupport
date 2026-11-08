@@ -539,6 +539,8 @@ function TicketPageContent({
               ticket={ticket}
               timeline={timeline}
               customerOnly={customerOnly}
+              onSaved={onSaved}
+              onNotFound={onNotFound}
             />
             <div className={cn(COMPOSER_FOOT, edges)}>
               {ticket.can.handle ? (
@@ -578,8 +580,6 @@ function TicketPageContent({
         <aside className={ASIDE}>
           <TicketAgentCard
             ticket={ticket}
-            onSaved={onSaved}
-            onNotFound={onNotFound}
             revision={request.revision}
             onAssisted={refreshAll}
           />

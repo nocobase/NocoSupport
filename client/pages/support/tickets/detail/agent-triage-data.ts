@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { Entry } from '../types.js';
+import type { Entry, TagRef } from '../types.js';
 
 /** How often to look again while a triage is still queued or running. */
 const POLL_MS = 4000;
@@ -10,7 +10,11 @@ export interface TriageSuggestion {
   readonly id: string;
   readonly action: 'addTag' | 'setPriority';
   readonly value: string;
-  readonly tag: { readonly id: string; readonly name: string } | null;
+  readonly tag: {
+    readonly id: string;
+    readonly name: string;
+    readonly color: TagRef['color'];
+  } | null;
   readonly status:
     'pending' | 'accepted' | 'edited' | 'rejected' | 'expired' | 'sent';
   readonly decidedBy: { readonly id: string; readonly name: string } | null;
@@ -24,6 +28,61 @@ export interface Triage {
   readonly priority: string | null;
   readonly reason: string;
   readonly suggestions: readonly TriageSuggestion[];
+}
+
+const listeners = new Set<(ticketId: string) => void>();
+
+/**
+ * Says that a ticket's suggestions were decided, so the Agent card and the timeline, which each offer them, read them
+ * again: whichever a person used, the other shows what became of them.
+ */
+export function suggestionsChanged(ticketId: string): void {
+  for (const listener of [...listeners]) listener(ticketId);
+}
+
+/** Calls `onChange` whenever this ticket's suggestions were decided, here or in the other place that offers them. */
+export function useSuggestionsChanged(
+  ticketId: string,
+  onChange: () => void,
+): void {
+  const latestRef = useRef(onChange);
+  useEffect(() => {
+    latestRef.current = onChange;
+  });
+  useEffect(() => {
+    const listener = (id: string) => {
+      if (id === ticketId) latestRef.current();
+    };
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, [ticketId]);
+}
+
+/**
+ * What accepting suggestions writes: the ticket's ordinary update carrying them out, with their ids, so it counts as
+ * accepting them (`settleSuggestionsOnUpdate`). Tags are added to those the ticket has.
+ */
+export function acceptedValues(
+  tags: readonly { readonly id: string }[],
+  chosen: readonly {
+    readonly id: string;
+    readonly action: string;
+    readonly value: string;
+  }[],
+): Record<string, unknown> {
+  const tagIds = chosen.flatMap((item) =>
+    item.action === 'addTag' ? [item.value] : [],
+  );
+  const priority = chosen.find((item) => item.action === 'setPriority');
+  return {
+    suggestionIds: chosen.map((item) => item.id),
+    ...(tagIds.length
+      ? { tagIds: [...tags.map((tag) => tag.id), ...tagIds] }
+      : {}),
+    ...(priority ? { priority: priority.value } : {}),
+  };
 }
 
 /**
@@ -40,6 +99,9 @@ export function useTriages(
     readonly pending: boolean;
     readonly reads: number;
   }>({ triages: [], pending: false, reads: 0 });
+  useSuggestionsChanged(ticketId, () =>
+    setState((current) => ({ ...current, reads: current.reads + 1 })),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,47 +139,77 @@ export function useTriages(
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+const priorityName = (value: string, t: Translate) =>
+  t(`services.priority.${value}`);
+
 /** One triage as a sentence: what it proposed, each with what became of it. */
 export function triageSentence(triage: Triage, t: Translate): string {
-  const priorityName = (value: string) => t(`services.priority.${value}`);
   if (!triage.suggestions.length)
     return triage.priority
       ? t('ticketAgent.triage.noneWithPriority', {
-          priority: priorityName(triage.priority),
+          priority: priorityName(triage.priority, t),
         })
       : t('ticketAgent.triage.none');
-  const outcome = (suggestion: TriageSuggestion) => {
-    const { status, decidedBy } = suggestion;
-    if (status === 'accepted' || status === 'edited' || status === 'rejected')
-      return decidedBy
-        ? t(`ticketAgent.triage.outcome.${status}`, { name: decidedBy.name })
-        : t(`ticketAgent.triage.outcome.${status}NoName`);
-    return t(
-      `ticketAgent.triage.outcome.${status === 'expired' ? 'expired' : 'pending'}`,
-    );
-  };
-  // The priority first, as the card shows it.
-  const ordered = [...triage.suggestions].sort(
+  // One outcome for all of them, as when a customer's message overtook the lot, is said once for the line.
+  const [first, ...rest] = triage.suggestions;
+  if (
+    first &&
+    rest.every(
+      (one) =>
+        one.status === first.status &&
+        one.decidedBy?.id === first.decidedBy?.id,
+    )
+  )
+    return t('ticketAgent.triage.lineAll', {
+      outcome: outcomeOf(first, t),
+      items: triageItems(triage.suggestions, t, false),
+    });
+  return t('ticketAgent.triage.line', {
+    items: triageItems(triage.suggestions, t),
+  });
+}
+
+/** What became of a proposal, in words. */
+function outcomeOf(suggestion: TriageSuggestion, t: Translate): string {
+  const { status, decidedBy } = suggestion;
+  if (status === 'accepted' || status === 'edited' || status === 'rejected')
+    return decidedBy
+      ? t(`ticketAgent.triage.outcome.${status}`, { name: decidedBy.name })
+      : t(`ticketAgent.triage.outcome.${status}NoName`);
+  return t(
+    `ticketAgent.triage.outcome.${status === 'expired' ? 'expired' : 'pending'}`,
+  );
+}
+
+/** Proposals listed, the priority first as the card shows it, each with what became of it. */
+export function triageItems(
+  suggestions: readonly TriageSuggestion[],
+  t: Translate,
+  /** Each with what became of it; false when the line says it once for all. */
+  withOutcomes = true,
+): string {
+  const ordered = [...suggestions].sort(
     (a, b) =>
       Number(a.action !== 'setPriority') - Number(b.action !== 'setPriority'),
   );
-  return t('ticketAgent.triage.line', {
-    items: ordered
-      .map((suggestion) =>
-        t('ticketAgent.triage.item', {
-          item:
-            suggestion.action === 'setPriority'
-              ? t('ticketAgent.triage.priority', {
-                  priority: priorityName(suggestion.value),
-                })
-              : t('ticketAgent.triage.tag', {
-                  name: suggestion.tag?.name ?? '—',
-                }),
-          outcome: outcome(suggestion),
-        }),
-      )
-      .join(t('ticketAgent.triage.separator')),
-  });
+  return ordered
+    .map((suggestion) => {
+      const item =
+        suggestion.action === 'setPriority'
+          ? t('ticketAgent.triage.priority', {
+              priority: priorityName(suggestion.value, t),
+            })
+          : t('ticketAgent.triage.tag', {
+              name: suggestion.tag?.name ?? '—',
+            });
+      return withOutcomes
+        ? t('ticketAgent.triage.item', {
+            item,
+            outcome: outcomeOf(suggestion, t),
+          })
+        : item;
+    })
+    .join(t('ticketAgent.triage.separator'));
 }
 
 /**

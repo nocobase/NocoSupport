@@ -306,6 +306,10 @@ const zhCN: AppResource = {
     acceptAll: '全部接受',
     triage: {
       line: 'Agent 分诊：建议{{items}}',
+      lineAll: 'Agent 分诊（{{outcome}}）：建议{{items}}',
+      waiting: 'Agent 分诊建议：',
+      priorityRow: '优先级：',
+      tagsRow: '标签：',
       none: 'Agent 分诊：没有新的建议',
       noneWithPriority: 'Agent 分诊：判断优先级为“{{priority}}”，没有新的建议',
       priority: '优先级“{{priority}}”',
