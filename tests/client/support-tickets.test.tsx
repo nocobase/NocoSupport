@@ -2833,6 +2833,60 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens the assistant where a reply is written, one box at a time, while the agents are on', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: null,
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/assistant')
+        return { data: { enabled: true, running: false, messages: [] } };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const ask = await within(composer).findByRole('button', {
+        name: enUS.ticketAgent.ask,
+      });
+      await userEvent.click(ask);
+      expect(
+        within(composer).getByRole('region', {
+          name: enUS.ticketAgent.assistantTitle,
+        }),
+      ).toBeInTheDocument();
+      expect(ask).toHaveAttribute('aria-expanded', 'true');
+
+      // Choosing Reply puts its box in the assistant's place.
+      await userEvent.click(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      );
+      expect(
+        within(composer).queryByRole('region', {
+          name: enUS.ticketAgent.assistantTitle,
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(composer).getByRole('textbox', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toBeInTheDocument();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {
     await render('/tickets/all/t-1');
     const composer = await screen.findByRole('region', {

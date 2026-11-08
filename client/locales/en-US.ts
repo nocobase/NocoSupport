@@ -386,10 +386,16 @@ const enUS = {
     },
     rejectFailed: 'Could not reject it. Try again.',
     source: 'Written by AI. Check it before relying on it.',
-    ask: 'Ask the assistant',
+    ask: 'Ticket assistant',
     assistantTitle: 'Ticket assistant',
     assistantHint:
-      "It can look at this ticket, this company's other tickets and the knowledge base. Only you can see this conversation, and it cannot reach the customer.",
+      'AI looks up tickets and the knowledge base and suggests what to do; the customer sees none of it',
+    suggested: {
+      nextStep: 'Where does this ticket stand, and what should happen next?',
+      history: 'Has this company had a problem like this before?',
+      knowledge: 'Is there an article in the knowledge base that would help?',
+      note: 'Write up what has been found so far as a note',
+    },
     assistantPlaceholder: 'Ask about this ticket, or have it write a note',
     assistantSend: 'Send',
     assistantClose: 'Close the assistant',

@@ -1,13 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  CheckIcon,
-  MessageCircleQuestionIcon,
-  SquareIcon,
-  XIcon,
-} from 'lucide-react';
+import { CheckIcon, SparklesIcon, SquareIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Markdown } from '#components/markdown';
 import { Button } from '#components/ui/button';
@@ -36,6 +30,8 @@ interface AssistantView {
 }
 
 const POLL_MS = 1500;
+/** Ways to begin, offered before anything is asked; each is asked as it reads. */
+const SUGGESTED = ['nextStep', 'history', 'knowledge', 'note'] as const;
 const TOOL_NAMES = [
   'support_get_ticket',
   'support_company_tickets',
@@ -46,37 +42,44 @@ const TOOL_NAMES = [
 ] as const;
 
 /**
- * The colleague's own conversation with the assistant about this ticket, opened from the Agent card. It reads and notes
- * things as them, and shows which tools it used. It cannot reach the customer: what it drafts here is for them to use.
+ * The colleague's own conversation with the assistant about this ticket, opened at the foot of the conversation where a
+ * reply or a note is written. It reads and notes things as them, and shows which tools it used. It cannot reach the
+ * customer: what it drafts here is for them to use.
  */
-export function TicketAssistant({
+export function TicketAssistantPanel({
   ticketId,
   onChanged,
+  onClose,
 }: {
   readonly ticketId: string;
   /** It may have written a note or a tag: the page reads the ticket again. */
   readonly onChanged: () => void;
+  readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const path = `tickets/${encodeURIComponent(ticketId)}/assistant`;
   const { data, error, reload } = useListData<{ data: AssistantView }>(path, {
-    active: open,
     keepPreviousData: true,
   });
   const view = data?.data;
   const running = view?.running ?? false;
   const logRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  // Opened to ask: the caret is in the box.
+  useEffect(() => {
+    boxRef.current?.focus();
+  }, []);
 
   useEffect(() => {
-    if (!open || !running) return;
+    if (!running) return;
     const timer = window.setTimeout(reload, POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [open, running, reload, data]);
+  }, [running, reload, data]);
 
   const wasRunningRef = useRef(false);
   useEffect(() => {
@@ -87,11 +90,11 @@ export function TicketAssistant({
   const count = view?.messages.length ?? 0;
   useEffect(() => {
     const log = logRef.current;
-    if (open && count && log) log.scrollTop = log.scrollHeight;
-  }, [open, count, running]);
+    if (count && log) log.scrollTop = log.scrollHeight;
+  }, [count, running]);
 
-  const ask = async (): Promise<void> => {
-    const question = text.trim();
+  const ask = async (asked: string = text): Promise<void> => {
+    const question = asked.trim();
     if (!question || sending || running) return;
     setSending(true);
     try {
@@ -128,152 +131,210 @@ export function TicketAssistant({
       : name;
 
   return (
-    <>
-      {/* Beside the composer's Reply and Note, and drawn as they are. */}
-      <Button
-        variant='outline'
-        aria-expanded={open}
-        className={cn('shadow-md shadow-foreground/5', open && 'bg-tint')}
-        onClick={() => setOpen(!open)}
-      >
-        <MessageCircleQuestionIcon data-icon='inline-start' />
-        {t('ticketAgent.ask')}
-      </Button>
-      {open
-        ? // In the body: a scrolling column around the button must not carry the panel with it.
-          createPortal(
-            // Beside the ticket rather than over it, with nothing dimmed: the point is to read one while asking about it.
-            <section
-              aria-label={t('ticketAgent.assistantTitle')}
-              className='fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-popover text-sm text-popover-foreground shadow-lg sm:w-md'
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setOpen(false);
-              }}
-            >
-              <header className='flex items-start justify-between gap-2 p-4'>
-                <div className='flex flex-col gap-1'>
-                  <h2 className='font-medium'>
-                    {t('ticketAgent.assistantTitle')}
-                  </h2>
-                  <p className='text-xs text-muted-foreground'>
-                    {t('ticketAgent.assistantHint')}
-                  </p>
-                </div>
+    // Drawn as the reply and note box is, where it opens: the conversation stays above, to read while asking about it.
+    <section
+      aria-label={t('ticketAgent.assistantTitle')}
+      className='flex flex-col gap-3 rounded-lg border bg-card p-4 text-sm shadow-md shadow-foreground/5'
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose();
+      }}
+    >
+      {/* As the reply and note box heads itself: what it is, and in a word who sees it. */}
+      <header className='flex items-start justify-between gap-2'>
+        <h2 className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium'>
+          <SparklesIcon
+            aria-hidden='true'
+            className='size-4 shrink-0 text-(--ai)'
+          />
+          <span className='shrink-0'>{t('ticketAgent.assistantTitle')}</span>
+          {/* What it does, on the next line when the title leaves no room. */}
+          <span className='text-xs font-normal text-muted-foreground'>
+            {t('ticketAgent.assistantHint')}
+          </span>
+        </h2>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('ticketAgent.assistantClose')}
+          title={t('ticketAgent.assistantClose')}
+          onClick={onClose}
+        >
+          <XIcon />
+        </Button>
+      </header>
+      {/* Before anything is asked: a few ways to begin. */}
+      {view && !error && !count && !running ? (
+        <div className='flex flex-col gap-2'>
+          <ul className='flex flex-col items-start gap-1.5'>
+            {SUGGESTED.map((key) => (
+              <li key={key}>
                 <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('ticketAgent.assistantClose')}
-                  onClick={() => setOpen(false)}
+                  variant='outline'
+                  size='sm'
+                  className='h-auto py-1 text-left whitespace-normal'
+                  disabled={sending}
+                  onClick={() => void ask(t(`ticketAgent.suggested.${key}`))}
                 >
-                  <XIcon />
+                  {t(`ticketAgent.suggested.${key}`)}
                 </Button>
-              </header>
-              <div
-                ref={logRef}
-                role='log'
-                aria-busy={running}
-                className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-2'
-              >
-                {error ? <LoadError error={error} onRetry={reload} /> : null}
-                {view?.messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={cn(
-                      'flex flex-col gap-1.5 text-sm',
-                      message.role === 'user' &&
-                        'self-end rounded-lg bg-tint px-3 py-2',
-                    )}
-                  >
-                    {message.tools.length ? (
-                      <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
-                        {/* A tool used twice in one answer reads once. */}
-                        {[
-                          ...new Map(
-                            message.tools.map((tool) => [tool.name, tool]),
-                          ).values(),
-                        ].map((tool) => (
-                          <li
-                            key={tool.name}
-                            className='flex items-center gap-1.5'
-                          >
-                            {tool.done ? (
-                              <CheckIcon className='size-3' aria-hidden />
-                            ) : (
-                              <Spinner className='size-3' />
-                            )}
-                            {toolName(tool.name)}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {message.text ? <Markdown>{message.text}</Markdown> : null}
-                    {message.failed ? (
-                      <p role='alert' className='text-xs text-destructive'>
-                        {t('ticketAgent.assistantInterrupted')}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
-                {running ? (
-                  <p
-                    role='status'
-                    className='flex items-center gap-1.5 text-xs text-muted-foreground'
-                  >
-                    <Spinner className='size-3' />
-                    {t('ticketAgent.assistantThinking')}
-                  </p>
-                ) : null}
-              </div>
-              <form
-                className='flex flex-col gap-2 border-t p-4'
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void ask();
-                }}
-              >
-                <Textarea
-                  aria-label={t('ticketAgent.assistantPlaceholder')}
-                  placeholder={t('ticketAgent.assistantPlaceholder')}
-                  value={text}
-                  maxLength={4000}
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      void ask();
-                    }
-                  }}
-                />
-                <div className='flex justify-end gap-2'>
-                  {running ? (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={() => void stop()}
-                    >
-                      <SquareIcon data-icon='inline-start' />
-                      {t('ticketAgent.assistantStop')}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type='submit'
-                    size='sm'
-                    disabled={!text.trim() || sending || running}
-                  >
-                    {sending ? <Spinner data-icon='inline-start' /> : null}
-                    {t('ticketAgent.assistantSend')}
-                  </Button>
-                </div>
-              </form>
-            </section>,
-            document.body,
-          )
-        : null}
-    </>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {error || count || running ? (
+        <div
+          ref={logRef}
+          role='log'
+          aria-busy={running}
+          className='flex max-h-[45vh] min-h-0 flex-col gap-3 overflow-y-auto'
+        >
+          {error ? <LoadError error={error} onRetry={reload} /> : null}
+          {view?.messages.map((message) => (
+            <div
+              key={message.id}
+              className={cn(
+                'flex flex-col gap-1.5 text-sm',
+                message.role === 'user' &&
+                  'self-end rounded-lg bg-tint px-3 py-2',
+              )}
+            >
+              {message.tools.length ? (
+                <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
+                  {/* A tool used twice in one answer reads once. */}
+                  {[
+                    ...new Map(
+                      message.tools.map((tool) => [tool.name, tool]),
+                    ).values(),
+                  ].map((tool) => (
+                    <li key={tool.name} className='flex items-center gap-1.5'>
+                      {tool.done ? (
+                        <CheckIcon className='size-3' aria-hidden />
+                      ) : (
+                        <Spinner className='size-3' />
+                      )}
+                      {toolName(tool.name)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {message.text ? <Markdown>{message.text}</Markdown> : null}
+              {message.failed ? (
+                <p role='alert' className='text-xs text-destructive'>
+                  {t('ticketAgent.assistantInterrupted')}
+                </p>
+              ) : null}
+            </div>
+          ))}
+          {running ? (
+            <p
+              role='status'
+              className='flex items-center gap-1.5 text-xs text-muted-foreground'
+            >
+              <Spinner className='size-3' />
+              {t('ticketAgent.assistantThinking')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <form
+        className='flex flex-col gap-2'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
+        <Textarea
+          ref={boxRef}
+          aria-label={t('ticketAgent.assistantPlaceholder')}
+          placeholder={t('ticketAgent.assistantPlaceholder')}
+          value={text}
+          maxLength={4000}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              void ask();
+            }
+          }}
+        />
+        <div className='flex justify-end gap-2'>
+          {running ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => void stop()}
+            >
+              <SquareIcon data-icon='inline-start' />
+              {t('ticketAgent.assistantStop')}
+            </Button>
+          ) : null}
+          <Button
+            type='submit'
+            size='sm'
+            disabled={!text.trim() || sending || running}
+          >
+            {sending ? <Spinner data-icon='inline-start' /> : null}
+            {t('ticketAgent.assistantSend')}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** The button that opens it, drawn as the composer's Reply and Note are, beside them. */
+export function AskAssistantButton({
+  open,
+  onClick,
+}: {
+  readonly open: boolean;
+  readonly onClick: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant='outline'
+      aria-expanded={open}
+      aria-label={t('ticketAgent.ask')}
+      className={cn(
+        'min-w-0 shrink shadow-md shadow-foreground/5',
+        open && 'bg-tint',
+      )}
+      onClick={onClick}
+    >
+      <SparklesIcon data-icon='inline-start' className='text-(--ai)' />
+      <span className='truncate'>{t('ticketAgent.ask')}</span>
+    </Button>
+  );
+}
+
+/** For whoever cannot write on the ticket: the assistant on its own, its box opening above its button. */
+export function TicketAssistant({
+  ticketId,
+  onChanged,
+}: {
+  readonly ticketId: string;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex w-full flex-col items-center gap-3'>
+      {open ? (
+        <div className='w-full'>
+          <TicketAssistantPanel
+            ticketId={ticketId}
+            onChanged={onChanged}
+            onClose={() => setOpen(false)}
+          />
+        </div>
+      ) : null}
+      <AskAssistantButton open={open} onClick={() => setOpen(!open)} />
+    </div>
   );
 }

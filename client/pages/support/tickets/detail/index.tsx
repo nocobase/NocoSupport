@@ -71,7 +71,11 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAgentCard } from './agent-card.js';
-import { TicketAssistant } from './ticket-assistant.js';
+import {
+  AskAssistantButton,
+  TicketAssistant,
+  TicketAssistantPanel,
+} from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -229,6 +233,21 @@ function TicketPageContent({
   const assistant = agentsOn ? (
     <TicketAssistant ticketId={ticketId} onChanged={refreshAll} />
   ) : null;
+  // Within the composer, its box opening where a reply's or a note's does.
+  const composerAssistant = agentsOn
+    ? {
+        button: (open: boolean, toggle: () => void) => (
+          <AskAssistantButton open={open} onClick={toggle} />
+        ),
+        panel: (close: () => void) => (
+          <TicketAssistantPanel
+            ticketId={ticketId}
+            onChanged={refreshAll}
+            onClose={close}
+          />
+        ),
+      }
+    : undefined;
 
   const onSaved = useCallback(
     (saved: TicketDetail) => {
@@ -558,7 +577,7 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
-                  aside={assistant}
+                  assistant={composerAssistant}
                 />
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>

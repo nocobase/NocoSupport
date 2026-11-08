@@ -363,10 +363,15 @@ const zhCN: AppResource = {
     },
     rejectFailed: '驳回失败，请重试。',
     source: 'AI 生成，请核对后再采用。',
-    ask: '问助手',
+    ask: '工单助手',
     assistantTitle: '工单助手',
-    assistantHint:
-      '可以查这张工单、这家公司的历史工单和知识库。这里的对话只有你能看到，它不能联系客户。',
+    assistantHint: 'AI 查工单和知识库，提供行动建议；客户看不到',
+    suggested: {
+      nextStep: '这张工单现在进展到哪了？下一步该做什么？',
+      history: '这家公司以前遇到过类似的问题吗？',
+      knowledge: '知识库里有没有能用上的文章？',
+      note: '把目前的排查进展整理成一条备注',
+    },
     assistantPlaceholder: '问问这张工单的情况，或让它记一条备注',
     assistantSend: '发送',
     assistantClose: '关闭助手',
