@@ -1,3 +1,4 @@
+import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import {
   act,
@@ -1309,6 +1310,51 @@ describe('ticket page', () => {
       await within(queue).findByRole('link', { current: 'page' }),
     ).toHaveTextContent('Export times out');
     expect(pagesAsked).toContain('2');
+  });
+
+  it('reads the open ticket and the list again at once when tickets change', async () => {
+    // Keep the realtime hooks real without a connection, and keep what each topic is told to the test.
+    const watches: {
+      topic: string;
+      onEvent?: (event: { payload: unknown }) => void;
+    }[] = [];
+    await renderSupport(<Pages />, {
+      route: '/tickets/all/t-1',
+      grants: handler,
+      api,
+      services: (app) => {
+        const realtime = app.container.resolve(realtimeClientToken);
+        vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+          watches.push({ topic, ...(options as object) });
+          return { close: vi.fn() } as never;
+        });
+      },
+    });
+    await screen.findByRole('article');
+    const reads = (path: string) =>
+      api.mock.calls.filter(
+        ([call]) => call.method === 'GET' && call.path === path,
+      ).length;
+    await waitFor(() =>
+      expect(watches.some((w) => w.topic === 'support:tickets')).toBe(true),
+    );
+    // Every view watching the topic is told, as the host client tells each of its watches.
+    const tell = (ids: string[]) =>
+      act(() => {
+        for (const watch of watches)
+          if (watch.topic === 'support:tickets')
+            watch.onEvent?.({ payload: { ids } });
+      });
+    // Another ticket changed: the list reads again, this one does not.
+    const before = { ticket: reads('tickets/t-1'), list: reads('tickets') };
+    await tell(['t-9']);
+    await waitFor(() => expect(reads('tickets')).toBeGreaterThan(before.list));
+    expect(reads('tickets/t-1')).toBe(before.ticket);
+    // This one changed, as when mail came in for it: it reads again by itself.
+    await tell(['t-1']);
+    await waitFor(() =>
+      expect(reads('tickets/t-1')).toBeGreaterThan(before.ticket),
+    );
   });
 
   it('keeps the list beside the tickets where it was when another of them opens', async () => {

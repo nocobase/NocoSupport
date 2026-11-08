@@ -20,6 +20,7 @@ import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
 import { LoadError } from '../load-error.js';
+import { useIntakeChanged } from '../live.js';
 import { useRefreshPendingMailCount } from './pending-count.js';
 import {
   PendingMailRow,
@@ -73,6 +74,8 @@ export default function PendingMailPage(): ReactElement {
       document.removeEventListener('visibilitychange', again);
     };
   }, [readAgain]);
+  // At once when mail comes in or is dealt with, here or elsewhere.
+  useIntakeChanged('mail', readAgain);
 
   // No table on screen: the instance only drives the pages below the rows.
   // eslint-disable-next-line react-hooks/incompatible-library

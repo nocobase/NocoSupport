@@ -91,6 +91,7 @@ import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
+import { useTicketsChanged } from '../../live.js';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -263,6 +264,12 @@ function TicketPageContent({
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [reloadTicket, reloadNewest]);
+  // And at once when this ticket is changed, by anyone or by mail coming in; the minute above catches what is not said.
+  useTicketsChanged((ids) => {
+    if (ids.length > 0 && !ids.includes(ticketId)) return;
+    reloadTicket();
+    reloadNewest();
+  });
 
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,

@@ -785,7 +785,11 @@ const zhCN: AppResource = {
     acknowledge: '确认邮件',
     sync: '邮件检查',
     syncFailed: '邮件检查异常',
-    pollHint: '每分钟检查一次',
+    pollHint: '每 15 秒检查一次',
+    demo: '演示',
+    demoNoMail: '演示邮箱，不收发邮件',
+    demoHint:
+      '这是演示数据里的邮箱，没有连接真实账号：不会收取新邮件，回复和确认邮件只会记录、不会真的发出。移除演示数据时它会一起删除。',
     refresh: '刷新',
     addMailbox: '添加客服邮箱',
     editMailbox: '编辑客服邮箱',

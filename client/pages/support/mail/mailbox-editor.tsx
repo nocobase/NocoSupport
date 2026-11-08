@@ -431,6 +431,11 @@ function MailboxForm({
           }}
           onReleased={() => undefined}
         />
+        {initial.demo ? (
+          <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
+            {t('mail.demoHint')}
+          </p>
+        ) : null}
         <Section>
           <SectionHeader>
             <SectionTitle>{t('mail.sender')}</SectionTitle>

@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { useTicketsChanged } from '../live.js';
 
 const TICKET_COUNTS_KEY = ['support', 'tickets', 'menuCounts'] as const;
 
@@ -43,6 +44,10 @@ export function useTicketMenuBadges(): Readonly<Record<string, number>> {
     resource: { type: 'page', id: 'support.tickets' },
     action: 'access',
   });
+  // Read again at once when tickets change, besides the minute.
+  useTicketsChanged(() => {
+    void queryClient.invalidateQueries({ queryKey: TICKET_COUNTS_KEY });
+  }, mine.can || all.can);
   const query = useQuery({
     queryKey: [...TICKET_COUNTS_KEY, mine.can, all.can],
     queryFn: async ({ signal }) => {

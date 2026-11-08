@@ -63,12 +63,15 @@ export default function MailboxesPage() {
     {
       id: 'enabled',
       header: t('mail.status'),
-      cell: ({ row }) => (
+      cell: ({ row }) =>
         // As every status in the lists reads: green while it works, grey while it is off.
-        <StatusBadge tone={row.original.enabled ? 'success' : 'neutral'}>
-          {t(row.original.enabled ? 'mail.enabled' : 'mail.disabled')}
-        </StatusBadge>
-      ),
+        row.original.demo ? (
+          <StatusBadge tone='info'>{t('mail.demo')}</StatusBadge>
+        ) : (
+          <StatusBadge tone={row.original.enabled ? 'success' : 'neutral'}>
+            {t(row.original.enabled ? 'mail.enabled' : 'mail.disabled')}
+          </StatusBadge>
+        ),
     },
     {
       id: 'acknowledge',
@@ -81,9 +84,11 @@ export default function MailboxesPage() {
       id: 'syncError',
       header: t('mail.sync'),
       cell: ({ row }) =>
-        row.original.syncError
-          ? mailReason(row.original.syncError)
-          : t('mail.pollHint'),
+        row.original.demo
+          ? t('mail.demoNoMail')
+          : row.original.syncError
+            ? mailReason(row.original.syncError)
+            : t('mail.pollHint'),
     },
   ];
   return (

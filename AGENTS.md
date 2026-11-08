@@ -144,6 +144,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/demo-data.md](.agents/rules/demo-data.md)               | Changing the demo dataset, or adding a business table its removal must cover                                 |
 | [.agents/rules/api-channel.md](.agents/rules/api-channel.md)           | Changing the customer-facing API, its keys, or adding a ticket source                                        |
 | [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)             | Changing what agents do on tickets, their runs, or the Agent settings                                        |
+| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)         | Adding a page over tickets or channel intake, or writing those tables outside a Repository                   |
 | [.agents/rules/accounts.md](.agents/rules/accounts.md)                 | Deleting accounts, or adding a table that holds a user id                                                    |
 
 ## Visible and manageable role assignments

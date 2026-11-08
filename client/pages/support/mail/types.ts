@@ -20,6 +20,8 @@ export interface Mailbox {
   acknowledge: boolean;
   ack: string;
   syncError: string | null;
+  /** The demo dataset's mailbox, which takes in and sends no mail. */
+  demo?: boolean;
 }
 export interface MailServerInput {
   name: string;

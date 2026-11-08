@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { MailMessage } from '@nocobase/app-plugin-mail';
 import { compile } from 'html-to-text';
 
@@ -31,6 +32,18 @@ export const MAIL_OPERATIONS = 'support.mailOperations';
 
 export function normalizeMessageId(value: string | undefined): string {
   return (value ?? '').trim().replace(/^<|>$/g, '');
+}
+/** How a mail is known again, whichever way it comes: by its Message-ID, or by the provider's id without one. */
+export function mailDedupKey(message: {
+  readonly internetMessageId?: string | null;
+  readonly providerMessageId?: string | null;
+}): string {
+  const internet = normalizeMessageId(message.internetMessageId ?? undefined);
+  return createHash('sha256')
+    .update(
+      internet ? `mid:${internet}` : `provider:${message.providerMessageId}`,
+    )
+    .digest('hex');
 }
 export function mailSubject(number: number, subject: string): string {
   // tickets.number formats the existing numeric ticket number as #<number>.

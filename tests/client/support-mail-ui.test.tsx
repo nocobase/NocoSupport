@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  agent,
   renderSupport,
   apiError,
   type Grants,
@@ -410,6 +411,15 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   expect(title).toHaveValue(pending.subject);
   await user.clear(title);
   await user.type(title, 'Export fails for large reports');
+  // Without `assign` on tickets, the owner is nobody or oneself.
+  const owner = within(dialog).getByRole('combobox', {
+    name: enUS.tickets.fields.owner,
+  });
+  expect(owner).toHaveTextContent(enUS.tickets.unassigned);
+  await user.click(owner);
+  await user.click(
+    await screen.findByRole('option', { name: enUS.tickets.create.ownerMe }),
+  );
   await user.click(
     await within(dialog).findByRole('button', { name: enUS.mail.newContact }),
   );
@@ -439,7 +449,10 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   );
   await waitFor(() => expect(claim).toHaveBeenCalledOnce());
   expect(claim).toHaveBeenCalledWith(
-    expect.objectContaining({ title: 'Export fails for large reports' }),
+    expect.objectContaining({
+      title: 'Export fails for large reports',
+      ownerId: agent.id,
+    }),
   );
   await waitFor(() =>
     expect(

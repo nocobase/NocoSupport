@@ -1178,6 +1178,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'customer',
+          viaMail: true,
           text: 'CSV 可以打开，但字段多的时候列会错位，有没有别的办法？',
         },
         {
@@ -1189,6 +1190,7 @@ const content: DemoContent = {
         {
           at: 25,
           kind: 'customer',
+          viaMail: true,
           text: '步骤可行，谢谢。补丁大概什么时候发布？我们周四要交月度报表。',
         },
         {
@@ -1204,6 +1206,7 @@ const content: DemoContent = {
         {
           at: 47,
           kind: 'customer',
+          viaMail: true,
           text: '升级后试了一下，中文列名正常了，谢谢。',
         },
         {
@@ -1526,6 +1529,8 @@ const content: DemoContent = {
       owner: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 190,
+      // It came from an address not yet on the contact's record, and waited in pending mail until agentB matched it.
+      claimedBy: 'agentB',
       steps: [
         {
           at: 1,
@@ -4041,6 +4046,236 @@ const content: DemoContent = {
         { at: 6.5, kind: 'complete' },
       ],
     },
+    // More tickets that came by email, a week or two old, so this week's counts stay as the agents' story has them.
+    {
+      key: 'signaturePrint',
+      company: 'kangrui',
+      contact: 'sunli',
+      title: '审批单打印预览里电子签名图片显示为空白',
+      description:
+        '审批流程走完后，打印预览里“审批人签名”一栏是空的。签名图片在附件字段里能正常打开，只是打印模板里不显示。',
+      priority: 'normal',
+      source: 'email',
+      tags: ['workflow'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 230,
+      steps: [
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '孙工您好，已收到。请问打印模板里签名用的是图片类型还是附件字段的变量？方便的话请回复一下模板里签名那一格的设置。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          viaMail: true,
+          text: '用的是附件字段的变量 {{signature}}，签名那一格设置的是“图片”类型，宽 120、高 40。',
+        },
+        {
+          at: 23,
+          kind: 'reply',
+          text: '多谢。打印模板里的图片需要引用附件的地址 {{signature.url}}，而不是整个附件。改成这样再预览一次试试。',
+        },
+        {
+          at: 26,
+          kind: 'customer',
+          viaMail: true,
+          text: '改了以后签名能显示了，但有的签名是竖着写的，打印出来被压扁了。',
+        },
+        {
+          at: 30,
+          kind: 'reply',
+          text: '竖版签名需要在图片设置里勾选“保持比例”，并把高度留空，模板会按宽度等比缩放。',
+        },
+        {
+          at: 50,
+          kind: 'customer',
+          viaMail: true,
+          text: '勾选保持比例后都正常了，谢谢！',
+        },
+        { at: 51, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'ldapDepartment',
+      company: 'huaxin',
+      contact: 'dengyuting',
+      title: 'LDAP 同步后部分用户的所属部门是空的',
+      description:
+        '我们用 LDAP 同步了 600 多个账号，其中大约 80 个人的所属部门是空的，其他信息都正常。这些人在 AD 里是有部门的。',
+      priority: 'high',
+      source: 'email',
+      tags: ['auth'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 300,
+      // Her address was not on record yet: agentA matched it to her from pending mail.
+      claimedBy: 'agentA',
+      steps: [
+        {
+          at: 1,
+          kind: 'reply',
+          text: '邓工您好，已收到。请问部门为空的用户，在目录里是不是在多级 OU 下面？同步配置里“部门”映射的是哪个属性？',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          viaMail: true,
+          text: '是的，空的基本都在三级以下的 OU。部门映射的是 department 属性，有些人这个属性本身没填。',
+        },
+        {
+          at: 8,
+          kind: 'note',
+          text: '已复现：department 为空时不会回退到 OU 路径。3.1.4 起同步设置里有“部门来源：OU 路径”。',
+        },
+        {
+          at: 9,
+          kind: 'reply',
+          text: '原因找到了：这些用户的 department 属性为空，同步时没有回退到 OU。升级到 3.1.4 后，在同步设置里把“部门来源”改为“OU 路径”，再同步一次就会补上。',
+        },
+        {
+          at: 70,
+          kind: 'customer',
+          viaMail: true,
+          text: '升级后按 OU 路径同步，部门都带过来了，谢谢。',
+        },
+        { at: 71, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'photoUpload',
+      company: 'zhongjian',
+      contact: 'yuanlijun',
+      title: '移动端上传现场照片偶尔失败，提示“网络错误”',
+      description:
+        '工地的同事用手机上传巡检照片，十张里大概有一两张会失败，提示“网络错误”，重传有时能成功。电脑上传没有这个问题。',
+      priority: 'high',
+      source: 'email',
+      tags: ['performance'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 260,
+      steps: [
+        {
+          at: 2,
+          kind: 'reply',
+          text: '袁工您好，已收到。请问失败时手机用的是 4G 还是工地的 Wi-Fi？单张照片大概多大？',
+        },
+        {
+          at: 8,
+          kind: 'customer',
+          viaMail: true,
+          text: '大多是在工地 Wi-Fi 下，照片 6 到 8MB，连拍几张一起传的时候最容易失败。',
+        },
+        {
+          at: 10,
+          kind: 'note',
+          text: '网关上传超时是 30 秒，工地网络慢时多张大图并发上传会超时。需要客户运维调长超时；移动端自动压缩已作为需求提交产品评估。',
+        },
+        {
+          at: 11,
+          kind: 'reply',
+          text: '初步判断是工地网络较慢时，多张大图同时上传超过了网关的超时时间。建议运维把上传超时调到 120 秒；移动端上传前自动压缩的需求我们也已提交给产品团队评估。',
+        },
+        { at: 30, kind: 'participants', add: ['supervisor'] },
+        {
+          at: 255,
+          kind: 'customer',
+          viaMail: true,
+          text: '运维把超时调长后失败少了很多，但连拍 10 张以上还是会有一两张失败。还有什么能调的吗？',
+        },
+      ],
+    },
+    {
+      key: 'pdfHeader',
+      company: 'tongda',
+      contact: 'wanghuilan',
+      title: '导出的 PDF 报表页眉页脚和正文重叠',
+      description:
+        '从售后工单列表导出的 PDF 报表，页眉和页脚压在了正文上，前两行和最后两行看不清。',
+      priority: 'normal',
+      source: 'email',
+      tags: ['plugin'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 330,
+      steps: [
+        {
+          at: 3,
+          kind: 'reply',
+          text: '汪主管您好，已收到。请问是所有报表都这样，还是只有横向的报表？',
+        },
+        {
+          at: 5,
+          kind: 'customer',
+          viaMail: true,
+          text: '只有横向的报表这样，纵向的正常。',
+        },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '横向报表的模板需要单独设置页边距：现在上下边距是 10mm，页眉页脚高 15mm，所以压到了正文。把上下边距改成 20mm 就好。',
+        },
+        {
+          at: 30,
+          kind: 'customer',
+          viaMail: true,
+          text: '改了边距后正常了，谢谢。',
+        },
+        { at: 31, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'leaseReminder',
+      company: 'jinhe',
+      contact: 'jiangwenbo',
+      title: '续租合同到期提醒没有按设定的提前 15 天发出',
+      description:
+        '合同到期提醒设置的是提前 15 天通知客户经理，但合同 JH-2026-0412 到期前一直没有收到提醒。',
+      priority: 'normal',
+      source: 'email',
+      tags: ['workflow'],
+      owner: null,
+      createdBy: 'supervisor',
+      createdHoursAgo: 200,
+      steps: [
+        { at: 4, by: 'supervisor', kind: 'assign', to: 'agentA' },
+        {
+          at: 5,
+          kind: 'reply',
+          text: '蒋工您好，已收到。请问提醒是用日期字段触发的吗？这份合同的到期日是什么时候录入的？',
+        },
+        {
+          at: 22,
+          kind: 'customer',
+          viaMail: true,
+          text: '是日期字段触发，提前 15 天。这份合同是年初录入的，提醒规则是上个月才建的。',
+        },
+        {
+          at: 25,
+          kind: 'note',
+          text: '日期字段触发只为规则建立后新增或修改过的记录排期，之前录入的合同需要补排一次。',
+        },
+        {
+          at: 26,
+          kind: 'reply',
+          text: '原因是这份合同在提醒规则建立前就录入了，日期字段触发只为之后新增或修改过的记录排期。在工作流里执行一次“为已有记录补排”，之前的合同就会按规则提醒。',
+        },
+        {
+          at: 194,
+          kind: 'customer',
+          viaMail: true,
+          text: '补排之后大部分合同正常了，但有 3 份合同的到期日是空的，这种会怎么处理？',
+        },
+        {
+          at: 195,
+          kind: 'reply',
+          text: '到期日为空的合同不会排期提醒。请先把这 3 份合同的到期日补上，补好后会自动排期；补完回复我们一下，我们再帮您确认。',
+        },
+        { at: 195.2, kind: 'pause', substatus: 'waitingCustomer' },
+      ],
+    },
   ],
   tasks: [
     {
@@ -5124,6 +5359,115 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       outcome: 'withdrawn',
       submitAt: 0.2,
       decideAt: 1,
+    },
+  ],
+  mailbox: {
+    address: 'support@nocobase.demo.example',
+    displayName: 'NocoBase 技术支持',
+    ack: '您好，\n\n感谢您联系 NocoBase 技术支持。我们已收到您的邮件，并为它创建了工单 #{{number}}。\n\n我们会尽快处理并通过邮件回复您。如需补充信息或附件，直接回复这封邮件即可，内容会自动加到同一张工单里。\n\n这是一封自动确认邮件。',
+  },
+  mails: [
+    {
+      key: 'newColleague',
+      from: { name: '赵磊', address: 'zhaolei@hengtong.demo.example' },
+      subject: '三期工厂的 Studio 账号怎么开通？',
+      text: '你好，我是恒通三期工厂新来的 IT 负责人赵磊，接替周建国做 Studio 相关的工作。\n\n我们这边需要开 5 个 Studio 开发账号，请问是找你们开通，还是在后台自己加？另外以后的技术问题是不是直接发这个邮箱就可以？',
+      receivedHoursAgo: 3,
+      case: { kind: 'pending', reason: 'MAIL_SENDER_UNKNOWN' },
+    },
+    {
+      key: 'prospect',
+      from: { name: '孙婷', address: 'sunting@qingshan-foods.example' },
+      subject: '企业版私有化部署报价咨询',
+      text: '您好，我们是一家食品加工企业，正在评估用 NocoBase 3 搭建内部的质量追溯系统。\n\n想了解：\n1. 企业版私有化部署的报价；\n2. 是否包含上门实施；\n3. 试用怎么申请。\n\n谢谢！',
+      receivedHoursAgo: 6,
+      case: { kind: 'pending', reason: 'MAIL_SENDER_UNKNOWN' },
+    },
+    {
+      key: 'formerEmployee',
+      from: { name: '郑浩然', address: 'zhenghaoran@hengtong.demo.example' },
+      subject: '之前的导出乱码问题想再请教一下',
+      text: '你好，我是之前恒通的郑浩然，已经离职了，现在在新公司继续做 NocoBase 项目。\n\n新项目里表格导出 Excel 又遇到中文列名乱码，用的是 3.2 版本。请问之前那个补丁有没有包含在这个版本里？',
+      receivedHoursAgo: 9,
+      case: { kind: 'pending', reason: 'MAIL_CONTACT_INACTIVE' },
+    },
+    {
+      key: 'closedReply',
+      from: { name: '林晓', address: 'linxiao@yunfan.demo.example' },
+      answers: 'bulkImport',
+      text: '上次按你们说的改了模板，导入成功了。\n\n今天导入另外 20 个账号，又提示第 7 行格式错误，模板没动过，麻烦再帮忙看一下。',
+      receivedHoursAgo: 4,
+      case: { kind: 'pending', reason: 'MAIL_TICKET_CLOSED' },
+    },
+    {
+      key: 'lostThread',
+      from: { name: '陈思远', address: 'chensiyuan@yunfan.demo.example' },
+      subject: 'Re: 续费报价',
+      inReplyTo: 'elsewhere',
+      text: '收到报价单，谢谢。\n\n请问如果明年改成三年期合同，折扣能否再申请一下？财务需要在月底前确认。',
+      receivedHoursAgo: 20,
+      case: { kind: 'pending', reason: 'MAIL_THREAD_NOT_FOUND' },
+    },
+    {
+      key: 'twoTickets',
+      from: { name: '吴敏', address: 'wumin@hengtong.demo.example' },
+      answers: 'mesSync',
+      inReplyTo: { ticket: 'excelEncoding' },
+      text: '两件事合在一封里说：\n\n1. 二号基地的工单同步现在都恢复了，谢谢；\n2. 郑工之前提的导出乱码，我们新同事也遇到了，是不是同一个补丁就能解决？',
+      receivedHoursAgo: 1.5,
+      case: { kind: 'pending', reason: 'MAIL_THREAD_CONFLICT' },
+    },
+    {
+      key: 'notOnTicket',
+      from: { name: '钱丽', address: 'qianli@hengtong.demo.example' },
+      answers: 'mesSync',
+      text: '我是恒通计划部的钱丽，吴老师把这封邮件转给我了。\n\n剩下 12 张工单的物料编码已经核对完：9 张换成 ERP 里的新编码，3 张物料已停用不用再下发。麻烦按这个重新执行。',
+      receivedHoursAgo: 1,
+      case: { kind: 'pending', reason: 'MAIL_THREAD_FORBIDDEN' },
+    },
+    {
+      key: 'bodyPending',
+      from: { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
+      subject: '定时任务执行日志（附件较大）',
+      preview:
+        '附件是昨晚定时任务的完整执行日志，压缩后 60MB，麻烦帮忙看看为什么凌晨两点那次……',
+      receivedHoursAgo: 0.5,
+      case: { kind: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' },
+    },
+    {
+      key: 'failed',
+      from: { name: '徐楠', address: 'xunan@dingxin.demo.example' },
+      subject: '配置新角色后部分用户看不到菜单',
+      text: '我们给销售部配置了新的角色，但有 3 个用户登录后左侧菜单是空的，其他人正常。\n\n已经试过清缓存和重新登录，还是一样。',
+      receivedHoursAgo: 2,
+      case: { kind: 'retry', reason: 'MAIL_PROCESSING_FAILED' },
+    },
+    {
+      key: 'autoReply',
+      from: { name: '周建国', address: 'zhoujianguo@hengtong.demo.example' },
+      subject: '自动回复：休假中',
+      text: '您好，我本周休假，期间邮件可能无法及时回复。紧急事务请联系吴敏。',
+      receivedHoursAgo: 26,
+      case: { kind: 'filtered' },
+    },
+    {
+      key: 'bounce',
+      from: {
+        name: 'Mail Delivery System',
+        address: 'mailer-daemon@mail.demo.example',
+      },
+      subject: '退信：无法投递到 old-it@yunfan.demo.example',
+      text: '您发送的邮件无法投递到以下地址：\n\nold-it@yunfan.demo.example\n\n原因：收件人地址不存在。',
+      receivedHoursAgo: 30,
+      case: { kind: 'filtered' },
+    },
+    {
+      key: 'promotion',
+      from: { name: '增长营销', address: 'hello@growth-seo.example' },
+      subject: '让你的产品官网搜索排名提升 300%',
+      text: '您好！我们专注 B2B 软件企业的搜索优化，已服务 200+ 客户。现在预约免费诊断，即送一份竞品关键词报告。',
+      receivedHoursAgo: 40,
+      case: { kind: 'ignored', hoursAgo: 39 },
     },
   ],
 };

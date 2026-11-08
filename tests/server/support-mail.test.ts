@@ -354,6 +354,34 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   });
 });
 
+test('a claim cannot give the ticket to someone who is not an active colleague', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message({ from: { address: 'stranger@example.test' } });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const refused = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${pending!.id}/claim`,
+    {
+      ownerId: randomUUID(),
+      companyId: w.company.id,
+      name: 'Stranger',
+    },
+    key(),
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('OWNER_INVALID');
+  expect(
+    (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
+      .state,
+  ).toBe('pending');
+});
+
 test('unknown senders wait for claim, can create a contact, and ignored mail stays ignored', async ({
   testApp,
 }) => {
@@ -373,6 +401,7 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
       `/pendingMail/${pending!.id}/claim`,
       {
         title: 'Cannot export reports',
+        ownerId: w.admin.user.id,
         companyId: w.company.id,
         name: 'Stranger',
       },
@@ -393,6 +422,8 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
     id: String(claimed!.ticketId),
   });
   expect(claimedTicket!.title).toBe('Cannot export reports');
+  // And goes to whom it was given.
+  expect(claimedTicket!.ownerId).toBe(w.admin.user.id);
   expect(claimed).toMatchObject({
     state: 'processed',
     outcome: 'created',
@@ -458,6 +489,28 @@ test('mail without a subject is titled so, in its language, and replies take the
       `[#${Number(ticket.number)}] Sign-in fails`,
     ),
   );
+});
+
+test('mail the provider synchronization brings is taken in by the check that started it', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  // The synchronization is under way when the check starts it, and brings the mail before it is over.
+  vi.mocked(w.mock.startSync).mockResolvedValueOnce({
+    id: 'sync-under-way',
+    status: 'running',
+  } as never);
+  let brought: { message: { id: string } } | undefined;
+  vi.mocked(w.mock.getSyncRun).mockImplementationOnce(async () => {
+    brought = w.message();
+    return { id: 'sync-under-way', status: 'completed' } as never;
+  });
+  await w.poll();
+  expect(brought).toBeDefined();
+  const [row] = await w.rows('supportMailMessages', {
+    messageId: brought!.message.id,
+  });
+  expect(row?.state).toBe('processed');
 });
 
 test('a reply answers before the provider has taken its mail, which goes out after', async ({
@@ -1175,10 +1228,13 @@ test('consumption is bounded to 100 messages per sweep and idle consumption perf
   const observe = (query: { sql: string }) => {
     statements.push(query.sql);
   };
+  // Once, so the tables' descriptions are read before counting.
+  await w.poll();
   client.on('query', observe);
   try {
     await w.poll();
-    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(2);
+    // The enabled mailboxes, whether this one is the demo's, and what it has yet to send.
+    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(3);
     expect(
       statements.filter((sql) => /^(insert|update|delete|begin)/i.test(sql)),
     ).toHaveLength(0);

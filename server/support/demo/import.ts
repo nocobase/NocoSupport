@@ -43,6 +43,14 @@ import type {
 } from './content/index.js';
 import { DEMO_LOGOS } from './logos.js';
 import {
+  addedByMail,
+  createDemoMailbox,
+  type DemoThread,
+  importMails,
+  openedByMail,
+  recordSent,
+} from './mail.js';
+import {
   DEMO_EMAIL_DOMAIN,
   isDemoEmail,
   SUPERVISOR_ROLE,
@@ -253,6 +261,16 @@ export async function importDemo(
     await database.transaction((connection) =>
       createCustomers(connection, context, staff),
     );
+  // Before the tickets: the email tickets came through it.
+  const mailbox = await database.transaction((connection) =>
+    createDemoMailbox(
+      connection,
+      content.mailbox,
+      staff.get('supervisor')!.userId,
+      context.now,
+    ),
+  );
+  const threads = new Map<string, DemoThread>();
   await context.progress(25);
 
   const tickets = new Map<string, string>();
@@ -265,6 +283,8 @@ export async function importDemo(
         companies,
         contacts,
         portalUsers,
+        mailbox,
+        threads,
       }),
     );
     tickets.set(ticket.key, id);
@@ -277,6 +297,16 @@ export async function importDemo(
     leaveFewUnread(connection, context, contacts, portalUsers, [
       ...tickets.values(),
     ]),
+  );
+  await database.transaction((connection) =>
+    importMails(connection, {
+      mailbox,
+      content,
+      now: context.now,
+      tickets,
+      threads,
+      staff,
+    }),
   );
 
   for (const task of content.tasks)
@@ -872,6 +902,9 @@ interface TicketRefs {
   companies: Map<string, Row>;
   contacts: Map<string, Row>;
   portalUsers: Map<string, string>;
+  /** The demo mailbox, and each email ticket's mail so far. */
+  mailbox: Row;
+  threads: Map<string, DemoThread>;
 }
 
 async function substatusId(
@@ -952,18 +985,70 @@ async function createDemoTicket(
     )
       throw new Error('A demo ticket changed while its service was set.');
   }
+  // An email ticket came from its contact's mail, which is its first message, as the mailbox's processing writes it.
+  const byMail = ticket.source === 'email';
+  let thread: DemoThread | undefined;
+  if (byMail) {
+    const first = await appendEntry(connection, {
+      ticketId: id,
+      // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
+      at: new Date(created.getTime() + 1000),
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: refs.portalUsers.get(ticket.contact) ?? null,
+      content: ticket.description,
+      customerVisible: true,
+    });
+    thread = await openedByMail(connection, {
+      mailbox: refs.mailbox,
+      ticket,
+      ticketId: id,
+      number: Number((await ticketRow(connection, id)).number),
+      contact,
+      entryId: str(first.id),
+      at: created,
+      claimedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
+    });
+    refs.threads.set(ticket.key, thread);
+  }
   let owner = ticket.owner;
   let participants: string[] = [];
   for (const step of ticket.steps) {
     const at = after(context, created, step.at);
     context.setClock(at);
     const by = step.by ?? owner ?? ticket.createdBy;
-    await runStep(connection, context, id, step, {
+    const viaMail = Boolean(thread && step.kind === 'customer' && step.viaMail);
+    const entryId = await runStep(connection, context, id, step, {
       at,
       actorId: userOf(by),
       portalUser,
       contactUser: refs.portalUsers.get(ticket.contact),
+      viaMail,
     });
+    if (thread && entryId && step.kind === 'customer' && viaMail) {
+      const row = await ticketRow(connection, id);
+      await addedByMail(connection, {
+        mailbox: refs.mailbox,
+        thread,
+        ticketId: id,
+        number: Number(row.number),
+        title: str(row.title),
+        contact,
+        entryId,
+        text: step.text,
+        at,
+      });
+    }
+    // A reply on an email ticket went out by mail.
+    if (thread && entryId && step.kind === 'reply')
+      await recordSent(connection, {
+        mailbox: refs.mailbox,
+        ticketId: id,
+        entryId,
+        key: `entry:${entryId}`,
+        text: step.text,
+        at,
+      });
     if (step.kind === 'assign') {
       owner = step.to;
       const row = await ticketRow(connection, id);
@@ -1029,8 +1114,10 @@ async function runStep(
     portalUser: string | undefined;
     /** The contact's portal account, if they have one. */
     contactUser: string | undefined;
+    /** A customer message that came by mail on an email ticket: the customer's own, not recorded by a colleague. */
+    viaMail?: boolean;
   },
-): Promise<void> {
+): Promise<string | undefined> {
   const { at, actorId } = who;
   const runtime = context.runtime;
   const fire = (
@@ -1077,13 +1164,15 @@ async function runStep(
     case 'reply':
     case 'customer': {
       const customer = step.kind === 'customer';
-      await appendEntry(connection, {
+      const own = customer && (who.portalUser || who.viaMail);
+      const entry = await appendEntry(connection, {
         ticketId,
         at,
         type: customer ? 'customerMessage' : 'reply',
-        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does.
-        actorType: customer && who.portalUser ? 'customer' : 'person',
-        actorId: customer && who.portalUser ? who.portalUser : actorId,
+        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does; one
+        // that came by mail is the contact's, under their portal account if they have one.
+        actorType: own ? 'customer' : 'person',
+        actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
         content: step.text,
         customerVisible: true,
       });
@@ -1109,7 +1198,7 @@ async function runStep(
         ))
       )
         throw new Error('A demo ticket changed while a message was written.');
-      return;
+      return str(entry.id);
     }
     case 'pause': {
       const substatus = await substatusId(connection, 'paused', step.substatus);

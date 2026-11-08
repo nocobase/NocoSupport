@@ -5,6 +5,7 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
@@ -16,6 +17,14 @@ import { Button } from '#components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { Input } from '#components/ui/input';
 import { FieldLabel } from '#components/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import {
   AlertDialog,
@@ -34,6 +43,7 @@ import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import type { Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
@@ -46,9 +56,12 @@ import { mailText } from './body.js';
 const GRID =
   'grid grid-cols-1 items-baseline gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)]';
 const FORM_ROWS = 'sm:auto-rows-[minmax(2rem,auto)]';
+// The owner select's value for nobody.
+const NOBODY = '__nobody__';
 
 type ClaimInput = {
   title?: string;
+  ownerId?: string | null;
   contactId?: string;
   companyId?: string;
   name?: string;
@@ -189,6 +202,16 @@ function PendingBody({
   const [title, setTitle] = useState(
     () => item.snapshot.message.subject.trim() || t('mail.noSubject'),
   );
+  // The new ticket's owner, nobody unless chosen; someone else only for who may assign tickets, as when creating one.
+  const [owner, setOwner] = useState<Named | null>(null);
+  const assign = useCan({
+    resource: { type: 'composite', id: 'support.tickets' },
+    action: 'assign',
+  });
+  const { session } = useAuthentication();
+  const me = session
+    ? { id: session.user.id, name: session.user.name ?? '' }
+    : null;
   const [error, setError] = useState<unknown>();
   const [ignoring, setIgnoring] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -204,6 +227,7 @@ function PendingBody({
         (create
           ? {
               title: title.trim(),
+              ownerId: owner?.id ?? null,
               companyId: company!.id,
               name,
               phone: phone.trim() || undefined,
@@ -211,6 +235,7 @@ function PendingBody({
             }
           : {
               title: title.trim(),
+              ownerId: owner?.id ?? null,
               contactId: contact!.id,
               phone: (!contact!.phone && phone.trim()) || undefined,
               jobTitle: (!contact!.jobTitle && jobTitle.trim()) || undefined,
@@ -406,6 +431,53 @@ function PendingBody({
               onChange={(e) => setTitle(e.target.value)}
               disabled={busy || outcome.unknown}
             />
+            <FieldLabel htmlFor='mail-owner'>
+              {t('tickets.fields.owner')}
+            </FieldLabel>
+            {/* One grid cell: the picker also renders a hidden input. */}
+            <div className='min-w-0'>
+              {assign.can ? (
+                <RemotePicker
+                  id='mail-owner'
+                  path='supportAssignees'
+                  mark={personMark}
+                  value={owner}
+                  onChange={setOwner}
+                  placeholder={t('tickets.unassigned')}
+                  disabled={busy || outcome.unknown}
+                />
+              ) : (
+                <Select
+                  items={[
+                    ...(me
+                      ? [{ value: me.id, label: t('tickets.create.ownerMe') }]
+                      : []),
+                    { value: NOBODY, label: t('tickets.unassigned') },
+                  ]}
+                  value={owner?.id ?? NOBODY}
+                  onValueChange={(value: string | null) =>
+                    setOwner(value && value !== NOBODY ? me : null)
+                  }
+                  disabled={busy || outcome.unknown}
+                >
+                  <SelectTrigger id='mail-owner' className='w-full'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className={SELECT_CONTENT}>
+                    <SelectGroup>
+                      {me ? (
+                        <SelectItem value={me.id}>
+                          {t('tickets.create.ownerMe')}
+                        </SelectItem>
+                      ) : null}
+                      <SelectItem value={NOBODY}>
+                        {t('tickets.unassigned')}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
             <FieldLabel htmlFor='mail-company'>{t('mail.company')}</FieldLabel>
             {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
             <div className='min-w-0'>

@@ -30,6 +30,8 @@ export const supportMailServersToken = createServiceToken<SupportMailServers>(
   'app/support-mail-servers',
 );
 
+// How often each mailbox is checked: a provider synchronization, waited for, then the mail it brought taken in.
+const CHECK_MS = 15_000;
 // How soon another process sees a server set up in this one.
 const SERVERS_REFRESH_MS = 60_000;
 
@@ -107,7 +109,7 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       .getScheduleExecutor('app.support-mail');
     await this.schedule.addJob({
       name: 'consume',
-      options: { every: 60_000 },
+      options: { every: CHECK_MS },
       payload: {},
       execute: () => poll(),
     });

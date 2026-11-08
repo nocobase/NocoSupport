@@ -32,6 +32,7 @@ import {
   mailSubject,
   mailBody,
   noSubjectTitle,
+  mailDedupKey,
   normalizeMessageId,
   type IncomingMail,
   automaticMail,
@@ -47,6 +48,13 @@ const str = (value: unknown): string =>
         ? value.toISOString()
         : '';
 const address = (value: string) => value.trim().toLowerCase();
+
+// A mailbox's check waits for the provider synchronization it started, so mail fetched now is taken in by this check
+// rather than the next one; a synchronization still going after this is left to finish on its own.
+const SYNC_WAIT_MS = 45_000;
+const SYNC_CHECK_MS = 2_000;
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
 export function json<T>(value: unknown): T {
   return (typeof value === 'string' ? JSON.parse(value) : value) as T;
 }
@@ -125,23 +133,13 @@ export class SupportMailService {
         syncError: str(previous.syncError) || null,
       };
 
-    await this.serviceActor(input.serviceUserId);
+    // The demo's mailbox has no account to check; what can change on it is what makes tickets.
+    const demo = previous ? await this.isDemoMailbox(str(previous.id)) : false;
+    if (!demo) await this.serviceActor(input.serviceUserId);
     const ctx = { actorId: input.serviceUserId };
-    const account = (await this.mail.listAccounts(ctx)).find(
-      (a) => a.id === input.accountId,
-    );
-    const identity = (
-      await this.mail.listIdentities(ctx, input.accountId)
-    ).find((i) => i.id === input.identityId && i.canSend);
-    if (
-      !account ||
-      account.userId !== input.serviceUserId ||
-      !identity ||
-      address(identity.address) !== address(account.address)
-    )
-      throw mailError('MAIL_ACCOUNT_INVALID', 'INVALID_ARGUMENT');
-    if (input.enabled && account.status !== 'active')
-      throw mailError('MAIL_ACCOUNT_INACTIVE');
+    const account = demo
+      ? { address: str(previous!.address) }
+      : await this.liveAccount(ctx, input);
     if (
       input.serviceId &&
       !(await this.root()
@@ -174,7 +172,32 @@ export class SupportMailService {
     };
   }
 
+  /** The Mail account a mailbox connects through, checked to be the service account's and able to send. */
+  private async liveAccount(
+    ctx: { actorId: string },
+    input: MailboxInput,
+  ): Promise<{ address: string }> {
+    const account = (await this.mail.listAccounts(ctx)).find(
+      (a) => a.id === input.accountId,
+    );
+    const identity = (
+      await this.mail.listIdentities(ctx, input.accountId)
+    ).find((i) => i.id === input.identityId && i.canSend);
+    if (
+      !account ||
+      account.userId !== input.serviceUserId ||
+      !identity ||
+      address(identity.address) !== address(account.address)
+    )
+      throw mailError('MAIL_ACCOUNT_INVALID', 'INVALID_ARGUMENT');
+    if (input.enabled && account.status !== 'active')
+      throw mailError('MAIL_ACCOUNT_INACTIVE');
+    return account;
+  }
+
   async syncMailboxIdentity(id: string): Promise<void> {
+    // The demo's mailbox has no identity at Mail: its sender name is only its own.
+    if (await this.isDemoMailbox(id)) return;
     const row = await this.mailbox(id);
     await this.mail.updateIdentity(
       { actorId: str(row.serviceUserId) },
@@ -186,7 +209,32 @@ export class SupportMailService {
     );
   }
 
-  /** One public keyset page per enabled mailbox each minute; completed scans restart at the newest message. */
+  /**
+   * A mailbox the demo dataset created (`server/support/demo/mail.ts`): no Mail account is behind it, so it is never
+   * synchronized, its mail is read from what was stored, and what it sends is recorded as accepted without sending.
+   */
+  async isDemoMailbox(id: string): Promise<boolean> {
+    const row = await this.root()
+      .query.selectFrom('supportDemoRecords')
+      .select('id')
+      .where('collection', '=', 'supportMailboxes')
+      .where('recordId', '=', id)
+      .executeTakeFirst();
+    return Boolean(row);
+  }
+  /** The message as Mail has it now; nothing for the demo's mailbox, whose mail is only what was stored. */
+  private async freshMessage(
+    mailbox: Row,
+    messageId: string,
+  ): Promise<MailMessage | null | undefined> {
+    if (await this.isDemoMailbox(str(mailbox.id))) return null;
+    return this.mail.getMessage(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      messageId,
+    );
+  }
+  /** One public keyset page per enabled mailbox each check; completed scans restart at the newest message. */
   private readonly submitting = new Map<string, Promise<void>>();
   private readonly consuming = new Map<string, Promise<void>>();
   async poll(accountId?: string): Promise<void> {
@@ -198,6 +246,8 @@ export class SupportMailService {
     let failure: unknown;
     for (const row of rows) {
       const id = str(row.id);
+      // The demo's mailbox has no account to synchronize: its mail is the dataset's.
+      if (await this.isDemoMailbox(id)) continue;
       let running = this.consuming.get(id);
       if (!running) {
         running = this.consume(row).finally(() => {
@@ -216,12 +266,36 @@ export class SupportMailService {
         ? failure
         : new Error('Mail consumption failed.', { cause: failure });
   }
+  /** Until Mail's synchronization run is over, or SYNC_WAIT_MS has passed, or its state cannot be read. */
+  private async synchronized(
+    ctx: { actorId: string },
+    run: { id: string; status: string } | undefined,
+  ): Promise<void> {
+    const until = Date.now() + SYNC_WAIT_MS;
+    let current = run;
+    while (
+      current &&
+      (current.status === 'pending' || current.status === 'running') &&
+      Date.now() < until
+    ) {
+      await pause(SYNC_CHECK_MS);
+      try {
+        current = await this.mail.getSyncRun(ctx, current.id);
+      } catch {
+        return;
+      }
+    }
+  }
   private async consume(mailbox: Row): Promise<void> {
     try {
       const ctx = { actorId: str(mailbox.serviceUserId) };
       const accountId = str(mailbox.accountId);
       // Mail owns provider synchronization and coalesces requests with its active run.
-      await this.mail.startSync(ctx, { accountId, mode: 'incremental' });
+      const run = await this.mail.startSync(ctx, {
+        accountId,
+        mode: 'incremental',
+      });
+      await this.synchronized(ctx, run);
       const page = await this.mail.listMessages(ctx, {
         accountIds: [accountId],
         cursor: str(mailbox.cursor) || undefined,
@@ -346,12 +420,7 @@ export class SupportMailService {
   private key(
     message: Pick<MailMessage, 'internetMessageId' | 'providerMessageId'>,
   ) {
-    const internet = normalizeMessageId(message.internetMessageId);
-    return createHash('sha256')
-      .update(
-        internet ? `mid:${internet}` : `provider:${message.providerMessageId}`,
-      )
-      .digest('hex');
+    return mailDedupKey(message);
   }
   private async contact(
     email: string,
@@ -743,6 +812,8 @@ export class SupportMailService {
     claimedById: string | null = null,
     // The title they gave the new ticket, in place of the subject.
     title?: string,
+    // Whom they gave the new ticket to; nobody yet when they did not say.
+    ownerId: string | null = null,
   ) {
     const company = await connection
       .repository('companies')
@@ -800,7 +871,7 @@ export class SupportMailService {
           source: 'email',
           priority: mailbox.priority as Priority,
           tagIds: json<string[]>(mailbox.tagIds),
-          ownerId: null,
+          ownerId,
         },
         actorId,
         { serviceId: str(mailbox.serviceId) || null },
@@ -897,11 +968,7 @@ export class SupportMailService {
       throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
     const mailbox = await this.mailbox(str(row.mailboxId));
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
-    const fresh = await this.mail.getMessage(
-      { actorId: str(mailbox.serviceUserId) },
-      str(mailbox.accountId),
-      str(row.messageId),
-    );
+    const fresh = await this.freshMessage(mailbox, str(row.messageId));
     const item = fresh
       ? {
           message: fresh,
@@ -928,11 +995,10 @@ export class SupportMailService {
     if (row.state !== 'retry') throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
     const mailbox = await this.mailbox(str(row.mailboxId));
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
-    const message = await this.mail.getMessage(
-      { actorId: str(mailbox.serviceUserId) },
-      str(mailbox.accountId),
-      str(row.messageId),
-    );
+    // The demo's mail is processed again as it was stored, its body as it was.
+    if (await this.isDemoMailbox(str(mailbox.id)))
+      return this.ingest(mailbox, json<IncomingMail>(row.snapshot));
+    const message = await this.freshMessage(mailbox, str(row.messageId));
     if (!message) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
     await this.ingest(mailbox, {
       message,
@@ -951,11 +1017,7 @@ export class SupportMailService {
     if (row.state !== 'pending' && row.state !== 'retry')
       return { item: json<IncomingMail>(row.snapshot), files: [] };
     const mailbox = await this.mailbox(str(row.mailboxId));
-    const fresh = await this.mail.getMessage(
-      { actorId: str(mailbox.serviceUserId) },
-      str(mailbox.accountId),
-      str(row.messageId),
-    );
+    const fresh = await this.freshMessage(mailbox, str(row.messageId));
     const item = fresh
       ? {
           message: fresh,
@@ -971,6 +1033,7 @@ export class SupportMailService {
     id: string,
     input: {
       title?: string;
+      ownerId?: string | null;
       contactId?: string;
       companyId?: string;
       name?: string;
@@ -1049,6 +1112,7 @@ export class SupportMailService {
       files,
       claimedById,
       input.title,
+      input.ownerId ?? null,
     );
     const converted = await connection
       .repository('supportMailMessages')
@@ -1279,6 +1343,20 @@ export class SupportMailService {
     try {
       const mailbox = await this.mailbox(str(row.mailboxId));
       if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
+      // The demo's mailbox sends nothing: what it would send is recorded as accepted.
+      if (await this.isDemoMailbox(str(mailbox.id))) {
+        await this.root()
+          .repository('supportMailDeliveries')
+          .updateOne({
+            filter: { id },
+            values: {
+              submissionId: `demo:${id}`,
+              status: 'accepted',
+              error: null,
+            },
+          });
+        return;
+      }
       const ctx = { actorId: str(mailbox.serviceUserId) };
       let compose = row.compose
         ? json<MailComposeInput>(row.compose)
@@ -1411,7 +1489,13 @@ export class SupportMailService {
         sort: (s) => [s.field('createdAt').desc()],
       });
     const results = new Map<string, Row>();
+    // The demo's mailbox has no provider to ask: its sends stay as recorded.
+    const demo = new Set<string>();
     for (const mailboxId of new Set(rows.map((r) => str(r.mailboxId)))) {
+      if (await this.isDemoMailbox(mailboxId)) {
+        demo.add(mailboxId);
+        continue;
+      }
       const mailbox = await this.mailbox(mailboxId);
       const wanted = new Set(
         rows
@@ -1432,6 +1516,7 @@ export class SupportMailService {
       }
     }
     return rows.map((r) => {
+      if (demo.has(str(r.mailboxId))) return { ...r, canRetry: false };
       const live = results.get(str(r.submissionId));
       return {
         ...r,

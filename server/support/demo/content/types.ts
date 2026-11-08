@@ -84,7 +84,12 @@ export interface DemoTerm {
 
 /** What happens on a ticket, `at` hours after it was created, `by` a colleague (the owner when left out). */
 export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
-  | { readonly kind: 'customer'; readonly text: string }
+  | {
+      readonly kind: 'customer';
+      readonly text: string;
+      /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
+      readonly viaMail?: boolean;
+    }
   | { readonly kind: 'reply'; readonly text: string }
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'assign'; readonly to: StaffKey }
@@ -124,6 +129,59 @@ export interface DemoTicket {
   readonly createdBy: StaffKey;
   readonly createdHoursAgo: number;
   readonly steps: readonly DemoStep[];
+  /**
+   * An email ticket's first mail opened it by itself; with this, it waited in pending mail until this colleague made
+   * it a ticket by hand.
+   */
+  readonly claimedBy?: StaffKey;
+}
+
+/** The demo's support mailbox: it has no real account behind it, so it never checks for mail and sends nothing. */
+export interface DemoMailbox {
+  readonly address: string;
+  readonly displayName: string;
+  /** The acknowledgement a new ticket from mail is sent; `{{number}}` is its number. */
+  readonly ack: string;
+}
+
+/** What became of a mail that did not simply open or join a ticket. */
+export type DemoMailCase =
+  /** Waiting for a person, for this reason, as the mailbox's processing leaves it. */
+  | {
+      readonly kind: 'pending';
+      readonly reason:
+        | 'MAIL_SENDER_UNKNOWN'
+        | 'MAIL_CONTACT_INACTIVE'
+        | 'MAIL_TICKET_CLOSED'
+        | 'MAIL_THREAD_NOT_FOUND'
+        | 'MAIL_THREAD_CONFLICT'
+        | 'MAIL_THREAD_FORBIDDEN';
+    }
+  /** Waiting to be processed again. */
+  | {
+      readonly kind: 'retry';
+      readonly reason: 'MAIL_CONTENT_INCOMPLETE' | 'MAIL_PROCESSING_FAILED';
+    }
+  /** Set aside by a colleague `hoursAgo` before the import, keeping why it waited. */
+  | { readonly kind: 'ignored'; readonly hoursAgo: number }
+  /** Set aside by the automatic filter: a bounce, an automatic reply. */
+  | { readonly kind: 'filtered' };
+
+/** A mail in the demo's mailbox beside those of the email tickets, each showing one case of pending mail. */
+export interface DemoMail {
+  readonly key: string;
+  readonly from: { readonly name: string; readonly address: string };
+  /** Left out when it answers a ticket: then `Re: [#number] title`. */
+  readonly subject?: string;
+  /** The email ticket whose mail it answers, by the number in its subject and its reference. */
+  readonly answers?: string;
+  /** What it says it replies to besides: another email ticket's first mail, or a mail the mailbox never had. */
+  readonly inReplyTo?: { readonly ticket: string } | 'elsewhere';
+  /** Left out when its body has not been fetched; `preview` then says what it begins with. */
+  readonly text?: string;
+  readonly preview?: string;
+  readonly receivedHoursAgo: number;
+  readonly case: DemoMailCase;
 }
 
 export interface DemoTask {
@@ -181,4 +239,6 @@ export interface DemoContent {
   readonly tasks: readonly DemoTask[];
   readonly approvals: readonly DemoApproval[];
   readonly articles: readonly DemoArticle[];
+  readonly mailbox: DemoMailbox;
+  readonly mails: readonly DemoMail[];
 }

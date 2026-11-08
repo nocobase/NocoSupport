@@ -521,6 +521,159 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     remainingMinutes: expect.closeTo(-72 * 60, -1),
   });
 
+  // The demo's mailbox and its mail: every way mail waits for a person, is processed or is set aside.
+  const mailboxes = await query()
+    .selectFrom('supportMailboxes')
+    .select(['id', 'address', 'enabled'])
+    .execute();
+  expect(mailboxes).toEqual([
+    expect.objectContaining({ address: zhCN.mailbox.address }),
+  ]);
+  // Listed as the demo's, and still saved when what makes tickets changes, though no account is behind it.
+  const mailboxList = (await send(admin, 'GET', '/supportMailboxes')).body
+    .data as {
+    id: string;
+    demo: boolean;
+    [field: string]: unknown;
+  }[];
+  const demoMailbox = mailboxList.find((m) => m.demo)!;
+  expect(demoMailbox.address).toBe(zhCN.mailbox.address);
+  const saved = await send(
+    admin,
+    'PUT',
+    `/supportMailboxes/${demoMailbox.id}`,
+    {
+      serviceUserId: demoMailbox.serviceUserId,
+      accountId: demoMailbox.accountId,
+      identityId: demoMailbox.identityId,
+      displayName: 'NocoBase 支持',
+      enabled: true,
+      serviceId: null,
+      priority: 'high',
+      tagIds: [],
+      acknowledge: true,
+      ack: demoMailbox.ack,
+    },
+  );
+  expect(saved.status).toBe(200);
+  expect(saved.body.data).toMatchObject({
+    displayName: 'NocoBase 支持',
+    priority: 'high',
+  });
+  const mails = async () =>
+    (
+      await query()
+        .selectFrom('supportMailMessages')
+        .select([
+          'id',
+          'state',
+          'reason',
+          'outcome',
+          'processedById',
+          'ticketId',
+          'snapshot',
+        ])
+        .execute()
+    ).map((row) => ({
+      ...row,
+      from: String(
+        (
+          (typeof row.snapshot === 'string'
+            ? JSON.parse(row.snapshot)
+            : row.snapshot) as { message: { from: { address: string } } }
+        ).message.from.address,
+      ),
+    }));
+  const imported = await mails();
+  const reasons = (state: string) =>
+    imported
+      .filter((row) => row.state === state)
+      .map((row) => row.reason)
+      .sort();
+  expect(reasons('pending')).toEqual(
+    [
+      'MAIL_CONTACT_INACTIVE',
+      'MAIL_SENDER_UNKNOWN',
+      'MAIL_SENDER_UNKNOWN',
+      'MAIL_THREAD_CONFLICT',
+      'MAIL_THREAD_FORBIDDEN',
+      'MAIL_THREAD_NOT_FOUND',
+      'MAIL_TICKET_CLOSED',
+    ].sort(),
+  );
+  expect(reasons('retry')).toEqual([
+    'MAIL_CONTENT_INCOMPLETE',
+    'MAIL_PROCESSING_FAILED',
+  ]);
+  expect(reasons('ignored')).toEqual([
+    'MAIL_FILTERED',
+    'MAIL_FILTERED',
+    'MAIL_SENDER_UNKNOWN',
+  ]);
+  // Each email ticket came from a mail, one by a colleague's hand, and its contact's replies by mail joined it.
+  const processed = imported.filter((row) => row.state === 'processed');
+  const mailTickets = zhCN.tickets.filter((t) => t.source === 'email');
+  expect(processed.filter((row) => row.outcome === 'created')).toHaveLength(
+    mailTickets.length,
+  );
+  expect(
+    processed.filter((row) => row.outcome === 'created' && row.processedById),
+  ).toHaveLength(mailTickets.filter((t) => t.claimedBy).length);
+  expect(processed.filter((row) => row.outcome === 'added')).toHaveLength(
+    mailTickets
+      .flatMap((t) => t.steps)
+      .filter((step) => step.kind === 'customer' && step.viaMail).length,
+  );
+  // A reply to a closed ticket names it, as processing leaves it.
+  expect(
+    imported.find((row) => row.reason === 'MAIL_TICKET_CLOSED')?.ticketId,
+  ).toBeTruthy();
+  // Without a Mail account behind the demo's mailbox, its mail is still claimed and processed again, and what it sends
+  // is recorded as accepted rather than sent.
+  const prospect = imported.find(
+    (row) => row.from === 'sunting@qingshan-foods.example',
+  )!;
+  const claimed = await send(
+    admin,
+    'POST',
+    `/pendingMail/${prospect.id}/claim`,
+    {
+      companyId: String(
+        (
+          await query()
+            .selectFrom('supportDemoRecords')
+            .select('recordId')
+            .where('collection', '=', 'companies')
+            .executeTakeFirstOrThrow()
+        ).recordId,
+      ),
+      name: '孙婷',
+    },
+  );
+  expect(claimed.status).toBe(200);
+  const failed = imported.find(
+    (row) => row.reason === 'MAIL_PROCESSING_FAILED',
+  )!;
+  expect(
+    (await send(admin, 'POST', `/pendingMail/${failed.id}/retry`, {})).status,
+  ).toBe(200);
+  const now = await mails();
+  for (const id of [prospect.id, failed.id])
+    expect(now.find((row) => row.id === id)?.state).toBe('processed');
+  const acknowledged = await query()
+    .selectFrom('supportMailDeliveries')
+    .select(['status', 'submissionId'])
+    .where(
+      'ticketId',
+      'in',
+      now
+        .filter((row) => row.id === prospect.id || row.id === failed.id)
+        .map((row) => String(row.ticketId)),
+    )
+    .execute();
+  expect(acknowledged).toHaveLength(2);
+  expect(acknowledged.every((d) => d.status === 'accepted')).toBe(true);
+
   // A real ticket now uses a demo tag: the tag stays when the dataset goes.
   const demoTag = await query()
     .selectFrom('tags')
@@ -609,6 +762,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  for (const table of [
+    'supportMailboxes',
+    'supportMailMessages',
+    'supportMailThreads',
+    'supportMailDeliveries',
+  ] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
   expect(
     await query().selectFrom('ticketParticipants').select('id').execute(),
   ).toEqual([]);

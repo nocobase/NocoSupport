@@ -39,6 +39,7 @@ import {
   MAIL_OPERATIONS,
 } from '../../providers/support-mail/contracts.js';
 import {
+  fieldError,
   requireSettings,
   str,
   userIdOf,
@@ -57,6 +58,7 @@ import {
   ticketPolicy,
 } from './ticket-access.js';
 import { PRIORITIES } from '../../support/values.js';
+import { activeUsers } from '../../support/tickets.js';
 
 const Id = z.string().min(1).max(255);
 const Params = z.object({ id: Id });
@@ -88,6 +90,8 @@ const Mailbox = z.object({
 });
 const MailboxView = Mailbox.extend({
   id: Id,
+  // The demo dataset's mailbox: no account behind it, so it takes in no mail and sends none.
+  demo: z.boolean(),
   address: z.string(),
   cursor: z.string().nullable(),
   enabledAt: z.unknown(),
@@ -152,6 +156,8 @@ const claimInput = z
   .object({
     // The new ticket's title, as the person named it; mail that goes into an existing ticket leaves its title alone.
     title: z.string().trim().min(1).max(255).optional(),
+    // Whom the new ticket goes to: someone else only with `assign` on tickets, as when creating one.
+    ownerId: Id.nullable().optional(),
     contactId: Id.optional(),
     companyId: Id.optional(),
     name: z.string().trim().min(1).max(64).optional(),
@@ -286,7 +292,20 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const rows = await root()
           .repository('supportMailboxes')
           .findMany({ limit: 100 });
-        return c.json({ data: rows, meta: { total: rows.length } });
+        const demo = new Set(
+          (
+            await root()
+              .query.selectFrom('supportDemoRecords')
+              .select('recordId')
+              .where('collection', '=', 'supportMailboxes')
+              .execute()
+          ).map((row) => str(row.recordId)),
+        );
+        const data = rows.map((row) => ({
+          ...row,
+          demo: demo.has(str(row.id)),
+        }));
+        return c.json({ data, meta: { total: data.length } });
       },
     );
     routes.get(
@@ -1003,6 +1022,27 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         async (c) => {
           const { id } = c.req.valid('param');
           const input = c.req.valid('json');
+          const ownerId =
+            action === 'claim'
+              ? (input as z.infer<typeof claimInput>).ownerId
+              : null;
+          if (ownerId) {
+            if (
+              ownerId !== userIdOf(c) &&
+              !(await ticketPolicy(c.get('authz'), 'assign'))
+            )
+              throw fieldError(
+                'ownerId',
+                'OWNER_INVALID',
+                'Without `assign`, only yourself can be the owner.',
+              );
+            if (!(await activeUsers(root(), [ownerId])).has(ownerId))
+              throw fieldError(
+                'ownerId',
+                'OWNER_INVALID',
+                'The owner does not exist or is disabled.',
+              );
+          }
           const prepared =
             action === 'claim' ? await service().prepareClaim(id) : undefined;
           const result = await executeIdempotentMutation({

@@ -3,6 +3,8 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { useIntakeChanged } from '../live.js';
+
 const PENDING_MAIL_COUNT_KEY = ['support', 'pendingMail', 'count'] as const;
 
 // Mail arrives on the mailbox's own schedule, checked every minute, so the count follows at the same pace.
@@ -30,6 +32,15 @@ export function usePendingMailBadge(): Readonly<Record<string, number>> {
     refetchInterval: REFRESH_MS,
     staleTime: 30_000,
   });
+  // Read again at once when mail comes in or is dealt with, besides the minute.
+  const queryClient = useQueryClient();
+  useIntakeChanged(
+    'mail',
+    () => {
+      void queryClient.invalidateQueries({ queryKey: PENDING_MAIL_COUNT_KEY });
+    },
+    access.can,
+  );
   const total = access.can && !query.error ? (query.data?.meta.total ?? 0) : 0;
   return useMemo(() => ({ pendingMail: total }), [total]);
 }

@@ -836,7 +836,11 @@ const enUS = {
     acknowledge: 'Acknowledgement',
     sync: 'Mail checks',
     syncFailed: 'Mail checks need attention',
-    pollHint: 'Checked every minute',
+    pollHint: 'Checked every 15 seconds',
+    demo: 'Demo',
+    demoNoMail: 'Demo mailbox: no mail in or out',
+    demoHint:
+      'This mailbox comes with the demo data and has no real account behind it: it takes in no new mail, and replies and acknowledgements are recorded, not sent. It goes when the demo data is removed.',
     refresh: 'Refresh',
     addMailbox: 'Add support mailbox',
     editMailbox: 'Edit support mailbox',
