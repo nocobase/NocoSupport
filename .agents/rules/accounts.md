@@ -7,7 +7,7 @@ User accounts are the Users plugin's; this application decides what may happen t
 The Users plugin deletes an account only when some role scope implements both `assertCanDelete` and `onDelete`; this application's scope does, so `DELETE /api/users/:userId?confirm=true` (with `user` `delete`, and an operation key) works. It is refused while something still rests on the account:
 
 - `CUSTOMER_ACCOUNT_DELETE`: a customer portal account. Portal access is turned off on the contact instead, which disables the account.
-- `USER_HAS_OPEN_WORK`: the person owns an open ticket, a task not done, a company or a contact, or is the approver of a pending approval. Hand them over first.
+- `USER_HAS_OPEN_WORK`: the person owns an open ticket, a task not done, a company or a contact, is the approver of a pending approval, or is who an enabled external document source syncs as. Hand them over first (another administrator saves the source again, or turns it off).
 - `SERVICE_ACCOUNT_IN_USE`: the account is how an API client, a support mailbox or an IM app acts. It goes with the integration.
 
 On deletion, `onDelete` removes what only served the account: its ticket participations, assistant conversation links and portal read marks. History, such as timeline entries and settings changes, keeps naming it; the plugin keeps the identity, which can no longer sign in or appear in lists.

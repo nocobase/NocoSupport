@@ -73,7 +73,6 @@
     "eslint": "^10.0.0",
     "eventsource-parser": "3.1.0",
     "ignore": "^7.0.6",
-    "jsdom": "^30.0.1",
     "knex": "^3.1.0",
     "lucide-react": "^0.487.0",
     "next-themes": "^0.4.6",
@@ -193,6 +192,7 @@
     "html-to-text": "10.0.1",
     "iso-3166-2": "^1.0.0",
     "jose": "6.2.13",
+    "jsdom": "^30.0.1",
     "marked": "17.0.6",
     "zod": "^4.6.5"
   },

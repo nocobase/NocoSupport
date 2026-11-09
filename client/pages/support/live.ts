@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 // The server's topics (server/providers/support-live.ts): which tickets changed, and that mail or form requests did.
 export const TICKETS_TOPIC = 'support:tickets';
 export const INTAKE_TOPIC = 'support:intake';
+// server/providers/support-knowledge-sources.ts: an external document source changed, or its sync moved on.
+export const KNOWLEDGE_SOURCES_TOPIC = 'support:knowledge-sources';
 
 interface TicketsChanged {
   readonly ids: readonly string[];
@@ -51,6 +53,22 @@ export function useIntakeChanged(
     (event) => {
       if (event.payload.kind === kind) settle(null);
     },
+    {
+      onReady: () => {
+        if (readyRef.current) settle(null);
+        readyRef.current = true;
+      },
+    },
+  );
+}
+
+/** Calls back as an external document source changes or its sync moves on, and after the connection comes back. */
+export function useKnowledgeSourcesChanged(onChange: () => void): void {
+  const settle = useSettled(() => onChange());
+  const readyRef = useRef(false);
+  useRealtimeTopic<{ readonly id: string }>(
+    KNOWLEDGE_SOURCES_TOPIC,
+    () => settle(null),
     {
       onReady: () => {
         if (readyRef.current) settle(null);

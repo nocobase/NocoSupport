@@ -16,6 +16,7 @@ import SupportProvider from './support.js';
 import SupportLiveProvider from './support-live.js';
 import SupportAgentsProvider from './support-agents.js';
 import SupportKnowledgeProvider from './support-knowledge.js';
+import SupportKnowledgeSourcesProvider from './support-knowledge-sources.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
@@ -35,6 +36,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportWechatProvider,
   SupportGithubProvider,
   SupportKnowledgeProvider,
+  SupportKnowledgeSourcesProvider,
   SupportAgentsProvider,
   DemoProvider,
 ];

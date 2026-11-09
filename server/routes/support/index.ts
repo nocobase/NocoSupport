@@ -15,6 +15,8 @@ import { Hono } from 'hono';
 
 import { agentRunRoutes } from './agent-runs.js';
 import { helpCenterRoutes } from './help-center.js';
+import { knowledgeSourceRoutes } from './knowledge-sources.js';
+import { supportKnowledgeSourcesToken } from '../../providers/support-knowledge-sources.js';
 import { ticketAssistantRoutes } from './ticket-assistant.js';
 import { approvalSettingsRoutes } from './approval-settings.js';
 import { approvalRoutes } from './approvals.js';
@@ -277,6 +279,16 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       helpCenterRoutes(database, () => app.container.resolve(knowledgeToken)),
+    );
+    router.route(
+      '/',
+      knowledgeSourceRoutes({
+        database,
+        authenticate,
+        authorization,
+        knowledge: () => app.container.resolve(knowledgeToken),
+        sources: () => app.container.resolve(supportKnowledgeSourcesToken),
+      }),
     );
     router.route(
       '/',

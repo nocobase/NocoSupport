@@ -12,6 +12,8 @@ interface Citation {
   readonly docId: string;
   readonly title: string;
   readonly scope: string;
+  /** The page an external document was read from. */
+  readonly url?: string;
 }
 /** `GET tickets/:id/agentDrafts/:runId`. */
 interface DraftRun {
@@ -172,7 +174,18 @@ export function AgentDraft({
         <ul className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
           {draft.citations.map((citation) => (
             <li key={citation.docId}>
-              {citation.title}
+              {citation.url ? (
+                <a
+                  href={citation.url}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='hover:text-foreground underline-offset-2 hover:underline'
+                >
+                  {citation.title}
+                </a>
+              ) : (
+                citation.title
+              )}
               {citation.scope === 'internal'
                 ? ` (${t('knowledge.spaces.internal')})`
                 : ''}

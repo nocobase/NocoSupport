@@ -135,18 +135,19 @@ Standard Repository writes require an operation key through the registered submi
 
 ## Index
 
-| Read                                                                   | When                                                                                                         |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [.agents/rules/workspace.md](.agents/rules/workspace.md)               | Adding internal packages or changing workspace development and validation                                    |
-| [.agents/rules/components.md](.agents/rules/components.md)             | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                  |
-| [.agents/rules/shell.md](.agents/rules/shell.md)                       | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                   |
-| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md) | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform |
-| [.agents/rules/demo-data.md](.agents/rules/demo-data.md)               | Changing the demo dataset, or adding a business table its removal must cover                                 |
-| [.agents/rules/api-channel.md](.agents/rules/api-channel.md)           | Changing the customer-facing API, its keys, or adding a ticket source                                        |
-| [.agents/rules/external-tasks.md](.agents/rules/external-tasks.md)     | Changing tasks that follow a GitHub issue, or adding another platform                                        |
-| [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)             | Changing what agents do on tickets, their runs, or the Agent settings                                        |
-| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)         | Adding a page over tickets or channel intake, or writing those tables outside a Repository                   |
-| [.agents/rules/accounts.md](.agents/rules/accounts.md)                 | Deleting accounts, or adding a table that holds a user id                                                    |
+| Read                                                                     | When                                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| [.agents/rules/workspace.md](.agents/rules/workspace.md)                 | Adding internal packages or changing workspace development and validation                                    |
+| [.agents/rules/components.md](.agents/rules/components.md)               | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                  |
+| [.agents/rules/shell.md](.agents/rules/shell.md)                         | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                   |
+| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)   | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform |
+| [.agents/rules/demo-data.md](.agents/rules/demo-data.md)                 | Changing the demo dataset, or adding a business table its removal must cover                                 |
+| [.agents/rules/api-channel.md](.agents/rules/api-channel.md)             | Changing the customer-facing API, its keys, or adding a ticket source                                        |
+| [.agents/rules/external-tasks.md](.agents/rules/external-tasks.md)       | Changing tasks that follow a GitHub issue, or adding another platform                                        |
+| [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)               | Changing what agents do on tickets, their runs, or the Agent settings                                        |
+| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)           | Adding a page over tickets or channel intake, or writing those tables outside a Repository                   |
+| [.agents/rules/accounts.md](.agents/rules/accounts.md)                   | Deleting accounts, or adding a table that holds a user id                                                    |
+| [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md) | Changing how external documents are read into the help space, or their citations                             |
 
 ## Visible and manageable role assignments
 

@@ -1,0 +1,450 @@
+import { randomUUID } from 'node:crypto';
+
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  emptyResponse,
+  listResponse,
+} from '@nocobase/app-server/router';
+import type { DatabaseManager } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import type { SupportKnowledgeSources } from '../../providers/support-knowledge-sources.js';
+import {
+  FetchRefused,
+  parsePublicUrl,
+} from '../../support/knowledge-sources/fetch.js';
+import {
+  FREQUENCIES,
+  ABANDONED_AFTER,
+  isRunning,
+  MOST_PAGES,
+  SOURCE_KINDS,
+} from '../../support/knowledge-sources/sync.js';
+import {
+  fieldError,
+  iso,
+  notFound,
+  str,
+  SUPPORT_DOMAIN,
+  text,
+  type SupportEnv,
+  userIdOf,
+} from './shared.js';
+
+// External documents (.agents/rules/knowledge-sources.md): the sites whose pages the help space keeps as articles.
+// Reading them needs the knowledge base's `read.all`, changing them its `edit.all`: they write articles into it, as
+// whoever saved the source last.
+
+type Row = Record<string, unknown>;
+const tags = ['External documents'];
+
+const Source = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  kind: z.enum(SOURCE_KINDS),
+  pathPrefix: z.string().nullable(),
+  frequency: z.enum(FREQUENCIES),
+  enabled: z.boolean(),
+  folderId: z.string().nullable(),
+  status: z.enum(['idle', 'syncing']),
+  syncTotal: z.number().int().nullable(),
+  syncDone: z.number().int().nullable(),
+  lastSyncAt: z.string().nullable(),
+  lastOutcome: z.enum(['succeeded', 'partial', 'failed']).nullable(),
+  lastError: z.string().nullable(),
+  pageCount: z.number().int(),
+  failedCount: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const Page = z.object({
+  id: z.string(),
+  url: z.string(),
+  title: z.string(),
+  docId: z.string().nullable(),
+  error: z.string().nullable(),
+  fetchedAt: z.string().nullable(),
+  lastSeenAt: z.string(),
+});
+
+const SourceInput = z.object({
+  title: z.string().trim().min(1).max(255),
+  url: z.string().trim().min(1).max(2048),
+  kind: z.enum(SOURCE_KINDS),
+  pathPrefix: z.string().trim().max(512).nullable().optional(),
+  frequency: z.enum(FREQUENCIES),
+  enabled: z.boolean(),
+});
+
+const Params = z.object({ sourceId: z.string().uuid() });
+
+function sourceView(row: Row): z.infer<typeof Source> {
+  return {
+    id: str(row.id),
+    title: str(row.title),
+    url: str(row.url),
+    kind: str(row.kind) === 'sitemap' ? 'sitemap' : 'page',
+    pathPrefix: text(row.pathPrefix),
+    frequency: str(row.frequency) === 'weekly' ? 'weekly' : 'daily',
+    enabled: Boolean(row.enabled),
+    folderId: text(row.folderId),
+    // A sync a restart cut short reads as not running, so that it can be started again.
+    status: isRunning(row) ? 'syncing' : 'idle',
+    syncTotal:
+      isRunning(row) && row.syncTotal != null ? Number(row.syncTotal) : null,
+    syncDone:
+      isRunning(row) && row.syncDone != null ? Number(row.syncDone) : null,
+    lastSyncAt: row.lastSyncAt ? iso(row.lastSyncAt) : null,
+    lastOutcome: (text(row.lastOutcome) ?? null) as z.infer<
+      typeof Source
+    >['lastOutcome'],
+    lastError: text(row.lastError),
+    pageCount: Number(row.pageCount ?? 0),
+    failedCount: Number(row.failedCount ?? 0),
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+const sourceNotFound = () =>
+  notFound('KNOWLEDGE_SOURCE_NOT_FOUND', 'There is no such source.');
+const syncing = () =>
+  new ApiError({
+    status: 'ABORTED',
+    reason: 'KNOWLEDGE_SOURCE_SYNCING',
+    domain: SUPPORT_DOMAIN,
+    message: 'The source is being synced; try again when it is done.',
+  });
+
+/** The address as it is stored, or the field's violation. */
+function addressOf(value: string): string {
+  try {
+    return parsePublicUrl(value).href;
+  } catch (error) {
+    throw fieldError(
+      'url',
+      error instanceof FetchRefused ? error.code : 'URL_INVALID',
+      'Give an http or https address.',
+    );
+  }
+}
+
+const prefixOf = (value: string | null | undefined): string | null => {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+};
+
+export function knowledgeSourceRoutes(options: {
+  readonly database: DatabaseManager;
+  readonly authenticate: MiddlewareHandler;
+  readonly authorization: MiddlewareHandler;
+  readonly knowledge: () => Knowledge;
+  readonly sources: () => SupportKnowledgeSources;
+}): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = options;
+  const routes = new Hono<SupportEnv>();
+  const root = () => database.connection();
+  const kb =
+    (action: 'read.all' | 'edit.all'): MiddlewareHandler<SupportEnv> =>
+    async (c, next) => {
+      await c.get('authz').require({
+        resource: { type: 'kb', id: 'kb.knowledge' },
+        action,
+      });
+      return next();
+    };
+  const read = kb('read.all');
+  const update = kb('edit.all');
+  const description = (action: 'read' | 'update', more = '') =>
+    `Requires the knowledge base's \`${action === 'read' ? 'read.all' : 'edit.all'}\`${more}.`;
+  const writeNote = ', since the sync writes as whoever saved the source';
+
+  const find = async (id: string): Promise<Row> => {
+    const row = await root()
+      .query.selectFrom('supportKnowledgeSources')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
+    if (!row) throw sourceNotFound();
+    return row;
+  };
+
+  routes.get(
+    '/knowledgeSources',
+    authenticate,
+    authorization,
+    read,
+    describeRoute({
+      tags,
+      summary: 'List the external document sources',
+      operationId: 'listKnowledgeSources',
+      description: `${description('read')} Newest first.`,
+      responses: { '200': listResponse(Source), ...apiErrorResponses },
+    }),
+    async (c) => {
+      const rows = await root()
+        .query.selectFrom('supportKnowledgeSources')
+        .selectAll()
+        .orderBy('createdAt', 'desc')
+        .execute();
+      return c.json({
+        data: rows.map(sourceView),
+        meta: { total: rows.length },
+      });
+    },
+  );
+
+  routes.post(
+    '/knowledgeSources',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Add an external document source',
+      operationId: 'createKnowledgeSource',
+      description: `${description('update', writeNote)}. A \`page\` is one page; a \`sitemap\` is a sitemap's address, or a site's, whose robots.txt names its sitemap; at most ${MOST_PAGES} of its pages under \`pathPrefix\` are kept. A source that is on starts its first sync at once.`,
+      responses: { '200': dataResponse(Source), ...apiErrorResponses },
+    }),
+    apiValidator('json', SourceInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const now = new Date();
+      const id = randomUUID();
+      await root()
+        .query.insertInto('supportKnowledgeSources')
+        .values({
+          id,
+          title: input.title,
+          url: addressOf(input.url),
+          kind: input.kind,
+          pathPrefix:
+            input.kind === 'sitemap' ? prefixOf(input.pathPrefix) : null,
+          frequency: input.frequency,
+          enabled: input.enabled,
+          folderId: null,
+          authorId: userIdOf(c),
+          status: 'idle',
+          syncStartedAt: null,
+          lastSyncAt: null,
+          lastOutcome: null,
+          lastError: null,
+          pageCount: 0,
+          failedCount: 0,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+      if (input.enabled) await options.sources().start(id);
+      return c.json({ data: sourceView(await find(id)) });
+    },
+  );
+
+  routes.put(
+    '/knowledgeSources/:sourceId',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Change an external document source',
+      operationId: 'updateKnowledgeSource',
+      description: `${description('update', writeNote)}. Its next sync writes as the caller. Refused while it syncs (\`KNOWLEDGE_SOURCE_SYNCING\`).`,
+      responses: {
+        '200': dataResponse(Source),
+        ...apiErrorResponses,
+        '409': apiErrorResponse(
+          409,
+          'It is being synced (`KNOWLEDGE_SOURCE_SYNCING`).',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    apiValidator('json', SourceInput),
+    async (c) => {
+      const { sourceId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const row = await find(sourceId);
+      if (isRunning(row)) throw syncing();
+      const now = new Date();
+      const result = await root()
+        .query.updateTable('supportKnowledgeSources')
+        .set({
+          title: input.title,
+          url: addressOf(input.url),
+          kind: input.kind,
+          pathPrefix:
+            input.kind === 'sitemap' ? prefixOf(input.pathPrefix) : null,
+          frequency: input.frequency,
+          enabled: input.enabled,
+          authorId: userIdOf(c),
+          // What a sync a restart cut short left goes with it.
+          status: 'idle',
+          syncStartedAt: null,
+          syncTotal: null,
+          syncDone: null,
+          updatedAt: now,
+        })
+        .where('id', '=', sourceId)
+        .where((eb) =>
+          eb.or([
+            eb('status', '<>', 'syncing'),
+            eb('updatedAt', '<', new Date(now.getTime() - ABANDONED_AFTER)),
+          ]),
+        )
+        .execute();
+      if (result.updatedCount !== 1) throw syncing();
+      return c.json({ data: sourceView(await find(sourceId)) });
+    },
+  );
+
+  routes.post(
+    '/knowledgeSources/:sourceId/sync',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Sync an external document source now',
+      operationId: 'syncKnowledgeSource',
+      description: `${description('update')} Starts the sync and answers at once, the source showing \`syncing\`.`,
+      responses: {
+        '200': dataResponse(Source),
+        ...apiErrorResponses,
+        '409': apiErrorResponse(
+          409,
+          'It is already being synced (`KNOWLEDGE_SOURCE_SYNCING`).',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { sourceId } = c.req.valid('param');
+      await find(sourceId);
+      if (!(await options.sources().start(sourceId))) throw syncing();
+      return c.json({ data: sourceView(await find(sourceId)) });
+    },
+  );
+
+  routes.post(
+    '/knowledgeSources/:sourceId/cancel',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Stop an external document source’s sync',
+      operationId: 'cancelKnowledgeSourceSync',
+      description: `${description('update')} The source is free at once and the sync stops before its next page; the articles it already wrote stay, nothing is archived, and the last finished sync's outcome stays. Answers the source whether or not a sync was running.`,
+      responses: { '200': dataResponse(Source), ...apiErrorResponses },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { sourceId } = c.req.valid('param');
+      await find(sourceId);
+      await options.sources().cancel(sourceId);
+      return c.json({ data: sourceView(await find(sourceId)) });
+    },
+  );
+
+  routes.get(
+    '/knowledgeSources/:sourceId/pages',
+    authenticate,
+    authorization,
+    read,
+    describeRoute({
+      tags,
+      summary: 'List the pages of an external document source',
+      operationId: 'listKnowledgeSourcePages',
+      description: `${description('read')} What its last sync found: each page, the article it is, or why it could not be read. Failures first.`,
+      responses: { '200': listResponse(Page), ...apiErrorResponses },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { sourceId } = c.req.valid('param');
+      await find(sourceId);
+      const rows = await root()
+        .query.selectFrom('supportKnowledgePages')
+        .selectAll()
+        .where('sourceId', '=', sourceId)
+        .orderBy('url', 'asc')
+        .execute();
+      const data = rows
+        .map((row) => ({
+          id: str(row.id),
+          url: str(row.url),
+          title: str(row.title),
+          docId: text(row.docId),
+          error: text(row.error),
+          fetchedAt: row.fetchedAt ? iso(row.fetchedAt) : null,
+          lastSeenAt: iso(row.lastSeenAt),
+        }))
+        .sort((a, b) => Number(Boolean(b.error)) - Number(Boolean(a.error)));
+      return c.json({ data, meta: { total: data.length } });
+    },
+  );
+
+  routes.delete(
+    '/knowledgeSources/:sourceId',
+    authenticate,
+    authorization,
+    update,
+    describeRoute({
+      tags,
+      summary: 'Remove an external document source',
+      operationId: 'deleteKnowledgeSource',
+      description: `${description('update', writeNote)}. Its articles and their folder go to the knowledge base's archive. Refused while it syncs (\`KNOWLEDGE_SOURCE_SYNCING\`).`,
+      responses: {
+        '204': emptyResponse('Removed.'),
+        ...apiErrorResponses,
+        '409': apiErrorResponse(
+          409,
+          'It is being synced (`KNOWLEDGE_SOURCE_SYNCING`).',
+        ),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const { sourceId } = c.req.valid('param');
+      const row = await find(sourceId);
+      if (isRunning(row)) throw syncing();
+      const docs = options.knowledge().docs;
+      const reader = { userId: userIdOf(c) };
+      const pages = await root()
+        .query.selectFrom('supportKnowledgePages')
+        .select(['docId'])
+        .where('sourceId', '=', sourceId)
+        .execute();
+      for (const id of [
+        ...pages.map((page) => str(page.docId)),
+        str(row.folderId),
+      ].filter(Boolean)) {
+        const doc = await docs.get(reader, id).catch(() => null);
+        if (doc && !doc.archivedAt) await docs.archive(reader, id);
+      }
+      await database.transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportKnowledgePages')
+          .where('sourceId', '=', sourceId)
+          .execute();
+        await connection.query
+          .deleteFrom('supportKnowledgeSources')
+          .where('id', '=', sourceId)
+          .execute();
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  return routes;
+}

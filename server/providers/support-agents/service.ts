@@ -32,6 +32,7 @@ import {
   writeTicketEntry,
   type ReplyMail,
 } from '../../support/ticket-reply.js';
+import { sourceUrls } from '../../support/knowledge-sources/sync.js';
 import { parseJson, sortableId } from '../../support/ticket-rows.js';
 import {
   asksForAPerson,
@@ -40,6 +41,7 @@ import {
   draftSubject,
   parseCustomerReply,
   type CustomerReplyResult,
+  type DraftSource,
   findSources,
   parseDraft,
   parseQueries,
@@ -179,6 +181,21 @@ export class SupportAgentService {
   /** The method a run follows: the library's current version, else what shipped. */
   private skill(name: ShippedSkill): Promise<Skill> {
     return readSkill(name, { library: this.skills(), connection: this.root() });
+  }
+
+  /** Sources with the page each external document was read from, so that a citation can link it. */
+  private async linked(
+    sources: readonly DraftSource[],
+  ): Promise<readonly DraftSource[]> {
+    const urls = await sourceUrls(
+      this.root(),
+      sources.map((source) => source.docId),
+    );
+    return sources.map((source) =>
+      urls.has(source.docId)
+        ? { ...source, url: urls.get(source.docId) }
+        : source,
+    );
   }
 
   private root(): DatabaseConnection {
@@ -434,11 +451,13 @@ export class SupportAgentService {
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
       // What a customer is told rests only on what any customer may read.
-      const sources = await findSources(
-        this.knowledge(),
-        HELP_CENTER_READER,
-        parseQueries(looked.text),
-        [HELP_SPACE],
+      const sources = await this.linked(
+        await findSources(
+          this.knowledge(),
+          HELP_CENTER_READER,
+          parseQueries(looked.text),
+          [HELP_SPACE],
+        ),
       );
       return {
         ...customerReplyRequest(skill.text, subject.ticket, sources),
@@ -569,10 +588,12 @@ export class SupportAgentService {
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
-      const sources = await findSources(
-        this.knowledge(),
-        { userId: str(run.authorizedById) },
-        parseQueries(looked.text),
+      const sources = await this.linked(
+        await findSources(
+          this.knowledge(),
+          { userId: str(run.authorizedById) },
+          parseQueries(looked.text),
+        ),
       );
       return {
         ...draftRequest(skill.text, subject.ticket, sources),

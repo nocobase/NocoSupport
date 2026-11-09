@@ -10,6 +10,7 @@ import {
   Cpu,
   DatabaseZap,
   FileClock,
+  Globe,
   History,
   Home,
   Inbox,
@@ -754,6 +755,45 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
         componentLoader: () =>
           import('./pages/support/knowledge-gaps/index.js'),
+      },
+      {
+        // Other websites whose pages the Public space keeps as articles. Under the knowledge base's page grant, as the
+        // gaps are; what a person may change is the knowledge base's own `edit.all`, which the API checks.
+        name: 'knowledgeSources',
+        path: '/knowledge-sources',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'knowledge' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.knowledgeSources', icon: Globe },
+        componentLoader: () =>
+          import('./pages/support/knowledge-sources/index.js'),
+        children: [
+          {
+            // A source, added or edited in a drawer over the list.
+            name: 'knowledgeSourceNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'kb', id: 'kb.knowledge' },
+              action: 'edit.all',
+            },
+            breadcrumb: { title: 'knowledgeSources.add' },
+            componentLoader: () =>
+              import('./pages/support/knowledge-sources/editor.js'),
+          },
+          {
+            name: 'knowledgeSourceEdit',
+            path: ':sourceId/edit',
+            authz: {
+              resource: { type: 'kb', id: 'kb.knowledge' },
+              action: 'edit.all',
+            },
+            breadcrumb: { title: 'knowledgeSources.edit' },
+            componentLoader: () =>
+              import('./pages/support/knowledge-sources/editor.js'),
+          },
+        ],
       },
       {
         // The Agents plugin's skill library, where the agents' methods are read and edited (the support skills are put

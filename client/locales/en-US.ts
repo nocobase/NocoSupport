@@ -344,6 +344,82 @@ const enUS = {
     back: 'Back to the help center',
     notFound: 'This article could not be found.',
   },
+  knowledgeSources: {
+    title: 'External documents',
+    description:
+      'Keep pages of other websites, such as your product documentation, in the Public space: one folder per source, one article per page, read again on a schedule. Agents and the help center use them like any article.',
+    add: 'Add source',
+    edit: 'Edit source',
+    remove: 'Remove',
+    save: 'Save',
+    syncNow: 'Sync now',
+    empty: 'No external documents yet.',
+    actionsMenu: 'Actions for {{title}}',
+    added: 'Added {{title}}; the first sync has started',
+    saved: 'Saved {{title}}',
+    removed: 'Removed {{title}}; its articles are in the archive',
+    syncStarted: 'Syncing {{title}}',
+    busy: 'This source is syncing. Try again when it is done.',
+    required: 'Give a name and an address.',
+    invalidUrl: 'Give an http or https address.',
+    removeTitle: 'Remove {{title}}?',
+    removeDescription:
+      'Its articles and their folder go to the knowledge base archive, where they can still be restored.',
+    limits:
+      'Public pages only, at most 500 per source. Pages that need a sign-in or only show their text after running scripts cannot be read. Each sync replaces changes made to these articles by hand.',
+    titleHint: 'Also the name of its folder in the Public space.',
+    urlHint: {
+      sitemap:
+        'The site’s home page is enough, such as https://docs.nocobase.com/ : its sitemap is found through its robots.txt, and every page is read from it. You can also give the sitemap’s own address (sitemap.xml).',
+      page: 'The full address of the one page to keep, such as https://docs.nocobase.com/zh-CN/guides/ .',
+    },
+    pathPrefixHint:
+      'Keep only the pages in one folder of the site: the path after the domain. With /zh-CN/guides, only https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
+    never: 'Not synced yet',
+    syncing: 'Syncing…',
+    syncingProgress: 'Syncing {{done}}/{{total}}',
+    stop: 'Stop sync',
+    stopped: 'Stopped syncing “{{title}}”. The articles it already read stay.',
+    lockedWhileSyncing:
+      'This source is syncing. It can be changed once the sync is done.',
+    off: 'Off',
+    failedPages_one: '{{count}} failed',
+    failedPages_other: '{{count}} failed',
+    failuresTitle: 'Pages {{title}} could not keep',
+    fields: {
+      title: 'Name',
+      url: 'Address',
+      kind: 'Type',
+      pathPrefix: 'Path prefix',
+      frequency: 'Sync',
+      enabled: 'Sync on schedule',
+      pages: 'Articles',
+      lastSync: 'Last sync',
+      actions: 'Actions',
+    },
+    kind: { sitemap: 'Sitemap', page: 'Single page' },
+    frequency: { daily: 'Daily', weekly: 'Weekly' },
+    outcome: {
+      succeeded: 'Synced',
+      partial: 'Partly synced',
+      failed: 'Failed',
+    },
+    errors: {
+      URL_PRIVATE: 'The address is on a private network.',
+      ROBOTS_DISALLOWED: 'The site’s robots.txt does not allow reading it.',
+      FETCH_FAILED: 'The site could not be reached.',
+      FETCH_STATUS: 'The site answered with an error.',
+      FETCH_TOO_LARGE: 'The page is too large.',
+      FETCH_NOT_TEXT: 'It is not a web page.',
+      PAGE_EMPTY: 'No text was found on the page.',
+      PREFIX_EMPTY:
+        'No page in the sitemap is in the folder the path prefix names.',
+      SITEMAP_EMPTY: 'No pages were found in the sitemap.',
+      DOC_REFUSED:
+        'The article could not be written. Whoever saved the source last may no longer edit the knowledge base; save it again.',
+      other: 'The sync failed.',
+    },
+  },
   ticketAgent: {
     title: 'Agent',
     summary: 'Summary',
@@ -1332,6 +1408,7 @@ const enUS = {
     skills: 'Skills',
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
+    knowledgeSources: 'External documents',
     helpCenter: 'Help center',
     models: 'Models',
     apiClients: 'API access',
@@ -1380,6 +1457,7 @@ const enUS = {
   actions: {
     ...systemEnUS.actions,
     create: 'Create',
+    edit: 'Edit',
     add: 'Add',
     saving: 'Saving…',
     signInAgain: 'Sign in again',
@@ -3415,6 +3493,7 @@ const enUS = {
       ticket: 'Open ticket',
       task: 'Open task',
       company: 'Open company',
+      sources: 'Open external documents',
     },
     when: {
       today: 'today at {{time}}',
@@ -3422,6 +3501,11 @@ const enUS = {
       date: 'on {{date}} at {{time}}',
     },
     types: {
+      knowledgeSyncFailed: {
+        label: 'External documents not synced',
+        sentence:
+          'This source could not be read at all; its articles stay as they were. Check it on the External documents page.',
+      },
       taskSyncFailed: {
         label: 'Task lost its GitHub issue or pull request',
         sentence:
@@ -3513,6 +3597,8 @@ const enUS = {
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
     hint: {
+      knowledgeSyncFailed:
+        'When an external document source you saved last could not be synced at all',
       taskSyncFailed:
         'When a task you own can no longer read its GitHub issue or pull request',
       agentHandoff:

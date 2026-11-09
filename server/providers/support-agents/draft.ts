@@ -35,6 +35,8 @@ export interface DraftSource {
   readonly version: number;
   readonly scope: string;
   readonly excerpt: string;
+  /** The page an external document was read from (.agents/rules/knowledge-sources.md); none for an article written here. */
+  readonly url?: string | null;
 }
 
 export interface DraftResult {
@@ -163,6 +165,7 @@ export function draftRequest(
         title: source.title,
         visibility: source.scope === HELP_SPACE.scope ? 'public' : 'internal',
         excerpt: source.excerpt,
+        ...(source.url ? { url: source.url } : {}),
       })),
     }),
   };
@@ -185,8 +188,8 @@ export function parseDraft(
     citations: [...new Set(citations)].flatMap((number) => {
       const source = sources[number - 1];
       if (!source) return [];
-      const { docId, title, version, scope } = source;
-      return [{ docId, title, version, scope }];
+      const { docId, title, version, scope, url } = source;
+      return [{ docId, title, version, scope, ...(url ? { url } : {}) }];
     }),
   };
 }

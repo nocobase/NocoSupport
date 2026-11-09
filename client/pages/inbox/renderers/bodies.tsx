@@ -432,6 +432,33 @@ export function CustomerSpikeBody({
   );
 }
 
+/** An external document source could not be synced: which one, and the way to its settings. */
+export function KnowledgeSyncBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  const labels = usePropertyLabels();
+  const data = dataOf(entry);
+  return (
+    <div className='flex flex-col gap-4'>
+      <PropertyCard
+        title={t('supportInbox.types.knowledgeSyncFailed.label')}
+        variant='inline'
+        labels={labels}
+      >
+        <PropertyRow label={t('knowledgeSources.fields.title')}>
+          {nameAt(data, 'source') ?? <EmptyValue />}
+        </PropertyRow>
+      </PropertyCard>
+      <p className='text-muted-foreground text-sm'>
+        {t('supportInbox.types.knowledgeSyncFailed.sentence')}
+      </p>
+      <OpenButton onOpen={onOpen} label={t('supportInbox.open.sources')} />
+    </div>
+  );
+}
+
 /** Approval decided: the outcome with the approver's comment, and the approval's particulars. */
 export function ApprovalDecidedBody({
   entry,

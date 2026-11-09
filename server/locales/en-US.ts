@@ -21,6 +21,10 @@ const enUS = {
       title: '{{company}} sent {{tickets}} tickets this week',
       body: 'Its usual week has about {{usual}}.',
     },
+    knowledgeSyncFailed: {
+      title: 'External documents from {{label}} could not be synced',
+      body: '{{error}}',
+    },
     agentRunFailed: {
       title: 'An agent could not work on {{label}}',
       body: '{{title}}',

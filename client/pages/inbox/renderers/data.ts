@@ -24,6 +24,7 @@ export const NOTICE_TYPES = [
   'agentRunFailed',
   'agentHandoff',
   'customerSpike',
+  'knowledgeSyncFailed',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 

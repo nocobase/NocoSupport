@@ -179,11 +179,13 @@ async function assertNothingRestsOn(
     await any('approvals', 'approverId', ['status', '=', 'pending']),
     await any('companies', 'ownerId'),
     await any('contacts', 'ownerId'),
+    // An external document source syncs as whoever saved it last (.agents/rules/knowledge-sources.md).
+    await any('supportKnowledgeSources', 'authorId', ['enabled', '=', true]),
   ];
   if (work.some(Boolean))
     throw new UserRoleScopeError(
       'USER_HAS_OPEN_WORK',
-      'This person still owns open tickets, tasks, pending approvals, companies or contacts: hand them over first.',
+      'This person still owns open tickets, tasks, pending approvals, companies or contacts, or an external document source syncs as them: hand them over first.',
     );
   for (const table of SERVICE_ACCOUNT_TABLES)
     if (await any(table, 'serviceUserId'))

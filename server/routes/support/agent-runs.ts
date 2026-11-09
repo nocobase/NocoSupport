@@ -83,6 +83,8 @@ const Citation = z.object({
   title: z.string(),
   version: z.number().int(),
   scope: z.string(),
+  /** The page an external document was read from. */
+  url: z.string().optional(),
 });
 const AgentRun = z
   .object({

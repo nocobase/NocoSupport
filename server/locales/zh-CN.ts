@@ -18,6 +18,10 @@ const zhCN: AppServerResource = {
       title: '{{company}} 本周提了 {{tickets}} 张工单',
       body: '平时每周大约 {{usual}} 张。',
     },
+    knowledgeSyncFailed: {
+      title: '外部文档“{{label}}”同步失败',
+      body: '{{error}}',
+    },
     agentRunFailed: {
       title: 'Agent 没能处理 {{label}}',
       body: '{{title}}',

@@ -322,6 +322,79 @@ const zhCN: AppResource = {
     back: '返回帮助中心',
     notFound: '没有找到这篇文章。',
   },
+  knowledgeSources: {
+    title: '外部文档',
+    description:
+      '把其他网站的页面（比如产品文档）同步到“公开”空间：每个来源一个文件夹，每个页面一篇文章，按计划重新读取。Agent 和帮助中心会像普通文章一样使用它们。',
+    add: '添加来源',
+    edit: '编辑来源',
+    remove: '移除',
+    save: '保存',
+    syncNow: '立即同步',
+    empty: '还没有外部文档。',
+    actionsMenu: '{{title}}的操作',
+    added: '已添加“{{title}}”，开始第一次同步',
+    saved: '已保存“{{title}}”',
+    removed: '已移除“{{title}}”，文章已移到归档',
+    syncStarted: '正在同步“{{title}}”',
+    busy: '这个来源正在同步，请稍后再试。',
+    required: '请填写名称和地址。',
+    invalidUrl: '请填写 http 或 https 地址。',
+    removeTitle: '移除“{{title}}”？',
+    removeDescription: '它的文章和文件夹会移到知识库归档，之后仍可恢复。',
+    limits:
+      '只读取公开页面，每个来源最多 500 页。需要登录、或要运行脚本才显示正文的页面读不到。每次同步都会覆盖对这些文章的手动修改。',
+    titleHint: '也是它在“公开”空间里的文件夹名称。',
+    urlHint: {
+      sitemap:
+        '填网站首页即可，比如 https://docs.nocobase.com/ ，会从它的 robots.txt 找到站点地图，再读出全部页面；也可以直接填站点地图（sitemap.xml）的地址。',
+      page: '要同步的那一个页面的完整地址，比如 https://docs.nocobase.com/zh-CN/guides/ 。',
+    },
+    pathPrefixHint:
+      '只同步网站里某个目录下的页面，填域名后面的路径。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides/ 及其下的页面，不包括 /zh-CN/guides-old/ 这类名字相近的目录。留空则同步全部页面。',
+    never: '尚未同步',
+    syncing: '同步中…',
+    syncingProgress: '同步中 {{done}}/{{total}}',
+    stop: '停止同步',
+    stopped: '已停止同步“{{title}}”，已读取的文章会保留。',
+    lockedWhileSyncing: '这个来源正在同步，同步结束后才能修改。',
+    off: '已关闭',
+    failedPages_one: '{{count}} 页失败',
+    failedPages_other: '{{count}} 页失败',
+    failuresTitle: '“{{title}}”同步失败的页面',
+    fields: {
+      title: '名称',
+      url: '地址',
+      kind: '类型',
+      pathPrefix: '路径前缀',
+      frequency: '同步',
+      enabled: '按计划同步',
+      pages: '文章',
+      lastSync: '上次同步',
+      actions: '操作',
+    },
+    kind: { sitemap: '站点地图', page: '单个页面' },
+    frequency: { daily: '每天', weekly: '每周' },
+    outcome: {
+      succeeded: '已同步',
+      partial: '部分同步',
+      failed: '失败',
+    },
+    errors: {
+      URL_PRIVATE: '地址在内部网络里。',
+      ROBOTS_DISALLOWED: '网站的 robots.txt 不允许读取。',
+      FETCH_FAILED: '连不上网站。',
+      FETCH_STATUS: '网站返回了错误。',
+      FETCH_TOO_LARGE: '页面太大。',
+      FETCH_NOT_TEXT: '不是网页。',
+      PAGE_EMPTY: '页面上没有找到正文。',
+      PREFIX_EMPTY: '站点地图里没有位于这个路径前缀目录下的页面。',
+      SITEMAP_EMPTY: '站点地图里没有找到页面。',
+      DOC_REFUSED:
+        '文章写不进去。最后保存来源的人可能已经不能编辑知识库，请重新保存一次。',
+      other: '同步失败。',
+    },
+  },
   ticketAgent: {
     title: 'Agent',
     summary: '摘要',
@@ -1208,6 +1281,7 @@ const zhCN: AppResource = {
     skills: '技能',
     knowledge: '知识库',
     knowledgeGaps: '知识缺口',
+    knowledgeSources: '外部文档',
     helpCenter: '帮助中心',
     models: '模型',
     apiClients: 'API 接入',
@@ -1254,6 +1328,7 @@ const zhCN: AppResource = {
   actions: {
     ...systemZhCN.actions,
     create: '创建',
+    edit: '编辑',
     add: '添加',
     saving: '保存中…',
     signInAgain: '重新登录',
@@ -3193,6 +3268,7 @@ const zhCN: AppResource = {
       ticket: '打开工单',
       task: '打开任务',
       company: '打开公司',
+      sources: '打开外部文档',
     },
     when: {
       today: '今天 {{time}}',
@@ -3200,6 +3276,11 @@ const zhCN: AppResource = {
       date: '{{date}} {{time}}',
     },
     types: {
+      knowledgeSyncFailed: {
+        label: '外部文档同步失败',
+        sentence:
+          '这个来源完全读取不到，它的文章保持原样。请到“外部文档”页面检查。',
+      },
       taskSyncFailed: {
         label: '任务同步不到 GitHub Issue 或 PR',
         sentence: 'GitHub 上找不到这个任务的 Issue 或 PR，请检查或取消关联。',
@@ -3281,6 +3362,7 @@ const zhCN: AppResource = {
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
+      knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
       taskSyncFailed: '你负责的任务读不到 GitHub Issue 或 PR 时',
       agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
       customerSpike: '你负责的公司本周工单比平时多出一倍以上时',
