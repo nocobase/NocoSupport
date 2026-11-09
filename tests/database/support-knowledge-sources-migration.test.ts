@@ -136,3 +136,42 @@ describeMigration('202611090040_add_support_knowledge_page_menu_order', {
     ).rejects.toThrow();
   },
 });
+
+describeMigration('202611090050_add_support_knowledge_source_exclusions', {
+  sources,
+  up: async ({ connection }) => {
+    const now = new Date();
+    // Up runs again after the rollback, over the row the first run left.
+    const id = `source-${now.getTime()}-${Math.random()}`;
+    await connection.query
+      .insertInto('supportKnowledgeSources')
+      .values({
+        id,
+        title: 'Docs',
+        url: 'https://docs.example.com/',
+        kind: 'sitemap',
+        excludePaths: '/zh-CN/\n/ja-JP/',
+        frequency: 'daily',
+        enabled: true,
+        authorId: 'user-1',
+        status: 'idle',
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    const row = await connection.query
+      .selectFrom('supportKnowledgeSources')
+      .select(['excludePaths'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+    expect(row).toEqual({ excludePaths: '/zh-CN/\n/ja-JP/' });
+  },
+  down: async ({ connection }) => {
+    await expect(
+      connection.query
+        .selectFrom('supportKnowledgeSources')
+        .select('excludePaths')
+        .execute(),
+    ).rejects.toThrow();
+  },
+});

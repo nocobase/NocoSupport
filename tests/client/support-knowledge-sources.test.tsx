@@ -241,6 +241,10 @@ it('adds a source and starts a sync now', async () => {
     within(dialog).getByLabelText(copy.fields.pathPrefix),
     '/en/',
   );
+  await userEvent.type(
+    within(dialog).getByLabelText(copy.fields.excludePaths),
+    '/en/old/',
+  );
   await userEvent.click(
     within(dialog).getByRole('button', { name: copy.save }),
   );
@@ -253,6 +257,7 @@ it('adds a source and starts a sync now', async () => {
         url: 'https://guides.example.com/sitemap.xml',
         kind: 'sitemap',
         pathPrefix: '/en/',
+        excludePaths: '/en/old/',
         frequency: 'daily',
         enabled: true,
       },

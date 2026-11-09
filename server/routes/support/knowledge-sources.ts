@@ -25,6 +25,7 @@ import {
   ABANDONED_AFTER,
   isRunning,
   MOST_PAGES,
+  pathsOf,
   SOURCE_KINDS,
 } from '../../support/knowledge-sources/sync.js';
 import { EXTERNAL_SPACE } from '../../support/knowledge-spaces.js';
@@ -52,6 +53,8 @@ const Source = z.object({
   url: z.string(),
   kind: z.enum(SOURCE_KINDS),
   pathPrefix: z.string().nullable(),
+  /** Folders left out, one per line. */
+  excludePaths: z.string().nullable(),
   frequency: z.enum(FREQUENCIES),
   enabled: z.boolean(),
   folderId: z.string().nullable(),
@@ -82,6 +85,7 @@ const SourceInput = z.object({
   url: z.string().trim().min(1).max(2048),
   kind: z.enum(SOURCE_KINDS),
   pathPrefix: z.string().trim().max(512).nullable().optional(),
+  excludePaths: z.string().trim().max(1024).nullable().optional(),
   frequency: z.enum(FREQUENCIES),
   enabled: z.boolean(),
 });
@@ -108,6 +112,7 @@ function sourceView(row: Row): z.infer<typeof Source> {
     url: str(row.url),
     kind: str(row.kind) === 'sitemap' ? 'sitemap' : 'page',
     pathPrefix: text(row.pathPrefix),
+    excludePaths: text(row.excludePaths),
     frequency: str(row.frequency) === 'weekly' ? 'weekly' : 'daily',
     enabled: Boolean(row.enabled),
     folderId: text(row.folderId),
@@ -152,10 +157,10 @@ function addressOf(value: string): string {
   }
 }
 
-const prefixOf = (value: string | null | undefined): string | null => {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+/** Folders as stored: one per line, each starting with `/`; null for none. */
+const pathsText = (value: string | null | undefined): string | null => {
+  const paths = pathsOf(value);
+  return paths.length ? paths.join('\n') : null;
 };
 
 export function knowledgeSourceRoutes(options: {
@@ -227,7 +232,7 @@ export function knowledgeSourceRoutes(options: {
       tags,
       summary: 'Add an external document source',
       operationId: 'createKnowledgeSource',
-      description: `${description('update', writeNote)}. A \`page\` is one page; a \`sitemap\` is a sitemap's address, or a site's, whose robots.txt names its sitemap; at most ${MOST_PAGES} of its pages under \`pathPrefix\` are kept. A source that is on starts its first sync at once.`,
+      description: `${description('update', writeNote)}. A \`page\` is one page; a \`sitemap\` is a sitemap's address, or a site's, whose robots.txt names its sitemap; at most ${MOST_PAGES} of its pages under one of \`pathPrefix\`'s folders (any page when empty) and under none of \`excludePaths\`' are kept; each holds folders apart by lines, commas or spaces. A source that is on starts its first sync at once.`,
       responses: { '200': dataResponse(Source), ...apiErrorResponses },
     }),
     apiValidator('json', SourceInput),
@@ -243,7 +248,9 @@ export function knowledgeSourceRoutes(options: {
           url: addressOf(input.url),
           kind: input.kind,
           pathPrefix:
-            input.kind === 'sitemap' ? prefixOf(input.pathPrefix) : null,
+            input.kind === 'sitemap' ? pathsText(input.pathPrefix) : null,
+          excludePaths:
+            input.kind === 'sitemap' ? pathsText(input.excludePaths) : null,
           frequency: input.frequency,
           enabled: input.enabled,
           folderId: null,
@@ -298,7 +305,9 @@ export function knowledgeSourceRoutes(options: {
           url: addressOf(input.url),
           kind: input.kind,
           pathPrefix:
-            input.kind === 'sitemap' ? prefixOf(input.pathPrefix) : null,
+            input.kind === 'sitemap' ? pathsText(input.pathPrefix) : null,
+          excludePaths:
+            input.kind === 'sitemap' ? pathsText(input.excludePaths) : null,
           frequency: input.frequency,
           enabled: input.enabled,
           authorId: userIdOf(c),

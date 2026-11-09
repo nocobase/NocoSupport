@@ -169,10 +169,11 @@ async function listPages(
   }
   if (!found.length) return { urls: [], error: error ?? 'SITEMAP_EMPTY' };
   const prefix = str(source.pathPrefix).trim();
+  const excluded = str(source.excludePaths).trim();
   const urls = found.flatMap((address) => {
     try {
       const page = parsePublicUrl(address);
-      if (!underPrefix(page.pathname, prefix)) return [];
+      if (!inScope(page.pathname, prefix, excluded)) return [];
       return [page.href];
     } catch {
       return [];
@@ -180,7 +181,11 @@ async function listPages(
   });
   return {
     urls: [...new Set(urls)].slice(0, MOST_PAGES),
-    error: urls.length ? null : prefix ? 'PREFIX_EMPTY' : 'SITEMAP_EMPTY',
+    error: urls.length
+      ? null
+      : prefix || excluded
+        ? 'PREFIX_EMPTY'
+        : 'SITEMAP_EMPTY',
   };
 }
 
@@ -193,6 +198,35 @@ export function underPrefix(pathname: string, prefix: string): boolean {
   const base = prefix.trim().replace(/\/+$/, '');
   if (!base) return true;
   return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+/** Folders as a source keeps them: one per line, or apart by commas or spaces, each starting with `/`. */
+export function pathsOf(value: string | null | undefined): string[] {
+  return [
+    ...new Set(
+      (value ?? '')
+        .split(/[\s,，、]+/u)
+        .filter(Boolean)
+        .map((path) => (path.startsWith('/') ? path : `/${path}`)),
+    ),
+  ];
+}
+
+/**
+ * Whether a source keeps a page: under one of its prefixes (any page when it has none), and under none of the folders
+ * it leaves out, each matched by whole path segments (`underPrefix`). Excluding `/` leaves nothing out.
+ */
+export function inScope(
+  pathname: string,
+  prefixes: string,
+  excludes: string,
+): boolean {
+  const kept = pathsOf(prefixes);
+  if (kept.length && !kept.some((path) => underPrefix(pathname, path)))
+    return false;
+  return !pathsOf(excludes).some(
+    (path) => path.replace(/\/+$/, '') !== '' && underPrefix(pathname, path),
+  );
 }
 
 type SourceUpdate = ReturnType<

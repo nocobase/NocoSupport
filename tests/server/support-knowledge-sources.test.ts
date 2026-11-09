@@ -26,6 +26,8 @@ import {
   claimSource,
   resumeAbandoned,
   runClaimed,
+  inScope,
+  pathsOf,
   sourceUrls,
   syncSource,
   underPrefix,
@@ -200,6 +202,23 @@ describe('reading a page', () => {
     expect(underPrefix('/anything', '/')).toBe(true);
   });
 
+  it('keeps the pages under any of several prefixes and none of the folders left out', () => {
+    expect(pathsOf('/core/, studio/\n/core/ /faq')).toEqual([
+      '/core/',
+      '/studio/',
+      '/faq',
+    ]);
+    // As docs.nocobase.com keeps its English pages: every page but the other languages'.
+    for (const path of ['/core/x', '/studio/', '/'])
+      expect(inScope(path, '', '/zh-CN/, /ja-JP/')).toBe(true);
+    for (const path of ['/zh-CN/core/x', '/ja-JP/'])
+      expect(inScope(path, '', '/zh-CN/, /ja-JP/')).toBe(false);
+    expect(inScope('/studio/a', '/core/, /studio/', '')).toBe(true);
+    expect(inScope('/guides/a', '/core/, /studio/', '')).toBe(false);
+    expect(inScope('/core/old/a', '/core/', '/core/old')).toBe(false);
+    expect(inScope('/core/a', '', '/')).toBe(true);
+  });
+
   it('refuses this network’s own addresses', async () => {
     const refusal = (url: string) =>
       createFetcher()
@@ -302,6 +321,7 @@ test('a source keeps its pages as help articles, follows their changes and archi
   expect(created.status).toBe(200);
   const source = created.body.data as Body;
   expect(source).toMatchObject({
+    excludePaths: null,
     pathPrefix: '/docs/',
     status: 'idle',
     pageCount: 0,

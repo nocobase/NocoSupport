@@ -375,8 +375,10 @@ const enUS = {
         'The site’s home page is enough, such as https://docs.nocobase.com/ : its sitemap is found through its robots.txt, and every page is read from it. You can also give the sitemap’s own address (sitemap.xml).',
       page: 'The full address of the one page to keep, such as https://docs.nocobase.com/zh-CN/guides/ .',
     },
+    excludePathsHint:
+      'Leave out these folders of the site, such as other languages: /zh-CN/, /ja-JP/. Separate several with commas.',
     pathPrefixHint:
-      'Keep only the pages in one folder of the site: the path after the domain. With /zh-CN/guides, only https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
+      'Keep only the pages in these folders of the site: the path after the domain, several separated by commas. With /zh-CN/guides, https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
     never: 'Not synced yet',
     syncing: 'Syncing…',
     syncingProgress: 'Syncing {{done}}/{{total}}',
@@ -405,6 +407,7 @@ const enUS = {
       url: 'Address',
       kind: 'Type',
       pathPrefix: 'Path prefix',
+      excludePaths: 'Exclude paths',
       frequency: 'Sync',
       enabled: 'Sync on schedule',
       pages: 'Pages',
@@ -427,7 +430,7 @@ const enUS = {
       FETCH_NOT_TEXT: 'It is not a web page.',
       PAGE_EMPTY: 'No text was found on the page.',
       PREFIX_EMPTY:
-        'No page in the sitemap is in the folder the path prefix names.',
+        'No page in the sitemap is left once the path prefix and exclude paths are applied.',
       SITEMAP_EMPTY: 'No pages were found in the sitemap.',
       DOC_REFUSED:
         'The article could not be written. Whoever saved the source last may no longer edit the knowledge base; save it again.',

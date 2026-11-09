@@ -44,6 +44,7 @@ interface Draft {
   readonly url: string;
   readonly kind: Kind;
   readonly pathPrefix: string;
+  readonly excludePaths: string;
   readonly frequency: Frequency;
   readonly enabled: boolean;
 }
@@ -53,16 +54,23 @@ const EMPTY: Draft = {
   url: '',
   kind: 'sitemap',
   pathPrefix: '',
+  excludePaths: '',
   frequency: 'daily',
   enabled: true,
 };
+
+/** Folders as the form shows them: on one line, apart by commas; the server keeps them one per line. */
+function listed(paths: string | null): string {
+  return (paths ?? '').split('\n').filter(Boolean).join(', ');
+}
 
 function draftOf(source: Source): Draft {
   return {
     title: source.title,
     url: source.url,
     kind: source.kind,
-    pathPrefix: source.pathPrefix ?? '',
+    pathPrefix: listed(source.pathPrefix),
+    excludePaths: listed(source.excludePaths),
     frequency: source.frequency,
     enabled: source.enabled,
   };
@@ -164,6 +172,7 @@ function SourceForm({
         json: {
           ...draft,
           pathPrefix: draft.kind === 'sitemap' ? draft.pathPrefix : null,
+          excludePaths: draft.kind === 'sitemap' ? draft.excludePaths : null,
         },
       });
       toaster.show({
@@ -304,11 +313,28 @@ function SourceForm({
                 id='source-prefix'
                 value={draft.pathPrefix}
                 maxLength={512}
-                placeholder='/zh-CN/guides'
+                placeholder='/core/, /studio/'
                 onChange={(event) => set({ pathPrefix: event.target.value })}
               />
               <FieldDescription>
                 {t('knowledgeSources.pathPrefixHint')}
+              </FieldDescription>
+            </Field>
+          ) : null}
+          {draft.kind === 'sitemap' ? (
+            <Field>
+              <FieldLabel htmlFor='source-exclude'>
+                {t('knowledgeSources.fields.excludePaths')}
+              </FieldLabel>
+              <Input
+                id='source-exclude'
+                value={draft.excludePaths}
+                maxLength={1024}
+                placeholder='/zh-CN/, /ja-JP/'
+                onChange={(event) => set({ excludePaths: event.target.value })}
+              />
+              <FieldDescription>
+                {t('knowledgeSources.excludePathsHint')}
               </FieldDescription>
             </Field>
           ) : null}

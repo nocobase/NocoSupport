@@ -8,6 +8,8 @@ export interface Source {
   readonly url: string;
   readonly kind: Kind;
   readonly pathPrefix: string | null;
+  /** Folders left out, one per line. */
+  readonly excludePaths: string | null;
   readonly frequency: Frequency;
   readonly enabled: boolean;
   readonly status: 'idle' | 'syncing';

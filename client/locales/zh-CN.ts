@@ -353,8 +353,10 @@ const zhCN: AppResource = {
         '填网站首页即可，比如 https://docs.nocobase.com/ ，会从它的 robots.txt 找到站点地图，再读出全部页面；也可以直接填站点地图（sitemap.xml）的地址。',
       page: '要同步的那一个页面的完整地址，比如 https://docs.nocobase.com/zh-CN/guides/ 。',
     },
+    excludePathsHint:
+      '不同步网站里这些目录下的页面，比如其他语言：/zh-CN/, /ja-JP/。多个用逗号隔开。',
     pathPrefixHint:
-      '只同步网站里某个目录下的页面，填域名后面的路径。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides/ 及其下的页面，不包括 /zh-CN/guides-old/ 这类名字相近的目录。留空则同步全部页面。',
+      '只同步网站里这些目录下的页面，填域名后面的路径，多个用逗号隔开。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides/ 及其下的页面，不包括 /zh-CN/guides-old/ 这类名字相近的目录。留空则同步全部页面。',
     never: '尚未同步',
     syncing: '同步中…',
     syncingProgress: '同步中 {{done}}/{{total}}',
@@ -381,6 +383,7 @@ const zhCN: AppResource = {
       url: '地址',
       kind: '类型',
       pathPrefix: '路径前缀',
+      excludePaths: '排除路径',
       frequency: '同步',
       enabled: '按计划同步',
       pages: '页面',
@@ -402,7 +405,7 @@ const zhCN: AppResource = {
       FETCH_TOO_LARGE: '页面太大。',
       FETCH_NOT_TEXT: '不是网页。',
       PAGE_EMPTY: '页面上没有找到正文。',
-      PREFIX_EMPTY: '站点地图里没有位于这个路径前缀目录下的页面。',
+      PREFIX_EMPTY: '按路径前缀和排除路径筛选后，站点地图里没有剩下的页面。',
       SITEMAP_EMPTY: '站点地图里没有找到页面。',
       DOC_REFUSED:
         '文章写不进去。最后保存来源的人可能已经不能编辑知识库，请重新保存一次。',
