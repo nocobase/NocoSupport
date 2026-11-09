@@ -655,6 +655,35 @@ test('thread headers and ticket numbers append; a stranger cannot inject into a 
   ).toHaveLength(3);
 });
 
+test('a subject number naming no ticket gives way to the thread headers, and without them the mail waits', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const first = w.message();
+  await w.poll();
+  const ticketId = String(
+    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }))[0]!
+      .ticketId,
+  );
+  const replied = w.message({
+    inReplyTo: first.message.internetMessageId,
+    references: [first.message.internetMessageId!],
+    subject: '[#999999] more files',
+  });
+  const headless = w.message({ subject: '[#999999] more files' });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const row = (m: typeof replied) =>
+    rows.find((r) => r.messageId === m.message.id)!;
+  expect(row(replied)).toMatchObject({ state: 'processed', ticketId });
+  expect(row(headless)).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_THREAD_NOT_FOUND',
+  });
+});
+
 test('a reply from someone not on its ticket can join that ticket, making them a contact by mail, or open its own', async ({
   testApp,
 }) => {

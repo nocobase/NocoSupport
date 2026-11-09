@@ -609,7 +609,9 @@ export class SupportMailService {
         .repository('tickets')
         .findOne({ filter: { number: Number(number) } });
       if (ticket) candidates.add(str(ticket.id));
-      else return { reason: 'MAIL_THREAD_NOT_FOUND' };
+      // A number naming no ticket (edited or mistyped by the customer) gives way to the thread headers,
+      // which the mail client sets; with nothing in them, the mail waits.
+      else if (!candidates.size) return { reason: 'MAIL_THREAD_NOT_FOUND' };
     }
     const resolved = new Map<string, Row>();
     for (const id of candidates) {
