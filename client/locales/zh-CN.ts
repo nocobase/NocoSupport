@@ -329,11 +329,13 @@ const zhCN: AppResource = {
     summaryAt: '生成于',
     summaryUpdating: '正在更新',
     summaryAgain: '重新生成',
+    summaryNone: '内容较短，暂不需要摘要',
     nextStep: {
       title: '下一步',
       thinking: '正在判断下一步…',
       nothing: '暂无需要处理的事',
       dismiss: '不需要',
+      again: '重新判断下一步',
       kinds: {
         reply: '回复客户',
         askInfo: '请客户补充',

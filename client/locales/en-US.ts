@@ -351,11 +351,13 @@ const enUS = {
     summaryAt: 'Written',
     summaryUpdating: 'updating',
     summaryAgain: 'Write it again',
+    summaryNone: 'Too short to need a summary yet',
     nextStep: {
       title: 'Next',
       thinking: 'Working out what comes next…',
       nothing: 'Nothing needs doing now',
       dismiss: 'Not needed',
+      again: 'Work out the next step again',
       kinds: {
         reply: 'Reply',
         askInfo: 'Ask the customer',

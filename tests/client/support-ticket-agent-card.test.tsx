@@ -209,6 +209,48 @@ it('says what to do next, each action doing it where the page does and counting 
   });
 });
 
+it('says a ticket is too short for a summary, in its place above what comes next', async () => {
+  render(
+    apiFor({
+      summary: { state: 'none', text: null, at: null },
+      nextStep: {
+        state: 'ready',
+        at: new Date().toISOString(),
+        actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
+      },
+    }),
+  );
+  expect(await screen.findByText('Waiting.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: copy.summary })).toBeTruthy();
+  expect(screen.getByText(copy.summaryNone)).toBeTruthy();
+});
+
+it('says when the next step was worked out, and works it out again on the asker’s word', async () => {
+  const at = new Date(Date.now() - 10 * 60_000).toISOString();
+  const api = apiFor({
+    nextStep: {
+      state: 'ready',
+      at,
+      actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
+    },
+  });
+  render(api);
+  const user = userEvent.setup();
+  const heading = await screen.findByRole('region', {
+    name: copy.nextStep.title,
+  });
+  expect(heading.querySelector('time')?.getAttribute('datetime')).toBe(at);
+  await user.click(screen.getByRole('button', { name: copy.nextStep.again }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(
+        ([call]) =>
+          call.method === 'POST' && call.path === 'tickets/t-1/agentNextStep',
+      )?.[0].query,
+    ).toEqual({ again: 'true' }),
+  );
+});
+
 it('asks for a next step by itself when one is needed, and says when nothing needs doing', async () => {
   const needed = apiFor({
     nextStep: { state: 'needed', at: null, actions: [] },

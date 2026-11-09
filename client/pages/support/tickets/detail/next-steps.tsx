@@ -8,7 +8,9 @@ import {
   type LucideIcon,
   MessageSquarePlusIcon,
   NotebookPenIcon,
+  RefreshCwIcon,
   ReplyIcon,
+  SparklesIcon,
   StampIcon,
   TagsIcon,
   XIcon,
@@ -19,6 +21,8 @@ import { Link, useLocation } from 'react-router';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 
+import { RelativeTime } from '../../relative-time.js';
+import { useTicketFormat } from '../format.js';
 import type { TicketDetail } from '../types.js';
 import { askComposer } from './composer-requests.js';
 
@@ -86,6 +90,7 @@ export function NextSteps({
   readonly onDecided: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const api = useApiClient();
   const location = useLocation();
   const path = `tickets/${encodeURIComponent(ticket.id)}/agentNextStep`;
@@ -139,9 +144,44 @@ export function NextSteps({
       aria-label={t('ticketAgent.nextStep.title')}
       className='flex flex-col gap-2'
     >
-      <h3 className='text-xs font-medium text-muted-foreground'>
-        {t('ticketAgent.nextStep.title')}
-      </h3>
+      {/* Headed as the summary is: what it is, when it was worked out, and to have it worked out again. */}
+      <div className='flex items-center justify-between gap-2'>
+        <h3 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
+          <SparklesIcon className='size-3.5' aria-hidden />
+          {t('ticketAgent.nextStep.title')}
+        </h3>
+        {step.at ? (
+          <div className='flex items-center gap-0.5'>
+            <p className='text-xs text-muted-foreground'>
+              {t('ticketAgent.summaryAt')}{' '}
+              <RelativeTime at={step.at} full={format.fullDateTime(step.at)} />
+              {step.state === 'pending'
+                ? ` · ${t('ticketAgent.summaryUpdating')}`
+                : ''}
+            </p>
+            {step.state === 'ready' || step.state === 'failed' ? (
+              <Button
+                variant='ghost'
+                size='icon-xs'
+                aria-label={t('ticketAgent.nextStep.again')}
+                title={t('ticketAgent.summaryAgain')}
+                onClick={() =>
+                  void api
+                    .request({
+                      path,
+                      method: 'POST',
+                      query: { again: 'true' },
+                    })
+                    .catch(() => undefined)
+                    .finally(onDecided)
+                }
+              >
+                <RefreshCwIcon />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       {waiting ? (
         <div
           role='status'

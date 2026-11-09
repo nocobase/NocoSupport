@@ -266,41 +266,44 @@ export function TicketAgentCard({
       aria-label={t('ticketAgent.title')}
       className='flex flex-col gap-3 border-b pb-4'
     >
-      <div className='flex items-center justify-between gap-2'>
-        {/* Titled as the side column's other cards are. */}
-        <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
-          <SparklesIcon className='size-3.5' aria-hidden />
-          {/* What the card mostly holds now that triage is decided on the timeline; the region keeps the agents' name. */}
-          {t('ticketAgent.summary')}
-        </h2>
-        {/* When it was written, so whoever reads it knows what it can have read; a newer one may be on its way. */}
-        {insights.summary.text && insights.summary.at ? (
-          <div className='flex items-center gap-0.5'>
-            <p className='text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryAt')}{' '}
-              <RelativeTime
-                at={insights.summary.at}
-                full={format.fullDateTime(insights.summary.at)}
-              />
-              {summaryState === 'pending'
-                ? ` · ${t('ticketAgent.summaryUpdating')}`
-                : ''}
-            </p>
-            {/* Written again on the asker's word, when it reads wrong or the way summaries are written changed. */}
-            {summaryState === 'ready' || summaryState === 'failed' ? (
-              <Button
-                variant='ghost'
-                size='icon-xs'
-                aria-label={t('ticketAgent.summaryAgain')}
-                title={t('ticketAgent.summaryAgain')}
-                onClick={() => void request(true)}
-              >
-                <RefreshCwIcon />
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {/* Headed in its place whenever summaries are on, saying so when the ticket is too short for one. */}
+      {hasSummary || summaryState === 'none' ? (
+        <div className='flex items-center justify-between gap-2'>
+          {/* Titled as the side column's other cards are. */}
+          <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
+            <SparklesIcon className='size-3.5' aria-hidden />
+            {/* What the card mostly holds now that triage is decided on the timeline; the region keeps the agents' name. */}
+            {t('ticketAgent.summary')}
+          </h2>
+          {/* When it was written, so whoever reads it knows what it can have read; a newer one may be on its way. */}
+          {insights.summary.text && insights.summary.at ? (
+            <div className='flex items-center gap-0.5'>
+              <p className='text-xs text-muted-foreground'>
+                {t('ticketAgent.summaryAt')}{' '}
+                <RelativeTime
+                  at={insights.summary.at}
+                  full={format.fullDateTime(insights.summary.at)}
+                />
+                {summaryState === 'pending'
+                  ? ` · ${t('ticketAgent.summaryUpdating')}`
+                  : ''}
+              </p>
+              {/* Written again on the asker's word, when it reads wrong or the way summaries are written changed. */}
+              {summaryState === 'ready' || summaryState === 'failed' ? (
+                <Button
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={t('ticketAgent.summaryAgain')}
+                  title={t('ticketAgent.summaryAgain')}
+                  onClick={() => void request(true)}
+                >
+                  <RefreshCwIcon />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {insights.customerReply?.handoff ? (
         <div
           role='note'
@@ -431,6 +434,10 @@ export function TicketAgentCard({
       {insights.summary.text ? (
         <p className='text-sm' title={t('ticketAgent.source')}>
           {insights.summary.text}
+        </p>
+      ) : summaryState === 'none' ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('ticketAgent.summaryNone')}
         </p>
       ) : summaryState === 'pending' ? (
         <div
