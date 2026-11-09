@@ -5449,9 +5449,8 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
     {
       key: 'bodyPending',
       from: { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
-      subject: '定时任务执行日志（全文贴在正文里）',
-      preview:
-        '昨晚定时任务的完整执行日志我直接贴在下面了，一共四万多行，麻烦帮忙看看为什么凌晨两点那次……',
+      subject: '转发：凌晨定时任务失败告警',
+      // No preview: over IMAP, as this mailbox would be, a preview is made only from a body that was downloaded.
       receivedHoursAgo: 0.5,
       case: { kind: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' },
     },

@@ -68,6 +68,14 @@ export interface PendingDetail extends PendingMail {
   /** When the text in `snapshot` is only its beginning: the whole text's length, and where it is read. */
   fullBody: FullBody | null;
 }
+/** How a retry went: processed into a ticket, or still waiting and why. */
+export interface RetryResult {
+  id: string;
+  state: string;
+  reason: string | null;
+  outcome: 'created' | 'added' | null;
+  ticket: { id: string; number: number; title: string } | null;
+}
 /** A mail's whole text, of which only the beginning is shown. */
 export interface FullBody {
   length: number;

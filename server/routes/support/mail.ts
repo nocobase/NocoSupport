@@ -1018,7 +1018,18 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         summary: 'Retry processing one failed incoming message',
         operationId: 'retryIncomingSupportMail',
         responses: {
-          '200': dataResponse(z.object({ id: Id })),
+          // How it went: processed into a ticket, or still waiting and why.
+          '200': dataResponse(
+            z.object({
+              id: Id,
+              state: z.string(),
+              reason: z.string().nullable(),
+              outcome: z.enum(['created', 'added']).nullable(),
+              ticket: z
+                .object({ id: Id, number: z.number(), title: z.string() })
+                .nullable(),
+            }),
+          ),
           ...apiErrorResponses,
           '400': apiErrorResponse(400),
           '404': apiErrorResponse(404),
@@ -1045,7 +1056,35 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           .findOne({ filter: { id } });
         if (!receipt.replayed || row?.state === 'retry')
           await service().retryIncoming(id);
-        return c.json({ data: { id } });
+        const after = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { id } });
+        const ticket =
+          after?.state === 'processed' && after.ticketId
+            ? await root()
+                .query.selectFrom('tickets')
+                .select(['id', 'number', 'title'])
+                .where('id', '=', str(after.ticketId))
+                .executeTakeFirst()
+            : undefined;
+        return c.json({
+          data: {
+            id,
+            state: str(after?.state),
+            reason: after?.reason ? str(after.reason) : null,
+            outcome:
+              after?.outcome === 'created' || after?.outcome === 'added'
+                ? after.outcome
+                : null,
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+          },
+        });
       },
     );
     routes.post(

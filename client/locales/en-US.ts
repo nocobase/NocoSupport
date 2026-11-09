@@ -1121,6 +1121,10 @@ const enUS = {
     restored: 'Mail processed again',
     noBody: 'No message body is available yet.',
     messageBody: 'Message',
+    messagePreview: 'Preview',
+    bodyNotDownloaded: 'The body has not been downloaded',
+    previewOnly:
+      'The body has not been downloaded; this is the preview the mail provider gives.',
     bodyCut:
       'This mail is long, so only its beginning is shown ({{length}} characters in all).',
     fullBody: 'View the whole text',
@@ -1142,13 +1146,16 @@ const enUS = {
     contactName: 'Contact name',
     contact: 'Contact',
     chooseContact: 'Choose a matching contact',
-    retryProcessing: 'Retry processing',
+    retryProcessing: 'Retry',
     ignore: 'Ignore mail',
     ignoreTitle: 'Ignore “{{subject}}”?',
     ignoreHint:
       'It moves to Ignored and repeated syncs will not create a ticket from it. It can be processed again at any time.',
     ignored: 'Mail ignored',
-    retried: 'Mail processing retried',
+    retryCreated: 'Made into ticket #{{number}}',
+    retryAdded: 'Added to ticket #{{number}}',
+    retryWaiting: 'Retried; the mail still needs a person',
+    retryUnchanged: 'Retry did not succeed; the mail is still waiting',
     mergedHint: 'This ticket was merged. Reply on the destination ticket.',
     openTarget: 'Open destination ticket',
     deliveryFailed:
@@ -1185,10 +1192,8 @@ const enUS = {
         'This contact already uses another address. Choose another contact or create one.',
       MAIL_CONTACT_EMAIL_TAKEN:
         'Another contact of this company already uses the sender’s address.',
-      MAIL_CONTENT_INCOMPLETE:
-        'The body could not be downloaded automatically. Retry to load it again.',
-      MAIL_PROCESSING_FAILED:
-        'Message processing failed. Retry this message separately.',
+      MAIL_CONTENT_INCOMPLETE: 'Body could not be downloaded automatically',
+      MAIL_PROCESSING_FAILED: 'Message processing failed',
       MAIL_SYNC_FAILED: 'Could not check this mailbox. Check its connection.',
       MAIL_THREAD_NOT_FOUND: 'Original ticket has not been found',
       MAIL_THREAD_FORBIDDEN: 'Sender does not belong to this ticket',

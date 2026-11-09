@@ -195,7 +195,7 @@ export interface DemoMail {
   readonly answers?: string;
   /** What it says it replies to besides: another email ticket's first mail, or a mail the mailbox never had. */
   readonly inReplyTo?: { readonly ticket: string } | 'elsewhere';
-  /** Left out when its body has not been fetched; `preview` then says what it begins with. */
+  /** Left out when its body has not been fetched; `preview` then says what it begins with, when the provider gave one. */
   readonly text?: string;
   readonly preview?: string;
   readonly receivedHoursAgo: number;

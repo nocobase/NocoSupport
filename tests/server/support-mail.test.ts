@@ -851,19 +851,33 @@ test('a body that cannot be loaded waits for a retry, which loads it again', asy
   await w.poll();
   expect(w.mock.retryMessageContent).toHaveBeenCalledTimes(1);
   // A body that still cannot be loaded leaves the mail waiting, as it was.
-  expect(
-    (await send(w.admin, 'POST', `/pendingMail/${row.id}/retry`, {})).status,
-  ).toBe(200);
-  expect(
-    (await w.rows('supportMailMessages', { id: row.id }))[0],
-  ).toMatchObject({ state: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' });
+  const again = await send(w.admin, 'POST', `/pendingMail/${row.id}/retry`, {});
+  expect(again.status).toBe(200);
+  // The answer says how it went: still waiting, and why.
+  expect(again.body.data).toEqual({
+    id: row.id,
+    state: 'retry',
+    reason: 'MAIL_CONTENT_INCOMPLETE',
+    outcome: null,
+    ticket: null,
+  });
   w.loads.set(deferred.message.id, {
     contentStatus: 'complete',
     text: 'Forty thousand lines of log',
   });
-  expect(
-    (await send(w.admin, 'POST', `/pendingMail/${row.id}/retry`, {})).status,
-  ).toBe(200);
+  const loaded = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${row.id}/retry`,
+    {},
+  );
+  expect(loaded.status).toBe(200);
+  expect(loaded.body.data).toMatchObject({
+    state: 'processed',
+    reason: null,
+    outcome: 'created',
+    ticket: { number: expect.any(Number) },
+  });
   expect(w.mock.retryMessageContent).toHaveBeenLastCalledWith(
     { actorId: w.serviceUser.id },
     w.accountId,

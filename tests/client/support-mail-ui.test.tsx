@@ -605,11 +605,19 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   ).not.toBeInTheDocument();
 });
 
-it('retries a failed incoming message independently and removes it after success', async () => {
+it('retries a failed incoming message and, processed, names its ticket and closes', async () => {
   let recovered = false;
   const retry = vi.fn(() => {
     recovered = true;
-    return { data: {} };
+    return {
+      data: {
+        id: 'pending-1',
+        state: 'processed',
+        reason: null,
+        outcome: 'created',
+        ticket: { id: 'ticket-1', number: 42, title: 'Help' },
+      },
+    };
   });
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
@@ -635,11 +643,114 @@ it('retries a failed incoming message independently and removes it after success
     await screen.findByRole('button', { name: enUS.mail.retryProcessing }),
   );
   await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+  expect(await screen.findByText('Made into ticket #42')).toBeInTheDocument();
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: pending.subject }),
     ).not.toBeInTheDocument(),
   );
+});
+it('says a body is not downloaded yet when the provider gave no preview of it', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      const response = answers(call) as {
+        data: { snapshot: { message: object } };
+      };
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...response.data,
+              state: 'retry',
+              reason: 'MAIL_CONTENT_INCOMPLETE',
+              snapshot: {
+                ready: false,
+                message: {
+                  ...response.data.snapshot.message,
+                  text: undefined,
+                  preview: '',
+                },
+              },
+            },
+          }
+        : response;
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.messageBody }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(enUS.mail.bodyNotDownloaded),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByText(enUS.mail.previewOnly),
+  ).not.toBeInTheDocument();
+});
+it('keeps the drawer open on a retry that leaves the mail waiting, showing why it waits now', async () => {
+  let retried = false;
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path.endsWith('/retry')) {
+        retried = true;
+        return {
+          data: {
+            id: 'pending-1',
+            state: 'pending',
+            reason: 'MAIL_SENDER_UNKNOWN',
+            outcome: null,
+            ticket: null,
+          },
+        };
+      }
+      const response = answers(call);
+      if (call.path === 'pendingMail/pending-1')
+        return {
+          data: {
+            ...(response as { data: object }).data,
+            state: retried ? 'pending' : 'retry',
+            reason: retried ? 'MAIL_SENDER_UNKNOWN' : 'MAIL_CONTENT_INCOMPLETE',
+            snapshot: {
+              ...(response as { data: { snapshot: object } }).data.snapshot,
+              ready: retried,
+            },
+          },
+        };
+      return response;
+    },
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    within(dialog).getByText(enUS.mail.reasons.MAIL_CONTENT_INCOMPLETE),
+  ).toBeInTheDocument();
+  // Without its body, the preview is called that.
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.messagePreview }),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText(enUS.mail.previewOnly)).toBeInTheDocument();
+  await user.click(
+    await within(dialog).findByRole('button', {
+      name: enUS.mail.retryProcessing,
+    }),
+  );
+  expect(await screen.findByText(enUS.mail.retryWaiting)).toBeInTheDocument();
+  // Still open, on the reason it waits for now, with nothing left to retry.
+  expect(
+    await within(dialog).findByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole('button', { name: enUS.mail.retryProcessing }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(dialog).getByRole('heading', { name: enUS.mail.messageBody }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('dialog', { name: pending.subject }),
+  ).toBeInTheDocument();
 });
 it('settles an unknown claim from the mail itself: gone from pending mail, it became a ticket', async () => {
   let claimed = false;

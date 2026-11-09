@@ -17,7 +17,7 @@ export function FullBodyNotice({
     <p className='text-xs text-muted-foreground'>
       {t('mail.bodyCut', { length: body.length.toLocaleString(i18n.language) })}{' '}
       <a
-        className='text-primary underline'
+        className='text-primary hover:text-primary/80'
         href={body.url}
         target='_blank'
         rel='noopener noreferrer'

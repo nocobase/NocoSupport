@@ -9,6 +9,7 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { RefreshCwIcon } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { RouteDrawer } from '#components/route-drawer';
@@ -49,7 +50,7 @@ import type { Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
-import type { PendingDetail } from './types.js';
+import type { PendingDetail, RetryResult } from './types.js';
 import { mailText } from './body.js';
 import { FullBodyNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
@@ -144,22 +145,26 @@ export default function PendingMailDetail() {
   const request = useListData<{ data: PendingDetail }>(
     `pendingMail/${encodeURIComponent(id)}`,
   );
+  // The mail as a retry left it, read again in place of the first read while the drawer stays open.
+  const [fresh, setFresh] = useState<PendingDetail>();
+  const item = fresh?.id === id ? fresh : request.data?.data;
   return (
     <RouteDrawer
-      title={request.data?.data.snapshot.message.subject || t('mail.noSubject')}
+      title={item?.snapshot.message.subject || t('mail.noSubject')}
       className='sm:max-w-2xl'
       beforeClose={() => !busyRef.current}
     >
       {request.error ? (
         <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.loading || !request.data ? (
+      ) : request.loading || !item ? (
         <FormSkeleton />
       ) : (
         <PendingBody
-          item={request.data.data}
+          item={item}
           onBusy={(v) => {
             busyRef.current = v;
           }}
+          onUpdated={setFresh}
         />
       )}
     </RouteDrawer>
@@ -168,9 +173,11 @@ export default function PendingMailDetail() {
 function PendingBody({
   item,
   onBusy,
+  onUpdated,
 }: {
   item: PendingDetail;
   onBusy: (v: boolean) => void;
+  onUpdated: (item: PendingDetail) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -263,7 +270,57 @@ function PendingBody({
       onBusy(false);
     }
   }
-  async function action(kind: 'ignore' | 'retry' | 'restore') {
+  /**
+   * A retry is another try, not a decision: the drawer stays open on what it did. Processed, the mail has left pending
+   * mail, and the toast names its ticket; still waiting, the mail is read again in place, its reason as it is now.
+   */
+  async function retryMail() {
+    setBusy(true);
+    onBusy(true);
+    setError(undefined);
+    try {
+      const result = await submission.run(
+        { kind: 'retry', id: item.id },
+        (key) =>
+          api.request<{ data: RetryResult }>({
+            path: `pendingMail/${item.id}/retry`,
+            method: 'POST',
+            json: {},
+            headers: { 'Idempotency-Key': key },
+          }),
+      );
+      if (!result) return;
+      parent.reload();
+      const done = result.data;
+      if (done.state === 'processed' && done.ticket) {
+        toaster.show({
+          type: 'success',
+          title: t(
+            done.outcome === 'added' ? 'mail.retryAdded' : 'mail.retryCreated',
+            { number: done.ticket.number },
+          ),
+        });
+        onBusy(false);
+        void close();
+        return;
+      }
+      const { data } = await api.request<{ data: PendingDetail }>({
+        path: `pendingMail/${item.id}`,
+      });
+      onUpdated(data);
+      toaster.show(
+        done.reason === item.reason
+          ? { type: 'error', title: t('mail.retryUnchanged') }
+          : { type: 'info', title: t('mail.retryWaiting') },
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+      onBusy(false);
+    }
+  }
+  async function action(kind: 'ignore' | 'restore') {
     setBusy(true);
     onBusy(true);
     setError(undefined);
@@ -281,13 +338,7 @@ function PendingBody({
         setIgnoring(false);
         toaster.show({
           type: 'success',
-          title: t(
-            kind === 'ignore'
-              ? 'mail.ignored'
-              : kind === 'restore'
-                ? 'mail.restored'
-                : 'mail.retried',
-          ),
+          title: t(kind === 'ignore' ? 'mail.ignored' : 'mail.restored'),
         });
         onBusy(false);
         void close();
@@ -300,38 +351,26 @@ function PendingBody({
     }
   }
   const message = item.snapshot.message;
+  // A body not downloaded, of which the provider gave a preview.
+  const onlyPreview = !item.snapshot.ready && Boolean(message.preview?.trim());
   // When the mailbox received it; when it was sent if the provider does not say.
   const received = message.receivedAt ?? message.sentAt;
   // Ignored mail is read only: it can be processed again, nothing else.
   const ignored = item.state === 'ignored';
+  // Retrying answers why the mail waits, so it sits beside that reason, not among the claim form's decisions.
   const retry = canClaim.can && item.state === 'retry';
-  const others =
-    retry || canIgnore.can ? (
-      <>
-        {retry ? (
-          <Button
-            type='button'
-            variant='outline'
-            disabled={busy}
-            onClick={() => void action('retry')}
-          >
-            {t('mail.retryProcessing')}
-          </Button>
-        ) : null}
-        {canIgnore.can ? (
-          <Button
-            type='button'
-            variant='ghost'
-            // Text only, even under the pointer: no fill to set beside the primary button's.
-            className='text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent dark:hover:bg-transparent'
-            disabled={busy}
-            onClick={() => setIgnoring(true)}
-          >
-            {t('mail.ignore')}
-          </Button>
-        ) : null}
-      </>
-    ) : null;
+  const others = canIgnore.can ? (
+    <Button
+      type='button'
+      variant='ghost'
+      // Text only, even under the pointer: no fill to set beside the primary button's.
+      className='text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent dark:hover:bg-transparent'
+      disabled={busy}
+      onClick={() => setIgnoring(true)}
+    >
+      {t('mail.ignore')}
+    </Button>
+  ) : null;
   return (
     // One spacing throughout, 12px: between rows, under headings and between sections; the claim form sits apart below
     // its rule.
@@ -349,22 +388,58 @@ function PendingBody({
           </>
         ) : null}
         <dt className='font-medium'>{t('mail.reason')}</dt>
-        <dd>{mailReason(item.reason)}</dd>
+        <dd>
+          {mailReason(item.reason)}
+          {retry ? (
+            // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
+            <Button
+              type='button'
+              variant='link'
+              size='xs'
+              className='ml-2 h-auto px-0 align-baseline text-sm hover:text-primary/80 hover:no-underline'
+              disabled={busy}
+              onClick={() => void retryMail()}
+            >
+              <RefreshCwIcon
+                data-icon='inline-start'
+                className={busy ? 'animate-spin' : undefined}
+              />
+              {t('mail.retryProcessing')}
+            </Button>
+          ) : null}
+        </dd>
       </dl>
       <section className='flex flex-col gap-3'>
-        <h2 className='font-semibold'>{t('mail.messageBody')}</h2>
+        {/* Without its body: the provider's preview when it gave one (Gmail does; IMAP previews only a body it
+            downloaded), called that; otherwise only that the body is not here yet. */}
+        <h2 className='font-semibold'>
+          {t(onlyPreview ? 'mail.messagePreview' : 'mail.messageBody')}
+        </h2>
         {/* As the ticket will show it: the same text, through the same renderer as its timeline. */}
         <div className='max-h-96 overflow-auto rounded-md border bg-muted/30 p-4 text-sm'>
-          <EntryMarkdown files={item.files}>
-            {mailText(
-              message.text ||
-                (message.html
-                  ? htmlToPlainText(message.html)
-                  : (message.preview ?? '')),
-            ) || t('mail.noBody')}
-          </EntryMarkdown>
+          {item.snapshot.ready ? (
+            <EntryMarkdown files={item.files}>
+              {mailText(
+                message.text ||
+                  (message.html ? htmlToPlainText(message.html) : ''),
+              ) || t('mail.noBody')}
+            </EntryMarkdown>
+          ) : onlyPreview ? (
+            <EntryMarkdown files={item.files}>
+              {mailText(message.preview ?? '')}
+            </EntryMarkdown>
+          ) : (
+            <p className='text-muted-foreground'>
+              {t('mail.bodyNotDownloaded')}
+            </p>
+          )}
         </div>
         {item.fullBody ? <FullBodyNotice body={item.fullBody} /> : null}
+        {onlyPreview ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('mail.previewOnly')}
+          </p>
+        ) : null}
       </section>
       {item.files.length ? (
         <section className='flex flex-col gap-3'>
