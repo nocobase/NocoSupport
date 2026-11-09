@@ -361,6 +361,7 @@ function TicketPageContent({
               id: ticket.id,
               number: ticket.number,
               title: ticket.title,
+              substatus: ticket.substatus,
             },
             focusTask: setFocusTaskId,
             focusApproval: setFocusApprovalId,

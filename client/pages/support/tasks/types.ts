@@ -142,8 +142,10 @@ export interface TasksOutletContext {
   readonly focusAfterDelete?: () => void;
   /** Set by a ticket page: the task opened from it is nested, so its tickets read as plain text (design §3.1). */
   readonly nested?: boolean;
-  /** Set by a ticket page: a task created here is linked to this ticket (design §3.3). */
-  readonly fromTicket?: TicketRef;
+  /** Set by a ticket page: a task created here is linked to this ticket (design §3.3), shown with how it stands. */
+  readonly fromTicket?: TicketRef & {
+    readonly substatus?: SubstatusRef | null;
+  };
   /** Set by a ticket page: the task a dialog just linked or created, to focus in the Tasks card. */
   readonly focusTask?: (taskId: string) => void;
 }
