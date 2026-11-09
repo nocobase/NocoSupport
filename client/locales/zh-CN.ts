@@ -355,6 +355,8 @@ const zhCN: AppResource = {
     },
     excludePathsHint:
       '不同步网站里这些目录下的页面，比如其他语言：/zh-CN/, /ja-JP/。多个用逗号隔开。',
+    frequencyHint:
+      '每小时的第 41 分钟检查一次：每天＝距上次同步满 24 小时后的第一次检查时同步，每周＝满 7 天后，所以具体时间跟着上次同步走。仅手动＝只在点“立即同步”时同步。',
     pathPrefixHint:
       '只同步网站里这些目录下的页面，填域名后面的路径，多个用逗号隔开。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides/ 及其下的页面，不包括 /zh-CN/guides-old/ 这类名字相近的目录。留空则同步全部页面。',
     never: '尚未同步',
@@ -363,7 +365,6 @@ const zhCN: AppResource = {
     stop: '停止同步',
     stopped: '已停止同步“{{title}}”，已读取的文章会保留。',
     lockedWhileSyncing: '这个来源正在同步，同步结束后才能修改。',
-    off: '已关闭',
     failedPages_one: '{{count}} 页失败',
     failedPages_other: '{{count}} 页失败',
     readPages: '查看页面',
@@ -385,13 +386,12 @@ const zhCN: AppResource = {
       pathPrefix: '路径前缀',
       excludePaths: '排除路径',
       frequency: '同步',
-      enabled: '按计划同步',
       pages: '页面',
       lastSync: '上次同步',
       actions: '操作',
     },
     kind: { sitemap: '站点地图', page: '单个页面' },
-    frequency: { daily: '每天', weekly: '每周' },
+    frequency: { daily: '每天', weekly: '每周', manual: '仅手动' },
     outcome: {
       succeeded: '已同步',
       partial: '部分同步',

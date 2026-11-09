@@ -285,7 +285,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
       cell: ({ row }) =>
         row.original.enabled
           ? t(`knowledgeSources.frequency.${row.original.frequency}`)
-          : t('knowledgeSources.off'),
+          : t('knowledgeSources.frequency.manual'),
     },
     {
       id: 'pages',

@@ -28,7 +28,6 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
 import { useSettingsLeave } from '../../settings/hooks.js';
@@ -48,6 +47,9 @@ interface Draft {
   readonly frequency: Frequency;
   readonly enabled: boolean;
 }
+
+/** When a source syncs, as the form offers it. */
+const SCHEDULES = ['daily', 'weekly', 'manual'] as const;
 
 const EMPTY: Draft = {
   title: '',
@@ -338,50 +340,41 @@ function SourceForm({
               </FieldDescription>
             </Field>
           ) : null}
+          {/* One choice for when it syncs: a frequency, or only when someone asks (the source turned off). The frequency
+              stays as it was while it syncs only by hand, for when it is put on a schedule again. */}
           <Field>
             <FieldLabel htmlFor='source-frequency'>
               {t('knowledgeSources.fields.frequency')}
             </FieldLabel>
             <Select
-              items={[
-                {
-                  value: 'daily',
-                  label: t('knowledgeSources.frequency.daily'),
-                },
-                {
-                  value: 'weekly',
-                  label: t('knowledgeSources.frequency.weekly'),
-                },
-              ]}
-              value={draft.frequency}
+              items={SCHEDULES.map((value) => ({
+                value,
+                label: t(`knowledgeSources.frequency.${value}`),
+              }))}
+              value={draft.enabled ? draft.frequency : 'manual'}
               disabled={syncing}
               onValueChange={(next: string | null) =>
-                set({ frequency: next === 'weekly' ? 'weekly' : 'daily' })
+                set(
+                  next === 'daily' || next === 'weekly'
+                    ? { enabled: true, frequency: next }
+                    : { enabled: false },
+                )
               }
             >
               <SelectTrigger id='source-frequency' className='w-full'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className={SELECT_CONTENT}>
-                <SelectItem value='daily'>
-                  {t('knowledgeSources.frequency.daily')}
-                </SelectItem>
-                <SelectItem value='weekly'>
-                  {t('knowledgeSources.frequency.weekly')}
-                </SelectItem>
+                {SCHEDULES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(`knowledgeSources.frequency.${value}`)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id='source-enabled'
-              checked={draft.enabled}
-              disabled={syncing}
-              onCheckedChange={(checked) => set({ enabled: checked })}
-            />
-            <FieldLabel htmlFor='source-enabled'>
-              {t('knowledgeSources.fields.enabled')}
-            </FieldLabel>
+            <FieldDescription>
+              {t('knowledgeSources.frequencyHint')}
+            </FieldDescription>
           </Field>
           {error ? <FieldError errors={[{ message: error }]} /> : null}
         </FieldGroup>

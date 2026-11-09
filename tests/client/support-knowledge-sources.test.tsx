@@ -320,6 +320,17 @@ it('stops a running sync from its row', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+it('reads a source off its schedule as synced by hand only, in the list and its form', async () => {
+  page(manager, { ...docs, enabled: false });
+  expect(await screen.findByText(copy.frequency.manual)).toBeInTheDocument();
+  await userEvent.click(screen.getByText('Product docs'));
+  const drawer = await screen.findByRole('dialog');
+  expect(
+    within(drawer).getByRole('combobox', { name: copy.fields.frequency }),
+  ).toHaveTextContent(copy.frequency.manual);
+  expect(within(drawer).queryByRole('switch')).not.toBeInTheDocument();
+});
+
 it('shows a source being synced locked in its drawer', async () => {
   const api = page(manager, { ...docs, status: 'syncing' });
   await userEvent.click(await screen.findByText('Product docs'));

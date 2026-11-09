@@ -377,6 +377,8 @@ const enUS = {
     },
     excludePathsHint:
       'Leave out these folders of the site, such as other languages: /zh-CN/, /ja-JP/. Separate several with commas.',
+    frequencyHint:
+      'Checked every hour at minute 41: Daily syncs at the first check 24 hours after the last sync, Weekly 7 days after, so the time follows the last sync. Manual only syncs when someone clicks Sync now.',
     pathPrefixHint:
       'Keep only the pages in these folders of the site: the path after the domain, several separated by commas. With /zh-CN/guides, https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
     never: 'Not synced yet',
@@ -386,7 +388,6 @@ const enUS = {
     stopped: 'Stopped syncing “{{title}}”. The articles it already read stay.',
     lockedWhileSyncing:
       'This source is syncing. It can be changed once the sync is done.',
-    off: 'Off',
     failedPages_one: '{{count}} failed',
     failedPages_other: '{{count}} failed',
     readPages: 'View pages',
@@ -409,13 +410,12 @@ const enUS = {
       pathPrefix: 'Path prefix',
       excludePaths: 'Exclude paths',
       frequency: 'Sync',
-      enabled: 'Sync on schedule',
       pages: 'Pages',
       lastSync: 'Last sync',
       actions: 'Actions',
     },
     kind: { sitemap: 'Sitemap', page: 'Single page' },
-    frequency: { daily: 'Daily', weekly: 'Weekly' },
+    frequency: { daily: 'Daily', weekly: 'Weekly', manual: 'Manual only' },
     outcome: {
       succeeded: 'Synced',
       partial: 'Partly synced',
