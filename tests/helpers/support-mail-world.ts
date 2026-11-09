@@ -115,6 +115,33 @@ export async function world(
       async (_ctx, _accountId, id) =>
         incoming.find((item) => item.message.id === id)?.message,
     ),
+    // The folders a message can be in: the inbox, and where mail set aside goes.
+    listFolders: vi.fn(async () => [
+      {
+        id: 'inbox',
+        accountId,
+        providerFolderId: 'INBOX',
+        type: 'inbox',
+        name: 'Inbox',
+        kind: 'folder',
+      },
+      {
+        id: 'trash',
+        accountId,
+        providerFolderId: 'Trash',
+        type: 'trash',
+        name: 'Trash',
+        kind: 'folder',
+      },
+      {
+        id: 'spam',
+        accountId,
+        providerFolderId: 'Spam',
+        type: 'junk',
+        name: 'Spam',
+        kind: 'folder',
+      },
+    ]),
     // Loading a body Mail left out: as it stands, unless a test has said what loading it gives.
     retryMessageContent: vi.fn(async (_ctx, _accountId, id) => {
       const item = incoming.find((entry) => entry.message.id === id);

@@ -744,6 +744,47 @@ test('a reply from someone not on its ticket can join that ticket, making them a
   });
 });
 
+test('waiting mail deleted in the mailbox or moved to its trash leaves pending mail, and comes back with the mail', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const stranger = (n: number) => ({
+    from: { address: `stranger-${n}-${w.num}@example.test` },
+  });
+  const deleted = w.message(stranger(1));
+  const trashed = w.message(stranger(2));
+  const kept = w.message(stranger(3));
+  await w.poll();
+  const waiting = async () =>
+    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }))
+      .map((r) => String(r.messageId))
+      .sort();
+  expect(await waiting()).toEqual(
+    [deleted, trashed, kept].map((m) => m.message.id).sort(),
+  );
+  // Deleted outright; moved to the trash, where Mail still lists it.
+  w.incoming.splice(
+    w.incoming.findIndex((m) => m.message.id === deleted.message.id),
+    1,
+  );
+  trashed.message = { ...trashed.message, folderIds: ['trash'] };
+  await w.poll();
+  expect(await waiting()).toEqual([kept.message.id]);
+  // Back in the inbox, it is mail as any other: waiting again.
+  w.incoming.push(deleted);
+  trashed.message = { ...trashed.message, folderIds: ['inbox'] };
+  await w.poll();
+  expect(await waiting()).toEqual(
+    [deleted, trashed, kept].map((m) => m.message.id).sort(),
+  );
+  // Spam is never taken in, even from a contact.
+  w.message({ subject: 'Spam from a contact', folderIds: ['spam'] });
+  await w.poll();
+  expect(
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }),
+  ).toHaveLength(3);
+});
+
 test('a synced sent copy maps the provider Message-ID for header-only replies', async ({
   testApp,
 }) => {
@@ -1585,8 +1626,9 @@ test('consumption is bounded to 100 messages per sweep and idle consumption perf
   client.on('query', observe);
   try {
     await w.poll();
-    // The enabled mailboxes, whether this one is the demo's, and what it has yet to send.
-    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(3);
+    // The enabled mailboxes, whether this one is the demo's, what still waits (to drop what the mailbox discarded), and
+    // what it has yet to send.
+    expect(statements.filter((sql) => /^select/i.test(sql))).toHaveLength(4);
     expect(
       statements.filter((sql) => /^(insert|update|delete|begin)/i.test(sql)),
     ).toHaveLength(0);

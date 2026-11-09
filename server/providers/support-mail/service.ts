@@ -53,6 +53,16 @@ const address = (value: string) => value.trim().toLowerCase();
 // rather than the next one; a synchronization still going after this is left to finish on its own.
 const SYNC_WAIT_MS = 45_000;
 const SYNC_CHECK_MS = 2_000;
+/** Whether a message is only in the trash or spam: somewhere, and nowhere else. */
+function inDiscarded(
+  message: Pick<MailMessage, 'folderIds'>,
+  discarded: ReadonlySet<string>,
+): boolean {
+  return (
+    message.folderIds.length > 0 &&
+    message.folderIds.every((id) => discarded.has(id))
+  );
+}
 // How many bodies Mail left out (too large to synchronize) one check loads in full.
 const BODY_LOADS_PER_CHECK = 1;
 const pause = (ms: number) =>
@@ -306,6 +316,69 @@ export class SupportMailService {
       }
     }
   }
+  /** The mailbox's trash and spam folders, by Mail's id for them. */
+  private async discardedFolders(
+    ctx: { actorId: string },
+    accountId: string,
+  ): Promise<ReadonlySet<string>> {
+    const folders = await this.mail.listFolders(ctx, accountId);
+    return new Set(
+      folders
+        .filter((folder) => folder.type === 'trash' || folder.type === 'junk')
+        .map((folder) => folder.id),
+    );
+  }
+  /**
+   * Waiting mail deleted in the mailbox, or moved only to its trash or spam: someone decided about it there, so it leaves
+   * pending mail, record and all. Nothing went into a ticket yet, and should the mail come back to the inbox, the next
+   * check takes it in as new. A message Mail cannot be asked about now is left as it is.
+   */
+  private async dropDiscarded(
+    mailbox: Row,
+    ctx: { actorId: string },
+    accountId: string,
+    discarded: ReadonlySet<string>,
+  ): Promise<void> {
+    const waiting = await this.root()
+      .repository('supportMailMessages')
+      .findMany({
+        filter: (f) =>
+          f.and([
+            f.string('mailboxId').eq(str(mailbox.id)),
+            f.or([
+              f.string('state').eq('pending'),
+              f.string('state').eq('retry'),
+            ]),
+          ]),
+        select: (s) => s.fields('id', 'messageId'),
+        limit: 200,
+      });
+    for (const row of waiting) {
+      let message: MailMessage | undefined;
+      try {
+        message = await this.mail.getMessage(
+          ctx,
+          accountId,
+          str(row.messageId),
+        );
+      } catch {
+        continue;
+      }
+      if (message && !inDiscarded(message, discarded)) continue;
+      await this.root()
+        .repository('supportMailMessages')
+        .deleteMany({
+          filter: (f) =>
+            f.and([
+              f.string('id').eq(str(row.id)),
+              f.or([
+                f.string('state').eq('pending'),
+                f.string('state').eq('retry'),
+              ]),
+            ]),
+        });
+    }
+  }
   private async consume(mailbox: Row): Promise<void> {
     try {
       const ctx = { actorId: str(mailbox.serviceUserId) };
@@ -316,6 +389,9 @@ export class SupportMailService {
         mode: 'incremental',
       });
       await this.synchronized(ctx, run);
+      // Mail in the trash or among spam was set aside in the mailbox: it is neither taken in nor kept waiting.
+      const discarded = await this.discardedFolders(ctx, accountId);
+      await this.dropDiscarded(mailbox, ctx, accountId, discarded);
       const page = await this.mail.listMessages(ctx, {
         accountIds: [accountId],
         cursor: str(mailbox.cursor) || undefined,
@@ -361,7 +437,8 @@ export class SupportMailService {
           !Number.isFinite(at) ||
           at < boundary ||
           summary.draft ||
-          completed.has(this.key(summary))
+          completed.has(this.key(summary)) ||
+          inDiscarded(summary, discarded)
         )
           continue;
         try {
