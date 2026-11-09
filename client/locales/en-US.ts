@@ -199,7 +199,7 @@ const enUS = {
       'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
     repoNoIssues: 'This repository has issues turned off on GitHub.',
     defaultRepo: 'Default repository for new issues',
-    enabled: 'Follow issues and pull requests',
+    enabled: 'Turn on the GitHub connection',
     save: 'Save',
     saved: 'GitHub saved',
     account: 'as {{name}}',

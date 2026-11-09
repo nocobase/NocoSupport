@@ -185,7 +185,7 @@ const zhCN: AppResource = {
       'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
     repoNoIssues: '这个仓库在 GitHub 上关闭了 Issue 功能。',
     defaultRepo: '新建 Issue 的默认仓库',
-    enabled: '跟随 Issue 和 PR',
+    enabled: '启用 GitHub 连接',
     save: '保存',
     saved: 'GitHub 已保存',
     account: '账号 {{name}}',
