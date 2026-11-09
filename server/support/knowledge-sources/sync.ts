@@ -17,7 +17,7 @@ import {
   readRobots,
   type Robots,
 } from './fetch.js';
-import { pageText, sitemapPages } from './page.js';
+import { menuOrder, pageText, type PageText, sitemapPages } from './page.js';
 
 export const MOST_PAGES = 500;
 export const SOURCE_KINDS = ['page', 'sitemap'] as const;
@@ -458,12 +458,14 @@ async function run(
 
   const byUrl = new Map(known.map((row) => [str(row.url), row]));
   const robots = new Map<string, Robots>();
+  const menus: (readonly string[])[] = [];
   for (const [index, url] of listed.urls.entries()) {
     if (index < startAt) continue;
     if (index > startAt) await sleep(deps.pauseMs ?? 1000);
     const row = byUrl.get(url);
     await syncPage(deps, {
       reader,
+      onMenus: (found) => menus.push(...found),
       folderId,
       sourceId,
       url,
@@ -519,6 +521,20 @@ async function run(
       now,
     ).execute();
   }
+
+  // Where each page stands in the site's menus, for listing them in the site's order.
+  const order = new Map(menuOrder(menus).map((url, index) => [url, index]));
+  if (order.size)
+    for (const row of await root.query
+      .selectFrom('supportKnowledgePages')
+      .select(['id', 'url'])
+      .where('sourceId', '=', sourceId)
+      .execute())
+      await root.query
+        .updateTable('supportKnowledgePages')
+        .set({ menuOrder: order.get(str(row.url)) ?? null })
+        .where('id', '=', str(row.id))
+        .execute();
 
   const counted = await root.query
     .selectFrom('supportKnowledgePages')
@@ -606,6 +622,8 @@ async function ensureFolder(
 
 interface PageJob {
   readonly reader: { readonly userId: string };
+  /** Given the site's menus as the page shows them, once it is read. */
+  readonly onMenus: (menus: readonly (readonly string[])[]) => void;
   readonly folderId: string;
   readonly sourceId: string;
   readonly url: string;
@@ -657,10 +675,11 @@ async function syncPage(deps: SyncDeps, job: PageJob): Promise<string | null> {
   }
   if (isDisallowed(url, robots.disallowed)) return fail('ROBOTS_DISALLOWED');
 
-  let page: { title: string; markdown: string };
+  let page: PageText;
   try {
     const fetched = await deps.fetcher.text(url);
     page = pageText(fetched.body, fetched.url);
+    job.onMenus(page.menus);
   } catch (error) {
     return fail(codeOf(error));
   }

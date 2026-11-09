@@ -679,3 +679,10 @@ label:has(> .sr-only:focus-visible),
       transparent;
   }
 }
+
+/* The searched words in an external document's text (client/pages/support/knowledge-sources): marked through the
+   highlight registry, so the rendered Markdown is left as it is; the same tint as the list's <mark>. */
+::highlight(knowledge-search) {
+  background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+  color: var(--foreground);
+}

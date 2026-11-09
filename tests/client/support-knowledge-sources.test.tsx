@@ -1,6 +1,6 @@
 import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -39,6 +39,31 @@ function page(grants: Grants, listed: Record<string, unknown> = docs) {
   const api = vi.fn((call: ApiCall) => {
     if (call.method === 'GET' && call.path === 'knowledgeSources')
       return { data: [listed], meta: { total: 1 } };
+    if (
+      call.method === 'GET' &&
+      call.path === 'knowledgeSources/s-1/pages' &&
+      call.query?.q === 'nothing'
+    )
+      return { data: [] };
+    if (
+      call.method === 'GET' &&
+      call.path === 'knowledgeSources/s-1/pages' &&
+      call.query?.q
+    )
+      return {
+        data: [
+          {
+            id: 'p-2',
+            url: 'https://docs.example.com/guide/install',
+            title: 'Install',
+            docId: 'd-2',
+            error: null,
+            fetchedAt: '2026-11-09T02:41:00.000Z',
+            lastSeenAt: '2026-11-09T02:41:00.000Z',
+            excerpt: 'Run the installer and wait.',
+          },
+        ],
+      };
     if (call.method === 'GET' && call.path === 'knowledgeSources/s-1/pages')
       return {
         data: [
@@ -154,6 +179,36 @@ it('lists each source with its articles, its last sync and the pages it could no
   ).toBeInTheDocument();
   expect(keptPage).toHaveAttribute('aria-current', 'true');
   expect(within(list).getAllByRole('button')).toHaveLength(2);
+  // A search reaches the pages' text too; the list reads as it does without one, the words marked.
+  await userEvent.type(
+    within(dialog).getByRole('searchbox', { name: copy.searchPages }),
+    'install',
+  );
+  await waitFor(() =>
+    expect(within(list).getAllByRole('button')).toHaveLength(1),
+  );
+  expect(
+    within(list).getByText('Install', { selector: 'mark' }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByText('Run the installer and wait.'),
+  ).not.toBeInTheDocument();
+  // Nothing found reads as one message, with a way back to every page.
+  const search = within(dialog).getByRole('searchbox', {
+    name: copy.searchPages,
+  });
+  await userEvent.clear(search);
+  await userEvent.type(search, 'nothing');
+  expect(
+    await within(dialog).findByText(copy.noMatch.replace('{{q}}', 'nothing')),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: copy.clearSearch }),
+  );
+  expect(
+    await within(dialog).findByRole('heading', { name: 'Install' }),
+  ).toBeInTheDocument();
+  expect(search).toHaveValue('');
 });
 
 it('adds a source and starts a sync now', async () => {

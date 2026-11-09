@@ -20,7 +20,7 @@ const MAIN = [
 ];
 /** What is around the text rather than part of it. */
 const CHROME =
-  'script, style, noscript, template, iframe, form, nav, header, footer, aside, button, svg, [role="navigation"], [aria-hidden="true"], .sidebar, .toc, .table-of-contents, .edit-link, .prev-next, .pager, .header-anchor, .anchor, .hash-link';
+  'script, style, noscript, template, iframe, form, nav, header, footer, aside, button, svg, [role="navigation"], [aria-hidden="true"], [data-pagefind-ignore], .sidebar, .toc, .table-of-contents, .edit-link, .prev-next, .pager, .header-anchor, .anchor, .hash-link, .code-toolbar, .code-header, .code-title, .copy-button';
 
 /** A heading's own link to itself, such as the `#` many documentation sites put before or after it. */
 const isSelfLink = (element: Element): boolean =>
@@ -31,6 +31,64 @@ const isSelfLink = (element: Element): boolean =>
 export interface PageText {
   readonly title: string;
   readonly markdown: string;
+  /**
+   * The site's menus as this page shows them: for each of its `<nav>` elements, the addresses it links to on its own
+   * site, in order, each once, without a fragment or a query. `menuOrder` merges them across pages.
+   */
+  readonly menus: readonly (readonly string[])[];
+}
+
+/** For each `<nav>` of a document, the same-site pages it links to, in order. */
+function menusOf(document: Document, url: string): string[][] {
+  const origin = new URL(url).origin;
+  return [...document.querySelectorAll('nav')]
+    .map((nav) => {
+      const seen = new Set<string>();
+      for (const link of nav.querySelectorAll('a[href]')) {
+        let target: URL;
+        try {
+          target = new URL(link.getAttribute('href') ?? '', url);
+        } catch {
+          continue;
+        }
+        if (target.origin !== origin) continue;
+        target.hash = '';
+        target.search = '';
+        seen.add(target.href);
+      }
+      return [...seen];
+    })
+    .filter((menu) => menu.length > 0);
+}
+
+/**
+ * Merges the menus pages show into one order of the site, menu by menu: an address not met before goes right after
+ * the one before it in its menu, or, ahead of the first one already met, right before that one; a menu with nothing
+ * met yet goes at the end. A site whose top menu lists its sections, and whose section menus start at the section and
+ * list its pages, comes out section by section, each in its own order.
+ */
+export function menuOrder(menus: readonly (readonly string[])[]): string[] {
+  const order: string[] = [];
+  const known = new Set<string>();
+  const put = (url: string, at: number) => {
+    order.splice(at, 0, url);
+    known.add(url);
+  };
+  for (const menu of menus) {
+    const first = menu.findIndex((url) => known.has(url));
+    if (first > 0) {
+      const before = menu.slice(0, first).filter((url) => !known.has(url));
+      const at = order.indexOf(menu[first] ?? '');
+      before.forEach((url, offset) => put(url, at + offset));
+    }
+    let after: string | null = null;
+    for (const url of menu.slice(Math.max(first, 0))) {
+      if (!known.has(url))
+        put(url, after === null ? order.length : order.indexOf(after) + 1);
+      after = url;
+    }
+  }
+  return order;
 }
 
 const squash = (text: string): string => text.replace(/\s+/gu, ' ');
@@ -101,13 +159,20 @@ function blocks(element: Element, base: string): string[] {
       if (text) out.push(text);
     } else if (tag === 'pre') {
       flush();
+      const code = child.querySelector('code');
       const language =
-        /language-([\w-]+)/u.exec(
-          child.querySelector('code')?.className ?? child.className,
-        )?.[1] ?? '';
-      out.push(
-        `\`\`\`${language}\n${(child.textContent ?? '').replace(/\n+$/u, '')}\n\`\`\``,
+        /language-([\w-]+)/u.exec(code?.className ?? child.className)?.[1] ??
+        (code?.getAttribute('data-language') ||
+          child.getAttribute('data-language') ||
+          '');
+      const text = (child.textContent ?? '').replace(/\n+$/u, '');
+      // Longer than any run of backticks the code holds, so that a code block showing Markdown ends where it ends.
+      const longest = Math.max(
+        0,
+        ...(text.match(/`+/gu) ?? []).map((run) => run.length),
       );
+      const fence = '`'.repeat(Math.max(3, longest + 1));
+      out.push(`${fence}${language}\n${text}\n${fence}`);
     } else if (tag === 'ul' || tag === 'ol') {
       flush();
       let index = 0;
@@ -173,6 +238,8 @@ function blocks(element: Element, base: string): string[] {
 /** A page's title and main text; the text is empty when there is nothing to read without running its scripts. */
 export function pageText(html: string, url: string): PageText {
   const { document } = new JSDOM(html, { url }).window;
+  // Before anything is taken away, the menus go with the page as they are.
+  const menus = menusOf(document, url);
   const main =
     MAIN.map((selector) => document.querySelector(selector)).find(
       (found) => (found?.textContent ?? '').trim().length > 0,
@@ -196,13 +263,13 @@ export function pageText(html: string, url: string): PageText {
   )
     .trim()
     .slice(0, 500);
-  if (!main) return { title, markdown: '' };
+  if (!main) return { title, markdown: '', menus };
   const markdown = blocks(main, url)
     .join('\n\n')
     .replace(/\n{3,}/gu, '\n\n')
     .trim()
     .slice(0, MOST_CHARACTERS);
-  return { title, markdown };
+  return { title, markdown, menus };
 }
 
 /** The pages a sitemap lists, and the sitemaps a sitemap index lists, read in turn. */

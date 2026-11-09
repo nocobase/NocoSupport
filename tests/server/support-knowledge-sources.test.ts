@@ -18,6 +18,7 @@ import {
   readRobots,
 } from '../../server/support/knowledge-sources/fetch.js';
 import {
+  menuOrder,
   pageText,
   sitemapPages,
 } from '../../server/support/knowledge-sources/page.js';
@@ -38,8 +39,9 @@ import { createStandaloneServer } from '../../server/standalone.js';
 // A small documentation site on this machine: a robots.txt that keeps one page out, a sitemap, and pages whose text
 // the test changes between syncs.
 const pages = new Map<string, string>();
+// Its menu lists Beta before Alpha, and a page elsewhere.
 const html = (title: string, body: string) =>
-  `<!doctype html><html><head><title>${title} | Docs</title></head><body><nav>Menu</nav><main><article><h1><a class="header-anchor" href="#top">#</a>${title}</h1>${body}</article></main><footer>Footer</footer></body></html>`;
+  `<!doctype html><html><head><title>${title} | Docs</title></head><body><nav>Menu <a href="/docs/b">Beta</a> <a href="/docs/a#top">Alpha</a> <a href="https://elsewhere.example.com/x">Elsewhere</a></nav><main><article><h1><a class="header-anchor" href="#top">#</a>${title}</h1>${body}</article></main><footer>Footer</footer></body></html>`;
 let sitemap: string[] = [];
 /** The pages the site was asked for, in order. */
 const served: string[] = [];
@@ -115,6 +117,52 @@ describe('reading a page', () => {
     ).toBe('Upgrade');
     expect(page.markdown).not.toContain('Menu');
     expect(page.markdown).not.toContain('Footer');
+    // A code block's toolbar (its label and copy button) is left out, its language taken from data-language, and a
+    // block showing Markdown with code in it is fenced longer than what it holds.
+    expect(
+      pageText(
+        html(
+          'Guide',
+          '<div class="code-block"><div class="code-toolbar" data-pagefind-ignore=""><span class="code-language">Markdown</span><button>Copy</button></div><pre data-language="markdown"><code>## Run\n```bash\npnpm dev\n```\n</code></pre></div>',
+        ),
+        'https://docs.example.com/guide',
+      ).markdown,
+    ).toBe('# Guide\n\n````markdown\n## Run\n```bash\npnpm dev\n```\n````');
+  });
+
+  it('reads the site’s menus, and merges them into one order of the site', () => {
+    expect(
+      pageText(html('Install', '<p>Text.</p>'), 'https://docs.example.com/x')
+        .menus,
+    ).toEqual([
+      ['https://docs.example.com/docs/b', 'https://docs.example.com/docs/a'],
+    ]);
+    // As docs.nocobase.com reads: a top menu of the sections, each pointing at its first page, and on each section's
+    // pages a menu that starts at the section and lists its pages; a page's own neighbours too.
+    expect(
+      menuOrder([
+        ['/start/what', '/core/', '/studio/', '/guides/x', '/faq/y'],
+        ['/studio/', '/studio/b', '/studio/a'],
+        ['/studio/a', '/studio/c'],
+        ['/core/', '/core/z', '/core/y'],
+        ['/start/intro', '/start/what', '/start/more'],
+        ['/elsewhere/one'],
+      ]),
+    ).toEqual([
+      '/start/intro',
+      '/start/what',
+      '/start/more',
+      '/core/',
+      '/core/z',
+      '/core/y',
+      '/studio/',
+      '/studio/b',
+      '/studio/a',
+      '/studio/c',
+      '/guides/x',
+      '/faq/y',
+      '/elsewhere/one',
+    ]);
   });
 
   it('reads a sitemap index and robots.txt', async () => {
@@ -296,10 +344,16 @@ test('a source keeps its pages as help articles, follows their changes and archi
     'GET',
     `/knowledgeSources/${source.id}/pages`,
   );
-  expect(pageList.body.data.map((page: Body) => page.error)).toEqual([
-    'ROBOTS_DISALLOWED',
-    null,
-    null,
+  // In the site's menu order, Beta before Alpha; the page no menu links to after them.
+  expect(
+    pageList.body.data.map((page: Body) => [
+      String(page.url).slice(origin.length),
+      page.error,
+    ]),
+  ).toEqual([
+    ['/docs/b', null],
+    ['/docs/a', null],
+    ['/docs/private/c', 'ROBOTS_DISALLOWED'],
   ]);
 
   const docs = app.container.resolve(knowledgeToken).docs;
@@ -330,6 +384,21 @@ test('a source keeps its pages as help articles, follows their changes and archi
   expect(await sourceUrls(deps.database.connection(), [article.id])).toEqual(
     new Map([[article.id, `${origin}/docs/b`]]),
   );
+  // A search finds a page by its title, and by its text as agents search it, with the words that matched.
+  const byTitle = await send(
+    agent,
+    'GET',
+    `/knowledgeSources/${source.id}/pages?q=beta`,
+  );
+  expect(byTitle.body.data.map((page: Body) => page.title)).toEqual(['Beta']);
+  const byText = await send(
+    agent,
+    'GET',
+    `/knowledgeSources/${source.id}/pages?q=Second`,
+  );
+  expect(byText.body.data.map((page: Body) => page.title)).toEqual(['Beta']);
+  expect(byText.body.data[0].excerpt).toContain('Second');
+
   // What was kept of a page, for whoever reads the knowledge base.
   const kept = await send(
     agent,

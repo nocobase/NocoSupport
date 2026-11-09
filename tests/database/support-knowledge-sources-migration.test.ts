@@ -100,3 +100,39 @@ describeMigration('202611090020_add_support_knowledge_source_progress', {
     ).rejects.toThrow();
   },
 });
+
+describeMigration('202611090040_add_support_knowledge_page_menu_order', {
+  sources,
+  up: async ({ connection }) => {
+    const now = new Date();
+    // Up runs again after the rollback, over the row the first run left.
+    const id = `page-${now.getTime()}-${Math.random()}`;
+    await connection.query
+      .insertInto('supportKnowledgePages')
+      .values({
+        id,
+        sourceId: 'source-1',
+        url: 'https://docs.example.com/guide/b',
+        docId: null,
+        title: 'B',
+        menuOrder: 3,
+        lastSeenAt: now,
+        createdAt: now,
+      })
+      .execute();
+    const row = await connection.query
+      .selectFrom('supportKnowledgePages')
+      .select(['menuOrder'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+    expect(row).toEqual({ menuOrder: 3 });
+  },
+  down: async ({ connection }) => {
+    await expect(
+      connection.query
+        .selectFrom('supportKnowledgePages')
+        .select('menuOrder')
+        .execute(),
+    ).rejects.toThrow();
+  },
+});

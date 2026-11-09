@@ -91,6 +91,11 @@ const PageParams = z.object({
   sourceId: z.string().uuid(),
   pageId: z.string().uuid(),
 });
+const PageHit = Page.extend({
+  /** With a search: the words of its text that matched, when its text did. */
+  excerpt: z.string().optional(),
+});
+const PagesQuery = z.object({ q: z.string().trim().max(200).optional() });
 const PageContent = Page.extend({
   /** The text kept from the page, as Markdown; null when it could not be read. */
   content: z.string().nullable(),
@@ -375,12 +380,14 @@ export function knowledgeSourceRoutes(options: {
       tags,
       summary: 'List the pages of an external document source',
       operationId: 'listKnowledgeSourcePages',
-      description: `${description('read')} What its last sync found: each page, or why it could not be read. Failures first.`,
-      responses: { '200': listResponse(Page), ...apiErrorResponses },
+      description: `${description('read')} What its last sync found: each page, or why it could not be read, in the order the site's menus give them. With \`q\`, only the pages whose title or address holds it, in that order, then those whose text matches it, best first, as agents search them, each with the words that matched.`,
+      responses: { '200': listResponse(PageHit), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
+    apiValidator('query', PagesQuery),
     async (c) => {
       const { sourceId } = c.req.valid('param');
+      const q = c.req.valid('query').q ?? '';
       await find(sourceId);
       const rows = await root()
         .query.selectFrom('supportKnowledgePages')
@@ -397,9 +404,38 @@ export function knowledgeSourceRoutes(options: {
           error: text(row.error),
           fetchedAt: row.fetchedAt ? iso(row.fetchedAt) : null,
           lastSeenAt: iso(row.lastSeenAt),
+          menuOrder: row.menuOrder == null ? null : Number(row.menuOrder),
         }))
-        .sort((a, b) => Number(Boolean(b.error)) - Number(Boolean(a.error)));
-      return c.json({ data, meta: { total: data.length } });
+        // In the site's menu order; pages no menu links to come after, by address.
+        .sort(
+          (a, b) =>
+            (a.menuOrder ?? Number.MAX_SAFE_INTEGER) -
+              (b.menuOrder ?? Number.MAX_SAFE_INTEGER) ||
+            a.url.localeCompare(b.url),
+        )
+        .map(({ menuOrder: _, ...page }) => page);
+      if (!q) return c.json({ data, meta: { total: data.length } });
+      const words = q.toLowerCase();
+      const named = data.filter((page) =>
+        `${page.title} ${page.url}`.toLowerCase().includes(words),
+      );
+      const byDoc = new Map(
+        data.filter((page) => page.docId).map((page) => [page.docId, page]),
+      );
+      const hits = await options
+        .knowledge()
+        .docs.searchMany({ userId: userIdOf(c) }, [EXTERNAL_SPACE], q, {
+          limit: 50,
+        });
+      const found: z.infer<typeof PageHit>[] = [...named];
+      const shown = new Set(named.map((page) => page.id));
+      for (const hit of hits) {
+        const page = byDoc.get(hit.docId);
+        if (!page || shown.has(page.id)) continue;
+        shown.add(page.id);
+        found.push({ ...page, excerpt: hit.excerpt });
+      }
+      return c.json({ data: found, meta: { total: found.length } });
     },
   );
 

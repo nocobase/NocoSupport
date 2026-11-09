@@ -8,8 +8,17 @@ import {
   MoreHorizontalIcon,
   PlusIcon,
   RefreshCwIcon,
+  SearchIcon,
+  XIcon,
 } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import {
+  Fragment,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -29,8 +38,18 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
@@ -41,6 +60,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
@@ -270,7 +294,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
         <span className='flex items-center gap-2'>
           <button
             type='button'
-            className='text-primary underline-offset-4 hover:underline'
+            className='text-primary hover:text-primary/80'
             aria-label={t('knowledgeSources.viewPages', {
               title: row.original.title,
             })}
@@ -448,6 +472,104 @@ export default function KnowledgeSourcesPage(): ReactElement {
   );
 }
 
+/** The name the marked words go by in the page's styles (`::highlight(knowledge-search)` in client/styles.css). */
+const MARKED = 'knowledge-search';
+
+/**
+ * Marks the searched words in rendered text without touching it, through the browser's highlight registry, and brings
+ * the first into view; a browser without one shows the text unmarked. Read again when the text changes.
+ */
+function useMarkedText(
+  ref: RefObject<HTMLElement | null>,
+  words: string,
+  text: unknown,
+): void {
+  useEffect(() => {
+    const root = ref.current;
+    const registry = typeof CSS === 'undefined' ? undefined : CSS.highlights;
+    const terms = words.toLowerCase().split(/\s+/u).filter(Boolean);
+    if (!root || !registry || typeof Highlight === 'undefined' || !terms.length)
+      return;
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const value = (node.textContent ?? '').toLowerCase();
+      for (const term of terms)
+        for (
+          let at = value.indexOf(term);
+          at !== -1;
+          at = value.indexOf(term, at + term.length)
+        ) {
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + term.length);
+          ranges.push(range);
+        }
+    }
+    registry.set(MARKED, new Highlight(...ranges));
+    ranges[0]?.startContainer.parentElement?.scrollIntoView({
+      block: 'center',
+    });
+    return () => {
+      registry.delete(MARKED);
+    };
+  }, [ref, words, text]);
+}
+
+/** Text cut at each match, each piece with where it starts in the text; every other piece is a match. */
+function piecesOf(
+  text: string,
+  pattern: RegExp,
+): { part: string; at: number; matched: boolean }[] {
+  let at = 0;
+  return text.split(pattern).map((part, index) => {
+    const piece = { part, at, matched: index % 2 === 1 };
+    at += part.length;
+    return piece;
+  });
+}
+
+/** Text with each of the searched words marked, ignoring case. */
+function Highlighted({
+  text,
+  words,
+}: {
+  readonly text: string;
+  readonly words: string;
+}): ReactElement {
+  const terms = words
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
+  if (!terms.length) return <>{text}</>;
+  const parts = piecesOf(text, new RegExp(`(${terms.join('|')})`, 'giu'));
+  return (
+    <>
+      {parts.map(({ part, at: start, matched }) =>
+        matched ? (
+          <mark
+            key={start}
+            className='bg-primary/15 text-foreground rounded-sm'
+          >
+            {part}
+          </mark>
+        ) : (
+          <Fragment key={start}>{part}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** An address as people read it; as it is when it does not decode. */
+function readable(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
 /**
  * What a source's last sync found, side by side: every page on the left, failures first, and on the right the text
  * kept of the one chosen, as agents search it. The first page is chosen on opening.
@@ -461,77 +583,178 @@ function PagesDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const errorText = useErrorText();
+  const format = useTicketFormat();
   const base = `knowledgeSources/${encodeURIComponent(source?.id ?? '')}/pages`;
   const pages = useListData<{ data: SourcePage[] }>(base, {
     active: source !== null,
   });
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const list = pages.data?.data ?? [];
-  const chosen = list.find((page) => page.id === chosenId) ?? list[0] ?? null;
+  const [query, setQuery] = useState('');
+  // Searched a moment after typing stops: titles and addresses, then the pages' text as agents search it.
+  const [searched, setSearched] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const found = useListData<{ data: SourcePage[] }>(
+    `${base}?q=${encodeURIComponent(searched)}`,
+    { active: source !== null && searched !== '', keepPreviousData: true },
+  );
+  const all = pages.data?.data ?? [];
+  const list = searched ? (found.data?.data ?? []) : all;
+  // A page stays shown on the right while the list narrows.
+  const chosen =
+    [...all, ...list].find((page) => page.id === chosenId) ?? list[0] ?? null;
+  const contentRef = useRef<HTMLDivElement>(null);
   const kept = useListData<{ data: SourcePage & { content: string | null } }>(
     `${base}/${encodeURIComponent(chosen?.id ?? '')}`,
     { active: source !== null && chosen !== null },
   );
+  // The searched words marked in the page's text too, the first brought into view.
+  useMarkedText(contentRef, searched, kept.data);
   return (
     <Dialog
       open={source !== null}
       onOpenChange={(next) => {
         if (!next) {
           setChosenId(null);
+          setQuery('');
+          setSearched('');
           onClose();
         }
       }}
     >
-      <DialogContent className='flex h-[85vh] flex-col gap-4 sm:max-w-6xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('knowledgeSources.pagesTitle', { title: source?.title ?? '' })}
-          </DialogTitle>
+      <DialogContent
+        showCloseButton={false}
+        className='flex h-[85vh] flex-col gap-4 sm:max-w-6xl'
+      >
+        <DialogHeader style={{ paddingRight: 0 }}>
+          {/* The title with the count and time of its sync close beneath it; the search (the whole dialog's: titles and
+              text) and the close button centred beside them, as the dialog's own close button in its corner would not be. */}
+          <div className='flex flex-wrap items-center gap-3'>
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <DialogTitle className='truncate'>
+                {t('knowledgeSources.pagesTitle', {
+                  title: source?.title ?? '',
+                })}
+              </DialogTitle>
+              {pages.data ? (
+                <DialogDescription style={{ lineHeight: 1.4 }}>
+                  {t('knowledgeSources.pagesSummary', { count: all.length })}
+                  {source?.lastSyncAt
+                    ? ` · ${t('knowledgeSources.syncedAt', {
+                        time: format.dateTime(source.lastSyncAt),
+                      })}`
+                    : ''}
+                </DialogDescription>
+              ) : null}
+            </div>
+            <InputGroup className='order-3 w-full sm:order-2 sm:w-80'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                type='search'
+                autoComplete='off'
+                placeholder={t('knowledgeSources.searchPages')}
+                aria-label={t('knowledgeSources.searchPages')}
+              />
+            </InputGroup>
+            <DialogClose
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='order-2 sm:order-3'
+                  aria-label={t('actions.close')}
+                />
+              }
+            >
+              <XIcon />
+            </DialogClose>
+          </div>
         </DialogHeader>
         {pages.error ? (
           <LoadError error={pages.error} onRetry={pages.reload} />
         ) : !pages.data ? (
           <TableSkeleton />
+        ) : searched && found.data && list.length === 0 ? (
+          // Nothing to list or read: one message over the whole dialog, not two empty panes.
+          <Empty className='flex-1'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <SearchIcon />
+              </EmptyMedia>
+              <EmptyTitle>
+                {t('knowledgeSources.noMatch', { q: searched })}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t('knowledgeSources.noMatchHint')}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant='outline'
+                onClick={() => {
+                  setQuery('');
+                  setSearched('');
+                }}
+              >
+                {t('knowledgeSources.clearSearch')}
+              </Button>
+            </EmptyContent>
+          </Empty>
         ) : (
           <div className='grid min-h-0 flex-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-1'>
-            <ul
-              aria-label={t('knowledgeSources.pagesTitle', {
-                title: source?.title ?? '',
-              })}
-              className='flex min-h-0 flex-col overflow-y-auto border-b pb-2 text-sm md:border-r md:border-b-0 md:pr-2 md:pb-0'
-            >
-              {list.map((page) => (
-                <li key={page.id}>
-                  <button
-                    type='button'
-                    aria-current={page.id === chosen?.id ? 'true' : undefined}
-                    className='hover:bg-muted aria-[current]:bg-muted flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left'
-                    onClick={() => setChosenId(page.id)}
-                  >
-                    <span className='flex min-w-0 items-center gap-2'>
-                      <span className='truncate font-medium'>
-                        {page.docId ? page.title : page.url}
+            <div className='flex min-h-0 flex-col gap-2 border-b pb-2 md:border-r md:border-b-0 md:pr-2 md:pb-0'>
+              <ul
+                aria-label={t('knowledgeSources.pagesTitle', {
+                  title: source?.title ?? '',
+                })}
+                className='-ml-2 flex min-h-0 flex-col overflow-y-auto text-sm'
+              >
+                {list.map((page) => (
+                  <li key={page.id}>
+                    <button
+                      type='button'
+                      aria-current={page.id === chosen?.id ? 'true' : undefined}
+                      className='hover:bg-muted aria-[current]:bg-muted flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left'
+                      onClick={() => setChosenId(page.id)}
+                    >
+                      <span className='flex min-w-0 items-center gap-2'>
+                        <span className='truncate font-medium'>
+                          <Highlighted
+                            text={page.docId ? page.title : page.url}
+                            words={searched}
+                          />
+                        </span>
+                        {page.error ? (
+                          <StatusBadge tone='danger' size='sm'>
+                            {errorText(page.error)}
+                          </StatusBadge>
+                        ) : null}
                       </span>
-                      {page.error ? (
-                        <StatusBadge tone='danger' size='sm'>
-                          {errorText(page.error)}
-                        </StatusBadge>
+                      {page.docId ? (
+                        <span className='text-muted-foreground truncate text-xs'>
+                          <Highlighted
+                            text={readable(new URL(page.url).pathname)}
+                            words={searched}
+                          />
+                        </span>
                       ) : null}
-                    </span>
-                    {page.docId ? (
-                      <span className='text-muted-foreground truncate text-xs'>
-                        {new URL(page.url).pathname}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
             <section className='flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto'>
               {chosen ? (
                 <>
-                  <div className='flex min-w-0 flex-col gap-0.5'>
-                    <h3 className='truncate font-medium'>
+                  {/* The page's own title, above the headings of its text, and where it was read from. */}
+                  <div className='flex min-w-0 flex-col gap-1 border-b pb-3'>
+                    <h3 className='truncate text-xl font-semibold'>
                       {chosen.docId ? chosen.title : chosen.url}
                     </h3>
                     <a
@@ -548,9 +771,11 @@ function PagesDialog({
                   ) : !kept.data || kept.data.data.id !== chosen.id ? (
                     <TableSkeleton />
                   ) : kept.data.data.content ? (
-                    <Markdown className='text-sm'>
-                      {kept.data.data.content}
-                    </Markdown>
+                    <div ref={contentRef}>
+                      <Markdown className='text-sm'>
+                        {kept.data.data.content}
+                      </Markdown>
+                    </div>
                   ) : (
                     <p className='text-muted-foreground text-sm'>
                       {chosen.error
@@ -559,11 +784,11 @@ function PagesDialog({
                     </p>
                   )}
                 </>
-              ) : (
+              ) : all.length === 0 ? (
                 <p className='text-muted-foreground text-sm'>
                   {t('knowledgeSources.noPages')}
                 </p>
-              )}
+              ) : null}
             </section>
           </div>
         )}
