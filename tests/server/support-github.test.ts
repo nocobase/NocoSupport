@@ -32,6 +32,12 @@ interface Issue {
   pull_request?: Record<string, unknown>;
 }
 
+const REPOS: Record<string, { full_name: string; has_issues: boolean }> = {
+  'noco/app': { full_name: 'noco/app', has_issues: true },
+  'noco/docs': { full_name: 'Noco/Docs', has_issues: true },
+  'noco/wiki': { full_name: 'noco/wiki', has_issues: false },
+};
+
 let github: Server;
 const issues = new Map<string, Issue>();
 const created: Record<string, unknown>[] = [];
@@ -78,6 +84,14 @@ beforeAll(async () => {
       const url = request.url ?? '';
       if (url === '/user') {
         send(200, { login: 'noco-bot' });
+        return;
+      }
+      // The repositories GitHub has, found whatever the case, answered as GitHub spells them.
+      const repo = /^\/repos\/([^/]+\/[^/]+)$/u.exec(url);
+      if (repo) {
+        const found = REPOS[repo[1]!.toLowerCase()];
+        if (found) send(200, found);
+        else send(404);
         return;
       }
       const list = /^\/repos\/([^/]+\/[^/]+)\/issues$/u.exec(url);
@@ -250,6 +264,29 @@ test('reads a pasted link or owner/repo#12, and only from GitHub', () => {
   expect(parseGithubRef('https://evil.test/a/b/issues/12')).toBeNull();
   expect(parseGithubRef('https://github.com/a/b/issues/x')).toBeNull();
   expect(parseGithubRef('../../user#1')).toBeNull();
+});
+
+test('settings: the default repository must be one the token reaches and that takes issues, kept as GitHub spells it', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  const put = (defaultRepo: string) =>
+    send(lead, 'PUT', '/supportGithub', { defaultRepo, enabled: true });
+
+  const missing = await put('noco/NocuSupport');
+  expect(missing.status).toBe(400);
+  expect(missing.body.error.reason).toBe('GITHUB_REPO_NOT_FOUND');
+  expect(missing.body.error.fieldViolations[0].field).toBe('defaultRepo');
+  const off = await put('noco/wiki');
+  expect(off.body.error.reason).toBe('GITHUB_REPO_NO_ISSUES');
+  // Neither was saved.
+  expect(
+    (await send(lead, 'GET', '/supportGithub')).body.data.defaultRepo,
+  ).toBe('noco/app');
+
+  const spelled = await put('noco/docs');
+  expect(spelled.status).toBe(200);
+  expect(spelled.body.data.defaultRepo).toBe('Noco/Docs');
 });
 
 test('every route is declared', async ({ app }) => {

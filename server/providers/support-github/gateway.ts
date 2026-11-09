@@ -158,6 +158,17 @@ export class GithubGateway {
     return { login: text(body.login) };
   }
 
+  /** A repository as GitHub names it, and whether it takes issues: what a default repository has to be. */
+  async repository(
+    repo: string,
+  ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }> {
+    const body = await this.request(`/repos/${repo}`);
+    return {
+      fullName: text(body.full_name) || repo,
+      hasIssues: body.has_issues !== false,
+    };
+  }
+
   async issue({ repo, number }: GithubRef): Promise<GithubIssue> {
     const body = await this.request(`/repos/${repo}/issues/${number}`);
     return issueOf(repoOf(body, repo), body);
