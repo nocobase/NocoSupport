@@ -209,11 +209,10 @@ function AppForm({
                 if (errors.repo) setErrors({});
               }}
             />
+            {/* What it is for is in its label: only a refusal goes under it. */}
             {errors.repo ? (
               <FieldError errors={[{ message: errors.repo }]} />
-            ) : (
-              <FieldDescription>{t('github.defaultRepoHint')}</FieldDescription>
-            )}
+            ) : null}
           </Field>
           <Field orientation='horizontal'>
             <Switch

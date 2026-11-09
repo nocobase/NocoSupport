@@ -368,11 +368,11 @@ export function RemoteMultiPicker({
         <ComboboxValue>
           {(chosen: CodedOption[]) => (
             <>
-              {/* One line each and short, so several sit side by side: the whole of it on hover. */}
+              {/* One line each, as long as its title: cut only where the field ends, the whole of it on hover. */}
               {chosen.map((item) => (
                 <ComboboxChip
                   key={item.id}
-                  className='max-w-60'
+                  className='max-w-full'
                   title={optionLabel(item)}
                 >
                   <OptionText item={item} />
