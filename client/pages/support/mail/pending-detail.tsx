@@ -428,9 +428,10 @@ function PendingBody({
     <div className='flex flex-col gap-3'>
       {/* Each label beside its value, as the claim form below is laid out. */}
       <dl className={`${GRID} text-sm`}>
-        {/* Where the mail stands, first: the list it is in. */}
+        {/* Where the mail stands, first: the list it is in and why. */}
         <dt className='font-medium'>{t('mail.mailState')}</dt>
-        <dd>
+        {/* The list it is in, then why it is there, with what answers that beside it: one row, as the list shows them. */}
+        <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <StatusBadge
             tone={
               ignored
@@ -448,49 +449,9 @@ function PendingBody({
                   : 'mail.pendingTab',
             )}
           </StatusBadge>
-        </dd>
-        <dt className='font-medium'>{t('mail.from')}</dt>
-        <dd className='break-all'>
-          {message.from ? (
-            <MailPerson person={message.from} />
-          ) : (
-            t('mail.noSender')
-          )}
-        </dd>
-        {message.cc?.length ? (
-          <>
-            <dt className='font-medium'>{t('mail.cc')}</dt>
-            <dd className='flex flex-col gap-1 break-all'>
-              {message.cc.map((person) => (
-                <MailPerson key={person.address} person={person} />
-              ))}
-            </dd>
-          </>
-        ) : null}
-        {received ? (
-          <>
-            <dt className='font-medium'>{t('mail.received')}</dt>
-            <dd>{new Date(received).toLocaleString(locale)}</dd>
-          </>
-        ) : null}
-        {item.ticket ? (
-          <>
-            <dt className='font-medium'>{t('mail.repliesTo')}</dt>
-            <dd>
-              <Link
-                className='text-primary hover:text-primary/80'
-                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
-              >
-                #{item.ticket.number} {item.ticket.title}
-              </Link>
-            </dd>
-          </>
-        ) : null}
-        <dt className='font-medium'>
-          {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
-        </dt>
-        {/* The tag the list shows, and what answers it beside it. */}
-        <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <span className='sr-only'>
+            {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
+          </span>
           <StatusBadge
             tone={ignored ? 'neutral' : 'warning'}
             className='max-w-full'
@@ -532,6 +493,43 @@ function PendingBody({
             </Button>
           ) : null}
         </dd>
+        <dt className='font-medium'>{t('mail.from')}</dt>
+        <dd className='break-all'>
+          {message.from ? (
+            <MailPerson person={message.from} />
+          ) : (
+            t('mail.noSender')
+          )}
+        </dd>
+        {message.cc?.length ? (
+          <>
+            <dt className='font-medium'>{t('mail.cc')}</dt>
+            <dd className='flex flex-col gap-1 break-all'>
+              {message.cc.map((person) => (
+                <MailPerson key={person.address} person={person} />
+              ))}
+            </dd>
+          </>
+        ) : null}
+        {received ? (
+          <>
+            <dt className='font-medium'>{t('mail.received')}</dt>
+            <dd>{new Date(received).toLocaleString(locale)}</dd>
+          </>
+        ) : null}
+        {item.ticket ? (
+          <>
+            <dt className='font-medium'>{t('mail.repliesTo')}</dt>
+            <dd>
+              <Link
+                className='text-primary hover:text-primary/80'
+                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
+              >
+                #{item.ticket.number} {item.ticket.title}
+              </Link>
+            </dd>
+          </>
+        ) : null}
       </dl>
       <section className='flex flex-col gap-3'>
         {/* Without its body: the provider's preview when it gave one (Gmail does; IMAP previews only a body it

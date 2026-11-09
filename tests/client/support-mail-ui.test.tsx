@@ -638,6 +638,8 @@ it('lists ignored mail apart and processes one again from its page', async () =>
   // Where it stands, first, and why it was ignored.
   const facts = within(dialog).getAllByRole('definition');
   expect(facts[0]).toHaveTextContent(enUS.mail.ignoredTab);
+  // Its reason in the same row as where it stands.
+  expect(facts[0]).toHaveTextContent(enUS.mail.ignoredByPerson);
   expect(within(dialog).getByText(enUS.mail.ignoredReason)).toBeInTheDocument();
   // Read only: no claim, only processing it again.
   const again = await within(dialog).findByRole('button', {
