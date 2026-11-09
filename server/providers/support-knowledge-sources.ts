@@ -16,8 +16,10 @@ import {
   type Fetcher,
 } from '../support/knowledge-sources/fetch.js';
 import {
+  ABANDONED_AFTER,
   cancelSource,
   claimSource,
+  resumeAbandoned,
   runClaimed,
   syncDue,
   type SyncDeps,
@@ -55,6 +57,9 @@ export default class SupportKnowledgeSourcesProvider extends ServiceProvider<App
   /** Announces a source by id only; the page reads it again through its endpoint, which applies the reader's rights. */
   private announce: ((sourceId: string) => void) | null = null;
   private closeTopic: (() => void) | null = null;
+  /** Looks for syncs a restart cut short, from start-up on. */
+  private resumer: ReturnType<typeof setInterval> | null = null;
+  private resuming = false;
 
   override register(): void {
     this.app.container.singleton(supportKnowledgeSourcesToken, () => ({
@@ -78,6 +83,7 @@ export default class SupportKnowledgeSourcesProvider extends ServiceProvider<App
 
   override boot(): Promise<void> {
     this.bootTopic();
+    this.bootResume();
     if (!this.app.container.has(schedulerServiceToken))
       return Promise.resolve();
     const scheduler = this.app.container.resolve(schedulerServiceToken);
@@ -118,9 +124,49 @@ export default class SupportKnowledgeSourcesProvider extends ServiceProvider<App
   }
 
   override shutdown(): Promise<void> {
+    if (this.resumer) clearInterval(this.resumer);
+    this.resumer = null;
     this.closeTopic?.();
     this.announce = null;
     return Promise.resolve();
+  }
+
+  /**
+   * A sync a restart cut short is taken up again from the page it reached, once its heartbeat has stopped long enough
+   * (`ABANDONED_AFTER`) that no other process can still be running it: looked for at start-up and every third of that.
+   */
+  private bootResume(): void {
+    const look = () => {
+      if (this.resuming) return;
+      this.resuming = true;
+      resumeAbandoned(this.deps(), new Date(), (sourceId, error) =>
+        this.warn('A resumed external document sync failed.', {
+          sourceId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      )
+        .then((taken) => {
+          if (taken.length)
+            this.app.container
+              .resolve(loggingToken)
+              .getLogger('knowledge-sources')
+              .info(
+                { sources: taken },
+                'Resumed external document syncs a restart cut short.',
+              );
+        })
+        .catch((error: unknown) =>
+          this.warn('Looking for external document syncs to resume failed.', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        )
+        .finally(() => {
+          this.resuming = false;
+        });
+    };
+    this.resumer = setInterval(look, ABANDONED_AFTER / 3);
+    this.resumer.unref?.();
+    look();
   }
 
   private bootTopic(): void {

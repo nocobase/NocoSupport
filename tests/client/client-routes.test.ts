@@ -148,6 +148,14 @@ describe('app client routes', () => {
       ...skipped(['pendingMailDetail']),
       { name: 'knowledge', authorizedAs: 'knowledge' },
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
+      { name: 'knowledgeSources', authorizedAs: 'knowledge' },
+      // A source is added and edited in a drawer, by those who may edit the knowledge base.
+      { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
+      { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
+      // The Agents plugin's skill library, placed in this group.
+      { name: 'skills', authorizedAs: 'skills' },
+      { name: 'skills-new', authorizedAs: 'skills' },
+      { name: 'skills-detail', authorizedAs: 'skills' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },

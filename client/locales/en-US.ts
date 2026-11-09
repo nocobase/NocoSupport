@@ -347,7 +347,7 @@ const enUS = {
   knowledgeSources: {
     title: 'External documents',
     description:
-      'Keep pages of other websites, such as your product documentation, in the Public space: one folder per source, one article per page, read again on a schedule. Agents and the help center use them like any article.',
+      'Let agents answer from other websites, such as your product documentation. Their pages are read in advance and kept apart from the knowledge base: agents search them and cite the page itself, and they never show in the knowledge base or the help center.',
     add: 'Add source',
     edit: 'Edit source',
     remove: 'Remove',
@@ -357,17 +357,16 @@ const enUS = {
     actionsMenu: 'Actions for {{title}}',
     added: 'Added {{title}}; the first sync has started',
     saved: 'Saved {{title}}',
-    removed: 'Removed {{title}}; its articles are in the archive',
+    removed: 'Removed {{title}}',
     syncStarted: 'Syncing {{title}}',
     busy: 'This source is syncing. Try again when it is done.',
     required: 'Give a name and an address.',
     invalidUrl: 'Give an http or https address.',
     removeTitle: 'Remove {{title}}?',
-    removeDescription:
-      'Its articles and their folder go to the knowledge base archive, where they can still be restored.',
+    removeDescription: 'Agents stop using its pages at once.',
     limits:
-      'Public pages only, at most 500 per source. Pages that need a sign-in or only show their text after running scripts cannot be read. Each sync replaces changes made to these articles by hand.',
-    titleHint: 'Also the name of its folder in the Public space.',
+      'Public pages only, at most 500 per source. Pages that need a sign-in or only show their text after running scripts cannot be read.',
+    titleHint: 'To tell sources apart.',
     urlHint: {
       sitemap:
         'The site’s home page is enough, such as https://docs.nocobase.com/ : its sitemap is found through its robots.txt, and every page is read from it. You can also give the sitemap’s own address (sitemap.xml).',
@@ -385,7 +384,11 @@ const enUS = {
     off: 'Off',
     failedPages_one: '{{count}} failed',
     failedPages_other: '{{count}} failed',
-    failuresTitle: 'Pages {{title}} could not keep',
+    readPages: 'View pages',
+    pagesTitle: 'Pages of {{title}}',
+    viewPages: 'Pages of {{title}}',
+    noPages: 'The last sync found no pages.',
+    nothingKept: 'Nothing was kept of this page: it could not be read.',
     fields: {
       title: 'Name',
       url: 'Address',
@@ -393,7 +396,7 @@ const enUS = {
       pathPrefix: 'Path prefix',
       frequency: 'Sync',
       enabled: 'Sync on schedule',
-      pages: 'Articles',
+      pages: 'Pages',
       lastSync: 'Last sync',
       actions: 'Actions',
     },

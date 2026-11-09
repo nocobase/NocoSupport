@@ -51,7 +51,42 @@ function page(grants: Grants, listed: Record<string, unknown> = docs) {
             fetchedAt: null,
             lastSeenAt: '2026-11-09T02:41:00.000Z',
           },
+          {
+            id: 'p-2',
+            url: 'https://docs.example.com/guide/install',
+            title: 'Install',
+            docId: 'd-2',
+            error: null,
+            fetchedAt: '2026-11-09T02:41:00.000Z',
+            lastSeenAt: '2026-11-09T02:41:00.000Z',
+          },
         ],
+      };
+    if (call.method === 'GET' && call.path === 'knowledgeSources/s-1/pages/p-1')
+      return {
+        data: {
+          id: 'p-1',
+          url: 'https://docs.example.com/guide/private',
+          title: 'Private',
+          docId: null,
+          error: 'ROBOTS_DISALLOWED',
+          fetchedAt: null,
+          lastSeenAt: '2026-11-09T02:41:00.000Z',
+          content: null,
+        },
+      };
+    if (call.method === 'GET' && call.path === 'knowledgeSources/s-1/pages/p-2')
+      return {
+        data: {
+          id: 'p-2',
+          url: 'https://docs.example.com/guide/install',
+          title: 'Install',
+          docId: 'd-2',
+          error: null,
+          fetchedAt: '2026-11-09T02:41:00.000Z',
+          lastSeenAt: '2026-11-09T02:41:00.000Z',
+          content: '# Install\n\nRun the installer.',
+        },
       };
     if (call.method === 'POST' && call.path === 'knowledgeSources')
       return { data: { ...docs, id: 's-2', status: 'syncing' } };
@@ -99,12 +134,26 @@ it('lists each source with its articles, its last sync and the pages it could no
     }),
   );
   const dialog = await screen.findByRole('dialog');
+  // The pages on the left, failures first; the first is shown on the right, with why it could not be kept.
+  const list = await within(dialog).findByRole('list');
+  const [failedPage, keptPage] = within(list).getAllByRole('button');
+  expect(failedPage).toHaveTextContent(
+    'https://docs.example.com/guide/private',
+  );
+  expect(failedPage).toHaveTextContent(copy.errors.ROBOTS_DISALLOWED);
+  expect(failedPage).toHaveAttribute('aria-current', 'true');
   expect(
-    await within(dialog).findByText('https://docs.example.com/guide/private'),
+    await within(dialog).findByRole('heading', {
+      name: 'https://docs.example.com/guide/private',
+    }),
   ).toBeInTheDocument();
+  // A page read well shows the text kept of it beside the list.
+  await userEvent.click(keptPage!);
   expect(
-    within(dialog).getByText(copy.errors.ROBOTS_DISALLOWED),
+    await within(dialog).findByText('Run the installer.'),
   ).toBeInTheDocument();
+  expect(keptPage).toHaveAttribute('aria-current', 'true');
+  expect(within(list).getAllByRole('button')).toHaveLength(2);
 });
 
 it('adds a source and starts a sync now', async () => {
@@ -236,4 +285,7 @@ it('leaves a reader with the list and nothing to change', async () => {
   expect(
     screen.queryByRole('button', { name: copy.syncNow }),
   ).not.toBeInTheDocument();
+  // What was read is open to them.
+  await userEvent.click(screen.getByRole('button', { name: copy.readPages }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });

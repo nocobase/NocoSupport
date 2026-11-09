@@ -8,6 +8,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
+  EXTERNAL_SPACE,
   HELP_CENTER_READER,
   HELP_SPACE,
   INTERNAL_SPACE,
@@ -27,7 +28,9 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
   private resolver(): KnowledgeAccessResolver {
     const { container } = this.app;
     const known = (scope: string) =>
-      scope === HELP_SPACE.scope || scope === INTERNAL_SPACE.scope;
+      scope === HELP_SPACE.scope ||
+      scope === INTERNAL_SPACE.scope ||
+      scope === EXTERNAL_SPACE.scope;
     return {
       space: (space) =>
         known(space.scope) ? { scope: space.scope, scopeId: '' } : null,
@@ -38,7 +41,9 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
             ? 'Help center'
             : space.scope === INTERNAL_SPACE.scope
               ? 'Internal'
-              : null,
+              : space.scope === EXTERNAL_SPACE.scope
+                ? 'External documents'
+                : null,
         ),
       names: async (refs) => {
         const people = await userNames(
@@ -62,6 +67,17 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
         return {
           access: async (space) => {
             const help = space.scope === HELP_SPACE.scope;
+            // Public pages of other websites: what customer-facing agents may answer from, like the help space. Only
+            // their sync writes there, as whoever saved the source; nobody proposes or manages them by hand.
+            if (space.scope === EXTERNAL_SPACE.scope) {
+              if (reader.userId === HELP_CENTER_READER.userId)
+                return { ...NONE, read: true };
+              const [read, edit] = await Promise.all([
+                holds('read'),
+                holds('edit'),
+              ]);
+              return { ...NONE, read, edit };
+            }
             if (reader.userId === HELP_CENTER_READER.userId)
               return { ...NONE, read: help };
             const [read, propose, edit, manage] = await Promise.all([

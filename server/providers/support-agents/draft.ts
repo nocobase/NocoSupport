@@ -16,7 +16,12 @@ import {
   APPROVAL_REQUESTS,
   HANDOFF_REASONS,
 } from '../../support/agent-runs.js';
-import { HELP_SPACE, INTERNAL_SPACE } from '../../support/knowledge-spaces.js';
+import {
+  EXTERNAL_SPACE,
+  HELP_SPACE,
+  INTERNAL_SPACE,
+  isPublicScope,
+} from '../../support/knowledge-spaces.js';
 import { conversationOf } from './summary.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
@@ -130,7 +135,7 @@ export async function findSources(
   knowledge: Knowledge,
   reader: KnowledgeReader,
   queries: readonly string[],
-  spaces: readonly SpaceRef[] = [HELP_SPACE, INTERNAL_SPACE],
+  spaces: readonly SpaceRef[] = [HELP_SPACE, INTERNAL_SPACE, EXTERNAL_SPACE],
 ): Promise<readonly DraftSource[]> {
   const found = new Map<string, DraftSource>();
   for (const query of queries) {
@@ -163,7 +168,7 @@ export function draftRequest(
       sources: sources.map((source, index) => ({
         number: index + 1,
         title: source.title,
-        visibility: source.scope === HELP_SPACE.scope ? 'public' : 'internal',
+        visibility: isPublicScope(source.scope) ? 'public' : 'internal',
         excerpt: source.excerpt,
         ...(source.url ? { url: source.url } : {}),
       })),

@@ -325,7 +325,7 @@ const zhCN: AppResource = {
   knowledgeSources: {
     title: '外部文档',
     description:
-      '把其他网站的页面（比如产品文档）同步到“公开”空间：每个来源一个文件夹，每个页面一篇文章，按计划重新读取。Agent 和帮助中心会像普通文章一样使用它们。',
+      '让 Agent 也能根据其他网站（比如产品文档）回答。页面会提前读取，和知识库分开存放：Agent 搜索时会用到，回复里引用原网页；它们不会出现在知识库和帮助中心里。',
     add: '添加来源',
     edit: '编辑来源',
     remove: '移除',
@@ -335,16 +335,16 @@ const zhCN: AppResource = {
     actionsMenu: '{{title}}的操作',
     added: '已添加“{{title}}”，开始第一次同步',
     saved: '已保存“{{title}}”',
-    removed: '已移除“{{title}}”，文章已移到归档',
+    removed: '已移除“{{title}}”',
     syncStarted: '正在同步“{{title}}”',
     busy: '这个来源正在同步，请稍后再试。',
     required: '请填写名称和地址。',
     invalidUrl: '请填写 http 或 https 地址。',
     removeTitle: '移除“{{title}}”？',
-    removeDescription: '它的文章和文件夹会移到知识库归档，之后仍可恢复。',
+    removeDescription: 'Agent 会立即停止使用它的页面。',
     limits:
-      '只读取公开页面，每个来源最多 500 页。需要登录、或要运行脚本才显示正文的页面读不到。每次同步都会覆盖对这些文章的手动修改。',
-    titleHint: '也是它在“公开”空间里的文件夹名称。',
+      '只读取公开页面，每个来源最多 500 页。需要登录、或要运行脚本才显示正文的页面读不到。',
+    titleHint: '用来区分不同的来源。',
     urlHint: {
       sitemap:
         '填网站首页即可，比如 https://docs.nocobase.com/ ，会从它的 robots.txt 找到站点地图，再读出全部页面；也可以直接填站点地图（sitemap.xml）的地址。',
@@ -361,7 +361,11 @@ const zhCN: AppResource = {
     off: '已关闭',
     failedPages_one: '{{count}} 页失败',
     failedPages_other: '{{count}} 页失败',
-    failuresTitle: '“{{title}}”同步失败的页面',
+    readPages: '查看页面',
+    pagesTitle: '“{{title}}”的页面',
+    viewPages: '查看“{{title}}”的页面',
+    noPages: '上次同步没有找到页面。',
+    nothingKept: '这个页面没有读取到内容。',
     fields: {
       title: '名称',
       url: '地址',
@@ -369,7 +373,7 @@ const zhCN: AppResource = {
       pathPrefix: '路径前缀',
       frequency: '同步',
       enabled: '按计划同步',
-      pages: '文章',
+      pages: '页面',
       lastSync: '上次同步',
       actions: '操作',
     },

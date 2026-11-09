@@ -48,6 +48,7 @@ import {
   queryRequest,
 } from './draft.js';
 import {
+  EXTERNAL_SPACE,
   HELP_CENTER_READER,
   HELP_SPACE,
 } from '../../support/knowledge-spaces.js';
@@ -456,7 +457,7 @@ export class SupportAgentService {
           this.knowledge(),
           HELP_CENTER_READER,
           parseQueries(looked.text),
-          [HELP_SPACE],
+          [HELP_SPACE, EXTERNAL_SPACE],
         ),
       );
       return {

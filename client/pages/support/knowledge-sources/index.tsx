@@ -3,15 +3,17 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  CircleStopIcon,
+  FileTextIcon,
   MoreHorizontalIcon,
   PlusIcon,
   RefreshCwIcon,
-  CircleStopIcon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
@@ -53,6 +55,7 @@ interface SourcePage {
   readonly id: string;
   readonly url: string;
   readonly title: string;
+  readonly docId: string | null;
   readonly error: string | null;
 }
 
@@ -105,12 +108,13 @@ export default function KnowledgeSourcesPage(): ReactElement {
   const navigate = useNavigate();
   const editPath = (source: Source): string =>
     `${encodeURIComponent(source.id)}/edit`;
-  // What a row holds that does its own thing — its link, the failures, the actions and their menu, whose items are
+  // What a row holds that does its own thing — its link, its pages, the actions and their menu, whose items are
   // portalled but still bubble through React — does not also open the row.
   const own = {
     onClick: (event: { stopPropagation(): void }) => event.stopPropagation(),
   };
   const [removing, setRemoving] = useState<Source | null>(null);
+  // The source whose pages are shown.
   const [failures, setFailures] = useState<Source | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -264,7 +268,19 @@ export default function KnowledgeSourcesPage(): ReactElement {
       header: t('knowledgeSources.fields.pages'),
       cell: ({ row }) => (
         <span className='flex items-center gap-2'>
-          {row.original.pageCount}
+          <button
+            type='button'
+            className='text-primary underline-offset-4 hover:underline'
+            aria-label={t('knowledgeSources.viewPages', {
+              title: row.original.title,
+            })}
+            onClick={(event) => {
+              event.stopPropagation();
+              setFailures(row.original);
+            }}
+          >
+            {row.original.pageCount}
+          </button>
           {row.original.failedCount ? (
             <button
               type='button'
@@ -292,10 +308,19 @@ export default function KnowledgeSourcesPage(): ReactElement {
       header: () => (
         <span className='sr-only'>{t('knowledgeSources.fields.actions')}</span>
       ),
-      cell: ({ row }) =>
-        can.can ? (
-          <div {...own} className='flex justify-end gap-1'>
-            {row.original.status === 'syncing' ? (
+      cell: ({ row }) => (
+        <div {...own} className='flex justify-end gap-1'>
+          {/* What was read, for anyone who sees the list. */}
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => setFailures(row.original)}
+          >
+            <FileTextIcon data-icon='inline-start' />
+            {t('knowledgeSources.readPages')}
+          </Button>
+          {can.can ? (
+            row.original.status === 'syncing' ? (
               <Button
                 variant='ghost'
                 size='sm'
@@ -313,7 +338,9 @@ export default function KnowledgeSourcesPage(): ReactElement {
                 <RefreshCwIcon data-icon='inline-start' />
                 {t('knowledgeSources.syncNow')}
               </Button>
-            )}
+            )
+          ) : null}
+          {can.can ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -346,8 +373,9 @@ export default function KnowledgeSourcesPage(): ReactElement {
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        ) : null,
+          ) : null}
+        </div>
+      ),
     },
   ];
 
@@ -380,7 +408,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
           }
         />
       )}
-      <FailuresDialog source={failures} onClose={() => setFailures(null)} />
+      <PagesDialog source={failures} onClose={() => setFailures(null)} />
       <AlertDialog
         open={removing !== null}
         onOpenChange={(open) => {
@@ -420,8 +448,11 @@ export default function KnowledgeSourcesPage(): ReactElement {
   );
 }
 
-/** The pages the last sync could not keep, and why. */
-function FailuresDialog({
+/**
+ * What a source's last sync found, side by side: every page on the left, failures first, and on the right the text
+ * kept of the one chosen, as agents search it. The first page is chosen on opening.
+ */
+function PagesDialog({
   source,
   onClose,
 }: {
@@ -430,43 +461,112 @@ function FailuresDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const errorText = useErrorText();
-  const pages = useListData<{ data: SourcePage[] }>(
-    `knowledgeSources/${encodeURIComponent(source?.id ?? '')}/pages`,
-    { active: source !== null },
+  const base = `knowledgeSources/${encodeURIComponent(source?.id ?? '')}/pages`;
+  const pages = useListData<{ data: SourcePage[] }>(base, {
+    active: source !== null,
+  });
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const list = pages.data?.data ?? [];
+  const chosen = list.find((page) => page.id === chosenId) ?? list[0] ?? null;
+  const kept = useListData<{ data: SourcePage & { content: string | null } }>(
+    `${base}/${encodeURIComponent(chosen?.id ?? '')}`,
+    { active: source !== null && chosen !== null },
   );
-  const failed = (pages.data?.data ?? []).filter((page) => page.error);
   return (
     <Dialog
       open={source !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      onOpenChange={(next) => {
+        if (!next) {
+          setChosenId(null);
+          onClose();
+        }
       }}
     >
-      <DialogContent className='sm:max-w-2xl'>
+      <DialogContent className='flex h-[85vh] flex-col gap-4 sm:max-w-6xl'>
         <DialogHeader>
           <DialogTitle>
-            {t('knowledgeSources.failuresTitle', {
-              title: source?.title ?? '',
-            })}
+            {t('knowledgeSources.pagesTitle', { title: source?.title ?? '' })}
           </DialogTitle>
         </DialogHeader>
-        <ul className='flex max-h-96 flex-col gap-2 overflow-y-auto text-sm'>
-          {failed.map((page) => (
-            <li key={page.id} className='flex flex-col gap-0.5'>
-              <a
-                href={page.url}
-                target='_blank'
-                rel='noreferrer'
-                className='truncate hover:underline'
-              >
-                {page.url}
-              </a>
-              <span className='text-muted-foreground text-xs'>
-                {errorText(page.error)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {pages.error ? (
+          <LoadError error={pages.error} onRetry={pages.reload} />
+        ) : !pages.data ? (
+          <TableSkeleton />
+        ) : (
+          <div className='grid min-h-0 flex-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-1'>
+            <ul
+              aria-label={t('knowledgeSources.pagesTitle', {
+                title: source?.title ?? '',
+              })}
+              className='flex min-h-0 flex-col overflow-y-auto border-b pb-2 text-sm md:border-r md:border-b-0 md:pr-2 md:pb-0'
+            >
+              {list.map((page) => (
+                <li key={page.id}>
+                  <button
+                    type='button'
+                    aria-current={page.id === chosen?.id ? 'true' : undefined}
+                    className='hover:bg-muted aria-[current]:bg-muted flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left'
+                    onClick={() => setChosenId(page.id)}
+                  >
+                    <span className='flex min-w-0 items-center gap-2'>
+                      <span className='truncate font-medium'>
+                        {page.docId ? page.title : page.url}
+                      </span>
+                      {page.error ? (
+                        <StatusBadge tone='danger' size='sm'>
+                          {errorText(page.error)}
+                        </StatusBadge>
+                      ) : null}
+                    </span>
+                    {page.docId ? (
+                      <span className='text-muted-foreground truncate text-xs'>
+                        {new URL(page.url).pathname}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <section className='flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto'>
+              {chosen ? (
+                <>
+                  <div className='flex min-w-0 flex-col gap-0.5'>
+                    <h3 className='truncate font-medium'>
+                      {chosen.docId ? chosen.title : chosen.url}
+                    </h3>
+                    <a
+                      href={chosen.url}
+                      target='_blank'
+                      rel='noreferrer'
+                      className='text-muted-foreground truncate text-xs hover:underline'
+                    >
+                      {chosen.url}
+                    </a>
+                  </div>
+                  {kept.error ? (
+                    <LoadError error={kept.error} onRetry={kept.reload} />
+                  ) : !kept.data || kept.data.data.id !== chosen.id ? (
+                    <TableSkeleton />
+                  ) : kept.data.data.content ? (
+                    <Markdown className='text-sm'>
+                      {kept.data.data.content}
+                    </Markdown>
+                  ) : (
+                    <p className='text-muted-foreground text-sm'>
+                      {chosen.error
+                        ? errorText(chosen.error)
+                        : t('knowledgeSources.nothingKept')}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className='text-muted-foreground text-sm'>
+                  {t('knowledgeSources.noPages')}
+                </p>
+              )}
+            </section>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

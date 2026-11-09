@@ -27,6 +27,7 @@ import {
   MOST_PAGES,
   SOURCE_KINDS,
 } from '../../support/knowledge-sources/sync.js';
+import { EXTERNAL_SPACE } from '../../support/knowledge-spaces.js';
 import {
   fieldError,
   iso,
@@ -86,6 +87,14 @@ const SourceInput = z.object({
 });
 
 const Params = z.object({ sourceId: z.string().uuid() });
+const PageParams = z.object({
+  sourceId: z.string().uuid(),
+  pageId: z.string().uuid(),
+});
+const PageContent = Page.extend({
+  /** The text kept from the page, as Markdown; null when it could not be read. */
+  content: z.string().nullable(),
+});
 
 function sourceView(row: Row): z.infer<typeof Source> {
   return {
@@ -366,7 +375,7 @@ export function knowledgeSourceRoutes(options: {
       tags,
       summary: 'List the pages of an external document source',
       operationId: 'listKnowledgeSourcePages',
-      description: `${description('read')} What its last sync found: each page, the article it is, or why it could not be read. Failures first.`,
+      description: `${description('read')} What its last sync found: each page, or why it could not be read. Failures first.`,
       responses: { '200': listResponse(Page), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -394,6 +403,55 @@ export function knowledgeSourceRoutes(options: {
     },
   );
 
+  routes.get(
+    '/knowledgeSources/:sourceId/pages/:pageId',
+    authenticate,
+    authorization,
+    read,
+    describeRoute({
+      tags,
+      summary: 'Read what was kept of one page of an external document source',
+      operationId: 'getKnowledgeSourcePage',
+      description: `${description('read')} The page, and the text its last good read kept, as agents search it.`,
+      responses: { '200': dataResponse(PageContent), ...apiErrorResponses },
+    }),
+    apiValidator('param', PageParams),
+    async (c) => {
+      const { sourceId, pageId } = c.req.valid('param');
+      await find(sourceId);
+      const row = await root()
+        .query.selectFrom('supportKnowledgePages')
+        .selectAll()
+        .where('id', '=', pageId)
+        .where('sourceId', '=', sourceId)
+        .executeTakeFirst();
+      if (!row)
+        throw notFound(
+          'KNOWLEDGE_SOURCE_PAGE_NOT_FOUND',
+          'The source has no such page.',
+        );
+      const docId = text(row.docId);
+      const doc = docId
+        ? await options
+            .knowledge()
+            .docs.get({ userId: userIdOf(c) }, docId)
+            .catch(() => null)
+        : null;
+      return c.json({
+        data: {
+          id: str(row.id),
+          url: str(row.url),
+          title: str(row.title),
+          docId,
+          error: text(row.error),
+          fetchedAt: row.fetchedAt ? iso(row.fetchedAt) : null,
+          lastSeenAt: iso(row.lastSeenAt),
+          content: doc?.content ?? null,
+        },
+      });
+    },
+  );
+
   routes.delete(
     '/knowledgeSources/:sourceId',
     authenticate,
@@ -403,7 +461,7 @@ export function knowledgeSourceRoutes(options: {
       tags,
       summary: 'Remove an external document source',
       operationId: 'deleteKnowledgeSource',
-      description: `${description('update', writeNote)}. Its articles and their folder go to the knowledge base's archive. Refused while it syncs (\`KNOWLEDGE_SOURCE_SYNCING\`).`,
+      description: `${description('update', writeNote)}. Agents stop using its pages: what was kept of them goes to the archive of the external documents' space. Refused while it syncs (\`KNOWLEDGE_SOURCE_SYNCING\`).`,
       responses: {
         '204': emptyResponse('Removed.'),
         ...apiErrorResponses,
@@ -425,9 +483,17 @@ export function knowledgeSourceRoutes(options: {
         .select(['docId'])
         .where('sourceId', '=', sourceId)
         .execute();
+      // Whatever its folder still holds goes too, whether or not a page row points at it, then the folder itself.
+      const folderId = str(row.folderId);
+      const held = folderId
+        ? (await docs.tree(reader, EXTERNAL_SPACE)).spaces
+            .flatMap((space) => space.docs)
+            .filter((doc) => doc.parentId === folderId)
+            .map((doc) => doc.id)
+        : [];
       for (const id of [
-        ...pages.map((page) => str(page.docId)),
-        str(row.folderId),
+        ...new Set([...pages.map((page) => str(page.docId)), ...held]),
+        folderId,
       ].filter(Boolean)) {
         const doc = await docs.get(reader, id).catch(() => null);
         if (doc && !doc.archivedAt) await docs.archive(reader, id);

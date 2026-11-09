@@ -23,12 +23,16 @@ import {
 } from '../../server/support/knowledge-sources/page.js';
 import {
   claimSource,
+  resumeAbandoned,
   runClaimed,
   sourceUrls,
   syncSource,
   underPrefix,
 } from '../../server/support/knowledge-sources/sync.js';
-import { HELP_SPACE } from '../../server/support/knowledge-spaces.js';
+import {
+  EXTERNAL_SPACE,
+  HELP_SPACE,
+} from '../../server/support/knowledge-spaces.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // A small documentation site on this machine: a robots.txt that keeps one page out, a sitemap, and pages whose text
@@ -37,12 +41,15 @@ const pages = new Map<string, string>();
 const html = (title: string, body: string) =>
   `<!doctype html><html><head><title>${title} | Docs</title></head><body><nav>Menu</nav><main><article><h1><a class="header-anchor" href="#top">#</a>${title}</h1>${body}</article></main><footer>Footer</footer></body></html>`;
 let sitemap: string[] = [];
+/** The pages the site was asked for, in order. */
+const served: string[] = [];
 let site: Server;
 let origin = '';
 
 beforeAll(async () => {
   site = createServer((request, response) => {
     const path = request.url ?? '/';
+    served.push(path);
     if (path === '/robots.txt') {
       response.setHeader('content-type', 'text/plain');
       response.end(
@@ -296,11 +303,21 @@ test('a source keeps its pages as help articles, follows their changes and archi
   ]);
 
   const docs = app.container.resolve(knowledgeToken).docs;
+  // Kept in a space of their own: agents answering customers read it, the help space does not hold it.
   const reader = { userId: 'help-center' };
-  const tree = await docs.tree(reader, HELP_SPACE);
+  const tree = await docs.tree(reader, EXTERNAL_SPACE);
   const all = tree.spaces.flatMap((space) => space.docs);
   const folder = all.find((doc) => doc.title === 'Product docs');
   expect(folder?.kind).toBe('folder');
+  const help = await docs.tree(reader, HELP_SPACE);
+  expect(
+    help.spaces
+      .flatMap((space) => space.docs)
+      .some((doc) => doc.title === 'Product docs' || doc.title === 'Beta'),
+  ).toBe(false);
+  expect(
+    (await docs.searchMany(reader, [HELP_SPACE], 'Second page')).length,
+  ).toBe(0);
   const beta = pageList.body.data.find((page: Body) =>
     String(page.url).endsWith('/docs/b'),
   ) as Body;
@@ -313,6 +330,24 @@ test('a source keeps its pages as help articles, follows their changes and archi
   expect(await sourceUrls(deps.database.connection(), [article.id])).toEqual(
     new Map([[article.id, `${origin}/docs/b`]]),
   );
+  // What was kept of a page, for whoever reads the knowledge base.
+  const kept = await send(
+    agent,
+    'GET',
+    `/knowledgeSources/${source.id}/pages/${beta.id}`,
+  );
+  expect(kept.status).toBe(200);
+  expect(kept.body.data).toMatchObject({ title: 'Beta', error: null });
+  expect(kept.body.data.content).toContain('Second page.');
+  expect(
+    (
+      await send(
+        admin,
+        'GET',
+        `/knowledgeSources/${source.id}/pages/${randomUUID()}`,
+      )
+    ).status,
+  ).toBe(404);
 
   // The site changes one page and drops another.
   pages.set('/docs/b', html('Beta', '<p>Second page, revised.</p>'));
@@ -337,8 +372,125 @@ test('a source keeps its pages as help articles, follows their changes and archi
   expect(failed).toMatchObject({ outcome: 'failed', error: 'SITEMAP_EMPTY' });
   expect((await docs.get(reader, article.id)).archivedAt).toBeNull();
 
+  // An article an earlier version kept in the help space moves out of it at the next sync: the copy there and its
+  // folder go to the archive, and the page is written again in the external documents' space.
+  pages.set('/docs/b', html('Beta', '<p>Second page.</p>'));
+  sitemap = ['/docs/b'];
+  const author = String(
+    (
+      await deps.database
+        .connection()
+        .query.selectFrom('supportKnowledgeSources')
+        .select('authorId')
+        .where('id', '=', source.id as string)
+        .executeTakeFirst()
+    )?.authorId,
+  );
+  const writer = { userId: author };
+  const oldFolder = await docs.create(writer, {
+    ...HELP_SPACE,
+    kind: 'folder',
+    title: 'Product docs',
+  });
+  const oldArticle = await docs.create(writer, {
+    ...HELP_SPACE,
+    kind: 'article',
+    parentId: oldFolder.id,
+    title: 'Beta',
+    content: 'Kept in the help space.',
+  });
+  const betaRow = (
+    await send(admin, 'GET', `/knowledgeSources/${source.id}/pages`)
+  ).body.data.find((page: Body) =>
+    String(page.url).endsWith('/docs/b'),
+  ) as Body;
+  await deps.database
+    .connection()
+    .query.updateTable('supportKnowledgePages')
+    .set({ docId: oldArticle.id })
+    .where('id', '=', betaRow.id as string)
+    .execute();
+  await deps.database
+    .connection()
+    .query.updateTable('supportKnowledgeSources')
+    .set({ folderId: oldFolder.id })
+    .where('id', '=', source.id as string)
+    .execute();
+  // A move cut short keeps the source on the old folder, so the next run still archives it, and finds its folder in
+  // the external space again rather than making a second.
+  const folderOf = async () =>
+    (
+      await deps.database
+        .connection()
+        .query.selectFrom('supportKnowledgeSources')
+        .select('folderId')
+        .where('id', '=', source.id as string)
+        .executeTakeFirst()
+    )?.folderId;
+  const cutAt = new Date();
+  const cut = await claimSource(deps, source.id as string, cutAt);
+  await send(admin, 'POST', `/knowledgeSources/${source.id}/cancel`);
+  expect((await runClaimed(deps, cut!, cutAt)).cancelled).toBe(true);
+  expect(await folderOf()).toBe(oldFolder.id);
+  expect((await syncSource(deps, source.id as string))?.outcome).toBe(
+    'succeeded',
+  );
+  expect(await folderOf()).not.toBe(oldFolder.id);
+  expect(
+    (await docs.tree(writer, EXTERNAL_SPACE)).spaces
+      .flatMap((space) => space.docs)
+      .filter((doc) => doc.kind === 'folder' && doc.title === 'Product docs'),
+  ).toHaveLength(1);
+  expect((await docs.get(writer, oldArticle.id)).archivedAt).not.toBeNull();
+  expect((await docs.get(writer, oldFolder.id)).archivedAt).not.toBeNull();
+  const moved = (
+    await send(admin, 'GET', `/knowledgeSources/${source.id}/pages`)
+  ).body.data.find((page: Body) =>
+    String(page.url).endsWith('/docs/b'),
+  ) as Body;
+  expect((await docs.get(writer, moved.docId as string)).scope).toBe(
+    EXTERNAL_SPACE.scope,
+  );
+
+  // A sync a restart cut short is taken up from the page it reached once its heartbeat stopped; one still beating is
+  // left to the process running it.
+  pages.set('/docs/a', html('Alpha', '<p>First page.</p>'));
+  sitemap = ['/docs/a', '/docs/b'];
+  const cutShort = async (touched: Date) =>
+    deps.database
+      .connection()
+      .query.updateTable('supportKnowledgeSources')
+      .set({
+        status: 'syncing',
+        syncStartedAt: touched,
+        syncTotal: 2,
+        syncDone: 1,
+        updatedAt: touched,
+      })
+      .where('id', '=', source.id as string)
+      .execute();
+  await cutShort(new Date());
+  expect(await resumeAbandoned(deps)).toEqual([]);
+  await cutShort(new Date(Date.now() - 5 * 60 * 1000));
+  served.length = 0;
+  expect(await resumeAbandoned(deps)).toEqual([source.id]);
+  for (let i = 0; i < 50; i += 1) {
+    const row = await deps.database
+      .connection()
+      .query.selectFrom('supportKnowledgeSources')
+      .select('status')
+      .where('id', '=', source.id as string)
+      .executeTakeFirst();
+    if (row?.status === 'idle') break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  expect(served).toContain('/docs/b');
+  expect(served).not.toContain('/docs/a');
+  expect(
+    (await send(admin, 'GET', '/knowledgeSources')).body.data[0],
+  ).toMatchObject({ status: 'idle', lastOutcome: 'succeeded', syncDone: null });
+
   // Stopping a sync frees the source at once; the run stops before its next page and records nothing about it.
-  sitemap = ['/docs/a'];
   const claimedAt = new Date();
   const claimed = await claimSource(deps, source.id as string, claimedAt);
   expect(claimed).not.toBeNull();
@@ -354,13 +506,13 @@ test('a source keeps its pages as help articles, follows their changes and archi
   expect(cancelled.body.data).toMatchObject({
     status: 'idle',
     syncTotal: null,
-    lastOutcome: 'failed',
+    lastOutcome: 'succeeded',
   });
   const stoppedRun = await runClaimed(deps, claimed!, claimedAt);
   expect(stoppedRun.cancelled).toBe(true);
   expect(
     (await send(admin, 'GET', '/knowledgeSources')).body.data[0],
-  ).toMatchObject({ status: 'idle', lastOutcome: 'failed' });
+  ).toMatchObject({ status: 'idle', lastOutcome: 'succeeded' });
 
   // Sync now answers at once and refuses a second start while one runs.
   expect(

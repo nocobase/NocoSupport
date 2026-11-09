@@ -8,7 +8,7 @@ import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { recordNotices } from '../inbox.js';
-import { HELP_SPACE } from '../knowledge-spaces.js';
+import { EXTERNAL_SPACE } from '../knowledge-spaces.js';
 import {
   type Fetcher,
   FetchRefused,
@@ -31,11 +31,13 @@ const EVERY: Record<Frequency, number> = {
   daily: 24 * HOUR,
   weekly: 168 * HOUR,
 };
+/** How often a running sync touches its source's `updatedAt`, whatever page it is waiting on. */
+export const HEARTBEAT_MS = 30 * 1000;
 /**
- * A sync that has not moved on for this long was cut short (a restart): another may take the source. A running sync
- * touches the source's `updatedAt` as it starts, lists its pages and reads each one, and one page takes far less.
+ * A sync whose source has not been touched for this long was cut short (a restart): it is taken up again from the
+ * page it reached (`resumeAbandoned`), and meanwhile reads as not running.
  */
-export const ABANDONED_AFTER = 10 * 60 * 1000;
+export const ABANDONED_AFTER = 90 * 1000;
 /** Where the settings page lists the sources, for the notice about one that failed. */
 export const SOURCES_PATH = '/knowledge-sources';
 
@@ -269,6 +271,35 @@ export function claimSource(
   });
 }
 
+/**
+ * Takes up every sync a restart cut short, from the page it reached: each is claimed as abandoned (`claim`), so only
+ * one process takes it, and runs in the background. Answers the ids taken up.
+ */
+export async function resumeAbandoned(
+  deps: SyncDeps,
+  now: Date = new Date(),
+  onError?: (sourceId: string, error: unknown) => void,
+): Promise<string[]> {
+  const connection = deps.database.connection();
+  const rows = await connection.query
+    .selectFrom('supportKnowledgeSources')
+    .select(['id'])
+    .where('status', '=', 'syncing')
+    .where('updatedAt', '<', new Date(now.getTime() - ABANDONED_AFTER))
+    .execute();
+  const taken: string[] = [];
+  for (const { id } of rows) {
+    const source = await claim(connection, str(id), now);
+    if (!source) continue;
+    deps.onChange?.(str(id));
+    taken.push(str(id));
+    void runClaimed(deps, source, now, Number(source.syncDone ?? 0)).catch(
+      (error: unknown) => onError?.(str(id), error),
+    );
+  }
+  return taken;
+}
+
 /** Syncs one source now. Answers null when it is already running, or gone. */
 export async function syncSource(
   deps: SyncDeps,
@@ -287,6 +318,8 @@ export async function runClaimed(
   deps: SyncDeps,
   source: Row,
   now: Date,
+  /** How many listed pages an earlier run, cut short, already read: they are not read again. */
+  resumeFrom = 0,
 ): Promise<SyncResult> {
   const sourceId = str(source.id);
   let result: SyncResult = {
@@ -296,10 +329,25 @@ export async function runClaimed(
     archived: 0,
     error: 'SYNC_FAILED',
   };
+  // Alive while it runs, even on a slow page, so that it is never taken for one a restart cut short.
+  const heartbeat = setInterval(() => {
+    void owned(
+      deps.database
+        .connection()
+        .query.updateTable('supportKnowledgeSources')
+        .set({ updatedAt: new Date() }),
+      sourceId,
+      now,
+    )
+      .execute()
+      .catch(() => undefined);
+  }, HEARTBEAT_MS);
+  heartbeat.unref?.();
   try {
-    result = await run(deps, source, now);
+    result = await run(deps, source, now, resumeFrom);
     return result;
   } finally {
+    clearInterval(heartbeat);
     await deps.database.transaction(async (connection) => {
       // Only the run that still holds the source records how it went: one stopped, or a newer run, leaves it alone.
       const recorded = result.cancelled
@@ -348,6 +396,7 @@ async function run(
   deps: SyncDeps,
   source: Row,
   now: Date,
+  resumeFrom: number,
 ): Promise<SyncResult> {
   const sourceId = str(source.id);
   const root = deps.database.connection();
@@ -381,16 +430,24 @@ async function run(
     return failed(listed.error ?? 'SITEMAP_EMPTY', known.length);
 
   let folderId: string;
+  let legacyFolder: string | null;
   try {
-    folderId = await ensureFolder(docs, reader, source);
+    ({ id: folderId, legacy: legacyFolder } = await ensureFolder(
+      docs,
+      reader,
+      source,
+    ));
   } catch {
     return failed('DOC_REFUSED', known.length);
   }
+  // Taken up again where a run a restart cut short got to, if the list still reaches that far.
+  const startAt = Math.min(Math.max(resumeFrom, 0), listed.urls.length);
   const listedNow = await owned(
     root.query.updateTable('supportKnowledgeSources').set({
-      folderId,
+      // Still the help space's folder while one is left to archive (`ensureFolder`).
+      folderId: legacyFolder ?? folderId,
       syncTotal: listed.urls.length,
-      syncDone: 0,
+      syncDone: startAt,
       updatedAt: new Date(),
     }),
     sourceId,
@@ -401,12 +458,11 @@ async function run(
 
   const byUrl = new Map(known.map((row) => [str(row.url), row]));
   const robots = new Map<string, Robots>();
-  const errors = new Map<string, number>();
-  let pageErrors = 0;
   for (const [index, url] of listed.urls.entries()) {
-    if (index > 0) await sleep(deps.pauseMs ?? 1000);
+    if (index < startAt) continue;
+    if (index > startAt) await sleep(deps.pauseMs ?? 1000);
     const row = byUrl.get(url);
-    const error = await syncPage(deps, {
+    await syncPage(deps, {
       reader,
       folderId,
       sourceId,
@@ -415,10 +471,6 @@ async function run(
       robots,
       now,
     });
-    if (error) {
-      pageErrors += 1;
-      errors.set(error, (errors.get(error) ?? 0) + 1);
-    }
     const progressed = await owned(
       root.query
         .updateTable('supportKnowledgeSources')
@@ -449,6 +501,25 @@ async function run(
       .execute();
   }
 
+  // The folder an earlier version kept in the help space, emptied by now, goes to the archive too, and the source
+  // points at its folder here from now on.
+  // One still holding something (an article put there by hand) stays, and is tried again at the next sync.
+  if (
+    legacyFolder &&
+    (await docs
+      .archive(reader, legacyFolder)
+      .then(() => true)
+      .catch(() => false))
+  ) {
+    await owned(
+      root.query
+        .updateTable('supportKnowledgeSources')
+        .set({ folderId, updatedAt: new Date() }),
+      sourceId,
+      now,
+    ).execute();
+  }
+
   const counted = await root.query
     .selectFrom('supportKnowledgePages')
     .select((eb) => [eb.fn.countAll<number>().as('count')])
@@ -456,46 +527,81 @@ async function run(
     .where('docId', 'is not', null)
     .executeTakeFirst();
   const pages = Number(counted?.count ?? 0);
+  // Counted from the pages' rows, which a run taken up again after a restart shares with the one before it.
+  const failures = await root.query
+    .selectFrom('supportKnowledgePages')
+    .select(['error'])
+    .where('sourceId', '=', sourceId)
+    .where('error', 'is not', null)
+    .execute();
+  const errors = new Map<string, number>();
+  for (const { error } of failures)
+    errors.set(str(error), (errors.get(str(error)) ?? 0) + 1);
   const common =
     [...errors.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   return {
     outcome:
-      pageErrors === 0
+      failures.length === 0
         ? 'succeeded'
-        : pageErrors === listed.urls.length
+        : failures.length >= listed.urls.length
           ? 'failed'
           : 'partial',
     pages,
-    failed: pageErrors,
+    failed: failures.length,
     archived,
     error: common,
   };
 }
 
-/** The source's folder in the help space, made again if it was removed and out of the archive if it was archived. */
+/**
+ * The source's folder in the external documents' space, made again if it was removed and out of the archive if it was
+ * archived. `legacy` is the folder an earlier version kept in the help space: the source keeps pointing at it until a
+ * sync finishes moving its pages, so that a sync taken up after a restart still archives it, and meanwhile the folder
+ * here is found again by its title rather than made twice.
+ */
 async function ensureFolder(
   docs: Knowledge['docs'],
   reader: { readonly userId: string },
   source: Row,
-): Promise<string> {
+): Promise<{ readonly id: string; readonly legacy: string | null }> {
   const title = str(source.title);
   const id = str(source.folderId);
   const current = id ? await docs.get(reader, id).catch(() => null) : null;
-  if (current?.kind === 'folder' && current.scope === HELP_SPACE.scope) {
-    if (current.archivedAt) await docs.restore(reader, current.id);
-    if (current.title !== title)
-      await docs.update(reader, current.id, {
-        expectedVersion: current.version,
+  const legacy =
+    current?.kind === 'folder' &&
+    current.scope !== EXTERNAL_SPACE.scope &&
+    !current.archivedAt
+      ? current.id
+      : null;
+  let folder =
+    current?.kind === 'folder' && current.scope === EXTERNAL_SPACE.scope
+      ? current
+      : null;
+  if (!folder && legacy) {
+    const tree = await docs.tree(reader, EXTERNAL_SPACE);
+    const found = tree.spaces
+      .flatMap((space) => space.docs)
+      .find(
+        (doc) =>
+          doc.kind === 'folder' && doc.parentId === null && doc.title === title,
+      );
+    folder = found ? await docs.get(reader, found.id) : null;
+  }
+  if (folder) {
+    if (folder.archivedAt) await docs.restore(reader, folder.id);
+    if (folder.title !== title)
+      await docs.update(reader, folder.id, {
+        expectedVersion: folder.version,
         title,
       });
-    return current.id;
+    return { id: folder.id, legacy };
   }
   const created = await docs.create(reader, {
-    ...HELP_SPACE,
+    ...EXTERNAL_SPACE,
     kind: 'folder',
     title,
   });
-  return created.id;
+  return { id: created.id, legacy };
 }
 
 interface PageJob {
@@ -564,9 +670,13 @@ async function syncPage(deps: SyncDeps, job: PageJob): Promise<string | null> {
   const contentHash = createHash('sha256').update(content).digest('hex');
 
   try {
-    const existing = row?.docId
+    const found = row?.docId
       ? await docs.get(reader, str(row.docId)).catch(() => null)
       : null;
+    // An article an earlier version kept in the help space goes to the archive there, and is written again here.
+    if (found && found.scope !== EXTERNAL_SPACE.scope && !found.archivedAt)
+      await docs.archive(reader, found.id);
+    const existing = found?.scope === EXTERNAL_SPACE.scope ? found : null;
     let docId: string;
     if (existing) {
       if (existing.archivedAt) await docs.restore(reader, existing.id);
@@ -581,7 +691,7 @@ async function syncPage(deps: SyncDeps, job: PageJob): Promise<string | null> {
       docId = existing.id;
     } else {
       const created = await docs.create(reader, {
-        ...HELP_SPACE,
+        ...EXTERNAL_SPACE,
         kind: 'article',
         parentId: job.folderId,
         title,

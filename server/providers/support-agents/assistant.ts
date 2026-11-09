@@ -18,7 +18,12 @@ import {
   viewableTicket,
 } from '../../routes/support/ticket-access.js';
 import { settleSuggestionsOnUpdate } from '../../support/agent-runs.js';
-import { HELP_SPACE, INTERNAL_SPACE } from '../../support/knowledge-spaces.js';
+import {
+  EXTERNAL_SPACE,
+  HELP_SPACE,
+  INTERNAL_SPACE,
+  isPublicScope,
+} from '../../support/knowledge-spaces.js';
 import { readSetting } from '../../support/settings.js';
 import { appendEntry, updateTicketIf } from '../../support/tickets.js';
 import { readSkill, type SkillLibrary } from './skills.js';
@@ -178,7 +183,7 @@ export function configureAssistant(
       execute: async ({ q }, { context }) => {
         const hits = await knowledge().docs.searchMany(
           { userId: context.user.id },
-          [HELP_SPACE, INTERNAL_SPACE],
+          [HELP_SPACE, INTERNAL_SPACE, EXTERNAL_SPACE],
           q,
           { limit: MOST_HITS },
         );
@@ -186,7 +191,7 @@ export function configureAssistant(
           hits: hits.map((hit) => ({
             docId: hit.docId,
             title: hit.title,
-            visibility: hit.scope === HELP_SPACE.scope ? 'public' : 'internal',
+            visibility: isPublicScope(hit.scope) ? 'public' : 'internal',
             excerpt: hit.excerpt,
           })),
         });
