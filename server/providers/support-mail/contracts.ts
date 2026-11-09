@@ -83,6 +83,37 @@ export function noSubjectTitle(
   return /[\u3400-\u9fff]/u.test(text) ? '（无主题）' : '(No subject)';
 }
 
+/**
+ * How much of a mail's text a ticket or pending mail shows. A longer body (a pasted log, a long forwarded thread) is
+ * cut at a line break before this many characters: rendering megabytes of it stalls the page. The whole text stays in
+ * the mail's record and is read on its own (`fullBodyLength` says it was cut).
+ */
+export const MAIL_BODY_SHOWN = 20_000;
+
+/** The beginning of a mail's text that is shown, and the whole text's length when that is not all of it. */
+export function shownMailBody(message: MailMessage): {
+  text: string;
+  fullLength: number | null;
+} {
+  const full = mailBody(message);
+  if (full.length <= MAIL_BODY_SHOWN) return { text: full, fullLength: null };
+  const lineBreak = full.lastIndexOf('\n', MAIL_BODY_SHOWN);
+  let end = lineBreak > MAIL_BODY_SHOWN / 2 ? lineBreak : MAIL_BODY_SHOWN;
+  // Never between the two halves of a character outside the basic plane.
+  const code = full.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  // Counted as the whole text reads, without the Markdown line breaks.
+  return {
+    text: full.slice(0, end).trimEnd(),
+    fullLength: full.replace(/ {2}\n/g, '\n').length,
+  };
+}
+
+/** A mail's whole text as plain text, to be read on its own: what `mailBody` gives, without its Markdown line breaks. */
+export function fullMailText(message: MailMessage): string {
+  return mailBody(message).replace(/ {2}\n/g, '\n');
+}
+
 /** Ticket conversations store plain text; HTML-only providers must not lose everything beyond their preview. */
 export function mailBody(message: MailMessage): string {
   return mailText(

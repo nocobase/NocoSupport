@@ -51,6 +51,7 @@ import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail } from './types.js';
 import { mailText } from './body.js';
+import { FullBodyNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
 // on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
 // form's are at least as tall as a field (FORM_ROWS).
@@ -363,6 +364,7 @@ function PendingBody({
             ) || t('mail.noBody')}
           </EntryMarkdown>
         </div>
+        {item.fullBody ? <FullBodyNotice body={item.fullBody} /> : null}
       </section>
       {item.files.length ? (
         <section className='flex flex-col gap-3'>

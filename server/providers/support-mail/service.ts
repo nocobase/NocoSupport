@@ -30,7 +30,7 @@ import type { Priority } from '../../support/values.js';
 import { plainMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
-  mailBody,
+  shownMailBody,
   noSubjectTitle,
   mailDedupKey,
   normalizeMessageId,
@@ -53,6 +53,8 @@ const address = (value: string) => value.trim().toLowerCase();
 // rather than the next one; a synchronization still going after this is left to finish on its own.
 const SYNC_WAIT_MS = 45_000;
 const SYNC_CHECK_MS = 2_000;
+// How many bodies Mail left out (too large to synchronize) one check loads in full.
+const BODY_LOADS_PER_CHECK = 1;
 const pause = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
 export function json<T>(value: unknown): T {
@@ -234,6 +236,24 @@ export class SupportMailService {
       messageId,
     );
   }
+  /**
+   * The message with its body, for what a person asks for (a retry, a claim, a restore): Mail's synchronization leaves a
+   * large body (or one it failed to read) undownloaded and never loads it again by itself, so it is loaded here, as the
+   * mailbox's service user, without the background size limit.
+   */
+  private async loadedMessage(
+    mailbox: Row,
+    messageId: string,
+  ): Promise<MailMessage | null | undefined> {
+    const message = await this.freshMessage(mailbox, messageId);
+    if (!message?.contentStatus || message.contentStatus === 'complete')
+      return message;
+    return this.mail.retryMessageContent(
+      { actorId: str(mailbox.serviceUserId) },
+      str(mailbox.accountId),
+      messageId,
+    );
+  }
   /** One public keyset page per enabled mailbox each check; completed scans restart at the newest message. */
   private readonly submitting = new Map<string, Promise<void>>();
   private readonly consuming = new Map<string, Promise<void>>();
@@ -329,6 +349,9 @@ export class SupportMailService {
           )
           .map((r) => str(r.dedupKey)),
       );
+      const seen = new Set(known.map((r) => str(r.dedupKey)));
+      // Bodies Mail left out, loaded in full before processing: one each check, to bound the memory a check uses.
+      let loads = BODY_LOADS_PER_CHECK;
       // Public lists sort newest first. Process each page oldest first so header-linked replies
       // on that page can find their original message. Cross-page unresolved threads remain pending.
       for (const summary of [...page.items].reverse()) {
@@ -342,12 +365,28 @@ export class SupportMailService {
         )
           continue;
         try {
-          const message = await this.mail.getMessage(
-            ctx,
-            accountId,
-            summary.id,
-          );
+          let message = await this.mail.getMessage(ctx, accountId, summary.id);
           if (!message) continue;
+          // Mail's synchronization leaves a large body (or one it could not read) out and never loads it by itself.
+          // Mail seen for the first time has it loaded here; one whose load already failed waits in pending mail for
+          // a person's retry. Beyond this check's loads, it is left for the next check rather than set aside.
+          if (
+            message.contentStatus &&
+            message.contentStatus !== 'complete' &&
+            !seen.has(this.key(summary))
+          ) {
+            if (!loads) continue;
+            loads -= 1;
+            try {
+              message = await this.mail.retryMessageContent(
+                ctx,
+                accountId,
+                summary.id,
+              );
+            } catch {
+              // Recorded as incomplete below.
+            }
+          }
           await this.ingest(mailbox, {
             message,
             ready:
@@ -828,6 +867,7 @@ export class SupportMailService {
     const now = new Date();
     const actorId = str(mailbox.serviceUserId);
     const runtime = this.runtime();
+    const body = shownMailBody(item.message);
     let ticket = existing;
     if (ticket?.status === 'done') {
       const substatus = await connection
@@ -865,7 +905,7 @@ export class SupportMailService {
             item.message.subject.trim() ||
             noSubjectTitle(item.message)
           ).slice(0, 255),
-          description: mailBody(item.message),
+          description: body.text,
           companyId: str(contact.companyId),
           contactId: str(contact.id),
           source: 'email',
@@ -887,7 +927,7 @@ export class SupportMailService {
       type: 'customerMessage',
       actorType: 'customer',
       actorId: str(contact.userId) || null,
-      content: mailBody(item.message),
+      content: body.text,
       customerVisible: true,
     });
     await this.incomingFiles(connection, mailbox, incomingFiles, str(entry.id));
@@ -942,6 +982,7 @@ export class SupportMailService {
         outcome: created ? 'created' : 'added',
         processedAt: new Date(),
         processedById: claimedById,
+        fullBodyLength: body.fullLength,
       },
     });
     if (created && mailbox.acknowledge) {
@@ -968,7 +1009,7 @@ export class SupportMailService {
       throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
     const mailbox = await this.mailbox(str(row.mailboxId));
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
-    const fresh = await this.freshMessage(mailbox, str(row.messageId));
+    const fresh = await this.loadedMessage(mailbox, str(row.messageId));
     const item = fresh
       ? {
           message: fresh,
@@ -998,7 +1039,7 @@ export class SupportMailService {
     // The demo's mail is processed again as it was stored, its body as it was.
     if (await this.isDemoMailbox(str(mailbox.id)))
       return this.ingest(mailbox, json<IncomingMail>(row.snapshot));
-    const message = await this.freshMessage(mailbox, str(row.messageId));
+    const message = await this.loadedMessage(mailbox, str(row.messageId));
     if (!message) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
     await this.ingest(mailbox, {
       message,
@@ -1017,7 +1058,7 @@ export class SupportMailService {
     if (row.state !== 'pending' && row.state !== 'retry')
       return { item: json<IncomingMail>(row.snapshot), files: [] };
     const mailbox = await this.mailbox(str(row.mailboxId));
-    const fresh = await this.freshMessage(mailbox, str(row.messageId));
+    const fresh = await this.loadedMessage(mailbox, str(row.messageId));
     const item = fresh
       ? {
           message: fresh,

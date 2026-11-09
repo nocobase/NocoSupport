@@ -18,7 +18,7 @@ import {
   listResponse,
   executeIdempotentMutation,
 } from '@nocobase/app-server/router';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
   supportMailServersToken,
@@ -37,7 +37,10 @@ import {
   MAILBOX_SETTINGS,
   PENDING_MAIL_SETTINGS,
   MAIL_OPERATIONS,
+  fullMailText,
+  shownMailBody,
 } from '../../providers/support-mail/contracts.js';
+import type { IncomingMail } from '../../providers/support-mail/contracts.js';
 import {
   fieldError,
   requireSettings,
@@ -222,6 +225,19 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         (row.snapshot as { message?: { attachments?: SnapshotAttachment[] } })
           ?.message?.attachments ?? []
       ).filter((a) => a && typeof a.id === 'string');
+    /** The message as recorded with the mail, stored as JSON. */
+    const snapshotOf = (row: Record<string, unknown>): Partial<IncomingMail> =>
+      ((typeof row.snapshot === 'string'
+        ? JSON.parse(row.snapshot)
+        : row.snapshot) ?? {}) as Partial<IncomingMail>;
+    /** A mail's whole text, shown in the browser as plain text that runs nothing. */
+    const plainText = (c: Context, snapshot: Partial<IncomingMail>) => {
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Content-Type', 'text/plain; charset=utf-8');
+      c.header('X-Content-Type-Options', 'nosniff');
+      c.header('Content-Security-Policy', "sandbox; default-src 'none'");
+      return c.body(snapshot.message ? fullMailText(snapshot.message) : '');
+    };
     const extensionOf = (name: string) =>
       /\.([A-Za-z0-9]{1,16})$/.exec(name)?.[1]?.toLowerCase() ?? '';
     /** Mail accounts already holding an address, read before a transaction since Mail reads on its own. */
@@ -830,7 +846,13 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         operationId: 'getPendingSupportMail',
         responses: {
           '200': dataResponse(
-            PendingView.extend({ files: z.array(PendingFile) }),
+            PendingView.extend({
+              files: z.array(PendingFile),
+              // When the snapshot's text is only its beginning: the whole text's length, and where it is read.
+              fullBody: z
+                .object({ length: z.number(), url: z.string() })
+                .nullable(),
+            }),
           ),
           ...apiErrorResponses,
           '404': apiErrorResponse(404),
@@ -839,6 +861,11 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', Params),
       async (c) => {
         const row = await pendingMail(c.req.valid('param').id);
+        const snapshot = snapshotOf(row);
+        // A long body is sent cut short, as its ticket would show it; the page would stall rendering all of it.
+        const body = snapshot.message
+          ? shownMailBody(snapshot.message)
+          : { text: '', fullLength: null };
         const base = app.publicBasePath.replace(/\/$/, '');
         const files = attachmentsOf(row).map((a) => {
           const ext = extensionOf(a.fileName);
@@ -862,15 +889,78 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 'mailboxId',
                 'state',
                 'reason',
-                'snapshot',
                 'ticketId',
                 'entryId',
                 'createdAt',
               ].map((k) => [k, row[k] ?? null]),
             ),
+            snapshot:
+              snapshot.message && body.fullLength !== null
+                ? {
+                    ...snapshot,
+                    message: {
+                      ...snapshot.message,
+                      text: body.text,
+                      html: undefined,
+                    },
+                  }
+                : snapshot,
+            fullBody:
+              body.fullLength === null
+                ? null
+                : {
+                    length: body.fullLength,
+                    url: `${base}/api/pendingMail/${encodeURIComponent(str(row.id))}/body`,
+                  },
             files,
           },
         });
+      },
+    );
+    routes.get(
+      '/pendingMail/:id/body',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'Read the whole text of one pending mail',
+        operationId: 'getPendingSupportMailBody',
+        description:
+          'Plain text, shown in the browser as it is (`nosniff`, sandboxed): the whole of a body cut short elsewhere.',
+        responses: {
+          '200': { description: 'The text.' },
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const row = await pendingMail(c.req.valid('param').id);
+        return plainText(c, snapshotOf(row));
+      },
+    );
+    routes.get(
+      '/tickets/:ticketId/mail/bodies/:entryId',
+      ticketAccess('view'),
+      describeRoute({
+        tags,
+        summary: 'Read the whole text of the mail behind one ticket message',
+        operationId: 'getTicketMailBody',
+        description:
+          'Plain text, shown in the browser as it is (`nosniff`, sandboxed): the whole of a mail the ticket shows cut short.',
+        responses: {
+          '200': { description: 'The text.' },
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', TicketParams.extend({ entryId: Id })),
+      async (c) => {
+        const { ticketId, entryId } = c.req.valid('param');
+        const row = await root()
+          .repository('supportMailMessages')
+          .findOne({ filter: { ticketId, entryId } });
+        if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
+        return plainText(c, snapshotOf(row));
       },
     );
     routes.get(
@@ -1108,6 +1198,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               deliveries: z.array(DeliveryView),
               followers: z.array(z.object({ id: Id, contactId: Id })),
               mergedIntoId: Id.nullable(),
+              // The messages shown cut short: their mail's whole length, and where its whole text is read.
+              cutBodies: z.array(
+                z.object({ entryId: Id, length: z.number(), url: z.string() }),
+              ),
             }),
           ),
           ...apiErrorResponses,
@@ -1127,11 +1221,28 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const ticket = await root()
           .repository('tickets')
           .findOne({ filter: { id: ticketId } });
+        const cut = await root()
+          .repository('supportMailMessages')
+          .findMany({
+            filter: (f) =>
+              f.and([
+                f.string('ticketId').eq(ticketId),
+                f.number('fullBodyLength').notEmpty(),
+              ]),
+            select: (s) => s.fields('entryId', 'fullBodyLength'),
+          });
         return c.json({
           data: {
             deliveries: deliveries.map(readDelivery),
             followers,
             mergedIntoId: ticket?.mergedIntoId ?? null,
+            cutBodies: cut
+              .filter((r) => r.entryId)
+              .map((r) => ({
+                entryId: str(r.entryId),
+                length: Number(r.fullBodyLength),
+                url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
+              })),
           },
         });
       },

@@ -237,6 +237,35 @@ it("shows a pending mail's body under its heading, tidied, and its attachments t
     within(dialog).getByRole('heading', { name: enUS.mail.attachments }),
   ).toBeInTheDocument();
   expect(within(dialog).getByText('invoice.pdf')).toBeInTheDocument();
+  // Shown whole: nothing says it was cut.
+  expect(
+    within(dialog).queryByRole('link', { name: enUS.mail.fullBody }),
+  ).not.toBeInTheDocument();
+});
+it('says a long mail is shown cut short and opens its whole text in a tab of its own', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      const answer = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(answer as { data: object }).data,
+              fullBody: {
+                length: 1_600_000,
+                url: '/main/api/pendingMail/pending-1/body',
+              },
+            },
+          }
+        : answer;
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(within(dialog).getByText(/1,600,000 characters/)).toBeInTheDocument();
+  const link = within(dialog).getByRole('link', { name: enUS.mail.fullBody });
+  expect(link).toHaveAttribute('href', '/main/api/pendingMail/pending-1/body');
+  expect(link).toHaveAttribute('target', '_blank');
 });
 it("warns under a chosen contact's other address and does not claim for it", async () => {
   await renderSupport(<Pages />, {

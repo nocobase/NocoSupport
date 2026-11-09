@@ -1054,6 +1054,8 @@ const zhCN: AppResource = {
     restored: '已恢复处理',
     noBody: '正文尚不可用。',
     messageBody: '邮件正文',
+    bodyCut: '正文过长，只显示了开头部分（全文 {{length}} 字）。',
+    fullBody: '查看完整正文',
     attachments: '附件',
     claim: '转为工单',
     ticketTitle: '工单标题',
@@ -1107,7 +1109,7 @@ const zhCN: AppResource = {
       MAIL_CONTACT_EMAIL_DIFFERS:
         '此联系人已使用其他邮箱，请选择其他联系人或新建联系人。',
       MAIL_CONTACT_EMAIL_TAKEN: '这家公司已有其他联系人使用发件人的邮箱。',
-      MAIL_CONTENT_INCOMPLETE: '正文尚未就绪，请在邮件功能中恢复正文后重试。',
+      MAIL_CONTENT_INCOMPLETE: '正文没能自动下载。点“重试”再次加载正文。',
       MAIL_PROCESSING_FAILED: '邮件处理失败，可单独重试。',
       MAIL_SYNC_FAILED: '无法检查邮箱，请检查连接。',
       MAIL_THREAD_NOT_FOUND: '未找到原工单',

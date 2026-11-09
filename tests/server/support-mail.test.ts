@@ -72,6 +72,8 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['GET', '/pendingMail'],
     ['GET', '/pendingMail/missing'],
     ['GET', '/pendingMail/missing/attachments/missing'],
+    ['GET', '/pendingMail/missing/body'],
+    ['GET', '/tickets/missing/mail/bodies/missing'],
     ['POST', '/pendingMail/missing/restore'],
     ['POST', '/pendingMail/missing/claim'],
     ['POST', '/pendingMail/missing/ignore'],
@@ -696,6 +698,187 @@ test('public sender and subject fields filter automatic mail, bounces and self m
       (r) => r.state === 'processed',
     ),
   ).toHaveLength(1);
+});
+
+test('a long mail goes into its ticket cut short, its whole text read on its own', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const lines = Array.from(
+    { length: 3000 },
+    (_, i) => `2026-11-09 02:00:00 INFO job=sync run=${i} status=ok`,
+  );
+  const full = lines.join('\n');
+  w.message({ subject: 'Long log', text: full });
+  // From someone who is not a contact: it waits in pending mail.
+  const stranger = w.message({
+    subject: 'Long log from a stranger',
+    text: full,
+    from: { address: `stranger-${w.num}@example.test` },
+  });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const processed = rows.find((r) => r.state === 'processed')!;
+  expect(processed.fullBodyLength).toBe(full.length);
+  const entry = (
+    await w.rows('ticketEntries', {
+      ticketId: String(processed.ticketId),
+      type: 'customerMessage',
+    })
+  )[0]!;
+  const shown = String(entry.content);
+  expect(shown.length).toBeLessThanOrEqual(20_000);
+  expect(shown.length).toBeGreaterThan(10_000);
+  // Cut at a line's end, never inside one.
+  expect(lines).toContain(shown.split('  \n').at(-1));
+  const ticket = (
+    await w.rows('tickets', { id: String(processed.ticketId) })
+  )[0]!;
+  expect(ticket.description).toBe(shown);
+  const mail = (
+    await send(w.admin, 'GET', `/tickets/${String(processed.ticketId)}/mail`)
+  ).body.data;
+  expect(mail.cutBodies).toEqual([
+    {
+      entryId: entry.id,
+      length: processed.fullBodyLength,
+      url: expect.stringMatching(
+        new RegExp(
+          `/api/tickets/${String(processed.ticketId)}/mail/bodies/${String(entry.id)}$`,
+        ),
+      ),
+    },
+  ]);
+  const whole = await w.admin.fetch(
+    `/tickets/${String(processed.ticketId)}/mail/bodies/${String(entry.id)}`,
+  );
+  expect(whole.status).toBe(200);
+  expect(whole.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  expect(whole.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(await whole.text()).toBe(full);
+  expect(
+    (
+      await w.admin.fetch(
+        `/tickets/${String(processed.ticketId)}/mail/bodies/${randomUUID()}`,
+      )
+    ).status,
+  ).toBe(404);
+
+  const waiting = rows.find((r) => r.messageId === stranger.message.id)!;
+  const detail = (await send(w.admin, 'GET', `/pendingMail/${waiting.id}`)).body
+    .data;
+  expect(detail.snapshot.message.text.length).toBeLessThanOrEqual(20_000);
+  expect(detail.fullBody).toEqual({
+    length: full.length,
+    url: expect.stringMatching(
+      new RegExp(`/api/pendingMail/${String(waiting.id)}/body$`),
+    ),
+  });
+  const pendingWhole = await w.admin.fetch(`/pendingMail/${waiting.id}/body`);
+  expect(await pendingWhole.text()).toBe(full);
+
+  // A short mail is shown whole and says nothing about it.
+  const short = w.message({
+    subject: 'Short',
+    from: { address: `stranger-${w.num}@example.test` },
+  });
+  await w.poll();
+  const shortRow = (
+    await w.rows('supportMailMessages', { messageId: short.message.id })
+  )[0]!;
+  expect(
+    (await send(w.admin, 'GET', `/pendingMail/${shortRow.id}`)).body.data
+      .fullBody,
+  ).toBeNull();
+});
+
+test('a check loads bodies Mail left out, one each check, and processes the mail', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const first = w.message({ contentStatus: 'deferred', text: undefined });
+  const second = w.message({ contentStatus: 'deferred', text: undefined });
+  for (const item of [first, second])
+    w.loads.set(item.message.id, {
+      contentStatus: 'complete',
+      text: `Log ${item.message.id}`,
+    });
+  await w.poll();
+  let rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  // One load this check; the other mail is left for the next, not set aside.
+  expect(w.mock.retryMessageContent).toHaveBeenCalledTimes(1);
+  expect(w.mock.retryMessageContent).toHaveBeenCalledWith(
+    { actorId: w.serviceUser.id },
+    w.accountId,
+    first.message.id,
+  );
+  expect(rows.map((r) => [r.messageId, r.state])).toEqual([
+    [first.message.id, 'processed'],
+  ]);
+  await w.poll();
+  rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  expect(rows.every((r) => r.state === 'processed')).toBe(true);
+  expect(rows).toHaveLength(2);
+  expect(
+    (
+      await w.rows('ticketEntries', {
+        ticketId: String(
+          rows.find((r) => r.messageId === second.message.id)!.ticketId,
+        ),
+        type: 'customerMessage',
+      })
+    )[0]!.content,
+  ).toBe(`Log ${second.message.id}`);
+});
+
+test('a body that cannot be loaded waits for a retry, which loads it again', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const deferred = w.message({ contentStatus: 'deferred', text: undefined });
+  await w.poll();
+  const row = (
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })
+  ).find((r) => r.messageId === deferred.message.id)!;
+  expect(row).toMatchObject({
+    state: 'retry',
+    reason: 'MAIL_CONTENT_INCOMPLETE',
+  });
+  // Loaded once when first seen; a failed load is not tried again by later checks.
+  expect(w.mock.retryMessageContent).toHaveBeenCalledTimes(1);
+  await w.poll();
+  expect(w.mock.retryMessageContent).toHaveBeenCalledTimes(1);
+  // A body that still cannot be loaded leaves the mail waiting, as it was.
+  expect(
+    (await send(w.admin, 'POST', `/pendingMail/${row.id}/retry`, {})).status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: row.id }))[0],
+  ).toMatchObject({ state: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' });
+  w.loads.set(deferred.message.id, {
+    contentStatus: 'complete',
+    text: 'Forty thousand lines of log',
+  });
+  expect(
+    (await send(w.admin, 'POST', `/pendingMail/${row.id}/retry`, {})).status,
+  ).toBe(200);
+  expect(w.mock.retryMessageContent).toHaveBeenLastCalledWith(
+    { actorId: w.serviceUser.id },
+    w.accountId,
+    deferred.message.id,
+  );
+  const processed = (await w.rows('supportMailMessages', { id: row.id }))[0]!;
+  expect(processed.state).toBe('processed');
+  expect(
+    (
+      await w.rows('ticketEntries', {
+        ticketId: String(processed.ticketId),
+        type: 'customerMessage',
+      })
+    )[0]!.content,
+  ).toBe('Forty thousand lines of log');
 });
 
 test('deferred bodies remain visible and later public content completion creates exactly one ticket', async ({

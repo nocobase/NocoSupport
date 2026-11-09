@@ -5449,9 +5449,9 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
     {
       key: 'bodyPending',
       from: { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
-      subject: '定时任务执行日志（附件较大）',
+      subject: '定时任务执行日志（全文贴在正文里）',
       preview:
-        '附件是昨晚定时任务的完整执行日志，压缩后 60MB，麻烦帮忙看看为什么凌晨两点那次……',
+        '昨晚定时任务的完整执行日志我直接贴在下面了，一共四万多行，麻烦帮忙看看为什么凌晨两点那次……',
       receivedHoursAgo: 0.5,
       case: { kind: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' },
     },

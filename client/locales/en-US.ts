@@ -1121,6 +1121,9 @@ const enUS = {
     restored: 'Mail processed again',
     noBody: 'No message body is available yet.',
     messageBody: 'Message',
+    bodyCut:
+      'This mail is long, so only its beginning is shown ({{length}} characters in all).',
+    fullBody: 'View the whole text',
     attachments: 'Attachments',
     claim: 'Create ticket',
     ticketTitle: 'Ticket title',
@@ -1183,7 +1186,7 @@ const enUS = {
       MAIL_CONTACT_EMAIL_TAKEN:
         'Another contact of this company already uses the sender’s address.',
       MAIL_CONTENT_INCOMPLETE:
-        'The message body is not ready. Recover it in Mail, then retry.',
+        'The body could not be downloaded automatically. Retry to load it again.',
       MAIL_PROCESSING_FAILED:
         'Message processing failed. Retry this message separately.',
       MAIL_SYNC_FAILED: 'Could not check this mailbox. Check its connection.',

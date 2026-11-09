@@ -65,6 +65,13 @@ export interface PendingDetail extends PendingMail {
   snapshot: { message: MailMessage; ready: boolean };
   /** Its attachments, opened from Mail until the mail is claimed. */
   files: AttachedFile[];
+  /** When the text in `snapshot` is only its beginning: the whole text's length, and where it is read. */
+  fullBody: FullBody | null;
+}
+/** A mail's whole text, of which only the beginning is shown. */
+export interface FullBody {
+  length: number;
+  url: string;
 }
 export interface Delivery {
   id: string;
@@ -80,4 +87,6 @@ export interface TicketMail {
   deliveries: Delivery[];
   followers: { id: string; contactId: string }[];
   mergedIntoId: string | null;
+  /** The ticket's messages shown cut short, and their mail's whole text. */
+  cutBodies: (FullBody & { entryId: string })[];
 }

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
-import type { Delivery, TicketMail } from './types.js';
+import type { Delivery, FullBody, TicketMail } from './types.js';
 
 /**
  * A ticket's mail as its timeline shows it: each reply's send beside that reply, the acknowledgement beside the
@@ -16,6 +16,8 @@ export interface TicketMailState {
   readonly acknowledgements: readonly Delivery[];
   readonly followers: number;
   readonly mergedIntoId: string | null;
+  /** The customer messages shown cut short, by entry, with their mail's whole text. */
+  readonly cutBodies: ReadonlyMap<string, FullBody>;
   /** Whoever may handle the ticket and retry sends. */
   readonly canRetry: boolean;
   readonly busy: boolean;
@@ -87,6 +89,9 @@ export function useTicketMailState(
     acknowledgements,
     followers: data.followers.length,
     mergedIntoId: data.mergedIntoId,
+    cutBodies: new Map(
+      (data.cutBodies ?? []).map(({ entryId, ...body }) => [entryId, body]),
+    ),
     canRetry: canHandle && retryGrant.can,
     busy,
     error,

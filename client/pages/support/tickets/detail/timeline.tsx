@@ -54,6 +54,7 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
+import { FullBodyNotice } from '../../mail/full-body.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
@@ -278,8 +279,11 @@ function EntryItem({
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const ticketMail = useTicketMail();
   // How this reply's mail went, when it went by mail.
-  const delivery = useTicketMail()?.byEntry.get(entry.id);
+  const delivery = ticketMail?.byEntry.get(entry.id);
+  // A customer's mail too long to show whole: its beginning, and the whole on its own.
+  const fullBody = ticketMail?.cutBodies.get(entry.id);
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -370,6 +374,7 @@ function EntryItem({
           name: customer ? name : contactName,
         }}
         files={entry.files}
+        footer={fullBody ? <FullBodyNotice body={fullBody} /> : undefined}
       >
         {entry.content ?? ''}
       </MessageCard>

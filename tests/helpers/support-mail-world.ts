@@ -71,6 +71,8 @@ export async function world(
   const accountId = `account-${num}`;
   const mailboxAddress = `support-${num}@example.test`;
   const incoming: IncomingMail[] = [];
+  // What loading a message's body gives, by message id.
+  const loads = new Map<string, Partial<MailMessage>>();
   const sent: MailComposeInput[] = [];
   const submissions: any[] = [];
   let failSend = false;
@@ -113,6 +115,14 @@ export async function world(
       async (_ctx, _accountId, id) =>
         incoming.find((item) => item.message.id === id)?.message,
     ),
+    // Loading a body Mail left out: as it stands, unless a test has said what loading it gives.
+    retryMessageContent: vi.fn(async (_ctx, _accountId, id) => {
+      const item = incoming.find((entry) => entry.message.id === id);
+      if (!item) throw new Error('missing message');
+      const loaded = loads.get(id);
+      if (loaded) item.message = { ...item.message, ...loaded };
+      return item.message;
+    }),
     connectAccount: vi.fn(async (ctx, input) => ({
       id: accountId,
       userId: ctx.actorId,
@@ -258,6 +268,7 @@ export async function world(
     service,
     mock,
     incoming,
+    loads,
     sent,
     submissions,
     message,
