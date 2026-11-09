@@ -1114,7 +1114,9 @@ const enUS = {
     supportMailbox: 'Support mailbox',
     mailState: 'Status',
     ignoredReason: 'Why ignored',
-    ignoredByPerson: 'Ignored by hand',
+    ignoredByPerson: 'Manual',
+    filteredHint:
+      'Mail from an automatic sender such as noreply or mailer-daemon, or whose subject is an automatic reply or a bounce, is set aside here.',
     allMailboxes: 'All support mailboxes',
     allReasons: 'All reasons',
     allHandling: 'Handled any way',
@@ -1169,6 +1171,8 @@ const enUS = {
     ticketTitle: 'Ticket title',
     claimed: 'Mail converted to a ticket',
     repliesTo: 'Replies to',
+    wentInto: 'Went into',
+    handling: 'Handled',
     joinTicket: 'Add to ticket #{{number}}',
     newTicket: 'Create a new ticket',
     joined: 'Added to ticket #{{number}}',
@@ -1226,8 +1230,7 @@ const enUS = {
       MAIL_SENDER_UNKNOWN: 'Sender needs a matching contact',
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
       MAIL_IGNORED: 'Ignored by a person',
-      MAIL_FILTERED:
-        'Filtered: automatic mail such as a bounce or an auto-reply',
+      MAIL_FILTERED: 'Auto-filtered',
       MAIL_CONTACT_EMAIL_DIFFERS:
         'This contact already uses another address. Choose another contact or create one.',
       MAIL_CONTACT_EMAIL_TAKEN:

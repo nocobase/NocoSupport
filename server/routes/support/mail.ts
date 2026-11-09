@@ -213,11 +213,19 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
     type Connection = ReturnType<typeof root>;
     /** A message still waiting for a person, or not found. */
     /** A message waiting for a person, or one that was ignored, which can be read and restored; not found otherwise. */
-    async function pendingMail(id: string) {
+    /** Mail a person decides about, or, to be read, also mail already processed into a ticket. */
+    async function pendingMail(id: string, { processed = false } = {}) {
       const row = await root()
         .repository('supportMailMessages')
         .findOne({ filter: { id } });
-      if (!row || !['pending', 'retry', 'ignored'].includes(str(row.state)))
+      const states = ['pending', 'retry', 'ignored'];
+      if (processed) states.push('processed');
+      // A support mailbox's own sent copy is listed nowhere, so it is read nowhere either.
+      if (
+        !row ||
+        !states.includes(str(row.state)) ||
+        row.reason === 'MAIL_SENT'
+      )
         throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
       return row;
     }
@@ -965,7 +973,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   }),
                 })
                 .nullable(),
-              // The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts.
+              // Processed mail: how it went into its ticket, when, and who did it by hand (null on its own).
+              outcome: z.enum(['created', 'added']).nullable(),
+              processedAt: z.unknown(),
+              processedBy: z.object({ id: Id, name: z.string() }).nullable(),
+              // The ticket it went into, or replies to but did not go into on its own: closed, or its sender not one
+              // of its contacts.
               ticket: z
                 .object({ id: Id, number: z.number(), title: z.string() })
                 .nullable(),
@@ -977,7 +990,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('param', Params),
       async (c) => {
-        const row = await pendingMail(c.req.valid('param').id);
+        const row = await pendingMail(c.req.valid('param').id, {
+          processed: true,
+        });
         const snapshot = snapshotOf(row);
         // A long body is sent cut short, as its ticket would show it; the page would stall rendering all of it.
         const body = snapshot.message
@@ -1072,6 +1087,19 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   title: str(ticket.title),
                 }
               : null,
+            outcome:
+              row.outcome === 'created' || row.outcome === 'added'
+                ? row.outcome
+                : null,
+            processedAt: row.processedAt ?? null,
+            processedBy: row.processedById
+              ? ((await userNames(database, [row.processedById])).get(
+                  str(row.processedById),
+                ) ?? {
+                  id: str(row.processedById),
+                  name: '',
+                })
+              : null,
             senderContact: match
               ? {
                   id: str(match.id),
@@ -1115,7 +1143,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('param', Params),
       async (c) => {
-        const row = await pendingMail(c.req.valid('param').id);
+        const row = await pendingMail(c.req.valid('param').id, {
+          processed: true,
+        });
         return plainText(c, snapshotOf(row));
       },
     );
@@ -1162,7 +1192,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', z.object({ id: Id, attachmentId: Id })),
       async (c) => {
         const { id, attachmentId } = c.req.valid('param');
-        const row = await pendingMail(id);
+        const row = await pendingMail(id, { processed: true });
         // Only what this message carries: its snapshot names the attachments a reader may open.
         const attachment = attachmentsOf(row).find(
           (a) => a.id === attachmentId,

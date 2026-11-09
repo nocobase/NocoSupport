@@ -742,6 +742,16 @@ test('a reply from someone not on its ticket can join that ticket, making them a
   expect(
     (await w.rows('supportMailMessages', { id: waiting(joining).id }))[0],
   ).toMatchObject({ state: 'processed', outcome: 'added', ticketId });
+  // Processed, it can still be read, with how it went in.
+  expect(
+    (await send(w.admin, 'GET', `/pendingMail/${waiting(joining).id}`)).body
+      .data,
+  ).toMatchObject({
+    state: 'processed',
+    outcome: 'added',
+    processedBy: { id: w.admin.user.id },
+    ticket: { id: ticketId },
+  });
   expect(
     await w.rows('supportMailFollowers', {
       ticketId,
@@ -808,6 +818,32 @@ test('waiting mail deleted in the mailbox or moved to its trash leaves pending m
   const deleted = w.message(stranger(1));
   const trashed = w.message(stranger(2));
   const kept = w.message(stranger(3));
+  // Set aside by the automatic filter, then deleted in the mailbox too.
+  const automatic = w.message({ subject: 'Automatic reply: away' });
+  await w.poll();
+  const automaticRow = async () =>
+    (
+      await w.rows('supportMailMessages', { messageId: automatic.message.id })
+    )[0];
+  expect(await automaticRow()).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_FILTERED',
+  });
+  automatic.message = { ...automatic.message, folderIds: ['trash'] };
+  await w.poll();
+  expect(await automaticRow()).toBeUndefined();
+  // Back in the inbox, it is filtered again.
+  automatic.message = { ...automatic.message, folderIds: ['inbox'] };
+  await w.poll();
+  expect(await automaticRow()).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_FILTERED',
+  });
+  // The rest of this test is about waiting mail.
+  w.incoming.splice(
+    w.incoming.findIndex((m) => m.message.id === automatic.message.id),
+    1,
+  );
   await w.poll();
   const waiting = async () =>
     (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }))

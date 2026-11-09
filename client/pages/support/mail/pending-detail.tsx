@@ -1,4 +1,3 @@
-import { ignoredReason, useMailReason } from './use-mail-reason.js';
 import {
   ApiClientError,
   useApiClient,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
+import { cn } from 'cn';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -58,6 +58,7 @@ import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail, RetryResult } from './types.js';
 import { mailText } from './body.js';
+import { MailReasonBadge } from './reason-badge.js';
 import { FullBodyNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
 // on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
@@ -214,7 +215,6 @@ function PendingBody({
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
-  const mailReason = useMailReason();
   const parent = useOutletContext<{ reload(): void }>();
   const canClaim = useCan({
     resource: { type: 'settings', id: 'support.pendingMail' },
@@ -420,6 +420,8 @@ function PendingBody({
   const received = message.receivedAt ?? message.sentAt;
   // Ignored mail is read only: it can be processed again, nothing else.
   const ignored = item.state === 'ignored';
+  // Processed mail is read only: the ticket it went into, and how it got there.
+  const processed = item.state === 'processed';
   // Retrying answers why the mail waits, so it sits beside that reason, not among the claim form's decisions.
   const retry = canClaim.can && item.state === 'retry';
   return (
@@ -427,11 +429,16 @@ function PendingBody({
     // its rule.
     <div className='flex flex-col gap-3'>
       {/* Each label beside its value, as the claim form below is laid out. */}
-      <dl className={`${GRID} text-sm`}>
-        {/* Where the mail stands, first: the list it is in and why. */}
+      {/* Every row as tall as a tag, so rows with a tag and rows of text keep one pitch. */}
+      <dl
+        className={cn(
+          GRID,
+          'gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
+        )}
+      >
+        {/* Where the mail stands, first: the list it is in. */}
         <dt className='font-medium'>{t('mail.mailState')}</dt>
-        {/* The list it is in, then why it is there, with what answers that beside it: one row, as the list shows them. */}
-        <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+        <dd>
           <StatusBadge
             tone={
               ignored
@@ -449,50 +456,87 @@ function PendingBody({
                   : 'mail.pendingTab',
             )}
           </StatusBadge>
-          <span className='sr-only'>
-            {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
-          </span>
-          <StatusBadge
-            tone={ignored ? 'neutral' : 'warning'}
-            className='max-w-full'
-          >
-            <span className='truncate'>
-              {ignoredReason(item, mailReason, t)}
-            </span>
-          </StatusBadge>
-          {retry ? (
-            // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
-            <Button
-              type='button'
-              variant='link'
-              size='xs'
-              className='h-auto px-0 text-sm hover:text-primary/80 hover:no-underline'
-              disabled={busy}
-              onClick={() => void retryMail()}
-            >
-              <RefreshCwIcon
-                data-icon='inline-start'
-                className={busy ? 'animate-spin' : undefined}
-              />
-              {t('mail.retryProcessing')}
-            </Button>
-          ) : null}
-          {/* Setting it aside answers why it waits too: beside the reason, quieter than retrying, apart from the
-              claim form's decision below. */}
-          {canIgnore.can && !ignored ? (
-            <Button
-              type='button'
-              variant='link'
-              size='xs'
-              className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
-              disabled={busy}
-              onClick={() => setIgnoring(true)}
-            >
-              <EyeOffIcon data-icon='inline-start' />
-              {t('mail.ignore')}
-            </Button>
-          ) : null}
         </dd>
+        {/* Then why it is where it is, and what answers that; then the ticket it went into or replies to. */}
+        {processed ? (
+          <>
+            <dt className='font-medium'>{t('mail.handling')}</dt>
+            <dd>
+              {item.processedBy
+                ? t('mail.claimedBy', {
+                    name: item.processedBy.name || t('mail.someone'),
+                  })
+                : t(
+                    item.outcome === 'added'
+                      ? 'mail.autoAdded'
+                      : 'mail.autoCreated',
+                  )}
+              {item.processedAt ? (
+                <span className='text-muted-foreground'>
+                  {' · '}
+                  {new Date(String(item.processedAt)).toLocaleString(locale)}
+                </span>
+              ) : null}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className='font-medium'>
+              {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
+            </dt>
+            {/* The tag the list shows, and what answers it beside it. */}
+            <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+              <MailReasonBadge mail={item} />
+              {retry ? (
+                // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
+                <Button
+                  type='button'
+                  variant='link'
+                  size='xs'
+                  className='h-auto px-0 text-sm hover:text-primary/80 hover:no-underline'
+                  disabled={busy}
+                  onClick={() => void retryMail()}
+                >
+                  <RefreshCwIcon
+                    data-icon='inline-start'
+                    className={busy ? 'animate-spin' : undefined}
+                  />
+                  {t('mail.retryProcessing')}
+                </Button>
+              ) : null}
+              {/* Setting it aside answers why it waits too: beside the reason, quieter than retrying, apart from the
+                claim form's decision below. */}
+              {canIgnore.can && !ignored ? (
+                <Button
+                  type='button'
+                  variant='link'
+                  size='xs'
+                  className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
+                  disabled={busy}
+                  onClick={() => setIgnoring(true)}
+                >
+                  <EyeOffIcon data-icon='inline-start' />
+                  {t('mail.ignore')}
+                </Button>
+              ) : null}
+            </dd>
+          </>
+        )}
+        {item.ticket ? (
+          <>
+            <dt className='font-medium'>
+              {t(processed ? 'mail.wentInto' : 'mail.repliesTo')}
+            </dt>
+            <dd>
+              <Link
+                className='text-primary hover:text-primary/80'
+                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
+              >
+                #{item.ticket.number} {item.ticket.title}
+              </Link>
+            </dd>
+          </>
+        ) : null}
         <dt className='font-medium'>{t('mail.from')}</dt>
         <dd className='break-all'>
           {message.from ? (
@@ -515,19 +559,6 @@ function PendingBody({
           <>
             <dt className='font-medium'>{t('mail.received')}</dt>
             <dd>{new Date(received).toLocaleString(locale)}</dd>
-          </>
-        ) : null}
-        {item.ticket ? (
-          <>
-            <dt className='font-medium'>{t('mail.repliesTo')}</dt>
-            <dd>
-              <Link
-                className='text-primary hover:text-primary/80'
-                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
-              >
-                #{item.ticket.number} {item.ticket.title}
-              </Link>
-            </dd>
           </>
         ) : null}
       </dl>
@@ -569,7 +600,7 @@ function PendingBody({
           <EntryFiles files={item.files} />
         </section>
       ) : null}
-      {ignored ? (
+      {processed ? null : ignored ? (
         canIgnore.can ? (
           <div className='mt-3 flex flex-col gap-3 border-t pt-6'>
             <h2 className='font-semibold'>{t('mail.restore')}</h2>

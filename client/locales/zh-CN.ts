@@ -1050,6 +1050,8 @@ const zhCN: AppResource = {
     mailState: '状态',
     ignoredReason: '忽略原因',
     ignoredByPerson: '手动忽略',
+    filteredHint:
+      '发件人是 noreply、mailer-daemon 等自动发信地址，或主题是自动回复、退信的邮件，会被自动归到这里。',
     allMailboxes: '全部客服邮箱',
     allReasons: '全部原因',
     allHandling: '全部处理方式',
@@ -1099,6 +1101,8 @@ const zhCN: AppResource = {
     ticketTitle: '工单标题',
     claimed: '邮件已转为工单',
     repliesTo: '回复的工单',
+    wentInto: '转入工单',
+    handling: '处理方式',
     joinTicket: '加入工单 #{{number}}',
     newTicket: '另建新工单',
     joined: '已加入工单 #{{number}}',
@@ -1150,7 +1154,7 @@ const zhCN: AppResource = {
       MAIL_SENDER_UNKNOWN: '发件人未匹配联系人',
       MAIL_CONTACT_INACTIVE: '联系人或公司已停用',
       MAIL_IGNORED: '已手动忽略',
-      MAIL_FILTERED: '自动过滤：退信、自动回复等自动邮件',
+      MAIL_FILTERED: '自动过滤',
       MAIL_CONTACT_EMAIL_DIFFERS:
         '此联系人已使用其他邮箱，请选择其他联系人或新建联系人。',
       MAIL_CONTACT_EMAIL_TAKEN: '这家公司已有其他联系人使用发件人的邮箱。',

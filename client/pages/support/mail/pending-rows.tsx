@@ -3,7 +3,6 @@ import { PaperclipIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, type To } from 'react-router';
 
-import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
@@ -15,7 +14,7 @@ import {
 } from '../list-row-styles.js';
 import { RowTitles } from '../list-rows.js';
 import type { PendingMail } from './types.js';
-import { ignoredReason, useMailReason } from './use-mail-reason.js';
+import { MailReasonBadge } from './reason-badge.js';
 
 // A pending mail on its list, laid out as the company list's rows: the subject and the start of the message, who
 // wrote it, why it waits, and when it came. The whole row opens the mail through the subject's link, stretched over
@@ -23,10 +22,14 @@ import { ignoredReason, useMailReason } from './use-mail-reason.js';
 
 // The columns' widths, shared by the rows and the titles over them: the mail takes what is left. Each column's first
 // line is the same size, its second line smaller and muted.
-const SENDER_COLUMN = 'md:w-52 md:shrink-0';
-const MAILBOX_COLUMN = 'md:w-48 md:shrink-0';
-const REASON_COLUMN = 'md:w-60 md:shrink-0';
-const RECEIVED_COLUMN = 'md:w-28 md:shrink-0';
+// Sender and mailbox show a name over an address and take the room; a reason is a short tag (the longest truncate,
+// their whole text on hover), and a time a few words.
+const SENDER_COLUMN = 'md:w-56 md:shrink-0';
+const MAILBOX_COLUMN = 'md:w-56 md:shrink-0';
+const REASON_COLUMN = 'md:w-44 md:shrink-0';
+// Ignored mail's reason is one of two short tags.
+const IGNORED_REASON_COLUMN = 'md:w-28 md:shrink-0';
+const RECEIVED_COLUMN = 'md:w-24 md:shrink-0';
 
 /** One mail's row. */
 export function PendingMailRow({
@@ -39,7 +42,6 @@ export function PendingMailRow({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const reason = useMailReason();
   const address = mail.from?.address ?? '';
   const sender = mail.from?.name?.trim() || address || t('mail.noSender');
   const named = Boolean(mail.from?.name?.trim());
@@ -125,13 +127,20 @@ export function PendingMailRow({
           </div>
         ) : null}
       </div>
-      <div className={cn(REASON_COLUMN, 'min-w-0')}>
+      <div
+        className={cn(
+          ignored ? IGNORED_REASON_COLUMN : REASON_COLUMN,
+          'min-w-0',
+        )}
+      >
         {/* Processed mail names the ticket it went into instead of why it waited. */}
         {mail.state === 'processed' ? (
           <div className='flex min-w-0 flex-col gap-0.5'>
             {mail.ticket ? (
-              <span
-                className='block truncate text-sm'
+              // Its own way to the ticket, over the row's link to the mail.
+              <Link
+                to={`/tickets/all/${encodeURIComponent(mail.ticket.id)}`}
+                className='relative z-10 block truncate text-sm hover:text-primary'
                 title={`#${mail.ticket.number} ${mail.ticket.title}`}
               >
                 <span className='text-muted-foreground tabular-nums'>
@@ -139,7 +148,7 @@ export function PendingMailRow({
                 </span>{' '}
                 {/* Weighted as the mail's subject is in the first column. */}
                 <span className='font-medium'>{mail.ticket.title}</span>
-              </span>
+              </Link>
             ) : (
               <span className='text-sm text-muted-foreground'>
                 {t('mail.ticketGone')}
@@ -161,13 +170,7 @@ export function PendingMailRow({
             ) : null}
           </div>
         ) : (
-          <StatusBadge
-            tone={ignored ? 'neutral' : 'warning'}
-            className='max-w-full'
-            title={ignoredReason(mail, reason, t)}
-          >
-            <span className='truncate'>{ignoredReason(mail, reason, t)}</span>
-          </StatusBadge>
+          <MailReasonBadge mail={mail} />
         )}
       </div>
       <div
@@ -213,7 +216,9 @@ export function PendingMailRowsHeader({
       <span className='min-w-0 md:flex-1'>{t('mail.message')}</span>
       <span className={SENDER_COLUMN}>{t('mail.from')}</span>
       <span className={MAILBOX_COLUMN}>{t('mail.supportMailbox')}</span>
-      <span className={REASON_COLUMN}>
+      <span
+        className={view === 'ignored' ? IGNORED_REASON_COLUMN : REASON_COLUMN}
+      >
         {t(
           view === 'processed'
             ? 'mail.ticket'

@@ -480,31 +480,57 @@ it('offers to add a reply from someone not on its ticket to that ticket, or to m
   );
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
 });
-it('lists processed mail with the ticket it went into, each row opening that ticket', async () => {
+it('lists processed mail with the ticket it went into: the row opens the mail, the ticket opens from its own link', async () => {
   const processed = {
     ...pending,
     state: 'processed',
     reason: null,
     ticket: { id: 'ticket-1', number: 1679, title: 'Login help' },
+    outcome: 'created',
+    processedBy: { id: 'u1', name: 'Zhang San' },
+    processedAt: '2026-11-05T10:05:00Z',
   };
   await renderSupport(<Pages />, {
     route: '/pending-mail',
     grants,
-    api: (call) =>
-      call.path === 'pendingMail' && call.query?.view === 'processed'
-        ? { data: [processed], meta: { total: 1 } }
-        : answers(call),
+    api: (call) => {
+      if (call.path === 'pendingMail' && call.query?.view === 'processed')
+        return { data: [processed], meta: { total: 1 } };
+      if (call.path === 'pendingMail/pending-1') {
+        const response = answers(call) as { data: object };
+        return { data: { ...response.data, ...processed } };
+      }
+      return answers(call);
+    },
   });
   const user = userEvent.setup();
   await user.click(
     await screen.findByRole('tab', { name: enUS.mail.processedTab }),
   );
-  expect(await screen.findByText('Login help')).toBeInTheDocument();
-  expect(screen.getByText('#1679')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: pending.subject })).toHaveAttribute(
+  const ticket = await screen.findByRole('link', { name: '#1679 Login help' });
+  expect(ticket).toHaveAttribute('href', '/tickets/all/ticket-1');
+  const mailLink = screen.getByRole('link', { name: pending.subject });
+  expect(mailLink).toHaveAttribute(
     'href',
-    '/tickets/all/ticket-1',
+    '/pending-mail/pending-1?view=processed',
   );
+  await user.click(mailLink);
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // Read only: where it stands, the ticket it went into, how; nothing to claim, retry or ignore.
+  expect(within(dialog).getAllByRole('definition')[0]).toHaveTextContent(
+    enUS.mail.processedTab,
+  );
+  expect(
+    within(dialog).getByRole('link', { name: '#1679 Login help' }),
+  ).toHaveAttribute('href', '/tickets/everything/ticket-1');
+  expect(within(dialog).getByText(enUS.mail.wentInto)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Zhang San/)).toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole('button', { name: enUS.mail.claim }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole('button', { name: enUS.mail.ignore }),
+  ).not.toBeInTheDocument();
 });
 it('says how processed mail went in: on its own or by whose hand', async () => {
   const processed = (id: string, extra: object) => ({
@@ -600,6 +626,26 @@ it('filters the list by support mailbox and reason, in the address', async () =>
   await waitFor(() => expect(lists.at(-1)).not.toHaveProperty('reason'));
   expect(lists.at(-1)).not.toHaveProperty('mailboxId');
 });
+it('explains on hover what the automatic filter sets aside', async () => {
+  const filtered = {
+    ...pending,
+    state: 'ignored',
+    reason: 'MAIL_FILTERED',
+    ignoredAt: new Date().toISOString(),
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail?view=ignored',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'ignored'
+        ? { data: [filtered], meta: { total: 1 } }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  const badge = await screen.findByText(enUS.mail.reasons.MAIL_FILTERED);
+  await user.hover(badge);
+  expect(await screen.findByText(enUS.mail.filteredHint)).toBeInTheDocument();
+});
 it('lists ignored mail apart and processes one again from its page', async () => {
   const restore = vi.fn(() => ({ data: { id: pending.id } }));
   const ignored = {
@@ -638,8 +684,8 @@ it('lists ignored mail apart and processes one again from its page', async () =>
   // Where it stands, first, and why it was ignored.
   const facts = within(dialog).getAllByRole('definition');
   expect(facts[0]).toHaveTextContent(enUS.mail.ignoredTab);
-  // Its reason in the same row as where it stands.
-  expect(facts[0]).toHaveTextContent(enUS.mail.ignoredByPerson);
+  // Why it was ignored, in the row right under where it stands.
+  expect(facts[1]).toHaveTextContent(enUS.mail.ignoredByPerson);
   expect(within(dialog).getByText(enUS.mail.ignoredReason)).toBeInTheDocument();
   // Read only: no claim, only processing it again.
   const again = await within(dialog).findByRole('button', {

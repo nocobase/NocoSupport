@@ -266,14 +266,8 @@ export default function PendingMailPage(): ReactElement {
               <PendingMailRow
                 key={mail.id}
                 mail={mail}
-                // Processed mail is in its ticket now: the row opens that.
-                to={
-                  view !== 'processed'
-                    ? open(mail.id)
-                    : mail.ticket
-                      ? `/tickets/all/${encodeURIComponent(mail.ticket.id)}`
-                      : null
-                }
+                // Every row opens the mail; a processed one's ticket opens from its own link in the row.
+                to={open(mail.id)}
               />
             ))}
           </ul>

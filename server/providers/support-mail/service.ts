@@ -4,6 +4,7 @@ import type { MailService } from '@nocobase/app-plugin-mail/server';
 import type { MailComposeInput, MailMessage } from '@nocobase/app-plugin-mail';
 import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { FilterBuilder, FilterNode } from '@nocobase/repository-input';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { ApiError } from '@nocobase/app-server/router';
 import {
@@ -53,6 +54,17 @@ const address = (value: string) => value.trim().toLowerCase();
 // rather than the next one; a synchronization still going after this is left to finish on its own.
 const SYNC_WAIT_MS = 45_000;
 const SYNC_CHECK_MS = 2_000;
+/** Mail not gone into a ticket: waiting, or ignored other than a support mailbox's own sent copy. */
+function undecided(f: FilterBuilder): FilterNode {
+  return f.or([
+    f.string('state').eq('pending'),
+    f.string('state').eq('retry'),
+    f.and([
+      f.string('state').eq('ignored'),
+      f.or([f.string('reason').empty(), f.string('reason').ne('MAIL_SENT')]),
+    ]),
+  ]);
+}
 /**
  * Whether a message is in the trash or spam. Anywhere else it is also listed does not keep it: a deletion over IMAP
  * copies the message to the trash at once, while Mail drops its old place only when a whole synchronization run ends,
@@ -330,9 +342,10 @@ export class SupportMailService {
     );
   }
   /**
-   * Waiting mail deleted in the mailbox, or moved to its trash or spam: someone decided about it there, so it leaves
-   * pending mail, record and all. Nothing went into a ticket yet, and should the mail come back to the inbox, the next
-   * check takes it in as new. A message Mail cannot be asked about now is left as it is.
+   * Waiting or ignored mail deleted in the mailbox, or moved to its trash or spam: someone decided about it there, so
+   * it leaves pending mail, record and all. Nothing went into a ticket yet, and should the mail come back to the inbox,
+   * the next check takes it in as new: filtered again if it is automatic, waiting again otherwise. The mailbox's own
+   * sent copies stay, since replies are mapped through them. A message Mail cannot be asked about now is left as it is.
    */
   private async dropDiscarded(
     mailbox: Row,
@@ -344,14 +357,10 @@ export class SupportMailService {
       .repository('supportMailMessages')
       .findMany({
         filter: (f) =>
-          f.and([
-            f.string('mailboxId').eq(str(mailbox.id)),
-            f.or([
-              f.string('state').eq('pending'),
-              f.string('state').eq('retry'),
-            ]),
-          ]),
+          f.and([f.string('mailboxId').eq(str(mailbox.id)), undecided(f)]),
         select: (s) => s.fields('id', 'messageId'),
+        // The latest first: what someone may just have deleted.
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
         limit: 200,
       });
     for (const row of waiting) {
@@ -369,14 +378,7 @@ export class SupportMailService {
       await this.root()
         .repository('supportMailMessages')
         .deleteMany({
-          filter: (f) =>
-            f.and([
-              f.string('id').eq(str(row.id)),
-              f.or([
-                f.string('state').eq('pending'),
-                f.string('state').eq('retry'),
-              ]),
-            ]),
+          filter: (f) => f.and([f.string('id').eq(str(row.id)), undecided(f)]),
         });
     }
   }

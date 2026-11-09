@@ -72,6 +72,9 @@ export interface PendingDetail extends PendingMail {
   fullBody: FullBody | null;
   /** The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts. */
   ticket: { id: string; number: number; title: string } | null;
+  /** Processed mail: who made it a ticket by hand (nobody when it went in on its own), and when. */
+  processedBy?: { id: string; name: string } | null;
+  processedAt?: string | null;
   /** The one active contact with the sender's address, of an active company: where the claim form starts. */
   senderContact: {
     id: string;
