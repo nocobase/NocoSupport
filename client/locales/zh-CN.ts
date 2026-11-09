@@ -181,6 +181,9 @@ const zhCN: AppResource = {
     unreachable: '这台服务器连不上 GitHub。',
     secretsNotConfigured: '当前部署没有配置主密钥，无法保存令牌。',
     repoInvalid: '仓库请写成 owner/repository。',
+    repoNotFound:
+      'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
+    repoNoIssues: '这个仓库在 GitHub 上关闭了 Issue 功能。',
     defaultRepo: '默认仓库',
     defaultRepoHint: '新建 Issue 时默认使用的仓库。',
     enabled: '跟随 Issue 和 PR',

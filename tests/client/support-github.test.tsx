@@ -84,6 +84,19 @@ it('asks for the token the first time and says when GitHub refuses it', async ()
   expect(screen.queryByText(copy.webhook)).not.toBeInTheDocument();
 });
 
+it('says under the default repository when GitHub has no such repository', async () => {
+  settings(manager, connected, () => apiError(400, 'GITHUB_REPO_NOT_FOUND'));
+  const repo = await screen.findByLabelText(copy.defaultRepo);
+  await userEvent.clear(repo);
+  await userEvent.type(repo, 'noco/NocuSupport');
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.repoNotFound)).toBeInTheDocument();
+  expect(repo).toHaveAttribute('aria-invalid', 'true');
+  // Typing again clears it.
+  await userEvent.type(repo, 'x');
+  expect(screen.queryByText(copy.repoNotFound)).toBeNull();
+});
+
 it('shows the webhook to who may change it, and keeps a saved token out of the form', async () => {
   settings(manager, connected);
   expect(await screen.findByText(copy.webhook)).toBeInTheDocument();

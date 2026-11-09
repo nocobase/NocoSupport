@@ -20,7 +20,7 @@ import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
-import { reasonOf, statusOf } from '../errors.js';
+import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -91,6 +91,7 @@ function AppForm({
   const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
   const [errors, setErrors] = useState<{
     token?: string;
+    repo?: string;
     root?: string;
   }>({});
   const [busy, setBusy] = useState(false);
@@ -103,7 +104,7 @@ function AppForm({
     setErrors({});
     setBusy(true);
     try {
-      await api.request({
+      const saved = await api.request<{ data: GithubApp }>({
         path: 'supportGithub',
         method: 'PUT',
         json: {
@@ -113,12 +114,21 @@ function AppForm({
         },
       });
       setToken('');
+      // As GitHub spells it, which may differ from what was typed.
+      setDefaultRepo(saved.data.defaultRepo ?? '');
       toaster.show({ type: 'success', title: t('github.saved') });
       onSaved();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       if (reason === 'GITHUB_CREDENTIALS_REFUSED')
         setErrors({ token: t('github.refused') });
+      // What is wrong with the default repository, under it.
+      else if (reason === 'GITHUB_REPO_NOT_FOUND')
+        setErrors({ repo: t('github.repoNotFound') });
+      else if (reason === 'GITHUB_REPO_NO_ISSUES')
+        setErrors({ repo: t('github.repoNoIssues') });
+      else if (violatedFields(failure).includes('defaultRepo'))
+        setErrors({ repo: t('github.repoInvalid') });
       else
         setErrors({
           root:
@@ -128,9 +138,7 @@ function AppForm({
                 ? t('github.secretsNotConfigured')
                 : statusOf(failure) === 403
                   ? t('support.saveError.forbidden')
-                  : statusOf(failure) === 400
-                    ? t('github.repoInvalid')
-                    : t('supportEdit.saveFailed'),
+                  : t('supportEdit.saveFailed'),
         });
     } finally {
       setBusy(false);
@@ -186,7 +194,7 @@ function AppForm({
               errors={[errors.token ? { message: errors.token } : undefined]}
             />
           </Field>
-          <Field>
+          <Field data-invalid={Boolean(errors.repo)}>
             <FieldLabel htmlFor={`${FORM_ID}-repo`}>
               {t('github.defaultRepo')}
             </FieldLabel>
@@ -195,9 +203,17 @@ function AppForm({
               disabled={!editable}
               value={defaultRepo}
               placeholder='owner/repository'
-              onChange={(event) => setDefaultRepo(event.target.value)}
+              aria-invalid={errors.repo ? true : undefined}
+              onChange={(event) => {
+                setDefaultRepo(event.target.value);
+                if (errors.repo) setErrors({});
+              }}
             />
-            <FieldDescription>{t('github.defaultRepoHint')}</FieldDescription>
+            {errors.repo ? (
+              <FieldError errors={[{ message: errors.repo }]} />
+            ) : (
+              <FieldDescription>{t('github.defaultRepoHint')}</FieldDescription>
+            )}
           </Field>
           <Field orientation='horizontal'>
             <Switch

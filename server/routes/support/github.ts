@@ -196,6 +196,15 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  const repoRefusal = (reason: string, message: string): ApiError =>
+    new ApiError({
+      status: 'INVALID_ARGUMENT',
+      reason,
+      domain: SUPPORT_DOMAIN,
+      message,
+      fieldViolations: [{ field: 'defaultRepo', description: message }],
+    });
+
   routes.put(
     '/supportGithub',
     authenticate,
@@ -206,13 +215,13 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       summary: 'Connect GitHub',
       operationId: 'setSupportGithub',
       description:
-        'Checks the token with GitHub before saving it. Requires `support.github` `update`.',
+        'Checks the token and the default repository with GitHub before saving them; the repository is kept as GitHub names it. Requires `support.github` `update`.',
       responses: {
         '200': dataResponse(AppView),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
+          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), has no default repository the token can reach (`GITHUB_REPO_NOT_FOUND`) or one with issues turned off (`GITHUB_REPO_NO_ISSUES`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
         ),
       },
     }),
@@ -256,11 +265,35 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
           });
         throw githubApiError(error);
       }
+      // The default repository has to be one the token reaches and that takes issues; it is kept as GitHub spells it.
+      let defaultRepo = input.defaultRepo ?? null;
+      if (defaultRepo) {
+        let found: { readonly fullName: string; readonly hasIssues: boolean };
+        try {
+          found = await service.gatewayFor(token).repository(defaultRepo);
+        } catch (error) {
+          if (
+            error instanceof GithubApiError &&
+            error.code !== GITHUB_UNREACHABLE
+          )
+            throw repoRefusal(
+              'GITHUB_REPO_NOT_FOUND',
+              'GitHub has no such repository that this token can reach.',
+            );
+          throw githubApiError(error);
+        }
+        if (!found.hasIssues)
+          throw repoRefusal(
+            'GITHUB_REPO_NO_ISSUES',
+            'This repository has issues turned off.',
+          );
+        defaultRepo = found.fullName;
+      }
       const now = new Date();
       const values = {
         token: service.seal(token),
         login,
-        defaultRepo: input.defaultRepo,
+        defaultRepo,
         enabled: input.enabled,
         lastError: null,
         updatedAt: now,

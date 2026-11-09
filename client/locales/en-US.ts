@@ -195,6 +195,9 @@ const enUS = {
     secretsNotConfigured:
       'This deployment has no master keys to keep the token with.',
     repoInvalid: 'Write the repository as owner/repository.',
+    repoNotFound:
+      'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
+    repoNoIssues: 'This repository has issues turned off on GitHub.',
     defaultRepo: 'Default repository',
     defaultRepoHint: 'Where a new issue goes unless someone says otherwise.',
     enabled: 'Follow issues and pull requests',
