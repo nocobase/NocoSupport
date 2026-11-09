@@ -150,6 +150,15 @@ export class SupportGithubService {
 
   // Linking.
 
+  /** The repositories the connection's token reaches that take issues. */
+  async repositories(
+    app: Row,
+  ): Promise<
+    readonly { readonly fullName: string; readonly private: boolean }[]
+  > {
+    return this.gatewayOf(app).repositories();
+  }
+
   /** What GitHub says of an issue or a pull request now. */
   async read(app: Row, ref: GithubRef): Promise<GithubIssue> {
     return this.gatewayOf(app).issue(ref);

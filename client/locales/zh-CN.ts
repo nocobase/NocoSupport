@@ -184,6 +184,9 @@ const zhCN: AppResource = {
     repoNotFound:
       'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
     repoNoIssues: '这个仓库在 GitHub 上关闭了 Issue 功能。',
+    pickRepo: '选择仓库',
+    repoUnlisted:
+      '不在令牌授权的仓库里：可以跟随它的 Issue，但新建 Issue 可能会被拒绝。',
     defaultRepo: '新建 Issue 的默认仓库',
     enabled: '启用 GitHub 连接',
     save: '保存',

@@ -12,7 +12,6 @@ import {
 } from 'react';
 
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
@@ -39,6 +38,7 @@ import { DuePicker } from './due-input.js';
 import { TaskMark } from './task-mark.js';
 import { ticketOption } from './ticket-option.js';
 import type { TaskExternalPlatform, TicketOption } from './types.js';
+import { RepoField } from '../github/repo-field.js';
 import { FromIntegrationMenu, type GithubMode } from './add-task-menu.js';
 
 const FORM_ID = 'task-quick-create';
@@ -415,13 +415,12 @@ function QuickCreateForm({
               <label htmlFor={`${FORM_ID}-repo`} className='sr-only'>
                 {t('tasks.external.createLabel')}
               </label>
-              <Input
+              <RepoField
                 id={`${FORM_ID}-repo`}
                 value={repo}
-                autoComplete='off'
                 className='bg-background'
                 placeholder={t('tasks.external.createPlaceholder')}
-                onChange={(event) => setRepoTyped(event.target.value)}
+                onChange={setRepoTyped}
               />
             </div>
           ) : null}

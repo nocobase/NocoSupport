@@ -206,6 +206,10 @@ export const CreateTaskInput = z
       });
   });
 
+export const GithubRepository = z
+  .object({ fullName: z.string(), private: z.boolean() })
+  .meta({ ref: 'SupportGithubRepository' });
+
 export const TaskExternalPlatform = z
   .object({ platform: z.string(), defaultRepo: z.string().nullable() })
   .meta({ ref: 'SupportTaskExternalPlatform' });

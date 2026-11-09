@@ -47,6 +47,13 @@ function settings(
       return { data: { path: '/main/webhooks/github', secret: 'abc123' } };
     if (call.method === 'PUT' && call.path === 'supportGithub')
       return put(call);
+    if (call.method === 'GET' && call.path === 'taskGithubRepositories')
+      return {
+        data: [
+          { fullName: 'noco/app', private: true },
+          { fullName: 'noco/docs', private: false },
+        ],
+      };
     throw new Error(`Unexpected ${call.method} ${call.path}`);
   });
   renderSupport(
@@ -95,6 +102,22 @@ it('says under the default repository when GitHub has no such repository', async
   // Typing again clears it.
   await userEvent.type(repo, 'x');
   expect(screen.queryByText(copy.repoNotFound)).toBeNull();
+});
+
+it('picks the default repository from those the token reaches, or takes one typed, saying when it is not among them', async () => {
+  settings(manager, connected);
+  const repo = await screen.findByLabelText(copy.defaultRepo);
+  await userEvent.click(
+    await screen.findByRole('button', { name: copy.pickRepo }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'noco/docs' }),
+  );
+  expect(repo).toHaveValue('noco/docs');
+  expect(screen.queryByText(copy.repoUnlisted)).toBeNull();
+  await userEvent.clear(repo);
+  await userEvent.type(repo, 'nocobase/nocobase');
+  expect(screen.getByText(copy.repoUnlisted)).toBeInTheDocument();
 });
 
 it('shows the webhook to who may change it, and keeps a saved token out of the form', async () => {

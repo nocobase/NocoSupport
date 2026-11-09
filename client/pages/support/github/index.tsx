@@ -21,6 +21,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { RepoField } from './repo-field.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -198,14 +199,14 @@ function AppForm({
             <FieldLabel htmlFor={`${FORM_ID}-repo`}>
               {t('github.defaultRepo')}
             </FieldLabel>
-            <Input
+            <RepoField
               id={`${FORM_ID}-repo`}
               disabled={!editable}
               value={defaultRepo}
               placeholder='owner/repository'
-              aria-invalid={errors.repo ? true : undefined}
-              onChange={(event) => {
-                setDefaultRepo(event.target.value);
+              invalid={Boolean(errors.repo)}
+              onChange={(value) => {
+                setDefaultRepo(value);
                 if (errors.repo) setErrors({});
               }}
             />

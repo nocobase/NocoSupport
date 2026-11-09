@@ -86,6 +86,16 @@ beforeAll(async () => {
         send(200, { login: 'noco-bot' });
         return;
       }
+      if (url.startsWith('/user/repos?')) {
+        send(
+          200,
+          Object.values(REPOS).map((repo) => ({
+            ...repo,
+            private: repo.full_name === 'noco/app',
+          })),
+        );
+        return;
+      }
       // The repositories GitHub has, found whatever the case, answered as GitHub spells them.
       const repo = /^\/repos\/([^/]+\/[^/]+)$/u.exec(url);
       if (repo) {
@@ -288,6 +298,25 @@ test('settings: the default repository must be one the token reaches and that ta
   const spelled = await put('noco/docs');
   expect(spelled.status).toBe(200);
   expect(spelled.body.data.defaultRepo).toBe('Noco/Docs');
+});
+
+test('a new issue is offered the repositories the token reaches that take issues', async ({
+  testApp,
+}) => {
+  const { lead, agent } = await world(testApp);
+  const listed = await send(agent, 'GET', '/taskGithubRepositories');
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toEqual([
+    { fullName: 'noco/app', private: true },
+    { fullName: 'Noco/Docs', private: false },
+  ]);
+  await send(lead, 'PUT', '/supportGithub', {
+    defaultRepo: null,
+    enabled: false,
+  });
+  expect(
+    (await send(agent, 'GET', '/taskGithubRepositories')).body.data,
+  ).toEqual([]);
 });
 
 test('every route is declared', async ({ app }) => {

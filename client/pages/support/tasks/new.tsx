@@ -55,6 +55,7 @@ import {
   usePendingOutcome,
 } from '../use-pending-outcome.js';
 import { type DueErrors, type DueValue, dueErrorsOf, readDue } from './due.js';
+import { RepoField } from '../github/repo-field.js';
 import type { GithubMode, NewTaskState } from './add-task-menu.js';
 import { DuePicker } from './due-input.js';
 import type {
@@ -787,16 +788,15 @@ function NewTaskForm({
                   {t('tasks.external.createLabel')}
                   <RequiredMark />
                 </FieldLabel>
-                <Input
+                <RepoField
                   id={`${FORM_ID}-repo`}
                   value={repo}
-                  autoComplete='off'
-                  aria-required='true'
-                  aria-invalid={errors.repo ? true : undefined}
+                  required
+                  invalid={Boolean(errors.repo)}
                   placeholder={t('tasks.external.createPlaceholder')}
-                  onChange={(event) => {
-                    setRepoTyped(event.target.value);
-                    recheck({ repo: event.target.value });
+                  onChange={(value) => {
+                    setRepoTyped(value);
+                    recheck({ repo: value });
                   }}
                 />
                 {errors.repo ? (

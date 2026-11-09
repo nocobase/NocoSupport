@@ -61,6 +61,7 @@ import {
   CreateTaskInput,
   ListTasksQuery,
   TaskDetail as TaskDetailSchema,
+  GithubRepository,
   TaskExternalPlatform,
   TaskEntriesMeta,
   TaskEntry,
@@ -517,6 +518,41 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             ]
           : [],
       });
+    },
+  );
+
+  routes.get(
+    '/taskGithubRepositories',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
+    describeRoute({
+      tags,
+      summary: 'The GitHub repositories a new issue can go to',
+      operationId: 'listTaskGithubRepositories',
+      description:
+        'The repositories the connection’s token reaches that take issues, to offer where a new issue goes; one can still be typed. Empty when GitHub is not connected. Requires `support.tasks` `create`.',
+      responses: {
+        '200': dataResponse(
+          GithubRepository.array(),
+          'The repositories, most recently changed first.',
+        ),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'GitHub refused the token (`GITHUB_REFUSED`) or could not be reached (`GITHUB_UNREACHABLE`).',
+        ),
+      },
+    }),
+    async (c) => {
+      const github = deps.github();
+      const app = await github.enabledApp();
+      if (!app) return c.json({ data: [] });
+      try {
+        return c.json({ data: await github.repositories(app) });
+      } catch (error) {
+        throw githubApiError(error);
+      }
     },
   );
 

@@ -169,6 +169,26 @@ export class GithubGateway {
     };
   }
 
+  /**
+   * The repositories the account behind the token works in that the token can read and that take issues, most recently
+   * changed first, at most a hundred. Read is all it says: a fine-grained token reads every public repository, so some
+   * listed may refuse a new issue, which only opening one tells.
+   */
+  async repositories(): Promise<
+    readonly { readonly fullName: string; readonly private: boolean }[]
+  > {
+    const body = (await this.request(
+      '/user/repos?per_page=100&sort=updated',
+    )) as unknown;
+    const rows = Array.isArray(body) ? (body as Payload[]) : [];
+    return rows
+      .filter((row) => row.has_issues !== false && text(row.full_name))
+      .map((row) => ({
+        fullName: text(row.full_name),
+        private: row.private === true,
+      }));
+  }
+
   async issue({ repo, number }: GithubRef): Promise<GithubIssue> {
     const body = await this.request(`/repos/${repo}/issues/${number}`);
     return issueOf(repoOf(body, repo), body);

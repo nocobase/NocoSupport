@@ -198,6 +198,9 @@ const enUS = {
     repoNotFound:
       'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
     repoNoIssues: 'This repository has issues turned off on GitHub.',
+    pickRepo: 'Choose a repository',
+    repoUnlisted:
+      'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
     defaultRepo: 'Default repository for new issues',
     enabled: 'Turn on the GitHub connection',
     save: 'Save',
