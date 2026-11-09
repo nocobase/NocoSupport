@@ -288,6 +288,13 @@ it("warns under a chosen contact's other address and does not claim for it", asy
   });
   const user = userEvent.setup();
   const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // An unknown sender starts on a new contact; this one picks an existing one.
+  expect(
+    await within(dialog).findByRole('textbox', { name: enUS.mail.contactName }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.mail.existingContact }),
+  );
   await user.click(
     await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
   );

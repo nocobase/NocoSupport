@@ -10,6 +10,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
+  EyeOffIcon,
   MessageSquarePlusIcon,
   RefreshCwIcon,
   TicketPlusIcon,
@@ -239,7 +240,10 @@ function PendingBody({
         }
       : null,
   );
-  const [create, setCreate] = useState(false);
+  // A sender no contact has: most often someone new, so the form starts on making them one.
+  const [create, setCreate] = useState(
+    !known && item.reason === 'MAIL_SENDER_UNKNOWN',
+  );
   const [name, setName] = useState(item.snapshot.message.from?.name ?? '');
   // A new contact's, or what a chosen contact does not have yet.
   const [phone, setPhone] = useState('');
@@ -418,18 +422,6 @@ function PendingBody({
   const ignored = item.state === 'ignored';
   // Retrying answers why the mail waits, so it sits beside that reason, not among the claim form's decisions.
   const retry = canClaim.can && item.state === 'retry';
-  const others = canIgnore.can ? (
-    <Button
-      type='button'
-      variant='ghost'
-      // Text only, even under the pointer: no fill to set beside the primary button's.
-      className='text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent dark:hover:bg-transparent'
-      disabled={busy}
-      onClick={() => setIgnoring(true)}
-    >
-      {t('mail.ignore')}
-    </Button>
-  ) : null;
   return (
     // One spacing throughout, 12px: between rows, under headings and between sections; the claim form sits apart below
     // its rule.
@@ -497,6 +489,21 @@ function PendingBody({
                 className={busy ? 'animate-spin' : undefined}
               />
               {t('mail.retryProcessing')}
+            </Button>
+          ) : null}
+          {/* Setting it aside answers why it waits too: beside the reason, quieter than retrying, apart from the
+              claim form's decision below. */}
+          {canIgnore.can && !ignored ? (
+            <Button
+              type='button'
+              variant='link'
+              size='xs'
+              className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
+              disabled={busy}
+              onClick={() => setIgnoring(true)}
+            >
+              <EyeOffIcon data-icon='inline-start' />
+              {t('mail.ignore')}
             </Button>
           ) : null}
         </dd>
@@ -782,7 +789,7 @@ function PendingBody({
                 <MailFailure error={error} />
               </div>
             ) : null}
-            {/* Every decision on one row in the fields' column: claiming first, the others quieter beside it. */}
+            {/* The claim's decisions on one row in the fields' column. */}
             <div className='mt-3 flex flex-wrap gap-2 sm:col-start-2'>
               {joinable ? (
                 // Into the ticket it replies to, its sender made one of that ticket's contacts by mail.
@@ -820,14 +827,12 @@ function PendingBody({
                 )}
                 {t(joinable ? 'mail.newTicket' : 'mail.claim')}
               </Button>
-              {others}
             </div>
           </div>
         </form>
       ) : (
         <>
           <MailFailure error={error} />
-          {others ? <div className='flex flex-wrap gap-2'>{others}</div> : null}
         </>
       )}
       <AlertDialog
