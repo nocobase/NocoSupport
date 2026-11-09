@@ -115,28 +115,29 @@ export async function world(
       async (_ctx, _accountId, id) =>
         incoming.find((item) => item.message.id === id)?.message,
     ),
-    // The folders a message can be in: the inbox, and where mail set aside goes.
+    // The folders a message can be in: the inbox, and where mail set aside goes. A message's `folderIds` name them by
+    // the provider's id, not the folder's own.
     listFolders: vi.fn(async () => [
       {
-        id: 'inbox',
+        id: 'folder-inbox',
         accountId,
-        providerFolderId: 'INBOX',
+        providerFolderId: 'inbox',
         type: 'inbox',
         name: 'Inbox',
         kind: 'folder',
       },
       {
-        id: 'trash',
+        id: 'folder-trash',
         accountId,
-        providerFolderId: 'Trash',
+        providerFolderId: 'trash',
         type: 'trash',
         name: 'Trash',
         kind: 'folder',
       },
       {
-        id: 'spam',
+        id: 'folder-spam',
         accountId,
-        providerFolderId: 'Spam',
+        providerFolderId: 'spam',
         type: 'junk',
         name: 'Spam',
         kind: 'folder',

@@ -1,4 +1,4 @@
-import { useMailReason } from './use-mail-reason.js';
+import { ignoredReason, useMailReason } from './use-mail-reason.js';
 import {
   ApiClientError,
   useApiClient,
@@ -428,6 +428,27 @@ function PendingBody({
     <div className='flex flex-col gap-3'>
       {/* Each label beside its value, as the claim form below is laid out. */}
       <dl className={`${GRID} text-sm`}>
+        {/* Where the mail stands, first: the list it is in. */}
+        <dt className='font-medium'>{t('mail.mailState')}</dt>
+        <dd>
+          <StatusBadge
+            tone={
+              ignored
+                ? 'neutral'
+                : item.state === 'processed'
+                  ? 'success'
+                  : 'info'
+            }
+          >
+            {t(
+              ignored
+                ? 'mail.ignoredTab'
+                : item.state === 'processed'
+                  ? 'mail.processedTab'
+                  : 'mail.pendingTab',
+            )}
+          </StatusBadge>
+        </dd>
         <dt className='font-medium'>{t('mail.from')}</dt>
         <dd className='break-all'>
           {message.from ? (
@@ -465,14 +486,18 @@ function PendingBody({
             </dd>
           </>
         ) : null}
-        <dt className='font-medium'>{t('mail.reason')}</dt>
+        <dt className='font-medium'>
+          {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
+        </dt>
         {/* The tag the list shows, and what answers it beside it. */}
         <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <StatusBadge
             tone={ignored ? 'neutral' : 'warning'}
             className='max-w-full'
           >
-            <span className='truncate'>{mailReason(item.reason)}</span>
+            <span className='truncate'>
+              {ignoredReason(item, mailReason, t)}
+            </span>
           </StatusBadge>
           {retry ? (
             // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.

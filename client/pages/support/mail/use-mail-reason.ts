@@ -1,3 +1,4 @@
+import type { PendingMail } from './types.js';
 import { useTranslation } from '@nocobase/i18n/client';
 export const MAIL_REASONS = new Set([
   'MAIL_SENDER_UNKNOWN',
@@ -34,4 +35,19 @@ export function useMailReason() {
   const { t } = useTranslation();
   return (reason: string | null | undefined) =>
     t(`mail.reasons.${reason && MAIL_REASONS.has(reason) ? reason : 'other'}`);
+}
+
+/**
+ * Why a mail is where it is: for ignored mail, why it was ignored, by the automatic filter or by a person, rather than
+ * why it waited before someone set it aside; for waiting mail, why it waits.
+ */
+export function ignoredReason(
+  mail: Pick<PendingMail, 'state' | 'reason'>,
+  reason: (code: string | null | undefined) => string,
+  t: (key: string) => string,
+): string {
+  if (mail.state !== 'ignored') return reason(mail.reason);
+  return mail.reason === 'MAIL_FILTERED'
+    ? reason(mail.reason)
+    : t('mail.ignoredByPerson');
 }

@@ -15,7 +15,7 @@ import {
 } from '../list-row-styles.js';
 import { RowTitles } from '../list-rows.js';
 import type { PendingMail } from './types.js';
-import { useMailReason } from './use-mail-reason.js';
+import { ignoredReason, useMailReason } from './use-mail-reason.js';
 
 // A pending mail on its list, laid out as the company list's rows: the subject and the start of the message, who
 // wrote it, why it waits, and when it came. The whole row opens the mail through the subject's link, stretched over
@@ -24,6 +24,7 @@ import { useMailReason } from './use-mail-reason.js';
 // The columns' widths, shared by the rows and the titles over them: the mail takes what is left. Each column's first
 // line is the same size, its second line smaller and muted.
 const SENDER_COLUMN = 'md:w-52 md:shrink-0';
+const MAILBOX_COLUMN = 'md:w-48 md:shrink-0';
 const REASON_COLUMN = 'md:w-60 md:shrink-0';
 const RECEIVED_COLUMN = 'md:w-28 md:shrink-0';
 
@@ -102,6 +103,28 @@ export function PendingMailRow({
           ) : null}
         </div>
       </div>
+      {/* The support mailbox it came to: its name over its address, as the sender is shown. */}
+      <div className={cn(MAILBOX_COLUMN, 'flex min-w-0 items-center')}>
+        <span className='sr-only'>{t('mail.supportMailbox')}</span>
+        {mail.mailbox ? (
+          <div className='flex min-w-0 flex-col'>
+            <span
+              className='truncate text-sm leading-snug'
+              title={mail.mailbox.displayName || mail.mailbox.address}
+            >
+              {mail.mailbox.displayName || mail.mailbox.address}
+            </span>
+            {mail.mailbox.displayName ? (
+              <span
+                className='truncate text-xs text-muted-foreground'
+                title={mail.mailbox.address}
+              >
+                {mail.mailbox.address}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <div className={cn(REASON_COLUMN, 'min-w-0')}>
         {/* Processed mail names the ticket it went into instead of why it waited. */}
         {mail.state === 'processed' ? (
@@ -141,9 +164,9 @@ export function PendingMailRow({
           <StatusBadge
             tone={ignored ? 'neutral' : 'warning'}
             className='max-w-full'
-            title={reason(mail.reason)}
+            title={ignoredReason(mail, reason, t)}
           >
-            <span className='truncate'>{reason(mail.reason)}</span>
+            <span className='truncate'>{ignoredReason(mail, reason, t)}</span>
           </StatusBadge>
         )}
       </div>
@@ -189,8 +212,15 @@ export function PendingMailRowsHeader({
     <RowTitles>
       <span className='min-w-0 md:flex-1'>{t('mail.message')}</span>
       <span className={SENDER_COLUMN}>{t('mail.from')}</span>
+      <span className={MAILBOX_COLUMN}>{t('mail.supportMailbox')}</span>
       <span className={REASON_COLUMN}>
-        {t(view === 'processed' ? 'mail.ticket' : 'mail.reason')}
+        {t(
+          view === 'processed'
+            ? 'mail.ticket'
+            : view === 'ignored'
+              ? 'mail.ignoredReason'
+              : 'mail.reason',
+        )}
       </span>
       <span className={RECEIVED_COLUMN}>{t('mail.received')}</span>
       {view === 'ignored' ? (
@@ -216,6 +246,10 @@ export function PendingMailRowsSkeleton({
             <Skeleton className='h-3 w-72' />
           </div>
           <div className={cn(SENDER_COLUMN, 'flex flex-col gap-1.5')}>
+            <Skeleton className='h-3 w-24' />
+            <Skeleton className='h-3 w-32' />
+          </div>
+          <div className={cn(MAILBOX_COLUMN, 'flex flex-col gap-1.5')}>
             <Skeleton className='h-3 w-24' />
             <Skeleton className='h-3 w-32' />
           </div>

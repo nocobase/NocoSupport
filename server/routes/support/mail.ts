@@ -133,6 +133,10 @@ const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   outcome: z.enum(['created', 'added']).nullable(),
   processedAt: z.unknown(),
   processedBy: z.object({ id: Id, name: z.string() }).nullable(),
+  // The support mailbox it came to, by its address and the name it sends under.
+  mailbox: z
+    .object({ id: Id, address: z.string(), displayName: z.string() })
+    .nullable(),
   // The ticket processed mail went into; null otherwise or once that ticket is gone.
   ticket: z
     .object({ id: Id, number: z.number(), title: z.string() })
@@ -734,10 +738,18 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           // What waits for a person, what was ignored, by a person or the automatic filter, or what became part of a
           // ticket.
           view: z.enum(['pending', 'ignored', 'processed']).default('pending'),
+          // Only the mail one support mailbox received.
+          mailboxId: Id.optional(),
+          // Waiting mail: one reason it waits for. Ignored mail: `MAIL_FILTERED` for what the automatic filter set
+          // aside, `manual` for what a person did.
+          reason: z.string().trim().min(1).max(64).optional(),
+          // Processed mail: `auto` for what went in on its own, `manual` for what a person made into a ticket.
+          handled: z.enum(['auto', 'manual']).optional(),
         }),
       ),
       async (c) => {
-        const { page, pageSize, view } = c.req.valid('query');
+        const { page, pageSize, view, mailboxId, reason, handled } =
+          c.req.valid('query');
         const repository = root().repository('supportMailMessages');
         // A support mailbox's own sent copies are listed nowhere: they did not come in.
         const notSent = (f: Parameters<Condition>[0]) =>
@@ -745,7 +757,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             f.string('reason').empty(),
             f.string('reason').ne('MAIL_SENT'),
           ]);
-        const filter: Condition = (f) =>
+        const inView: Condition = (f) =>
           view === 'ignored'
             ? f.and([f.string('state').eq('ignored'), notSent(f)])
             : view === 'processed'
@@ -754,6 +766,31 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   f.string('state').eq('pending'),
                   f.string('state').eq('retry'),
                 ]);
+        const filter: Condition = (f) =>
+          f.and([
+            inView(f),
+            ...(mailboxId ? [f.string('mailboxId').eq(mailboxId)] : []),
+            ...(reason && view === 'pending'
+              ? [f.string('reason').eq(reason)]
+              : []),
+            ...(reason && view === 'ignored'
+              ? [
+                  reason === 'manual'
+                    ? f.or([
+                        f.string('reason').empty(),
+                        f.string('reason').ne('MAIL_FILTERED'),
+                      ])
+                    : f.string('reason').eq(reason),
+                ]
+              : []),
+            ...(handled && view === 'processed'
+              ? [
+                  handled === 'manual'
+                    ? f.string('processedById').notEmpty()
+                    : f.string('processedById').empty(),
+                ]
+              : []),
+          ]);
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
@@ -790,6 +827,26 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           database,
           rows.map((r) => r.processedById).filter(Boolean),
         );
+        const mailboxIds = [
+          ...new Set(rows.map((r) => str(r.mailboxId)).filter(Boolean)),
+        ];
+        const mailboxes = new Map(
+          (mailboxIds.length
+            ? await root()
+                .query.selectFrom('supportMailboxes')
+                .select(['id', 'address', 'displayName'])
+                .where('id', 'in', mailboxIds)
+                .execute()
+            : []
+          ).map((m) => [
+            str(m.id),
+            {
+              id: str(m.id),
+              address: str(m.address),
+              displayName: str(m.displayName),
+            },
+          ]),
+        );
         return c.json({
           data: rows.map((r) => {
             const item: unknown =
@@ -819,6 +876,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               receivedAt: message.receivedAt ?? r.createdAt,
               ignoredAt: r.ignoredAt ?? null,
               ticket: tickets.get(str(r.ticketId)) ?? null,
+              mailbox: mailboxes.get(str(r.mailboxId)) ?? null,
               outcome:
                 r.outcome === 'created' || r.outcome === 'added'
                   ? r.outcome
@@ -837,6 +895,43 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             };
           }),
           meta: { total, page, pageSize },
+        });
+      },
+    );
+    routes.get(
+      '/pendingMail/mailboxes',
+      permission(PENDING_MAIL_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List the support mailboxes mail can be filtered by',
+        operationId: 'listPendingSupportMailMailboxes',
+        description:
+          'Each support mailbox by its address and the name it sends under, for whoever reads pending mail.',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                id: Id,
+                address: z.string(),
+                displayName: z.string(),
+              }),
+            ),
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      async (c) => {
+        const rows = await root()
+          .query.selectFrom('supportMailboxes')
+          .select(['id', 'address', 'displayName'])
+          .orderBy('address')
+          .execute();
+        return c.json({
+          data: rows.map((m) => ({
+            id: str(m.id),
+            address: str(m.address),
+            displayName: str(m.displayName),
+          })),
         });
       },
     );

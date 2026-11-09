@@ -53,15 +53,16 @@ const address = (value: string) => value.trim().toLowerCase();
 // rather than the next one; a synchronization still going after this is left to finish on its own.
 const SYNC_WAIT_MS = 45_000;
 const SYNC_CHECK_MS = 2_000;
-/** Whether a message is only in the trash or spam: somewhere, and nowhere else. */
+/**
+ * Whether a message is in the trash or spam. Anywhere else it is also listed does not keep it: a deletion over IMAP
+ * copies the message to the trash at once, while Mail drops its old place only when a whole synchronization run ends,
+ * which can be long after.
+ */
 function inDiscarded(
   message: Pick<MailMessage, 'folderIds'>,
   discarded: ReadonlySet<string>,
 ): boolean {
-  return (
-    message.folderIds.length > 0 &&
-    message.folderIds.every((id) => discarded.has(id))
-  );
+  return message.folderIds.some((id) => discarded.has(id));
 }
 // How many bodies Mail left out (too large to synchronize) one check loads in full.
 const BODY_LOADS_PER_CHECK = 1;
@@ -316,7 +317,7 @@ export class SupportMailService {
       }
     }
   }
-  /** The mailbox's trash and spam folders, by Mail's id for them. */
+  /** The mailbox's trash and spam folders, as a message's `folderIds` name them: by the provider's folder id. */
   private async discardedFolders(
     ctx: { actorId: string },
     accountId: string,
@@ -325,11 +326,11 @@ export class SupportMailService {
     return new Set(
       folders
         .filter((folder) => folder.type === 'trash' || folder.type === 'junk')
-        .map((folder) => folder.id),
+        .map((folder) => folder.providerFolderId),
     );
   }
   /**
-   * Waiting mail deleted in the mailbox, or moved only to its trash or spam: someone decided about it there, so it leaves
+   * Waiting mail deleted in the mailbox, or moved to its trash or spam: someone decided about it there, so it leaves
    * pending mail, record and all. Nothing went into a ticket yet, and should the mail come back to the inbox, the next
    * check takes it in as new. A message Mail cannot be asked about now is left as it is.
    */

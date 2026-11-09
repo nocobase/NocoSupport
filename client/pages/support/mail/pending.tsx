@@ -29,6 +29,25 @@ import {
   ROW_STACK,
 } from './pending-rows.js';
 import type { PendingMail } from './types.js';
+import { useMailReason } from './use-mail-reason.js';
+import { FilterSelect } from '../tickets/filter-select.js';
+import { Button } from '#components/ui/button';
+
+// What each view can be filtered by besides the mailbox: why mail waits, why it was ignored, how it was handled.
+const REASON_OPTIONS: Record<'pending' | 'ignored' | 'processed', string[]> = {
+  pending: [
+    'MAIL_SENDER_UNKNOWN',
+    'MAIL_CONTACT_INACTIVE',
+    'MAIL_THREAD_FORBIDDEN',
+    'MAIL_THREAD_NOT_FOUND',
+    'MAIL_THREAD_CONFLICT',
+    'MAIL_TICKET_CLOSED',
+    'MAIL_CONTENT_INCOMPLETE',
+    'MAIL_PROCESSING_FAILED',
+  ],
+  ignored: ['MAIL_FILTERED', 'manual'],
+  processed: ['auto', 'manual'],
+};
 
 const PAGE_SIZES = [20, 50, 100] as const;
 const REFRESH_MS = 60_000;
@@ -50,10 +69,49 @@ export default function PendingMailPage(): ReactElement {
       ? requested
       : 'pending';
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+  // The filters, in the address too: the support mailbox, and why mail waits, was ignored, or how it was handled.
+  const mailboxId = params.get('mailbox') ?? undefined;
+  const reasonParam = params.get('reason') ?? undefined;
+  const reasonOptions = REASON_OPTIONS[view];
+  const reason = reasonOptions.includes(reasonParam ?? '')
+    ? reasonParam
+    : undefined;
+  const filtered = Boolean(mailboxId || reason);
+  const setFilter = (name: string, value: string | null) => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+    setParams(
+      (old) => {
+        const result = new URLSearchParams(old);
+        if (value) result.set(name, value);
+        else result.delete(name);
+        return result;
+      },
+      { replace: true },
+    );
+  };
+  const query = new URLSearchParams({
+    view,
+    page: String(pagination.pageIndex + 1),
+    pageSize: String(pagination.pageSize),
+    ...(mailboxId ? { mailboxId } : {}),
+    ...(reason
+      ? { [view === 'processed' ? 'handled' : 'reason']: reason }
+      : {}),
+  });
   const request = useListData<{ data: PendingMail[]; meta: { total: number } }>(
-    `pendingMail?view=${view}&page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+    `pendingMail?${query}`,
     { keepPreviousData: true },
   );
+  const mailboxes = useListData<{
+    data: { id: string; address: string; displayName: string }[];
+  }>('pendingMail/mailboxes');
+  const mailReason = useMailReason();
+  const reasonLabel = (value: string) =>
+    view === 'processed'
+      ? t(value === 'manual' ? 'mail.handledManual' : 'mail.handledAuto')
+      : view === 'ignored' && value === 'manual'
+        ? t('mail.ignoredByPerson')
+        : mailReason(value);
   const rows = request.data?.data;
   const total = request.data?.meta.total ?? 0;
   const reload = () => {
@@ -90,6 +148,69 @@ export default function PendingMailPage(): ReactElement {
     onPaginationChange: setPagination,
   });
 
+  // The filters' row: which support mailbox, and the reason (or how it was handled) the view knows.
+  const filters = (
+    <div className='flex flex-wrap items-center gap-2'>
+      <FilterSelect
+        value={mailboxId}
+        allLabel={t('mail.allMailboxes')}
+        groups={[
+          {
+            options: (mailboxes.data?.data ?? []).map((m) => ({
+              value: m.id,
+              label: m.displayName
+                ? `${m.displayName} <${m.address}>`
+                : m.address,
+            })),
+          },
+        ]}
+        onChange={(value) => setFilter('mailbox', value)}
+        aria-label={t('mail.filterMailbox')}
+        className='w-full sm:w-64'
+      />
+      <FilterSelect
+        value={reason}
+        allLabel={t(
+          view === 'processed' ? 'mail.allHandling' : 'mail.allReasons',
+        )}
+        groups={[
+          {
+            options: reasonOptions.map((value) => ({
+              value,
+              label: reasonLabel(value),
+            })),
+          },
+        ]}
+        onChange={(value) => setFilter('reason', value)}
+        aria-label={t(
+          view === 'processed' ? 'mail.filterHandling' : 'mail.filterReason',
+        )}
+        className='w-full sm:w-56'
+      />
+      {filtered ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          onClick={() => {
+            setPagination((p) => ({ ...p, pageIndex: 0 }));
+            setParams(
+              (old) => {
+                const result = new URLSearchParams(old);
+                result.delete('mailbox');
+                result.delete('reason');
+                return result;
+              },
+              { replace: true },
+            );
+          }}
+        >
+          {t('mail.clearFilters')}
+        </Button>
+      ) : null}
+    </div>
+  );
+
   let content: ReactElement;
   if (request.error) {
     content = <LoadError error={request.error} onRetry={request.reload} />;
@@ -104,22 +225,26 @@ export default function PendingMailPage(): ReactElement {
           </EmptyMedia>
           <EmptyTitle>
             {t(
-              view === 'ignored'
-                ? 'mail.noIgnored'
-                : view === 'processed'
-                  ? 'mail.noProcessed'
-                  : 'mail.noPending',
+              filtered
+                ? 'mail.noMatches'
+                : view === 'ignored'
+                  ? 'mail.noIgnored'
+                  : view === 'processed'
+                    ? 'mail.noProcessed'
+                    : 'mail.noPending',
             )}
           </EmptyTitle>
-          <EmptyDescription>
-            {t(
-              view === 'ignored'
-                ? 'mail.noIgnoredHint'
-                : view === 'processed'
-                  ? 'mail.noProcessedHint'
-                  : 'mail.noPendingHint',
-            )}
-          </EmptyDescription>
+          {filtered ? null : (
+            <EmptyDescription>
+              {t(
+                view === 'ignored'
+                  ? 'mail.noIgnoredHint'
+                  : view === 'processed'
+                    ? 'mail.noProcessedHint'
+                    : 'mail.noPendingHint',
+              )}
+            </EmptyDescription>
+          )}
         </EmptyHeader>
       </Empty>
     );
@@ -192,6 +317,8 @@ export default function PendingMailPage(): ReactElement {
                       const result = new URLSearchParams(old);
                       if (value === 'pending') result.delete('view');
                       else result.set('view', value);
+                      // A reason belongs to its view; the mailbox holds across them.
+                      result.delete('reason');
                       return result;
                     },
                     { replace: true },
@@ -213,7 +340,10 @@ export default function PendingMailPage(): ReactElement {
             </>
           }
         />
-        {content}
+        <div className='flex flex-col gap-4'>
+          {filters}
+          {content}
+        </div>
       </PageContainer>
       <Outlet
         context={{

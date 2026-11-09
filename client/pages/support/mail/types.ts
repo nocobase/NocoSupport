@@ -60,6 +60,8 @@ export interface PendingMail {
   processedBy?: { id: string; name: string } | null;
   /** The ticket processed mail went into. */
   ticket?: { id: string; number: number; title: string } | null;
+  /** The support mailbox it came to. */
+  mailbox?: { id: string; address: string; displayName: string } | null;
   hasAttachments: boolean;
 }
 export interface PendingDetail extends PendingMail {

@@ -70,6 +70,7 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['POST', '/supportMailboxes/connect'],
     ['POST', '/supportMailboxes/authorize'],
     ['GET', '/pendingMail'],
+    ['GET', '/pendingMail/mailboxes'],
     ['GET', '/pendingMail/missing'],
     ['GET', '/pendingMail/missing/attachments/missing'],
     ['GET', '/pendingMail/missing/body'],
@@ -297,6 +298,33 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
       [filtered.id, 'MAIL_FILTERED'],
     ]),
   );
+  // Filtered: by the mailbox, and by who set it aside.
+  const ids = async (query: string) =>
+    (await send(w.admin, 'GET', `/pendingMail?${query}&pageSize=100`)).body.data
+      .filter((m: { mailboxId: string }) => m.mailboxId === w.mailbox.id)
+      .map((m: { id: string }) => m.id);
+  expect(
+    await ids(`view=ignored&mailboxId=${w.mailbox.id}&reason=manual`),
+  ).toEqual([person.id]);
+  expect(
+    await ids(`view=ignored&mailboxId=${w.mailbox.id}&reason=MAIL_FILTERED`),
+  ).toEqual([filtered.id]);
+  const other = (
+    await send(
+      w.admin,
+      'GET',
+      `/pendingMail?view=ignored&mailboxId=${randomUUID()}`,
+    )
+  ).body.data;
+  expect(other).toEqual([]);
+  // The mailboxes to filter by, for whoever reads pending mail.
+  expect(
+    (await send(w.admin, 'GET', '/pendingMail/mailboxes')).body.data,
+  ).toContainEqual({
+    id: w.mailbox.id,
+    address: w.mailboxAddress,
+    displayName: 'Customer Support',
+  });
   expect(
     (await send(w.admin, 'GET', `/pendingMail/${person.id}`)).body.data.state,
   ).toBe('ignored');
@@ -661,6 +689,19 @@ test('a reply from someone not on its ticket can join that ticket, making them a
   });
   const waiting = (m: typeof joining) =>
     rows.find((r) => r.messageId === m.message.id)!;
+  // Waiting mail filtered by why it waits.
+  const waitingIds = async (query: string) =>
+    (
+      await send(
+        w.admin,
+        'GET',
+        `/pendingMail?mailboxId=${w.mailbox.id}&pageSize=100&${query}`,
+      )
+    ).body.data.map((m: { id: string }) => m.id);
+  expect((await waitingIds('reason=MAIL_THREAD_FORBIDDEN')).sort()).toEqual(
+    [waiting(joining).id, waiting(apart).id].sort(),
+  );
+  expect(await waitingIds('reason=MAIL_SENDER_UNKNOWN')).toEqual([]);
   // It names the ticket it replies to and waits.
   expect(waiting(joining)).toMatchObject({
     state: 'pending',
@@ -742,6 +783,19 @@ test('a reply from someone not on its ticket can join that ticket, making them a
     title: 'Exports',
     contactId: colleague.id,
   });
+  // Processed mail filtered by how it went in: the first on its own, the two claimed by hand.
+  const processedIds = async (handled: string) =>
+    (
+      await send(
+        w.admin,
+        'GET',
+        `/pendingMail?view=processed&mailboxId=${w.mailbox.id}&handled=${handled}&pageSize=100`,
+      )
+    ).body.data.map((m: { id: string }) => m.id);
+  expect((await processedIds('manual')).sort()).toEqual(
+    [waiting(joining).id, waiting(apart).id].sort(),
+  );
+  expect(await processedIds('auto')).not.toContain(waiting(joining).id);
 });
 
 test('waiting mail deleted in the mailbox or moved to its trash leaves pending mail, and comes back with the mail', async ({
@@ -762,12 +816,13 @@ test('waiting mail deleted in the mailbox or moved to its trash leaves pending m
   expect(await waiting()).toEqual(
     [deleted, trashed, kept].map((m) => m.message.id).sort(),
   );
-  // Deleted outright; moved to the trash, where Mail still lists it.
+  // Deleted outright; moved to the trash, where Mail lists it while still listing its old place in the inbox until its
+  // run ends.
   w.incoming.splice(
     w.incoming.findIndex((m) => m.message.id === deleted.message.id),
     1,
   );
-  trashed.message = { ...trashed.message, folderIds: ['trash'] };
+  trashed.message = { ...trashed.message, folderIds: ['inbox', 'trash'] };
   await w.poll();
   expect(await waiting()).toEqual([kept.message.id]);
   // Back in the inbox, it is mail as any other: waiting again.
@@ -1649,6 +1704,16 @@ test('consumption is bounded to 100 messages per sweep and idle consumption perf
   expect(list.status).toBe(200);
   expect(list.body.data).toHaveLength(10);
   expect(list.body.data[0]).toHaveProperty('subject');
+  // Each row says which support mailbox it came to.
+  expect(
+    list.body.data.find(
+      (m: { mailboxId: string }) => m.mailboxId === w.mailbox.id,
+    )?.mailbox,
+  ).toEqual({
+    id: w.mailbox.id,
+    address: w.mailboxAddress,
+    displayName: 'Customer Support',
+  });
   expect(list.body.data[0]).not.toHaveProperty('snapshot');
   expect(
     (await send(w.admin, 'GET', `/pendingMail/${list.body.data[0].id}`)).body
