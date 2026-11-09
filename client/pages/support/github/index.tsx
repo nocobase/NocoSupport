@@ -5,7 +5,7 @@ import { type ReactElement, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -150,7 +150,17 @@ function AppForm({
     <section className='mb-8 flex flex-col gap-3'>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('github.connection')}</h2>
-        <Badge variant={app.lastError ? 'destructive' : 'outline'}>
+        {/* The same badge as the integration's card on Integrations. */}
+        <StatusBadge
+          size='sm'
+          tone={
+            !app.configured || !app.enabled
+              ? 'neutral'
+              : app.lastError
+                ? 'warning'
+                : 'success'
+          }
+        >
           {t(
             !app.configured || !app.enabled
               ? 'github.state.off'
@@ -158,7 +168,7 @@ function AppForm({
                 ? 'github.state.error'
                 : 'github.state.connected',
           )}
-        </Badge>
+        </StatusBadge>
         {app.login ? (
           <span className='text-sm text-muted-foreground'>
             {t('github.account', { name: app.login })}
