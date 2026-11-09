@@ -5,7 +5,7 @@ import type {
   PaginationState,
   SortingState,
 } from '@tanstack/react-table';
-import { PlusIcon, TicketIcon } from 'lucide-react';
+import { TicketPlusIcon, TicketIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import {
   Link,
@@ -147,7 +147,7 @@ export default function CompanyTicketsTab(): ReactElement {
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
-      <PlusIcon data-icon='inline-start' />
+      <TicketPlusIcon data-icon='inline-start' />
       {t('tickets.create.action')}
     </Button>
   );

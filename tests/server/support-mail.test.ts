@@ -627,6 +627,123 @@ test('thread headers and ticket numbers append; a stranger cannot inject into a 
   ).toHaveLength(3);
 });
 
+test('a reply from someone not on its ticket can join that ticket, making them a contact by mail, or open its own', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const first = w.message();
+  await w.poll();
+  const ticketId = String(
+    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id }))[0]!
+      .ticketId,
+  );
+  const colleague = (
+    await send(w.admin, 'POST', '/contacts', {
+      companyId: w.company.id,
+      name: 'Colleague',
+      email: `colleague-${w.num}@example.test`,
+      ownerId: w.admin.user.id,
+    })
+  ).body.data;
+  const reply = (text: string) =>
+    w.message({
+      from: { address: colleague.email },
+      inReplyTo: first.message.internetMessageId,
+      references: [first.message.internetMessageId!],
+      subject: 'Re: login',
+      text,
+    });
+  const joining = reply('The remaining codes are checked.');
+  const apart = reply('A separate question about exports.');
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const waiting = (m: typeof joining) =>
+    rows.find((r) => r.messageId === m.message.id)!;
+  // It names the ticket it replies to and waits.
+  expect(waiting(joining)).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_THREAD_FORBIDDEN',
+    ticketId,
+  });
+  const ticket = (await w.rows('tickets', { id: ticketId }))[0]!;
+  const detail = (
+    await send(w.admin, 'GET', `/pendingMail/${waiting(joining).id}`)
+  ).body.data;
+  expect(detail.ticket).toEqual({
+    id: ticketId,
+    number: ticket.number,
+    title: ticket.title,
+  });
+  // The sender is a contact already: the claim form starts on them and their company.
+  expect(detail.senderContact).toMatchObject({
+    id: colleague.id,
+    name: 'Colleague',
+    company: { id: w.company.id },
+  });
+  // As it stands, claiming it is refused, as processing refused it.
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${waiting(joining).id}/claim`, {
+        contactId: colleague.id,
+      })
+    ).body.error?.reason ?? '',
+  ).toBe('MAIL_THREAD_FORBIDDEN');
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${waiting(joining).id}/claim`, {
+        contactId: colleague.id,
+        thread: 'join',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: waiting(joining).id }))[0],
+  ).toMatchObject({ state: 'processed', outcome: 'added', ticketId });
+  expect(
+    await w.rows('supportMailFollowers', {
+      ticketId,
+      contactId: colleague.id,
+    }),
+  ).toHaveLength(1);
+  expect(
+    (await w.rows('ticketEntries', { ticketId, type: 'customerMessage' })).map(
+      (e) => e.content,
+    ),
+  ).toContain('The remaining codes are checked.');
+  // Now one of the ticket's contacts by mail, their next reply goes in on its own.
+  reply('One more thing.');
+  await w.poll();
+  expect(
+    (await w.rows('ticketEntries', { ticketId, type: 'customerMessage' })).map(
+      (e) => e.content,
+    ),
+  ).toContain('One more thing.');
+
+  // The other becomes a ticket of its own, whatever it replies to.
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${waiting(apart).id}/claim`, {
+        contactId: colleague.id,
+        title: 'Exports',
+        thread: 'new',
+      })
+    ).status,
+  ).toBe(200);
+  const own = (
+    await w.rows('supportMailMessages', { id: waiting(apart).id })
+  )[0]!;
+  expect(own).toMatchObject({ state: 'processed', outcome: 'created' });
+  expect(own.ticketId).not.toBe(ticketId);
+  expect(
+    (await w.rows('tickets', { id: String(own.ticketId) }))[0],
+  ).toMatchObject({
+    title: 'Exports',
+    contactId: colleague.id,
+  });
+});
+
 test('a synced sent copy maps the provider Message-ID for header-only replies', async ({
   testApp,
 }) => {
@@ -770,6 +887,8 @@ test('a long mail goes into its ticket cut short, its whole text read on its own
   const detail = (await send(w.admin, 'GET', `/pendingMail/${waiting.id}`)).body
     .data;
   expect(detail.snapshot.message.text.length).toBeLessThanOrEqual(20_000);
+  // Not a contact: nothing to start from.
+  expect(detail.senderContact).toBeNull();
   expect(detail.fullBody).toEqual({
     length: full.length,
     url: expect.stringMatching(
@@ -910,13 +1029,6 @@ test('deferred bodies remain visible and later public content completion creates
     ticketId: null,
   });
   expect(rows.filter((r) => r.state === 'processed')).toHaveLength(1);
-  expect(
-    (
-      await send(w.admin, 'POST', `/pendingMail/${retry.id}/claim`, {
-        contactId: w.contact.id,
-      })
-    ).status,
-  ).toBe(400);
   deferred.message = {
     ...deferred.message,
     contentStatus: 'complete',
@@ -935,6 +1047,49 @@ test('deferred bodies remain visible and later public content completion creates
       })
     )[0]!.content,
   ).toBe('Full content');
+});
+
+test('a person can make a ticket of mail whose body cannot be downloaded, the ticket saying so', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const broken = w.message({
+    contentStatus: 'failed',
+    text: undefined,
+    preview: 'Forwarding last night’s alert',
+  });
+  await w.poll();
+  const row = (
+    await w.rows('supportMailMessages', { messageId: broken.message.id })
+  )[0]!;
+  expect(row).toMatchObject({
+    state: 'retry',
+    reason: 'MAIL_CONTENT_INCOMPLETE',
+  });
+  const claimed = await send(w.admin, 'POST', `/pendingMail/${row.id}/claim`, {
+    contactId: w.contact.id,
+    title: 'Overnight alert',
+  });
+  expect(claimed.status).toBe(200);
+  // Claiming tried once more to load it.
+  expect(w.mock.retryMessageContent).toHaveBeenCalledTimes(2);
+  const processed = (await w.rows('supportMailMessages', { id: row.id }))[0]!;
+  // Processed, still saying why its body is missing.
+  expect(processed).toMatchObject({
+    state: 'processed',
+    outcome: 'created',
+    reason: 'MAIL_CONTENT_INCOMPLETE',
+  });
+  const ticketId = String(processed.ticketId);
+  const entry = (
+    await w.rows('ticketEntries', { ticketId, type: 'customerMessage' })
+  )[0]!;
+  // What the provider previewed is what it holds.
+  expect(entry.content).toBe('Forwarding last night’s alert');
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${ticketId}/mail`)).body.data
+      .missingBodies,
+  ).toEqual([entry.id]);
 });
 
 test('Cc contacts become followers; public replies send, notes do not; attachment bytes go both ways', async ({

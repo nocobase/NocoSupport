@@ -9,10 +9,15 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { htmlToPlainText } from '@nocobase/app-plugin-mail/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon } from 'lucide-react';
+import {
+  MessageSquarePlusIcon,
+  RefreshCwIcon,
+  TicketPlusIcon,
+} from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { useOutletContext, useParams } from 'react-router';
+import { Link, useOutletContext, useParams } from 'react-router';
 import { RouteDrawer } from '#components/route-drawer';
+import { StatusBadge } from '#components/status-badge';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
@@ -46,7 +51,7 @@ import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
-import type { Named } from '../types.js';
+import type { CompanyLogo, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
@@ -70,7 +75,31 @@ type ClaimInput = {
   name?: string;
   phone?: string;
   jobTitle?: string;
+  thread?: 'join' | 'new';
 };
+// Mail whose thread names a ticket it could not go into: claimed, it becomes a ticket of its own, unless the person
+// adds it to that ticket instead (`join`, for a sender not yet one of the ticket's contacts).
+const THREAD_REASONS = new Set([
+  'MAIL_THREAD_FORBIDDEN',
+  'MAIL_THREAD_NOT_FOUND',
+  'MAIL_THREAD_CONFLICT',
+  'MAIL_TICKET_CLOSED',
+]);
+/** Someone on a mail: their name, and their address after it, quieter; the address alone when no name came. */
+function MailPerson({
+  person,
+}: {
+  readonly person: { readonly name?: string; readonly address: string };
+}) {
+  const name = person.name?.trim();
+  return name && name !== person.address ? (
+    <span>
+      {name} <span className='text-muted-foreground'>{person.address}</span>
+    </span>
+  ) : (
+    <span>{person.address}</span>
+  );
+}
 /** A contact as the picker lists it, with what the claim may add to it. */
 type ContactChoice = Named & {
   email: string | null;
@@ -194,8 +223,22 @@ function PendingBody({
     resource: { type: 'settings', id: 'support.pendingMail' },
     action: 'ignore',
   });
-  const [company, setCompany] = useState<Named | null>(null);
-  const [contact, setContact] = useState<ContactChoice | null>(null);
+  // A sender who is already a contact starts the form chosen: their company and themselves.
+  const known = item.senderContact;
+  const [company, setCompany] = useState<
+    (Named & { logo?: CompanyLogo | null }) | null
+  >(known?.company ?? null);
+  const [contact, setContact] = useState<ContactChoice | null>(
+    known
+      ? {
+          id: known.id,
+          name: known.name,
+          email: known.email,
+          phone: known.phone,
+          jobTitle: known.jobTitle,
+        }
+      : null,
+  );
   const [create, setCreate] = useState(false);
   const [name, setName] = useState(item.snapshot.message.from?.name ?? '');
   // A new contact's, or what a chosen contact does not have yet.
@@ -226,15 +269,24 @@ function PendingBody({
   const [busy, setBusy] = useState(false);
   const submission = useSubmission();
   const outcome = usePendingOutcome<ClaimInput>(`claim-mail:${item.id}`);
-  async function claim(again?: ClaimInput) {
+  // The ticket a reply could not go into because its sender is not one of the ticket's contacts: it may join it.
+  const joinable =
+    item.reason === 'MAIL_THREAD_FORBIDDEN' && item.ticket ? item.ticket : null;
+  async function claim(again?: ClaimInput, join = false) {
     setBusy(true);
     onBusy(true);
     setError(undefined);
+    const thread = join
+      ? ('join' as const)
+      : THREAD_REASONS.has(item.reason ?? '')
+        ? ('new' as const)
+        : undefined;
     try {
       const input =
         again ??
         (create
           ? {
+              thread,
               title: title.trim(),
               ownerId: owner?.id ?? null,
               companyId: company!.id,
@@ -243,6 +295,7 @@ function PendingBody({
               jobTitle: jobTitle.trim() || undefined,
             }
           : {
+              thread,
               title: title.trim(),
               ownerId: owner?.id ?? null,
               contactId: contact!.id,
@@ -259,7 +312,13 @@ function PendingBody({
       );
       if (result) {
         parent.reload();
-        toaster.show({ type: 'success', title: t('mail.claimed') });
+        toaster.show({
+          type: 'success',
+          title:
+            input.thread === 'join' && joinable
+              ? t('mail.joined', { number: joinable.number })
+              : t('mail.claimed'),
+        });
         onBusy(false);
         void close();
       }
@@ -379,24 +438,57 @@ function PendingBody({
       <dl className={`${GRID} text-sm`}>
         <dt className='font-medium'>{t('mail.from')}</dt>
         <dd className='break-all'>
-          {message.from?.address ?? t('mail.noSender')}
+          {message.from ? (
+            <MailPerson person={message.from} />
+          ) : (
+            t('mail.noSender')
+          )}
         </dd>
+        {message.cc?.length ? (
+          <>
+            <dt className='font-medium'>{t('mail.cc')}</dt>
+            <dd className='flex flex-col gap-1 break-all'>
+              {message.cc.map((person) => (
+                <MailPerson key={person.address} person={person} />
+              ))}
+            </dd>
+          </>
+        ) : null}
         {received ? (
           <>
             <dt className='font-medium'>{t('mail.received')}</dt>
             <dd>{new Date(received).toLocaleString(locale)}</dd>
           </>
         ) : null}
+        {item.ticket ? (
+          <>
+            <dt className='font-medium'>{t('mail.repliesTo')}</dt>
+            <dd>
+              <Link
+                className='text-primary hover:text-primary/80'
+                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
+              >
+                #{item.ticket.number} {item.ticket.title}
+              </Link>
+            </dd>
+          </>
+        ) : null}
         <dt className='font-medium'>{t('mail.reason')}</dt>
-        <dd>
-          {mailReason(item.reason)}
+        {/* The tag the list shows, and what answers it beside it. */}
+        <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <StatusBadge
+            tone={ignored ? 'neutral' : 'warning'}
+            className='max-w-full'
+          >
+            <span className='truncate'>{mailReason(item.reason)}</span>
+          </StatusBadge>
           {retry ? (
             // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
             <Button
               type='button'
               variant='link'
               size='xs'
-              className='ml-2 h-auto px-0 align-baseline text-sm hover:text-primary/80 hover:no-underline'
+              className='h-auto px-0 text-sm hover:text-primary/80 hover:no-underline'
               disabled={busy}
               onClick={() => void retryMail()}
             >
@@ -496,7 +588,10 @@ function PendingBody({
               if (result === 'committed') void close();
             }}
           />
-          <h2 className='font-semibold'>{t('mail.claim')}</h2>
+          <h2 className='flex items-center gap-2 font-semibold'>
+            <TicketPlusIcon aria-hidden className='size-4' />
+            {t('mail.claim')}
+          </h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
           <div className={`${GRID} ${FORM_ROWS}`}>
             <FieldLabel htmlFor='mail-ticket-title'>
@@ -689,8 +784,28 @@ function PendingBody({
             ) : null}
             {/* Every decision on one row in the fields' column: claiming first, the others quieter beside it. */}
             <div className='mt-3 flex flex-wrap gap-2 sm:col-start-2'>
+              {joinable ? (
+                // Into the ticket it replies to, its sender made one of that ticket's contacts by mail.
+                <Button
+                  type='button'
+                  disabled={
+                    busy ||
+                    !company ||
+                    (create ? !name.trim() : !contact || otherAddress)
+                  }
+                  onClick={() => void claim(undefined, true)}
+                >
+                  {busy ? (
+                    <Spinner data-icon='inline-start' />
+                  ) : (
+                    <MessageSquarePlusIcon data-icon='inline-start' />
+                  )}
+                  {t('mail.joinTicket', { number: joinable.number })}
+                </Button>
+              ) : null}
               <Button
                 type='submit'
+                variant={joinable ? 'outline' : 'default'}
                 disabled={
                   busy ||
                   !title.trim() ||
@@ -698,8 +813,12 @@ function PendingBody({
                   (create ? !name.trim() : !contact || otherAddress)
                 }
               >
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('mail.claim')}
+                {busy && !joinable ? (
+                  <Spinner data-icon='inline-start' />
+                ) : (
+                  <TicketPlusIcon data-icon='inline-start' />
+                )}
+                {t(joinable ? 'mail.newTicket' : 'mail.claim')}
               </Button>
               {others}
             </div>

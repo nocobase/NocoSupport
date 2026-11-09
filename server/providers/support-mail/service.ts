@@ -549,9 +549,10 @@ export class SupportMailService {
       .exists({
         filter: { ticketId: str(ticket.id), mailboxId: str(mailbox.id) },
       });
+    // Refused, the ticket is still named: a person may add the sender to it (`claim`'s `thread: 'join'`).
     return belongs && hasMailbox
       ? { ticket }
-      : { reason: 'MAIL_THREAD_FORBIDDEN' };
+      : { ticket, reason: 'MAIL_THREAD_FORBIDDEN' };
   }
   private async ingest(
     mailbox: Row,
@@ -707,7 +708,12 @@ export class SupportMailService {
         if (target.reason) {
           await connection.repository('supportMailMessages').updateOne({
             filter: { id },
-            values: { state: 'pending', reason: target.reason },
+            values: {
+              state: 'pending',
+              reason: target.reason,
+              // The ticket it replies to, when it names one it may not join on its own.
+              ticketId: target.ticket ? str(target.ticket.id) : null,
+            },
           });
           return;
         }
@@ -976,13 +982,15 @@ export class SupportMailService {
       filter: { id },
       values: {
         state: 'processed',
-        reason: null,
         ticketId,
         entryId: str(entry.id),
         outcome: created ? 'created' : 'added',
         processedAt: new Date(),
         processedById: claimedById,
         fullBodyLength: body.fullLength,
+        // Made into a ticket by a person without its body (only processing by hand goes ahead without one): the
+        // message holds what the provider previewed, if anything, and the ticket says the body is missing.
+        reason: item.ready ? null : 'MAIL_CONTENT_INCOMPLETE',
       },
     });
     if (created && mailbox.acknowledge) {
@@ -1065,7 +1073,7 @@ export class SupportMailService {
           ready: !fresh.contentStatus || fresh.contentStatus === 'complete',
         }
       : json<IncomingMail>(row.snapshot);
-    if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
+    // A body that still cannot be loaded does not stop a person: the ticket is made without it (see `convert`).
     return { item, files: await this.downloadIncoming(mailbox, item.message) };
   }
 
@@ -1080,6 +1088,7 @@ export class SupportMailService {
       name?: string;
       phone?: string;
       jobTitle?: string;
+      thread?: 'join' | 'new';
     },
     prepared: { item: IncomingMail; files: File[] },
     // The person claiming it, recorded as who turned it into a ticket.
@@ -1113,7 +1122,6 @@ export class SupportMailService {
     const mailbox = await this.mailbox(str(row.mailboxId), connection);
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
     const { item, files } = prepared;
-    if (!item.ready) throw mailError('MAIL_CONTENT_INCOMPLETE');
     const sender = item.message.from?.address ?? '';
     let contact: Row | undefined = input.contactId
       ? await connection
@@ -1136,12 +1144,29 @@ export class SupportMailService {
       address(str(contact.email)) !== address(item.message.from?.address ?? '')
     )
       throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
-    const target = await this.target(
-      connection,
-      mailbox,
-      item.message,
-      contact,
-    );
+    // As it replies: into the ticket its thread names. Or, as the person chose, into that ticket with its sender made one
+    // of the ticket's contacts by mail (`join`), or into a new ticket whatever it replies to (`new`).
+    const target: { ticket?: Row; reason?: string } =
+      input.thread === 'new'
+        ? {}
+        : await this.target(connection, mailbox, item.message, contact);
+    if (
+      input.thread === 'join' &&
+      target.reason === 'MAIL_THREAD_FORBIDDEN' &&
+      target.ticket
+    ) {
+      const ticketId = str(target.ticket.id);
+      if (
+        target.ticket.contactId !== contact.id &&
+        !(await connection.repository('supportMailFollowers').exists({
+          filter: { ticketId, contactId: str(contact.id) },
+        }))
+      )
+        await connection.repository('supportMailFollowers').createOne({
+          values: { id: randomUUID(), ticketId, contactId: str(contact.id) },
+        });
+      delete target.reason;
+    }
     if (target.reason) throw mailError(target.reason);
     await this.convert(
       connection,

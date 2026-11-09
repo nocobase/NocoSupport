@@ -18,6 +18,8 @@ export interface TicketMailState {
   readonly mergedIntoId: string | null;
   /** The customer messages shown cut short, by entry, with their mail's whole text. */
   readonly cutBodies: ReadonlyMap<string, FullBody>;
+  /** The customer messages made from mail whose body could not be downloaded, by entry. */
+  readonly missingBodies: ReadonlySet<string>;
   /** Whoever may handle the ticket and retry sends. */
   readonly canRetry: boolean;
   readonly busy: boolean;
@@ -92,6 +94,7 @@ export function useTicketMailState(
     cutBodies: new Map(
       (data.cutBodies ?? []).map(({ entryId, ...body }) => [entryId, body]),
     ),
+    missingBodies: new Set(data.missingBodies ?? []),
     canRetry: canHandle && retryGrant.can,
     busy,
     error,

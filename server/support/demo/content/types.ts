@@ -189,6 +189,8 @@ export type DemoMailCase =
 export interface DemoMail {
   readonly key: string;
   readonly from: { readonly name: string; readonly address: string };
+  /** Whom it was copied to besides the mailbox. */
+  readonly cc?: readonly { readonly name: string; readonly address: string }[];
   /** Left out when it answers a ticket: then `Re: [#number] title`. */
   readonly subject?: string;
   /** The email ticket whose mail it answers, by the number in its subject and its reference. */

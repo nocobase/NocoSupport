@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Github, TicketsIcon } from 'lucide-react';
+import { Github, TicketIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, type To } from 'react-router';
 
@@ -35,7 +35,7 @@ function TicketChip({ ticket }: { readonly ticket: TicketRef }): ReactElement {
   const number = format.number(ticket.number);
   return (
     <span className={cn(CHIP, 'max-w-56')} title={`${number} ${ticket.title}`}>
-      <TicketsIcon
+      <TicketIcon
         aria-hidden='true'
         className='size-3.5 shrink-0 text-muted-foreground'
       />

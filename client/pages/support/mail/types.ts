@@ -5,6 +5,7 @@ import type {
   MailProviderView,
 } from '@nocobase/app-plugin-mail/client';
 import type { MailMessage } from '@nocobase/app-plugin-mail';
+import type { CompanyLogo } from '../types.js';
 import type { Priority } from '../values.js';
 export interface Mailbox {
   id: string;
@@ -67,6 +68,17 @@ export interface PendingDetail extends PendingMail {
   files: AttachedFile[];
   /** When the text in `snapshot` is only its beginning: the whole text's length, and where it is read. */
   fullBody: FullBody | null;
+  /** The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts. */
+  ticket: { id: string; number: number; title: string } | null;
+  /** The one active contact with the sender's address, of an active company: where the claim form starts. */
+  senderContact: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    jobTitle: string | null;
+    company: { id: string; name: string; logo: CompanyLogo | null };
+  } | null;
 }
 /** How a retry went: processed into a ticket, or still waiting and why. */
 export interface RetryResult {
@@ -97,4 +109,6 @@ export interface TicketMail {
   mergedIntoId: string | null;
   /** The ticket's messages shown cut short, and their mail's whole text. */
   cutBodies: (FullBody & { entryId: string })[];
+  /** The customer messages made from mail whose body could not be downloaded. */
+  missingBodies: string[];
 }

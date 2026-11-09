@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheckIcon, PlusIcon } from 'lucide-react';
+import { CircleCheckIcon, TicketPlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -488,7 +488,7 @@ function PortalTicketContent({
                       <Link to={{ pathname: 'new', search: location.search }} />
                     }
                   >
-                    <PlusIcon data-icon='inline-start' />
+                    <TicketPlusIcon data-icon='inline-start' />
                     {t('portal.ticket.newTicket')}
                   </Button>
                 )}

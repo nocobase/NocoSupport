@@ -75,6 +75,7 @@ function message(
   mailbox: Row,
   input: {
     from: { name: string; address: string };
+    cc?: readonly { name: string; address: string }[];
     subject: string;
     text?: string;
     preview?: string;
@@ -93,7 +94,7 @@ function message(
     labelIds: [],
     from: input.from,
     to: [{ name: str(mailbox.displayName), address: str(mailbox.address) }],
-    cc: [],
+    cc: [...(input.cc ?? [])],
     bcc: [],
     subject: input.subject,
     sentAt: input.at.toISOString(),
@@ -311,6 +312,7 @@ async function importMail(
     : (mail.subject ?? '');
   const sent = message(input.mailbox, {
     from: mail.from,
+    cc: mail.cc,
     subject,
     text: mail.text,
     preview: mail.preview,
@@ -323,9 +325,11 @@ async function importMail(
         return {
           state: 'pending',
           reason: mail.case.reason,
-          // As processing leaves it: a reply to a closed ticket names that ticket.
+          // As processing leaves it: a reply to a ticket it may not go into names that ticket.
           ticketId:
-            mail.case.reason === 'MAIL_TICKET_CLOSED' && ticket
+            (mail.case.reason === 'MAIL_TICKET_CLOSED' ||
+              mail.case.reason === 'MAIL_THREAD_FORBIDDEN') &&
+            ticket
               ? str(ticket.id)
               : null,
         };

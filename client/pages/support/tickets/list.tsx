@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { ListTodoIcon, PlusIcon, TicketIcon } from 'lucide-react';
+import { ListTodoIcon, TicketPlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -469,7 +469,7 @@ export function TicketList({
       render={<Link to={{ pathname: 'new', search: location.search }} />}
       nativeButton={false}
     >
-      <PlusIcon data-icon='inline-start' />
+      <TicketPlusIcon data-icon='inline-start' />
       {t('tickets.create.action')}
     </Button>
   );

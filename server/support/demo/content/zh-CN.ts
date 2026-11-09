@@ -5441,6 +5441,11 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
     {
       key: 'notOnTicket',
       from: { name: '钱丽', address: 'qianli@hengtong.demo.example' },
+      // Copied to the ticket's own contact, who forwarded it to her, and to their IT manager.
+      cc: [
+        { name: '吴敏', address: 'wumin@hengtong.demo.example' },
+        { name: '周建国', address: 'zhoujianguo@hengtong.demo.example' },
+      ],
       answers: 'mesSync',
       text: '我是恒通计划部的钱丽，吴老师把这封邮件转给我了。\n\n剩下 12 张工单的物料编码已经核对完：9 张换成 ERP 里的新编码，3 张物料已停用不用再下发。麻烦按这个重新执行。',
       receivedHoursAgo: 1,
@@ -5457,6 +5462,11 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
     {
       key: 'failed',
       from: { name: '徐楠', address: 'xunan@dingxin.demo.example' },
+      // A colleague who is a contact, and a team mailbox that is none.
+      cc: [
+        { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
+        { name: '', address: 'it-ops@dingxin.demo.example' },
+      ],
       subject: '配置新角色后部分用户看不到菜单',
       text: '我们给销售部配置了新的角色，但有 3 个用户登录后左侧菜单是空的，其他人正常。\n\n已经试过清缓存和重新登录，还是一样。',
       receivedHoursAgo: 2,

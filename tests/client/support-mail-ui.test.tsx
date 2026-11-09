@@ -311,6 +311,159 @@ it("warns under a chosen contact's other address and does not claim for it", asy
     within(dialog).getByRole('button', { name: enUS.mail.claim }),
   ).toBeDisabled();
 });
+it('names the sender and whom the mail was copied to, and shows why it waits as the list does', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      const response = answers(call) as {
+        data: { snapshot: { message: object } };
+      };
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...response.data,
+              snapshot: {
+                ...response.data.snapshot,
+                message: {
+                  ...response.data.snapshot.message,
+                  from: { name: 'Alex Chen', address: 'alex@example.test' },
+                  cc: [
+                    { name: 'Lin Xiao', address: 'lin@example.test' },
+                    { address: 'ops@example.test' },
+                  ],
+                },
+              },
+            },
+          }
+        : response;
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(within(dialog).getByText('Alex Chen')).toBeInTheDocument();
+  expect(within(dialog).getByText('alex@example.test')).toBeInTheDocument();
+  expect(within(dialog).getByText(enUS.mail.cc)).toBeInTheDocument();
+  expect(within(dialog).getByText('Lin Xiao')).toBeInTheDocument();
+  expect(within(dialog).getByText('ops@example.test')).toBeInTheDocument();
+  expect(
+    within(dialog)
+      .getByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN)
+      .closest('[data-slot=badge]'),
+  ).not.toBeNull();
+});
+it('starts the claim form on the contact who sent the mail and their company', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path === 'ticketOptions/contacts')
+        return {
+          data: [
+            {
+              id: 'contact-1',
+              name: 'Alex Chen',
+              email: 'alex@example.test',
+              phone: null,
+              jobTitle: null,
+            },
+          ],
+        };
+      const response = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(response as { data: object }).data,
+              senderContact: {
+                id: 'contact-1',
+                name: 'Alex Chen',
+                email: 'alex@example.test',
+                phone: null,
+                jobTitle: null,
+                company: {
+                  id: 'company-1',
+                  name: 'Atlas Robotics',
+                  logo: null,
+                },
+              },
+            },
+          }
+        : response;
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  ).toHaveValue('Atlas Robotics');
+  expect(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.contact }),
+  ).toHaveValue('Alex Chen');
+  expect(
+    within(dialog).getByRole('button', { name: enUS.mail.claim }),
+  ).toBeEnabled();
+});
+it('offers to add a reply from someone not on its ticket to that ticket, or to make a ticket of its own', async () => {
+  const claims: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path === 'pendingMail/pending-1/claim') {
+        claims.push(call.json);
+        return { data: { id: 'pending-1' } };
+      }
+      if (call.path === 'ticketOptions/contacts')
+        return {
+          data: [
+            {
+              id: 'contact-1',
+              name: 'Alex',
+              email: 'alex@example.test',
+              phone: null,
+              jobTitle: null,
+            },
+          ],
+        };
+      const response = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(response as { data: object }).data,
+              reason: 'MAIL_THREAD_FORBIDDEN',
+              ticket: { id: 'ticket-7', number: 7, title: 'MES sync' },
+            },
+          }
+        : response;
+    },
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // It says which ticket it replies to, opening it.
+  expect(
+    within(dialog).getByRole('link', { name: '#7 MES sync' }),
+  ).toHaveAttribute('href', '/tickets/everything/ticket-7');
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
+  );
+  await user.click(await screen.findByRole('option', { name: /Alex/ }));
+  expect(
+    within(dialog).getByRole('button', { name: enUS.mail.newTicket }),
+  ).toBeEnabled();
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Add to ticket #7' }),
+  );
+  await waitFor(() =>
+    expect(claims).toEqual([
+      expect.objectContaining({ contactId: 'contact-1', thread: 'join' }),
+    ]),
+  );
+  expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
+});
 it('lists processed mail with the ticket it went into, each row opening that ticket', async () => {
   const processed = {
     ...pending,

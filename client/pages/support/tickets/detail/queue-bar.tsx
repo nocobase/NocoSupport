@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ChevronDownIcon, TicketPlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -219,7 +219,7 @@ export function QueueBar({
               title={t('tickets.create.action')}
               render={<Link to={tools.newTicket} />}
             >
-              <PlusIcon />
+              <TicketPlusIcon />
             </Button>
           ) : null}
         </span>

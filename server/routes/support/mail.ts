@@ -53,7 +53,7 @@ import {
   type Condition,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
-import { servedMimeType } from '../../support/files.js';
+import { companyLogos, servedMimeType } from '../../support/files.js';
 import {
   reachesTicket,
   denied,
@@ -167,6 +167,9 @@ const claimInput = z
     // A new contact's, or what an existing contact does not have yet; an existing value is never replaced here.
     phone: z.string().trim().max(64).optional(),
     jobTitle: z.string().trim().max(255).optional(),
+    // Mail that replies to a ticket: `join` adds it to that ticket when its sender is not one of the ticket's contacts
+    // yet, making them one; `new` makes a ticket of its own whatever it replies to. Left out, it follows its thread.
+    thread: z.enum(['join', 'new']).optional(),
   })
   .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
 const tags = ['Support mail'];
@@ -852,6 +855,25 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               fullBody: z
                 .object({ length: z.number(), url: z.string() })
                 .nullable(),
+              // The one active contact of an active company with the sender's address, for the claim form to start from.
+              senderContact: z
+                .object({
+                  id: Id,
+                  name: z.string(),
+                  email: z.string().nullable(),
+                  phone: z.string().nullable(),
+                  jobTitle: z.string().nullable(),
+                  company: z.object({
+                    id: Id,
+                    name: z.string(),
+                    logo: z.unknown().nullable(),
+                  }),
+                })
+                .nullable(),
+              // The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts.
+              ticket: z
+                .object({ id: Id, number: z.number(), title: z.string() })
+                .nullable(),
             }),
           ),
           ...apiErrorResponses,
@@ -867,6 +889,49 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ? shownMailBody(snapshot.message)
           : { text: '', fullLength: null };
         const base = app.publicBasePath.replace(/\/$/, '');
+        const ticket = row.ticketId
+          ? await root()
+              .query.selectFrom('tickets')
+              .select(['id', 'number', 'title'])
+              .where('id', '=', str(row.ticketId))
+              .executeTakeFirst()
+          : undefined;
+        // The sender as a contact, when exactly one active contact of an active company has that address: as claiming
+        // would take them, so the form starts there.
+        const sender = snapshot.message?.from?.address?.trim().toLowerCase();
+        const matches = sender
+          ? await root()
+              .query.selectFrom('contacts')
+              .innerJoin('companies', 'companies.id', 'contacts.companyId')
+              .select([
+                'contacts.id as id',
+                'contacts.name as name',
+                'contacts.email as email',
+                'contacts.phone as phone',
+                'contacts.jobTitle as jobTitle',
+                'contacts.employed as employed',
+                'companies.id as companyId',
+                'companies.name as companyName',
+                'companies.status as companyStatus',
+                'companies.logoFileId as logoFileId',
+              ])
+              .where((eb) => eb(eb.fn.lower('contacts.email'), '=', sender))
+              .limit(2)
+              .execute()
+          : [];
+        const match =
+          matches.length === 1 &&
+          matches[0]!.employed &&
+          matches[0]!.companyStatus === 'active'
+            ? matches[0]!
+            : undefined;
+        const logo = match
+          ? (
+              await companyLogos(root(), [
+                { id: match.companyId, logoFileId: match.logoFileId },
+              ])
+            ).get(str(match.companyId))
+          : undefined;
         const files = attachmentsOf(row).map((a) => {
           const ext = extensionOf(a.fileName);
           return {
@@ -905,6 +970,27 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                     },
                   }
                 : snapshot,
+            ticket: ticket
+              ? {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                }
+              : null,
+            senderContact: match
+              ? {
+                  id: str(match.id),
+                  name: str(match.name),
+                  email: match.email ? str(match.email) : null,
+                  phone: match.phone ? str(match.phone) : null,
+                  jobTitle: match.jobTitle ? str(match.jobTitle) : null,
+                  company: {
+                    id: str(match.companyId),
+                    name: str(match.companyName),
+                    logo: logo ?? null,
+                  },
+                }
+              : null,
             fullBody:
               body.fullLength === null
                 ? null
@@ -1172,6 +1258,28 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 'The owner does not exist or is disabled.',
               );
           }
+          // Adding someone to a ticket is handling it: only for whoever may handle that ticket.
+          if (
+            action === 'claim' &&
+            (input as z.infer<typeof claimInput>).thread === 'join'
+          ) {
+            const row = await pendingMail(id);
+            const ticketId = str(row.ticketId);
+            if (
+              !ticketId ||
+              !(await ticketPolicy(c.get('authz'), 'handle')) ||
+              !(await reachesTicket(
+                database,
+                c.get('authz'),
+                'handle',
+                ticketId,
+              ))
+            )
+              throw denied(
+                'TICKET_MAIL_DENIED',
+                'Adding mail to this ticket is not allowed.',
+              );
+          }
           const prepared =
             action === 'claim' ? await service().prepareClaim(id) : undefined;
           const result = await executeIdempotentMutation({
@@ -1241,6 +1349,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               cutBodies: z.array(
                 z.object({ entryId: Id, length: z.number(), url: z.string() }),
               ),
+              // The messages made from mail whose body could not be downloaded: what they hold is a preview at most.
+              missingBodies: z.array(Id),
             }),
           ),
           ...apiErrorResponses,
@@ -1270,6 +1380,16 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ]),
             select: (s) => s.fields('entryId', 'fullBodyLength'),
           });
+        const missing = await root()
+          .repository('supportMailMessages')
+          .findMany({
+            filter: {
+              ticketId,
+              state: 'processed',
+              reason: 'MAIL_CONTENT_INCOMPLETE',
+            },
+            select: (s) => s.fields('entryId'),
+          });
         return c.json({
           data: {
             deliveries: deliveries.map(readDelivery),
@@ -1282,6 +1402,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 length: Number(r.fullBodyLength),
                 url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
               })),
+            missingBodies: missing.map((r) => str(r.entryId)).filter(Boolean),
           },
         });
       },

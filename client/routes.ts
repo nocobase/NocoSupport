@@ -28,7 +28,7 @@ import {
   SquareCheckBig,
   Stamp,
   Tags,
-  Tickets,
+  Ticket,
   Timer,
   TrendingUp,
   UserRoundCheck,
@@ -574,7 +574,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           resource: { type: 'page', id: 'support.tickets' },
           action: 'access',
         },
-        navigation: { title: 'navigation.tickets', icon: Tickets },
+        navigation: { title: 'navigation.tickets', icon: Ticket },
         componentLoader: () => import('./pages/support/tickets/index.js'),
         children: [
           {

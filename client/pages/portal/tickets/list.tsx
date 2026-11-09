@@ -5,7 +5,7 @@ import {
   ArrowDownUpIcon,
   ChevronDownIcon,
   InboxIcon,
-  PlusIcon,
+  TicketPlusIcon,
   SearchIcon,
   ShieldCheckIcon,
   TicketIcon,
@@ -359,7 +359,7 @@ function TicketList({
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search: location.search }} />}
     >
-      <PlusIcon data-icon='inline-start' />
+      <TicketPlusIcon data-icon='inline-start' />
       {t('portal.list.new')}
     </Button>
   );
