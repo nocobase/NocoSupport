@@ -1,9 +1,13 @@
-import { PageBreadcrumbProvider, useToaster } from '@nocobase/app-client';
+import {
+  getAvatarInitials,
+  PageBreadcrumbProvider,
+  useToaster,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { KeyRoundIcon, LogOut } from 'lucide-react';
 import {
   type ReactElement,
@@ -26,8 +30,6 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { TooltipProvider } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
-
-import { personInitials } from '#lib/initials';
 
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { ThemeSettings } from '../theme/index.js';
@@ -147,7 +149,6 @@ function PortalAccountMenu({
   const navigate = useNavigate();
   const { session } = useAuthentication();
   const signOut = useSignOut();
-  const { locale } = useLocale();
   const name = me?.contact.name ?? session?.user.name ?? '';
   const email = me?.contact.email ?? session?.user.email ?? '';
   return (
@@ -156,7 +157,8 @@ function PortalAccountMenu({
         aria-label={t('portal.header.accountMenu')}
         className='flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
       >
-        {personInitials(name, locale)}
+        {/* The staff header's account menu's rule: the name, else the email, whose letters are not a name's. */}
+        {getAvatarInitials(name || email || '?', { cjk: Boolean(name) })}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-40'>
         <div className='px-2 py-1.5'>

@@ -13,6 +13,7 @@ import {
 import { EmptyValue } from '../empty-value.js';
 
 import { PersonName } from '../initial-avatar.js';
+import { withPersonMarks } from '../option-marks.js';
 import { RowError, RowLabel } from '../inline-fields.js';
 import type { Contact, ContactDetail, Named } from '../types.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
@@ -321,7 +322,7 @@ export function ContactCard({
           <PropertySelect
             id={`${ID}-owner`}
             aria-label={t('contacts.fields.owner')}
-            options={ownerOptions}
+            options={withPersonMarks(ownerOptions)}
             value={contact.ownerId}
             renderValue={(value) => (
               <PersonName

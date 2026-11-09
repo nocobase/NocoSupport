@@ -17,6 +17,16 @@ export function companyMark(
   );
 }
 
+/** People as a menu's options, each with their avatar before the name, as the chosen value shows them. */
+export function withPersonMarks<
+  T extends { readonly value: string; readonly label: string },
+>(options: readonly T[]): (T & { readonly icon: ReactElement })[] {
+  return options.map((option) => ({
+    ...option,
+    icon: personMark({ id: option.value, name: option.label }),
+  }));
+}
+
 /** A person as an option shows them: their avatar beside their name. */
 export function personMark(person: Named): ReactElement {
   return (
@@ -24,7 +34,7 @@ export function personMark(person: Named): ReactElement {
       id={person.id}
       name={person.name}
       size='sm'
-      className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+      className='data-[size=sm]:size-5'
     />
   );
 }

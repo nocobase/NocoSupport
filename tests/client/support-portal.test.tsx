@@ -1219,8 +1219,8 @@ describe('whose message it is', () => {
     );
     // The bubble and the avatar beside it.
     const row = name.closest('article')!.parentElement!;
-    expect(within(row).getByText('A')).toBeInTheDocument();
-    expect(within(row).queryByText('S')).not.toBeInTheDocument();
+    expect(within(row).getByText('AO')).toBeInTheDocument();
+    expect(within(row).queryByText('SA')).not.toBeInTheDocument();
   });
 
   it("names the customer in their own messages, as in a colleague's", async () => {

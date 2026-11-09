@@ -19,7 +19,8 @@ import { Button } from '#components/ui/button';
 import { CompanyLogo } from '../../companies/company-logo.js';
 import { EmptyValue } from '../../empty-value.js';
 
-import { PersonName } from '../../initial-avatar.js';
+import { NobodyMark, PersonName } from '../../initial-avatar.js';
+import { withPersonMarks } from '../../option-marks.js';
 import { ClaimButton } from './claim-button.js';
 import { PriorityBadge, TagBadge } from '../../badges.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
@@ -235,8 +236,9 @@ export function PropertiesCard({
         <PropertySelect
           id={`${ID}-owner`}
           aria-label={t('tickets.fields.owner')}
-          options={ownerOptions}
+          options={withPersonMarks(ownerOptions)}
           noneLabel={t('tickets.unassigned')}
+          noneIcon={<NobodyMark />}
           value={ticket.ownerId}
           renderValue={(value) => (
             <PersonName

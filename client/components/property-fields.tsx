@@ -71,6 +71,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
+import { avatarInitials, avatarTextSize, avatarTone } from '#lib/avatar';
 import { cn } from 'cn';
 
 import { FadingText } from './long-text.js';
@@ -482,6 +483,7 @@ export function PropertySelect({
   options,
   value,
   noneLabel,
+  noneIcon,
   disabled,
   renderValue,
   onChange,
@@ -492,6 +494,8 @@ export function PropertySelect({
   readonly options: readonly PropertyOption[];
   readonly value: string | null;
   readonly noneLabel?: string;
+  /** Application addition: before the empty choice's label, such as the mark the lists give nobody. */
+  readonly noneIcon?: ReactNode;
   readonly disabled?: boolean;
   readonly renderValue?: (value: string) => ReactNode;
   readonly onChange: (value: string | null) => void;
@@ -503,7 +507,7 @@ export function PropertySelect({
   const { variant } = useCard();
   const [editing, setEditing] = useState(false);
   const items: PropertyOption[] = [
-    ...(noneLabel ? [{ value: NONE, label: noneLabel }] : []),
+    ...(noneLabel ? [{ value: NONE, label: noneLabel, icon: noneIcon }] : []),
     ...options,
   ];
   const selected = value ?? NONE;
@@ -1536,18 +1540,6 @@ export function PropertyLink({
   );
 }
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/u).filter(Boolean);
-  const first = words[0];
-  if (!first) return '?';
-  const [head = '?'] = [...first];
-  // A script without letter case (CJK and the like) shows its first character alone.
-  if (head.toUpperCase() === head.toLowerCase() && !/\d/u.test(head))
-    return head;
-  if (words.length === 1) return [...first].slice(0, 2).join('').toUpperCase();
-  return `${head}${[...(words.at(-1) ?? '')][0] ?? ''}`.toUpperCase();
-}
-
 /** An agent's icon, for options of a kind other than a person. */
 export function AgentIcon(): ReactElement {
   return <BotIcon aria-hidden='true' />;
@@ -1556,7 +1548,7 @@ export function AgentIcon(): ReactElement {
 export interface AvatarPerson {
   readonly id: string;
   readonly name: string;
-  /** Their picture; without one the avatar shows their initials. */
+  /** Their picture; without one the avatar shows their initials in their own colour. */
   readonly avatar?: string | null;
   /** Shown after the name in the tooltip, such as why they follow or their role. */
   readonly detail?: string;
@@ -1584,12 +1576,18 @@ export function PeopleAvatars({
         <Tooltip key={person.id}>
           <TooltipTrigger
             render={
-              <Avatar size='sm'>
+              <Avatar size='sm' className='@container'>
                 {person.avatar ? (
                   <AvatarImage src={person.avatar} alt='' />
                 ) : null}
-                <AvatarFallback className='whitespace-nowrap'>
-                  {initials(person.name)}
+                <AvatarFallback
+                  className={cn(
+                    'whitespace-nowrap font-medium',
+                    avatarTextSize(avatarInitials(person.name)),
+                    avatarTone(person.id),
+                  )}
+                >
+                  {avatarInitials(person.name)}
                 </AvatarFallback>
               </Avatar>
             }

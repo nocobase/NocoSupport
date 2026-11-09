@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, UserRoundIcon } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { Input } from '#components/ui/input';
@@ -17,21 +17,10 @@ import {
 import { cn } from 'cn';
 
 import { changedRecord, reasonOf, statusOf } from '../../errors.js';
+import { NobodyMark } from '../../initial-avatar.js';
 import { personMark } from '../../option-marks.js';
 import { useAssigneeOptions } from '../../use-assignee-options.js';
 import type { TicketDetail, TicketSummary } from '../types.js';
-
-/** Nobody's: a dashed circle where a person's avatar would be. */
-function NobodyMark(): ReactElement {
-  return (
-    <span
-      aria-hidden='true'
-      className='flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 [&_svg]:size-3'
-    >
-      <UserRoundIcon />
-    </span>
-  );
-}
 
 function OwnerMark({
   owner,

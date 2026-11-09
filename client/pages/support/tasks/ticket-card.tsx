@@ -101,7 +101,7 @@ function TaskPreview({
               id={task.owner.id}
               name={task.owner.name}
               size='sm'
-              className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+              className='data-[size=sm]:size-5'
             />
             <span className='truncate'>{task.owner.name}</span>
           </span>
@@ -401,7 +401,7 @@ export function TicketTasksCard({
                         id={task.owner.id}
                         name={task.owner.name}
                         size='sm'
-                        className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                        className='data-[size=sm]:size-5'
                       />
                     </span>
                   ) : null}

@@ -58,7 +58,7 @@ export function SubmitterFilter({
                   id={person.id}
                   name={person.name}
                   size='sm'
-                  className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                  className='data-[size=sm]:size-5'
                 />
                 <span className='min-w-0 flex-1 truncate'>{person.name}</span>
                 <span className='font-medium tabular-nums'>

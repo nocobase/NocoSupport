@@ -553,7 +553,7 @@ export function TicketList({
                   id={person.id}
                   name={person.name}
                   size='sm'
-                  className='data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                  className='data-[size=sm]:size-5'
                 />
               ),
             })),

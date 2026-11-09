@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { avatarInitials } from '../../client/lib/avatar.js';
 import enUS from '../../client/locales/en-US.js';
 import MyTicketsPage from '../../client/pages/support/my-tickets.js';
 import TicketWithDrawers from '../../client/pages/support/tickets/detail/customer-drawers.js';
@@ -3423,6 +3424,28 @@ describe('ticket page', () => {
       expect(row).toHaveTextContent(agent.name);
       expect(row).not.toHaveTextContent(other.name);
     });
+  });
+
+  it('marks each person in the owner menu with their avatar', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, can: { ...detail.can, assign: true } },
+    });
+    await render('/tickets/all/t-1', {
+      'composite:support.tickets': ['view', 'handle', 'assign'],
+    });
+    // The card shows the owner as a value: a double click edits it, opening the menu.
+    await userEvent.dblClick(
+      await screen.findByRole('button', { name: enUS.tickets.fields.owner }),
+    );
+    // Nobody's choice carries the lists' dashed circle; each person their avatar.
+    const nobody = await screen.findByRole('option', {
+      name: enUS.tickets.unassigned,
+    });
+    expect(nobody.querySelector('.border-dashed')).not.toBeNull();
+    const option = await screen.findByRole('option', { name: agent.name });
+    expect(
+      option.querySelector('[data-slot="avatar-fallback"]'),
+    ).toHaveTextContent(avatarInitials(agent.name));
   });
 
   it('offers Claim on a ticket nobody owns, in place of the read-only note, and is then the owner', async () => {

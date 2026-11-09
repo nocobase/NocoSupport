@@ -29,6 +29,7 @@ import {
   isOneOf,
 } from '../../values.js';
 import { PersonName } from '../../initial-avatar.js';
+import { withPersonMarks } from '../../option-marks.js';
 import { NameCounter } from '../../name-input.js';
 import {
   nameLimit,
@@ -189,7 +190,7 @@ export function CompanyCard({
           <PropertySelect
             id={`${ID}-owner`}
             aria-label={t('companies.fields.owner')}
-            options={ownerOptions}
+            options={withPersonMarks(ownerOptions)}
             value={company.ownerId}
             // The owner beside their initial, as people show across the application.
             renderValue={(value) => (

@@ -24,6 +24,7 @@ import { EmptyValue } from '../../empty-value.js';
 import { TicketStatusBadge } from '../../badges.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
+import { withPersonMarks } from '../../option-marks.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { Named } from '../../types.js';
 import { useInlineSave } from '../../use-inline-save.js';
@@ -150,7 +151,7 @@ export function TaskPropertiesCard({
         <PropertySelect
           id={`${ID}-owner`}
           aria-label={t('tasks.fields.owner')}
-          options={owners.options}
+          options={withPersonMarks(owners.options)}
           value={task.ownerId}
           disabled={!handle}
           onChange={(value) => {

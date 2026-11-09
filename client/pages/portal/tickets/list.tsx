@@ -459,7 +459,7 @@ function TicketList({
                         id={row.contact.name}
                         name={row.contact.name}
                         size='sm'
-                        className='ml-1 data-[size=sm]:size-5 [&_[data-slot=avatar-fallback]]:text-[0.625rem]'
+                        className='ml-1 data-[size=sm]:size-5'
                       />
                       <span className='max-w-24 truncate text-xs text-muted-foreground max-sm:sr-only'>
                         {row.contact.name}
