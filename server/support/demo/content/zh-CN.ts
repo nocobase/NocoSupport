@@ -13,8 +13,9 @@ import type { DemoContent } from './types.js';
 //   every other company keeps to what its earlier weeks make usual.
 // - One fault from three customers in their own words: scheduled workflows firing twice since the same Core release,
 //   with an open R&D task linked to one of them, so grouping can propose linking the others.
-// - How-to questions the help articles answer (backup and restore, rolling back an upgrade, field permissions, an
-//   external MySQL source), and one they do not (connecting a Kingdee ERP), which makes a knowledge gap.
+// - How-to questions the official documentation answers (backup and restore, rolling back an upgrade, field
+//   permissions, an external MySQL source), kept as an external document source, and one nothing answers (connecting
+//   a Kingdee ERP), which makes a knowledge gap.
 // - Requests only an approval grants, waiting: a refund of a duplicate payment, a discount on an Enterprise quote,
 //   extending upgrades and support, on-site training beyond what was bought; beside approvals already drafted,
 //   pending, approved, rejected and withdrawn.
@@ -50,13 +51,13 @@ const content: DemoContent = {
       key: 'standard',
       name: '专业版技术支持',
       description:
-        '专业版附带的升级与技术支持：工作日 9:00–18:00 远程处理部署、升级、配置和故障问题，按优先级设定响应时限。',
+        '专业版附带的 1 年升级与技术支持：工作日 9:00–18:00 远程处理部署、升级、配置和故障问题，首次响应不超过 12 小时，按优先级设定更短的时限。',
     },
     {
       key: 'premium',
       name: '企业版优先支持',
       description:
-        '企业版附带的优先支持：7×24 小时响应，紧急故障 30 分钟内响应，配专属技术顾问。',
+        '企业版附带的 1 年优先支持：7×24 小时受理，首次响应不超过 4 小时，紧急故障 30 分钟内响应。',
     },
     {
       key: 'basic',
@@ -82,7 +83,7 @@ const content: DemoContent = {
       key: 'workflow',
       name: '工作流',
       color: 'green',
-      description: '触发器、节点、审批、定时任务、通知',
+      description: '业务流程、自动处理、审批、定时任务、通知',
     },
     {
       key: 'permission',
@@ -112,7 +113,7 @@ const content: DemoContent = {
       key: 'studio',
       name: 'Studio 与 Agent',
       color: 'violet',
-      description: '运行环境、Agent 任务、质量门禁、成本控制、Core 升级 Agent',
+      description: '运行环境、Agent 任务、合并前检查、成本控制、升级任务',
     },
     {
       key: 'performance',
@@ -124,7 +125,7 @@ const content: DemoContent = {
       key: 'license',
       name: '授权许可',
       color: 'amber',
-      description: '版本、授权激活、续购、报价、发票与退款',
+      description: '版本、授权开通、续购、报价、发票与退款',
     },
     {
       key: 'feature',
@@ -919,7 +920,7 @@ const content: DemoContent = {
       title:
         '二号基地 MES 下达的工单从 9 点起没有通过工作流同步到 ERP，报工全部卡住',
       description:
-        '今天上午开始，“工单下达后同步 ERP”这条工作流的 HTTP 请求节点大量返回 504，执行记录里全是失败。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
+        '今天上午开始，“工单下达后同步 ERP”这条工作流调用 ERP 接口大量返回 504，流程管理的执行记录里全是失败。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
       priority: 'urgent',
       source: 'email',
       tags: ['workflow', 'outage'],
@@ -1046,7 +1047,7 @@ const content: DemoContent = {
         {
           at: 1.2,
           kind: 'reply',
-          text: '明白。单独部署的环境要不要另外购买授权，取决于部署方式，我们和销售确认后给您报价。三号基地用的和总部是同一套应用吗？',
+          text: '明白。企业版授权不限制应用数量和用户数，三号基地的部署可以沿用现有授权；网络隔离可以走离线交付，需要的部署服务我们和销售确认后给您报价。三号基地用的和总部是同一套应用吗？',
         },
         {
           at: 1.6,
@@ -1056,7 +1057,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，报价单正在准备，想再确认一下：三号基地的应用是从总部环境发布过去，还是独立维护？这会影响建议的方案。',
+          text: '周经理您好，部署服务的报价单正在准备，想再确认一下：三号基地的应用是从总部环境发布过去，还是独立维护？这会影响建议的方案。',
         },
         { at: 2.1, kind: 'pause', substatus: 'waitingCustomer' },
         {
@@ -1160,7 +1161,7 @@ const content: DemoContent = {
       key: 'excelEncoding',
       company: 'hengtong',
       contact: 'zhenghao',
-      title: '设备点检表格区块导出为 Excel 后中文列名全部显示为乱码',
+      title: '设备点检列表导出为 Excel 后中文列名全部显示为乱码',
       description:
         '页面上显示都正常，下载下来用 Excel 打开才乱。换了两台电脑、两个 Excel 版本，结果都一样。',
       priority: 'low',
@@ -1173,7 +1174,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: '已电话回复：郑工您好，已复现，是导出时的编码设置问题，会在下个补丁版本中修复，临时可以先导出 CSV 再用 Excel 导入。',
+          text: '已电话回复：郑工您好，已复现。导出是贵司应用里自己的功能，生成文件时的编码设置有问题，我们把修改说明发给您，交给贵司的 Agent 改即可；临时可以先导出 CSV 再用 Excel 导入。',
         },
         {
           at: 5,
@@ -1186,28 +1187,32 @@ const content: DemoContent = {
           kind: 'note',
           text: '已电话回复：导入 CSV 时选择逗号分隔并指定 UTF-8 编码，列就不会错位了。操作步骤已发到您的邮箱。',
         },
-        { at: 20, kind: 'note', text: '补丁已合入，预计周四发布。' },
+        {
+          at: 20,
+          kind: 'note',
+          text: '客户的 Agent 已按修改说明改好，客户计划周四发布。',
+        },
         {
           at: 25,
           kind: 'customer',
           viaMail: true,
-          text: '步骤可行，谢谢。补丁大概什么时候发布？我们周四要交月度报表。',
+          text: '步骤可行，谢谢。Agent 已经改好了，我们打算周四发布，正好要交月度报表，发布前要检查什么吗？',
         },
         {
           at: 26,
           kind: 'note',
-          text: '已电话回复：周四上午 10 点前发布，不影响您交报表，发布后我会通知您。',
+          text: '已电话回复：发布前用一份带中文列名的数据导出一次，用 Excel 打开确认即可，不影响您周四交报表。',
         },
         {
           at: 46,
           kind: 'note',
-          text: '已电话回复：补丁已发布，升级后再导出一次即可，如还有问题随时联系。',
+          text: '已电话回复：看到贵司已经发布，再导出一次确认即可，如还有问题随时联系。',
         },
         {
           at: 47,
           kind: 'customer',
           viaMail: true,
-          text: '升级后试了一下，中文列名正常了，谢谢。',
+          text: '发布后试了一下，中文列名正常了，谢谢。',
         },
         {
           at: 47.5,
@@ -1281,7 +1286,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '那台服务器的运行环境上午离线过一次，任务没有自动接续。已帮您把任务转到另一个在线的运行环境重新执行，现在可以看到在继续了。',
+          text: '那台服务器的运行环境上午离线过一次，正在执行的工作回到了队列，但当时没有其他在线的运行环境能接手，所以一直在等。那台服务器的运行服务已经恢复，工作已被重新领取，现在可以看到在继续了。',
         },
         { at: 6, kind: 'customer', text: '已经跑完了，测试也过了，谢谢。' },
         { at: 6.5, kind: 'complete' },
@@ -1291,9 +1296,9 @@ const content: DemoContent = {
       key: 'upgradeGate',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: 'Core 升级 Agent 开的升级 PR 没有通过质量门禁，不知道该怎么处理',
+      title: 'Studio 里 Core 升级任务的 PR 检查一直没通过，不知道该怎么处理',
       description:
-        'Core 发布新版本后，升级 Agent 自动开了升级 PR，但质量门禁一直是红的，PR 合并不了。',
+        'Core 发布新版本后，我们在 Studio 里建了升级任务，Agent 开了升级 PR，但必需检查一直是红的，不敢合并。',
       priority: 'normal',
       source: 'portal',
       tags: ['deploy', 'studio'],
@@ -1305,22 +1310,22 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，请把质量门禁里失败的那一项和报错发给我们看一下。',
+          text: '周经理您好，请把 PR 检查里失败的那一项和日志发给我们看一下。',
         },
         {
           at: 4,
           kind: 'customer',
-          text: '是插件兼容检查失败，说我们自己写的一个报工插件用了已经调整过的接口。',
+          text: '是类型检查和构建失败，报错在我们自己写的一个报工插件里，用到的接口新版本调整过。',
         },
         {
           at: 5,
           kind: 'reply',
-          text: '是的，这个版本调整了插件的服务端接口，按发布说明把插件里的旧写法改为新接口即可。也可以让 Agent 按报错修改插件，再重新跑质量门禁。',
+          text: '是的，按目标版本的升级说明把插件里的旧写法改为新接口即可。也可以在任务里评论，请 Agent 按报错修改插件，提交后检查会重新运行。',
         },
         {
           at: 7,
           kind: 'customer',
-          text: '让 Agent 改完已经通过了，PR 也合并了。',
+          text: '让 Agent 改完检查已经通过了，我们验收后合并了 PR。',
         },
         { at: 7.5, kind: 'complete' },
       ],
@@ -1343,7 +1348,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，一般先在 Studio 里建项目、接入代码仓库，再准备运行环境，给 Agent 配好技能和项目记忆，最后定好测试验收和发布审批的规则。入门文档已发到您邮箱。',
+          text: '周经理您好，一般先部署 Studio 并连接 Git 平台，再接入运行环境、配置 Agent，然后创建项目、配置检查与预览，最后邀请成员。入门文档已发到您邮箱。',
         },
         {
           at: 3,
@@ -1366,7 +1371,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '早高峰调度看板要 30 秒以上才能打开，调度员只能先用纸质单派车',
       description:
-        '调度看板是用表格区块搭的，运单表里有 80 万条记录。这周开始越来越明显，其他页面都正常，只有这个看板一直转圈，刷新也没用。',
+        '调度看板是一个列表页，运单表里有 80 万条记录。这周开始越来越明显，其他页面都正常，只有这个看板一直转圈，刷新也没用。',
       priority: 'high',
       source: 'portal',
       tags: ['performance'],
@@ -1522,7 +1527,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '批量导入 35 个仓库账号时提示第 12 行格式错误，看不出问题在哪',
       description:
-        '用的是用户导入的模板，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
+        '用的是我们应用里的账号批量导入，按模板填的，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
       priority: 'normal',
       source: 'email',
       tags: ['modeling'],
@@ -1545,7 +1550,7 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'note',
-          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。导入前也可以先用模板里的校验列检查一遍。',
+          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。错误提示只给行号，可以让贵司的 Agent 在提示里加上列名，下次更好找。',
         },
         {
           at: 3,
@@ -1587,7 +1592,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '用车申请审批通过后，申请人收不到站内信通知',
       description:
-        '用车申请走的是工作流里的审批节点，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
+        '用车申请走的是工作流里的审批，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
       priority: 'normal',
       source: 'portal',
       tags: ['workflow'],
@@ -1599,17 +1604,17 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '林主管您好，请问审批节点后面有没有加通知节点？收件人选的是谁？',
+          text: '林主管您好，请问审批通过之后，流程里有没有发通知？收件人是怎么取的？',
         },
         {
           at: 3,
           kind: 'customer',
-          text: '加了，选的是站内信，收件人是“触发者”。',
+          text: '有，发的是站内信，收件人取的是做审批的那个人。',
         },
         {
           at: 4,
           kind: 'reply',
-          text: '这条工作流是数据新增时触发的，触发者在这里是系统而不是申请人。把收件人改为申请记录上的“申请人”字段就可以了。',
+          text: '审批通过这一步的操作人是审批人，不是申请人。请让开发者把通知的收件人改为申请记录上的“申请人”字段，部署后就可以了。',
         },
         { at: 5, kind: 'customer', text: '改完以后申请人收到了，谢谢。' },
         { at: 5.5, kind: 'complete' },
@@ -1621,7 +1626,7 @@ const content: DemoContent = {
       contact: 'chensy',
       title: '接入 Oracle 外部数据源后，查询运单历史表经常超时',
       description:
-        '运单历史在原来的 Oracle 里，我们接成了外部数据源。表格区块打开那张表经常转一会儿就报超时。',
+        '运单历史在原来的 Oracle 里，我们在应用里接成了第二个数据库连接。列表页打开那张表经常转一会儿就报超时。',
       priority: 'normal',
       source: 'portal',
       tags: ['datasource', 'performance'],
@@ -1633,7 +1638,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '陈总您好，请问超时的这张表有多少数据？表格区块默认按哪个字段筛选和排序？',
+          text: '陈总您好，请问超时的这张表有多少数据？列表页默认按哪个字段筛选和排序？',
         },
         {
           at: 4,
@@ -1643,7 +1648,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '运单日期在 Oracle 上没有索引，每次都是全表扫描。建议请 DBA 在 Oracle 上给这个字段加索引，表格区块的默认排序也用同一个字段。',
+          text: '运单日期在 Oracle 上没有索引，每次都是全表扫描。建议请 DBA 在 Oracle 上给这个字段加索引，列表页的默认排序也用同一个字段。',
         },
         { at: 30, kind: 'customer', text: '加了索引以后 3 秒就出来了。' },
         { at: 30.5, kind: 'complete' },
@@ -1656,7 +1661,7 @@ const content: DemoContent = {
       contact: 'zhaoxue',
       title: '上报 UDI 追溯数据的工作流今天一直签名校验失败，下班前必须报送',
       description:
-        '我们用工作流的 HTTP 请求节点向监管平台上报本周的 UDI 数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，重试了三次都一样。昨天还是好的，今天早上我们在监管平台换过一次证书。这是监管要求的定期报送，不能延期。',
+        '我们用工作流调用监管平台接口上报本周的 UDI 数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，自动重试了三次都一样。昨天还是好的，今天早上我们在监管平台换过一次证书。这是监管要求的定期报送，不能延期。',
       // As the customer submitted it: nobody has set its priority or tags yet, and triage's proposal waits for a person.
       priority: 'normal',
       source: 'portal',
@@ -1668,12 +1673,12 @@ const content: DemoContent = {
         {
           at: 0.3,
           kind: 'note',
-          text: '高度怀疑新证书没有更新到工作流用的密钥变量里，准备核对证书指纹。',
+          text: '高度怀疑新证书没有更新到上报流程用的服务端配置里，准备核对证书指纹。',
         },
         {
           at: 0.36,
           kind: 'note',
-          text: '指纹对过了：密钥变量里还是旧证书。等客户确认新证书的私钥文件后更新变量，再重新执行一次。',
+          text: '指纹对过了：服务端配置里还是旧证书。等客户确认新证书的私钥文件后更新配置并重启，再对失败的执行重试一次。',
         },
         {
           at: 0.38,
@@ -1689,7 +1694,7 @@ const content: DemoContent = {
           priority: 'high',
           tags: ['workflow', 'datasource'],
           reason:
-            '客户说“我们用工作流的 HTTP 请求节点向监管平台上报本周的 UDI 数据”，执行只返回 SIGN_VERIFY_FAILED 且重试无效，且这是监管要求、不能延期的定期报送。',
+            '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行只返回 SIGN_VERIFY_FAILED 且重试无效，且这是监管要求、不能延期的定期报送。',
           model: 'deepseek/deepseek-flash',
         },
         {
@@ -1697,7 +1702,7 @@ const content: DemoContent = {
           priority: 'high',
           tags: ['workflow', 'datasource'],
           reason:
-            '客户称工作流 HTTP 请求节点上报 UDI 数据持续返回 SIGN_VERIFY_FAILED，且监管平台 17 点截止、不能延期，属于重要报送流程故障且无可用绕过方式。',
+            '客户称工作流调用监管平台接口上报 UDI 数据持续返回 SIGN_VERIFY_FAILED，且监管平台 17 点截止、不能延期，属于重要报送流程故障且无可用绕过方式。',
           model: 'deepseek/deepseek-flash',
         },
       ],
@@ -1730,7 +1735,7 @@ const content: DemoContent = {
         {
           at: 1.3,
           kind: 'note',
-          text: '已电话回复：需要，请周五下班前按备份手册做一次完整备份，工程师升级前会再核对一次。',
+          text: '已电话回复：需要，请周五下班前按官方部署文档做一次完整备份（数据库、上传文件和 config.yml），工程师升级前会再核对一次。',
         },
         { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
         {
@@ -1865,7 +1870,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '可以用定时工作流对比目录和系统里的账号，把目录里已不存在的账号自动禁用，我们把配置方法发给您。',
+          text: '可以加一个定时任务，定期对比目录和系统里的账号，把目录里已不存在的账号自动停用，我们把做法发给您。',
         },
         {
           at: 20,
@@ -1984,7 +1989,7 @@ const content: DemoContent = {
         {
           at: 34,
           kind: 'reply',
-          text: '很可能有关，这两家门店没有关联价格组，工作流的条件节点把它们过滤掉了，我们正在协助补齐，下午给您结果。',
+          text: '很可能有关，这两家门店没有关联价格组，流程里的条件把它们过滤掉了，我们正在协助补齐，下午给您结果。',
         },
         {
           at: 40,
@@ -2017,7 +2022,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'note',
-          text: '已电话回复：何经理您好，在工作流里打开这条定时任务，把触发器的重复周期改为每周即可，只影响之后的触发；邮件内容在邮件节点里改。需要我们远程协助吗？',
+          text: '已电话回复：何经理您好，定时任务的周期写在应用代码里，后台没有修改入口。请实施方把这条定时任务的计划改为每周，部署后生效，只影响之后的触发；邮件内容也在代码里改。需要我们协助对接实施方吗？',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 100, kind: 'note', text: '电话回访未接通，已留言。' },
@@ -2127,13 +2132,13 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '何经理您好，可以在角色权限里给“店长”的销售数据表设置数据范围：门店等于当前用户所属的门店。',
+          text: '何经理您好，可以让贵司的 Agent 在代码里定义一个“本店记录”的数据范围，再在「角色与权限」里给“店长”查看销售数据的操作选上它。',
         },
         { at: 5, kind: 'customer', text: '用户表里没有门店字段，要先加吗？' },
         {
           at: 6,
           kind: 'reply',
-          text: '是的，先在用户上加一个关联门店的字段并填好，再按这个字段设置数据范围。',
+          text: '是的，先让 Agent 通过迁移给用户加一个关联门店的字段，管理员给店长填好门店，“本店记录”就按这个字段判断。',
         },
         { at: 20, kind: 'customer', text: '配置好了，店长现在只能看到本店。' },
         { at: 20.5, kind: 'complete' },
@@ -2196,7 +2201,7 @@ const content: DemoContent = {
       title:
         '昨晚升级后我们自己写的插件报错了，想先回滚到升级前的版本，怎么操作？',
       description:
-        '我们是 Docker 部署的，昨晚把镜像升级到了最新版本，今天发现自研的成绩单打印插件报错。想先回滚，等插件改好再升级。',
+        '我们是 Docker 部署的，昨晚用升级了 Core 的源码构建了新镜像换上，今天发现自研的成绩单打印插件报错。想先回滚，等插件改好再升级。',
       priority: 'normal',
       source: 'portal',
       tags: ['deploy', 'plugin'],
@@ -2207,12 +2212,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'customer',
-          text: '升级前我们按文档做过一次数据库备份。',
+          text: '升级前我们按文档停机备份了部署目录，config.yml、storage 和 compose 文件都在，旧镜像也留着。',
         },
         {
           at: 0.8,
           kind: 'note',
-          text: '帮助中心有回滚的步骤，关键是镜像和升级前的数据库备份要一起回退。',
+          text: '官方文档《使用 Docker 部署》的“回退时的数据处理”讲了回滚：换回旧镜像不会撤销迁移，旧版不兼容时要连同数据库、文件和 config.yml 一起恢复升级前的备份。',
         },
         {
           at: 1.5,
@@ -2283,7 +2288,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '一个“校区教务”角色就够，数据范围设为“校区等于当前用户的校区”，用户上维护所属校区即可。',
+          text: '一个“校区教务”角色就够：让 Agent 定义一个“本校区记录”的数据范围，在「角色与权限」里给这个角色的各个操作选上，用户上维护所属校区即可。',
         },
         {
           at: 8,
@@ -2297,9 +2302,9 @@ const content: DemoContent = {
       key: 'smtpAuth',
       company: 'qingshi',
       contact: 'huanglei',
-      title: '工作流的邮件节点发不出去，执行记录提示认证失败',
+      title: '流程里的邮件通知发不出去，提示 SMTP 认证失败',
       description:
-        '我们配了一个工作流，在调课时给老师发邮件，执行记录里邮件节点一直失败，提示 SMTP 认证失败，账号密码确认过是对的。',
+        '我们配了一个工作流，在调课时给老师发邮件，通知记录里邮件一直发送失败，提示 SMTP 认证失败，账号密码确认过是对的。',
       priority: 'normal',
       source: 'portal',
       tags: ['workflow'],
@@ -2468,9 +2473,9 @@ const content: DemoContent = {
       key: 'webhookRetry',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '工作流 HTTP 请求节点调用客户接口失败后没有重试，漏推了几笔数据',
+      title: '工作流调用客户接口失败后没有重试，漏推了几笔数据',
       description:
-        '我们给客户配的工作流在订单审批通过后，用 HTTP 请求节点推送到客户的财务系统。财务系统短暂重启那段时间的推送全部失败，之后也没有重试。想确认是配置问题还是重试没有生效。',
+        '我们给客户做的工作流在订单审批通过后，调用接口推送到客户的财务系统。财务系统短暂重启那段时间的推送全部失败，之后也没有重试。想确认是配置问题还是重试没有生效。',
       priority: 'normal',
       source: 'portal',
       tags: ['workflow'],
@@ -2488,7 +2493,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '高总您好，抱歉回复晚了。我们确认是这个节点没有开启失败重试，漏掉的执行可以在执行记录里筛出来重新执行。',
+          text: '高总您好，抱歉回复晚了。我们确认是推送这一步的自动处理没有配置失败重试，漏掉的执行可以在流程管理的执行记录里筛出来重新执行。',
         },
         { at: 6, kind: 'customer', text: '漏掉的大概有多少？我们要评估影响。' },
         {
@@ -2499,7 +2504,7 @@ const content: DemoContent = {
         {
           at: 10,
           kind: 'note',
-          text: '这条工作流是从旧版本迁移过来的，重试配置在迁移时丢了，已提给研发确认是不是迁移的问题。',
+          text: '这条工作流是从 NocoBase 2 重新开发到 3 的，重做时漏了原来的重试设置，已建任务补上重试并补推。',
         },
         {
           at: 20,
@@ -2572,7 +2577,7 @@ const content: DemoContent = {
         {
           at: 8,
           kind: 'reply',
-          text: '收到了，请求头格式没有问题。还需要 ERP 发请求的代码片段，确认一下请求头的名称写法，以及这个 Key 所属的角色。',
+          text: '收到了，请求头的值没有问题。还需要 ERP 发请求的代码片段，确认一下请求头的名称是不是 x-api-key，以及这个 Key 是哪个用户创建的、有没有设范围。',
         },
         { at: 8.1, kind: 'pause', substatus: 'waitingCustomer' },
       ],
@@ -2625,9 +2630,9 @@ const content: DemoContent = {
       key: 'ipAllowlist',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '客户的内网环境不能联网，申请离线激活企业版授权',
+      title: '客户的内网环境不能联网，企业版的商业插件怎么装进去',
       description:
-        '这个客户的生产环境在隔离网里，授权页面上的在线激活用不了。想确认离线激活要提供什么信息。',
+        '这个客户的生产环境在隔离网里，访问不了商业插件的私有仓库。想确认离线环境怎么装商业插件，需要我们提供什么信息。',
       priority: 'normal',
       source: 'portal',
       tags: ['license'],
@@ -2639,22 +2644,22 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '高总您好，请在授权页面复制机器码发给我们，我们生成离线激活文件，在同一页面上传即可。',
+          text: '高总您好，商业插件不用在内网下载：在能联网的构建机上用我们开通的私有仓库令牌安装，构建成镜像后用 docker save 导出，拷进内网 docker load 即可。请告诉我们客户服务器的 CPU 架构。',
         },
         {
           at: 5,
           kind: 'customer',
-          text: '机器码已发。上传后提示机器码不匹配，客户的服务器上周换过网卡。',
+          text: '按 x64 构建的镜像已经导进去了，但容器起不来，日志提示架构不匹配，客户的服务器上周换成了 ARM 的。',
         },
         {
           at: 30,
           kind: 'reply',
-          text: '机器码和网卡有关，已按新的机器码重新生成激活文件，请再试一下。',
+          text: '镜像要按服务器平台构建，换成 ARM64 后用 --platform linux/arm64 重新构建一次，再导入试一下。',
         },
         {
           at: 98,
           kind: 'customer',
-          text: '客户机房这周才放我们进去，刚试过，激活成功了。',
+          text: '客户机房这周才放我们进去，刚试过，应用起来了，商业插件也能用。',
         },
         {
           at: 99,
@@ -2682,13 +2687,13 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '高总您好，插件里是把整个文件读进内存再写入存储的，大文件请改为流式读写，开发文档“文件存储”一节有示例。',
+          text: '高总您好，插件里是把整个文件读进内存再写入存储的，大文件请改为流式读写。存储的配置和读写接口见官方文档“文件存储与驱动”：https://docs.nocobase.com/zh-CN/core/framework/file-storage/',
         },
         { at: 6, kind: 'customer', text: '流式写入支持断点续传吗？' },
         {
           at: 7,
           kind: 'reply',
-          text: '对象存储支持分片上传，失败后带上同一个上传 ID 继续即可，已上传的分片不会重传。',
+          text: '框架的存储接口没有统一的断点续传，能不能续传取决于所用的存储驱动。对象存储一般支持分片上传，需要的话可以在插件里单独实现。',
         },
         { at: 30, kind: 'customer', text: '改成流式之后内存稳定了，谢谢。' },
         { at: 48, kind: 'complete' },
@@ -2712,7 +2717,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: 'API Key 创建时可以选择有效期，也可以随时删除；登录会话的有效期可以在认证设置里调整。需要的话我们可以出一份正式说明。',
+          text: '带范围的 API Key 创建时可以设有效期，也可以随时撤销或轮换；登录会话的有效期在应用的认证配置里设置，改动随应用部署生效。需要的话我们可以出一份正式说明。',
         },
         {
           at: 4,
@@ -2788,7 +2793,7 @@ const content: DemoContent = {
       key: 'importDateCheck',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '数据表导入 Excel 时日期字段报“格式不正确”，格式是按模板写的',
+      title: '合同导入 Excel 时日期字段报“格式不正确”，格式是按模板写的',
       description:
         '给客户导入历史合同时，日期字段报格式不正确，我们填的是导入模板示例里的格式。单条新增时用同样的值没有问题。',
       priority: 'high',
@@ -2815,7 +2820,7 @@ const content: DemoContent = {
         {
           at: 52,
           kind: 'reply',
-          text: '确实，带时区的写法导入时还不支持，已提给研发，修好之前请先转成不带时区的日期。',
+          text: '确实，这个导入还不认带时区的写法。导入是贵司应用里实现的，可以让 Agent 在导入时解析带时区的日期；改好之前请先转成不带时区的日期。',
         },
       ],
     },
@@ -2825,7 +2830,7 @@ const content: DemoContent = {
       contact: 'xunan',
       title: '给客户配置企业微信登录，回调地址填完提示 redirect_uri 不合法',
       description:
-        '客户买的是专业版，要用企业微信登录。按文档在企业微信后台建了应用，登录时一直提示 redirect_uri 参数错误。',
+        '客户要用企业微信登录。按文档在企业微信后台建了应用，登录时一直提示 redirect_uri 参数错误。',
       priority: 'normal',
       source: 'portal',
       tags: ['auth'],
@@ -2847,12 +2852,12 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '还需要在企业微信登录的设置里选择按手机号或邮箱匹配已有用户，或者允许自动注册。',
+          text: '还需要在 server/config/auth.ts 的企业微信登录配置里定好首次登录怎么处理：关联已有用户，或者允许自动创建账号。',
         },
         {
           at: 7,
           kind: 'customer',
-          text: '开了按手机号匹配，可以登录了，谢谢。',
+          text: '改成首次登录自动创建账号，部署后可以登录了，谢谢。',
         },
         { at: 7.5, kind: 'complete' },
       ],
@@ -2888,7 +2893,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'note',
-          text: '工作流异步执行的并发还是默认值，已协助客户调高并发并加了一个工作进程。',
+          text: '后台任务的并发还是默认值，已协助客户调高并发并加了一个工作进程。',
         },
         {
           at: 4,
@@ -3084,9 +3089,9 @@ const content: DemoContent = {
       company: 'huaxin',
       contact: 'caizhiqiang',
       title:
-        '从 NocoBase 2 迁到 3 的历史工单数据迁移卡在 60%，旧系统下个月就要下线',
+        '从 NocoBase 2 迁到 3 的历史工单数据导入卡在 60%，旧系统下个月就要下线',
       description:
-        '迁移任务提交后前两天进度正常，之后就一直停着，页面上也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
+        '3 上的工单系统已经建好，历史数据的导入任务提交后前两天进度正常，之后就一直停着，日志里也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
       priority: 'normal',
       source: 'portal',
       tags: ['deploy'],
@@ -3098,7 +3103,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '蔡经理您好，已收到，我们先看一下迁移任务卡在哪一步。',
+          text: '蔡经理您好，已收到，我们先看一下导入任务卡在哪一步。',
         },
         {
           at: 2,
@@ -3108,12 +3113,12 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '明白。目前卡在附件迁移，附件量比预估大很多，我们在调整分批策略。',
+          text: '明白。目前卡在附件导入，附件量比预估大很多，我们在调整分批策略。',
         },
         {
           at: 30,
           kind: 'note',
-          text: '分批策略调整后速度还是不够，需要客户再加一台迁移用的机器。',
+          text: '分批策略调整后速度还是不够，需要客户再加一台导入用的机器。',
         },
         { at: 30.1, kind: 'participants', add: ['supervisor'] },
         {
@@ -3134,7 +3139,7 @@ const content: DemoContent = {
         {
           at: 119.5,
           kind: 'reply',
-          text: '抱歉，机器今天才到位，已经开始迁移，今晚把进度发给您。',
+          text: '抱歉，机器今天才到位，已经开始导入，今晚把进度发给您。',
         },
       ],
     },
@@ -3146,7 +3151,7 @@ const content: DemoContent = {
       title:
         '昨晚变更窗口升级 Core 之后，工单接口一直返回 502，运维值班在等回复',
       description:
-        '今早上班发现计费系统调用工单接口全部 502。昨晚按升级 Agent 开的 PR 升级了 Core，我们这边没有改别的配置。',
+        '今早上班发现计费系统调用工单接口全部 502。昨晚把 Studio 里合并的 Core 升级构建成新镜像换上了，我们这边没有改别的配置。',
       priority: 'high',
       source: 'portal',
       tags: ['deploy', 'outage'],
@@ -3169,7 +3174,7 @@ const content: DemoContent = {
         {
           at: 2.6,
           kind: 'note',
-          text: '初步怀疑升级后应用的监听端口变了，客户反向代理的上游配置没有一起改。',
+          text: '初步怀疑新镜像没有正常启动（迁移报错时健康检查过不了），或者新部署的端口映射和反向代理的上游对不上。',
         },
       ],
     },
@@ -3192,15 +3197,15 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，升级期内的 NocoBase 2 商业版用户可以直接使用 NocoBase 3，不用重新购买；2.x 和 3.x 会长期并行维护，具体以官网说明为准。',
+          text: '蔡经理您好，NocoBase 2 专业版或企业版在升级有效期内，可以直接使用 NocoBase 3，不用重新购买；2.x 和 3.x 会长期并行维护，具体以官网说明为准。',
         },
-        { at: 3, kind: 'customer', text: '那 3 的环境要重新激活授权吗？' },
+        { at: 3, kind: 'customer', text: '那 3 的环境里商业功能要怎么开通？' },
         {
           at: 4,
           kind: 'reply',
-          text: '需要在 3 的环境里用原来的授权重新激活一次，步骤已发到您的邮箱。',
+          text: '在 3 里使用商业插件和 Studio 需要 NocoBase Pro token，核对升级期后已为您开通，获取方式已发到您的邮箱。',
         },
-        { at: 6, kind: 'customer', text: '测试环境已经激活了，谢谢。' },
+        { at: 6, kind: 'customer', text: '测试环境已经装好商业插件了，谢谢。' },
         { at: 6.5, kind: 'complete' },
       ],
     },
@@ -3222,13 +3227,13 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，请问应用容器的时区是怎么设置的？',
+          text: '蔡经理您好，请问这个定时任务的计划里有没有写时区？',
         },
         { at: 3, kind: 'customer', text: '没有专门设置过。' },
         {
           at: 4,
           kind: 'reply',
-          text: '容器默认是 UTC，比北京时间晚 8 小时。给应用容器设置环境变量 TZ=Asia/Shanghai 后重启即可。',
+          text: '计划没写时区时按 UTC 执行，比北京时间晚 8 小时，改服务器时区不起作用。请让开发者在计划里写上时区 Asia/Shanghai，部署后就对了。',
         },
         { at: 20, kind: 'customer', text: '今天 8 点准时生成了。' },
         { at: 20.5, kind: 'complete' },
@@ -3252,7 +3257,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，建议先在测试环境演练：迁结构和配置，再迁业务数据，最后迁附件。附件可以在切换前后台分批迁。',
+          text: '蔡经理您好，2 和 3 的结构不同，不能直接升级：要先在 3 上重新开发工单系统，再导入业务数据和附件。建议先在测试环境演练导入，附件可以在切换前后分批导入。',
         },
         { at: 4, kind: 'customer', text: '切换当天要停机多久？' },
         {
@@ -3272,7 +3277,7 @@ const content: DemoContent = {
       contact: 'pengshuhua',
       title: '每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封',
       description:
-        '我们用定时任务工作流每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
+        '我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
       priority: 'high',
       source: 'portal',
       tags: ['workflow'],
@@ -3284,12 +3289,12 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '彭主管您好，已收到，请把这条工作流最近两天的执行记录截图发给我们。',
+          text: '彭主管您好，已收到，请把这个定时任务最近两天的触发记录截图发给我们。',
         },
         {
           at: 2,
           kind: 'customer',
-          text: '截图已发。执行记录里每天 9 点都有两条，时间只差几毫秒。',
+          text: '截图已发。触发记录里每天 9 点都有两条，时间只差几毫秒。',
         },
         {
           at: 3,
@@ -3299,7 +3304,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '初步判断和这次升级有关，研发在确认。修好之前，可以在工作流开头加一个条件判断，当天已经发过的就跳过，配置方法已发到您的邮箱。',
+          text: '初步判断和这次升级有关，研发在确认。修好之前，可以让开发者在发送前先检查：同一计划时间已经发过的就跳过，做法已发到您的邮箱。',
         },
         {
           at: 30,
@@ -3389,7 +3394,7 @@ const content: DemoContent = {
         {
           at: 0.6,
           kind: 'reply',
-          text: '崔总您好，已收到，正在查这条定时任务的执行记录。',
+          text: '崔总您好，已收到，正在查这个定时任务的触发记录。',
         },
         {
           at: 1,
@@ -3414,7 +3419,7 @@ const content: DemoContent = {
         {
           at: 21,
           kind: 'reply',
-          text: '修好之前，可以在工作流开头加一个条件：当天这个电站已有巡检工单就结束，这样就不会再多出来。',
+          text: '修好之前，可以让开发者在生成前先检查：当天这个电站已有巡检工单就跳过，这样就不会再多出来。',
         },
       ],
     },
@@ -3437,17 +3442,17 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '崔总您好，企业版按需报价，三套部署的报价单今天发到您的邮箱。',
+          text: '崔总您好，企业版按需报价。按授权协议，把你们开发的应用连同商业插件部署给两家子公司使用，不需要另买授权；报价单按一套企业版加两家子公司的部署服务出，今天发到您的邮箱。',
         },
         {
           at: 3,
           kind: 'note',
-          text: '报价单已按三套企业版发出。客户下个月从专业版升级，两家子公司各部署一套。',
+          text: '报价单已按一套企业版加两套部署服务发出。客户下个月从专业版升级，两家子公司各部署一套。',
         },
         {
           at: 5,
           kind: 'customer',
-          text: '报价收到了。三套一起买，我们也是老客户了，能不能按八五折？',
+          text: '报价收到了。企业版和两家子公司的部署服务一起买，我们也是老客户了，能不能按八五折？',
         },
       ],
     },
@@ -3457,7 +3462,7 @@ const content: DemoContent = {
       contact: 'cuiguoliang',
       title: '报修工单的钉钉通知发不出去',
       description:
-        '工作流里加了钉钉通知节点，报修提交后执行记录显示失败，工程师收不到消息。',
+        '报修提交后要发到工程师钉钉群，通知日志里钉钉渠道一直发送失败，群里收不到消息。',
       priority: 'normal',
       source: 'portal',
       tags: ['workflow'],
@@ -3469,15 +3474,23 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '崔总您好，请把执行记录里通知节点的报错发给我们。',
+          text: '崔总您好，请把通知日志里这条消息的报错发给我们。',
         },
-        { at: 3, kind: 'customer', text: '报错是“用户未关联钉钉账号”。' },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '报错说 Webhook 地址不是钉钉官方地址。',
+        },
         {
           at: 4,
           kind: 'reply',
-          text: '收件的工程师还没有用钉钉登录过，系统里没有他们的钉钉账号。请他们先用钉钉登录一次，或者在用户上维护钉钉的用户 ID。',
+          text: '渠道里填的是你们内网代理转发的地址。钉钉渠道只接受钉钉官方的 HTTPS Webhook，也不跟随重定向，请改回钉钉机器人原始的 Webhook 地址。',
         },
-        { at: 20, kind: 'customer', text: '工程师都登录过一次以后能收到了。' },
+        {
+          at: 20,
+          kind: 'customer',
+          text: '改回原始地址以后，工程师群里能收到了。',
+        },
         { at: 20.5, kind: 'complete' },
       ],
     },
@@ -3499,13 +3512,13 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '崔总您好，可以在“现场工程师”角色的电站数据表上设置数据范围：负责人包含当前用户。',
+          text: '崔总您好，可以让 Agent 定义一个“我负责的电站”数据范围，在「角色与权限」里给“现场工程师”查看电站的操作选上它。',
         },
         { at: 3, kind: 'customer', text: '巡检工单和报修单也要一样吗？' },
         {
           at: 4,
           kind: 'reply',
-          text: '是的，这两张表可以按“所属电站的负责人包含当前用户”来设置，关联字段可以直接用在数据范围里。',
+          text: '是的，这两张表的操作要分别选范围。可以让 Agent 按“所属电站的负责人是当前用户”再定义一个范围，能看到电站不代表能看到它的工单。',
         },
         { at: 6, kind: 'customer', text: '都配好了，工程师现在只看到自己的。' },
         { at: 6.5, kind: 'complete' },
@@ -3518,7 +3531,7 @@ const content: DemoContent = {
       contact: 'songjianhua',
       title: '长沙二号项目部昨天的考勤记录没有从外部数据源同步过来',
       description:
-        '考勤机的数据写在一个 SQL Server 里，我们接成了外部数据源，再用定时工作流同步到项目协同里。二号项目部有一部分人昨天的记录是空的。',
+        '考勤机的数据写在一个 SQL Server 里，我们接成了外部数据源，再用定时任务同步到项目协同里。二号项目部有一部分人昨天的记录是空的。',
       priority: 'normal',
       source: 'portal',
       tags: ['datasource', 'workflow'],
@@ -3551,7 +3564,7 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'note',
-          text: '新考勤机的设备编号没有登记在映射表里，工作流的条件节点把这些记录过滤掉了。',
+          text: '新考勤机的设备编号没有登记在映射表里，流程里的条件把这些记录过滤掉了。',
         },
         {
           at: 7,
@@ -3642,9 +3655,9 @@ const content: DemoContent = {
       key: 'offlineUpgrade',
       company: 'zhongjian',
       contact: 'songjianhua',
-      title: '内网环境不能访问外网，升级时拉不到镜像和插件',
+      title: '内网环境不能访问外网，升级时下载不了依赖和商业插件',
       description:
-        '我们的生产环境在内网，按升级文档执行时拉取镜像失败，商业插件也下载不下来。',
+        '我们的生产环境在内网，在内网的构建机上按升级文档构建新镜像时，依赖和商业插件都下载不下来。',
       priority: 'high',
       source: 'portal',
       tags: ['deploy'],
@@ -3656,17 +3669,17 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: '宋主任您好，企业版支持离线交付。我们把目标版本的镜像包、插件包和校验文件发给您，导入内网的镜像仓库后再升级。',
+          text: '宋主任您好，企业版支持离线交付。可以在一台能联网的构建机上用升级后的源码构建镜像，商业插件用我们开通的私有仓库令牌安装；再用 docker save 导出镜像文件，拷入内网用 docker load 导入后升级。',
         },
         {
           at: 3,
           kind: 'customer',
-          text: '收到了，导入镜像仓库后要改哪些配置？',
+          text: '收到了，导入以后要改哪些配置？',
         },
         {
           at: 4,
           kind: 'reply',
-          text: '把部署文件里的镜像地址改成内网仓库的地址即可，插件包放到插件目录。',
+          text: '把 compose 文件里的镜像改成新标签，保留原来的 config.yml 和 storage 挂载即可；插件已经打进镜像，不用另外放。',
         },
         { at: 30, kind: 'customer', text: '升级完成了，谢谢。' },
         { at: 30.5, kind: 'complete' },
@@ -3868,12 +3881,12 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'note',
-          text: '苏总想先试用商业插件，已转给销售开通 48 小时的试用沙箱。',
+          text: '苏总想先试用商业插件，已转给销售，由销售沟通试用安排。',
         },
         {
           at: 6,
           kind: 'note',
-          text: '销售已联系，沙箱开好了。这家还没有服务期，先走默认服务。',
+          text: '销售已联系苏总，试用已安排好。这家还没有服务期，先走默认服务。',
         },
       ],
     },
@@ -4021,7 +4034,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '张经理您好，用专业版或企业版构建的应用可以销售给任意数量的客户，不需要额外付费；但专业版、企业版本身和 Studio 不能部署给未授权的公司。具体以授权协议为准。',
+          text: '张经理您好，用专业版或企业版构建的应用可以销售给任意数量的客户，不需要额外付费；但不能把专业版、企业版本身分发给未获授权的公司，Studio 也不能部署给客户使用。具体以授权协议为准。',
         },
         {
           at: 3,
@@ -4031,7 +4044,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '如果给每家单独部署并使用商业版功能，就需要为这些部署购买授权，我们可以按合作伙伴政策一起报价。',
+          text: '不需要。按授权协议，你们可以把门户连同其中用到的商业插件部署到每家分销商的服务器上，或托管后提供给他们使用，不用为每套部署另买授权；分销商只能在这套门户里使用这些商业插件。',
         },
         { at: 6, kind: 'customer', text: '明白了，我们先整理一下客户名单。' },
         { at: 6.5, kind: 'complete' },
@@ -4061,7 +4074,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '可以，以合作伙伴身份帮客户采购，授权登记在客户名下。',
+          text: '客户需要自己取得商业许可，可以向 NocoBase 或代理商购买；你们可以协助客户联系采购，报价由我们的销售出具。',
         },
         { at: 6, kind: 'customer', text: '好的，我们和客户沟通一下。' },
         { at: 6.5, kind: 'complete' },
@@ -4320,7 +4333,7 @@ const content: DemoContent = {
       key: 'slowQuery',
       title: '排查调度看板慢查询',
       description:
-        '分析早高峰的慢查询日志，给出索引和表格区块默认排序的优化方案。',
+        '分析早高峰的慢查询日志，给出索引和列表页默认排序的优化方案。',
       owner: 'agentA',
       createdBy: 'agentB',
       tickets: ['dispatchSlow'],
@@ -4347,9 +4360,9 @@ const content: DemoContent = {
     },
     {
       key: 'licenseOffer',
-      title: '准备恒通三号基地独立部署的授权报价',
+      title: '准备恒通三号基地独立部署的服务报价',
       description:
-        '按独立部署的方案准备报价，注明授权激活方式、付款方式和升级与技术支持期限。',
+        '三号基地沿用现有企业版授权。按独立部署的方案准备离线交付和现场部署服务的报价，注明人天、付款方式和服务期限。',
       owner: 'supervisor',
       createdBy: 'agentA',
       tickets: ['licenseQuota'],
@@ -4381,14 +4394,15 @@ const content: DemoContent = {
     },
     {
       key: 'fixEncoding',
-      title: '修复表格导出 Excel 的编码',
-      description: '导出 Excel 时统一使用 UTF-8 BOM，随下个补丁版本发布。',
+      title: '给恒通写导出 Excel 编码的修改说明',
+      description:
+        '恒通应用里的导出生成文件时统一使用 UTF-8 编码，写成修改说明交给客户的 Agent。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['excelEncoding'],
       createdHoursAgo: 197,
       dueHours: null,
-      notes: [{ at: 10, text: '已提交补丁，等待测试。' }],
+      notes: [{ at: 10, text: '修改说明已在测试应用里验证，发给客户。' }],
       doneAt: 40,
     },
     {
@@ -4420,7 +4434,7 @@ const content: DemoContent = {
       key: 'scheduleFix',
       title: '排查 Core 升级后定时任务重复触发',
       description:
-        '多家客户升级到最新的 Core 后，定时任务工作流在同一时刻执行两次。排查定时触发的调度，修复后发布补丁。',
+        '多家客户升级到最新的 Core 后，定时任务在同一计划时间触发两次。排查定时任务的调度，修复后发布补丁。',
       owner: 'agentA',
       createdBy: 'agentB',
       tickets: ['scheduleTwiceLvyuan'],
@@ -4473,9 +4487,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminMigration',
-      title: '查清华信历史工单迁移卡在 60% 的原因',
+      title: '查清华信历史工单导入卡在 60% 的原因',
       description:
-        '华信从 NocoBase 2 迁到 3，历史工单迁移停在 60%，旧系统下个月下线。查清是附件表过大还是迁移任务超时，给出续跑方案。',
+        '华信在 NocoBase 3 上重建了工单系统，历史工单数据导入停在 60%，旧系统下个月下线。查清是附件表过大还是导入任务超时，给出续跑方案。',
       owner: 'admin',
       createdBy: 'supervisor',
       // The same migration the customer asked about long before: one task, both of its tickets.
@@ -4485,7 +4499,7 @@ const content: DemoContent = {
       notes: [
         {
           at: 3,
-          text: '迁移日志在附件表处中断，单次批量写入超过了数据库连接的超时时间。',
+          text: '导入日志在附件表处中断，单次批量写入超过了数据库连接的超时时间。',
         },
         {
           at: 20,
@@ -4534,7 +4548,7 @@ const content: DemoContent = {
       key: 'adminKingdee',
       title: '评估金蝶云星空的对接方案，整理成帮助文章',
       description:
-        '金禾想在租赁合同审批通过后自动生成金蝶云星空的应收单。评估用工作流的 HTTP 请求节点调用金蝶开放接口的做法，确认鉴权方式和失败重试，整理成帮助文章，知识库里还没有这一篇。',
+        '金禾想在租赁合同审批通过后自动生成金蝶云星空的应收单。评估在合同工作流里用自动处理调用金蝶开放接口的做法，确认鉴权方式、超时和失败重试，整理成帮助文章，知识库里还没有这一篇。',
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['kingdeeErp'],
@@ -4566,24 +4580,27 @@ const content: DemoContent = {
     },
     {
       key: 'adminWebhookRetry',
-      title: '给鼎信的 HTTP 请求节点配置失败重试，补推漏掉的数据',
+      title: '给鼎信的推送流程配置失败重试，补推漏掉的数据',
       description:
-        '客户接口偶发超时，工作流 HTTP 请求节点失败后没有重试，漏推了几笔数据。配置重试次数和间隔，并按执行记录补推失败的那几笔。',
+        '客户接口偶发超时，工作流推送这一步的自动处理失败后没有重试，漏推了几笔数据。配置超时、重试次数和间隔，并按执行记录补推失败的那几笔。',
       owner: 'admin',
       createdBy: 'agentB',
       tickets: ['webhookRetry'],
       createdHoursAgo: 26,
       dueHours: 4,
       notes: [
-        { at: 2, text: '已在节点上开启失败重试：3 次，间隔 1 分钟。' },
+        {
+          at: 2,
+          text: '已给推送的自动处理配置重试：共 3 次，间隔从 1 分钟起，已部署。',
+        },
         { at: 8, text: '漏推的 7 笔已列出，等客户确认补推范围。' },
       ],
     },
     {
       key: 'adminScheduleTimezone',
-      title: '把华信服务器的时区改为东八区，核对定时任务',
+      title: '给华信的定时任务写明东八区时区，核对下次执行时间',
       description:
-        '定时任务比设置的时间晚了 8 小时，服务器容器用的是 UTC。在部署配置里设置时区，重启后核对所有定时任务的下次执行时间。',
+        '定时任务比设置的时间晚了 8 小时：计划没有写时区，按默认的 UTC 执行。在每个计划里写明 Asia/Shanghai，部署后在任务管理页核对所有定时任务的下次执行时间。',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['scheduleTimezone'],
@@ -4592,7 +4609,7 @@ const content: DemoContent = {
       notes: [
         {
           at: 10,
-          text: '已设置 TZ=Asia/Shanghai，12 个定时任务的时间都已对上。',
+          text: '12 个计划都已写明 Asia/Shanghai，部署后下次执行时间都已对上。',
         },
       ],
       doneAt: 12,
@@ -4616,7 +4633,7 @@ const content: DemoContent = {
       key: 'adminOfflineUpgrade',
       title: '整理内网环境的离线升级步骤',
       description:
-        '中建的内网环境拉不到镜像和插件。整理在外网导出镜像和插件包、拷入内网后导入并升级的完整步骤，写成内部手册。',
+        '中建的内网环境下载不了依赖和商业插件。整理在能联网的构建机上构建镜像、docker save 导出、拷入内网 docker load 后升级的完整步骤，写成内部手册。',
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['offlineUpgrade'],
@@ -4629,7 +4646,7 @@ const content: DemoContent = {
       key: 'adminMigrationPlan',
       title: '给华信出 NocoBase 2 迁到 3 的迁移方案',
       description:
-        '华信计划把工单系统从 NocoBase 2 迁到 3。梳理数据表、附件和工作流的迁移顺序，评估停机时间，出一份方案和排期。',
+        '华信计划把工单系统从 NocoBase 2 迁到 3。梳理在 3 上重建数据表、页面和工作流的范围，以及业务数据和附件的导入顺序，评估停机时间，出一份方案和排期。',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['migrationPlan'],
@@ -4638,7 +4655,7 @@ const content: DemoContent = {
       notes: [
         {
           at: 24,
-          text: '方案已发给客户，按先测试环境、再正式环境的顺序执行。',
+          text: '方案已发给客户：先在测试环境重建应用并演练导入，再切换正式环境。',
         },
       ],
       doneAt: 30,
@@ -4647,7 +4664,7 @@ const content: DemoContent = {
       key: 'adminV2License',
       title: '核对华信 NocoBase 2 企业版的升级期',
       description:
-        '华信是 NocoBase 2 企业版用户，想直接用 NocoBase 3。核对其升级期是否还在有效期内，确认后告诉客户怎么激活。',
+        '华信是 NocoBase 2 企业版用户，想直接用 NocoBase 3。核对其升级期是否还在有效期内，确认后为客户开通 NocoBase 3 的访问凭证。',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['v2License'],
@@ -4681,489 +4698,124 @@ const content: DemoContent = {
       doneAt: 30,
     },
   ],
-  // The knowledge base: how-tos and FAQs any customer may read in the help space, the team's runbooks and rules in the
-  // internal one. The help articles answer the how-to questions waiting above, and none covers connecting a Kingdee
-  // ERP, which is the gap. Prices and policies stated in the help space are the published ones; anything else says the
-  // website decides.
+  // The knowledge base: the commercial questions the documentation does not answer (editions, support expiry, moving
+  // from NocoBase 2, resale, offline delivery) in the help space, as the website and the license state them; the
+  // team's runbooks and rules in the internal one. How-tos are answered from the documentation (`sources` below), and
+  // nothing covers connecting a Kingdee ERP, which is the gap. Anything the website does not state says it decides.
   articles: [
-    {
-      key: 'backupRestore',
-      space: 'help',
-      title: '备份与恢复（Docker 部署）',
-      content: `NocoBase 的数据分两部分：**数据库**和**上传的文件**（附件、图片）。备份时两者都要备，恢复时也要一起恢复，否则会出现记录还在、附件打不开的情况。
-
-## 需要备份什么
-
-- 主数据库：PostgreSQL、MySQL 等，用数据库自带的工具导出。
-- 上传的文件：使用本地存储时，是应用存储目录（Docker 部署通常是挂载到宿主机的 storage 目录）；使用 S3 兼容存储时，按对象存储的方式备份或开启版本保留。
-- 部署配置：docker-compose 文件和环境变量文件，记下当前使用的镜像版本。
-
-## 每天自动备份
-
-1. 在宿主机上写一个备份脚本：先用 pg_dump（或 mysqldump）导出数据库，再把存储目录打包，文件名带上日期。
-2. 用 crontab 在业务低峰（例如每天凌晨 2 点）执行。
-3. 把备份文件同步到另一台机器或对象存储，不要只放在同一台服务器上。
-4. 保留策略建议：最近 7 天每天一份，最近 4 周每周一份，最近 3 个月每月一份。可按磁盘和合规要求调整。
-5. 每月至少做一次恢复演练，确认备份真的能用。
-
-## 恢复
-
-1. 停止应用容器：\`docker compose stop app\`（服务名以你的 compose 文件为准）。数据库容器保持运行。
-2. 把数据库恢复为备份时的内容：先清空或新建数据库，再用 pg_restore / psql（或 mysql）导入备份。
-3. 用备份的文件覆盖存储目录。
-4. 确认镜像版本和备份时一致，再启动应用容器：\`docker compose up -d\`。
-5. 登录检查关键数据和附件。
-
-> 恢复会把数据回到备份那一刻，之后新增的数据会丢失。恢复前如有需要，先把这段时间的数据导出保存。
-
-## 常见问题
-
-- **恢复需要停服务吗？** 需要停止应用容器，避免恢复过程中有新数据写入；数据库本身不用停。
-- **能不能只备份数据库？** 不建议。附件不在数据库里，只备份数据库会丢附件。
-- **升级前要备份吗？** 每次升级前都要做一次完整备份，回滚时要用到它。`,
-    },
-    {
-      key: 'rollback',
-      space: 'help',
-      title: '升级后插件不兼容：如何回滚到升级前的版本',
-      content: `升级 Core 后，如果自研插件或第三方插件报错，可以先回滚到升级前的版本，等插件适配好再升级。
-
-## 回滚前要知道
-
-- 升级时数据库结构可能已经迁移到新版本，**只换回旧镜像是不够的**，必须同时把数据库恢复到升级前的备份。
-- 因此，升级后新录入的数据会随回滚丢失。回滚前请先把这段时间新增和修改的数据导出（例如在表格区块里按“更新时间”筛选后导出），回滚后再补录或导入。
-- 如果升级前没有做备份，请不要自行回滚，先联系技术支持评估。
-
-## Docker 部署的回滚步骤
-
-1. 导出升级后新增的数据（见上）。
-2. 停止应用容器。
-3. 把 compose 文件里的镜像版本改回升级前的版本号。
-4. 用升级前的备份恢复数据库，并恢复存储目录（参见《备份与恢复（Docker 部署）》）。
-5. 启动应用容器，确认版本号和功能正常。
-6. 补录或导入第 1 步导出的数据。
-
-## 源码部署
-
-切回升级前的代码版本，重新安装依赖并构建，再按同样的方法恢复数据库和存储目录。
-
-## 之后怎么办
-
-- 按新版本的发布说明修改插件（插件接口的调整都会写在发布说明里），在测试环境验证后再升级生产。
-- 使用 Studio 的团队，可以让 Agent 按报错修改插件，通过质量门禁后再合并升级 PR。`,
-    },
-    {
-      key: 'upgrade',
-      space: 'help',
-      title: '升级 NocoBase 的步骤与注意事项',
-      content: `## 升级前
-
-1. 阅读目标版本的发布说明，尤其是“不兼容变更”和插件接口的调整。
-2. 在测试环境先升级一遍，确认自研插件和关键流程正常。
-3. 生产环境升级前做一次完整备份（数据库和上传文件）。
-4. 选在业务低峰的变更窗口进行，提前通知用户。
-
-## Docker 部署
-
-1. 修改 compose 文件里的镜像版本号。
-2. 拉取新镜像：\`docker compose pull\`。
-3. 重启：\`docker compose up -d\`。应用启动时会自动执行数据库迁移，迁移完成前页面可能暂时不可用。
-4. 查看应用日志，确认没有迁移报错，再登录检查。
-
-## 源码部署
-
-拉取新版本代码，安装依赖，执行升级命令后重启。具体命令以官方文档为准。
-
-## 升级后
-
-- 检查插件是否都已启用，自研插件有没有报错。
-- 检查反向代理：如果新版本调整了监听端口或路径，要同步修改 Nginx 等代理的上游配置，否则会出现 502。
-- 检查定时任务和工作流的执行记录是否正常。
-
-## 出问题时
-
-参见《升级后插件不兼容：如何回滚到升级前的版本》。使用 Studio 的团队，可以由 Core 升级 Agent 开升级 PR，经过测试和质量门禁后再发布到生产，并可回滚。`,
-    },
-    {
-      key: 'fieldPermission',
-      space: 'help',
-      title: '设置字段级权限：隐藏字段、禁止导出',
-      content: `同一张数据表，不同角色可以看到和操作不同的字段。例如前台能看到体检报告的状态，但看不到诊断结论。
-
-## 配置步骤
-
-1. 进入角色与权限设置，选择要限制的角色（例如“前台”）。
-2. 在该角色的数据表权限里找到对应的数据表（例如“体检报告”），开启单独配置。
-3. 分别设置每个操作可用的字段：
-   - **查看**：取消勾选“诊断结论”“医生建议”，该角色在列表、详情和关联数据里都看不到这两个字段。
-   - **编辑**：只勾选允许修改的字段。
-   - **导出**：取消勾选不允许导出的字段，导出的文件里不会包含它们。
-4. 保存。
-
-## 常见问题
-
-- **配置后要重新登录吗？** 不需要。权限在服务端校验，保存后用户刷新页面即生效。
-- **页面上还能看到这一列的标题吗？** 没有查看权限的字段不会返回数据。如果区块里配置了这一列，建议给不同角色使用不同的页面或区块，避免出现空列。
-- **通过 API 能绕过吗？** 不能。权限在服务端校验，人和 Agent 遵守同一套规则，API Key 按它所属角色的权限执行。
-- **一个用户有多个角色时？** 按角色设置的规则合并生效，请检查用户的所有角色。`,
-    },
-    {
-      key: 'dataScope',
-      space: 'help',
-      title: '用数据范围让用户只看到自己负责的数据',
-      content: `数据范围决定一个角色在某张数据表上能看到、修改哪些记录，常用于“店长只看本店”“工程师只看自己负责的站点”“校区教务只看本校区”。
-
-## 配置步骤
-
-1. 进入角色与权限设置，选择角色，打开对应数据表的权限。
-2. 在查看（以及编辑、删除）操作上设置数据范围，例如：
-   - 负责人 **等于** 当前用户；
-   - 门店 **等于** 当前用户的所属门店；
-   - 所属站点的负责人 **包含** 当前用户（可以使用关系字段）。
-3. 保存后刷新页面即生效。
-
-## 准备工作
-
-如果条件要用“当前用户的门店、校区、部门”，需要先在用户上维护对应的字段（例如给用户加一个关联门店的字段并填好）。
-
-## 注意
-
-- 关联的数据表要分别设置，例如电站、巡检工单、报修单各自配置。
-- 管理员角色不受数据范围限制，测试时请用实际的业务角色登录。
-- 需要完全独立的应用和数据库时，可以考虑企业版的多租户架构，以官网为准。`,
-    },
-    {
-      key: 'externalDatabase',
-      space: 'help',
-      title: '接入外部数据库作为数据源',
-      content: `NocoBase 可以直接连接已有的数据库，把其中的表作为外部数据源在页面里查看和编辑，不需要把数据迁过来。主数据库和外部数据库支持 SQLite、MySQL、PostgreSQL、SQL Server、Oracle；专业版及以上还支持达梦、人大金仓、OceanBase 等信创数据库。
-
-## 接入步骤
-
-1. 确认 NocoBase 所在的服务器能访问数据库的地址和端口（跨服务器时检查防火墙和白名单）。
-2. 在数据源管理里新增数据源，选择数据库类型，填写地址、端口、数据库名、账号和密码。
-3. 测试连接通过后，选择要接入的表。
-4. 在页面里添加区块时选择这个数据源和表即可。
-
-## 会改动原来的表吗
-
-不会。接入外部数据源时只读取表结构，不会修改原有的表和字段。在 NocoBase 里新增、编辑、删除记录，会直接写入原数据库。
-
-## 账号需要哪些权限
-
-- 只需要查看：对要接入的表授予 SELECT。
-- 需要在页面里编辑：再授予 INSERT、UPDATE、DELETE。
-- 建议单独建一个账号，只授权要接入的表，不要使用数据库管理员账号。
-
-## 性能
-
-大表请在原数据库上为常用的筛选和排序字段建索引。表格区块的默认筛选和排序尽量使用有索引的字段。`,
-    },
-    {
-      key: 'scheduleWorkflow',
-      space: 'help',
-      title: '定时任务工作流：触发时间、时区与重复执行',
-      content: `定时任务用于每天、每周或按固定间隔执行的工作，例如生成日报、发送提醒、生成巡检工单。
-
-## 修改重复周期
-
-打开这条工作流，编辑定时触发器，修改重复周期（每天、每周、自定义表达式）。修改只影响之后的触发，已经执行过的记录不受影响。
-
-## 触发时间不对
-
-如果实际执行时间和设置差了整 8 小时，通常是服务器或容器的时区是 UTC。Docker 部署可以给应用容器设置环境变量 \`TZ=Asia/Shanghai\` 后重启。
-
-## 同一时刻执行了两次
-
-1. 打开工作流的执行记录，看同一时刻是否有两条执行。
-2. 如果是多实例部署，检查是否所有实例都在调度定时任务。
-3. 升级后才出现的，请联系技术支持并提供执行记录截图。
-
-修复之前，可以在工作流开头加一个条件判断（例如“当天已发送过就结束”），避免重复发送或重复生成数据。
-
-## 消息通知
-
-工作流的通知节点支持站内信、邮件、飞书、钉钉。收件人选择“触发者”时，由数据变更或定时任务触发的流程里，触发者可能是系统而不是业务上的申请人，请改为选择记录上的人员字段。`,
-    },
-    {
-      key: 'approvalNotify',
-      space: 'help',
-      title: '审批与通知：让申请人收到审批结果',
-      content: `## 审批节点
-
-在工作流里添加审批节点，设置审批人和审批方式。专业版及以上提供高级审批：多级条件路由、会签或签、加签转交、退回撤回。
-
-## 申请人收不到结果
-
-审批节点本身只通知审批人。要让申请人知道结果，需要在审批节点之后加一个通知节点：
-
-1. 在审批通过和驳回的分支上分别添加通知节点。
-2. 通知方式选择站内信、邮件、飞书或钉钉。
-3. 收件人选择申请记录上的“申请人”字段，而不是“触发者”（数据新增触发时，触发者可能是系统）。
-4. 在通知内容里引用审批结果和审批意见。
-
-## 飞书、钉钉收不到
-
-收件人需要先关联飞书或钉钉账号（例如用对应方式登录过一次，或在用户上维护了对应的用户 ID），否则执行记录里会提示用户未关联账号。`,
-    },
-    {
-      key: 'httpRequestNode',
-      space: 'help',
-      title: '工作流 HTTP 请求节点：超时与失败重试',
-      content: `HTTP 请求节点用来在流程里调用外部系统（ERP、财务、监管平台等）。
-
-## 设置超时
-
-在节点配置里设置超时时间。对方接口慢时适当调大，但不建议超过对方系统的处理能力。
-
-## 失败重试
-
-在节点配置里开启失败重试，设置重试次数和间隔。对方系统短暂不可用（重启、网关超时）时，重试可以避免漏推。
-
-> 从旧版本迁移过来的工作流，请检查重试配置是否还在。
-
-## 漏掉的执行怎么补
-
-1. 打开工作流的执行记录，按状态筛选“失败”和时间段。
-2. 确认失败原因已经排除后，对失败的执行重新执行。
-3. 补完后与对方系统核对数量。
-
-## 签名和证书
-
-调用需要签名的接口时，密钥或证书一般放在变量或密钥配置里。对方更换证书后，要同步更新这里的配置，否则会出现签名校验失败。`,
-    },
-    {
-      key: 'enterpriseSso',
-      space: 'help',
-      title: '企业微信、飞书、钉钉登录与 LDAP、SAML 单点登录',
-      content: `企业级单点登录（SAML 2.0、LDAP、企业微信、飞书、钉钉登录）在专业版和企业版中提供。
-
-## 企业微信、飞书、钉钉
-
-1. 在对应平台的开放平台或管理后台创建应用，取得应用 ID 和密钥。
-2. 在 NocoBase 的认证设置里新增对应的认证方式，填入应用 ID 和密钥，复制回调地址。
-3. 回到平台，把回调地址的域名配置为可信域名。**域名必须完全一致**，包括子域名和端口，否则会提示 redirect_uri 不合法。
-4. 设置用户匹配方式：按手机号或邮箱匹配已有用户，或允许首次登录自动注册。没有匹配到又不允许注册时，会提示账号未绑定。
-
-## LDAP
-
-1. 填写 LDAP 服务器地址、绑定账号和用户搜索范围。
-2. 设置登录名对应的属性（例如 sAMAccountName）。
-3. 目录里删除用户不会自动禁用系统里的账号。员工离职时请在用户管理里禁用账号，也可以用定时工作流定期对比后自动禁用。
-
-## SAML 2.0
-
-在身份提供方配置 NocoBase 的回调地址和实体 ID，把身份提供方的元数据填入 NocoBase。`,
-    },
-    {
-      key: 'apiKey',
-      space: 'help',
-      title: '使用 API Key 调用 HTTP API（含 401 排查）',
-      content: `外部系统可以用 API Key 调用 NocoBase 的 HTTP API。
-
-## 创建 API Key
-
-1. 在 API Key 管理里新建，选择 Key 所属的角色和有效期。
-2. 复制生成的密钥，只显示一次，请妥善保存。
-3. Key 的权限等于它所属角色的权限。
-
-## 调用
-
-在请求头中携带：\`Authorization: Bearer <你的 API Key>\`。接口文档页面可以直接调试。
-
-## 返回 401 时逐项检查
-
-1. 请求头名称是否为 Authorization，前缀是否为“Bearer ”加一个空格。
-2. 密钥是否完整，没有多余的换行或空格。
-3. Key 是否已过期或被删除。
-4. 请求的地址是否包含应用的路径前缀（部署在子路径下时）。
-5. 返回 403 而不是 401 时，是 Key 所属的角色没有这个操作的权限。
-
-## 有效期与吊销
-
-创建时可以选择有效期。删除 Key 后立即失效，正在使用它的下一次调用就会被拒绝。登录会话的有效期可以在认证设置里调整。`,
-    },
-    {
-      key: 'fileStorage',
-      space: 'help',
-      title: '文件存储：本地与 S3 兼容存储、大文件上传',
-      content: `文件可以存在服务器本地，也可以存在 S3 兼容的对象存储里。
-
-## 切换到对象存储
-
-1. 新增一个 S3 兼容存储，填写地址、桶、访问密钥。
-2. 把它设为默认存储，之后上传的文件会存到这里。
-3. **不要删除原来的本地存储**。已有附件仍然记录在原存储上，删除后会打不开。
-
-## 上传大文件失败
-
-上传到快结束时失败，常见原因是反向代理（Nginx 等）的限制：
-
-- 调大请求体大小限制（client_max_body_size）。
-- 调大读写超时。
-- 内网有多层代理时，每一层都要检查。
-
-## 自研插件处理大文件
-
-不要把整个文件读入内存再写入存储，请使用流式读写，避免进程内存溢出。`,
-    },
-    {
-      key: 'importExcel',
-      space: 'help',
-      title: '导入 Excel 的模板与常见错误',
-      content: `## 导入步骤
-
-1. 在表格区块的导入操作里下载模板。
-2. 按模板填写数据，不要修改表头。
-3. 上传文件，等待导入结果；失败时会提示出错的行。
-
-## 常见错误
-
-- **第 N 行格式错误**：检查这一行有没有多余的空格（尤其是手机号、编号末尾）、邮箱是否多了点或少了 @。
-- **日期格式不正确**：Excel 把这一列存成了文本。把整列设置为日期格式后重新导入。带时区的日期写法请先转成不带时区的日期。
-- **关联字段找不到**：关联字段填的是对方记录的标题字段值，请确认对方记录已经存在且名称一致。
-- **重复**：字段设为唯一后，重复的值会导入失败。
-
-## 导出
-
-导出的数字和日期类型跟随字段类型。如果金额导出后是文本，说明字段建成了文本类型，需要改为数字字段。`,
-    },
     {
       key: 'editions',
       space: 'help',
       title: 'NocoBase 3 的版本与购买方式',
-      content: `NocoBase 3 由三部分组成：开源免费的 **NocoBase Core**（应用底座）、商业的 **NocoBase Studio**（让团队带领 Agent 团队开发、测试、发布的治理平台），以及开源免费的 **NocoBase Solution**（基于 Core 构建、内置业务 Agent 的业务应用）。
+      content: `NocoBase 3 由三部分组成：开源免费的 **NocoBase Core**（应用底座）、商业的 **NocoBase Studio**（人与 Agent 协同开发的治理平台），以及开源免费的 **Solution**（基于 Core 构建、内置业务 Agent 的业务应用，例如 NocoCRM、NocoITAM）。
 
 ## 版本
 
 | 版本 | 价格 | 说明 |
 | --- | --- | --- |
-| 社区版 | 免费 | 包含 Core 全部能力和全部 Solution，可用于生产和商业交付，提供文档和社区支持 |
-| 专业版 | ¥50,000，一次性购买 | 增加 Studio、高级审批、信创数据库、企业级单点登录、Core 升级 Agent、质量门禁、成本控制，以及一次部署服务；含 1 年升级和技术支持，首次响应 12 小时内 |
-| 企业版 | 按需报价 | 在专业版基础上增加跨环境发布、审计日志、集群与高可用、多租户架构、离线交付等；优先支持，首次响应 4 小时内，含 3 天的部署、培训和实施服务 |
+| 社区版 | 免费 | 包含 Core 全部基础能力、项目脚手架与开发技能，以及全部 Solution 应用和其中的业务 Agent；可用于生产和商业交付，提供文档与社区支持 |
+| 专业版 | ¥50,000，一次买断 | 增加 Studio（调度 Agent 团队、合并前检查评审与人工验收、技能、知识库和项目记忆、手机上提需求和验收）、Core 商业插件（高级审批、信创数据库、企业 SSO），以及由 NocoBase 团队完成的一次部署服务；含 1 年升级与技术支持，首次响应不超过 12 小时 |
+| 企业版 | 联系销售报价，一次买断 | 在专业版基础上增加质量计划（内置 8 种测试方式）、部署审批与成本控制、集群与高可用、多租户和多应用架构、审计日志、离线交付；含 1 年优先支持，首次响应不超过 4 小时，以及 3 天的部署、培训和实施服务 |
 
-商业版是一次性购买的永久授权。服务器、大模型和 Coding Agent 由客户自行选择并直接付费。
+商业版是一次付费的永久授权，没有年费。Studio 不单独销售，只包含在专业版和企业版中。服务器、大模型和 Coding Agent 由客户自行选择并直接付费。
 
-价格和权益以官网为准。需要先试用时，可以申请开通包含全部商业插件的 48 小时沙箱。`,
+## 怎么选
+
+只需要用 Studio 开发和交付，选专业版；需要集群与高可用、多租户、审计日志、离线交付，或者质量计划、部署审批、成本控制，选企业版。
+
+## 购买与试用
+
+价格和权益以官网为准。Studio 的镜像和访问授权需要联系 NocoBase 获取；想先试用或了解企业版报价，请联系销售。社区版可以直接免费开始使用。
+
+详见官方网站：[版本与价格](https://www.nocobase.com/zh-CN/pricing/)`,
     },
     {
       key: 'supportExpiry',
       space: 'help',
       title: '升级与技术支持到期后怎么办',
-      content: `商业版授权永久有效，不会过期。购买时包含 1 年的升级和技术支持。
+      content: `商业版授权永久有效，一次付费，没有年费，不会过期。购买时包含 1 年的升级与技术支持（企业版为优先支持）。
 
 ## 到期后
 
-- 系统继续正常运行，已有功能不受影响。
-- 不能再获取到期后发布的新版本升级，也不再享有购买时包含的技术支持。
-- 可以随时单独续购升级和技术支持，不要求连续购买。
+- 系统照常运行，已有功能不受影响。
+- 不再获得之后发布的新版本，也不再享有购买时包含的技术支持。
+- 想继续获得新版本和技术支持，可以随时单独购买升级和支持服务，不要求连续购买。
+
+在升级与技术支持有效期内，除了升级自己的系统，也可以升级交付给客户的应用中的商业插件；到期后这一项同样需要续购后才能继续。
 
 ## 续购期间出现问题
 
 续购流程未完成时，可以先提交工单说明情况，我们会告知可提供的支持方式和费用。
 
-具体条款以官网和购买合同为准。`,
+具体条款以官网和购买合同为准。
+
+详见官方网站：[版本与价格](https://www.nocobase.com/zh-CN/pricing/)、[许可协议](https://www.nocobase.com/zh-CN/license/)`,
     },
     {
       key: 'v2ToV3',
       space: 'help',
       title: 'NocoBase 2 商业版用户如何使用 NocoBase 3',
-      content: `- 升级期内的 NocoBase 2 商业版用户，可以直接使用 NocoBase 3，无需重新购买。
+      content: `- NocoBase 2 的专业版或企业版用户，只要还在升级有效期内，就可以直接使用 NocoBase 3，不用重新购买。标准版不包含在内。
 - NocoBase 2.x 和 3.x 会长期并行维护，可以按自己的节奏迁移。
-- 在 NocoBase 3 的环境中使用原授权重新激活即可。
+- 在 NocoBase 3 上使用商业功能（例如 Studio、商业插件）需要的访问授权，请提交工单或联系我们获取。
+
+## 迁移前要知道
+
+NocoBase 2 的表、页面、权限和工作流是保存在数据库里的配置；NocoBase 3 里它们都是代码，放在你自己的仓库里，由 Agent 编写。所以两者不能直接升级：迁到 3 相当于在 3 上重新开发这个应用，再把业务数据导入。官方的迁移方法和工具尚在整理中，发布后以官方文档为准。
 
 ## 迁移建议
 
-1. 在测试环境演练：先迁结构和配置，再迁业务数据，最后迁附件。
-2. 附件量大时分批迁移，切换前后可以持续进行。
-3. 切换安排在夜间变更窗口，最后迁移增量数据。
-4. 迁移前后都做完整备份。
+1. 先对照官方的功能对应关系，确认每项功能在 3 中由哪个插件或代码实现，例如工作流改为写在代码里的流程，审批使用商业版审批插件。
+2. 在测试环境里用 3 重新搭建应用，让 Agent 按原系统的表结构写迁移文件、实现页面和权限。
+3. 在测试环境演练业务数据和附件的导入，附件量大时分批进行。
+4. 切换安排在变更窗口，最后导入增量数据；导入前后都做完整备份。
 
-是否在升级期内、授权如何激活等，以官网说明和授权页面为准。`,
+是否在升级有效期内，以官网说明和购买记录为准。
+
+详见官方文档：[NocoBase 2 与 NocoBase 3](https://docs.nocobase.com/zh-CN/faq/from-v2/)`,
     },
     {
       key: 'resale',
       space: 'help',
       title: '用商业版构建的应用能否销售给客户',
-      content: `- 使用专业版或企业版构建的应用，可以销售给任意数量的客户，不需要额外付费。
-- 但专业版、企业版本身以及 Studio，不能部署给未经授权的公司使用。
-- 商业版为自部署产品。
-- Studio 不单独销售，包含在专业版和企业版中。
+      content: `- 使用专业版或企业版开发的业务应用，可以出售给任意数量的客户，不需要向 NocoBase 支付额外费用；应用数量、客户数、用户数和 Agent 数量也不受限制。
+- 可以把开发好的应用连同其中用到的商业插件部署到客户的服务器上，或者托管后以服务方式提供给客户使用，这不需要另外购买授权。
+- 客户只能在交付给他的应用里使用这些商业插件；客户可以自己或委托他人继续开发这个应用。
+- 不能把专业版、企业版本身分发给未获授权的公司，也不能把授权的许可密钥、访问令牌交给客户用于运行交付应用以外的用途。
+- Studio 不单独销售，只包含在专业版和企业版中，仅供持有授权的公司在自己的服务器上使用；不能为客户部署 Studio，也不能以托管等任何形式提供给客户。客户的人员可以在你的 Studio 里参与需求确认和验收，但不能用它开发自己的项目。
+- 客户想自己使用 Studio，需要自行购买专业版或企业版，可以向 NocoBase 或其代理商购买。
 
-如果要给每个客户单独部署并使用商业版功能，需要为这些部署购买授权。合作伙伴可以代客户采购，授权登记在客户名下。
+具体以授权协议和官网为准。
 
-具体以授权协议和官网为准。`,
-    },
-    {
-      key: 'studioStart',
-      space: 'help',
-      title: 'Studio 入门：项目、运行环境与 Agent 团队',
-      content: `Studio 是让团队带领 Agent 团队开发、测试、发布业务系统的治理平台，包含在专业版和企业版中。
-
-## 上手步骤
-
-1. **建项目**：接入应用的代码仓库。
-2. **准备运行环境**：运行环境运行在你们自己的机器上，Studio 负责调度和记录。可以准备多台机器，让 Agent 团队跨机器工作。
-3. **配置 Agent**：为 Agent 配好技能、知识和项目记忆。
-4. **定规则**：设置测试与验收、质量门禁、生产发布审批和成本预算。
-5. **派任务**：在工作台上给 Agent 分派任务，在运行记录里查看过程和用量。
-
-## 任务一直“执行中”
-
-1. 在运行记录里查看任务最后一步的输出和时间。
-2. 检查任务所在的运行环境是否在线。运行环境离线后，任务可能不会自动接续。
-3. 运行环境恢复后重新执行，或把任务转到另一个在线的运行环境。`,
-    },
-    {
-      key: 'upgradeAgent',
-      space: 'help',
-      title: 'Core 升级 Agent 的升级 PR 未通过质量门禁怎么办',
-      content: `Core 发布新版本后，Core 升级 Agent 会为你的应用自动开升级 PR，经过测试和质量门禁后再合并发布。
-
-## 质量门禁失败时
-
-1. 打开 PR，查看质量门禁里失败的检查项和报错。
-2. 常见的是**插件兼容检查**：自研插件用了新版本调整过的接口。对照发布说明修改插件，或让 Agent 按报错修改。
-3. 测试失败时，查看失败的用例，确认是业务逻辑需要调整，还是测试本身需要更新。
-4. 修改后重新运行质量门禁，通过后再合并。
-
-## 不建议的做法
-
-不要跳过质量门禁直接合并到生产。确实需要紧急发布时，按团队的生产发布审批流程处理，并保留回滚方案。`,
-    },
-    {
-      key: 'costControl',
-      space: 'help',
-      title: '成本控制：Agent 因预算用尽暂停后如何恢复',
-      content: `Studio 的成本控制可以按项目、成员和 Agent 设置预算。预算用尽时，相关的 Agent 会暂停，避免费用超支。
-
-## 恢复
-
-1. 在用量统计里查看是哪一级预算用尽（项目、成员还是 Agent）。
-2. 由有权限的人调高预算，或等到下一个预算周期。
-3. 恢复后重新执行被暂停的任务。
-
-## 用量和模型账单对不上
-
-Studio 的用量统计按调用发生的时间记录；模型服务商可能按结算时区或结算周期归集。月底跨月的调用最容易出现差异，请按同一时区和口径核对。模型费用由客户直接向模型服务商支付。`,
+详见官方网站：[许可协议](https://www.nocobase.com/zh-CN/license/)、[版本与价格](https://www.nocobase.com/zh-CN/pricing/)`,
     },
     {
       key: 'offlineDelivery',
       space: 'help',
       title: '内网（离线）环境的部署、升级与授权激活',
-      content: `企业版支持离线（内网）交付。
+      content: `企业版支持在纯内网（离线）环境中部署和升级。下面说明内网里怎样拿到要运行的程序，以及授权怎样激活。
 
 ## 部署和升级
 
-1. 向技术支持获取目标版本的镜像包、插件包和校验文件。
-2. 校验文件完整性后，把镜像导入内网的镜像仓库，插件包放到插件目录。
-3. 把部署文件里的镜像地址改为内网仓库地址，再按《升级 NocoBase 的步骤与注意事项》升级。
+NocoBase 3 的应用镜像或部署包，是用你自己的应用源码构建的。插件和依赖在构建时一起打进去，服务器上不需要再联网下载。
 
-## 授权离线激活
+1. 在一台能联网的构建机上准备源码和依赖。用到商业插件或商业数据库驱动的，按授权交付说明取得私有仓库地址和访问令牌后安装。
+2. 构建：
+   - Docker：\`docker build -t my-app:<版本> .\`，再用 \`docker save -o my-app.tar my-app:<版本>\` 导出镜像文件。
+   - PM2（app-installer）：\`pnpm build --target linux-x64 --node-version 24 --tar\`，得到部署包 \`storage/exports/dist.tar.gz\`。
+3. 把文件拷入内网后核对校验值，确认文件完整。
+4. 导入并部署：
+   - Docker：\`docker load -i my-app.tar\`，或推送到内网的镜像仓库，再把 compose 文件里的镜像改为新标签或内网仓库地址。
+   - PM2：服务器需要能从内网的 npm 镜像源获取 \`@nocobase/app-installer\`，再用它安装或升级部署包。
+5. 升级时，先按官方文档[升级 NocoBase Core](https://docs.nocobase.com/zh-CN/guides/upgrade-core/)升级源码并验证，再按上面的方式发布新版本，发布前做好完整备份。
 
-1. 在授权页面复制机器码，发给技术支持。
-2. 收到离线激活文件后，在同一页面上传。
-3. 更换服务器、网卡等硬件后，机器码可能变化，需要重新生成激活文件。`,
+Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker load -i <镜像包>\` 导入。
+
+## 授权激活
+
+离线环境的授权激活方式，以授权交付说明为准。生产环境不能联网时，请提前联系技术支持，确认激活需要提供的信息。更换服务器或迁移环境前，也请先联系技术支持，确认是否需要重新激活。
+
+详见官方文档：[使用 Docker 部署](https://docs.nocobase.com/zh-CN/core/tutorials/deploy-with-docker/)`,
     },
     // The team's own.
     {
@@ -5178,11 +4830,11 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
 
 - 1000 元及以下：支持主管审批。
 - **超过 1000 元：必须经财务审批**，支持主管先审，财务复核到账记录后再批准。
-- 授权本身一经激活不退款；未激活的重复购买可以退。
+- 授权一经开通使用不退款；未开通的重复购买可以退。
 
 ## 流程
 
-1. 核对订单、付款记录和授权激活情况，在工单里写内部备注。
+1. 核对订单、付款记录和授权开通情况，在工单里写内部备注。
 2. 发起退款审批，写明金额、原因和原支付方式。
 3. 审批通过前，不向客户承诺退款时间和金额；只说“正在核对、审批后告知”。
 4. 审批通过后由财务原路退回，一般 5 个工作日内到账，再回复客户。
@@ -5232,18 +4884,18 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       title: '事故手册：Core 升级后定时任务重复触发',
       content: `## 现象
 
-升级到最新的 Core 后，定时任务工作流在同一时刻执行两次：提醒邮件发两封、日报发两遍、定时生成的工单多一份。客户的说法各不相同，注意识别是同一个问题。
+升级到最新的 Core 后，定时任务在同一计划时间触发两次：提醒邮件发两封、日报发两遍、定时生成的工单多一份。客户的说法各不相同，注意识别是同一个问题。
 
 ## 判断
 
-1. 请客户提供执行记录截图：同一时刻两条执行，时间只差几毫秒。
-2. 确认是单实例部署（多实例部署另行排查调度配置）。
+1. 请客户提供任务管理页的触发记录截图：同一计划时间两条记录，时间只差几毫秒。
+2. 确认是单实例部署（多实例部署先确认各实例共用 Redis 执行后端，再另行排查）。
 3. 确认是最近一次 Core 升级后才出现。
 
 ## 处理
 
 1. 把工单关联到研发任务“排查 Core 升级后定时任务重复触发”，不要各自新建任务。
-2. 告诉客户临时办法：在工作流开头加条件判断，当天已执行过的就结束。
+2. 告诉客户临时办法：让开发者在任务执行时先检查，同一计划时间已处理过的就跳过。
 3. 协助清理重复数据：按创建时间和业务字段筛选后批量删除；重复发出的邮件向客户说明原因。
 4. 补丁发布后，通知所有关联工单的客户升级，并确认不再重复。
 
@@ -5255,11 +4907,11 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       key: 'workflowBacklog',
       space: 'internal',
       title: '排查手册：工作流执行积压与失败',
-      content: `1. 看执行记录：失败的节点、报错、开始和结束时间。
+      content: `1. 看流程管理里的执行记录：失败的步骤、报错、开始和结束时间。
 2. 积压：检查异步执行的并发设置和工作进程数量，大促等高峰提前调高。
-3. HTTP 请求节点失败：区分对方超时（504）、对方拒绝（4xx）和签名错误；检查超时和失败重试配置，从旧版本迁移的工作流重点检查重试是否丢失。
-4. 补数据：原因排除后，按时间段筛选失败执行重新执行，完成后与对方系统核对数量。
-5. 条件节点过滤掉数据：检查条件引用的字段和映射表（新门店、新设备经常漏登记）。`,
+3. 调用外部接口失败：区分对方超时（504）、对方拒绝（4xx）和签名错误；检查这一步自动处理的超时和重试配置，从 NocoBase 2 重做的工作流重点检查是否漏了重试。
+4. 补数据：原因排除后，在流程管理里按时间段筛选失败执行重新执行；对方已处理成功、只是后续受阻的选择继续执行，避免重复推送；完成后与对方系统核对数量。
+5. 流程里的条件过滤掉数据：检查条件引用的字段和映射表（新门店、新设备经常漏登记）。`,
     },
     {
       key: 'upgradeFailure',
@@ -5269,18 +4921,18 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
 2. 迁移报错：多为自研插件或手工改过的表结构与新版本冲突。记录报错的表和字段，提给研发；需要恢复业务时按回滚流程处理（镜像和数据库备份一起回退）。
 3. 容器反复重启：检查环境变量是否齐全、数据库能否连接、磁盘是否已满。
 4. 升级后 502：应用本身正常但代理报错，多半是监听端口或路径变了，客户反向代理的上游没有同步修改。
-5. 插件报错：对照发布说明里的插件接口调整，告诉客户修改方法；使用 Studio 的客户可以让 Agent 修改后过质量门禁。
+5. 插件报错：对照发布说明里的插件接口调整，告诉客户修改方法；使用 Studio 的客户可以让 Agent 修改后通过合并前检查。
 6. 客户没有升级前备份时，不要指导客户自行回滚，升级给主管评估。`,
     },
     {
       key: 'ssoTroubleshooting',
       space: 'internal',
       title: '排查手册：企业 SSO 登录失败',
-      content: `- **redirect_uri 不合法**（企业微信、飞书、钉钉）：回调域名和可信域名不完全一致，常见是少了子域名或带了端口。
-- **账号未绑定**：用户匹配方式没有开（按手机号、邮箱匹配），或用户上没有对应的手机号、邮箱。
-- **LDAP 登录失败**：先用绑定账号测试连接，再检查用户搜索范围和登录名属性；离职用户不会自动禁用，需要客户自己处理或用定时工作流同步。
+      content: `- **redirect_uri 不合法**（企业微信、飞书、钉钉）：回调域名和可信域名不完全一致，常见是少了子域名或带了端口；回调地址由 app.publicOrigin 生成，也要核对它。
+- **账号未绑定**：server/config/auth.ts 里关闭了首次登录自动创建账号，这个外部账号又没有关联到已有用户。
+- **LDAP 登录失败**：先用绑定账号测试连接，再检查用户搜索范围和登录名属性；离职用户不会自动停用，需要客户在用户管理里停用，或加定时任务同步。
 - **SAML**：核对实体 ID、回调地址和证书是否过期。
-- 企业级单点登录是专业版及以上的功能，社区版客户要先确认版本。`,
+- 登录方式由开发者写在 server/config/auth.ts 里，认证插件内置，不分版本；先确认客户的应用是否已接入这种登录方式。`,
     },
     {
       key: 'largeTable',
@@ -5288,7 +4940,7 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       title: '排查手册：大表页面慢',
       content: `1. 问清楚：哪个页面、哪张表、数据量、默认筛选和排序、什么时段慢。
 2. 拿慢查询：主数据库看慢查询日志；外部数据源请客户 DBA 提供。
-3. 常见原因：按没有索引的字段筛选或排序；默认按关联字段排序；表格区块一次加载太多列和关联数据；自动刷新太频繁。
+3. 常见原因：按没有索引的字段筛选或排序；默认按关联字段排序；列表页一次加载太多列和关联数据；自动刷新太频繁。
 4. 处理：给常用筛选和排序字段加索引（会锁表的安排在变更窗口）；默认排序改为有索引的字段；减少默认加载的关联字段；调低自动刷新频率。
 5. 高峰期整体超时：检查容器资源和数据库连接池，评估只读副本和多实例部署（集群与高可用是企业版功能）。`,
     },
@@ -5304,14 +4956,26 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
     {
       key: 'licenseCheck',
       space: 'internal',
-      title: '授权核对：重复购买、激活与多套部署',
-      content: `- 重复购买：核对两笔订单、付款记录，以及授权是否已激活。未激活的那一笔按退款流程处理（超过 1000 元需财务审批）。
+      title: '授权核对：重复购买、开通与多套部署',
+      content: `- 重复购买：核对两笔订单、付款记录，以及授权是否已开通使用。未开通的那一笔按退款流程处理（超过 1000 元需财务审批）。
 - 续购重复付款：服务期只按一笔延长，另一笔按退款流程处理。
-- 多套部署：每套使用商业版功能的独立部署都需要授权，报价交给销售。
-- 离线激活：客户提供机器码，生成离线激活文件；更换硬件后机器码会变。
-- NocoBase 2 客户：升级期内可以直接使用 NocoBase 3，在 3 的环境里重新激活原授权。`,
+- 多套部署：为客户交付的应用可以连同其中的商业插件部署到客户服务器或托管提供，不需要另买授权；客户要自己用 Studio 的，须自行购买，报价交给销售。
+- 离线环境：商业插件和驱动在能联网的构建机上用私有仓库令牌安装，打进镜像或部署包后拷入内网；内网里不需要访问私有仓库。
+- NocoBase 2 客户：专业版或企业版在升级有效期内可以直接使用 NocoBase 3（标准版不含），核对后为其开通 3 的访问凭证（NocoBase Pro token）。`,
+    },
+  ], // The vendor's own documentation, kept as an external document source: the dataset's how-to questions (backups,
+  // rolling back an upgrade, field permissions, an external database) are answered from it.
+  sources: [
+    {
+      key: 'nocobaseDocs',
+      title: 'NocoBase 文档',
+      url: 'https://docs.nocobase.com/',
+      kind: 'sitemap',
+      pathPrefix: '/zh-CN/',
+      frequency: 'daily',
     },
   ],
+
   approvals: [
     {
       key: 'promoCompensation',
@@ -5334,7 +4998,7 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       item: 'discount',
       amount: 42500,
       description:
-        '鼎信为实施合作伙伴，为其客户项目采购专业版，申请按合作伙伴八五折报价 42,500 元。',
+        '鼎信为实施合作伙伴，为其客户项目采购专业版，申请在官网价 50,000 元基础上按合作伙伴八五折报价，即 42,500 元。',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 46,
@@ -5360,9 +5024,9 @@ Studio 的用量统计按调用发生的时间记录；模型服务商可能按�
       key: 'licenseQuote',
       ticket: 'licenseQuota',
       item: 'other',
-      amount: 50000,
+      amount: 15000,
       description:
-        '恒通三号基地独立部署的授权报价，暂按 50,000 元起草，待客户确认网络和发布方案后提交。',
+        '恒通三号基地沿用现有企业版授权，独立部署需离线交付；按现场部署 5 人·天起草服务报价 15,000 元，待客户确认网络和发布方案后提交。',
       applicant: 'agentA',
       approver: 'supervisor',
       createdHoursAgo: 27,

@@ -25,6 +25,7 @@ import {
   ABANDONED_AFTER,
   isRunning,
   MOST_PAGES,
+  removeSource,
   pathsOf,
   SOURCE_KINDS,
 } from '../../support/knowledge-sources/sync.js';
@@ -521,38 +522,11 @@ export function knowledgeSourceRoutes(options: {
       const { sourceId } = c.req.valid('param');
       const row = await find(sourceId);
       if (isRunning(row)) throw syncing();
-      const docs = options.knowledge().docs;
-      const reader = { userId: userIdOf(c) };
-      const pages = await root()
-        .query.selectFrom('supportKnowledgePages')
-        .select(['docId'])
-        .where('sourceId', '=', sourceId)
-        .execute();
-      // Whatever its folder still holds goes too, whether or not a page row points at it, then the folder itself.
-      const folderId = str(row.folderId);
-      const held = folderId
-        ? (await docs.tree(reader, EXTERNAL_SPACE)).spaces
-            .flatMap((space) => space.docs)
-            .filter((doc) => doc.parentId === folderId)
-            .map((doc) => doc.id)
-        : [];
-      for (const id of [
-        ...new Set([...pages.map((page) => str(page.docId)), ...held]),
-        folderId,
-      ].filter(Boolean)) {
-        const doc = await docs.get(reader, id).catch(() => null);
-        if (doc && !doc.archivedAt) await docs.archive(reader, id);
-      }
-      await database.transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportKnowledgePages')
-          .where('sourceId', '=', sourceId)
-          .execute();
-        await connection.query
-          .deleteFrom('supportKnowledgeSources')
-          .where('id', '=', sourceId)
-          .execute();
-      });
+      await removeSource(
+        { database, knowledge: options.knowledge },
+        { userId: userIdOf(c) },
+        sourceId,
+      );
       return c.body(null, 204);
     },
   );

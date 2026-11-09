@@ -247,6 +247,20 @@ export interface DemoArticle {
   readonly content: string;
 }
 
+/**
+ * A site whose pages the agents answer from (.agents/rules/knowledge-sources.md), such as the vendor's own
+ * documentation: the dataset's how-to questions are answered from it rather than from help articles.
+ */
+export interface DemoSource {
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
+  readonly kind: 'sitemap' | 'page';
+  /** Folders kept, one per line; none keeps every page. */
+  readonly pathPrefix?: string;
+  readonly frequency: 'daily' | 'weekly';
+}
+
 export interface DemoContent {
   readonly language: DemoLanguage;
   readonly staff: readonly DemoStaff[];
@@ -259,6 +273,7 @@ export interface DemoContent {
   readonly tasks: readonly DemoTask[];
   readonly approvals: readonly DemoApproval[];
   readonly articles: readonly DemoArticle[];
+  readonly sources: readonly DemoSource[];
   readonly mailbox: DemoMailbox;
   readonly mails: readonly DemoMail[];
 }

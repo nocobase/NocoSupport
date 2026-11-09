@@ -11,11 +11,13 @@ import {
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
+import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
+import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
 import {
@@ -32,6 +34,19 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
   },
+});
+
+// The dataset adds the vendor's documentation as a document source and starts syncing it: here no site is read, the
+// sync failing at once rather than reaching the network.
+beforeAll(() => {
+  knowledgeSourcesRuntime.fetcher = {
+    text: () => Promise.reject(new FetchRefused('FETCH_FAILED')),
+  };
+  knowledgeSourcesRuntime.pauseMs = 0;
+});
+afterAll(() => {
+  knowledgeSourcesRuntime.fetcher = null;
+  knowledgeSourcesRuntime.pauseMs = null;
 });
 
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -935,8 +950,19 @@ test('reimport enables the same demo accounts after removal', async ({
     zhCN.articles.find((article) => article.space === 'internal')!.title,
   );
   expect(fromHelpCenter.every((hit) => hit.scope === 'help')).toBe(true);
+  // The documentation the how-tos are answered from, as a document source of its own; removal takes it away.
+  const docsSources = () =>
+    query()
+      .selectFrom('supportKnowledgeSources')
+      .select(['id', 'title', 'authorId'])
+      .where('url', '=', zhCN.sources[0]!.url)
+      .execute();
+  expect(await docsSources()).toEqual([
+    expect.objectContaining({ title: zhCN.sources[0]!.title }),
+  ]);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
+  expect(await docsSources()).toEqual([]);
   // The plugin deletes no article: removal archives them.
   expect(
     [...(await articlesIn(HELP_SPACE)), ...(await articlesIn(INTERNAL_SPACE))]
@@ -950,6 +976,26 @@ test('reimport enables the same demo accounts after removal', async ({
     .execute();
   expect(demoUsers).toHaveLength(initial.accounts.length);
   expect(demoUsers.every((u) => u.disabledAt)).toBe(true);
+  // One kept already for the same address and folders is used as it is, and stays when the dataset goes.
+  const kept = randomUUID();
+  await query()
+    .insertInto('supportKnowledgeSources')
+    .values({
+      id: kept,
+      title: 'Our docs',
+      url: zhCN.sources[0]!.url,
+      kind: 'sitemap',
+      pathPrefix: zhCN.sources[0]!.pathPrefix ?? null,
+      frequency: 'weekly',
+      enabled: false,
+      authorId: lead.user.id,
+      status: 'idle',
+      pageCount: 0,
+      failedCount: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .execute();
   // Importing again enables the same accounts.
   expect(
     (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
@@ -971,7 +1017,9 @@ test('reimport enables the same demo accounts after removal', async ({
     [...help, ...internal].map((doc) => doc.id).sort(),
   );
   expect(back.every((doc) => !doc.archivedAt)).toBe(true);
+  expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
+  expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
   expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');
 });

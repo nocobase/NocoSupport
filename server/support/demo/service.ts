@@ -72,6 +72,8 @@ export interface SupportDemoDependencies {
   readonly inApp: () => InAppStore | undefined;
   /** Where the dataset's help and internal articles go. */
   readonly knowledge: () => Knowledge;
+  /** Starts a document source's sync in the background, for the sources the dataset adds. */
+  readonly startSource?: (sourceId: string) => Promise<unknown>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -342,6 +344,7 @@ export class SupportDemo {
         accounts: this.deps.accounts(),
         withoutRoles: this.deps.withoutRoles,
         knowledge: this.deps.knowledge(),
+        startSource: this.deps.startSource,
         content: demoContent[language],
         now,
         progress: this.progress,

@@ -25,6 +25,7 @@ import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
 import { deleteFiles, FILES_COLLECTION } from '../files.js';
+import { removeSource } from '../knowledge-sources/sync.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
 import { restartEmptyNumbering } from '../tickets.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
@@ -407,6 +408,33 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     }
   });
   await context.progress(80);
+
+  // The document sources the import added: a sync running is stopped (it stops before its next page, its source no
+  // longer marked as its own), then each is removed as the External documents page removes one.
+  for (const sourceId of tracked.supportKnowledgeSources)
+    try {
+      await root.query
+        .updateTable('supportKnowledgeSources')
+        .set({
+          status: 'idle',
+          syncStartedAt: null,
+          syncTotal: null,
+          syncDone: null,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', sourceId)
+        .execute();
+      await removeSource(
+        { database: context.database, knowledge: () => context.knowledge },
+        { userId: context.actorId },
+        sourceId,
+      );
+    } catch (error) {
+      context.warn('A demo document source could not be removed.', {
+        sourceId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
   // The articles, archived as whoever removes the dataset, who may manage the knowledge base; a later import brings
   // them back. One already archived or gone is passed over.

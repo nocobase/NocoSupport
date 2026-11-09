@@ -235,6 +235,8 @@ export interface DemoImportContext {
   ) => Promise<void>;
   /** Where the help and internal articles go, written as the demo's supervisor. */
   readonly knowledge: Knowledge;
+  /** Starts a source's first sync in the background; absent, its schedule takes it up. */
+  readonly startSource?: (sourceId: string) => Promise<unknown>;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -413,6 +415,7 @@ export async function importDemo(
       });
     });
   await importArticles(context, staff.get('supervisor')!.userId);
+  await importSources(context, staff.get('supervisor')!.userId);
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
@@ -470,6 +473,59 @@ async function importArticles(
         track(connection, 'knowledgeDocs', [id]),
       );
     }
+  }
+}
+
+/**
+ * The sites the agents answer the dataset's how-to questions from, as sources syncing as the demo's supervisor (who may
+ * edit the knowledge base). One already kept for the same address and folders is used as it is and not tracked, so
+ * removal leaves it; a new one is tracked and starts its first sync.
+ */
+async function importSources(
+  context: DemoImportContext,
+  supervisorId: string,
+): Promise<void> {
+  for (const source of context.content.sources) {
+    const pathPrefix = source.pathPrefix ?? null;
+    const existing = await context.database
+      .connection()
+      .query.selectFrom('supportKnowledgeSources')
+      .select(['id', 'pathPrefix'])
+      .where('url', '=', source.url)
+      .execute();
+    if (existing.some((row) => (row.pathPrefix ?? null) === pathPrefix))
+      continue;
+    const id = randomUUID();
+    const now = new Date();
+    await context.database.transaction(async (connection) => {
+      await connection.query
+        .insertInto('supportKnowledgeSources')
+        .values({
+          id,
+          title: source.title,
+          url: source.url,
+          kind: source.kind,
+          pathPrefix,
+          excludePaths: null,
+          frequency: source.frequency,
+          enabled: true,
+          folderId: null,
+          authorId: supervisorId,
+          status: 'idle',
+          pageCount: 0,
+          failedCount: 0,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+      await track(connection, 'supportKnowledgeSources', [id]);
+    });
+    await context.startSource?.(id).catch((error: unknown) =>
+      context.warn('The demo document source could not start syncing.', {
+        sourceId: id,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
   }
 }
 

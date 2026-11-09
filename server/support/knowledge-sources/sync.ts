@@ -334,6 +334,55 @@ export async function resumeAbandoned(
   return taken;
 }
 
+/**
+ * Removes a source: its articles, whatever else its folder holds, and the folder go to the external space's archive,
+ * as `reader`, then its rows are deleted. The caller makes sure no sync is running.
+ */
+export async function removeSource(
+  deps: Pick<SyncDeps, 'database' | 'knowledge'>,
+  reader: { readonly userId: string },
+  sourceId: string,
+): Promise<void> {
+  const root = deps.database.connection();
+  const row = await root.query
+    .selectFrom('supportKnowledgeSources')
+    .select(['folderId'])
+    .where('id', '=', sourceId)
+    .executeTakeFirst();
+  if (!row) return;
+  const docs = deps.knowledge().docs;
+  const pages = await root.query
+    .selectFrom('supportKnowledgePages')
+    .select(['docId'])
+    .where('sourceId', '=', sourceId)
+    .execute();
+  // Whatever its folder still holds goes too, whether or not a page row points at it, then the folder itself.
+  const folderId = str(row.folderId);
+  const held = folderId
+    ? (await docs.tree(reader, EXTERNAL_SPACE)).spaces
+        .flatMap((space) => space.docs)
+        .filter((doc) => doc.parentId === folderId)
+        .map((doc) => doc.id)
+    : [];
+  for (const id of [
+    ...new Set([...pages.map((page) => str(page.docId)), ...held]),
+    folderId,
+  ].filter(Boolean)) {
+    const doc = await docs.get(reader, id).catch(() => null);
+    if (doc && !doc.archivedAt) await docs.archive(reader, id);
+  }
+  await deps.database.transaction(async (connection) => {
+    await connection.query
+      .deleteFrom('supportKnowledgePages')
+      .where('sourceId', '=', sourceId)
+      .execute();
+    await connection.query
+      .deleteFrom('supportKnowledgeSources')
+      .where('id', '=', sourceId)
+      .execute();
+  });
+}
+
 /** Syncs one source now. Answers null when it is already running, or gone. */
 export async function syncSource(
   deps: SyncDeps,
