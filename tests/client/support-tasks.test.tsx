@@ -605,7 +605,7 @@ describe('tasks list', () => {
     });
     await waitFor(() =>
       expect(
-        within(line).getByRole('textbox', {
+        within(line).getByRole('combobox', {
           name: enUS.tasks.external.createLabel,
         }),
       ).toHaveValue('noco/app'),

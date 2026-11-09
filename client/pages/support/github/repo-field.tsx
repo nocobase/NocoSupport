@@ -1,13 +1,9 @@
+import { Autocomplete } from '@base-ui/react';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookIcon, CheckIcon, ChevronDownIcon, LockIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
+import { ComboboxContent, ComboboxList } from '#components/ui/combobox';
 import {
   InputGroup,
   InputGroupAddon,
@@ -21,10 +17,16 @@ interface GithubRepository {
   readonly private: boolean;
 }
 
+// The look of the application's combobox item; Autocomplete has its own item part, so the shared one cannot be used.
+const ITEM_CLASS =
+  "relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
 /**
  * Where a new GitHub issue goes: typed as `owner/repository`, or picked from the repositories the saved token can read
- * that take issues, so a name is not misspelt. Whether one takes a new issue only opening one tells; one typed that is
- * not among them is less likely to, which a line under the field says.
+ * that take issues, so a name is not misspelt. The list opens as the field is clicked and narrows as one types; the
+ * value stays free text, as Base UI's Autocomplete keeps it, rather than a choice a combobox would hold. Whether one
+ * takes a new issue only opening one tells; one typed that is not among them is less likely to, which a line under the
+ * field says.
  */
 export function RepoField({
   id,
@@ -55,56 +57,78 @@ export function RepoField({
   );
   const listed = repos.data?.data ?? [];
   const typed = value.trim().toLowerCase();
+  const exact = listed.some((repo) => repo.fullName.toLowerCase() === typed);
   // Only said once the list is known and has something: GitHub away, or nothing listed, says nothing either way.
-  const unlisted =
-    listed.length > 0 &&
-    typed.includes('/') &&
-    !listed.some((repo) => repo.fullName.toLowerCase() === typed);
+  const unlisted = listed.length > 0 && typed.includes('/') && !exact;
+  const offered = listed.length > 0 && !disabled;
+  // A name already chosen shows the whole list again, so another can be picked without clearing it first.
+  const shown = exact
+    ? listed
+    : listed.filter((repo) => repo.fullName.toLowerCase().includes(typed));
+  const [open, setOpen] = useState(false);
   return (
     <div className='flex flex-col gap-1'>
-      <InputGroup className={className} data-disabled={disabled || undefined}>
-        <InputGroupInput
-          id={id}
-          value={value}
-          autoComplete='off'
-          disabled={disabled}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
-          aria-required={required || undefined}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        {listed.length > 0 && !disabled ? (
-          <InputGroupAddon align='inline-end'>
-            <DropdownMenu>
-              <DropdownMenuTrigger
+      <Autocomplete.Root
+        items={listed}
+        value={value}
+        onValueChange={(next) => onChange(next)}
+        disabled={disabled}
+        openOnInputClick={offered}
+        // Nothing to suggest leaves the field a plain input rather than an empty list over the form.
+        open={open && shown.length > 0}
+        onOpenChange={setOpen}
+        filteredItems={shown}
+        itemToStringValue={(repo: GithubRepository) => repo.fullName}
+      >
+        <InputGroup className={className} data-disabled={disabled || undefined}>
+          <Autocomplete.Input
+            id={id}
+            autoComplete='off'
+            placeholder={placeholder}
+            aria-label={ariaLabel}
+            aria-required={required || undefined}
+            aria-invalid={invalid || undefined}
+            render={<InputGroupInput disabled={disabled} />}
+          />
+          {offered ? (
+            <InputGroupAddon align='inline-end'>
+              <Autocomplete.Trigger
+                aria-label={t('github.pickRepo')}
                 render={
                   <InputGroupButton
                     size='icon-xs'
-                    aria-label={t('github.pickRepo')}
+                    variant='ghost'
+                    className='data-popup-open:bg-transparent'
                   />
                 }
               >
-                <ChevronDownIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-56'>
-                {listed.map((repo) => (
-                  <DropdownMenuItem
-                    key={repo.fullName}
-                    onClick={() => onChange(repo.fullName)}
-                  >
-                    {repo.private ? <LockIcon /> : <BookIcon />}
-                    {repo.fullName}
-                    {repo.fullName.toLowerCase() === typed ? (
-                      <CheckIcon className='ml-auto' />
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </InputGroupAddon>
+                <ChevronDownIcon className='text-muted-foreground' />
+              </Autocomplete.Trigger>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        {offered ? (
+          <ComboboxContent>
+            <ComboboxList>
+              {(repo: GithubRepository) => (
+                <Autocomplete.Item
+                  key={repo.fullName}
+                  value={repo}
+                  className={ITEM_CLASS}
+                >
+                  {repo.private ? <LockIcon /> : <BookIcon />}
+                  {repo.fullName}
+                  {repo.fullName.toLowerCase() === typed ? (
+                    <span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center'>
+                      <CheckIcon />
+                    </span>
+                  ) : null}
+                </Autocomplete.Item>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
         ) : null}
-      </InputGroup>
+      </Autocomplete.Root>
       {unlisted && !invalid ? (
         <p className='text-xs text-muted-foreground'>
           {t('github.repoUnlisted')}

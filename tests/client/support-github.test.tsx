@@ -79,6 +79,7 @@ it('asks for the token the first time and says when GitHub refuses it', async ()
 
   await userEvent.type(screen.getByLabelText(new RegExp(copy.token)), 'nope');
   await userEvent.type(screen.getByLabelText(copy.defaultRepo), 'noco/app');
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(screen.getByRole('button', { name: copy.save }));
   expect(await screen.findByText(copy.refused)).toBeInTheDocument();
   expect(api).toHaveBeenCalledWith(
@@ -107,12 +108,14 @@ it('says under the default repository when GitHub has no such repository', async
 it('picks the default repository from those the token reaches, or takes one typed, saying when it is not among them', async () => {
   settings(manager, connected);
   const repo = await screen.findByLabelText(copy.defaultRepo);
-  await userEvent.click(
-    await screen.findByRole('button', { name: copy.pickRepo }),
-  );
-  await userEvent.click(
-    await screen.findByRole('menuitem', { name: 'noco/docs' }),
-  );
+  await screen.findByRole('button', { name: copy.pickRepo });
+  // Clicking the field opens the list; typing narrows it.
+  await userEvent.clear(repo);
+  await userEvent.click(repo);
+  expect(await screen.findAllByRole('option')).toHaveLength(2);
+  await userEvent.type(repo, 'doc');
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+  await userEvent.click(screen.getByRole('option', { name: 'noco/docs' }));
   expect(repo).toHaveValue('noco/docs');
   expect(screen.queryByText(copy.repoUnlisted)).toBeNull();
   await userEvent.clear(repo);
