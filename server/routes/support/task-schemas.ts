@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isGithubRepo } from '../../providers/support-github/gateway.js';
+
 import { TASK_STATES } from '../../lifecycles/tasks.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { Page, PageSize, Search } from './shared.js';
@@ -155,9 +157,39 @@ export const CreateTaskInput = z
       description:
         'A GitHub issue or pull request for the task to follow from the start, as a link or `owner/repo#12`: its title, description and status are then the issue’s.',
     }),
+    externalRepo: z
+      .string()
+      .trim()
+      .max(255)
+      .refine(isGithubRepo, { message: 'Write it as owner/repository.' })
+      .optional()
+      .meta({
+        description:
+          'A GitHub repository to open a new issue in with the title and description, which the task then follows. Files cannot go with it.',
+      }),
   })
   .superRefine((input, context) => {
-    if (input.externalUrl) {
+    if (input.externalRepo) {
+      // A new issue takes the task's title and description; GitHub could not open our files.
+      if (input.externalUrl !== undefined)
+        context.addIssue({
+          code: 'custom',
+          path: ['externalUrl'],
+          message: 'Follow an issue or open one, not both.',
+        });
+      if (input.fileIds?.length)
+        context.addIssue({
+          code: 'custom',
+          path: ['fileIds'],
+          message: 'Files cannot go to a new issue.',
+        });
+      if (input.title === undefined)
+        context.addIssue({
+          code: 'custom',
+          path: ['title'],
+          message: 'A title is required.',
+        });
+    } else if (input.externalUrl) {
       // Its words are the issue's: nothing of our own to send with it.
       for (const field of ['title', 'description', 'fileIds'] as const)
         if (input[field] !== undefined && input[field] !== null)

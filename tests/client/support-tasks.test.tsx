@@ -546,6 +546,11 @@ describe('tasks list', () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: /GitHub/u }),
     );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubFollow,
+      }),
+    );
     const line = await screen.findByRole('group', {
       name: enUS.tasks.form.followTitle,
     });
@@ -565,6 +570,57 @@ describe('tasks list', () => {
       expect(sent).toEqual([
         {
           externalUrl: 'noco/app#60',
+          ownerId: expect.any(String),
+          dueAt: null,
+        },
+      ]),
+    );
+  });
+
+  it('opens a new GitHub issue in place from the list: a title, Enter to create, in the default repository', async () => {
+    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    const sent: unknown[] = [];
+    createTask = (call) => {
+      sent.push(call.json);
+      return {
+        data: { ...summary, id: 'k-3', number: 31, title: 'Export fails' },
+      };
+    };
+    await render('/tasks/mine');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.tickets.tasks.fromIntegration,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /GitHub/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubOpen,
+      }),
+    );
+    const line = await screen.findByRole('group', {
+      name: enUS.tasks.form.openTitle,
+    });
+    await waitFor(() =>
+      expect(
+        within(line).getByRole('textbox', {
+          name: enUS.tasks.external.createLabel,
+        }),
+      ).toHaveValue('noco/app'),
+    );
+    const title = within(line).getByRole('textbox', {
+      name: enUS.tasks.fields.title,
+    });
+    expect(title).toHaveFocus();
+    await userEvent.type(title, 'Export fails{Enter}');
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          title: 'Export fails',
+          description: null,
+          externalRepo: 'noco/app',
           ownerId: expect.any(String),
           dueAt: null,
         },
@@ -1399,6 +1455,11 @@ describe("ticket's 任务 card", () => {
     const github = await screen.findByRole('menuitem', { name: /GitHub/u });
     expect(github).not.toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(github);
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubFollow,
+      }),
+    );
 
     const dialog = await screen.findByRole('dialog', {
       name: enUS.tasks.form.followTitle,
@@ -1469,6 +1530,11 @@ describe("ticket's 任务 card", () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: /GitHub/u }),
     );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubFollow,
+      }),
+    );
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(
       within(dialog).getByLabelText(
@@ -1514,6 +1580,11 @@ describe("ticket's 任务 card", () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: /GitHub/u }),
     );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubFollow,
+      }),
+    );
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(
       within(dialog).getByLabelText(
@@ -1534,6 +1605,66 @@ describe("ticket's 任务 card", () => {
         name: enUS.tasks.form.linkTaken.replace('{{number}}', 'T-28'),
       }),
     ).toBeNull();
+  });
+
+  it('opens a new GitHub issue from Add task in a dialog of its own: a title, a description and the default repository', async () => {
+    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    const sent: unknown[] = [];
+    createTask = (call) => {
+      sent.push(call.json);
+      return sent.length === 1
+        ? apiError(400, 'GITHUB_NOT_FOUND')
+        : { data: { ...detail, id: 'k-1', title: 'Export fails' } };
+    };
+    await render('/card');
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tickets.tasks.add }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.fromIntegration,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /GitHub/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.githubOpen,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tasks.form.openTitle,
+    });
+    const repo = within(dialog).getByLabelText(
+      new RegExp(enUS.tasks.external.createLabel, 'u'),
+    );
+    await waitFor(() => expect(repo).toHaveValue('noco/app'));
+    expect(
+      within(dialog).getByText(enUS.tasks.form.openHint),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Title/u),
+      'Export fails',
+    );
+    const create = within(dialog).getByRole('button', {
+      name: enUS.actions.create,
+    });
+    await userEvent.click(create);
+    // What GitHub said about the repository, under it.
+    expect(
+      await within(dialog).findByText(enUS.github.repoNotFound),
+    ).toBeInTheDocument();
+    expect(sent[0]).toEqual({
+      title: 'Export fails',
+      description: null,
+      externalRepo: 'noco/app',
+      ownerId: expect.any(String),
+      dueAt: null,
+      ticketIds: ['t-1'],
+    });
+    await userEvent.click(create);
+    await waitFor(() => expect(sent).toHaveLength(2));
   });
 
   it('shows a task as plain text without task view unless it is mine', async () => {

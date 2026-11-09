@@ -2406,6 +2406,8 @@ const zhCN: AppResource = {
       add: '添加任务',
       new: '新建任务',
       fromIntegration: '从集成添加',
+      githubFollow: '关联已有 Issue 或 PR',
+      githubOpen: '新建 Issue',
       notConnected: '未连接',
       link: '关联已有任务',
       empty: '还没有关联的任务。',
@@ -2477,6 +2479,7 @@ const zhCN: AppResource = {
     quickCreate: {
       placeholder: '输入任务标题，按回车创建',
       followPlaceholder: '粘贴 GitHub Issue 或 PR 链接，按回车创建',
+      openPlaceholder: '新 GitHub Issue 的标题，按回车创建',
       descriptionPlaceholder: '添加描述…',
       ticketPlaceholder: '关联工单…',
     },
@@ -2522,6 +2525,9 @@ const zhCN: AppResource = {
       titleRequired: '请输入标题',
       ownerRequired: '请选择负责人',
       followTitle: '跟随 GitHub Issue 或 PR',
+      openTitle: '新建 GitHub Issue',
+      openHint:
+        '标题和描述会作为新 Issue 发送到 GitHub，附件不会发送；之后任务跟随这个 Issue。',
       alreadyFollowed: '任务 {{number}} 已在跟随这个 Issue 或 PR。',
       linkTaken: '关联 {{number}} 到此工单',
       takenOnTicket: '它已关联在本工单上。',

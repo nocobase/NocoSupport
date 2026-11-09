@@ -88,6 +88,7 @@ import {
   refOrRefuse,
   taskExternalRoutes,
 } from './task-external.js';
+import { githubApiError } from './github.js';
 import type { GithubIssue } from '../../providers/support-github/gateway.js';
 import {
   GITHUB_PLATFORM,
@@ -422,6 +423,12 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       }
       // An issue to follow is read before anything is written: GitHub is not called inside the transaction.
       let issue: GithubIssue | null = null;
+      // An issue to open is opened once the operation is claimed, so a repeated request answers the first task
+      // instead of opening a second issue. If the task then cannot be written, the issue stays on GitHub.
+      const openIn = input.externalRepo ?? null;
+      const github = deps.github();
+      const openApp = openIn ? await github.enabledApp() : null;
+      if (openIn && !openApp) throw notConnected();
       if (input.externalUrl) {
         const github = deps.github();
         const app = await github.enabledApp();
@@ -444,6 +451,11 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (transaction) => {
+            if (openIn && openApp)
+              issue = await github.openIssue(openApp, openIn, {
+                title: input.title ?? '',
+                description: input.description || null,
+              });
             const created = await createTask(
               transaction,
               deps.runtime(),
@@ -463,8 +475,10 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           },
         });
       } catch (error) {
-        // Another task following the issue undoes the whole create.
-        throw error instanceof TaskExternalError ? externalError(error) : error;
+        // Another task following the issue undoes the whole create; GitHub's refusal to open one is said as such.
+        throw error instanceof TaskExternalError
+          ? externalError(error)
+          : githubApiError(error);
       }
       c.header('Idempotency-Replayed', String(result.replayed));
       const row = await visibleTask(c, database, result.data.id);

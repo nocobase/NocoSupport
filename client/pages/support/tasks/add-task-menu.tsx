@@ -24,9 +24,12 @@ import {
 } from '../integrations/marks.js';
 import type { TaskExternalPlatform } from './types.js';
 
-/** How the new-task dialog is told to open following an issue: router state, so it never stays in the address. */
+/** What a task added from GitHub does: follow an issue or pull request there, or open a new issue. */
+export type GithubMode = 'follow' | 'open';
+
+/** How the new-task dialog is told which GitHub dialog to be: router state, so it never stays in the address. */
 export interface NewTaskState {
-  readonly follow?: 'github';
+  readonly github?: GithubMode;
 }
 
 /** The platforms planned on the Integrations page, shown here as they are there: coming soon. */
@@ -58,20 +61,38 @@ function IntegrationItems({
   onGithub,
 }: {
   readonly github: boolean;
-  readonly onGithub: () => void;
+  readonly onGithub: (mode: GithubMode) => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <>
-      <DropdownMenuItem disabled={!github} onClick={onGithub}>
-        <Github />
-        {t('navigation.github')}
-        {github ? null : (
+      {github ? (
+        // GitHub asks one more thing: an issue or pull request that is there, or a new issue.
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Github />
+            {t('navigation.github')}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className='min-w-48'>
+            <DropdownMenuItem onClick={() => onGithub('follow')}>
+              <LinkIcon />
+              {t('tickets.tasks.githubFollow')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onGithub('open')}>
+              <PlusIcon />
+              {t('tickets.tasks.githubOpen')}
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      ) : (
+        <DropdownMenuItem disabled>
+          <Github />
+          {t('navigation.github')}
           <DropdownMenuShortcut>
             {t('tickets.tasks.notConnected')}
           </DropdownMenuShortcut>
-        )}
-      </DropdownMenuItem>
+        </DropdownMenuItem>
+      )}
       {PLANNED.map(({ key, mark: Mark }) => (
         <DropdownMenuItem key={key} disabled>
           <Mark className='size-4' />
@@ -86,13 +107,13 @@ function IntegrationItems({
 }
 
 /**
- * Beside New task at the head of the task list: a task added from an integration. Opens on click or hover; GitHub goes
- * to `onGithub`, which opens the line in place as New task does.
+ * Beside New task at the head of the task list: a task added from an integration. Opens on click or hover; GitHub's
+ * choice goes to `onGithub`, which opens the line in place as New task does.
  */
 export function FromIntegrationMenu({
   onGithub,
 }: {
-  readonly onGithub: () => void;
+  readonly onGithub: (mode: GithubMode) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const github = useGithubConnected(true);
@@ -174,7 +195,7 @@ export function AddTaskMenu({
             <DropdownMenuSubContent className='min-w-48'>
               <IntegrationItems
                 github={github}
-                onGithub={() => open('new-task', { follow: 'github' })}
+                onGithub={(mode) => open('new-task', { github: mode })}
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>

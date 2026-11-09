@@ -220,6 +220,21 @@ export class SupportGithubService {
     });
   }
 
+  /**
+   * A new issue on GitHub with a task's words, before there is a task: its description without our attachment links,
+   * which GitHub could not open.
+   */
+  async openIssue(
+    app: Row,
+    repo: string,
+    input: { readonly title: string; readonly description: string | null },
+  ): Promise<GithubIssue> {
+    return this.gatewayOf(app).createIssue(repo, {
+      title: input.title,
+      body: withoutAttachments(input.description),
+    });
+  }
+
   /** A task that can still become external. */
   private async internalTask(
     connection: DatabaseConnection,

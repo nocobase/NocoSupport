@@ -156,13 +156,14 @@ async function send(
   method: string,
   path: string,
   body?: unknown,
+  operationKey = `${Date.now()}.${randomUUID()}`,
 ): Promise<{ status: number; body: Body }> {
   const response = await session.fetch(path, {
     method,
     headers: {
       'content-type': 'application/json',
       origin: 'http://localhost',
-      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      'Idempotency-Key': operationKey,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -692,6 +693,45 @@ test('the webhook takes only what is signed, and applies issues', async ({
     (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data.external
       .syncStatus,
   ).toBe('failed');
+});
+
+test('a task can open a new issue as it is created, once however often it is sent', async ({
+  testApp,
+}) => {
+  const { lead, repo } = await world(testApp);
+  const body = {
+    title: 'Scheduled workflows run twice',
+    description: 'Seen by three customers since the last release.',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: repo,
+  };
+  const before = created.length;
+  const operationKey = `${Date.now()}.${randomUUID()}`;
+  const made = await send(lead, 'POST', '/tasks', body, operationKey);
+  expect(made.status).toBe(201);
+  expect(created.length).toBe(before + 1);
+  expect(created.at(-1)).toEqual({ title: body.title, body: body.description });
+  expect(made.body.data).toMatchObject({
+    title: body.title,
+    description: body.description,
+    external: { kind: 'issue', syncStatus: 'synced' },
+  });
+  expect(made.body.data.external.key).toBe(`${repo}#${500 + created.length}`);
+
+  // The same request again answers the same task, and GitHub is not asked twice.
+  const again = await send(lead, 'POST', '/tasks', body, operationKey);
+  expect(again.body.data.id).toBe(made.body.data.id);
+  expect(created.length).toBe(before + 1);
+
+  // A title is needed, files cannot go, and it is one way or the other.
+  for (const refused of [
+    { ...body, title: undefined },
+    { ...body, fileIds: ['f-1'] },
+    { ...body, externalUrl: `${repo}#1` },
+  ])
+    expect((await send(lead, 'POST', '/tasks', refused)).status).toBe(400);
+  expect(created.length).toBe(before + 1);
 });
 
 test('a task can follow an issue from its creation, or is not created at all', async ({

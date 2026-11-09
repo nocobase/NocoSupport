@@ -2594,6 +2594,8 @@ const enUS = {
       add: 'Add task',
       new: 'New task',
       fromIntegration: 'From an integration',
+      githubFollow: 'Link an issue or pull request',
+      githubOpen: 'New issue',
       notConnected: 'Not connected',
       link: 'Link existing task',
       empty: 'No linked tasks.',
@@ -2669,6 +2671,7 @@ const enUS = {
       placeholder: 'Task title, Enter to create',
       followPlaceholder:
         'Paste a GitHub issue or pull request link, Enter to create',
+      openPlaceholder: 'New GitHub issue title, Enter to create',
       descriptionPlaceholder: 'Add a description…',
       ticketPlaceholder: 'Link tickets…',
     },
@@ -2714,6 +2717,9 @@ const enUS = {
       titleRequired: 'Enter a title',
       ownerRequired: 'Choose an owner',
       followTitle: 'Follow a GitHub issue or pull request',
+      openTitle: 'New GitHub issue',
+      openHint:
+        'The title and the description go to GitHub as a new issue, without attachments; the task then follows it.',
       alreadyFollowed: '{{number}} already follows this issue or pull request.',
       linkTaken: 'Link {{number}} to this ticket',
       takenOnTicket: 'It is linked to this ticket already.',

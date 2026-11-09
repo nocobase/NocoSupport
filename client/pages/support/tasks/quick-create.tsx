@@ -12,7 +12,9 @@ import {
 } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
+import { useListData } from '#hooks/use-list-data';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
@@ -36,8 +38,8 @@ import { type DueErrors, type DueValue, readDue } from './due.js';
 import { DuePicker } from './due-input.js';
 import { TaskMark } from './task-mark.js';
 import { ticketOption } from './ticket-option.js';
-import type { TicketOption } from './types.js';
-import { FromIntegrationMenu } from './add-task-menu.js';
+import type { TaskExternalPlatform, TicketOption } from './types.js';
+import { FromIntegrationMenu, type GithubMode } from './add-task-menu.js';
 
 const FORM_ID = 'task-quick-create';
 
@@ -46,6 +48,7 @@ interface NewTaskInput {
   readonly title?: string;
   readonly description?: string | null;
   readonly externalUrl?: string;
+  readonly externalRepo?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: readonly string[];
@@ -55,7 +58,8 @@ interface NewTaskInput {
 /**
  * New task at the head of the list: clicked, the line opens in place for a title, a description, an owner, a due time and
  * tickets, and Enter in the title creates it, ready for the next one. From an integration → GitHub opens it the same way
- * for a link to an issue or a pull request, whose words the task then takes.
+ * for a link to an issue or a pull request, whose words the task then takes, or for a new issue: a title and a
+ * description that go to GitHub, in a repository beside the owner.
  */
 export function QuickCreateTask({
   onChanged,
@@ -64,7 +68,7 @@ export function QuickCreateTask({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [open, setOpen] = useState<'write' | 'follow' | null>(null);
+  const [open, setOpen] = useState<'write' | GithubMode | null>(null);
   // Each new task starts from a fresh form.
   const [round, setRound] = useState(0);
   if (!open)
@@ -80,13 +84,14 @@ export function QuickCreateTask({
           <PlusIcon data-icon='inline-start' />
           {t('tasks.new')}
         </Button>
-        <FromIntegrationMenu onGithub={() => setOpen('follow')} />
+        <FromIntegrationMenu onGithub={setOpen} />
       </div>
     );
   return (
     <QuickCreateForm
       key={`${open}-${round}`}
       following={open === 'follow'}
+      opening={open === 'open'}
       onChanged={onChanged}
       onCreated={() => setRound((current) => current + 1)}
       onClose={() => setOpen(null)}
@@ -96,12 +101,15 @@ export function QuickCreateTask({
 
 function QuickCreateForm({
   following,
+  opening,
   onChanged,
   onCreated,
   onClose,
 }: {
   /** For a GitHub link in place of a title and a description. */
   readonly following: boolean;
+  /** For a new GitHub issue: the title and the description go there, with no files. */
+  readonly opening: boolean;
   readonly onChanged: () => void;
   readonly onCreated: () => void;
   readonly onClose: () => void;
@@ -121,6 +129,17 @@ function QuickCreateForm({
   );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  // The repository a new issue goes to: the default one unless changed.
+  const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
+    'taskExternalPlatforms',
+    { active: opening },
+  );
+  const [repoTyped, setRepoTyped] = useState<string>();
+  const repo =
+    repoTyped ??
+    platforms.data?.data.find((platform) => platform.platform === 'github')
+      ?.defaultRepo ??
+    '';
   // Everyone starts as the owner of what they create (design §3.3), until they pick another.
   const [picked, setPicked] = useState<{ readonly owner: Named | null }>();
   const me = session
@@ -165,9 +184,14 @@ function QuickCreateForm({
 
   async function create(): Promise<void> {
     const shown = title.trim();
-    if (saving || (pending.blocking && !following)) return;
+    if (saving || (pending.blocking && !following && !opening)) return;
     if (!shown) {
       titleRef.current?.focus();
+      return;
+    }
+    if (opening && !/^[\w.-]+\/[\w.-]+$/u.test(repo.trim())) {
+      showError(t('github.repoInvalid'));
+      document.getElementById(`${FORM_ID}-repo`)?.focus();
       return;
     }
     if (!owner) {
@@ -191,12 +215,20 @@ function QuickCreateForm({
     };
     const json: NewTaskInput = following
       ? { externalUrl: shown, ...linked }
-      : {
-          title: shown,
-          description: description.trim() ? description : null,
-          ...linked,
-          ...(fileIds.length > 0 ? { fileIds } : {}),
-        };
+      : opening
+        ? {
+            // Files cannot go to GitHub: only the words do.
+            title: shown,
+            description: description.trim() ? description : null,
+            externalRepo: repo.trim(),
+            ...linked,
+          }
+        : {
+            title: shown,
+            description: description.trim() ? description : null,
+            ...linked,
+            ...(fileIds.length > 0 ? { fileIds } : {}),
+          };
     if (JSON.stringify(outcome.original?.input) !== JSON.stringify(json))
       letGoOfUnknown();
     setSaving(true);
@@ -236,7 +268,14 @@ function QuickCreateForm({
         reason !== undefined &&
         (EXTERNAL_REASONS.has(reason) || reason === 'INVALID_INPUT')
       ) {
-        showError(t(`tasks.external.errors.${reason}`));
+        // A new issue's repository GitHub does not show is said as one.
+        showError(
+          opening && reason === 'GITHUB_NOT_FOUND'
+            ? t('github.repoNotFound')
+            : opening && reason === 'INVALID_INPUT'
+              ? t('github.repoInvalid')
+              : t(`tasks.external.errors.${reason}`),
+        );
       } else if (reason === 'FILE_NOT_ATTACHABLE') {
         pending.markNotAttachable(unattachableFiles(error));
       } else if (reason === 'TOO_MANY_ATTACHMENTS') {
@@ -292,11 +331,17 @@ function QuickCreateForm({
   return (
     <div
       role='group'
-      aria-label={t(following ? 'tasks.form.followTitle' : 'tasks.new')}
+      aria-label={t(
+        following
+          ? 'tasks.form.followTitle'
+          : opening
+            ? 'tasks.form.openTitle'
+            : 'tasks.new',
+      )}
       className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8'
     >
       <div className='flex min-h-7 items-center gap-3'>
-        {following ? (
+        {following || opening ? (
           <Github
             aria-hidden='true'
             className='size-4 shrink-0 text-muted-foreground'
@@ -316,7 +361,9 @@ function QuickCreateForm({
           placeholder={t(
             following
               ? 'tasks.quickCreate.followPlaceholder'
-              : 'tasks.quickCreate.placeholder',
+              : opening
+                ? 'tasks.quickCreate.openPlaceholder'
+                : 'tasks.quickCreate.placeholder',
           )}
           className='min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground'
           onChange={(event) => setTitle(event.target.value)}
@@ -343,18 +390,41 @@ function QuickCreateForm({
               onSubmit={() => void create()}
               onEscape={escape}
             />
-            <AttachFilesField
-              pending={pending}
-              hideButton
-              hideDone
-              showPolicy={false}
-            />
-            {blocked ? (
-              <p className='text-xs text-muted-foreground'>{blocked}</p>
-            ) : null}
+            {opening ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('tasks.form.openHint')}
+              </p>
+            ) : (
+              <>
+                <AttachFilesField
+                  pending={pending}
+                  hideButton
+                  hideDone
+                  showPolicy={false}
+                />
+                {blocked ? (
+                  <p className='text-xs text-muted-foreground'>{blocked}</p>
+                ) : null}
+              </>
+            )}
           </>
         )}
         <div className='flex flex-wrap items-start gap-2'>
+          {opening ? (
+            <div className='w-full sm:w-52'>
+              <label htmlFor={`${FORM_ID}-repo`} className='sr-only'>
+                {t('tasks.external.createLabel')}
+              </label>
+              <Input
+                id={`${FORM_ID}-repo`}
+                value={repo}
+                autoComplete='off'
+                className='bg-background'
+                placeholder={t('tasks.external.createPlaceholder')}
+                onChange={(event) => setRepoTyped(event.target.value)}
+              />
+            </div>
+          ) : null}
           <div className='w-full sm:w-44'>
             <label htmlFor={`${FORM_ID}-owner`} className='sr-only'>
               {t('tasks.fields.owner')}
@@ -408,7 +478,7 @@ function QuickCreateForm({
             </Button>
             <Button
               type='button'
-              disabled={saving || (pending.blocking && !following)}
+              disabled={saving || (pending.blocking && !following && !opening)}
               onClick={() => void create()}
             >
               {saving ? <Spinner data-icon='inline-start' /> : null}
