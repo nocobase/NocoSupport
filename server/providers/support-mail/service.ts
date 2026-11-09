@@ -32,6 +32,7 @@ import { plainMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
   shownMailBody,
+  mailTitle,
   noSubjectTitle,
   mailDedupKey,
   normalizeMessageId,
@@ -990,7 +991,7 @@ export class SupportMailService {
         {
           title: (
             title?.trim() ||
-            item.message.subject.trim() ||
+            mailTitle(item.message.subject) ||
             noSubjectTitle(item.message)
           ).slice(0, 255),
           description: body.text,

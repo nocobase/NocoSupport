@@ -1103,6 +1103,7 @@ const zhCN: AppResource = {
     repliesTo: '回复的工单',
     wentInto: '转入工单',
     handling: '处理方式',
+    claimAs: '处理方式',
     joinTicket: '加入工单 #{{number}}',
     newTicket: '另建新工单',
     joined: '已加入工单 #{{number}}',

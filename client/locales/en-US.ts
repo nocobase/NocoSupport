@@ -1173,6 +1173,7 @@ const enUS = {
     repliesTo: 'Replies to',
     wentInto: 'Went into',
     handling: 'Handled',
+    claimAs: 'Handle as',
     joinTicket: 'Add to ticket #{{number}}',
     newTicket: 'Create a new ticket',
     joined: 'Added to ticket #{{number}}',

@@ -57,7 +57,7 @@ import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail, RetryResult } from './types.js';
-import { mailText } from './body.js';
+import { mailText, mailTitle } from './body.js';
 import { MailReasonBadge } from './reason-badge.js';
 import { FullBodyNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
@@ -254,9 +254,9 @@ function PendingBody({
     !create &&
     Boolean(contact?.email) &&
     contact!.email!.toLowerCase() !== sender.toLowerCase();
-  // The new ticket's title: the subject, or what the ticket would be called without one, for the person to rename.
+  // The new ticket's title: the subject without reply prefixes and ticket number, or what the ticket would be called without one, for the person to rename.
   const [title, setTitle] = useState(
-    () => item.snapshot.message.subject.trim() || t('mail.noSubject'),
+    () => mailTitle(item.snapshot.message.subject) || t('mail.noSubject'),
   );
   // The new ticket's owner, nobody unless chosen; someone else only for who may assign tickets, as when creating one.
   const [owner, setOwner] = useState<Named | null>(null);
@@ -276,6 +276,9 @@ function PendingBody({
   // The ticket a reply could not go into because its sender is not one of the ticket's contacts: it may join it.
   const joinable =
     item.reason === 'MAIL_THREAD_FORBIDDEN' && item.ticket ? item.ticket : null;
+  // Such mail is added to that ticket unless the person chooses a ticket of its own; only then does it need a title.
+  const [apart, setApart] = useState(false);
+  const joining = Boolean(joinable) && !apart;
   async function claim(again?: ClaimInput, join = false) {
     setBusy(true);
     onBusy(true);
@@ -286,13 +289,16 @@ function PendingBody({
         ? ('new' as const)
         : undefined;
     try {
+      // Joining a ticket leaves its title and owner as they are.
+      const ticket = join
+        ? {}
+        : { title: title.trim(), ownerId: owner?.id ?? null };
       const input =
         again ??
         (create
           ? {
               thread,
-              title: title.trim(),
-              ownerId: owner?.id ?? null,
+              ...ticket,
               companyId: company!.id,
               name,
               phone: phone.trim() || undefined,
@@ -300,8 +306,7 @@ function PendingBody({
             }
           : {
               thread,
-              title: title.trim(),
-              ownerId: owner?.id ?? null,
+              ...ticket,
               contactId: contact!.id,
               phone: (!contact!.phone && phone.trim()) || undefined,
               jobTitle: (!contact!.jobTitle && jobTitle.trim()) || undefined,
@@ -623,7 +628,7 @@ function PendingBody({
           className='mt-3 flex flex-col gap-3 border-t pt-6'
           onSubmit={(e) => {
             e.preventDefault();
-            void claim();
+            void claim(undefined, joining);
           }}
         >
           <UnknownOutcome
@@ -655,65 +660,99 @@ function PendingBody({
           </h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
           <div className={`${GRID} ${FORM_ROWS}`}>
-            <FieldLabel htmlFor='mail-ticket-title'>
-              {t('mail.ticketTitle')}
-              <RequiredMark />
-            </FieldLabel>
-            <Input
-              id='mail-ticket-title'
-              aria-required='true'
-              value={title}
-              maxLength={255}
-              onChange={(e) => setTitle(e.target.value)}
-              disabled={busy || outcome.unknown}
-            />
-            <FieldLabel htmlFor='mail-owner'>
-              {t('tickets.fields.owner')}
-            </FieldLabel>
-            {/* One grid cell: the picker also renders a hidden input. */}
-            <div className='min-w-0'>
-              {assign.can ? (
-                <RemotePicker
-                  id='mail-owner'
-                  path='supportAssignees'
-                  mark={personMark}
-                  value={owner}
-                  onChange={setOwner}
-                  placeholder={t('tickets.unassigned')}
+            {joinable ? (
+              <>
+                <span className='flex items-center text-sm font-medium'>
+                  {t('mail.claimAs')}
+                </span>
+                <ToggleGroup
+                  value={[apart ? 'new' : 'join']}
+                  aria-label={t('mail.claimAs')}
+                  disabled={busy || outcome.unknown}
+                  onValueChange={(value: string[]) => {
+                    if (value[0] === 'new' || value[0] === 'join')
+                      setApart(value[0] === 'new');
+                  }}
+                  className='justify-self-start'
+                >
+                  <ToggleGroupItem value='join'>
+                    {t('mail.joinTicket', { number: joinable.number })}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value='new'>
+                    {t('mail.newTicket')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </>
+            ) : null}
+            {/* A title and an owner are the new ticket's; a ticket being joined keeps its own. */}
+            {joining ? null : (
+              <>
+                <FieldLabel htmlFor='mail-ticket-title'>
+                  {t('mail.ticketTitle')}
+                  <RequiredMark />
+                </FieldLabel>
+                <Input
+                  id='mail-ticket-title'
+                  aria-required='true'
+                  value={title}
+                  maxLength={255}
+                  onChange={(e) => setTitle(e.target.value)}
                   disabled={busy || outcome.unknown}
                 />
-              ) : (
-                <Select
-                  items={[
-                    ...(me
-                      ? [{ value: me.id, label: t('tickets.create.ownerMe') }]
-                      : []),
-                    { value: NOBODY, label: t('tickets.unassigned') },
-                  ]}
-                  value={owner?.id ?? NOBODY}
-                  onValueChange={(value: string | null) =>
-                    setOwner(value && value !== NOBODY ? me : null)
-                  }
-                  disabled={busy || outcome.unknown}
-                >
-                  <SelectTrigger id='mail-owner' className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className={SELECT_CONTENT}>
-                    <SelectGroup>
-                      {me ? (
-                        <SelectItem value={me.id}>
-                          {t('tickets.create.ownerMe')}
-                        </SelectItem>
-                      ) : null}
-                      <SelectItem value={NOBODY}>
-                        {t('tickets.unassigned')}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+                <FieldLabel htmlFor='mail-owner'>
+                  {t('tickets.fields.owner')}
+                </FieldLabel>
+                {/* One grid cell: the picker also renders a hidden input. */}
+                <div className='min-w-0'>
+                  {assign.can ? (
+                    <RemotePicker
+                      id='mail-owner'
+                      path='supportAssignees'
+                      mark={personMark}
+                      value={owner}
+                      onChange={setOwner}
+                      placeholder={t('tickets.unassigned')}
+                      disabled={busy || outcome.unknown}
+                    />
+                  ) : (
+                    <Select
+                      items={[
+                        ...(me
+                          ? [
+                              {
+                                value: me.id,
+                                label: t('tickets.create.ownerMe'),
+                              },
+                            ]
+                          : []),
+                        { value: NOBODY, label: t('tickets.unassigned') },
+                      ]}
+                      value={owner?.id ?? NOBODY}
+                      onValueChange={(value: string | null) =>
+                        setOwner(value && value !== NOBODY ? me : null)
+                      }
+                      disabled={busy || outcome.unknown}
+                    >
+                      <SelectTrigger id='mail-owner' className='w-full'>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className={SELECT_CONTENT}>
+                        <SelectGroup>
+                          {me ? (
+                            <SelectItem value={me.id}>
+                              {t('tickets.create.ownerMe')}
+                            </SelectItem>
+                          ) : null}
+                          <SelectItem value={NOBODY}>
+                            {t('tickets.unassigned')}
+                          </SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              </>
+            )}
             <FieldLabel htmlFor='mail-company'>
               {t('mail.company')}
               <RequiredMark />
@@ -845,41 +884,25 @@ function PendingBody({
             ) : null}
             {/* The claim's decisions on one row in the fields' column. */}
             <div className='mt-3 flex flex-wrap gap-2 sm:col-start-2'>
-              {joinable ? (
-                // Into the ticket it replies to, its sender made one of that ticket's contacts by mail.
-                <Button
-                  type='button'
-                  disabled={
-                    busy ||
-                    !company ||
-                    (create ? !name.trim() : !contact || otherAddress)
-                  }
-                  onClick={() => void claim(undefined, true)}
-                >
-                  {busy ? (
-                    <Spinner data-icon='inline-start' />
-                  ) : (
-                    <MessageSquarePlusIcon data-icon='inline-start' />
-                  )}
-                  {t('mail.joinTicket', { number: joinable.number })}
-                </Button>
-              ) : null}
               <Button
                 type='submit'
-                variant={joinable ? 'outline' : 'default'}
                 disabled={
                   busy ||
-                  !title.trim() ||
+                  (!joining && !title.trim()) ||
                   !company ||
                   (create ? !name.trim() : !contact || otherAddress)
                 }
               >
-                {busy && !joinable ? (
+                {busy ? (
                   <Spinner data-icon='inline-start' />
+                ) : joining ? (
+                  <MessageSquarePlusIcon data-icon='inline-start' />
                 ) : (
                   <TicketPlusIcon data-icon='inline-start' />
                 )}
-                {t(joinable ? 'mail.newTicket' : 'mail.claim')}
+                {joining
+                  ? t('mail.joinTicket', { number: joinable!.number })
+                  : t('mail.claim')}
               </Button>
             </div>
           </div>

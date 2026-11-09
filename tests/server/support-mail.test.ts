@@ -494,6 +494,12 @@ test('mail without a subject is titled so, in its language, and replies take the
     return (await w.rows('tickets', { id: String(row!.ticketId) }))[0]!;
   };
   expect((await ticketOf(chinese.message.id)).title).toBe('（无主题）');
+  // Nothing but reply prefixes is no subject either; a subject behind them is the title.
+  const prefixed = w.message({ subject: '回复：Re: 报工卡住' });
+  const bare = w.message({ subject: 'Re: ', text: 'I cannot sign in.' });
+  await w.poll();
+  expect((await ticketOf(prefixed.message.id)).title).toBe('报工卡住');
+  expect((await ticketOf(bare.message.id)).title).toBe('(No subject)');
   const ticket = await ticketOf(english.message.id);
   expect(ticket.title).toBe('(No subject)');
   // Someone names it; the reply goes out under that name.

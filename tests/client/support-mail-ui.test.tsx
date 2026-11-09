@@ -467,17 +467,35 @@ it('offers to add a reply from someone not on its ticket to that ticket, or to m
     within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
   );
   await user.click(await screen.findByRole('option', { name: /Alex/ }));
+  // Joining is the choice it starts on, and the ticket joined keeps its title and owner: neither is asked for.
+  const choice = within(dialog).getByRole('group', {
+    name: enUS.mail.claimAs,
+  });
+  const titleField = () =>
+    within(dialog).queryByRole('textbox', { name: enUS.mail.ticketTitle });
+  expect(titleField()).toBeNull();
+  // A ticket of its own is named and owned like any new one.
+  await user.click(
+    within(choice).getByRole('button', { name: enUS.mail.newTicket }),
+  );
+  expect(titleField()).toHaveValue(pending.subject);
   expect(
-    within(dialog).getByRole('button', { name: enUS.mail.newTicket }),
+    within(dialog).getByRole('button', { name: enUS.mail.claim }),
   ).toBeEnabled();
   await user.click(
-    within(dialog).getByRole('button', { name: 'Add to ticket #7' }),
+    within(choice).getByRole('button', { name: 'Add to ticket #7' }),
   );
+  expect(titleField()).toBeNull();
+  const submit = within(dialog)
+    .getAllByRole('button', { name: 'Add to ticket #7' })
+    .find((button) => !choice.contains(button))!;
+  await user.click(submit);
   await waitFor(() =>
     expect(claims).toEqual([
       expect.objectContaining({ contactId: 'contact-1', thread: 'join' }),
     ]),
   );
+  expect(claims[0]).not.toHaveProperty('title');
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
 });
 it('lists processed mail with the ticket it went into: the row opens the mail, the ticket opens from its own link', async () => {

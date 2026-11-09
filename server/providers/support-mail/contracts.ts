@@ -45,12 +45,23 @@ export function mailDedupKey(message: {
     )
     .digest('hex');
 }
+/**
+ * A subject without what replying and forwarding put before it, in English, Chinese and German clients, nor the
+ * `[#number]` of a ticket: what a ticket made from the mail is called. The client's `mailTitle`
+ * (`client/pages/support/mail/body.ts`) is the same, so the claim form starts from the title the ticket would get.
+ */
+export function mailTitle(subject: string): string {
+  return subject
+    .replace(/[\r\n]/g, ' ')
+    .replace(
+      /^\s*(?:(?:re|fw|fwd|aw|wg|回复|答复|转发)\s*[:：]\s*|\[#\d+\]\s*)+/gi,
+      '',
+    )
+    .trim();
+}
 export function mailSubject(number: number, subject: string): string {
   // tickets.number formats the existing numeric ticket number as #<number>.
-  return `[#${number}] ${subject
-    .replace(/^(?:(?:re|fw|fwd):\s*|\[#\d+\]\s*)+/gi, '')
-    .replace(/[\r\n]/g, ' ')
-    .trim()}`;
+  return `[#${number}] ${mailTitle(subject)}`;
 }
 
 const htmlText = compile({

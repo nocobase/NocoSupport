@@ -12,3 +12,17 @@ export function mailText(text: string): string {
     .trim()
     .replace(/([^\n])\n(?=[^\n])/g, '$1  \n');
 }
+
+/**
+ * A subject without what replying and forwarding put before it, nor the `[#number]` of a ticket: what a ticket made
+ * from the mail is called. The same as the server's `mailTitle` (`server/providers/support-mail/contracts.ts`).
+ */
+export function mailTitle(subject: string): string {
+  return subject
+    .replace(/[\r\n]/g, ' ')
+    .replace(
+      /^\s*(?:(?:re|fw|fwd|aw|wg|回复|答复|转发)\s*[:：]\s*|\[#\d+\]\s*)+/gi,
+      '',
+    )
+    .trim();
+}
