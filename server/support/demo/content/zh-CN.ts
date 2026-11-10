@@ -4553,6 +4553,20 @@ const content: DemoContent = {
       linear: { number: 136 },
       doneAt: 120,
     },
+    // Its issue was deleted on Linear, so it says its sync failed.
+    {
+      key: 'mesSyncLinear',
+      title: '工单同步 ERP 的工作流在接口返回 504 后没有重试',
+      description:
+        '工作流调用 ERP 接口返回 504 时直接失败，配置的重试没有生效，漏同步的工单要人工补。排查重试条件，并补充接口超时场景的测试。',
+      owner: 'agentA',
+      createdBy: 'agentA',
+      tickets: ['mesSync'],
+      createdHoursAgo: 4,
+      dueHours: 24,
+      notes: [],
+      linear: { number: 128, lost: true },
+    },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {
       key: 'adminTimeSync',

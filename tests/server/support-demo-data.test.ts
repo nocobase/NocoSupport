@@ -358,24 +358,32 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       syncStatus: 'synced',
     },
   ]);
-  // And on Linear, in a made-up team: one followed, one completed.
+  // And on Linear, in a made-up team: one lost, one completed, one followed.
   expect(
     await query()
       .selectFrom('tasks')
-      .select(['status', 'externalKey', 'externalUrl'])
+      .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
       .where('externalPlatform', '=', 'linear')
       .orderBy('externalKey', 'asc')
       .execute(),
   ).toEqual([
     {
+      status: 'todo',
+      externalKey: 'demo-128',
+      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-128',
+      syncStatus: 'failed',
+    },
+    {
       status: 'done',
       externalKey: 'demo-136',
       externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-136',
+      syncStatus: 'synced',
     },
     {
       status: 'todo',
       externalKey: 'demo-142',
       externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-142',
+      syncStatus: 'synced',
     },
   ]);
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
