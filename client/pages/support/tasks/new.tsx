@@ -59,6 +59,7 @@ import { RepoField } from '../github/repo-field.js';
 import type { ExternalMode, NewTaskState } from './add-task-menu.js';
 import {
   isContainer,
+  platformTakesFiles,
   type TaskPlatform,
   usePlatformCopy,
 } from './platform-copy.js';
@@ -241,6 +242,8 @@ function NewTaskForm({
   const [issueUrl, setIssueUrl] = useState('');
   // Opened to open a new issue: the task's words go to GitHub, in this repository, the default one unless changed.
   const opening = mode === 'open';
+  // GitHub's API takes no files with a new issue; Linear's does, uploaded there.
+  const noFiles = opening && !platformTakesFiles(platform);
   const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
     'taskExternalPlatforms',
     { active: opening },
@@ -349,7 +352,7 @@ function NewTaskForm({
   async function submit(again?: NewTaskInput): Promise<void> {
     if (entryRef.current) return;
     // Files still uploading or failed hold Create; the line under the description says why.
-    if (pending.blocking && !following && !opening) return;
+    if (pending.blocking && !following && !noFiles) return;
     const found = again ? {} : check({});
     const dueRead = again ? { iso: again.dueAt } : readDue(due, t);
     if (
@@ -392,12 +395,13 @@ function NewTaskForm({
         ? { externalUrl: issueUrl.trim(), ...linked }
         : opening
           ? {
-              // Files cannot go to GitHub: only the words do.
+              // Only the words go where the platform takes no files.
               title: title.trim(),
               description: description.trim() ? description : null,
               externalRepo: repo.trim(),
               externalPlatform: platform,
               ...linked,
+              ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
             }
           : {
               title: title.trim(),
@@ -771,16 +775,16 @@ function NewTaskForm({
                 id={`${FORM_ID}-description`}
                 label={t('tasks.fields.description')}
                 value={description}
-                // GitHub takes no files through its API, so a new issue's description offers none to add.
-                pending={opening ? undefined : pending}
-                filesRefused={opening ? copy.openNoFiles : undefined}
+                // A new issue on a platform that takes no files (GitHub's API) offers none to add.
+                pending={noFiles ? undefined : pending}
+                filesRefused={noFiles ? copy.openNoFiles : undefined}
                 invalid={Boolean(errors.description)}
                 onChange={(next) => {
                   setDescription(next);
                   recheck({ description: next });
                 }}
               />
-              {opening ? null : (
+              {noFiles ? null : (
                 <>
                   <AttachFilesField pending={pending} hideButton hideDone />
                   {sendBlockedReason(pending, t) ? (

@@ -78,6 +78,10 @@ export function usePlatformCopy(platform: string | undefined): PlatformCopy {
   ) as unknown as PlatformCopy;
 }
 
+/** Whether a new issue on the platform takes the task's files: Linear's API does, GitHub's does not. */
+export const platformTakesFiles = (platform: string): boolean =>
+  platform === 'linear';
+
 /** Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team key on Linear. */
 export function isContainer(platform: string, value: string): boolean {
   const trimmed = value.trim();

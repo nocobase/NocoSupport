@@ -10,6 +10,8 @@ import {
 const DEFAULT_API_URL = 'https://api.linear.app/graphql';
 export const DEFAULT_LINEAR_WEB_URL = 'https://linear.app';
 const TIMEOUT_MS = 15_000;
+/** A file goes up whole; a large one takes longer than a query. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 export const LINEAR_NOT_FOUND = 'LINEAR_NOT_FOUND';
 export const LINEAR_UNAUTHORIZED = 'LINEAR_UNAUTHORIZED';
@@ -203,6 +205,50 @@ export class LinearGateway implements ExternalGateway<LinearRef> {
     const node = data.issue as Payload | null | undefined;
     if (!node) throw new LinearApiError(LINEAR_NOT_FOUND, 200);
     return linearIssueOf(node);
+  }
+
+  /**
+   * Uploads a file to Linear's storage, as its own editor does: Linear answers where to put the bytes and the address
+   * the issue links to, which only members of the workspace can open.
+   */
+  async uploadFile(input: {
+    readonly filename: string;
+    readonly contentType: string;
+    readonly bytes: Uint8Array;
+  }): Promise<string> {
+    const data = await this.request(
+      'mutation Upload($contentType: String!, $filename: String!, $size: Int!) { fileUpload(contentType: $contentType, filename: $filename, size: $size) { success uploadFile { uploadUrl assetUrl headers { key value } } } }',
+      {
+        contentType: input.contentType,
+        filename: input.filename,
+        size: input.bytes.byteLength,
+      },
+    );
+    const upload =
+      ((data.fileUpload as Payload | undefined)?.uploadFile as
+        Payload | undefined) ?? {};
+    const uploadUrl = text(upload.uploadUrl);
+    const assetUrl = text(upload.assetUrl);
+    if (!uploadUrl || !assetUrl) throw new LinearApiError(LINEAR_REFUSED, 200);
+    const headers: Record<string, string> = {
+      'content-type': input.contentType,
+      'cache-control': 'public, max-age=31536000',
+    };
+    for (const header of (upload.headers ?? []) as Payload[])
+      if (text(header.key)) headers[text(header.key)] = text(header.value);
+    let response: Response;
+    try {
+      response = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers,
+        body: new Blob([input.bytes as Uint8Array<ArrayBuffer>]),
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+      });
+    } catch {
+      throw new LinearApiError(LINEAR_UNREACHABLE, 0);
+    }
+    if (!response.ok) throw new LinearApiError(LINEAR_REFUSED, response.status);
+    return assetUrl;
   }
 
   async createIssue(

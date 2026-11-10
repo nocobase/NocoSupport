@@ -95,6 +95,7 @@ import {
 import { z } from 'zod';
 
 import { TaskExternalError } from '../../providers/support-external/service.js';
+import { attachableFiles, fileContents } from '../../support/files.js';
 import type { ExternalIssue } from '../../providers/support-external/types.js';
 import { TicketParams } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
@@ -467,6 +468,19 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         );
         if (!target.service.validContainer(openIn))
           throw invalidContainer('externalRepo');
+        if (input.fileIds?.length && !target.service.supportsFiles)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: SUPPORT_DOMAIN,
+            message: 'Files cannot go to a new issue on this platform.',
+            fieldViolations: [
+              {
+                field: 'fileIds',
+                description: 'Files cannot go to a new issue on this platform.',
+              },
+            ],
+          });
         platform = target.service;
         openApp = target.app;
       }
@@ -494,6 +508,13 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (transaction) => {
+            // The files go first, as the task will keep them: each the caller's own upload, still unattached.
+            const files =
+              openIn && platform?.supportsFiles && input.fileIds?.length
+                ? await fileContents(
+                    await attachableFiles(transaction, input.fileIds, me),
+                  )
+                : [];
             if (openIn && openApp && platform)
               issue = await platform.openIssue(
                 openApp,
@@ -503,6 +524,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                   description: input.description || null,
                 },
                 transaction,
+                files,
               );
             const created = await createTask(
               transaction,
@@ -513,7 +535,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                 ownerId: input.ownerId,
                 dueAt: input.dueAt ? new Date(input.dueAt) : null,
                 ticketIds,
-                fileIds: issue ? undefined : input.fileIds,
+                // A new issue's files stay the task's too; one followed brings none of ours.
+                fileIds: issue && !openIn ? undefined : input.fileIds,
               },
               me,
             );

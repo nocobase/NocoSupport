@@ -2743,7 +2743,7 @@ const enUS = {
         followHint:
           'Its title, description and status come from Linear. The owner, due time and tickets stay here.',
         openHint:
-          'The title and the description go to Linear as a new issue; the task then follows it.',
+          'The title, the description and its files go to Linear as a new issue; the task then follows it.',
         openNoFiles:
           'A new Linear issue takes no files: add them on Linear once it is open.',
         linkLabel: 'Issue link',

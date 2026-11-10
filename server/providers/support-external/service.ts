@@ -11,6 +11,11 @@ import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { noticeSafely, recordNotices } from '../../support/inbox.js';
 import { taskPath } from '../../support/inbox-senders.js';
+import {
+  type FileContent,
+  fileContents,
+  heldFiles,
+} from '../../support/files.js';
 import { appendTaskEntry, updateTaskIf } from '../../support/tasks.js';
 import {
   type ExternalContainer,
@@ -167,6 +172,25 @@ export abstract class ExternalTaskService<Ref> {
 
   /** A pasted link, or the platform's short form; null for anything else, so only the platform is ever asked. */
   abstract parseRef(text: string): Ref | null;
+
+  /** Whether a new issue on this platform can take the task's files; GitHub's API takes none. */
+  get supportsFiles(): boolean {
+    return false;
+  }
+
+  /**
+   * A new issue's description from a task's: its links to our files (`attachment://`), which the platform could not
+   * open, become the name alone, unless the platform takes files (`supportsFiles`), which then uploads `files` there
+   * and links them in their place.
+   */
+  protected issueBody(
+    _app: Row,
+    markdown: string | null,
+    _files: readonly FileContent[],
+    _connection?: DatabaseConnection,
+  ): Promise<string | null> {
+    return Promise.resolve(withoutAttachments(markdown));
+  }
 
   /** Whether a container is written as this platform writes one (`owner/repo`, a team key…). */
   validContainer(value: string): boolean {
@@ -372,10 +396,15 @@ export abstract class ExternalTaskService<Ref> {
     actorId: string,
   ): Promise<void> {
     const before = await this.internalTask(this.root(), taskId, null);
+    const files = this.supportsFiles
+      ? await fileContents(await heldFiles(this.root(), 'task', taskId))
+      : [];
     const issue = await this.gatewayOf(app).createIssue(container, {
       title: str(before.title),
-      body: withoutAttachments(
+      body: await this.issueBody(
+        app,
         before.description ? str(before.description) : null,
+        files,
       ),
     });
     await this.database.transaction(async (connection) => {
@@ -400,10 +429,12 @@ export abstract class ExternalTaskService<Ref> {
     container: string,
     input: { readonly title: string; readonly description: string | null },
     connection?: DatabaseConnection,
+    /** The task's files, sent with it where the platform takes files. */
+    files: readonly FileContent[] = [],
   ): Promise<ExternalIssue> {
     return this.gatewayOf(app, connection).createIssue(container, {
       title: input.title,
-      body: withoutAttachments(input.description),
+      body: await this.issueBody(app, input.description, files, connection),
     });
   }
 

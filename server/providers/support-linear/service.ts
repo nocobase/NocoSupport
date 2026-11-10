@@ -4,10 +4,12 @@ import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import type { FileContent } from '../../support/files.js';
 import {
   ExternalTaskService,
   type ExternalLogger,
   str,
+  withoutAttachments,
 } from '../support-external/service.js';
 import { ExternalApiError } from '../support-external/types.js';
 import {
@@ -85,6 +87,45 @@ export class SupportLinearService extends ExternalTaskService<LinearRef> {
 
   override validContainer(value: string): boolean {
     return isLinearTeamKey(value);
+  }
+
+  override get supportsFiles(): boolean {
+    return true;
+  }
+
+  /**
+   * Each of our files the description links goes up to Linear and is linked from there: an image still shows, any other
+   * file reads as its link. A link to a file not among `files` keeps its name alone, as on any platform.
+   */
+  protected override async issueBody(
+    app: Row,
+    markdown: string | null,
+    files: readonly FileContent[],
+    connection?: DatabaseConnection,
+  ): Promise<string | null> {
+    if (markdown === null || files.length === 0)
+      return withoutAttachments(markdown);
+    const gateway = this.gatewayOf(app, connection) as
+      LinearGateway | DemoLinearGateway;
+    const uploaded = new Map<string, string>();
+    for (const file of files)
+      if (markdown.includes(`attachment://${file.id}`))
+        uploaded.set(
+          file.id,
+          await gateway.uploadFile({
+            filename: file.filename,
+            contentType: file.mimeType,
+            bytes: file.bytes,
+          }),
+        );
+    const linked = markdown.replace(
+      /(!?)\[([^\]]*)\]\(attachment:\/\/([^)\s]+)\)/gu,
+      (whole, bang: string, name: string, id: string) => {
+        const url = uploaded.get(id);
+        return url ? `${bang}[${name}](${url})` : whole;
+      },
+    );
+    return withoutAttachments(linked);
   }
 
   override labelOf(url: string, key: string): string {

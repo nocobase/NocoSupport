@@ -297,6 +297,85 @@ export async function attachFiles(
   return ids.length;
 }
 
+/** A file as another platform takes it: its name, type and bytes. */
+export interface FileContent {
+  readonly id: string;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * The caller's own unattached uploads, as `attachFiles` would take them, without attaching them: what a new issue on
+ * another platform sends before the task that keeps them is written. `FILE_NOT_ATTACHABLE` otherwise.
+ */
+export async function attachableFiles(
+  connection: DatabaseConnection,
+  fileIds: readonly string[],
+  actorId: string,
+  now: Date = new Date(),
+): Promise<readonly Row[]> {
+  const ids = [...new Set(fileIds)];
+  if (!ids.length) return [];
+  const rows = await connection.query
+    .selectFrom(FILES_COLLECTION)
+    .selectAll()
+    .where('id', 'in', ids)
+    .execute();
+  const oldest = now.getTime() - UNATTACHED_RETENTION_HOURS * 3600_000;
+  const usable = (rows as Row[]).filter(
+    (row) =>
+      str(row.uploadedById) === actorId &&
+      !row.ownerType &&
+      (toDate(row.createdAt)?.getTime() ?? 0) >= oldest,
+  );
+  if (usable.length !== ids.length) {
+    const ok = new Set(usable.map((row) => str(row.id)));
+    throw attachmentError(
+      'FILE_NOT_ATTACHABLE',
+      'A file does not exist, is not your upload, is already attached or has expired: upload it again.',
+      ids.filter((id) => !ok.has(id)),
+    );
+  }
+  return usable;
+}
+
+/** A record's files: its own, as `attachFiles` left them. */
+export async function heldFiles(
+  connection: DatabaseConnection,
+  ownerType: FileOwner,
+  ownerId: string,
+): Promise<readonly Row[]> {
+  const rows: Row[] = await connection.query
+    .selectFrom(FILES_COLLECTION)
+    .selectAll()
+    .where('ownerType', '=', ownerType)
+    .where('ownerId', '=', ownerId)
+    .execute();
+  return rows;
+}
+
+/** The bytes of these files, read from the disk; nothing when the disk is not there. */
+export async function fileContents(
+  rows: readonly Row[],
+): Promise<readonly FileContent[]> {
+  const disk = filesRuntime.current?.disk();
+  if (!disk) return [];
+  const read: FileContent[] = [];
+  for (const row of rows) {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of await disk.getStream(str(row.key)))
+      chunks.push(chunk as Uint8Array);
+    read.push({
+      id: str(row.id),
+      filename: str(row.filename),
+      mimeType: str(row.mimeType) || 'application/octet-stream',
+      bytes: Buffer.concat(chunks),
+    });
+  }
+  return read;
+}
+
 /**
  * Gives a record's files back to their uploaders, unattached, so they expire unless attached again: what an
  * approval draft does with the files it no longer lists.

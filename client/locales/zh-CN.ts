@@ -2545,7 +2545,7 @@ const zhCN: AppResource = {
         followHint:
           '标题、描述和状态以 Linear 为准；负责人、截止时间和关联工单保留在这里。',
         openHint:
-          '标题和描述会作为新 Issue 发送到 Linear，之后任务跟随这个 Issue。',
+          '标题、描述和附件会作为新 Issue 发送到 Linear，之后任务跟随这个 Issue。',
         openNoFiles:
           '新建 Linear Issue 不支持附件，请在 Issue 创建后到 Linear 上添加。',
         linkLabel: 'Issue 链接',

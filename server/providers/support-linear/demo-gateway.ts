@@ -64,6 +64,13 @@ export class DemoLinearGateway implements ExternalGateway<LinearRef> {
     );
   }
 
+  /** A file goes nowhere: the demo's issues link it by a made-up address. */
+  uploadFile(input: { readonly filename: string }): Promise<string> {
+    return Promise.resolve(
+      `https://uploads.linear.app/nocobase-demo/${encodeURIComponent(input.filename)}`,
+    );
+  }
+
   async createIssue(
     container: string,
     input: { readonly title: string; readonly body: string | null },

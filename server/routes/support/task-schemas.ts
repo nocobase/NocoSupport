@@ -172,12 +172,7 @@ export const CreateTaskInput = z
           path: ['externalUrl'],
           message: 'Follow an issue or open one, not both.',
         });
-      if (input.fileIds?.length)
-        context.addIssue({
-          code: 'custom',
-          path: ['fileIds'],
-          message: 'Files cannot go to a new issue.',
-        });
+      // Files go with a new issue only where the platform takes them, which the route knows.
       if (input.title === undefined)
         context.addIssue({
           code: 'custom',

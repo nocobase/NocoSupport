@@ -38,6 +38,8 @@ const TEAMS = [
 let linear: Server;
 const issues = new Map<string, Issue>();
 const created: Record<string, unknown>[] = [];
+/** What reached the upload address: the path and the bytes. */
+const uploads: { path: string; size: number; type: string }[] = [];
 let clock = Date.parse('2026-11-01T00:00:00Z');
 const tick = () => new Date((clock += 60_000)).toISOString();
 
@@ -66,10 +68,23 @@ const find = (id: string): Issue | undefined =>
 beforeAll(async () => {
   linear = createServer((request, response) => {
     let raw = '';
-    request.on('data', (chunk) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => {
+      chunks.push(chunk);
       raw += String(chunk);
     });
     request.on('end', () => {
+      // Linear's storage takes the bytes at the address it gave, without the API key.
+      if (request.method === 'PUT' && request.url?.startsWith('/upload/')) {
+        uploads.push({
+          path: request.url,
+          size: Buffer.concat(chunks).byteLength,
+          type: String(request.headers['content-type']),
+        });
+        response.statusCode = 200;
+        response.end();
+        return;
+      }
       const send = (value: unknown, status = 200) => {
         response.statusCode = status;
         response.setHeader('content-type', 'application/json');
@@ -111,6 +126,22 @@ beforeAll(async () => {
       }
       if (query.includes('teams(first')) {
         send({ data: { teams: { nodes: TEAMS } } });
+        return;
+      }
+      if (query.includes('fileUpload')) {
+        const n = uploads.length + 1;
+        send({
+          data: {
+            fileUpload: {
+              success: true,
+              uploadFile: {
+                uploadUrl: `http://127.0.0.1:${PORT}/upload/${n}`,
+                assetUrl: `https://uploads.linear.test/${n}/${String(variables.filename)}`,
+                headers: [{ key: 'x-goog-meta-test', value: 'yes' }],
+              },
+            },
+          },
+        });
         return;
       }
       if (query.includes('issueCreate')) {
@@ -465,4 +496,61 @@ test("the demo's Linear connection plays Linear with its made-up team, and reads
       })
     ).body.error.reason,
   ).toBe('LINEAR_NOT_FOUND');
+});
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+]);
+
+test('a new Linear issue takes the task’s files: uploaded to Linear and linked from there', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  await send(lead, 'PUT', '/supportLinear', {
+    token: GOOD_KEY,
+    defaultRepo: 'ENG',
+  });
+  const form = new FormData();
+  form.append('file', new File([PNG], 'shot.png', { type: 'image/png' }));
+  const uploaded = (await (
+    await lead.fetch('/supportFiles/uploadOne', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: form,
+    })
+  ).json()) as Body;
+  const fileId = String(uploaded.data.record.id);
+  const before = uploads.length;
+  const made = await send(lead, 'POST', '/tasks', {
+    title: 'Blank page',
+    description: `Seen like this:\n\n![shot.png](attachment://${fileId})`,
+    ownerId: lead.user.id,
+    dueAt: null,
+    fileIds: [fileId],
+    externalRepo: 'ENG',
+    externalPlatform: 'linear',
+  });
+  expect(made.status).toBe(201);
+  expect(uploads.slice(before)).toEqual([
+    { path: `/upload/${before + 1}`, size: PNG.byteLength, type: 'image/png' },
+  ]);
+  expect(String(created.at(-1)?.description)).toBe(
+    `Seen like this:\n\n![shot.png](https://uploads.linear.test/${before + 1}/shot.png)`,
+  );
+  // Someone else's upload cannot go: nothing is opened.
+  const opened = created.length;
+  expect(
+    (
+      await send(lead, 'POST', '/tasks', {
+        title: 'Again',
+        description: `![shot.png](attachment://${fileId})`,
+        ownerId: lead.user.id,
+        dueAt: null,
+        fileIds: [fileId],
+        externalRepo: 'ENG',
+        externalPlatform: 'linear',
+      })
+    ).body.error.reason,
+  ).toBe('FILE_NOT_ATTACHABLE');
+  expect(created.length).toBe(opened);
 });

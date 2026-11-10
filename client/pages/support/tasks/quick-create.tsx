@@ -42,6 +42,7 @@ import { RepoField } from '../github/repo-field.js';
 import { type ExternalMode, FromIntegrationMenu } from './add-task-menu.js';
 import {
   isContainer,
+  platformTakesFiles,
   type TaskPlatform,
   usePlatformCopy,
 } from './platform-copy.js';
@@ -133,6 +134,8 @@ function QuickCreateForm({
 }): ReactElement {
   const { t } = useTranslation();
   const copy = usePlatformCopy(platform);
+  // GitHub's API takes no files with a new issue; Linear's does, uploaded there.
+  const noFiles = opening && !platformTakesFiles(platform);
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
@@ -202,7 +205,7 @@ function QuickCreateForm({
 
   async function create(): Promise<void> {
     const shown = title.trim();
-    if (saving || (pending.blocking && !following && !opening)) return;
+    if (saving || (pending.blocking && !following && !noFiles)) return;
     if (!shown) {
       titleRef.current?.focus();
       return;
@@ -235,12 +238,13 @@ function QuickCreateForm({
       ? { externalUrl: shown, ...linked }
       : opening
         ? {
-            // Files cannot go to GitHub: only the words do.
+            // Only the words go where the platform takes no files.
             title: shown,
             description: description.trim() ? description : null,
             externalRepo: repo.trim(),
             externalPlatform: platform,
             ...linked,
+            ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
           }
         : {
             title: shown,
@@ -395,9 +399,9 @@ function QuickCreateForm({
               label={t('tasks.fields.description')}
               placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
               value={description}
-              // GitHub takes no files through its API, so a new issue's description offers none to add.
-              pending={opening ? undefined : pending}
-              filesRefused={opening ? copy.openNoFiles : undefined}
+              // A new issue on a platform that takes no files (GitHub's API) offers none to add.
+              pending={noFiles ? undefined : pending}
+              filesRefused={noFiles ? copy.openNoFiles : undefined}
               compact
               onChange={setDescription}
               onSubmit={() => void create()}
@@ -405,7 +409,8 @@ function QuickCreateForm({
             />
             {opening ? (
               <p className='text-xs text-muted-foreground'>{copy.openHint}</p>
-            ) : (
+            ) : null}
+            {noFiles ? null : (
               <>
                 <AttachFilesField
                   pending={pending}
@@ -489,7 +494,7 @@ function QuickCreateForm({
             </Button>
             <Button
               type='button'
-              disabled={saving || (pending.blocking && !following && !opening)}
+              disabled={saving || (pending.blocking && !following && !noFiles)}
               onClick={() => void create()}
             >
               {saving ? <Spinner data-icon='inline-start' /> : null}

@@ -683,6 +683,60 @@ describe('tasks list', () => {
     );
   });
 
+  it('opens a new Linear issue in place with its files, in the default team', async () => {
+    externalPlatforms = [{ platform: 'linear', defaultRepo: 'ENG' }];
+    const sent: unknown[] = [];
+    createTask = (call) => {
+      sent.push(call.json);
+      return {
+        data: { ...summary, id: 'k-4', number: 32, title: 'Blank page' },
+      };
+    };
+    await render('/tasks/mine');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.tickets.tasks.fromIntegration,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Linear/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tasks.platforms.linear.openItem,
+      }),
+    );
+    const line = await screen.findByRole('group', {
+      name: enUS.tasks.platforms.linear.openTitle,
+    });
+    await waitFor(() =>
+      expect(
+        within(line).getByRole('combobox', {
+          name: enUS.tasks.platforms.linear.createLabel,
+        }),
+      ).toHaveValue('ENG'),
+    );
+    // Linear takes files: the description offers them.
+    expect(
+      within(line).getByRole('button', {
+        name: enUS.attachments.editor.insertFile,
+      }),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(line).getByRole('textbox', { name: enUS.tasks.fields.title }),
+      'Blank page{Enter}',
+    );
+    await waitFor(() =>
+      expect(sent).toEqual([
+        expect.objectContaining({
+          title: 'Blank page',
+          externalRepo: 'ENG',
+          externalPlatform: 'linear',
+        }),
+      ]),
+    );
+  });
+
   it('opens a new GitHub issue in place from the list: a title, Enter to create, in the default repository', async () => {
     externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
     const sent: unknown[] = [];
@@ -748,7 +802,7 @@ describe('tasks list', () => {
           title: 'Export fails',
           description: null,
           externalRepo: 'noco/app',
-      externalPlatform: 'github',
+          externalPlatform: 'github',
           externalPlatform: 'github',
           ownerId: expect.any(String),
           dueAt: null,
