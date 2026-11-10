@@ -28,7 +28,7 @@ export function useTaskMenuBadge(): Readonly<Record<string, number>> {
   const query = useQuery({
     queryKey: TASK_COUNT_KEY,
     queryFn: ({ signal }) =>
-      api.request<{ meta: { total: number } }>({
+      api.request<{ meta?: { total?: number } }>({
         path: 'tasks',
         query: { view: 'mine', page: 1, pageSize: 1 },
         signal,
@@ -48,6 +48,7 @@ export function useTaskMenuBadge(): Readonly<Record<string, number>> {
     void queryClient.invalidateQueries({ queryKey: TASK_COUNT_KEY });
   }, [pathname, queryClient]);
 
-  const total = access.can && !query.error ? (query.data?.meta.total ?? 0) : 0;
+  // An answer without its count (a proxy, an older server) reads as none rather than breaking the sidebar.
+  const total = access.can && !query.error ? (query.data?.meta?.total ?? 0) : 0;
   return useMemo(() => ({ tasks: total }), [total]);
 }

@@ -388,13 +388,16 @@ function renderApplication(
                       data: [],
                       meta: { total: query?.view === 'mine' ? 7 : 0 },
                     }
-                  : {
-                      data: {
-                        fallback: false,
-                        locale: 'en-US',
-                        requestedLocale: 'en-US',
+                  : // Tasks' count: my tasks still to do.
+                    path === 'tasks'
+                    ? { data: [], meta: { total: 0 } }
+                    : {
+                        data: {
+                          fallback: false,
+                          locale: 'en-US',
+                          requestedLocale: 'en-US',
+                        },
                       },
-                    },
           ),
       ),
   };
