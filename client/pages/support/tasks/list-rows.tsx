@@ -47,8 +47,8 @@ export const CHIP =
   'inline-flex h-6 min-w-0 shrink items-center gap-1.5 rounded-md border bg-background px-2 text-xs';
 
 /**
- * A linked ticket. Plain: the row opens the task, whose page links its tickets (design §3.2). How many more the task
- * has is counted at its end, in the same chip, and named on hover.
+ * A linked ticket, which opens it: above the link that fills the row, so a click on it is the ticket's, not the task's.
+ * How many more the task has is counted at its end, in the same chip, and named on hover.
  */
 function TicketChip({
   ticket,
@@ -63,17 +63,21 @@ function TicketChip({
   const format = useTicketFormat();
   const number = format.number(ticket.number);
   return (
-    <span className={cn(CHIP, 'max-w-64')}>
-      <TicketIcon
-        aria-hidden='true'
-        className='size-3.5 shrink-0 text-muted-foreground'
-      />
-      <span className='shrink-0 text-muted-foreground tabular-nums'>
-        {number}
-      </span>
-      <span className='truncate' title={`${number} ${ticket.title}`}>
-        {ticket.title}
-      </span>
+    <span className={cn(CHIP, 'relative z-10 max-w-64 hover:bg-hover')}>
+      <Link
+        to={`/tickets/all/${encodeURIComponent(ticket.id)}`}
+        title={`${number} ${ticket.title}`}
+        className='flex min-w-0 items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      >
+        <TicketIcon
+          aria-hidden='true'
+          className='size-3.5 shrink-0 text-muted-foreground'
+        />
+        <span className='shrink-0 text-muted-foreground tabular-nums'>
+          {number}
+        </span>
+        <span className='truncate'>{ticket.title}</span>
+      </Link>
       {more > 0 ? (
         <Tooltip>
           <TooltipTrigger

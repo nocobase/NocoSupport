@@ -444,6 +444,11 @@ describe('tasks list', () => {
     const row = within(list).getByRole('listitem');
     expect(row).toHaveTextContent('T-1001');
     expect(row).toHaveTextContent('#1024');
+    // The ticket's chip opens the ticket.
+    expect(within(row).getByRole('link', { name: /#1024/u })).toHaveAttribute(
+      'href',
+      '/tickets/all/t-1',
+    );
     // One chip, the rest counted.
     expect(row).not.toHaveTextContent('Login fails');
     expect(row).not.toHaveTextContent('Slow search');
