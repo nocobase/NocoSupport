@@ -10,6 +10,7 @@ import type { MailMessage } from '@nocobase/app-plugin-mail';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import {
+  envelopeOf,
   mailDedupKey,
   mailSubject,
 } from '../../providers/support-mail/contracts.js';
@@ -138,6 +139,8 @@ async function recordMail(
       outcome: null,
       processedAt: null,
       processedById: null,
+      // Mail that went into a ticket shows there whom it came from and was copied to.
+      envelope: values.outcome ? envelopeOf(mail) : null,
       ...values,
     },
   });

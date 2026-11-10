@@ -119,7 +119,7 @@ function AcknowledgementLine({
             : 'text-muted-foreground'
         }
       >
-        {t('mail.ackSent')} · {status}
+        {t('mail.ackSent', { status })}
       </span>
       <DeliveryProblem delivery={delivery} />
     </div>

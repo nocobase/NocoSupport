@@ -43,6 +43,35 @@ export function ignoredSenderRule(
   return rules.find((rule) => rule === value || rule === domain);
 }
 
+/** An address on a mail, with the name it was given if any. */
+// Types rather than interfaces, so a stored envelope passes as a record's JSON value.
+export type MailAddress = {
+  address: string;
+  name?: string;
+};
+/** Who a mail came from and who it was copied to, as the ticket message it went into shows them. */
+export type MailEnvelope = {
+  from: MailAddress | null;
+  cc: MailAddress[];
+};
+
+export function envelopeOf(
+  message: Pick<MailMessage, 'from' | 'cc'>,
+): MailEnvelope {
+  const of = (
+    value: { readonly address: string; readonly name?: string } | undefined,
+  ): MailAddress | null => {
+    const address = value?.address?.trim() ?? '';
+    if (!address) return null;
+    const name = value?.name?.trim() ?? '';
+    return name ? { address, name } : { address };
+  };
+  return {
+    from: of(message.from),
+    cc: message.cc.map(of).filter((value) => value !== null),
+  };
+}
+
 export const MAILBOX_SETTINGS = 'support.mailboxes';
 export const PENDING_MAIL_SETTINGS = 'support.pendingMail';
 export const MAIL_OPERATIONS = 'support.mailOperations';

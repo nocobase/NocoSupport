@@ -1246,7 +1246,11 @@ const zhCN: AppResource = {
       '暂时无法获取最新发送结果，请刷新确认后再决定是否重试。',
     retryDelivery: '重试发送',
     sentByMail: '邮件',
-    ackSent: '确认邮件',
+    ackSent: '确认邮件{{status}}',
+    envelope: {
+      from: '发件人 {{address}}',
+      cc: '抄送 {{addresses}}',
+    },
     sentCc_one: '抄送 {{count}} 位联系人',
     sentCc_other: '抄送 {{count}} 位联系人',
     merge: '合并工单',

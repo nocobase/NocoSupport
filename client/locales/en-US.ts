@@ -1324,7 +1324,11 @@ const enUS = {
       'Current delivery status is unavailable. Refresh before deciding to retry.',
     retryDelivery: 'Retry email',
     sentByMail: 'Email',
-    ackSent: 'Acknowledgement',
+    ackSent: 'Acknowledgement · {{status}}',
+    envelope: {
+      from: 'From {{address}}',
+      cc: 'Cc {{addresses}}',
+    },
     sentCc_one: 'copied to {{count}} contact',
     sentCc_other: 'copied to {{count}} contacts',
     merge: 'Merge ticket',

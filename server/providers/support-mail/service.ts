@@ -40,6 +40,7 @@ import {
   automaticMail,
   ignoredSenderRule,
   IGNORED_SENDER,
+  envelopeOf,
 } from './contracts.js';
 
 type Row = Record<string, unknown>;
@@ -1167,6 +1168,7 @@ export class SupportMailService {
         processedAt: new Date(),
         processedById: claimedById,
         fullBodyLength: body.fullLength,
+        envelope: envelopeOf(item.message),
         // Made into a ticket by a person without its body (only processing by hand goes ahead without one): the
         // message holds what the provider previewed, if anything, and the ticket says the body is missing.
         reason: item.ready ? null : 'MAIL_CONTENT_INCOMPLETE',

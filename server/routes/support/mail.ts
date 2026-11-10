@@ -41,7 +41,10 @@ import {
   fullMailText,
   shownMailBody,
 } from '../../providers/support-mail/contracts.js';
-import type { IncomingMail } from '../../providers/support-mail/contracts.js';
+import type {
+  IncomingMail,
+  MailEnvelope,
+} from '../../providers/support-mail/contracts.js';
 import {
   fieldError,
   requireSettings,
@@ -153,6 +156,22 @@ const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   preview: z.string(),
   hasAttachments: z.boolean(),
 });
+const MailAddressView = z.object({
+  address: z.string(),
+  name: z.string().optional(),
+});
+// A stored envelope as the ticket shows it; JSON may come back as text, by dialect.
+const readEnvelope = (
+  value: unknown,
+): { from: MailEnvelope['from']; cc: MailEnvelope['cc'] } | null => {
+  const item = (typeof value === 'string' ? JSON.parse(value) : value) as
+    MailEnvelope | null | undefined;
+  if (!item) return null;
+  return {
+    from: item.from ?? null,
+    cc: Array.isArray(item.cc) ? item.cc : [],
+  };
+};
 const DeliveryView = z.object({
   id: Id,
   mailboxId: Id,
@@ -1511,6 +1530,14 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ),
               // The messages made from mail whose body could not be downloaded: what they hold is a preview at most.
               missingBodies: z.array(Id),
+              // Who each customer message that came by mail was from and copied to.
+              envelopes: z.array(
+                z.object({
+                  entryId: Id,
+                  from: MailAddressView.nullable(),
+                  cc: z.array(MailAddressView),
+                }),
+              ),
             }),
           ),
           ...apiErrorResponses,
@@ -1550,6 +1577,16 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             },
             select: (s) => s.fields('entryId'),
           });
+        const enveloped = await root()
+          .repository('supportMailMessages')
+          .findMany({
+            filter: (f) =>
+              f.and([
+                f.string('ticketId').eq(ticketId),
+                f.string('entryId').notEmpty(),
+              ]),
+            select: (s) => s.fields('entryId', 'envelope'),
+          });
         return c.json({
           data: {
             deliveries: deliveries.map(readDelivery),
@@ -1563,6 +1600,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
               })),
             missingBodies: missing.map((r) => str(r.entryId)).filter(Boolean),
+            envelopes: enveloped.flatMap((r) => {
+              const envelope = readEnvelope(r.envelope);
+              return envelope ? [{ entryId: str(r.entryId), ...envelope }] : [];
+            }),
           },
         });
       },

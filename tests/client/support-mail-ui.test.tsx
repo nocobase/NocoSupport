@@ -25,6 +25,7 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../client/pages/support/mail/delivery-line.js';
+import { MailEnvelopeLine } from '../../client/pages/support/mail/envelope-line.js';
 import {
   TicketMailContext,
   useTicketMailState,
@@ -953,8 +954,10 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
       revision: 0,
     });
     const reply = mail?.byEntry.get('entry-1');
+    const envelope = mail?.envelopes.get('entry-0');
     return (
       <TicketMailContext value={mail}>
+        {envelope ? <MailEnvelopeLine envelope={envelope} /> : null}
         {reply ? <DeliveryStatus delivery={reply} /> : null}
         {reply ? <DeliveryProblem delivery={reply} /> : null}
         <AcknowledgementLines />
@@ -987,6 +990,16 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
               ],
               followers: [{ id: 'f-1', contactId: 'c-2' }],
               mergedIntoId: null,
+              envelopes: [
+                {
+                  entryId: 'entry-0',
+                  from: { address: 'ada@example.test', name: 'Ada' },
+                  cc: [
+                    { address: 'bob@example.test', name: 'Bob' },
+                    { address: 'carol@example.test' },
+                  ],
+                },
+              ],
             },
           },
   });
@@ -1000,9 +1013,25 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   expect(
     screen.getByText(enUS.mail.reasons.SMTP_RECIPIENTS_REJECTED),
   ).toBeInTheDocument();
+  // The customer's mail: the address it came from and whom it was copied to.
+  expect(
+    screen.getByText(
+      enUS.mail.envelope.from.replace('{{address}}', 'ada@example.test'),
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      enUS.mail.envelope.cc.replace(
+        '{{addresses}}',
+        'Bob <bob@example.test>, carol@example.test',
+      ),
+    ),
+  ).toBeInTheDocument();
   // The acknowledgement, where the ticket was created.
   expect(
-    screen.getByText(`${enUS.mail.ackSent} · ${enUS.mail.delivery.accepted}`),
+    screen.getByText(
+      enUS.mail.ackSent.replace('{{status}}', enUS.mail.delivery.accepted),
+    ),
   ).toBeInTheDocument();
   await user.click(
     screen.getByRole('button', { name: enUS.mail.retryDelivery }),

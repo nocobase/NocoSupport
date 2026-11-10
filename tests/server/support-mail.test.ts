@@ -1449,6 +1449,17 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
   });
   const ticketId = String(link!.ticketId);
   expect(await w.rows('supportMailFollowers', { ticketId })).toHaveLength(1);
+  // The message shows whom the mail came from and was copied to, as the mail had them.
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${ticketId}/mail`)).body.data
+      .envelopes,
+  ).toEqual([
+    {
+      entryId: link!.entryId,
+      from: { address: w.customerEmail },
+      cc: [{ address: cc.email }, { address: cc.email }],
+    },
+  ]);
   const files = await w.rows('supportFiles', {
     ownerId: String(link!.entryId),
   });

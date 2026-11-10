@@ -55,6 +55,7 @@ import {
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
 import { FullBodyNotice, MissingBodyNotice } from '../../mail/full-body.js';
+import { MailEnvelopeLine } from '../../mail/envelope-line.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
@@ -286,6 +287,8 @@ function EntryItem({
   const fullBody = ticketMail?.cutBodies.get(entry.id);
   // One made into a ticket by hand without its body.
   const bodyMissing = ticketMail?.missingBodies.has(entry.id) ?? false;
+  // A customer's mail: whom it came from and was copied to.
+  const envelope = ticketMail?.envelopes.get(entry.id);
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -376,6 +379,7 @@ function EntryItem({
           name: customer ? name : contactName,
         }}
         files={entry.files}
+        byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
           fullBody ? (
             <FullBodyNotice body={fullBody} />
@@ -627,6 +631,7 @@ export function MessageCard({
   onEdit,
   body,
   status,
+  byline,
   footer,
 }: {
   readonly icon: ReactNode;
@@ -659,6 +664,8 @@ export function MessageCard({
   readonly body?: ReactNode;
   /** After its time: as how a reply's mail went. */
   readonly status?: ReactNode;
+  /** Under its name, before its text: as whom a customer's mail came from and was copied to. */
+  readonly byline?: ReactNode;
   /** Under it, after its files: as what went wrong with a reply's mail. */
   readonly footer?: ReactNode;
 }): ReactElement {
@@ -734,6 +741,7 @@ export function MessageCard({
           </span>
         ) : null}
       </header>
+      {byline}
       {body ??
         (children.trim() ? (
           <div ref={textRef} className='min-w-0'>

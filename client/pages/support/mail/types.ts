@@ -118,4 +118,14 @@ export interface TicketMail {
   cutBodies: (FullBody & { entryId: string })[];
   /** The customer messages made from mail whose body could not be downloaded. */
   missingBodies: string[];
+  /** Who each customer message that came by mail was from and copied to. */
+  envelopes?: (MailEnvelope & { entryId: string })[];
+}
+export interface MailAddress {
+  address: string;
+  name?: string;
+}
+export interface MailEnvelope {
+  from: MailAddress | null;
+  cc: MailAddress[];
 }

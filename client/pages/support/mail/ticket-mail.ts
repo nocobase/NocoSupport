@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
-import type { Delivery, FullBody, TicketMail } from './types.js';
+import type { Delivery, FullBody, MailEnvelope, TicketMail } from './types.js';
 
 /**
  * A ticket's mail as its timeline shows it: each reply's send beside that reply, the acknowledgement beside the
@@ -20,6 +20,8 @@ export interface TicketMailState {
   readonly cutBodies: ReadonlyMap<string, FullBody>;
   /** The customer messages made from mail whose body could not be downloaded, by entry. */
   readonly missingBodies: ReadonlySet<string>;
+  /** Who the customer messages that came by mail were from and copied to, by entry. */
+  readonly envelopes: ReadonlyMap<string, MailEnvelope>;
   /** Whoever may handle the ticket and retry sends. */
   readonly canRetry: boolean;
   readonly busy: boolean;
@@ -95,6 +97,12 @@ export function useTicketMailState(
       (data.cutBodies ?? []).map(({ entryId, ...body }) => [entryId, body]),
     ),
     missingBodies: new Set(data.missingBodies ?? []),
+    envelopes: new Map(
+      (data.envelopes ?? []).map(({ entryId, ...envelope }) => [
+        entryId,
+        envelope,
+      ]),
+    ),
     canRetry: canHandle && retryGrant.can,
     busy,
     error,
