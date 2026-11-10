@@ -137,7 +137,7 @@ export function TaskExternalCard({
                 type='button'
                 variant='ghost'
                 size='sm'
-                className='-mr-2.5 ml-auto shrink-0 text-muted-foreground'
+                className='ml-auto h-auto shrink-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground'
                 disabled={busy}
                 onClick={() => void run('DELETE', 'externalLink')}
               >

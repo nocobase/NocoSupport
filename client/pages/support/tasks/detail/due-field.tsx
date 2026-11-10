@@ -4,9 +4,10 @@ import { CalendarIcon } from 'lucide-react';
 import { type ReactElement, useRef, useState } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { PencilButton } from '#components/property-fields';
 import {
   Popover,
-  PopoverContent,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
@@ -159,119 +160,145 @@ export function TaskDueField({
   );
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        // A single click asks to open: ignored, so the words stay selectable; the value's double-click, Enter or
-        // F2 opens it like the card's other values. Esc and a click outside close it unsaved.
-        if (!next && !saving) finish();
-      }}
-    >
-      <PopoverTrigger
-        nativeButton={false}
-        render={
-          <div
-            ref={valueRef}
-            id={ID}
-            role={editable ? 'button' : undefined}
-            tabIndex={editable ? 0 : undefined}
-            aria-label={editable ? t('tasks.duePopover.title') : undefined}
-            className={cn(
-              '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
-              editable && 'cursor-text transition-colors hover:bg-hover',
-            )}
-            onDoubleClick={
-              editable
-                ? () => {
-                    window.getSelection()?.removeAllRanges();
-                    start();
-                  }
-                : undefined
-            }
-            onKeyDown={
-              editable
-                ? (event) => {
-                    if (event.key === 'Enter' || event.key === 'F2') {
-                      event.preventDefault();
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          // A single click asks to open: ignored, so the words stay selectable; the value's double-click, Enter or
+          // F2 opens it like the card's other values. Esc and a click outside close it unsaved.
+          if (!next && !saving) finish();
+        }}
+      >
+        <PopoverTrigger
+          nativeButton={false}
+          render={
+            <div
+              ref={valueRef}
+              id={ID}
+              role={editable ? 'button' : undefined}
+              tabIndex={editable ? 0 : undefined}
+              aria-label={editable ? t('tasks.duePopover.title') : undefined}
+              // Marked as the card's other editable values are, so the row's pencil takes the row's shade.
+              data-inline-editable={editable ? '' : undefined}
+              data-editing={open ? '' : undefined}
+              className={cn(
+                '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
+                editable &&
+                  'cursor-text transition-colors group-hover/row:bg-hover',
+              )}
+              onDoubleClick={
+                editable
+                  ? () => {
+                      window.getSelection()?.removeAllRanges();
                       start();
                     }
-                  }
-                : undefined
-            }
-          />
-        }
-      >
-        {text}
-      </PopoverTrigger>
-      <PopoverContent
-        align='start'
-        // A month and the time are taller than a phone's space beside the value: the popover scrolls within it.
-        className='max-h-(--available-height) w-auto max-w-[calc(100vw-2rem)] overflow-y-auto'
-      >
-        <PopoverHeader>
-          <PopoverTitle className='inline-flex items-center gap-2'>
-            <CalendarIcon className='size-4' />
-            {t('tasks.duePopover.title')}
-          </PopoverTitle>
-        </PopoverHeader>
-        <form
-          id={`${ID}-form`}
-          noValidate
-          className='flex flex-col gap-3'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
+                  : undefined
+              }
+              onKeyDown={
+                editable
+                  ? (event) => {
+                      if (event.key === 'Enter' || event.key === 'F2') {
+                        event.preventDefault();
+                        start();
+                      }
+                    }
+                  : undefined
+              }
+            />
+          }
         >
-          <DueInput
-            idPrefix={`${ID}-input`}
-            value={value}
-            errors={errors}
-            now={now}
-            inlineCalendar
-            showClear={false}
-            onChange={(next) => {
-              setValue(next);
-              if (checking) setErrors(dueErrorsOf(next, t));
+          {text}
+        </PopoverTrigger>
+        {/* The primitive's PopoverContent, composed here for its positioner's collision avoidance: above or below the
+          value only. Without it, where neither has room (low in a dialog) the popover moved beside the row's far end,
+          away from the value. A month and the time taller than the room there scroll within it. */}
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Positioner
+            side='bottom'
+            align='start'
+            sideOffset={4}
+            collisionAvoidance={{
+              side: 'flip',
+              align: 'shift',
+              fallbackAxisSide: 'none',
             }}
-          />
-          {failure ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {failure}
-            </p>
-          ) : null}
-          {/* Footer: ghost Clear · outline Cancel · Save (design §3.11). */}
-          <div className='flex justify-end gap-2'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='mr-auto'
-              disabled={saving || (!value.date && !value.time)}
-              onClick={() => {
-                const next = { date: undefined, time: '' };
-                setValue(next);
-                if (checking) setErrors(dueErrorsOf(next, t));
-              }}
+            className='isolate z-50'
+          >
+            <PopoverPrimitive.Popup
+              data-slot='popover-content'
+              className='z-50 flex max-h-(--available-height) w-auto max-w-[calc(100vw-2rem)] origin-(--transform-origin) flex-col gap-2.5 overflow-y-auto rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95'
             >
-              {t('tasks.dueInput.clear')}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={saving}
-              onClick={finish}
-            >
-              {t('actions.cancel')}
-            </Button>
-            <Button type='submit' size='sm' disabled={saving}>
-              {saving ? <Spinner data-icon='inline-start' /> : null}
-              {t('actions.save')}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+              <PopoverHeader>
+                <PopoverTitle className='inline-flex items-center gap-2'>
+                  <CalendarIcon className='size-4' />
+                  {t('tasks.duePopover.title')}
+                </PopoverTitle>
+              </PopoverHeader>
+              <form
+                id={`${ID}-form`}
+                noValidate
+                className='flex flex-col gap-3'
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save();
+                }}
+              >
+                <DueInput
+                  idPrefix={`${ID}-input`}
+                  value={value}
+                  errors={errors}
+                  now={now}
+                  inlineCalendar
+                  showClear={false}
+                  onChange={(next) => {
+                    setValue(next);
+                    if (checking) setErrors(dueErrorsOf(next, t));
+                  }}
+                />
+                {failure ? (
+                  <p role='alert' className='text-sm text-destructive'>
+                    {failure}
+                  </p>
+                ) : null}
+                {/* Footer: ghost Clear · outline Cancel · Save (design §3.11). */}
+                <div className='flex justify-end gap-2'>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    className='mr-auto'
+                    disabled={saving || (!value.date && !value.time)}
+                    onClick={() => {
+                      const next = { date: undefined, time: '' };
+                      setValue(next);
+                      if (checking) setErrors(dueErrorsOf(next, t));
+                    }}
+                  >
+                    {t('tasks.dueInput.clear')}
+                  </Button>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={saving}
+                    onClick={finish}
+                  >
+                    {t('actions.cancel')}
+                  </Button>
+                  <Button type='submit' size='sm' disabled={saving}>
+                    {saving ? <Spinner data-icon='inline-start' /> : null}
+                    {t('actions.save')}
+                  </Button>
+                </div>
+              </form>
+            </PopoverPrimitive.Popup>
+          </PopoverPrimitive.Positioner>
+        </PopoverPrimitive.Portal>
+      </Popover>
+      {/* As on the card's other values: the pencil at the row's end opens the editor at one click. */}
+      {editable && !open ? (
+        <PencilButton label={t('tasks.duePopover.title')} onClick={start} />
+      ) : null}
+    </>
   );
 }

@@ -1382,8 +1382,11 @@ function FormLongText({
   );
 }
 
-/** A value's pencil, shown under the pointer at the end of its row, left of the copy button. */
-function PencilButton({
+/**
+ * A value's pencil, shown under the pointer at the end of its row, left of the copy button. Exported for a value with an
+ * editor of its own, such as a date and time in one popover (application addition).
+ */
+export function PencilButton({
   label,
   onClick,
 }: {

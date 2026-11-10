@@ -60,6 +60,7 @@ import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard } from './external-card.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
+import { TaskMark } from '../task-mark.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
@@ -541,16 +542,48 @@ function TaskPageContent({
       <>
         <RouteDialog
           className='sm:max-w-lg'
-          title={pageTitle}
-          description={description}
+          // The round mark, then the number set in the title's own size, so both read as one line and a long title
+          // wraps under the number rather than under the mark.
+          title={
+            task ? (
+              <span className='flex items-start gap-2.5'>
+                <TaskMark
+                  done={task.status === 'done'}
+                  tone={
+                    task.external?.syncStatus === 'failed'
+                      ? 'failed'
+                      : 'external'
+                  }
+                  className='mt-[0.2em] size-[1.1em]'
+                />
+                <span className='sr-only'>
+                  {t(`tasks.status.${task.status}`)}
+                </span>
+                <span className='min-w-0'>
+                  <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
+                    {t('tasks.numberLabel', { number: task.number })}
+                  </span>
+                  {pageTitle}
+                </span>
+              </span>
+            ) : (
+              pageTitle
+            )
+          }
+          description={
+            task && isOverdue(task, now) ? (
+              <OverdueBadge size='sm' />
+            ) : undefined
+          }
           footer={
             task?.external ? (
               <>
                 {task.can.delete ? (
-                  // At the far end from Open on the platform, as a page keeps Delete apart from what opens.
+                  // At the far end from Open on the platform, as a page keeps Delete apart from what opens; pulled back by
+                  // the footer's button padding (styles.css) so its icon meets the content's edge.
                   <Button
                     variant='ghost'
-                    className='mr-auto -ml-2 text-destructive hover:text-destructive'
+                    className='mr-auto -ml-4 text-destructive hover:text-destructive'
                     onClick={() => {
                       setDeleteError(undefined);
                       setDeleting('confirm');
@@ -582,6 +615,22 @@ function TaskPageContent({
             // Where it lives first, as that is what the task is; then what stays here.
             <div className='flex flex-col gap-4'>
               <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
+              {/* What the issue says, read from the platform, as the task's page would show it. */}
+              {task.description?.trim() ? (
+                <section aria-label={t('tasks.cards.description')}>
+                  <LongText lines={5}>
+                    <EntryMarkdown files={task.descriptionFiles}>
+                      {task.description}
+                    </EntryMarkdown>
+                  </LongText>
+                  <EntryFiles
+                    files={filesOutsideText(
+                      task.descriptionFiles,
+                      task.description,
+                    )}
+                  />
+                </section>
+              ) : null}
               <Separator />
               <TaskPropertiesCard
                 task={task}
