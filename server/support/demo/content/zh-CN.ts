@@ -4567,6 +4567,47 @@ const content: DemoContent = {
       notes: [],
       linear: { number: 128, lost: true },
     },
+    // Engineering work tracked on Jira: one followed, one done, and one whose work item was deleted.
+    {
+      key: 'dispatchSlowJira',
+      title: '调度看板查询在数据量大时缺少索引，加载超过 30 秒',
+      description:
+        '调度看板按日期和车队筛选时全表扫描，早高峰数据量大时要 30 秒以上。为筛选条件补上复合索引，并把看板首屏改为分页加载。',
+      owner: 'agentB',
+      createdBy: 'agentB',
+      tickets: ['dispatchSlow'],
+      createdHoursAgo: 20,
+      dueHours: 30,
+      notes: [],
+      jira: { number: 305 },
+    },
+    {
+      key: 'peakTimeoutJira',
+      title: '选课高峰期接口限流与扩容',
+      description:
+        '开学第一周选课接口并发过高导致超时。临时扩容应用实例，并为选课接口加上排队限流，避免再次雪崩。',
+      owner: 'agentA',
+      createdBy: 'agentA',
+      tickets: ['peakTimeout'],
+      createdHoursAgo: 7,
+      dueHours: null,
+      notes: [],
+      jira: { number: 301 },
+      doneAt: 5,
+    },
+    {
+      key: 'nightChangeJira',
+      title: '夜间变更后工单接口返回 502 的排查',
+      description:
+        '夜间发布后，工单接口经网关转发时返回 502。排查网关的上游健康检查和超时配置，并在变更流程中加入接口冒烟检查。',
+      owner: 'supervisor',
+      createdBy: 'supervisor',
+      tickets: ['nightChangeFailed'],
+      createdHoursAgo: 2,
+      dueHours: 12,
+      notes: [],
+      jira: { number: 299, lost: true },
+    },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {
       key: 'adminTimeSync',

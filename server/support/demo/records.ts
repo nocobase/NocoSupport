@@ -41,8 +41,9 @@ export const DEMO_COLLECTIONS = [
   'tasks',
   // The demo's GitHub connection, made only when there was none; removal leaves it if a real token replaced the demo's.
   'supportGithubApps',
-  // The same for Linear.
+  // The same for Linear and Jira.
   'supportLinearApps',
+  'supportJiraApps',
   'approvals',
   // Knowledge articles: the plugin keeps them, so removal archives them rather than deleting.
   'knowledgeDocs',

@@ -236,6 +236,11 @@ export interface DemoTask {
     readonly number: number;
     readonly lost?: boolean;
   };
+  /** The same on Jira, in the made-up project `DEMO_JIRA_PROJECT`: `SUP-<number>`. */
+  readonly jira?: {
+    readonly number: number;
+    readonly lost?: boolean;
+  };
 }
 
 export interface DemoApproval {
