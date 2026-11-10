@@ -555,7 +555,7 @@ function TaskPageContent({
     return (
       <>
         <RouteDialog
-          className='sm:max-w-lg'
+          className='sm:max-w-2xl'
           // The round mark, then the number set in the title's own size, so both read as one line and a long title
           // wraps under the number rather than under the mark.
           title={

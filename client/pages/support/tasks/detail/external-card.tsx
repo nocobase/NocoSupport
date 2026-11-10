@@ -4,7 +4,6 @@ import { CircleAlertIcon, ExternalLinkIcon, UnlinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { cn } from 'cn';
 
-import { Alert, AlertDescription } from '#components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -160,10 +159,17 @@ export function TaskExternalCard({
             ) : null}
           </div>
           {external.syncStatus === 'failed' ? (
-            <Alert variant='destructive' role='status'>
-              <CircleAlertIcon />
-              <AlertDescription>{copy.failed}</AlertDescription>
-            </Alert>
+            // A note under the issue's row rather than an Alert, whose app-wide padding (styles.css) is a page's, not a row's.
+            <p
+              role='status'
+              className='flex items-start gap-1.5 rounded-md bg-destructive/5 px-2.5 py-1.5 text-xs leading-5 text-destructive'
+            >
+              <CircleAlertIcon
+                aria-hidden='true'
+                className='mt-[3px] size-3.5 shrink-0'
+              />
+              {copy.failed}
+            </p>
           ) : null}
           {/* On a page (not in the dialog, whose footer has it) the way to stop following it closes the section. */}
           {!inDialog && task.can.handle ? (
