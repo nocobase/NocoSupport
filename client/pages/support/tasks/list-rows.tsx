@@ -7,6 +7,7 @@ import {
   PencilIcon,
   SlidersHorizontalIcon,
   TicketIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, type To, useHref } from 'react-router';
@@ -18,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
@@ -72,6 +74,7 @@ export function TaskRow({
   busy,
   onToggle,
   canEdit = Boolean(onToggle),
+  onDelete,
 }: {
   readonly task: TaskSummary;
   readonly to: To;
@@ -82,6 +85,8 @@ export function TaskRow({
   readonly onToggle?: (task: TaskSummary) => void;
   /** The row's menu offers Edit: the person handles tasks. Defaults to whether they may tick it off. */
   readonly canEdit?: boolean;
+  /** The row's menu offers Delete, which asks first: the person may delete tasks. */
+  readonly onDelete?: (task: TaskSummary) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -198,7 +203,12 @@ export function TaskRow({
             <TooltipContent>{task.owner.name}</TooltipContent>
           </Tooltip>
         ) : null}
-        <TaskRowMenu task={task} to={to} canEdit={canEdit} />
+        <TaskRowMenu
+          task={task}
+          to={to}
+          canEdit={canEdit}
+          onDelete={onDelete}
+        />
       </div>
     </li>
   );
@@ -213,10 +223,12 @@ function TaskRowMenu({
   task,
   to,
   canEdit,
+  onDelete,
 }: {
   readonly task: TaskSummary;
   readonly to: To;
   readonly canEdit: boolean;
+  readonly onDelete: ((task: TaskSummary) => void) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -291,6 +303,20 @@ function TaskRowMenu({
             {t(external ? 'tasks.external.copyLink' : 'tickets.tasks.copyLink')}
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        {onDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                variant='destructive'
+                onClick={() => onDelete(task)}
+              >
+                <Trash2Icon />
+                {t('support.actions.delete')}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

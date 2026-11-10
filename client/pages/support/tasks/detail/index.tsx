@@ -486,6 +486,44 @@ function TaskPageContent({
     </>
   ) : undefined;
 
+  const deleteDialog = task ? (
+    <AlertDialog
+      open={deleting !== null}
+      onOpenChange={(open) => {
+        if (!open && deleting !== 'busy') setDeleting(null);
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('tasks.delete.title', { title: task.title })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('tasks.delete.description')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {deleteError ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {deleteError}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting === 'busy'}>
+            {t('actions.cancel')}
+          </AlertDialogCancel>
+          <Button
+            variant='destructive'
+            disabled={deleting === 'busy'}
+            onClick={() => void remove()}
+          >
+            {deleting === 'busy' ? <Spinner data-icon='inline-start' /> : null}
+            {t('support.actions.delete')}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null;
+
   // A task on GitHub has no page (`.agents/rules/external-tasks.md`): GitHub shows what it says, and its route — from a
   // row's menu, a notice, a link kept from before — is a dialog over the view for what stays here, its owner and due
   // time, and for stopping following the issue, after which it is ours again and its page shows.
@@ -502,20 +540,36 @@ function TaskPageContent({
           description={description}
           footer={
             task?.external ? (
-              <Button
-                variant='outline'
-                nativeButton={false}
-                render={
-                  <a
-                    href={task.external.url}
-                    target='_blank'
-                    rel='noreferrer noopener'
-                  />
-                }
-              >
-                <ExternalLinkIcon data-icon='inline-start' />
-                {t('tasks.external.open')}
-              </Button>
+              <>
+                {task.can.delete ? (
+                  // At the far end from Open on GitHub, as a page keeps Delete apart from what opens.
+                  <Button
+                    variant='ghost'
+                    className='mr-auto text-destructive hover:text-destructive'
+                    onClick={() => {
+                      setDeleteError(undefined);
+                      setDeleting('confirm');
+                    }}
+                  >
+                    <Trash2Icon data-icon='inline-start' />
+                    {t('support.actions.delete')}
+                  </Button>
+                ) : null}
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={task.external.url}
+                      target='_blank'
+                      rel='noreferrer noopener'
+                    />
+                  }
+                >
+                  <ExternalLinkIcon data-icon='inline-start' />
+                  {t('tasks.external.open')}
+                </Button>
+              </>
             ) : undefined
           }
         >
@@ -536,6 +590,7 @@ function TaskPageContent({
             <DetailSkeleton />
           )}
         </RouteDialog>
+        {deleteDialog}
         {outletContext ? <Outlet context={outletContext} /> : null}
       </>
     );
@@ -569,45 +624,7 @@ function TaskPageContent({
           </PageContainer>
         </RouteChildPage>
       )}
-      {task ? (
-        <AlertDialog
-          open={deleting !== null}
-          onOpenChange={(open) => {
-            if (!open && deleting !== 'busy') setDeleting(null);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('tasks.delete.title', { title: task.title })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('tasks.delete.description')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {deleteError ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {deleteError}
-              </p>
-            ) : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={deleting === 'busy'}>
-                {t('actions.cancel')}
-              </AlertDialogCancel>
-              <Button
-                variant='destructive'
-                disabled={deleting === 'busy'}
-                onClick={() => void remove()}
-              >
-                {deleting === 'busy' ? (
-                  <Spinner data-icon='inline-start' />
-                ) : null}
-                {t('support.actions.delete')}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : null}
+      {deleteDialog}
       {/* The edit and link dialogs, and a linked ticket's page, stack on this page (I9). */}
       {outletContext ? <Outlet context={outletContext} /> : null}
     </>

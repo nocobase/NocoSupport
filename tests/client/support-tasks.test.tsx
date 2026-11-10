@@ -118,6 +118,7 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'taskExternalPlatforms')
     return { data: externalPlatforms };
   if (call.method === 'GET' && call.path === 'tasks/k-1') return detailAnswer();
+  if (call.method === 'DELETE' && call.path === 'tasks/k-1') return null;
   if (call.method === 'GET' && call.path === 'tasks/k-1/entries')
     return entriesAnswer();
   if (call.method === 'POST' && call.path === 'tasks/k-1/entries')
@@ -780,6 +781,57 @@ describe('tasks list', () => {
     expect(
       screen.getByRole('menuitem', { name: enUS.tickets.tasks.copyLink }),
     ).toBeInTheDocument();
+  });
+
+  it('deletes a task from its row menu after asking', async () => {
+    const user = userEvent.setup();
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    await user.click(
+      within(list).getByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.support.actions.delete,
+      }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(api.mock.calls.some(([call]) => call.method === 'DELETE')).toBe(
+      false,
+    );
+    await user.click(
+      within(confirm).getByRole('button', {
+        name: enUS.support.actions.delete,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'DELETE', path: 'tasks/k-1' }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('offers no Delete in a row menu without the delete permission', async () => {
+    const user = userEvent.setup();
+    await render('/tasks/mine', {
+      'page:support.tasks': ['access'],
+      'composite:support.tasks': ['view', 'handle'],
+    });
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    await user.click(
+      within(list).getByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await screen.findByRole('menuitem', { name: enUS.support.actions.edit });
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.support.actions.delete }),
+    ).not.toBeInTheDocument();
   });
 
   it('sets the owner of a task on GitHub in a dialog over the list, not on a page', async () => {

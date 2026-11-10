@@ -56,6 +56,7 @@ import { useNow } from '../tickets/columns.js';
 import { isOneOfValues } from '../tickets/types.js';
 import type { ListBody, Named } from '../types.js';
 import { TASK_SORTABLE } from './columns.js';
+import { DeleteTaskDialog } from './delete-task.js';
 import { TaskRow, TaskRowsSkeleton } from './list-rows.js';
 import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
@@ -286,6 +287,12 @@ function TaskList({
     resource: { type: 'composite', id: 'support.tasks' },
     action: 'handle',
   });
+  const deletePermission = useCan({
+    resource: { type: 'composite', id: 'support.tasks' },
+    action: 'delete',
+  });
+  // The task whose Delete was chosen on its row, asked about before it goes.
+  const [deleting, setDeleting] = useState<TaskSummary | null>(null);
   const { toggling, toggle } = useToggleTask({ settled: reload });
 
   // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
@@ -363,9 +370,12 @@ function TaskList({
   });
 
   let content: ReactElement;
+  // The rows begin right under the toolbar; anything else in their place (an empty state, a failure) stands clear of it.
+  let standsClear = true;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
   } else if (deciding) {
+    standsClear = false;
     content = <TaskRowsSkeleton />;
   } else if (total === 0 && !rowsFiltered && probe.any === false) {
     content =
@@ -397,6 +407,14 @@ function TaskList({
       <TasksEmpty
         title={t('tasks.empty.todoTitle')}
         description={t('tasks.empty.mineTodoDescription')}
+        action={
+          <Button
+            variant='outline'
+            onClick={() => changeParams({ status: 'done' })}
+          >
+            {t('tasks.empty.showDone')}
+          </Button>
+        }
       />
     );
   } else if (total === 0 && !rowsFiltered) {
@@ -425,6 +443,7 @@ function TaskList({
       </div>
     );
   } else {
+    standsClear = false;
     content = (
       <div className='flex flex-col gap-4'>
         <ul
@@ -442,6 +461,7 @@ function TaskList({
               now={now}
               busy={toggling !== null}
               onToggle={handle.can ? toggle : undefined}
+              onDelete={deletePermission.can ? setDeleting : undefined}
               to={{
                 pathname: encodeURIComponent(task.id),
                 search: location.search,
@@ -598,8 +618,16 @@ function TaskList({
         {canCreate && !deciding && !error && !emptyAll ? (
           <QuickCreateTask onChanged={reload} />
         ) : null}
-        {content}
+        {standsClear ? <div className='pt-6'>{content}</div> : content}
       </div>
+      <DeleteTaskDialog
+        task={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          reload();
+        }}
+      />
       {/* The create dialog and the task page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />
     </PageContainer>
