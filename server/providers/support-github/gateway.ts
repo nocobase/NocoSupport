@@ -1,5 +1,10 @@
 // GitHub's REST API, as much of it as a task needs: who the token is, an issue, a new issue.
 
+import {
+  ExternalApiError,
+  type ExternalIssue,
+} from '../support-external/types.js';
+
 const DEFAULT_API_URL = 'https://api.github.com';
 const DEFAULT_WEB_URL = 'https://github.com';
 const TIMEOUT_MS = 15_000;
@@ -10,29 +15,18 @@ export const GITHUB_FORBIDDEN = 'GITHUB_FORBIDDEN';
 export const GITHUB_UNREACHABLE = 'GITHUB_UNREACHABLE';
 export const GITHUB_REFUSED = 'GITHUB_REFUSED';
 
-export class GithubApiError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(`GitHub answered ${code} (${status}).`);
+export class GithubApiError extends ExternalApiError {
+  constructor(code: string, status: number) {
+    super(code, status, `GitHub answered ${code} (${status}).`);
     this.name = 'GithubApiError';
   }
 }
 
-/** An issue or a pull request, as a task keeps it. */
-export interface GithubIssue {
-  /** `owner/repo#12`, in lower case: GitHub's names are not case sensitive. */
-  readonly key: string;
-  /** `Owner/Repo#12` as GitHub writes it, for people to read. */
-  readonly label: string;
-  readonly pull: boolean;
-  readonly title: string;
-  readonly body: string | null;
-  readonly closed: boolean;
-  readonly url: string;
-  readonly updatedAt: Date;
-}
+/**
+ * An issue or a pull request, as a task keeps it: its key is `owner/repo#12` in lower case (GitHub's names are not case
+ * sensitive), its label `Owner/Repo#12` as GitHub writes it.
+ */
+export type GithubIssue = ExternalIssue;
 
 export interface GithubRef {
   readonly repo: string;
