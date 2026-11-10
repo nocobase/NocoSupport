@@ -2473,6 +2473,7 @@ const zhCN: AppResource = {
     new: '新建任务',
     external: {
       title: 'GitHub',
+      statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       link: '关联 Issue 或 PR',
       linkLabel: 'Issue 或 PR 链接',
       linkPlaceholder: '粘贴链接，或 owner/repo#12',

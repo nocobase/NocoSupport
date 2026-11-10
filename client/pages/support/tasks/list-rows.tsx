@@ -34,7 +34,7 @@ import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
-import { TASK_CHECKBOX } from './task-mark.js';
+import { EXTERNAL_TASK_CHECKBOX, TASK_CHECKBOX } from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 
@@ -132,18 +132,31 @@ export function TaskRow({
       )}
     >
       <div className='flex min-w-0 items-center gap-3 md:flex-1'>
-        <Checkbox
-          // Over the link that fills the row.
-          className={cn('relative z-10', TASK_CHECKBOX)}
-          checked={done}
-          // An issue on GitHub says when it is done.
-          disabled={!onToggle || busy || Boolean(task.external)}
-          aria-label={t(
-            done ? 'tickets.tasks.markNotDone' : 'tickets.tasks.markDone',
-            { title: task.title },
-          )}
-          onCheckedChange={() => onToggle?.(task)}
-        />
+        {/* An issue on GitHub says when it is done: its mark is grey, and says so on hover. */}
+        <Tooltip disabled={!task.external}>
+          <TooltipTrigger
+            render={
+              <Checkbox
+                // Over the link that fills the row.
+                className={cn(
+                  'relative z-10',
+                  TASK_CHECKBOX,
+                  task.external && EXTERNAL_TASK_CHECKBOX,
+                )}
+                checked={done}
+                disabled={!onToggle || busy || Boolean(task.external)}
+                aria-label={t(
+                  done ? 'tickets.tasks.markNotDone' : 'tickets.tasks.markDone',
+                  { title: task.title },
+                )}
+                onCheckedChange={() => onToggle?.(task)}
+              />
+            }
+          />
+          <TooltipContent align='start'>
+            {t('tasks.external.statusFromGithub')}
+          </TooltipContent>
+        </Tooltip>
         <span className='shrink-0 text-muted-foreground tabular-nums'>
           {t('tasks.numberLabel', { number: task.number })}
         </span>

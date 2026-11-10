@@ -2660,6 +2660,8 @@ const enUS = {
     new: 'New task',
     external: {
       title: 'GitHub',
+      statusFromGithub:
+        'Done follows GitHub: the task completes when its issue closes or its pull request merges',
       link: 'Link an issue or pull request',
       linkLabel: 'Issue or pull request link',
       linkPlaceholder: 'Paste a link, or owner/repo#12',

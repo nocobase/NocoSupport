@@ -47,7 +47,11 @@ import { useTicketFormat } from '../tickets/format.js';
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
-import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
+import {
+  EXTERNAL_TASK_CHECKBOX,
+  TASK_CHECKBOX,
+  TaskMark,
+} from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { useToggleTask } from './use-toggle-task.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
@@ -331,12 +335,16 @@ export function TicketTasksCard({
                   }
                 >
                   {/* Says what a press does, so nothing to say to someone who cannot press it. */}
-                  <Tooltip disabled={!task.canUnlink}>
+                  <Tooltip disabled={!task.canUnlink && !task.external}>
                     <TooltipTrigger
                       render={
                         <Checkbox
                           // Over the link that fills the row, as the other controls on it are.
-                          className={cn('relative z-10', TASK_CHECKBOX)}
+                          className={cn(
+                            'relative z-10',
+                            TASK_CHECKBOX,
+                            task.external && EXTERNAL_TASK_CHECKBOX,
+                          )}
                           checked={task.status === 'done'}
                           disabled={
                             !task.canUnlink ||
@@ -356,11 +364,13 @@ export function TicketTasksCard({
                     />
                     {/* From the mark rightwards, clear of the row's preview on its left. */}
                     <TooltipContent align='start'>
-                      {t(
-                        task.status === 'done'
-                          ? 'tickets.tasks.reopenHint'
-                          : 'tickets.tasks.completeHint',
-                      )}
+                      {task.external
+                        ? t('tasks.external.statusFromGithub')
+                        : t(
+                            task.status === 'done'
+                              ? 'tickets.tasks.reopenHint'
+                              : 'tickets.tasks.completeHint',
+                          )}
                     </TooltipContent>
                   </Tooltip>
                   <span className='shrink-0 text-muted-foreground tabular-nums'>
