@@ -234,6 +234,42 @@ function LinearIntegration(): ReactElement {
   );
 }
 
+function JiraIntegration(): ReactElement {
+  const { t } = useTranslation();
+  const editable = useCan({
+    resource: { type: 'settings', id: 'support.jira' },
+    action: 'update',
+  }).can;
+  const request = useListData<{ data: GithubApp }>('supportJira');
+  const app = request.data?.data;
+  let status: IntegrationStatus | undefined;
+  if (app)
+    status = !app.configured
+      ? 'notConfigured'
+      : !app.enabled
+        ? 'off'
+        : app.lastError
+          ? 'error'
+          : 'connected';
+  return (
+    <IntegrationCard
+      icon={JiraMark}
+      name={t('integrations.jira.name')}
+      to='/settings/integrations/jira'
+      editable={editable}
+      status={status}
+      description={t('integrations.jira.description')}
+      summary={
+        app?.configured && app.login
+          ? t('integrations.jira.summary', { name: app.login })
+          : null
+      }
+      failed={Boolean(request.error) && !app}
+      onRetry={request.reload}
+    />
+  );
+}
+
 /**
  * Route `/settings/integrations`: the systems whose items a task can follow, where Channels are where tickets come from. It holds no
  * setting of its own: each card says how its integration stands and opens its page, under that page's own permission,
@@ -252,8 +288,13 @@ export default function IntegrationsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.linear' },
     action: 'read',
   });
-  if (github.isPending || linear.isPending) return <PageContainer />;
-  if (!github.can && !linear.can)
+  const jira = useCan({
+    resource: { type: 'settings', id: 'support.jira' },
+    action: 'read',
+  });
+  if (github.isPending || linear.isPending || jira.isPending)
+    return <PageContainer />;
+  if (!github.can && !linear.can && !jira.can)
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
         <section className='w-full max-w-lg space-y-3 text-center'>
@@ -273,12 +314,8 @@ export default function IntegrationsPage(): ReactElement {
       <ul className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
         {github.can ? <GithubIntegration /> : null}
         {linear.can ? <LinearIntegration /> : null}
+        {jira.can ? <JiraIntegration /> : null}
         {/* Planned (decided 2026-11-08): each becomes a card like GitHub's once it is built. */}
-        <ComingSoonCard
-          icon={JiraMark}
-          name={t('integrations.jira.name')}
-          description={t('integrations.jira.description')}
-        />
         <ComingSoonCard
           icon={FeishuProjectMark}
           name={t('integrations.feishuProject.name')}

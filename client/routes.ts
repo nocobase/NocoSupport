@@ -52,7 +52,10 @@ import {
 } from '@nocobase/app-client/plugins';
 
 import systemSettingsRoutes from './pages/settings/routes.js';
-import { LinearMark } from './pages/support/integrations/marks.js';
+import {
+  JiraMark,
+  LinearMark,
+} from './pages/support/integrations/marks.js';
 
 /** A route the page builders below return: a page with its children, checked by the page above it. */
 type PageRoute = AppClientRoutePageDefinition & {
@@ -1375,6 +1378,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.linear', icon: LinearMark },
         componentLoader: () => import('./pages/support/linear/index.js'),
+      },
+      {
+        // The Jira connection, as GitHub's and Linear's: tasks follow Jira issues through it.
+        name: 'supportJira',
+        path: '/integrations/jira',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.jira' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.jira', icon: JiraMark },
+        componentLoader: () => import('./pages/support/jira/index.js'),
       },
     ],
   },

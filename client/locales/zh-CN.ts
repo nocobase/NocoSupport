@@ -252,6 +252,50 @@ const zhCN: AppResource = {
     lastWebhook: '上次收到 {{time}}',
     noWebhook: '还没有收到过',
   },
+  jira: {
+    title: 'Jira',
+    description:
+      '任务可以跟随 Jira 上的工作项：标题、描述和状态以它为准，它进入“完成”类的状态后会通知关联工单的负责人。',
+    connection: '连接',
+    connectionHint:
+      '在 Atlassian 账号设置 → 安全 → API 令牌（id.atlassian.com/manage-profile/security/api-tokens）创建 API Token，再填 Jira 站点地址和这个账号的邮箱。任务能在这个账号看得到的项目里新建和跟随工作项。',
+    site: '站点地址',
+    sitePlaceholder: 'acme.atlassian.net',
+    siteRequired: '请输入站点地址。',
+    email: '账号邮箱',
+    emailRequired: '请输入账号邮箱。',
+    token: 'API Token',
+    tokenRequired: '请输入 API Token。',
+    tokenSaved: '已保存，留空则不变。',
+    refused: 'Jira 拒绝了这个站点、邮箱和 API Token。',
+    unreachable: '这台服务器连不上 Jira。',
+    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Token。',
+    repoInvalid: '项目请写项目标识，如 SUP。',
+    repoNotFound: 'Jira 上找不到这个项目，或账号看不到它。',
+    defaultRepo: '新建工作项的默认项目',
+    defaultRepoPlaceholder: '项目标识，如 SUP',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 Jira 连接？',
+    disconnectDescription:
+      '将删除已保存的 API Token 和 Webhook 密钥。跟随工作项的任务保留最后读到的内容，重新连接前不再更新；重新连接后，Jira 上的 Webhook 要换成新的密钥。',
+    disconnected: '已断开 Jira 连接',
+    save: '保存',
+    saved: 'Jira 已保存',
+    account: '账号 {{name}}',
+    demo: '演示',
+    demoHint:
+      '这是演示数据的连接，不会访问 Jira：新建工作项会在虚构项目 SUP 里模拟编号。填入自己的站点、邮箱和 API Token 并保存，就会换成真实连接。',
+    lastSync: '上次读取 {{time}}',
+    lastError: '上次读取中断：{{code}}',
+    state: { off: '未开启', connected: '已连接', error: '异常' },
+    webhook: 'Webhook（可选）',
+    webhookHint:
+      '任务每隔几分钟都会重新读取一次。在 Jira 设置 → 系统 → WebHooks 新建 Webhook，URL 填下面的地址，Secret 填下面的密钥，事件勾选“工作项”的更新和删除，变化会立即同步。',
+    webhookUrl: 'URL',
+    webhookSecret: 'Secret',
+    lastWebhook: '上次收到 {{time}}',
+    noWebhook: '还没有收到过',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1294,6 +1338,7 @@ const zhCN: AppResource = {
     jira: {
       name: 'Jira',
       description: '任务可以跟随 Jira 上的工作项，它完成后任务即完成。',
+      summary: '账号 {{name}}。',
     },
     feishuProject: {
       name: '飞书项目',
@@ -2586,6 +2631,37 @@ const zhCN: AppResource = {
           '粘贴 Linear Issue 链接或编号（如 {{example}}），按回车创建',
         openPlaceholder: '新 Linear Issue 的标题，按回车创建',
       },
+      jira: {
+        name: 'Jira',
+        followItem: '关联已有工作项',
+        openItem: '新建工作项',
+        followTitle: '跟随 Jira 工作项',
+        openTitle: '新建 Jira 工作项',
+        followHint:
+          '标题、描述和状态以 Jira 为准；负责人、截止时间和关联工单保留在这里。',
+        openHint:
+          '标题和描述会作为新工作项发送到 Jira，之后任务跟随这个工作项。',
+        openNoFiles:
+          '新建 Jira 工作项不支持附件，请在工作项创建后到 Jira 上添加。',
+        linkLabel: '工作项链接',
+        linkPlaceholder: '粘贴 Jira 工作项链接或编号（如 {{example}}）',
+        linkHint:
+          '关联后标题、描述和状态以 Jira 为准，现有描述会转成一条备注。',
+        createLabel: '项目',
+        createPlaceholder: '项目标识，如 SUP',
+        createHint: '会把任务的标题和描述发送到 Jira。',
+        repoInvalid: '项目请写项目标识，如 SUP。',
+        repoNotFound: 'Jira 上找不到这个项目，或账号看不到它。',
+        statusFrom: '完成状态跟随 Jira：工作项进入“完成”类的状态后自动完成',
+        failed:
+          'Jira 上找不到这个工作项，或账号无权查看。恢复前任务内容保持不变。',
+        openOn: '在 Jira 打开',
+        copyLink: '复制 Jira 链接',
+        followsHint: '标题、描述和状态以 Jira 为准。',
+        followPlaceholder:
+          '粘贴 Jira 工作项链接或编号（如 {{example}}），按回车创建',
+        openPlaceholder: '新 Jira 工作项的标题，按回车创建',
+      },
     },
     external: {
       title: 'GitHub',
@@ -2621,6 +2697,11 @@ const zhCN: AppResource = {
         LINEAR_UNREACHABLE: '连不上 Linear，请稍后再试。',
         LINEAR_REFUSED:
           'Linear 拒绝了这个操作：API Key 访问不到这个团队或 Issue。',
+        JIRA_NOT_CONNECTED: 'Jira 连接已关闭。',
+        JIRA_NOT_FOUND: 'Jira 上找不到这个工作项，或账号无权查看。',
+        JIRA_UNREACHABLE: '连不上 Jira，请稍后再试。',
+        JIRA_REFUSED:
+          'Jira 拒绝了这个操作：账号看不到这个项目或工作项，或没有创建权限。',
         EXTERNAL_ALREADY_LINKED: '已有其他任务关联了这个 Issue 或 PR。',
         INVALID_INPUT: '这不像 Issue、PR 或仓库的写法。',
         failed: '操作没有成功，请稍后再试。',

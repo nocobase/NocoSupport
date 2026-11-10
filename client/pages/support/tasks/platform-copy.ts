@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 
 /** The platforms a task can follow an issue on, in the order they are offered. */
-export const TASK_PLATFORMS = ['github', 'linear'] as const;
+export const TASK_PLATFORMS = ['github', 'linear', 'jira'] as const;
 export type TaskPlatform = (typeof TASK_PLATFORMS)[number];
 
 export const isTaskPlatform = (value: unknown): value is TaskPlatform =>
@@ -90,10 +90,13 @@ export function usePlatformCopy(
 export const platformTakesFiles = (platform: string): boolean =>
   platform === 'linear';
 
-/** Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team key on Linear. */
+/**
+ * Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team's key on Linear, a
+ * project's key on Jira.
+ */
 export function isContainer(platform: string, value: string): boolean {
   const trimmed = value.trim();
-  return platform === 'linear'
+  return platform === 'linear' || platform === 'jira'
     ? /^[A-Za-z][A-Za-z0-9_]{0,9}$/u.test(trimmed)
     : /^[\w.-]+\/[\w.-]+$/u.test(trimmed);
 }

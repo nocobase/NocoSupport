@@ -4,8 +4,8 @@ import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
 
-import { LinearMark } from '../integrations/marks.js';
-import { usePlatformCopy } from './platform-copy.js';
+import { JiraMark, LinearMark } from '../integrations/marks.js';
+import { isTaskPlatform, usePlatformCopy } from './platform-copy.js';
 import type { TaskExternal } from './types.js';
 
 /** A platform's mark, as menus and rows draw it. */
@@ -18,6 +18,8 @@ export function PlatformMark({
 }): ReactElement | null {
   if (platform === 'linear')
     return <LinearMark aria-hidden='true' className={className} />;
+  if (platform === 'jira')
+    return <JiraMark aria-hidden='true' className={className} />;
   if (platform === 'github')
     return <Github aria-hidden='true' className={className} />;
   return null;
@@ -35,8 +37,7 @@ export function TaskSource({
   readonly className?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
-  if (external?.platform !== 'github' && external?.platform !== 'linear')
-    return null;
+  if (!external || !isTaskPlatform(external.platform)) return null;
   const name = t('tasks.external.from', {
     name: t(`navigation.${external.platform}`),
   });

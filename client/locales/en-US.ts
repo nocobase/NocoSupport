@@ -268,6 +268,51 @@ const enUS = {
     lastWebhook: 'Last delivery {{time}}',
     noWebhook: 'No delivery yet',
   },
+  jira: {
+    title: 'Jira',
+    description:
+      'A task can follow a work item on Jira: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it reaches a status in the Done category.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an API token in your Atlassian account → Security → API tokens (id.atlassian.com/manage-profile/security/api-tokens), then enter the Jira site and the account’s email. Tasks open and follow work items in the projects the account can see.',
+    site: 'Site',
+    sitePlaceholder: 'acme.atlassian.net',
+    siteRequired: 'Enter the site.',
+    email: 'Account email',
+    emailRequired: 'Enter the account’s email.',
+    token: 'API token',
+    tokenRequired: 'Enter the API token.',
+    tokenSaved: 'Saved. Leave empty to keep it.',
+    refused: 'Jira refused this site, email and API token.',
+    unreachable: 'This server cannot reach Jira.',
+    secretsNotConfigured:
+      'This deployment has no master keys, so the API token cannot be saved.',
+    repoInvalid: 'Write the project’s key, such as SUP.',
+    repoNotFound: 'Jira has no such project, or the account cannot see it.',
+    defaultRepo: 'Default project for new work items',
+    defaultRepoPlaceholder: 'Project key, such as SUP',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Jira?',
+    disconnectDescription:
+      'The saved API token and the webhook’s secret are deleted. Tasks following a work item keep what they last read and stop updating until Jira is connected again; a webhook on Jira then needs the new secret.',
+    disconnected: 'Jira disconnected',
+    save: 'Save',
+    saved: 'Jira saved',
+    account: 'as {{name}}',
+    demo: 'Demo',
+    demoHint:
+      'This is the demo data’s connection, which never reaches Jira: a new work item is numbered in the made-up project SUP. Save a site, an email and an API token of your own to make it a real connection.',
+    lastSync: 'Last read {{time}}',
+    lastError: 'The last read stopped: {{code}}',
+    state: { off: 'Off', connected: 'Connected', error: 'Error' },
+    webhook: 'Webhook (optional)',
+    webhookHint:
+      'Tasks are read again every few minutes anyway. Add a webhook in Jira settings → System → WebHooks with the URL and secret below, for work items updated and deleted, and changes arrive at once.',
+    webhookUrl: 'URL',
+    webhookSecret: 'Secret',
+    lastWebhook: 'Last delivery {{time}}',
+    noWebhook: 'No delivery yet',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1414,6 +1459,7 @@ const enUS = {
       name: 'Jira',
       description:
         'A task can follow a Jira work item, and is done when it is done there.',
+      summary: 'Signed in as {{name}}.',
     },
     feishuProject: {
       name: 'Feishu Project',
@@ -2789,6 +2835,39 @@ const enUS = {
           'Paste a Linear issue link or an ID such as {{example}}, Enter to create',
         openPlaceholder: 'New Linear issue title, Enter to create',
       },
+      jira: {
+        name: 'Jira',
+        followItem: 'Link a work item',
+        openItem: 'New work item',
+        followTitle: 'Follow a Jira work item',
+        openTitle: 'New Jira work item',
+        followHint:
+          'Its title, description and status come from Jira. The owner, due time and tickets stay here.',
+        openHint:
+          'The title and the description go to Jira as a new work item; the task then follows it.',
+        openNoFiles:
+          'A new Jira work item takes no files: add them on Jira once it is open.',
+        linkLabel: 'Work item link',
+        linkPlaceholder:
+          'Paste a Jira work item link or a key such as {{example}}',
+        linkHint:
+          'Its title, description and status then come from Jira. What the description says now moves to a note.',
+        createLabel: 'Project',
+        createPlaceholder: 'Project key, such as SUP',
+        createHint: 'This sends the title and description to Jira.',
+        repoInvalid: 'Write the project’s key, such as SUP.',
+        repoNotFound: 'Jira has no such project, or the account cannot see it.',
+        statusFrom:
+          'Done follows Jira: the task completes when its work item reaches a status in the Done category',
+        failed:
+          'Jira has no such work item, or the account cannot see it. The task stays as it is until it can.',
+        openOn: 'Open on Jira',
+        copyLink: 'Copy Jira link',
+        followsHint: 'Its title, description and status come from Jira.',
+        followPlaceholder:
+          'Paste a Jira work item link or a key such as {{example}}, Enter to create',
+        openPlaceholder: 'New Jira work item title, Enter to create',
+      },
     },
     external: {
       title: 'GitHub',
@@ -2828,6 +2907,12 @@ const enUS = {
         LINEAR_UNREACHABLE: 'Linear could not be reached. Try again later.',
         LINEAR_REFUSED:
           'Linear refused this: the API key cannot reach this team or issue.',
+        JIRA_NOT_CONNECTED: 'Jira is no longer connected.',
+        JIRA_NOT_FOUND:
+          'Jira has no such work item, or the account cannot see it.',
+        JIRA_UNREACHABLE: 'Jira could not be reached. Try again later.',
+        JIRA_REFUSED:
+          'Jira refused this: the account cannot see this project or work item, or may not create one.',
         EXTERNAL_ALREADY_LINKED:
           'Another task already follows this issue or pull request.',
         INVALID_INPUT:

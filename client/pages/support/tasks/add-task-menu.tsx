@@ -49,6 +49,7 @@ const MARKS: Readonly<
 > = {
   github: Github,
   linear: LinearMark,
+  jira: JiraMark,
 };
 
 /** The platforms planned on the Integrations page, shown here as they are there: coming soon. */
@@ -56,7 +57,6 @@ const PLANNED: readonly {
   readonly key: string;
   readonly mark: ComponentType<{ className?: string }>;
 }[] = [
-  { key: 'jira', mark: JiraMark },
   { key: 'feishuProject', mark: FeishuProjectMark },
   { key: 'nocoStudio', mark: NocoStudioMark },
 ];
