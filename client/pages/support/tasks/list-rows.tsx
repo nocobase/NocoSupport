@@ -34,7 +34,8 @@ import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
-import { EXTERNAL_TASK_CHECKBOX, TASK_CHECKBOX } from './task-mark.js';
+import { externalCheckbox } from './task-checkbox.js';
+import { TASK_CHECKBOX } from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 
@@ -141,7 +142,7 @@ export function TaskRow({
                 className={cn(
                   'relative z-10',
                   TASK_CHECKBOX,
-                  task.external && EXTERNAL_TASK_CHECKBOX,
+                  externalCheckbox(task.external),
                 )}
                 checked={done}
                 disabled={!onToggle || busy || Boolean(task.external)}
@@ -153,8 +154,12 @@ export function TaskRow({
               />
             }
           />
-          <TooltipContent align='start'>
-            {t('tasks.external.statusFromGithub')}
+          <TooltipContent align='start' className='max-w-72'>
+            {t(
+              task.external?.syncStatus === 'failed'
+                ? 'tasks.external.failed'
+                : 'tasks.external.statusFromGithub',
+            )}
           </TooltipContent>
         </Tooltip>
         <span className='shrink-0 text-muted-foreground tabular-nums'>

@@ -4,6 +4,8 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
+  CircleDotIcon,
+  GitPullRequestIcon,
   ClockAlertIcon,
   CopyIcon,
   MoreHorizontalIcon,
@@ -48,11 +50,8 @@ import { LoadMoreRows } from '../load-more-rows.js';
 import { useTasksChanged } from '../live.js';
 import { useBatchedList } from '../use-batched-list.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
-import {
-  EXTERNAL_TASK_CHECKBOX,
-  TASK_CHECKBOX,
-  TaskMark,
-} from './task-mark.js';
+import { externalCheckbox } from './task-checkbox.js';
+import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { useToggleTask } from './use-toggle-task.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
@@ -87,15 +86,47 @@ function TaskPreview({
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex items-start gap-2'>
-        <TaskMark done={done} className='mt-0.5' />
+        <TaskMark
+          done={done}
+          tone={
+            task.external
+              ? task.external.syncStatus === 'failed'
+                ? 'failed'
+                : 'external'
+              : undefined
+          }
+          className='mt-0.5'
+        />
         <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words'>
           <span className='sr-only'>{t(`tasks.status.${task.status}`)} </span>
           <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
             {t('tasks.numberLabel', { number: task.number })}
           </span>
+          <TaskSource
+            external={task.external}
+            className='mr-1.5 align-[-2px]'
+          />
           {task.title}
         </p>
       </div>
+      {/* Where it lives: the issue or pull request, and when it cannot be read, why. */}
+      {task.external ? (
+        <div className='flex flex-col gap-1 pl-6 text-xs'>
+          <span className='flex min-w-0 items-center gap-1.5 text-muted-foreground'>
+            {task.external.kind === 'pull' ? (
+              <GitPullRequestIcon aria-hidden='true' className='size-3.5' />
+            ) : (
+              <CircleDotIcon aria-hidden='true' className='size-3.5' />
+            )}
+            <span className='truncate'>{task.external.key}</span>
+          </span>
+          {task.external.syncStatus === 'failed' ? (
+            <span className='text-destructive'>
+              {t('tasks.external.failed')}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {words ? (
         <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground'>
           {words}
@@ -349,7 +380,7 @@ export function TicketTasksCard({
                           className={cn(
                             'relative z-10',
                             TASK_CHECKBOX,
-                            task.external && EXTERNAL_TASK_CHECKBOX,
+                            externalCheckbox(task.external),
                           )}
                           checked={task.status === 'done'}
                           disabled={
@@ -371,7 +402,11 @@ export function TicketTasksCard({
                     {/* From the mark rightwards, clear of the row's preview on its left. */}
                     <TooltipContent align='start'>
                       {task.external
-                        ? t('tasks.external.statusFromGithub')
+                        ? t(
+                            task.external.syncStatus === 'failed'
+                              ? 'tasks.external.failed'
+                              : 'tasks.external.statusFromGithub',
+                          )
                         : t(
                             task.status === 'done'
                               ? 'tickets.tasks.reopenHint'

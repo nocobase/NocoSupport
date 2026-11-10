@@ -1504,6 +1504,46 @@ describe('task page', () => {
 });
 
 describe("ticket's 任务 card", () => {
+  it('marks a task on GitHub grey, and red when its issue cannot be read, saying why on hover', async () => {
+    const external = {
+      platform: 'github',
+      key: 'noco/app#7',
+      kind: 'issue',
+      url: 'https://github.com/noco/app/issues/7',
+      syncStatus: 'synced',
+      syncError: null,
+      syncedAt: null,
+    };
+    ticketTasks = () => ({
+      data: [
+        { ...summary, canUnlink: true, external },
+        {
+          ...summary,
+          id: 'k-2',
+          number: 1002,
+          title: 'Lost issue',
+          canUnlink: true,
+          external: {
+            ...external,
+            key: 'noco/app#8',
+            syncStatus: 'failed',
+            syncError: 'GITHUB_NOT_FOUND',
+          },
+        },
+      ],
+    });
+    await render('/card');
+    const [followed, lost] = await screen.findAllByRole('checkbox');
+    expect(followed.className).toContain('border-muted-foreground/40');
+    expect(lost.className).toContain('border-destructive');
+    await userEvent.hover(lost);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toHaveTextContent(enUS.tasks.external.failed),
+    );
+  });
+
   it('opens its task in a drawer over the ticket, which leads to the task page', async () => {
     await render('/from-ticket/tasks/k-1');
     const drawer = await screen.findByRole('dialog');
