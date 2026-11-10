@@ -86,6 +86,67 @@ const withoutAttachments = (markdown: string | null): string | null =>
     ? null
     : markdown.replace(/!?\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu, '$1');
 
+/** The demo dataset's tasks, which GitHub is never asked about (`supportDemoRecords`); a few dozen at most. */
+async function demoTaskIds(
+  connection: DatabaseConnection,
+): Promise<readonly string[]> {
+  const rows = await connection.query
+    .selectFrom('supportDemoRecords')
+    .select('recordId')
+    .where('collection', '=', 'tasks')
+    .execute();
+  return rows.map((row) => str(row.recordId));
+}
+
+/**
+ * A task of ours becomes this issue, as at `now`: its words become the issue's, and its timeline says it follows it.
+ * The demo dataset writes its GitHub tasks through this, on the story's clock.
+ */
+export async function writeFollowing(
+  connection: DatabaseConnection,
+  row: Row,
+  issue: GithubIssue,
+  now: Date,
+  actorId: string,
+): Promise<void> {
+  const taskId = str(row.id);
+  const saved = await updateTaskIf(
+    connection,
+    taskId,
+    Number(row.lifecycleVersion),
+    {
+      source: 'external',
+      externalPlatform: GITHUB_PLATFORM,
+      externalKey: issue.key,
+      externalUrl: issue.url,
+      syncStatus: 'synced',
+      syncError: null,
+      syncedAt: now,
+      externalUpdatedAt: issue.updatedAt,
+      title: issue.title,
+      description: issue.body,
+      updatedAt: now,
+    },
+  );
+  if (!saved) throw new TaskExternalError('RECORD_CHANGED');
+  await appendTaskEntry(connection, {
+    taskId,
+    at: now,
+    type: 'activity',
+    actorType: 'person',
+    actorId,
+    action: 'externalLinked',
+    // The label as GitHub writes it, and the address that says whether it is an issue or a pull request.
+    changes: [
+      { field: 'externalKey', from: null, to: issue.label },
+      { field: 'externalUrl', from: null, to: issue.url },
+      ...(issue.title === str(row.title)
+        ? []
+        : [{ field: 'title', from: str(row.title), to: issue.title }]),
+    ],
+  });
+}
+
 /**
  * Tasks that are GitHub issues. GitHub says what such a task is called, what it says and whether it is done; its owner,
  * due time and tickets stay here. A webhook usually brings a change, and a short schedule reads every task again, so one
@@ -323,42 +384,7 @@ export class SupportGithubService {
     now: Date,
     actorId: string,
   ): Promise<void> {
-    const taskId = str(row.id);
-    const saved = await updateTaskIf(
-      connection,
-      taskId,
-      Number(row.lifecycleVersion),
-      {
-        source: 'external',
-        externalPlatform: GITHUB_PLATFORM,
-        externalKey: issue.key,
-        externalUrl: issue.url,
-        syncStatus: 'synced',
-        syncError: null,
-        syncedAt: now,
-        externalUpdatedAt: issue.updatedAt,
-        title: issue.title,
-        description: issue.body,
-        updatedAt: now,
-      },
-    );
-    if (!saved) throw new TaskExternalError('RECORD_CHANGED');
-    await appendTaskEntry(connection, {
-      taskId,
-      at: now,
-      type: 'activity',
-      actorType: 'person',
-      actorId,
-      action: 'externalLinked',
-      // The label as GitHub writes it, and the address that says whether it is an issue or a pull request.
-      changes: [
-        { field: 'externalKey', from: null, to: issue.label },
-        { field: 'externalUrl', from: null, to: issue.url },
-        ...(issue.title === str(row.title)
-          ? []
-          : [{ field: 'title', from: str(row.title), to: issue.title }]),
-      ],
-    });
+    await writeFollowing(connection, row, issue, now, actorId);
   }
 
   /** Back to a task of our own, as it reads now; the issue goes on without it. */
@@ -534,14 +560,16 @@ export class SupportGithubService {
       return;
     }
     const due = new Date(now.getTime() - RESYNC_AFTER_MS);
-    const rows = await this.root()
-      .query.selectFrom('tasks')
+    const root = this.root();
+    // The demo's tasks follow a made-up repository: what the story says of them is all there is.
+    const demo = await demoTaskIds(root);
+    let query = root.query
+      .selectFrom('tasks')
       .selectAll()
       .where('externalPlatform', '=', GITHUB_PLATFORM)
-      .where('syncedAt', '<', due)
-      .orderBy('syncedAt', 'asc')
-      .limit(BATCH)
-      .execute();
+      .where('syncedAt', '<', due);
+    if (demo.length > 0) query = query.where('id', 'not in', [...demo]);
+    const rows = await query.orderBy('syncedAt', 'asc').limit(BATCH).execute();
     let lastError: string | null = null;
     for (const row of rows as Row[]) {
       const ref = this.parseRef(str(row.externalKey));
@@ -602,13 +630,14 @@ export class SupportGithubService {
       Row | undefined;
     if (!repo || !issue) return true;
     const found = issueOf(repo, issue);
-    const row: Row | undefined = await this.root()
-      .query.selectFrom('tasks')
+    const root = this.root();
+    const row: Row | undefined = await root.query
+      .selectFrom('tasks')
       .selectAll()
       .where('externalPlatform', '=', GITHUB_PLATFORM)
       .where('externalKey', '=', found.key)
       .executeTakeFirst();
-    if (!row) return true;
+    if (!row || (await demoTaskIds(root)).includes(str(row.id))) return true;
     if (payload.action === 'deleted') await this.fail(row, GITHUB_NOT_FOUND);
     // A moved issue's old number stops answering; the next read follows it to its new home.
     else if (payload.action !== 'transferred')

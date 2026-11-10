@@ -215,8 +215,18 @@ export interface DemoTask {
   /** Hours from the import; negative is overdue. */
   readonly dueHours: number | null;
   readonly notes: readonly { readonly at: number; readonly text: string }[];
-  /** Completed this many hours after it was created. */
+  /** Completed this many hours after it was created; for a task on GitHub, when GitHub closed or merged it. */
   readonly doneAt?: number;
+  /**
+   * The issue or pull request it follows from its creation, in the made-up repository the import names
+   * (`DEMO_GITHUB_REPO`): its title and description are the task's. GitHub is never asked about it, so it stays as the
+   * story says; `lost` is an issue that went out of reach, which the task says.
+   */
+  readonly github?: {
+    readonly number: number;
+    readonly pull?: boolean;
+    readonly lost?: boolean;
+  };
 }
 
 export interface DemoApproval {

@@ -939,3 +939,60 @@ test('disconnecting forgets the token and the secret, while followed tasks keep 
     (await send(lead, 'GET', '/supportGithub/webhookSetup')).body.data.secret,
   ).not.toBe(before);
 });
+
+test("the demo's tasks are never read from GitHub, nor changed by its webhook", async ({
+  app,
+  testApp,
+}) => {
+  const { lead, task, repo } = await world(testApp);
+  const mine = await task('Our title');
+  issue(repo, 50, { title: 'As the story says' });
+  await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
+    url: `${repo}#50`,
+  });
+  // Tracked as the demo import tracks what it writes.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.insertInto('supportDemoRecords')
+    .values({
+      id: randomUUID(),
+      collection: 'tasks',
+      recordId: String(mine.id),
+      createdAt: new Date(),
+    })
+    .execute();
+  const read = async () =>
+    (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data as Body;
+
+  issue(repo, 50, { title: 'Renamed there', state: 'closed' });
+  await appService(app).reconcile(later());
+  expect(await read()).toMatchObject({
+    title: 'As the story says',
+    status: 'todo',
+  });
+
+  const secret = appService(app).open(
+    String((await appService(app).app()).webhookSecret),
+  );
+  expect(
+    (
+      await webhook(app, secret, 'issues', {
+        action: 'closed',
+        repository: { full_name: repo },
+        issue: {
+          number: 50,
+          title: 'From the webhook',
+          body: null,
+          state: 'closed',
+          html_url: `${WEB}/${repo}/issues/50`,
+          updated_at: tick(),
+        },
+      })
+    ).status,
+  ).toBe(200);
+  expect(await read()).toMatchObject({
+    title: 'As the story says',
+    status: 'todo',
+  });
+});

@@ -310,6 +310,39 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(new Set(tasks.map((t) => t.status))).toEqual(
     new Set(['todo', 'done']),
   );
+  // Tasks on GitHub, in a made-up repository: an issue followed, a pull request merged, an issue closed, one lost.
+  const onGithub = await query()
+    .selectFrom('tasks')
+    .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
+    .where('externalPlatform', '=', 'github')
+    .orderBy('externalKey', 'asc')
+    .execute();
+  expect(onGithub).toEqual([
+    {
+      status: 'done',
+      externalKey: 'nocobase-demo/nocobase#4702',
+      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4702',
+      syncStatus: 'synced',
+    },
+    {
+      status: 'todo',
+      externalKey: 'nocobase-demo/nocobase#4755',
+      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4755',
+      syncStatus: 'failed',
+    },
+    {
+      status: 'done',
+      externalKey: 'nocobase-demo/nocobase#4790',
+      externalUrl: 'https://github.com/nocobase-demo/nocobase/pull/4790',
+      syncStatus: 'synced',
+    },
+    {
+      status: 'todo',
+      externalKey: 'nocobase-demo/nocobase#4821',
+      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4821',
+      syncStatus: 'synced',
+    },
+  ]);
   const transitions = await query()
     .selectFrom('lifecycleTransitions')
     .select('id')

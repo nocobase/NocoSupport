@@ -16,6 +16,8 @@ import {
 } from '@nocobase/lifecycle';
 
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
+import { writeFollowing } from '../../providers/support-github/service.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { writeTriageSuggestions } from '../agent-runs.js';
@@ -369,6 +371,8 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
+      if (task.github)
+        await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
         await appendTaskEntry(connection, {
           taskId: id,
@@ -379,12 +383,22 @@ export async function importDemo(
           content: note.text,
         });
       if (task.doneAt !== undefined) {
-        context.setClock(after(context, created, task.doneAt));
-        await context.runtime.fire(TASK_LIFECYCLE, id, 'complete', {
-          actor: { id: ownerId },
-          manual: true,
-          transaction: connection,
-        });
+        const done = after(context, created, task.doneAt);
+        context.setClock(done);
+        // A task on GitHub completes as GitHub closes or merges its issue, by the system as a read would.
+        await context.runtime.fire(
+          TASK_LIFECYCLE,
+          id,
+          'complete',
+          task.github
+            ? { actor: SYSTEM_ACTOR, transaction: connection }
+            : { actor: { id: ownerId }, manual: true, transaction: connection },
+        );
+        if (task.github)
+          await connection.repository('tasks').updateMany({
+            filter: { id },
+            values: { externalUpdatedAt: done, syncedAt: done },
+          });
       }
     });
   await context.progress(88);
@@ -556,6 +570,53 @@ async function importSources(
       }),
     );
   }
+}
+
+/** The made-up repository the demo's GitHub tasks follow; GitHub is never asked about them. */
+export const DEMO_GITHUB_REPO = 'nocobase-demo/nocobase';
+
+/**
+ * Makes a demo task follow its issue or pull request from its creation, as From an integration does, through the
+ * GitHub service's own write, dated by the story; an issue out of reach leaves the task saying so.
+ */
+async function followDemoIssue(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  taskId: string,
+  task: DemoContent['tasks'][number],
+  created: Date,
+  ownerId: string,
+): Promise<void> {
+  const github = task.github!;
+  const label = `${DEMO_GITHUB_REPO}#${github.number}`;
+  const row = await connection.repository('tasks').findOne({
+    filter: { id: taskId },
+  });
+  await writeFollowing(
+    connection,
+    row!,
+    {
+      key: label.toLowerCase(),
+      label,
+      pull: github.pull === true,
+      title: task.title,
+      body: task.description,
+      closed: false,
+      url: `https://github.com/${DEMO_GITHUB_REPO}/${github.pull ? 'pull' : 'issues'}/${github.number}`,
+      updatedAt: created,
+    },
+    created,
+    ownerId,
+  );
+  if (github.lost)
+    await connection.repository('tasks').updateMany({
+      filter: { id: taskId },
+      values: {
+        syncStatus: 'failed',
+        syncError: GITHUB_NOT_FOUND,
+        syncedAt: context.now,
+      },
+    });
 }
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {

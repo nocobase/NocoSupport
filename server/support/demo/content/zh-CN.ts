@@ -4440,6 +4440,8 @@ const content: DemoContent = {
       tickets: ['scheduleTwiceLvyuan'],
       createdHoursAgo: 38,
       dueHours: 10,
+      // Filed for R&D on GitHub, so the task closes with the issue.
+      github: { number: 4821 },
       notes: [
         {
           at: 4,
@@ -4466,6 +4468,48 @@ const content: DemoContent = {
           text: '研发已在 Core 3.2.4 中修复：列表接口在排序字段相同时会再按主键排序，相邻两页不再出现重复记录。补丁已发布，客户升级到 3.2.4 或更高版本即可，调用方式不用改。之前拉取的数据建议按 ID 去重后复核一次。',
         },
       ],
+    },
+    // Tasks on GitHub: a pull request merged, an issue closed, and one whose issue went out of reach.
+    {
+      key: 'exportBomPr',
+      title: '导出 Excel 时默认写入 UTF-8 BOM，避免中文列名乱码',
+      description:
+        '导出的 CSV 与 Excel 文件没有 BOM，旧版本 Excel 按系统编码打开，中文列名显示为乱码。导出时默认写入 UTF-8 BOM，并补充对应的测试。',
+      owner: 'agentA',
+      createdBy: 'agentA',
+      tickets: ['excelEncoding'],
+      createdHoursAgo: 190,
+      dueHours: null,
+      notes: [],
+      github: { number: 4790, pull: true },
+      doneAt: 70,
+    },
+    {
+      key: 'cronTimezoneIssue',
+      title: '定时计划未设置时区时按 UTC 执行，文档没有说明',
+      description:
+        '定时计划不写时区时按 UTC 计算触发时间，东八区的用户会晚 8 小时。文档中补充时区的写法，并在计划示例里写明 Asia/Shanghai。',
+      owner: 'agentB',
+      createdBy: 'agentA',
+      tickets: ['scheduleTimezone'],
+      createdHoursAgo: 628,
+      dueHours: null,
+      notes: [],
+      github: { number: 4702 },
+      doneAt: 96,
+    },
+    {
+      key: 'retryIssue',
+      title: '工作流 HTTP 请求失败后未按配置的次数重试',
+      description:
+        '工作流中的 HTTP 请求在对方接口超时时直接失败，配置的重试次数没有生效。复现条件：接口超过 30 秒未响应。',
+      owner: 'agentB',
+      createdBy: 'agentB',
+      tickets: ['webhookRetry'],
+      createdHoursAgo: 24,
+      dueHours: 48,
+      notes: [],
+      github: { number: 4755, lost: true },
     },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {
