@@ -384,7 +384,8 @@ function QuickCreateForm({
               label={t('tasks.fields.description')}
               placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
               value={description}
-              pending={pending}
+              // GitHub takes no files through its API, so a new issue's description offers none to add.
+              pending={opening ? undefined : pending}
               compact
               onChange={setDescription}
               onSubmit={() => void create()}

@@ -2556,7 +2556,7 @@ const zhCN: AppResource = {
       followTitle: '跟随 GitHub Issue 或 PR',
       openTitle: '新建 GitHub Issue',
       openHint:
-        '标题和描述会作为新 Issue 发送到 GitHub，附件不会发送；之后任务跟随这个 Issue。',
+        '标题和描述会作为新 Issue 发送到 GitHub，之后任务跟随这个 Issue。',
       alreadyFollowed: '任务 {{number}} 已在跟随这个 Issue 或 PR。',
       linkTaken: '关联 {{number}} 到此工单',
       takenOnTicket: '它已关联在本工单上。',

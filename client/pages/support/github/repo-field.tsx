@@ -12,10 +12,10 @@ import {
 } from '#components/ui/input-group';
 import { useListData } from '#hooks/use-list-data';
 
-export interface GithubRepository {
-  readonly fullName: string;
-  readonly private: boolean;
-}
+import {
+  type GithubRepository,
+  useRememberedRepositories,
+} from './remembered-repositories.js';
 
 // The look of the application's combobox item; Autocomplete has its own item part, so the shared one cannot be used.
 const ITEM_CLASS =
@@ -58,7 +58,11 @@ export function RepoField({
     'taskGithubRepositories',
     { active: !disabled && !options },
   );
-  const listed = options ?? repos.data?.data ?? [];
+  const fetched = useRememberedRepositories(
+    'taskGithubRepositories',
+    repos.data?.data,
+  );
+  const listed = options ?? fetched;
   const typed = value.trim().toLowerCase();
   const chosen = listed.find((repo) => repo.fullName.toLowerCase() === typed);
   const exact = Boolean(chosen);

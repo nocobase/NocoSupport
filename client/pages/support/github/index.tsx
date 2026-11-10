@@ -21,7 +21,11 @@ import { useListData } from '#hooks/use-list-data';
 import { SecretField } from '../api-clients/secret-field.js';
 import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import { type GithubRepository, RepoField } from './repo-field.js';
+import {
+  type GithubRepository,
+  useRememberedRepositories,
+} from './remembered-repositories.js';
+import { RepoField } from './repo-field.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -292,7 +296,11 @@ function useRepoOptions(
   saved: boolean,
 ): readonly GithubRepository[] {
   const api = useApiClient();
-  const [options, setOptions] = useState<readonly GithubRepository[]>([]);
+  // Each answer with the token it is for: '' for the saved one.
+  const [answer, setAnswer] = useState<{
+    readonly token: string;
+    readonly list: readonly GithubRepository[];
+  }>();
   useEffect(() => {
     if (!typed && !saved) return;
     let current = true;
@@ -305,12 +313,12 @@ function useRepoOptions(
             json: typed ? { token: typed } : {},
           })
           .then(
-            (answer) => {
-              if (current) setOptions(answer.data);
+            (answered) => {
+              if (current) setAnswer({ token: typed, list: answered.data });
             },
             // Only suggestions: the field still takes a name typed.
             () => {
-              if (current) setOptions([]);
+              if (current) setAnswer({ token: typed, list: [] });
             },
           );
       },
@@ -321,7 +329,14 @@ function useRepoOptions(
       window.clearTimeout(timer);
     };
   }, [api, typed, saved]);
-  return typed || saved ? options : [];
+  const mine = answer?.token === typed ? answer.list : undefined;
+  // The saved token's list is remembered across visits; a token being typed is another's, until it is saved.
+  const savedList = useRememberedRepositories(
+    'supportGithub/repositories',
+    !typed && saved ? mine : undefined,
+  );
+  if (typed) return mine ?? [];
+  return saved ? savedList : [];
 }
 
 function WebhookSetup({

@@ -355,7 +355,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       try {
         const token = typed ?? service.open(str(saved?.token));
         return c.json({
-          data: await service.gatewayFor(token).repositories(),
+          data: await service.repositoriesFor(token),
         });
       } catch (error) {
         // A token GitHub refuses is told on saving; here it only offers nothing.

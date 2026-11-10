@@ -1,4 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
 
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type {
@@ -24,6 +29,17 @@ import {
 } from './gateway.js';
 
 type Row = Record<string, unknown>;
+
+type GithubRepositoryRow = {
+  readonly fullName: string;
+  readonly private: boolean;
+};
+
+/**
+ * How long a token's repository list is kept: GitHub takes a second or so to list them, and every field that offers
+ * them asks again. A repository made meanwhile shows a few minutes late, and can still be typed.
+ */
+const REPOSITORIES_KEPT_MS = 5 * 60_000;
 
 export const GITHUB_SECRET_PURPOSE = 'support-github-credentials';
 export const GITHUB_APP_ID = 'github';
@@ -160,13 +176,31 @@ export class SupportGithubService {
 
   // Linking.
 
+  // Per token, by a digest of it so that the token itself is not kept in memory twice; this process only.
+  private readonly repositoryLists = new Map<
+    string,
+    { readonly at: number; readonly list: readonly GithubRepositoryRow[] }
+  >();
+
   /** The repositories the connection's token reaches that take issues. */
-  async repositories(
-    app: Row,
-  ): Promise<
-    readonly { readonly fullName: string; readonly private: boolean }[]
-  > {
-    return this.gatewayOf(app).repositories();
+  async repositories(app: Row): Promise<readonly GithubRepositoryRow[]> {
+    return this.repositoriesFor(this.open(str(app.token)));
+  }
+
+  /** The repositories a token reaches that take issues, kept for a few minutes. */
+  async repositoriesFor(
+    token: string,
+  ): Promise<readonly GithubRepositoryRow[]> {
+    const key = createHash('sha256').update(token).digest('hex');
+    const now = Date.now();
+    const kept = this.repositoryLists.get(key);
+    if (kept && now - kept.at < REPOSITORIES_KEPT_MS) return kept.list;
+    const list = await this.gatewayFor(token).repositories();
+    for (const [other, entry] of this.repositoryLists)
+      if (now - entry.at >= REPOSITORIES_KEPT_MS)
+        this.repositoryLists.delete(other);
+    this.repositoryLists.set(key, { at: now, list });
+    return list;
   }
 
   /** What GitHub says of an issue or a pull request now. */

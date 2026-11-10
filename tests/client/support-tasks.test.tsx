@@ -615,6 +615,12 @@ describe('tasks list', () => {
       name: enUS.tasks.fields.title,
     });
     expect(title).toHaveFocus();
+    // GitHub takes no files through its API: the description offers none.
+    expect(
+      within(line).queryByRole('button', {
+        name: enUS.attachments.editor.insertFile,
+      }),
+    ).not.toBeInTheDocument();
     await userEvent.type(title, 'Export fails{Enter}');
     await waitFor(() =>
       expect(sent).toEqual([
