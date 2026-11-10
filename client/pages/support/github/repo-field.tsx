@@ -60,7 +60,8 @@ export function RepoField({
   );
   const listed = options ?? repos.data?.data ?? [];
   const typed = value.trim().toLowerCase();
-  const exact = listed.some((repo) => repo.fullName.toLowerCase() === typed);
+  const chosen = listed.find((repo) => repo.fullName.toLowerCase() === typed);
+  const exact = Boolean(chosen);
   // Only said once the list is known and has something: GitHub away, or nothing listed, says nothing either way.
   const unlisted = listed.length > 0 && typed.includes('/') && !exact;
   const offered = listed.length > 0 && !disabled;
@@ -85,6 +86,12 @@ export function RepoField({
         itemToStringValue={(repo: GithubRepository) => repo.fullName}
       >
         <InputGroup className={className} data-disabled={disabled || undefined}>
+          {/* A listed name keeps its mark from the list: private or not. */}
+          {chosen ? (
+            <InputGroupAddon align='inline-start'>
+              {chosen.private ? <LockIcon /> : <BookIcon />}
+            </InputGroupAddon>
+          ) : null}
           <Autocomplete.Input
             id={id}
             autoComplete='off'
