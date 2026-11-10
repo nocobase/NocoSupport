@@ -116,6 +116,7 @@ const handler: Grants = {
 
 let listAnswer: (call: ApiCall) => unknown;
 let detailAnswer: () => unknown;
+let refreshAnswer: (() => unknown) | undefined;
 let createTask: (call: ApiCall) => unknown;
 /** The platforms a new task can follow an issue on; none unless a test connects one. */
 let externalPlatforms: unknown[] = [];
@@ -131,6 +132,9 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'taskExternalPlatforms')
     return { data: externalPlatforms };
   if (call.method === 'GET' && call.path === 'tasks/k-1') return detailAnswer();
+  // Opening a task on another platform reads its issue again; as it was, unless a test says otherwise.
+  if (call.method === 'POST' && call.path === 'tasks/k-1/externalRefresh')
+    return (refreshAnswer ?? detailAnswer)();
   if (call.method === 'DELETE' && call.path === 'tasks/k-1') return null;
   if (call.method === 'GET' && call.path === 'tasks/k-1/entries')
     return entriesAnswer();
@@ -320,6 +324,7 @@ beforeEach(() => {
   postNote = () => apiError(500);
   listAnswer = () => page([summary]);
   detailAnswer = () => ({ data: detail });
+  refreshAnswer = undefined;
   createTask = () => apiError(500);
   externalPlatforms = [];
   fire = () => apiError(500);
@@ -1030,6 +1035,10 @@ describe('tasks list', () => {
     };
     listAnswer = () => page([{ ...summary, external: issue }]);
     detailAnswer = () => ({ data: { ...detail, external: issue } });
+    // GitHub retitled it since the last scheduled read: opening it reads it again.
+    refreshAnswer = () => ({
+      data: { ...detail, external: issue, title: 'Retitled on GitHub' },
+    });
     const user = userEvent.setup();
     await render('/tasks/mine');
     const list = await screen.findByRole('list', { name: enUS.tasks.title });
@@ -1051,6 +1060,14 @@ describe('tasks list', () => {
     expect(
       within(dialog).getByRole('button', { name: enUS.tasks.external.unlink }),
     ).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('Retitled on GitHub'),
+    ).toBeInTheDocument();
+    expect(
+      api.mock.calls.filter(
+        ([call]) => call.path === 'tasks/k-1/externalRefresh',
+      ),
+    ).toHaveLength(1);
     // The tickets it is linked to, as on a task's page.
     expect(
       within(dialog).getByRole('region', { name: enUS.tasks.cards.tickets }),

@@ -337,7 +337,10 @@ export async function attachableFiles(
       ids.filter((id) => !ok.has(id)),
     );
   }
-  return usable;
+  // In the order they were given, which the database does not keep: a platform attaches them in that order.
+  return [...usable].sort(
+    (a, b) => ids.indexOf(str(a.id)) - ids.indexOf(str(b.id)),
+  );
 }
 
 /** A record's files: its own, as `attachFiles` left them. */

@@ -570,3 +570,62 @@ test('a new Jira issue takes the task’s files: attached once it exists, its de
   expect(adfToMarkdown(find(key)?.fields.description)).toBe(linked);
   expect(made.body.data.description).toBe(linked);
 });
+
+test('opening a task reads its Jira issue again at once, unless it was just read', async ({
+  app,
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  await send(lead, 'PUT', '/supportJira', {
+    site: SITE,
+    email: EMAIL,
+    token: TOKEN,
+    defaultRepo: 'SUP',
+  });
+  const followed = issue('SUP-40', { summary: 'Before' });
+  const made = await send(lead, 'POST', '/tasks', {
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalUrl: 'SUP-40',
+    externalPlatform: 'jira',
+  });
+  const taskId = String(made.body.data.id);
+  issues.set(followed.id, {
+    ...followed,
+    fields: { ...followed.fields, summary: 'After', updated: tick() },
+  });
+  // Just linked, so just read: not asked again.
+  expect(
+    (await send(lead, 'POST', `/tasks/${taskId}/externalRefresh`)).body.data
+      .title,
+  ).toBe('Before');
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('tasks')
+    .set({ syncedAt: new Date(Date.now() - 60_000) })
+    .where('id', '=', taskId)
+    .execute();
+  const refreshed = await send(
+    lead,
+    'POST',
+    `/tasks/${taskId}/externalRefresh`,
+  );
+  expect(refreshed.status).toBe(200);
+  expect(refreshed.body.data.title).toBe('After');
+  // A task that follows no issue reads as it is.
+  const ours = await send(lead, 'POST', '/tasks', {
+    title: 'Ours',
+    ownerId: lead.user.id,
+    dueAt: null,
+  });
+  expect(
+    (
+      await send(
+        lead,
+        'POST',
+        `/tasks/${String(ours.body.data.id)}/externalRefresh`,
+      )
+    ).body.data.title,
+  ).toBe('Ours');
+});

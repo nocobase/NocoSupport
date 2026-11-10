@@ -27,7 +27,7 @@ An external task has no task page: GitHub shows what it says and keeps its discu
 
 ## How it stays current
 
-`server/providers/support-github/service.ts`. The webhook (`/webhooks/github`, signed with a secret made when the connection is first saved) usually brings a change, and a job reads the tasks longest unread, 20 a minute, each at most every five minutes. The webhook is optional, so a deployment GitHub cannot reach still works, minutes behind.
+`server/providers/support-github/service.ts`. The webhook (`/webhooks/github`, signed with a secret made when the connection is first saved) usually brings a change, and a job reads the tasks longest unread, 20 a minute, each at most every five minutes. The webhook is optional, so a deployment GitHub cannot reach still works, minutes behind. Opening a task reads its issue again at once (`POST /tasks/:taskId/externalRefresh`, `refresh` on the shared service, skipped when read in the last 15 seconds), so a person looking at one sees what the platform says now; this holds for every platform.
 
 `externalUpdatedAt` orders what arrives: an answer older than the one a task has changes nothing, so a late delivery cannot undo a newer one. A read that changes nothing does not move `lifecycleVersion` or `updatedAt`.
 

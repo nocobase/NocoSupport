@@ -30,6 +30,8 @@ type Row = Record<string, unknown>;
 const RESYNC_AFTER_MS = 5 * 60_000;
 /** How many tasks one run reads: well inside every platform's hourly limit, whatever the number of tasks. */
 const BATCH = 20;
+/** A task read this recently is not read again as it is opened. */
+const REFRESH_FRESH_MS = 15_000;
 /**
  * How long a token's list of containers is kept: a platform takes a second or so to list them, and every field that
  * offers them asks again. One made meanwhile shows a few minutes late, and can still be typed.
@@ -661,6 +663,49 @@ export abstract class ExternalTaskService<Ref> {
    * Reads the tasks longest unread. A task's own trouble stays on that task; trouble with the connection (the token, the
    * rate limit, the platform being away) stops the run and shows in settings, and every task is simply read again later.
    */
+  /**
+   * Reads a task's issue now, as someone opens it, rather than waiting for the schedule: false when there is nothing to
+   * read (not this platform's, the demo's, the connection off) or it was read within `freshMs`. A lost issue marks the
+   * task as the schedule would; any other failure leaves it to the schedule.
+   */
+  async refresh(taskId: string, freshMs = REFRESH_FRESH_MS): Promise<boolean> {
+    const app = await this.enabledApp();
+    if (!app || this.isDemoApp(app)) return false;
+    const root = this.root();
+    const row: Row | undefined = await root.query
+      .selectFrom('tasks')
+      .selectAll()
+      .where('id', '=', taskId)
+      .where('externalPlatform', '=', this.platform)
+      .executeTakeFirst();
+    if (!row) return false;
+    const synced = dateOf(row.syncedAt);
+    if (synced && Date.now() - synced.getTime() < freshMs) return false;
+    if ((await demoTaskIds(root)).includes(taskId)) return false;
+    const ref = this.refOfRow(row);
+    if (!ref) return false;
+    try {
+      await this.apply(taskId, await this.gatewayOf(app).issue(ref));
+      return true;
+    } catch (error) {
+      if (
+        error instanceof ExternalApiError &&
+        error.code === this.config.notFoundCode
+      ) {
+        await this.fail(row, error.code);
+        return true;
+      }
+      this.logger.warn(
+        {
+          taskId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An issue could not be read as its task was opened.',
+      );
+      return false;
+    }
+  }
+
   async reconcile(now: Date = new Date()): Promise<void> {
     const app = await this.enabledApp();
     // The demo's connection has nothing to read: its tasks are the story's, and others would only read as lost.

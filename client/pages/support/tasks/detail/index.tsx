@@ -79,6 +79,7 @@ import {
 import { TaskPropertiesCard, TaskTicketsCard } from './cards.js';
 import { TaskComposer } from './composer.js';
 import { TaskTimeline } from './timeline.js';
+import { useExternalRefresh } from './use-external-refresh.js';
 import { useTaskTimeline } from './timeline-data.js';
 import type { EXTERNAL_TASK_STATE } from '../task-link.js';
 import { useTasksChanged } from '../../live.js';
@@ -146,6 +147,8 @@ function TaskPageContent({
     },
     [replaceData, reloadNewest, reloadView],
   );
+  // A task on another platform is read there again as it opens; the history shows what that changed.
+  useExternalRefresh(task, onSaved);
   const onNotFound = useCallback(() => {
     setGone(true);
     reloadView?.();

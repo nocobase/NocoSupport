@@ -667,6 +667,46 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.post(
+    '/tasks/:taskId/externalRefresh',
+    authenticate,
+    authorization,
+    viewingOrHandling,
+    describeRoute({
+      tags,
+      summary: 'Read the issue a task follows again now',
+      operationId: 'refreshTaskExternal',
+      description:
+        'Reads the issue on its platform as the task is opened, rather than waiting for the schedule, unless it was read in the last few seconds; a task that follows no issue, or the demo’s, is answered as it is. Platform failures are left to the schedule. Requires what reading the task requires.',
+      responses: {
+        '200': dataResponse(TaskDetailSchema, 'The task as it now reads.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const row = await visibleTask(c, database, taskId);
+      const platform = str(row.externalPlatform);
+      const service = platform
+        ? deps.trackers().find((tracker) => tracker.platform === platform)
+        : undefined;
+      const read = service ? await service.refresh(taskId) : false;
+      return c.json({
+        data: await detailFor(
+          deps,
+          c.get('authz'),
+          userIdOf(c),
+          read ? await visibleTask(c, database, taskId) : row,
+        ),
+      });
+    },
+  );
+
   routes.patch(
     '/tasks/:taskId',
     authenticate,
