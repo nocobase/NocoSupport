@@ -5,7 +5,7 @@ import {
   ExternalLinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  SlidersHorizontalIcon,
+  PanelRightOpenIcon,
   TicketIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -33,6 +33,7 @@ import { cn } from 'cn';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { platformCopyKey } from './platform-copy.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import { externalCheckbox } from './task-checkbox.js';
 import { TASK_CHECKBOX } from './task-mark.js';
@@ -319,8 +320,8 @@ function TaskRowMenu({
               <DropdownMenuItem
                 render={<Link to={to} state={EXTERNAL_TASK_STATE} />}
               >
-                <SlidersHorizontalIcon />
-                {t('tasks.external.settings')}
+                <PanelRightOpenIcon />
+                {t('tasks.external.details')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 render={
@@ -332,7 +333,7 @@ function TaskRowMenu({
                 }
               >
                 <ExternalLinkIcon />
-                {t('tasks.external.open')}
+                {t(platformCopyKey(external.platform, 'openOn'))}
               </DropdownMenuItem>
             </>
           ) : canEdit ? (
@@ -348,7 +349,11 @@ function TaskRowMenu({
           ) : null}
           <DropdownMenuItem onClick={copy}>
             <CopyIcon />
-            {t(external ? 'tasks.external.copyLink' : 'tickets.tasks.copyLink')}
+            {t(
+              external
+                ? platformCopyKey(external.platform, 'copyLink')
+                : 'tickets.tasks.copyLink',
+            )}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         {onDelete ? (

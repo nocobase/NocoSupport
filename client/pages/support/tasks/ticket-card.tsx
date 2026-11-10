@@ -7,7 +7,7 @@ import {
   ClockAlertIcon,
   CopyIcon,
   MoreHorizontalIcon,
-  SlidersHorizontalIcon,
+  PanelRightOpenIcon,
   UnlinkIcon,
 } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
@@ -37,6 +37,7 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
+import { platformCopyKey } from './platform-copy.js';
 import { AddTaskMenu } from './add-task-menu.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { relativeTime } from '../list-row-styles.js';
@@ -491,7 +492,7 @@ export function TicketTasksCard({
                     >
                       <DropdownMenuGroup>
                         {task.external && openable ? (
-                          // A task on GitHub has no page: its owner and due time are set in its dialog.
+                          // A task on another platform has no page: its dialog shows what stays here.
                           <DropdownMenuItem
                             render={
                               <Link
@@ -503,8 +504,8 @@ export function TicketTasksCard({
                               />
                             }
                           >
-                            <SlidersHorizontalIcon />
-                            {t('tasks.external.settings')}
+                            <PanelRightOpenIcon />
+                            {t('tasks.external.details')}
                           </DropdownMenuItem>
                         ) : null}
                         <DropdownMenuItem
@@ -517,7 +518,10 @@ export function TicketTasksCard({
                           <CopyIcon />
                           {t(
                             task.external
-                              ? 'tasks.external.copyLink'
+                              ? platformCopyKey(
+                                  task.external.platform,
+                                  'copyLink',
+                                )
                               : 'tickets.tasks.copyLink',
                           )}
                         </DropdownMenuItem>

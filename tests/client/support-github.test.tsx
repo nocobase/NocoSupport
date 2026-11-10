@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -290,7 +290,7 @@ it('starts a new issue in the default repository', async () => {
   );
 });
 
-it('links out to the issue, says when it is lost, and can stop following', async () => {
+it('links out to the issue, says when it is lost, and stops following it once confirmed', async () => {
   const { api, onChanged } = await card(
     {
       ...theirs,
@@ -307,7 +307,20 @@ it('links out to the issue, says when it is lost, and can stop following', async
     'https://github.com/noco/app/issues/12',
   );
   expect(screen.getByText(tasks.failed)).toBeInTheDocument();
+  // Stopping is offered beside the failure, and asks first.
   await userEvent.click(screen.getByRole('button', { name: tasks.unlink }));
+  const confirm = await screen.findByRole('alertdialog');
+  expect(
+    within(confirm).getByText(
+      tasks.unlinkConfirm.title.replace('{{key}}', 'noco/app#12'),
+    ),
+  ).toBeInTheDocument();
+  expect(api).not.toHaveBeenCalledWith(
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  await userEvent.click(
+    within(confirm).getByRole('button', { name: tasks.unlink }),
+  );
   await waitFor(() => expect(onChanged).toHaveBeenCalled());
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({

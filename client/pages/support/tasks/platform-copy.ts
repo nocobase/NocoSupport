@@ -86,6 +86,15 @@ export function usePlatformCopy(
   ) as unknown as PlatformCopy;
 }
 
+/** The translation key of one of a platform's words, for a list that cannot call `usePlatformCopy` per row. */
+export const platformCopyKey = (
+  platform: string | undefined,
+  field: keyof PlatformCopy,
+): string =>
+  isTaskPlatform(platform) && platform !== 'github'
+    ? `tasks.platforms.${platform}.${field}`
+    : GITHUB_KEYS[field];
+
 /** Whether a new issue on the platform takes the task's files: Linear's and Jira's APIs do, GitHub's does not. */
 export const platformTakesFiles = (platform: string): boolean =>
   platform === 'linear' || platform === 'jira';

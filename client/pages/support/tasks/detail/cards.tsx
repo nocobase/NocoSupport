@@ -216,9 +216,12 @@ export function TaskTicketsCard({
   onNotFound,
   focusTicketId,
   onFocused,
+  framed = true,
 }: {
   readonly task: TaskDetail;
   readonly nested: boolean;
+  /** Without its frame, as a section of the dialog a task on another platform opens in. */
+  readonly framed?: boolean;
   /** A link changed: read the task and its timeline again, and the view behind. */
   readonly onChanged: () => void;
   readonly onNotFound: () => void;
@@ -308,6 +311,7 @@ export function TaskTicketsCard({
   return (
     <SideCard
       title={t('tasks.cards.tickets')}
+      framed={framed}
       actions={
         handle ? (
           <Button

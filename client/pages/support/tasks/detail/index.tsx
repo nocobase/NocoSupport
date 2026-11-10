@@ -57,7 +57,7 @@ import { useListData } from '#hooks/use-list-data';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
-import { TaskExternalCard } from './external-card.js';
+import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
 import { TaskMark } from '../task-mark.js';
@@ -578,21 +578,33 @@ function TaskPageContent({
           footer={
             task?.external ? (
               <>
-                {task.can.delete ? (
-                  // At the far end from Open on the platform, as a page keeps Delete apart from what opens; pulled back by
-                  // the footer's button padding (styles.css) so its icon meets the content's edge.
-                  <Button
-                    variant='ghost'
-                    className='mr-auto -ml-4 text-destructive hover:text-destructive'
-                    onClick={() => {
-                      setDeleteError(undefined);
-                      setDeleting('confirm');
-                    }}
-                  >
-                    <Trash2Icon data-icon='inline-start' />
-                    {t('support.actions.delete')}
-                  </Button>
-                ) : null}
+                {/* Delete and Stop following at the far end from Open on the platform, as a page keeps them apart from
+                    what opens; in a group of their own, so the footer's button sizing (styles.css) leaves them as
+                    ghost buttons, pulled back so the first icon meets the content's edge. */}
+                <div className='mr-auto -ml-2 flex flex-wrap items-center gap-1'>
+                  {task.can.delete ? (
+                    <Button
+                      variant='ghost'
+                      className='text-destructive hover:text-destructive'
+                      onClick={() => {
+                        setDeleteError(undefined);
+                        setDeleting('confirm');
+                      }}
+                    >
+                      <Trash2Icon data-icon='inline-start' />
+                      {t('support.actions.delete')}
+                    </Button>
+                  ) : null}
+                  {/* While the issue cannot be read, the failure's alert offers it instead. */}
+                  {task.can.handle && task.external.syncStatus !== 'failed' ? (
+                    <UnlinkTaskButton
+                      task={task}
+                      onChanged={refreshAll}
+                      size='default'
+                      className='text-muted-foreground'
+                    />
+                  ) : null}
+                </div>
                 <Button
                   variant='outline'
                   nativeButton={false}
@@ -639,6 +651,16 @@ function TaskPageContent({
                 onChanged={refreshAll}
                 onNotFound={onNotFound}
                 inDialog
+              />
+              <Separator />
+              <TaskTicketsCard
+                task={task}
+                nested={nested}
+                onChanged={linksChanged}
+                onNotFound={onNotFound}
+                focusTicketId={focusTicketId}
+                onFocused={clearFocusTicket}
+                framed={false}
               />
             </div>
           ) : notFound || request.error ? (

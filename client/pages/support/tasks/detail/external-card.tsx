@@ -1,13 +1,27 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlertIcon, ExternalLinkIcon } from 'lucide-react';
+import { CircleAlertIcon, ExternalLinkIcon, UnlinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { cn } from 'cn';
 
-import { Alert, AlertDescription } from '#components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { reasonOf, statusOf } from '../../errors.js';
 import { useTicketFormat } from '../../tickets/format.js';
@@ -120,8 +134,8 @@ export function TaskExternalCard({
       </h2>
       {external ? (
         <>
-          {/* The issue, and beside it the way to stop following it. */}
-          <div className='flex min-w-0 items-center gap-2'>
+          {/* The issue, and at the row's end when it was last read; that the platform decides is under the pointer. */}
+          <div className='flex min-w-0 items-center gap-3'>
             <a
               href={external.url}
               target='_blank'
@@ -132,31 +146,42 @@ export function TaskExternalCard({
               <span className='truncate'>{external.key}</span>
               <ExternalLinkIcon className='size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground' />
             </a>
-            {task.can.handle ? (
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                className='ml-auto h-auto shrink-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground'
-                disabled={busy}
-                onClick={() => void run('DELETE', 'externalLink')}
-              >
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('tasks.external.unlink')}
-              </Button>
+            {synced ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className='ml-auto shrink-0 text-xs text-muted-foreground' />
+                  }
+                >
+                  {synced}
+                </TooltipTrigger>
+                <TooltipContent>{copy.followsHint}</TooltipContent>
+              </Tooltip>
             ) : null}
           </div>
           {external.syncStatus === 'failed' ? (
             <Alert variant='destructive' role='status'>
               <CircleAlertIcon />
               <AlertDescription>{copy.failed}</AlertDescription>
+              {/* Where stopping to follow it is most wanted: the issue cannot be read. */}
+              {task.can.handle ? (
+                <AlertAction>
+                  <UnlinkTaskButton
+                    task={task}
+                    onChanged={onChanged}
+                    variant='outline'
+                    size='xs'
+                  />
+                </AlertAction>
+              ) : null}
             </Alert>
           ) : null}
-          {error ? <p className='text-sm text-destructive'>{error}</p> : null}
-          <p className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
-            <span>{copy.followsHint}</span>
-            {synced ? <span>{synced}</span> : null}
-          </p>
+          {/* On a page (not in the dialog, whose footer has it) the way to stop following it closes the section. */}
+          {!inDialog && task.can.handle && external.syncStatus !== 'failed' ? (
+            <div>
+              <UnlinkTaskButton task={task} onChanged={onChanged} />
+            </div>
+          ) : null}
         </>
       ) : mode ? (
         <form
@@ -220,5 +245,101 @@ export function TaskExternalCard({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Stops a task following its issue, after a confirmation that says what follows: the task is ours again as it now
+ * reads, and the issue on the platform is left as it is.
+ */
+export function UnlinkTaskButton({
+  task,
+  onChanged,
+  variant = 'ghost',
+  size = 'sm',
+  className,
+}: {
+  readonly task: TaskDetail;
+  readonly onChanged: () => void;
+  readonly variant?: 'ghost' | 'outline';
+  readonly size?: 'xs' | 'sm' | 'default';
+  readonly className?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const copy = usePlatformCopy(task.external?.platform);
+  if (!task.external) return null;
+  const key = task.external.key;
+
+  async function unlink(): Promise<void> {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.request({
+        path: `tasks/${encodeURIComponent(task.id)}/externalLink`,
+        method: 'DELETE',
+      });
+      setOpen(false);
+      onChanged();
+    } catch (failure: unknown) {
+      setError(t(refusalKey(failure)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button
+        type='button'
+        variant={variant}
+        size={size}
+        className={className}
+        onClick={() => {
+          setError(undefined);
+          setOpen(true);
+        }}
+      >
+        <UnlinkIcon data-icon='inline-start' />
+        {t('tasks.external.unlink')}
+      </Button>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('tasks.external.unlinkConfirm.title', { key })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('tasks.external.unlinkConfirm.description', {
+                key,
+                platform: copy.name,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('tasks.external.unlinkConfirm.keep')}
+            </AlertDialogCancel>
+            <Button disabled={busy} onClick={() => void unlink()}>
+              {busy ? <Spinner data-icon='inline-start' /> : null}
+              {t('tasks.external.unlink')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -676,7 +676,7 @@ describe('tasks list', () => {
       expect(sent).toEqual([
         {
           externalUrl: 'noco/app#60',
-      externalPlatform: 'github',
+          externalPlatform: 'github',
           externalPlatform: 'github',
           ownerId: expect.any(String),
           dueAt: null,
@@ -1018,7 +1018,7 @@ describe('tasks list', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('sets the owner of a task on GitHub in a dialog over the list, not on a page', async () => {
+  it('shows a task on GitHub in a dialog over the list, not on a page', async () => {
     const issue = {
       platform: 'github',
       key: 'noco/app#12',
@@ -1040,7 +1040,7 @@ describe('tasks list', () => {
     );
     await user.click(
       await screen.findByRole('menuitem', {
-        name: enUS.tasks.external.settings,
+        name: enUS.tasks.external.details,
       }),
     );
 
@@ -1050,6 +1050,10 @@ describe('tasks list', () => {
     ).toBeInTheDocument();
     expect(
       within(dialog).getByRole('button', { name: enUS.tasks.external.unlink }),
+    ).toBeInTheDocument();
+    // The tickets it is linked to, as on a task's page.
+    expect(
+      within(dialog).getByRole('region', { name: enUS.tasks.cards.tickets }),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(enUS.tasks.external.open).closest('a'),
