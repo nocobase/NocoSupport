@@ -257,9 +257,15 @@ export abstract class ExternalTaskService<Ref> {
         lastError: null,
         createdAt: now,
         updatedAt: now,
+        ...this.demoConnectionValues(),
       },
     });
     return this.config.appId;
+  }
+
+  /** What else a platform's demo connection stores, such as the site it says it is on. */
+  protected demoConnectionValues(): Record<string, unknown> {
+    return {};
   }
 
   protected root(): DatabaseConnection {

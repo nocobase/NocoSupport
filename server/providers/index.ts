@@ -8,6 +8,7 @@ import SupportMailProvider from './support-mail.js';
 import SupportFeishuProvider from './support-feishu.js';
 import SupportGithubProvider from './support-github.js';
 import SupportLinearProvider from './support-linear.js';
+import SupportJiraProvider from './support-jira.js';
 import SupportSlackProvider from './support-slack.js';
 import SupportWebhooksProvider from './support-webhooks.js';
 import SupportWhatsappProvider from './support-whatsapp.js';
@@ -38,6 +39,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportWechatProvider,
   SupportGithubProvider,
   SupportLinearProvider,
+  SupportJiraProvider,
   SupportKnowledgeProvider,
   SupportKnowledgeSourcesProvider,
   SupportAgentsProvider,

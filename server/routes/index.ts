@@ -7,6 +7,7 @@ import {
   fileRepositoryRoutes,
 } from './files.js';
 import { githubWebhookRoutes } from './support/github.js';
+import { jiraWebhookRoutes } from './support/jira.js';
 import { linearWebhookRoutes } from './support/linear.js';
 import { supportMailRoutes } from './support/mail.js';
 import { supportMailServerRoutes } from './support/mail-servers.js';
@@ -25,6 +26,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   whatsappWebhookRoutes,
   githubWebhookRoutes,
   linearWebhookRoutes,
+  jiraWebhookRoutes,
   teamsWebhookRoutes,
   wechatWebhookRoutes,
   fileGuardRoutes,

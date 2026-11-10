@@ -12,6 +12,7 @@ import type {
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
 import { githubLabelOf } from '../providers/support-github/gateway.js';
+import { jiraLabelOf } from '../providers/support-jira/gateway.js';
 import { linearLabelOf } from '../providers/support-linear/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
@@ -485,7 +486,9 @@ export function taskExternal(row: Row): TaskExternalView | null {
   const shown =
     row.externalPlatform === 'linear'
       ? { label: linearLabelOf(url, str(row.externalKey)), pull: false }
-      : githubLabelOf(url, str(row.externalKey));
+      : row.externalPlatform === 'jira'
+        ? { label: jiraLabelOf(url, str(row.externalKey)), pull: false }
+        : githubLabelOf(url, str(row.externalKey));
   return {
     platform: str(row.externalPlatform),
     key: shown.label,

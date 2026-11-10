@@ -27,6 +27,7 @@ export type Tracker = ExternalTaskService<unknown>;
 const PLATFORM_NAMES: Readonly<Record<string, string>> = {
   github: 'GitHub',
   linear: 'Linear',
+  jira: 'Jira',
 };
 const nameOf = (platform: string): string =>
   PLATFORM_NAMES[platform] ?? platform;
@@ -141,13 +142,19 @@ export async function linkTarget(
   const readers = platform
     ? trackers.filter((tracker) => tracker.platform === platform)
     : trackers;
+  // The first connected platform that reads it; none connected, the first that reads it says it is not.
+  let unconnected: Tracker | null = null;
   for (const service of readers) {
     const ref = service.parseRef(url);
     if (ref === null) continue;
     const app = await service.enabledApp();
-    if (!app) throw notConnected(service.platform);
+    if (!app) {
+      unconnected ??= service;
+      continue;
+    }
     return { service, app, ref };
   }
+  if (unconnected) throw notConnected(unconnected.platform);
   throw new ApiError({
     status: 'INVALID_ARGUMENT',
     reason: 'INVALID_INPUT',

@@ -1,0 +1,87 @@
+import type {
+  ExternalContainer,
+  ExternalGateway,
+  ExternalIssue,
+} from '../support-external/types.js';
+import { JIRA_NOT_FOUND, JiraApiError, type JiraRef } from './gateway.js';
+
+/**
+ * The demo dataset's Jira connection: its credential is this placeholder, sealed as any other, and a gateway opened
+ * with it is `DemoJiraGateway`, which never reaches Jira.
+ */
+export const DEMO_JIRA_TOKEN = 'nocobase-demo-jira-credential';
+/** The account the demo connection says it is. */
+export const DEMO_JIRA_LOGIN = 'demo@nocobase.demo.example';
+/** The made-up project the demo's Jira tasks are in and its new issues go to. */
+export const DEMO_JIRA_PROJECT = 'SUP';
+/** The made-up site it says it is on. */
+export const DEMO_JIRA_SITE = 'https://nocobase-demo.atlassian.net';
+const DEMO_PROJECT_NAME = 'NocoBase Support';
+
+const notFound = (): JiraApiError => new JiraApiError(JIRA_NOT_FOUND, 404);
+
+/**
+ * Jira as the demo connection plays it: the one made-up project, which takes new issues numbered after the last one the
+ * demo knows and answers any of its keys as an open issue. Every other project is one the account cannot see.
+ */
+export class DemoJiraGateway implements ExternalGateway<JiraRef> {
+  constructor(private readonly nextNumber: () => Promise<number>) {}
+
+  viewer(): Promise<{ login: string }> {
+    return Promise.resolve({ login: DEMO_JIRA_LOGIN });
+  }
+
+  repository(
+    container: string,
+  ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }> {
+    if (container.trim().toUpperCase() !== DEMO_JIRA_PROJECT)
+      return Promise.reject(notFound());
+    return Promise.resolve({ fullName: DEMO_JIRA_PROJECT, hasIssues: true });
+  }
+
+  repositories(): Promise<readonly ExternalContainer[]> {
+    return Promise.resolve([
+      { fullName: DEMO_JIRA_PROJECT, name: DEMO_PROJECT_NAME, private: false },
+    ]);
+  }
+
+  issue({ key }: JiraRef): Promise<ExternalIssue> {
+    const number = new RegExp(`^${DEMO_JIRA_PROJECT}-(\\d+)$`, 'iu').exec(
+      key,
+    )?.[1];
+    if (!number) return Promise.reject(notFound());
+    return Promise.resolve(
+      demoJiraIssue(Number(number), {
+        title: `${DEMO_JIRA_PROJECT}-${number}`,
+        body: null,
+      }),
+    );
+  }
+
+  async createIssue(
+    container: string,
+    input: { readonly title: string; readonly body: string | null },
+  ): Promise<ExternalIssue> {
+    await this.repository(container);
+    return demoJiraIssue(await this.nextNumber(), input);
+  }
+}
+
+/** An open issue in the made-up project, keyed by its key: the demo's issues never move. */
+export function demoJiraIssue(
+  number: number,
+  input: { readonly title: string; readonly body: string | null },
+  options: { readonly updatedAt?: Date } = {},
+): ExternalIssue {
+  const label = `${DEMO_JIRA_PROJECT}-${number}`;
+  return {
+    key: label.toLowerCase(),
+    label,
+    pull: false,
+    title: input.title,
+    body: input.body,
+    closed: false,
+    url: `${DEMO_JIRA_SITE}/browse/${label}`,
+    updatedAt: options.updatedAt ?? new Date(),
+  };
+}

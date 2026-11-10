@@ -43,6 +43,8 @@ export const SLACK_SETTINGS = 'support.slack';
 export const GITHUB_SETTINGS = 'support.github';
 /** The Linear integration: the connection tasks follow Linear issues through. */
 export const LINEAR_SETTINGS = 'support.linear';
+/** The Jira integration: the connection tasks follow Jira issues through. */
+export const JIRA_SETTINGS = 'support.jira';
 /** The WhatsApp channel: the connection, and which customer is which contact. */
 export const WHATSAPP_SETTINGS = 'support.whatsapp';
 /** The Discord channel: the connection, and which channel is which company. */
