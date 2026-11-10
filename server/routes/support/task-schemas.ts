@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { isGithubRepo } from '../../providers/support-github/gateway.js';
-
 import { TASK_STATES } from '../../lifecycles/tasks.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { Page, PageSize, Search } from './shared.js';
@@ -155,18 +153,15 @@ export const CreateTaskInput = z
     }),
     externalUrl: z.string().trim().min(1).max(1024).optional().meta({
       description:
-        'A GitHub issue or pull request for the task to follow from the start, as a link or `owner/repo#12`: its title, description and status are then the issue’s.',
+        'An issue for the task to follow from the start, as a link or its short form (`owner/repo#12` on GitHub, `ENG-123` on Linear): its title, description and status are then the issue’s.',
     }),
-    externalRepo: z
-      .string()
-      .trim()
-      .max(255)
-      .refine(isGithubRepo, { message: 'Write it as owner/repository.' })
-      .optional()
-      .meta({
-        description:
-          'A GitHub repository to open a new issue in with the title and description, which the task then follows. Files cannot go with it.',
-      }),
+    externalRepo: z.string().trim().min(1).max(255).optional().meta({
+      description:
+        'Where to open a new issue with the title and description, which the task then follows: a GitHub repository as `owner/repository`, a Linear team by its key. Files cannot go with it.',
+    }),
+    externalPlatform: z.string().min(1).max(16).optional().meta({
+      description: 'The platform `externalRepo` is on, `github` unless said.',
+    }),
   })
   .superRefine((input, context) => {
     if (input.externalRepo) {

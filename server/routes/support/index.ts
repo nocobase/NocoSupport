@@ -247,7 +247,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         database,
         runtime,
         appName: app.appName,
-        github: () => app.container.resolve(supportGithubToken),
+        // Every platform a task can follow an issue on, GitHub's first.
+        trackers: () => [app.container.resolve(supportGithubToken)],
         authenticate,
         authorization,
       }),

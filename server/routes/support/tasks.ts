@@ -84,29 +84,31 @@ import {
 } from './ticket-access.js';
 import { EntriesQuery, IdempotencyHeader } from './ticket-schemas.js';
 import {
+  externalApiError,
   externalError,
-  notConnected,
-  refOrRefuse,
+  invalidContainer,
+  linkTarget,
+  platformTarget,
+  type Tracker,
   taskExternalRoutes,
 } from './task-external.js';
-import { githubApiError } from './github.js';
-import type { GithubIssue } from '../../providers/support-github/gateway.js';
-import {
-  GITHUB_PLATFORM,
-  type SupportGithubService,
-  TaskExternalError,
-} from '../../providers/support-github/service.js';
+import { z } from 'zod';
+
+import { TaskExternalError } from '../../providers/support-external/service.js';
+import type { ExternalIssue } from '../../providers/support-external/types.js';
 import { TicketParams } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
 
 type Row = Record<string, unknown>;
 const tags = ['Tasks'];
+const ContainersQuery = z.object({ platform: z.string().min(1).max(16) });
 const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
 
 export interface TaskRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
-  github: () => SupportGithubService;
+  /** Every platform's tasks, GitHub's first. */
+  trackers: () => readonly Tracker[];
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -122,9 +124,42 @@ const externalReadOnly = (): ApiError =>
     message: 'This task’s title, description and status come from its issue.',
   });
 
+/** Where a new issue can go on a platform; nothing when it is not connected. */
+async function containersOf(
+  trackers: readonly Tracker[],
+  platform: string,
+): Promise<unknown[]> {
+  const service = trackers.find((tracker) => tracker.platform === platform);
+  const app = service ? await service.enabledApp() : undefined;
+  if (!service || !app) return [];
+  try {
+    return [...(await service.repositories(app))];
+  } catch (error) {
+    throw externalApiError(error);
+  }
+}
+
+/** The connected platforms, in order, with where a new issue would go on each. */
+async function connectedPlatforms(
+  trackers: readonly Tracker[],
+): Promise<{ platform: string; defaultRepo: string | null }[]> {
+  const found = await Promise.all(
+    trackers.map(async (service) => {
+      const app = await service.enabledApp();
+      return app
+        ? {
+            platform: service.platform,
+            defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
+          }
+        : null;
+    }),
+  );
+  return found.filter((entry) => entry !== null);
+}
+
 /** The task as its page shows it to this caller. */
 async function detailFor(
-  deps: Pick<TaskRouteDeps, 'database' | 'runtime' | 'github'>,
+  deps: Pick<TaskRouteDeps, 'database' | 'runtime' | 'trackers'>,
   authz: AuthorizationContext,
   userId: string,
   row: Row,
@@ -143,18 +178,13 @@ async function detailFor(
     'TASK_HANDLE_DENIED',
   );
   const external = row.source === 'external';
-  const app =
-    handle && !external ? await deps.github().enabledApp() : undefined;
+  const linkable =
+    handle && !external ? (await connectedPlatforms(deps.trackers()))[0] : null;
   return taskDetail(deps.database.connection(), row, {
     can: { handle, delete: remove },
     // Its issue says when it is done.
     available: external ? [] : available,
-    linkable: app
-      ? {
-          platform: GITHUB_PLATFORM,
-          defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
-        }
-      : null,
+    linkable: linkable ?? null,
   });
 }
 
@@ -423,20 +453,32 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         }
       }
       // An issue to follow is read before anything is written: GitHub is not called inside the transaction.
-      let issue: GithubIssue | null = null;
+      let issue: ExternalIssue | null = null;
+      // The platform the task follows an issue on, found from the link or named with the container.
+      let platform: Tracker | null = null;
       // An issue to open is opened once the operation is claimed, so a repeated request answers the first task
-      // instead of opening a second issue. If the task then cannot be written, the issue stays on GitHub.
+      // instead of opening a second issue. If the task then cannot be written, the issue stays on the platform.
       const openIn = input.externalRepo ?? null;
-      const github = deps.github();
-      const openApp = openIn ? await github.enabledApp() : null;
-      if (openIn && !openApp) throw notConnected();
+      let openApp: Record<string, unknown> | null = null;
+      if (openIn) {
+        const target = await platformTarget(
+          deps.trackers(),
+          input.externalPlatform,
+        );
+        if (!target.service.validContainer(openIn))
+          throw invalidContainer('externalRepo');
+        platform = target.service;
+        openApp = target.app;
+      }
       if (input.externalUrl) {
-        const github = deps.github();
-        const app = await github.enabledApp();
-        if (!app) throw notConnected();
-        const ref = refOrRefuse(github, input.externalUrl, 'externalUrl');
+        const target = await linkTarget(
+          deps.trackers(),
+          input.externalUrl,
+          'externalUrl',
+        );
+        platform = target.service;
         try {
-          issue = await github.read(app, ref);
+          issue = await target.service.read(target.app, target.ref);
         } catch (error) {
           throw externalError(error);
         }
@@ -452,8 +494,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (transaction) => {
-            if (openIn && openApp)
-              issue = await github.openIssue(
+            if (openIn && openApp && platform)
+              issue = await platform.openIssue(
                 openApp,
                 openIn,
                 {
@@ -475,16 +517,16 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               },
               me,
             );
-            if (issue)
-              await deps.github().follow(transaction, created.id, issue, me);
+            if (issue && platform)
+              await platform.follow(transaction, created.id, issue, me);
             return created;
           },
         });
       } catch (error) {
-        // Another task following the issue undoes the whole create; GitHub's refusal to open one is said as such.
+        // Another task following the issue undoes the whole create; the platform's refusal to open one is said as such.
         throw error instanceof TaskExternalError
           ? externalError(error)
-          : githubApiError(error);
+          : externalApiError(error);
       }
       c.header('Idempotency-Replayed', String(result.replayed));
       const row = await visibleTask(c, database, result.data.id);
@@ -511,19 +553,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
       },
     }),
-    async (c) => {
-      const app = await deps.github().enabledApp();
-      return c.json({
-        data: app
-          ? [
-              {
-                platform: GITHUB_PLATFORM,
-                defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
-              },
-            ]
-          : [],
-      });
-    },
+    async (c) => c.json({ data: await connectedPlatforms(deps.trackers()) }),
   );
 
   routes.get(
@@ -549,16 +579,38 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         ),
       },
     }),
-    async (c) => {
-      const github = deps.github();
-      const app = await github.enabledApp();
-      if (!app) return c.json({ data: [] });
-      try {
-        return c.json({ data: await github.repositories(app) });
-      } catch (error) {
-        throw githubApiError(error);
-      }
-    },
+    async (c) =>
+      c.json({ data: await containersOf(deps.trackers(), 'github') }),
+  );
+
+  routes.get(
+    '/taskExternalContainers',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
+    describeRoute({
+      tags,
+      summary: 'Where a new issue can go on a platform',
+      operationId: 'listTaskExternalContainers',
+      description:
+        'The containers the platform’s token reaches that take issues (GitHub repositories, Linear teams), to offer where a new issue goes; one can still be typed. Empty when the platform is not connected. Requires `support.tasks` `create`.',
+      responses: {
+        '200': dataResponse(GithubRepository.array(), 'The containers.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The platform refused the token (`GITHUB_REFUSED`, `LINEAR_REFUSED`…) or could not be reached (`GITHUB_UNREACHABLE`…).',
+        ),
+      },
+    }),
+    apiValidator('query', ContainersQuery),
+    async (c) =>
+      c.json({
+        data: await containersOf(
+          deps.trackers(),
+          c.req.valid('query').platform,
+        ),
+      }),
   );
 
   routes.get(
@@ -1065,7 +1117,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             f.or([
               f.string('title').includes(q, { mode: 'insensitive' }),
               // Someone picking a ticket types its number as far as they need to.
-              ...(number ? numberStartsWith(f, number[1]!) : []),
+              ...(number ? numberStartsWith(f, number[1]) : []),
             ])),
         linked.length > 0 &&
           ((f) => f.and(linked.map((id) => f.string('id').ne(id)))),
@@ -1210,7 +1262,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       authorization,
       handling,
       onTask: onTask('handle'),
-      github: deps.github,
+      trackers: deps.trackers,
       view: async (c, taskId) =>
         detailFor(
           deps,

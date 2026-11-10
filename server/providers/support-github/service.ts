@@ -16,6 +16,7 @@ import {
   GithubGateway,
   type GithubRef,
   githubLabelOf,
+  isGithubRepo,
   issueOf,
   parseGithubRef,
 } from './gateway.js';
@@ -98,6 +99,10 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
 
   override parseRef(text: string): GithubRef | null {
     return parseGithubRef(text, this.options.webUrl);
+  }
+
+  override validContainer(value: string): boolean {
+    return isGithubRepo(value);
   }
 
   override labelOf(url: string, key: string): string {

@@ -168,6 +168,11 @@ export abstract class ExternalTaskService<Ref> {
   /** A pasted link, or the platform's short form; null for anything else, so only the platform is ever asked. */
   abstract parseRef(text: string): Ref | null;
 
+  /** Whether a container is written as this platform writes one (`owner/repo`, a team key…). */
+  validContainer(value: string): boolean {
+    return value.trim().length > 0;
+  }
+
   get platform(): string {
     return this.config.platform;
   }
