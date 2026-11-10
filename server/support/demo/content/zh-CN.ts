@@ -4469,13 +4469,27 @@ const content: DemoContent = {
         },
       ],
     },
-    // Tasks on GitHub: a pull request merged, an issue closed, and one whose issue went out of reach.
+    // Tasks on GitHub: an issue followed, a pull request merged, an issue closed, and one whose issue went out of reach;
+    // the administrator has three of them, so My tasks shows each state.
+    {
+      key: 'gpsDriftIssue',
+      title: '部分安卓机型上获取定位偏差过大',
+      description:
+        '司机移动端在部分安卓机型上取到的是基站定位，偏差可达数百米，导致签到失败。改为优先使用 GPS 定位，并在精度不足时提示用户重试。',
+      owner: 'admin',
+      createdBy: 'agentA',
+      tickets: ['gpsDrift'],
+      createdHoursAgo: 190,
+      dueHours: null,
+      notes: [],
+      github: { number: 4808 },
+    },
     {
       key: 'exportBomPr',
       title: '导出 Excel 时默认写入 UTF-8 BOM，避免中文列名乱码',
       description:
         '导出的 CSV 与 Excel 文件没有 BOM，旧版本 Excel 按系统编码打开，中文列名显示为乱码。导出时默认写入 UTF-8 BOM，并补充对应的测试。',
-      owner: 'agentA',
+      owner: 'admin',
       createdBy: 'agentA',
       tickets: ['excelEncoding'],
       createdHoursAgo: 190,
@@ -4503,7 +4517,7 @@ const content: DemoContent = {
       title: '工作流 HTTP 请求失败后未按配置的次数重试',
       description:
         '工作流中的 HTTP 请求在对方接口超时时直接失败，配置的重试次数没有生效。复现条件：接口超过 30 秒未响应。',
-      owner: 'agentB',
+      owner: 'admin',
       createdBy: 'agentB',
       tickets: ['webhookRetry'],
       createdHoursAgo: 24,

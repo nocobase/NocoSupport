@@ -319,7 +319,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(new Set(tasks.map((t) => t.status))).toEqual(
     new Set(['todo', 'done']),
   );
-  // Tasks on GitHub, in a made-up repository: an issue followed, a pull request merged, an issue closed, one lost.
+  // Tasks on GitHub, in a made-up repository: issues followed, a pull request merged, an issue closed, one lost.
   const onGithub = await query()
     .selectFrom('tasks')
     .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
@@ -343,6 +343,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       status: 'done',
       externalKey: 'nocobase-demo/nocobase#4790',
       externalUrl: 'https://github.com/nocobase-demo/nocobase/pull/4790',
+      syncStatus: 'synced',
+    },
+    {
+      status: 'todo',
+      externalKey: 'nocobase-demo/nocobase#4808',
+      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4808',
       syncStatus: 'synced',
     },
     {
