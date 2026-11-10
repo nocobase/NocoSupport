@@ -6,10 +6,11 @@ import {
   CalendarClockIcon,
   CopyIcon,
   MoreHorizontalIcon,
+  SlidersHorizontalIcon,
   UnlinkIcon,
 } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { useHref, useLocation, useResolvedPath } from 'react-router';
+import { Link, useHref, useLocation, useResolvedPath } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
@@ -45,6 +46,7 @@ import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
+import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { useToggleTask } from './use-toggle-task.js';
@@ -212,10 +214,15 @@ export function TicketTasksCard({
 
   /** The address of the task's own page, whichever ticket it was reached from. */
   function copyLink(taskId: string): void {
-    const address = new URL(
-      `${tasksHref}/${encodeURIComponent(taskId)}`,
-      window.location.origin,
-    ).href;
+    copyAddress(
+      new URL(
+        `${tasksHref}/${encodeURIComponent(taskId)}`,
+        window.location.origin,
+      ).href,
+    );
+  }
+
+  function copyAddress(address: string): void {
     void copyText(address).then((copied) =>
       toaster.show(
         copied
@@ -365,10 +372,10 @@ export function TicketTasksCard({
                     {openable ? (
                       <RecordLink
                         data-ticket-task={task.id}
-                        to={{
+                        {...taskLinkProps(task, {
                           pathname: `tasks/${encodeURIComponent(task.id)}`,
                           search: location.search,
-                        }}
+                        })}
                         // The whole row opens it, and answers the pointer with its background rather than an underline.
                         className={cn(
                           'block truncate after:absolute after:inset-0 hover:no-underline',
@@ -430,9 +437,36 @@ export function TicketTasksCard({
                       className='w-auto min-w-32'
                     >
                       <DropdownMenuGroup>
-                        <DropdownMenuItem onClick={() => copyLink(task.id)}>
+                        {task.external && openable ? (
+                          // A task on GitHub has no page: its owner and due time are set in its dialog.
+                          <DropdownMenuItem
+                            render={
+                              <Link
+                                to={{
+                                  pathname: `tasks/${encodeURIComponent(task.id)}`,
+                                  search: location.search,
+                                }}
+                                state={EXTERNAL_TASK_STATE}
+                              />
+                            }
+                          >
+                            <SlidersHorizontalIcon />
+                            {t('tasks.external.settings')}
+                          </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuItem
+                          onClick={() =>
+                            task.external
+                              ? copyAddress(task.external.url)
+                              : copyLink(task.id)
+                          }
+                        >
                           <CopyIcon />
-                          {t('tickets.tasks.copyLink')}
+                          {t(
+                            task.external
+                              ? 'tasks.external.copyLink'
+                              : 'tickets.tasks.copyLink',
+                          )}
                         </DropdownMenuItem>
                         {task.canUnlink ? (
                           <DropdownMenuItem onClick={() => void unlink(index)}>

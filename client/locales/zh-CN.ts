@@ -2480,6 +2480,9 @@ const zhCN: AppResource = {
       createPlaceholder: 'owner/repository',
       createHint: '会把任务的标题和描述发送到 GitHub。',
       createSubmit: '创建 Issue',
+      open: '在 GitHub 打开',
+      settings: '负责人和截止时间',
+      copyLink: '复制 GitHub 链接',
       unlink: '取消关联',
       syncedAt: '{{time}} 已同步',
       failed:

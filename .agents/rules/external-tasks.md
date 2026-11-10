@@ -11,6 +11,10 @@ The issue says a task's title, description and status. Its owner, due time, note
 - Linking replaces the task's words. What its description said moves to a note, and the old title stays in the `externalLinked` entry, so nothing is lost. Stopping keeps what the task reads then, and changes nothing on GitHub.
 - One issue has one task (`uq_tasks_external`). Several tickets on one issue is one task linked to those tickets.
 
+## No page of its own
+
+An external task has no task page: GitHub shows what it says and keeps its discussion. `taskLinkProps` (`client/pages/support/tasks/task-link.ts`) makes every title link to it (the tasks list, the task tables, a ticket's Tasks card) open the issue in a new tab. Its route (`…/:taskId`, reached from the row's menu, the ticket card's menu, a notice or an older link) is a dialog over the view instead of the page: the owner and due time, the GitHub card with its sync state and Unlink, and Open on GitHub. Pass `EXTERNAL_TASK_STATE` as the link's state so the dialog, not the page, shows while the task loads. Once unlinked the task is ours again and the same route shows its page.
+
 ## How it stays current
 
 `server/providers/support-github/service.ts`. The webhook (`/webhooks/github`, signed with a secret made when the connection is first saved) usually brings a change, and a job reads the tasks longest unread, 20 a minute, each at most every five minutes. The webhook is optional, so a deployment GitHub cannot reach still works, minutes behind.

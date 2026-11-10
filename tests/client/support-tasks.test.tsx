@@ -756,6 +756,74 @@ describe('tasks list', () => {
     const list = await screen.findByRole('list', { name: enUS.tasks.title });
     expect(within(list).getByText('noco/app#12')).toBeInTheDocument();
     expect(within(list).getByRole('checkbox')).toHaveAttribute('data-disabled');
+    // It has no page here: its title opens the issue, in a tab of its own.
+    const title = within(list).getByRole('link', { name: summary.title });
+    expect(title).toHaveAttribute(
+      'href',
+      'https://github.com/noco/app/issues/12',
+    );
+    expect(title).toHaveAttribute('target', '_blank');
+  });
+
+  it('offers Edit and Copy link in an ordinary task row menu', async () => {
+    const user = userEvent.setup();
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    await user.click(
+      within(list).getByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: enUS.support.actions.edit }),
+    ).toHaveAttribute('href', '/tasks/mine/k-1/edit');
+    expect(
+      screen.getByRole('menuitem', { name: enUS.tickets.tasks.copyLink }),
+    ).toBeInTheDocument();
+  });
+
+  it('sets the owner of a task on GitHub in a dialog over the list, not on a page', async () => {
+    const issue = {
+      platform: 'github',
+      key: 'noco/app#12',
+      kind: 'issue',
+      url: 'https://github.com/noco/app/issues/12',
+      syncStatus: 'synced',
+      syncError: null,
+      syncedAt: '2026-11-06T00:00:00.000Z',
+    };
+    listAnswer = () => page([{ ...summary, external: issue }]);
+    detailAnswer = () => ({ data: { ...detail, external: issue } });
+    const user = userEvent.setup();
+    await render('/tasks/mine');
+    const list = await screen.findByRole('list', { name: enUS.tasks.title });
+    await user.click(
+      within(list).getByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tasks.external.settings,
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(enUS.tasks.fields.owner),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: enUS.tasks.external.unlink }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(enUS.tasks.external.open).closest('a'),
+    ).toHaveAttribute('href', issue.url);
+    // Neither the page's history nor its note box: GitHub keeps the discussion.
+    expect(
+      within(dialog).queryByText(enUS.tasks.cards.description),
+    ).not.toBeInTheDocument();
+    // The list stays behind it.
+    expect(within(list).getByText('noco/app#12')).toBeInTheDocument();
   });
 
   it('hides 全部 without task view', async () => {

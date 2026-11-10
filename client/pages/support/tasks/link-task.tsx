@@ -4,10 +4,17 @@ import type { ReactElement } from 'react';
 import { useOutletContext } from 'react-router';
 
 import { reasonOf, statusOf } from '../errors.js';
-import { useTicketFormat } from '../tickets/format.js';
 import type { TicketPageOutletContext } from '../tickets/types.js';
+import type { Named } from '../types.js';
 import { LinkDialog, type LinkOutcome } from './link-dialog.js';
-import type { TaskSummary } from './types.js';
+import { TaskSource } from './task-source.js';
+import type { TaskExternal, TaskSummary } from './types.js';
+
+/** What a task option carries for its mark beside the title. */
+interface TaskOptionMark {
+  readonly number: number;
+  readonly external: TaskExternal | null;
+}
 
 /**
  * Route `link-task` under a ticket page (design §3.7): an existing task the caller handles, linked to this ticket.
@@ -17,7 +24,6 @@ export default function LinkTaskPage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const format = useTicketFormat();
   const context = useOutletContext<TicketPageOutletContext>();
   const { ticket } = context;
 
@@ -72,15 +78,26 @@ export default function LinkTaskPage(): ReactElement {
       query={{ excludeTicketId: ticket.id }}
       toOption={(row: TaskSummary) => ({
         id: row.id,
-        name: [
-          t('tasks.numberLabel', { number: row.number }),
-          row.title,
-          t(`tasks.status.${row.status}`),
-          row.dueAt ? format.dateTime(row.dueAt) : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        name: row.title,
+        number: row.number,
+        external: row.external ?? null,
+        // At the end of the row, quieter than the task it qualifies, as a ticket's status is in its picker.
+        trailing: (
+          <span className='ml-auto shrink-0 pl-2 text-xs font-normal text-muted-foreground'>
+            {t(`tasks.status.${row.status}`)}
+          </span>
+        ),
       })}
+      // The number, then the integration the task follows by its mark, as the task lists show them.
+      mark={(option) => {
+        const { number, external } = option as Named & TaskOptionMark;
+        return (
+          <span className='flex shrink-0 items-center gap-1.5 font-normal text-muted-foreground tabular-nums'>
+            {t('tasks.numberLabel', { number })}
+            <TaskSource external={external} />
+          </span>
+        );
+      }}
       onLink={link}
     />
   );

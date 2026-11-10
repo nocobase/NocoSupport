@@ -9,6 +9,7 @@ import { OverdueBadge, TaskStatusBadge } from '../badges.js';
 import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { TruncatedLink, TruncatedText } from '../truncated.js';
+import { taskLinkProps } from './task-link.js';
 import { isOverdue, type TaskSummary } from './types.js';
 
 export type TaskColumn =
@@ -81,7 +82,7 @@ export function useTaskColumns({
           // F7: a long title must not push the table (design §12).
           <TruncatedLink
             value={row.original.title}
-            to={to(row.original)}
+            {...taskLinkProps(row.original, to(row.original))}
             className='max-w-80'
           />
         ),

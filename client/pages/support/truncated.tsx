@@ -50,17 +50,27 @@ export function TruncatedText({
 export function TruncatedLink({
   value,
   to,
+  target,
+  rel,
   className = 'max-w-60',
 }: {
   readonly value: string;
   readonly to: To;
+  /** `_blank` for a record that lives on another site. */
+  readonly target?: '_blank';
+  readonly rel?: string;
   readonly className?: string;
 }): ReactElement {
   return (
     <Tooltip onOpenChange={onlyWhenCut}>
       <TooltipTrigger
         render={
-          <RecordLink to={to} className={cn('block truncate', className)} />
+          <RecordLink
+            to={to}
+            target={target}
+            rel={rel}
+            className={cn('block truncate', className)}
+          />
         }
       >
         {value}

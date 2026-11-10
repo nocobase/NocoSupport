@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -42,6 +42,8 @@ interface LinkDialogProps {
   readonly path: string;
   readonly query: Readonly<Record<string, string>>;
   readonly toOption: (row: never) => Named;
+  /** What marks a record before its name, in the list and once chosen. */
+  readonly mark?: (option: Named) => ReactNode;
   /** Links the picked record and says how it went; the dialog shows the outcome or closes. */
   readonly onLink: (picked: Named) => Promise<LinkOutcome>;
 }
@@ -120,6 +122,7 @@ function LinkForm({
   path,
   query,
   toOption,
+  mark,
   onLink,
   submitting,
   onSubmittingChange,
@@ -190,6 +193,7 @@ function LinkForm({
             path={path}
             query={query}
             toOption={toOption}
+            mark={mark}
             value={picked}
             onChange={(value) => {
               setPicked(value);

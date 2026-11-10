@@ -1,6 +1,7 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ExternalLinkIcon,
   LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -28,6 +29,7 @@ import { LongText } from '#components/long-text';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
+import { RouteDialog } from '#components/route-dialog';
 import { RouteDrawer } from '#components/route-drawer';
 import {
   AlertDialog,
@@ -75,6 +77,7 @@ import { TaskPropertiesCard, TaskTicketsCard } from './cards.js';
 import { TaskComposer } from './composer.js';
 import { TaskTimeline } from './timeline.js';
 import { useTaskTimeline } from './timeline-data.js';
+import type { EXTERNAL_TASK_STATE } from '../task-link.js';
 
 /**
  * Route `:taskId` under every view that opens a task (the tasks views, My tickets → Tasks, a company's Tasks tab, a
@@ -482,6 +485,60 @@ function TaskPageContent({
       </DropdownMenu>
     </>
   ) : undefined;
+
+  // A task on GitHub has no page (`.agents/rules/external-tasks.md`): GitHub shows what it says, and its route — from a
+  // row's menu, a notice, a link kept from before — is a dialog over the view for what stays here, its owner and due
+  // time, and for stopping following the issue, after which it is ours again and its page shows.
+  const external = task
+    ? Boolean(task.external)
+    : (location.state as Partial<typeof EXTERNAL_TASK_STATE> | null)
+        ?.externalTask === true;
+  if (external)
+    return (
+      <>
+        <RouteDialog
+          className='sm:max-w-lg'
+          title={pageTitle}
+          description={description}
+          footer={
+            task?.external ? (
+              <Button
+                variant='outline'
+                nativeButton={false}
+                render={
+                  <a
+                    href={task.external.url}
+                    target='_blank'
+                    rel='noreferrer noopener'
+                  />
+                }
+              >
+                <ExternalLinkIcon data-icon='inline-start' />
+                {t('tasks.external.open')}
+              </Button>
+            ) : undefined
+          }
+        >
+          {task ? (
+            <div className='flex flex-col gap-4'>
+              <TaskPropertiesCard
+                task={task}
+                client={lifecycle.client}
+                onSaved={onSaved}
+                onChanged={refreshAll}
+                onNotFound={onNotFound}
+              />
+              <TaskExternalCard task={task} onChanged={refreshAll} />
+            </div>
+          ) : notFound || request.error ? (
+            body
+          ) : (
+            <DetailSkeleton />
+          )}
+        </RouteDialog>
+        {outletContext ? <Outlet context={outletContext} /> : null}
+      </>
+    );
 
   return (
     <>

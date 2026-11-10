@@ -2667,6 +2667,9 @@ const enUS = {
       createPlaceholder: 'owner/repository',
       createHint: 'This sends the title and description to GitHub.',
       createSubmit: 'Create issue',
+      open: 'Open on GitHub',
+      settings: 'Owner and due time',
+      copyLink: 'Copy GitHub link',
       unlink: 'Stop following',
       syncedAt: 'Read {{time}}',
       failed:

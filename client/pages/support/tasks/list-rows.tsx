@@ -1,9 +1,25 @@
+import { copyText, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Github, TicketIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  SlidersHorizontalIcon,
+  TicketIcon,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
-import { Link, type To } from 'react-router';
+import { Link, type To, useHref } from 'react-router';
 
+import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   Tooltip,
@@ -16,6 +32,7 @@ import { OverdueBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import { TASK_CHECKBOX } from './task-mark.js';
 import { TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
@@ -54,6 +71,7 @@ export function TaskRow({
   now,
   busy,
   onToggle,
+  canEdit = Boolean(onToggle),
 }: {
   readonly task: TaskSummary;
   readonly to: To;
@@ -62,6 +80,8 @@ export function TaskRow({
   /** A task is being ticked off: one at a time. */
   readonly busy: boolean;
   readonly onToggle?: (task: TaskSummary) => void;
+  /** The row's menu offers Edit: the person handles tasks. Defaults to whether they may tick it off. */
+  readonly canEdit?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -95,7 +115,7 @@ export function TaskRow({
         </span>
         <TaskSource external={task.external} />
         <Link
-          to={to}
+          {...taskLinkProps(task, to)}
           data-slot='task-row-link'
           className={cn(
             'min-w-0 truncate leading-snug font-medium outline-none after:absolute after:inset-0',
@@ -105,6 +125,31 @@ export function TaskRow({
         >
           {task.title}
         </Link>
+        {/* Where the task lives, right after what it is called; the mark before the title already says GitHub. */}
+        {task.external ? (
+          <Tooltip>
+            {/* Above the link that fills the row, so a hover reaches it. */}
+            <TooltipTrigger
+              render={
+                <span
+                  className={cn(
+                    CHIP,
+                    'relative z-10 max-w-56 shrink-0 text-muted-foreground',
+                    task.external.syncStatus === 'failed' &&
+                      'border-destructive/50 text-destructive',
+                  )}
+                />
+              }
+            >
+              <span className='truncate'>{task.external.key}</span>
+            </TooltipTrigger>
+            <TooltipContent className='max-w-72'>
+              {task.external.syncStatus === 'failed'
+                ? t('tasks.external.failed')
+                : task.external.key}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
       <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
         {task.dueAt ? (
@@ -116,39 +161,24 @@ export function TaskRow({
             </time>
           </span>
         ) : null}
-        {task.external ? (
-          <span
-            className={cn(
-              CHIP,
-              'max-w-56',
-              task.external.syncStatus === 'failed' &&
-                'border-destructive/50 text-destructive',
-            )}
-            title={
-              task.external.syncStatus === 'failed'
-                ? t('tasks.external.failed')
-                : task.external.key
-            }
-          >
-            <Github aria-hidden='true' className='size-3.5 shrink-0' />
-            <span className='truncate'>{task.external.key}</span>
-          </span>
-        ) : null}
         {chips.map((ticket) => (
           <TicketChip key={ticket.id} ticket={ticket} />
         ))}
         {more > 0 ? (
-          <span
-            className={cn(CHIP, 'shrink-0')}
-            title={task.tickets
-              .slice(TICKET_CHIPS)
-              .map(
-                (ticket) => `${format.number(ticket.number)} ${ticket.title}`,
-              )
-              .join('\n')}
-          >
-            {t('tasks.ticketsMore', { count: more })}
-          </span>
+          <Tooltip>
+            <TooltipTrigger
+              render={<span className={cn(CHIP, 'relative z-10 shrink-0')} />}
+            >
+              {t('tasks.ticketsMore', { count: more })}
+            </TooltipTrigger>
+            <TooltipContent className='flex max-w-80 flex-col gap-0.5'>
+              {task.tickets.slice(TICKET_CHIPS).map((ticket) => (
+                <span key={ticket.id} className='truncate'>
+                  {format.number(ticket.number)} {ticket.title}
+                </span>
+              ))}
+            </TooltipContent>
+          </Tooltip>
         ) : null}
         {task.owner ? (
           <Tooltip>
@@ -168,8 +198,101 @@ export function TaskRow({
             <TooltipContent>{task.owner.name}</TooltipContent>
           </Tooltip>
         ) : null}
+        <TaskRowMenu task={task} to={to} canEdit={canEdit} />
       </div>
     </li>
+  );
+}
+
+/**
+ * A row's own actions. A task of ours: edit it over the list, copy its page's address. A task on GitHub has no page:
+ * the row opens the issue, and the menu sets what stays here (owner, due time) in the task's dialog, where it also
+ * stops following the issue.
+ */
+function TaskRowMenu({
+  task,
+  to,
+  canEdit,
+}: {
+  readonly task: TaskSummary;
+  readonly to: To;
+  readonly canEdit: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const href = useHref(to);
+  const { external } = task;
+  const page = typeof to === 'string' ? { pathname: to } : to;
+
+  function copy(): void {
+    const address = external
+      ? external.url
+      : new URL(href, window.location.origin).href;
+    void copyText(address).then((copied) =>
+      toaster.show(
+        copied
+          ? { type: 'success', title: t('tickets.detail.linkCopied') }
+          : { type: 'error', title: t('support.copyFailed') },
+      ),
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-xs'
+            // Over the link that fills the row.
+            className='relative z-10 -mr-1 text-muted-foreground'
+            aria-label={t('support.actions.moreActions')}
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-40'>
+        <DropdownMenuGroup>
+          {external ? (
+            <>
+              <DropdownMenuItem
+                render={<Link to={to} state={EXTERNAL_TASK_STATE} />}
+              >
+                <SlidersHorizontalIcon />
+                {t('tasks.external.settings')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a
+                    href={external.url}
+                    target='_blank'
+                    rel='noreferrer noopener'
+                  />
+                }
+              >
+                <ExternalLinkIcon />
+                {t('tasks.external.open')}
+              </DropdownMenuItem>
+            </>
+          ) : canEdit ? (
+            // The edit dialog opens over the task's page, as its own menu opens it.
+            <DropdownMenuItem
+              render={
+                <Link to={{ ...page, pathname: `${page.pathname}/edit` }} />
+              }
+            >
+              <PencilIcon />
+              {t('support.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onClick={copy}>
+            <CopyIcon />
+            {t(external ? 'tasks.external.copyLink' : 'tickets.tasks.copyLink')}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
