@@ -528,8 +528,9 @@ it('calls a channel whose every mailbox is off disabled, not missing', async () 
   ).toBeInTheDocument();
 });
 
-it('declares the channels as the one level of its trail', async () => {
-  // The route trail would name them twice: their group and its overview both stand for them.
+it('declares the channels as the one level of its trail, under System settings', async () => {
+  // The route trail would name them twice: their group and its overview both stand for them. A declared trail replaces
+  // the route's, so it starts with System settings itself.
   function Trail() {
     const levels = usePageBreadcrumbLevels();
     return <p data-testid='trail'>{levels?.map((l) => l.label).join(' / ')}</p>;
@@ -547,7 +548,7 @@ it('declares the channels as the one level of its trail', async () => {
   );
   await waitFor(() =>
     expect(screen.getByTestId('trail').textContent).toBe(
-      enUS.navigation.channels,
+      `${enUS.settings.title} / ${enUS.navigation.channels}`,
     ),
   );
 });

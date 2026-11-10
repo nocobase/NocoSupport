@@ -10,6 +10,7 @@ import {
 } from '../../client/routing/route-navigation.js';
 
 const page = () => Promise.resolve({ default: () => null });
+// Registered routes always carry a path; a pathless group has its parent's, which route matching reads.
 const route = (values: Record<string, unknown>) =>
   ({
     packageName: 'app',
@@ -23,6 +24,7 @@ const route = (values: Record<string, unknown>) =>
 const routes = [
   route({
     name: 'support',
+    path: '/',
     navigation: { title: 'navigation.support' },
     children: [
       route({
@@ -189,10 +191,12 @@ describe('channels in the sidebar', () => {
   const channelRoutes = [
     route({
       name: 'settings',
+      path: '/settings',
       navigation: { title: 'settings' },
       children: [
         route({
           name: 'supportChannels',
+          path: '/settings',
           navigation: { title: 'navigation.channels' },
           children: [
             route({
@@ -262,10 +266,12 @@ describe('integrations in the sidebar', () => {
   const integrationRoutes = [
     route({
       name: 'settings',
+      path: '/settings',
       navigation: { title: 'settings' },
       children: [
         route({
           name: 'supportIntegrations',
+          path: '/settings',
           navigation: { title: 'navigation.integrations' },
           children: [
             route({
@@ -317,6 +323,7 @@ describe('what came in through a channel, in the sidebar', () => {
   const intakeRoutes = [
     route({
       name: 'support',
+      path: '/',
       navigation: { title: 'navigation.support' },
       children: [
         route({

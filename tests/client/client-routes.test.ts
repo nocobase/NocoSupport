@@ -6,7 +6,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import systemSettingsRoutes from '../../client/pages/settings/routes.js';
-import applicationRoutes from '../../client/routes.ts';
+import settingsShellRoutes from '../../client/pages/settings/shell-routes.js';
+import applicationRoutes, {
+  createApplicationRoutes,
+} from '../../client/routes.ts';
+import { includeNotificationTemplateRoutes } from '../../client/pages/settings/notification-routes.js';
+import { defineAppRoutes } from '@nocobase/app-client/plugins';
 
 /** The company page's tabs and their overlays, under the page and under the contacts list's company drawer. */
 // A contact's tabs, as `contactTabRoutes` names them; the contact page's also open the contact's company in a drawer.
@@ -42,6 +47,132 @@ const companyTabs = (owner: string): string[] => [
 ];
 
 describe('app client routes', () => {
+  it('joins the settings system category across contributions without moving the log URL', () => {
+    const shell = defineAppRoutes([
+      {
+        name: 'settings',
+        path: '/settings',
+        navigation: { title: 'Settings' },
+        children: [
+          {
+            name: 'settingsSystem',
+            navigation: { title: 'System' },
+            children: [],
+          },
+        ],
+      },
+    ]);
+    const logs = defineAppRoutes([
+      {
+        name: 'notificationManagement',
+        parent: 'settingsSystem',
+        navigation: { title: 'Notifications' },
+        children: [
+          {
+            name: 'notificationLogs',
+            path: '/notifications/logs',
+            auth: 'required',
+            authz: {
+              resource: { type: 'page', id: 'notification.logs' },
+              action: 'access',
+            },
+            componentLoader: () =>
+              import('../../client/pages/settings/notification-templates.js'),
+          },
+        ],
+      },
+    ]);
+    const routes = includeNotificationTemplateRoutes([shell, logs], true);
+    const built = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        source: 'application',
+        routes,
+      },
+    ]);
+    expect(pagePaths(built.routes)).toEqual([
+      '/settings/notifications/logs',
+      '/settings/notifications/templates',
+    ]);
+    expect(built.routes[0].children[0].children).toHaveLength(1);
+    const created = includeNotificationTemplateRoutes([shell], true);
+    expect(
+      created
+        .flatMap((part) => part.routes)
+        .find((route) => route.name === 'notificationManagement')?.parent,
+    ).toBe('settingsSystem');
+  });
+
+  it('exposes configured invitation templates through the real application route factory', async () => {
+    const built = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        source: 'application',
+        routes: createApplicationRoutes({
+          notificationTemplates: { invitationConfigured: true },
+        }),
+      },
+    ]);
+    expect(pagePaths(built.routes)).toContain(
+      '/settings/notifications/templates',
+    );
+    expect(pageAuthorizations(built.routes)).toContainEqual({
+      name: 'notificationTemplates',
+      authorizedAs: 'notification.templates',
+    });
+    for (const loader of componentLoadersIn(built.routes))
+      await expect(loader()).resolves.toMatchObject({
+        default: expect.any(Function),
+      });
+  });
+
+  it('reuses the notification module and preserves its logs and existing grants', () => {
+    const existing = defineAppRoutes([
+      {
+        name: 'settings',
+        path: '/settings',
+        navigation: { title: 'Settings' },
+        children: [
+          {
+            name: 'notificationManagement',
+            navigation: { title: 'Notifications' },
+            children: [
+              {
+                name: 'notificationLogs',
+                path: '/notification-logs',
+                auth: 'required',
+                authz: {
+                  resource: { type: 'page', id: 'existing.notification.logs' },
+                  action: 'access',
+                },
+                componentLoader: () =>
+                  import('../../client/pages/settings/notification-templates.js'),
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    const once = includeNotificationTemplateRoutes([existing], false);
+    expect(includeNotificationTemplateRoutes(once, true)).toBe(once);
+    const built = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        source: 'application',
+        routes: once,
+      },
+    ]);
+    expect(pagePaths(built.routes)).toEqual([
+      '/settings/notification-logs',
+      '/settings/notifications/templates',
+    ]);
+    expect(pageAuthorizations(built.routes)).toEqual([
+      { name: 'notificationLogs', authorizedAs: 'existing.notification.logs' },
+      { name: 'notificationTemplates', authorizedAs: 'notification.templates' },
+    ]);
+    expect(built.routes[0].children).toHaveLength(1);
+  });
+
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to
     // /login, sends a signed-in user who opens a guest page back to /, and mails a reset link to /reset-password,
@@ -159,6 +290,9 @@ describe('app client routes', () => {
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
+      // System settings: its home lists what the viewer may open and grants nothing; the Accounts category first.
+      { name: 'settingsHome', authorizedAs: null },
+      ...systemSettingsAuthorizations,
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
@@ -166,7 +300,6 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.tags',
       })),
-      ...systemSettingsAuthorizations,
       // Assignment rules (preset workflows design §5): read opens it, update the editor pages.
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
@@ -226,13 +359,14 @@ describe('app client routes', () => {
       { name: 'supportIntegrationsOverview', authorizedAs: null },
       // Integrations → GitHub: the connection tasks follow their issues through.
       { name: 'supportGithub', authorizedAs: 'settings:support.github' },
-      // Settings → Demo data: import and remove the demo dataset.
-      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      // The help center closes the Business category; the Agent settings and Models are the AI category.
       {
         name: 'supportHelpCenter',
         authorizedAs: 'settings:support.helpCenter',
       },
+      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       { name: 'models', authorizedAs: 'settings:agents.services' },
+      // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
@@ -240,6 +374,8 @@ describe('app client routes', () => {
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
       // Edit reminder settings over the Notifications page; saving checks the workflow settings item.
       { name: 'reminderSettings', authorizedAs: 'notification.logs' },
+      // The template's Database Explorer, last in the System category.
+      { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
   });
 
@@ -267,13 +403,14 @@ describe('app client routes', () => {
     const built = resolveAppClientContributions([
       {
         packageName: '@nocobase/app-template-default',
-        routes: [systemSettingsRoutes],
+        routes: [settingsShellRoutes, systemSettingsRoutes],
         source: 'application',
       },
     ]);
-    expect(pageAuthorizations(built.routes)).toEqual(
-      systemSettingsAuthorizations,
-    );
+    expect(pageAuthorizations(built.routes)).toEqual([
+      { name: 'settingsHome', authorizedAs: null },
+      ...systemSettingsAuthorizations,
+    ]);
     for (const loader of componentLoadersIn(built.routes))
       await expect(loader()).resolves.toMatchObject({
         default: expect.any(Function),

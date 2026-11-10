@@ -3,6 +3,7 @@ import {
   type ToastOptions,
   toasterToken,
 } from '@nocobase/app-client';
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import {
   act,
@@ -18,6 +19,7 @@ import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import CompanyTasksTab from '../../client/pages/support/companies/detail/tasks.js';
 import TaskPage from '../../client/pages/support/tasks/detail/index.js';
 import { readDue } from '../../client/pages/support/tasks/due.js';
@@ -185,66 +187,84 @@ function page(rows: unknown[], total = rows.length) {
   return { data: rows, meta: { page: 1, pageSize: 20, total } };
 }
 
+// The pages a task's Back may lead to: the button checks its destination against the shell's route tree.
+const taskRoutes = ['/tasks', '/tasks/:view', '/tasks/:view/:taskId'].map(
+  (path) =>
+    ({
+      path,
+      id: path,
+      name: path,
+      packageName: 'test',
+      auth: 'required',
+      authz: 'skip',
+      componentLoader: () => Promise.resolve({ default: () => null }),
+    }) as AppClientRegisteredRoute,
+);
+
 function Pages() {
   return (
-    <Routes>
-      <Route path='/tasks' element={<TasksPage />}>
-        <Route path=':view' element={<TaskListPage />}>
-          <Route path='new' element={<NewTaskPage />} />
-          <Route path=':taskId' element={<TaskPage />} />
+    <RouteTreeProvider routes={taskRoutes}>
+      <Routes>
+        <Route path='/tasks' element={<TasksPage />}>
+          <Route path=':view' element={<TaskListPage />}>
+            <Route path='new' element={<NewTaskPage />} />
+            <Route path=':taskId' element={<TaskPage />} />
+          </Route>
         </Route>
-      </Route>
-      <Route
-        path='/card/new-task'
-        element={
-          <Outlet
-            context={{
-              reload: () => undefined,
-              fromTicket: { id: 't-1', number: 18, title: 'Export' },
-            }}
-          />
-        }
-      >
-        <Route index element={<NewTaskPage />} />
-      </Route>
-      <Route
-        path='/card'
-        element={
-          <TicketTasksCard
-            ticketId='t-1'
-            canHandle
-            nested={false}
-            revision={0}
-            focusTaskId={null}
-            onFocused={() => undefined}
-            onChanged={() => undefined}
-          />
-        }
-      />
-      {/* A task opened from a ticket: the ticket page hands it `nested`. */}
-      <Route
-        path='/from-ticket'
-        element={<Outlet context={{ nested: true, reload: () => undefined }} />}
-      >
-        <Route path='tasks/:taskId' element={<TaskPage />} />
-      </Route>
-      <Route path='/card-focus' element={<FocusHarness />} />
-      <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
-      {/* A company's Tasks tab, under the record page that hands it the company. */}
-      <Route
-        element={
-          <Outlet
-            context={{
-              company: { id: 'c-1', name: 'Acme Robotics' },
-              reloadCompany: () => undefined,
-              focusTitle: () => undefined,
-            }}
-          />
-        }
-      >
-        <Route path='/company/tasks' element={<CompanyTasksTab />} />
-      </Route>
-    </Routes>
+        <Route
+          path='/card/new-task'
+          element={
+            <Outlet
+              context={{
+                reload: () => undefined,
+                fromTicket: { id: 't-1', number: 18, title: 'Export' },
+              }}
+            />
+          }
+        >
+          <Route index element={<NewTaskPage />} />
+        </Route>
+        <Route
+          path='/card'
+          element={
+            <TicketTasksCard
+              ticketId='t-1'
+              canHandle
+              nested={false}
+              revision={0}
+              focusTaskId={null}
+              onFocused={() => undefined}
+              onChanged={() => undefined}
+            />
+          }
+        />
+        {/* A task opened from a ticket: the ticket page hands it `nested`. */}
+        <Route
+          path='/from-ticket'
+          element={
+            <Outlet context={{ nested: true, reload: () => undefined }} />
+          }
+        >
+          <Route path='tasks/:taskId' element={<TaskPage />} />
+        </Route>
+        <Route path='/card-focus' element={<FocusHarness />} />
+        <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
+        {/* A company's Tasks tab, under the record page that hands it the company. */}
+        <Route
+          element={
+            <Outlet
+              context={{
+                company: { id: 'c-1', name: 'Acme Robotics' },
+                reloadCompany: () => undefined,
+                focusTitle: () => undefined,
+              }}
+            />
+          }
+        >
+          <Route path='/company/tasks' element={<CompanyTasksTab />} />
+        </Route>
+      </Routes>
+    </RouteTreeProvider>
   );
 }
 

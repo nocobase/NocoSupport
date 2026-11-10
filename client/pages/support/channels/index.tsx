@@ -9,6 +9,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, useHref } from 'react-router';
+import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -421,7 +422,8 @@ function ApiChannel(): ReactElement {
 export default function ChannelsPage(): ReactElement {
   const { t } = useTranslation();
   // The group and its overview are one level, which the route trail would name twice.
-  usePageBreadcrumb([{ label: t('navigation.channels') }]);
+  const settingsCrumb = useSettingsHomeCrumb();
+  usePageBreadcrumb([settingsCrumb, { label: t('navigation.channels') }]);
   const mail = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
     action: 'read',

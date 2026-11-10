@@ -1,7 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { Link, type To, useNavigate, useResolvedPath } from 'react-router';
+import {
+  Link,
+  type To,
+  parsePath,
+  useNavigate,
+  useResolvedPath,
+} from 'react-router';
 
 import { buttonVariants } from '#components/ui/button';
 import {
@@ -10,7 +16,12 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { useRouteSearches } from '../routing/route-context.js';
+import { navigationDestination } from '../routing/navigation-destination.js';
+import {
+  useRouteTree,
+  useRouteAccess,
+  useRouteSearches,
+} from '../routing/route-context.js';
 import { stepsBackOutOf } from '../routing/history-trail.js';
 
 import { cn } from 'cn';
@@ -18,7 +29,8 @@ import { cn } from 'cn';
 export interface BackButtonProps {
   /**
    * Where it leads when there is no earlier page to return to — the page was opened directly. Defaults to the parent
-   * route with its last visited query; an explicit destination is kept unchanged.
+   * route with its last visited query; a directly opened detail falls back to the default parent list. An explicit
+   * destination must match an authorized application page.
    */
   readonly to?: To;
   /** The accessible name and tooltip, "Back" by default. */
@@ -40,13 +52,40 @@ export function BackButton({
   children,
   className,
   to,
-}: BackButtonProps = {}): ReactElement {
+}: BackButtonProps = {}): ReactElement | null {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const page = useResolvedPath('.');
   const parent = useResolvedPath('..');
+  const resolved = useResolvedPath(to ?? '..');
+  const routes = useRouteTree();
+  const access = useRouteAccess();
   const searches = useRouteSearches();
-  const label = children ?? t('navigation.back', { defaultValue: 'Back' });
+
+  const fallback = {
+    ...parent,
+    search: searches.get(parent.pathname.replace(/\/+$/u, '') || '/') ?? '',
+  };
+  const rawPath =
+    typeof to === 'string' ? parsePath(to).pathname : to?.pathname;
+  const unsafe =
+    rawPath &&
+    (/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(rawPath) ||
+      rawPath.includes('\\') ||
+      [...rawPath].some((character) => character.charCodeAt(0) <= 32));
+  const primary = unsafe
+    ? undefined
+    : navigationDestination(
+        to && rawPath?.startsWith('/') ? to : to ? resolved : fallback,
+        routes,
+        access,
+      );
+  const destination =
+    primary ?? navigationDestination(fallback, routes, access);
+  if (!destination) return null;
+  const label =
+    (primary ? children : undefined) ??
+    t('navigation.back', { defaultValue: 'Back' });
 
   return (
     <Tooltip>
@@ -60,14 +99,7 @@ export function BackButton({
               className,
             )}
             aria-label={typeof label === 'string' ? label : undefined}
-            to={
-              to ?? {
-                pathname: '..',
-                search:
-                  searches.get(parent.pathname.replace(/\/+$/u, '') || '/') ??
-                  '',
-              }
-            }
+            to={destination}
             onClick={(event) => {
               if (
                 event.defaultPrevented ||

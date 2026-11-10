@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Github } from 'lucide-react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -205,7 +206,8 @@ function GithubIntegration(): ReactElement {
 export default function IntegrationsPage(): ReactElement {
   const { t } = useTranslation();
   // The group and its overview are one level, which the route trail would name twice.
-  usePageBreadcrumb([{ label: t('navigation.integrations') }]);
+  const settingsCrumb = useSettingsHomeCrumb();
+  usePageBreadcrumb([settingsCrumb, { label: t('navigation.integrations') }]);
   const github = useCan({
     resource: { type: 'settings', id: 'support.github' },
     action: 'read',

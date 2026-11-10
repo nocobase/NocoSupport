@@ -34,7 +34,6 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import { PlusIcon } from 'lucide-react';
-import { Spinner } from '#components/ui/spinner';
 import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -42,25 +41,6 @@ import { Button, buttonVariants } from '#components/ui/button';
 import { cn } from 'cn';
 import { StatusBadge } from '#components/status-badge';
 import { ConfirmAction, SettingsError } from './shared.js';
-
-function UsersRefreshing(): ReactElement | null {
-  const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    // Fast background reads should not flash feedback on overlay close.
-    const timer = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-  return visible ? (
-    <span
-      role='status'
-      className='flex items-center gap-2 text-sm text-muted-foreground'
-    >
-      <Spinner aria-hidden='true' className='size-4' />
-      {t('settings.loading')}
-    </span>
-  ) : null;
-}
 
 // The two kinds of account the page lists apart, and the role scope that tells them apart (server/providers/support.ts).
 const USER_VIEWS = ['staff', 'customers'] as const;
@@ -545,12 +525,6 @@ export default function UsersPage(): ReactElement {
           description={t('settings.usersDescription')}
           actions={
             <>
-              {active &&
-              hasCurrentResponse &&
-              request.loading &&
-              request.data ? (
-                <UsersRefreshing />
-              ) : null}
               <div ref={filtersRef} className='contents'>
                 <FilterMenu
                   dimensions={filterDimensions}
@@ -606,14 +580,18 @@ export default function UsersPage(): ReactElement {
           {...tableState}
           manualSorting
           showSelectedCount={false}
-          loading={request.loading}
+          loading={active && request.loading}
+          loadingIdentity={requestPath}
           listState={listState}
           onRetry={request.reload}
           onClearFilters={clearFilters}
-          // The count on the pager's line, not as a line of its own below it.
-          summary={t('settings.total', {
-            count: request.data?.meta.total ?? 0,
-          })}
+          // The count on the pager's line, not as a line of its own below it; a previous query's total is never shown as
+          // the current one.
+          summary={
+            hasCurrentResponse
+              ? t('settings.total', { count: request.data?.meta.total ?? 0 })
+              : undefined
+          }
         />
       </PageContainer>
       <Outlet context={{ reload }} />

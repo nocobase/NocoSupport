@@ -1498,6 +1498,31 @@ const enUS = {
     scheduledTasks: 'Scheduled tasks',
     notificationLogs: 'Notification logs',
     notifications: 'Notifications',
+    // What each System settings card is for (client/pages/settings/settings-home.tsx).
+    descriptions: {
+      services:
+        'The support services customers buy, with their response and resolution targets.',
+      tags: 'The tags that sort tickets by area, and their colours.',
+      assignmentRules:
+        'Who a new ticket goes to, by its company, service, source or tags.',
+      workflows:
+        'The ticket, task and approval workflows, and every run of them.',
+      attachments: 'What files may be attached, and every file that has been.',
+      channels:
+        'Where tickets come in: mailboxes, chat apps, the web form and the API.',
+      integrations: 'Other systems tasks follow, such as GitHub issues.',
+      helpCenter:
+        'Open the Public knowledge space as a help center anyone can read, and its address.',
+      agent:
+        'Which agents work on tickets, the model they use and what they may do.',
+      models: 'The AI model services the agents call, and their keys.',
+      demoData:
+        'Import a demo dataset to try the application, and remove it again.',
+      scheduledTasks:
+        'The jobs that run on a schedule, and when each last ran.',
+      notifications:
+        'Every notification sent, its delivery, and reminder settings.',
+    },
   },
   // The application's name, read out for the logo on the sign-in pages.
   app: { ...systemEnUS.app, title: 'NocoSupport' },

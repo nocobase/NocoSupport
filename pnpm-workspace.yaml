@@ -60,3 +60,8 @@ minimumReleaseAgeExclude:
   - '@nocobase/caching@1.0.0-beta.4'
   - '@nocobase/db@1.0.0-beta.25'
   - '@nocobase/mailer@1.0.0-beta.2'
+  - '@nocobase/app-plugin-agents@2.0.0-beta.8'
+  - '@nocobase/app-plugin-foundation@0.1.0-beta.19'
+  - '@nocobase/app-plugin-mail@1.0.0-beta.23'
+  - '@nocobase/app-skills@0.1.0-beta.62'
+  - '@nocobase/app-testing@0.1.0-beta.9'

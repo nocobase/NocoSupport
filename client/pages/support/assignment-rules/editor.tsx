@@ -19,6 +19,7 @@ import {
   useParams,
   useResolvedPath,
 } from 'react-router';
+import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -243,9 +244,11 @@ function Editor({
   const listPath = useResolvedPath(ruleId ? '../..' : '..', {
     relative: 'path',
   }).pathname;
+  const settingsCrumb = useSettingsHomeCrumb();
   usePageBreadcrumb(
     base
       ? [
+          settingsCrumb,
           { label: t('assignmentRules.title'), to: listPath },
           { label: base.name },
         ]

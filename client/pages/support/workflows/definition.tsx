@@ -10,6 +10,7 @@ import {
   useParams,
   useResolvedPath,
 } from 'react-router';
+import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { BackButton } from '#components/back-button';
@@ -74,9 +75,11 @@ export default function WorkflowDefinitionPage(): ReactElement {
   // The trail names the workflow under Definitions instead of a generic title.
   const tabPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const rootPath = useResolvedPath('../..', { relative: 'path' }).pathname;
+  const settingsCrumb = useSettingsHomeCrumb();
   usePageBreadcrumb(
     workflow
       ? [
+          settingsCrumb,
           { label: t('navigation.workflows'), to: rootPath },
           {
             label: t('workflows.tabs.definitions'),

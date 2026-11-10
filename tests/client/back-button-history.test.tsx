@@ -2,6 +2,7 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
@@ -19,6 +20,7 @@ import { RouteDrawer } from '#components/route-drawer';
 
 import enUS from '../../client/locales/en-US.js';
 import { HistoryTrail } from '../../client/routing/history-trail-tracker.js';
+import { RouteTreeProvider } from '../../client/routing/route-context.js';
 
 const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/app-template-default', resources: enUS },
@@ -41,15 +43,29 @@ function Record(): ReactElement {
   );
 }
 
+// The application pages the button may lead to: it checks its destination against the shell's route tree.
+const registered = ['/inbox', '/tickets', '/tickets/:ticketId'].map(
+  (path) =>
+    ({
+      path,
+      id: path,
+      name: path,
+      packageName: 'test',
+      auth: 'required',
+      authz: 'skip',
+      componentLoader: () => Promise.resolve({ default: () => null }),
+    }) as AppClientRegisteredRoute,
+);
+
 // A real browser history (jsdom's), so the trail sees React Router's positions as the application does.
 function renderApp(): ReturnType<typeof createBrowserRouter> {
   const router = createBrowserRouter([
     {
       element: (
-        <>
+        <RouteTreeProvider routes={registered}>
           <HistoryTrail />
           <Outlet />
-        </>
+        </RouteTreeProvider>
       ),
       children: [
         {

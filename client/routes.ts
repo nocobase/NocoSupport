@@ -39,6 +39,11 @@ import {
   modelsRoute,
   skillsRoute,
 } from '@nocobase/app-plugin-agents/client/routes';
+import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
+import { createAppClientConfig } from '@nocobase/app-client';
+import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
+import { includeNotificationTemplateRoutes } from './pages/settings/notification-routes.js';
+import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
   defineAppRoutes,
   type AppClientRouteContribution,
@@ -840,10 +845,10 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // The service catalog, appended to the template's System settings group: /settings/services. It checks the
+    // The service catalog, in System settings' Business category: /settings/services. It checks the
     // `support.services` settings item, `read` to open and `update` to change, as its endpoints do. Services are
     // created and edited in place on the page, so it has no child routes.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'serviceCatalog',
     path: '/services',
     auth: 'required',
@@ -851,9 +856,10 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.services' },
       action: 'read',
     },
-    // First in System settings, then the tags: the two people set up most.
+    // First in the Business category, then the tags: the two people set up most.
     navigation: {
       title: 'navigation.services',
+      description: 'navigation.descriptions.services',
       icon: ClipboardList,
       order: -2,
     },
@@ -861,7 +867,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // The tag dictionary: /settings/tags. `read` opens it; creating (in a dialog) and editing (in place) need `update`.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'ticketTags',
     path: '/tags',
     auth: 'required',
@@ -869,7 +875,12 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.tags' },
       action: 'read',
     },
-    navigation: { title: 'navigation.tags', icon: Tags, order: -1 },
+    navigation: {
+      title: 'navigation.tags',
+      description: 'navigation.descriptions.tags',
+      icon: Tags,
+      order: -1,
+    },
     componentLoader: () => import('./pages/support/tags/index.js'),
     children: [
       {
@@ -886,7 +897,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // Who gets a new ticket created without an owner: /settings/assignment-rules (preset workflows design §5). `read` opens it; the editor pages and every change need `update`.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'assignmentRules',
     path: '/assignment-rules',
     auth: 'required',
@@ -894,7 +905,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.assignmentRules' },
       action: 'read',
     },
-    navigation: { title: 'navigation.assignmentRules', icon: Shuffle },
+    navigation: {
+      title: 'navigation.assignmentRules',
+      description: 'navigation.descriptions.assignmentRules',
+      icon: Shuffle,
+    },
     componentLoader: () => import('./pages/support/assignment-rules/index.js'),
     children: [
       {
@@ -924,7 +939,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
     // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'workflows',
     path: '/workflows',
     auth: 'required',
@@ -932,7 +947,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.workflows' },
       action: 'read',
     },
-    navigation: { title: 'navigation.workflows', icon: Workflow },
+    navigation: {
+      title: 'navigation.workflows',
+      description: 'navigation.descriptions.workflows',
+      icon: Workflow,
+    },
     componentLoader: () => import('./pages/support/workflows/index.js'),
     children: [
       {
@@ -978,7 +997,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // Attachments' administration (attachments design §3.9): the upload policy with the storage status, and every
     // file's metadata. The settings item `support.attachments` its endpoints check.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'attachmentSettings',
     path: '/attachments',
     auth: 'required',
@@ -986,7 +1005,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.attachments' },
       action: 'read',
     },
-    navigation: { title: 'navigation.attachments', icon: Paperclip },
+    navigation: {
+      title: 'navigation.attachments',
+      description: 'navigation.descriptions.attachments',
+      icon: Paperclip,
+    },
     componentLoader: () =>
       import('./pages/support/attachment-settings/index.js'),
     // The page's own URL shows Upload rules; Files is its child tab.
@@ -1003,9 +1026,13 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // One entry for where a ticket can come from (.agents/rules/shell.md): the overview at /settings/channels, and the
     // pages of the channels that have settings, which keep their addresses and their permissions.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'supportChannels',
-    navigation: { title: 'navigation.channels', icon: Waypoints },
+    navigation: {
+      title: 'navigation.channels',
+      description: 'navigation.descriptions.channels',
+      icon: Waypoints,
+    },
     breadcrumb: { title: 'navigation.channels' },
     children: [
       {
@@ -1305,9 +1332,13 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // One entry for the systems whose items tasks follow (.agents/rules/shell.md), as Channels is for where tickets come from:
     // the overview at /settings/integrations and each system's page below it, under that page's own permission.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'supportIntegrations',
-    navigation: { title: 'navigation.integrations', icon: Blocks },
+    navigation: {
+      title: 'navigation.integrations',
+      description: 'navigation.descriptions.integrations',
+      icon: Blocks,
+    },
     breadcrumb: { title: 'navigation.integrations' },
     children: [
       {
@@ -1336,7 +1367,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     // Whether the agents are on and with which model (.agents/rules/agent-runs.md).
-    parent: 'settings',
+    parent: 'settingsAi',
     name: 'supportAgent',
     path: '/agent',
     auth: 'required',
@@ -1344,12 +1375,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.agent' },
       action: 'read',
     },
-    navigation: { title: 'navigation.agent', icon: Bot },
+    navigation: {
+      title: 'navigation.agent',
+      description: 'navigation.descriptions.agent',
+      icon: Bot,
+    },
     componentLoader: () => import('./pages/support/agent/index.js'),
   },
   {
     // Whether the public help center is open.
-    parent: 'settings',
+    parent: 'settingsBusiness',
     name: 'supportHelpCenter',
     path: '/help-center',
     auth: 'required',
@@ -1357,19 +1392,27 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.helpCenter' },
       action: 'read',
     },
-    navigation: { title: 'navigation.helpCenter', icon: LifeBuoy },
+    navigation: {
+      title: 'navigation.helpCenter',
+      description: 'navigation.descriptions.helpCenter',
+      icon: LifeBuoy,
+    },
     componentLoader: () => import('./pages/support/help-center/index.js'),
   },
   {
     // The Agents plugin's model services, where the keys are kept: it declares the route and leaves placing it to us.
     ...modelsRoute,
-    parent: 'settings',
-    navigation: { title: 'navigation.models', icon: Cpu },
+    parent: 'settingsAi',
+    navigation: {
+      title: 'navigation.models',
+      description: 'navigation.descriptions.models',
+      icon: Cpu,
+    },
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
     // item `support.demoData` its endpoints check, `read` to open and `update` to import or remove.
-    parent: 'settings',
+    parent: 'settingsSystem',
     name: 'demoData',
     path: '/demo-data',
     auth: 'required',
@@ -1377,14 +1420,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.demoData' },
       action: 'read',
     },
-    navigation: { title: 'navigation.demoData', icon: DatabaseZap },
+    navigation: {
+      title: 'navigation.demoData',
+      description: 'navigation.descriptions.demoData',
+      icon: DatabaseZap,
+    },
     componentLoader: () => import('./pages/support/demo-data/index.js'),
   },
   {
     // The scheduled tasks (inbox design §9), such as the support reminders, on the scheduler plugin's API. The page
     // checks the grant every scheduler route checks: the page `scheduler.schedules` / `access`. (The plugin also
     // registers a settings item of the same id, which grants nothing its API checks; see `.agents/rules/components.md`.)
-    parent: 'settings',
+    parent: 'settingsSystem',
     name: 'scheduledTasks',
     path: '/scheduled-tasks',
     auth: 'required',
@@ -1392,7 +1439,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'page', id: 'scheduler.schedules' },
       action: 'access',
     },
-    navigation: { title: 'navigation.scheduledTasks', icon: Timer },
+    navigation: {
+      title: 'navigation.scheduledTasks',
+      description: 'navigation.descriptions.scheduledTasks',
+      icon: Timer,
+    },
     componentLoader: () => import('./pages/settings/scheduled-tasks/index.js'),
     children: [
       {
@@ -1408,7 +1459,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     // Notifications: the automatic reminders above the delivery records (inbox design §10), the UI Library's
     // notification logs block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` /
     // `access`. Its name and page id stay those of the logs page, which stored grants name.
-    parent: 'settings',
+    parent: 'settingsSystem',
     name: 'notificationLogs',
     path: '/notification-logs',
     auth: 'required',
@@ -1416,7 +1467,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'page', id: 'notification.logs' },
       action: 'access',
     },
-    navigation: { title: 'navigation.notifications', icon: FileClock },
+    navigation: {
+      title: 'navigation.notifications',
+      description: 'navigation.descriptions.notifications',
+      icon: FileClock,
+    },
     componentLoader: () => import('./pages/settings/notification-logs.js'),
     children: [
       {
@@ -1430,11 +1485,24 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
 ]);
 
-// The template's prepared Users and Permission management settings, registered once now that the application has
-// business capabilities to administer (AGENTS.md "System settings are part of feature delivery").
-const routes: readonly AppClientRouteContribution[] = [
-  appRoutes,
-  systemSettingsRoutes,
-];
+// The System settings shell (`./pages/settings/shell-routes.js`), with the template's prepared Users and Permission
+// management settings registered once now that the application has business capabilities to administer (AGENTS.md
+// "System settings are part of feature delivery"). The application's own settings join its categories above.
+export function createApplicationRoutes(
+  rawConfig: unknown = readAppClientRuntimeConfig(),
+): readonly AppClientRouteContribution[] {
+  const config = createAppClientConfig({ rawConfig });
+  return includeNotificationTemplateRoutes(
+    [
+      appRoutes,
+      settingsShellRoutes,
+      systemSettingsRoutes,
+      databaseExplorerRoutes,
+    ],
+    config.get<boolean>('notificationTemplates.invitationConfigured') === true,
+  );
+}
+
+const routes: readonly AppClientRouteContribution[] = createApplicationRoutes();
 
 export default routes;
