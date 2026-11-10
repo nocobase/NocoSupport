@@ -74,6 +74,10 @@ export interface SupportDemoDependencies {
   readonly knowledge: () => Knowledge;
   /** Starts a document source's sync in the background, for the sources the dataset adds. */
   readonly startSource?: (sourceId: string) => Promise<unknown>;
+  /** Makes the demo's GitHub connection when there is none (`SupportGithubService.createDemoConnection`). */
+  readonly githubConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -345,6 +349,7 @@ export class SupportDemo {
         withoutRoles: this.deps.withoutRoles,
         knowledge: this.deps.knowledge(),
         startSource: this.deps.startSource,
+        githubConnection: this.deps.githubConnection,
         content: demoContent[language],
         now,
         progress: this.progress,

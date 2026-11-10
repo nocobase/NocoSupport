@@ -39,6 +39,8 @@ export const DEMO_COLLECTIONS = [
   'supportMailFollowers',
   'supportMailDeliveries',
   'tasks',
+  // The demo's GitHub connection, made only when there was none; removal leaves it if a real token replaced the demo's.
+  'supportGithubApps',
   'approvals',
   // Knowledge articles: the plugin keeps them, so removal archives them rather than deleting.
   'knowledgeDocs',

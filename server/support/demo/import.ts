@@ -17,6 +17,7 @@ import {
 
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
+import { demoIssue } from '../../providers/support-github/demo-gateway.js';
 import { writeFollowing } from '../../providers/support-github/service.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
@@ -239,6 +240,13 @@ export interface DemoImportContext {
   readonly knowledge: Knowledge;
   /** Starts a source's first sync in the background; absent, its schedule takes it up. */
   readonly startSource?: (sourceId: string) => Promise<unknown>;
+  /**
+   * Makes the demo's GitHub connection when the installation has none, inside the import's transaction; its id, or
+   * nothing when one is there or none can be made. Absent, the demo's GitHub tasks stand without a connection.
+   */
+  readonly githubConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -347,6 +355,11 @@ export async function importDemo(
     }),
   );
 
+  if (context.githubConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.githubConnection!(connection);
+      if (id) await track(connection, 'supportGithubApps', [id]);
+    });
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -572,9 +585,6 @@ async function importSources(
   }
 }
 
-/** The made-up repository the demo's GitHub tasks follow; GitHub is never asked about them. */
-export const DEMO_GITHUB_REPO = 'nocobase-demo/nocobase';
-
 /**
  * Makes a demo task follow its issue or pull request from its creation, as From an integration does, through the
  * GitHub service's own write, dated by the story; an issue out of reach leaves the task saying so.
@@ -588,23 +598,17 @@ async function followDemoIssue(
   ownerId: string,
 ): Promise<void> {
   const github = task.github!;
-  const label = `${DEMO_GITHUB_REPO}#${github.number}`;
   const row = await connection.repository('tasks').findOne({
     filter: { id: taskId },
   });
   await writeFollowing(
     connection,
     row!,
-    {
-      key: label.toLowerCase(),
-      label,
-      pull: github.pull === true,
-      title: task.title,
-      body: task.description,
-      closed: false,
-      url: `https://github.com/${DEMO_GITHUB_REPO}/${github.pull ? 'pull' : 'issues'}/${github.number}`,
-      updatedAt: created,
-    },
+    demoIssue(
+      github.number,
+      { title: task.title, body: task.description },
+      { pull: github.pull, updatedAt: created },
+    ),
     created,
     ownerId,
   );

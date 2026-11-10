@@ -33,6 +33,15 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    // Master keys, so the demo's GitHub connection can be sealed as a real one is.
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
   },
 });
 
@@ -343,6 +352,13 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       syncStatus: 'synced',
     },
   ]);
+  // With no connection of its own, the installation gets the demo's, which plays GitHub.
+  expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
+    configured: true,
+    demo: true,
+    login: 'nocobase-demo',
+    defaultRepo: 'nocobase-demo/nocobase',
+  });
   const transitions = await query()
     .selectFrom('lifecycleTransitions')
     .select('id')
@@ -846,6 +862,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  expect(
+    await query().selectFrom('supportGithubApps').select('id').execute(),
+  ).toEqual([]);
   for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
     expect({
       table,

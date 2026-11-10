@@ -196,6 +196,9 @@ const zhCN: AppResource = {
     save: '保存',
     saved: 'GitHub 已保存',
     account: '账号 {{name}}',
+    demo: '演示',
+    demoHint:
+      '这是演示数据的连接，不会访问 GitHub：新建 Issue 会在虚构仓库 nocobase-demo/nocobase 里模拟编号。填入自己的令牌并保存，就会换成真实连接。',
     lastSync: '上次读取 {{time}}',
     lastError: '上次读取中断：{{code}}',
     state: { off: '未开启', connected: '已连接', error: '异常' },

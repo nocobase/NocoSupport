@@ -15,6 +15,7 @@ import {
 import { SupportDemo } from '../support/demo/service.js';
 import { lifecycleParametersToken } from './lifecycles.js';
 import { supportKnowledgeSourcesToken } from './support-knowledge-sources.js';
+import { supportGithubToken } from './support-github.js';
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
 export const supportDemoToken: ServiceToken<SupportDemo> =
@@ -48,6 +49,10 @@ export default class DemoProvider extends ServiceProvider<Application> {
         knowledge: () => container.resolve(knowledgeToken),
         startSource: (sourceId) =>
           container.resolve(supportKnowledgeSourcesToken).start(sourceId),
+        githubConnection: (connection) =>
+          container
+            .resolve(supportGithubToken)
+            .createDemoConnection(connection),
         inApp: () =>
           container.has(inAppNotificationStoreToken)
             ? container.resolve(inAppNotificationStoreToken)

@@ -27,6 +27,12 @@ import {
   issueOf,
   parseGithubRef,
 } from './gateway.js';
+import {
+  DEMO_GITHUB_LOGIN,
+  DEMO_GITHUB_REPO,
+  DEMO_GITHUB_TOKEN,
+  DemoGithubGateway,
+} from './demo-gateway.js';
 
 type Row = Record<string, unknown>;
 
@@ -181,8 +187,71 @@ export class SupportGithubService {
     return randomBytes(32).toString('hex');
   }
 
-  gatewayFor(token: string): GithubGateway {
+  /** `connection`: the transaction the caller is in, which the demo's numbering reads through. */
+  gatewayFor(token: string, connection?: DatabaseConnection): GithubGateway {
+    // The demo's connection plays GitHub without reaching it.
+    if (token === DEMO_GITHUB_TOKEN)
+      return new DemoGithubGateway(() =>
+        this.nextDemoNumber(connection ?? this.root()),
+      );
     return new GithubGateway(token, this.options.apiUrl);
+  }
+
+  /** Whether this is the demo dataset's connection, whose token is the placeholder. */
+  isDemoApp(app: Row): boolean {
+    try {
+      return this.open(str(app.token)) === DEMO_GITHUB_TOKEN;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The number a new issue in the made-up repository takes: after every one the demo's tasks follow. */
+  private async nextDemoNumber(
+    connection: DatabaseConnection,
+  ): Promise<number> {
+    const rows = await connection.query
+      .selectFrom('tasks')
+      .select('externalKey')
+      .where('externalPlatform', '=', GITHUB_PLATFORM)
+      .where('externalKey', 'like', `${DEMO_GITHUB_REPO}#%`)
+      .execute();
+    const numbers = rows.map((row) =>
+      Number(str(row.externalKey).split('#')[1] ?? 0),
+    );
+    return Math.max(4830, ...numbers) + 1;
+  }
+
+  /**
+   * The demo dataset's connection, made inside its import when the installation has none: the placeholder token, the
+   * made-up repository as the default, and a webhook secret nothing will use. Nothing when one is there, or when the
+   * application cannot seal a token.
+   */
+  async createDemoConnection(
+    connection: DatabaseConnection,
+  ): Promise<string | null> {
+    if (!this.canSeal) return null;
+    const existing = await connection.query
+      .selectFrom('supportGithubApps')
+      .select('id')
+      .where('id', '=', GITHUB_APP_ID)
+      .executeTakeFirst();
+    if (existing) return null;
+    const now = new Date();
+    await connection.repository('supportGithubApps').createOne({
+      values: {
+        id: GITHUB_APP_ID,
+        token: this.seal(DEMO_GITHUB_TOKEN),
+        login: DEMO_GITHUB_LOGIN,
+        defaultRepo: DEMO_GITHUB_REPO,
+        enabled: true,
+        webhookSecret: this.seal(this.newWebhookSecret()),
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    return GITHUB_APP_ID;
   }
 
   parseRef(text: string): GithubRef | null {
@@ -225,8 +294,8 @@ export class SupportGithubService {
       .deleteMany({ filter: { id: GITHUB_APP_ID } });
   }
 
-  private gatewayOf(app: Row): GithubGateway {
-    return this.gatewayFor(this.open(str(app.token)));
+  private gatewayOf(app: Row, connection?: DatabaseConnection): GithubGateway {
+    return this.gatewayFor(this.open(str(app.token)), connection);
   }
 
   private async noteApp(values: RepositoryRecord): Promise<void> {
@@ -342,8 +411,9 @@ export class SupportGithubService {
     app: Row,
     repo: string,
     input: { readonly title: string; readonly description: string | null },
+    connection?: DatabaseConnection,
   ): Promise<GithubIssue> {
-    return this.gatewayOf(app).createIssue(repo, {
+    return this.gatewayOf(app, connection).createIssue(repo, {
       title: input.title,
       body: withoutAttachments(input.description),
     });
@@ -551,7 +621,8 @@ export class SupportGithubService {
    */
   async reconcile(now: Date = new Date()): Promise<void> {
     const app = await this.enabledApp();
-    if (!app) return;
+    // The demo's connection has nothing to read: its tasks are the story's, and others would only read as lost.
+    if (!app || this.isDemoApp(app)) return;
     let gateway: GithubGateway;
     try {
       gateway = this.gatewayOf(app);
@@ -609,7 +680,7 @@ export class SupportGithubService {
     event: string | undefined,
   ): Promise<boolean> {
     const app = await this.enabledApp();
-    if (!app || !signature) return false;
+    if (!app || !signature || this.isDemoApp(app)) return false;
     let secret: string;
     try {
       secret = this.open(str(app.webhookSecret));

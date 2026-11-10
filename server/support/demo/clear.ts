@@ -29,6 +29,7 @@ import { removeSource } from '../knowledge-sources/sync.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
 import { restartEmptyNumbering } from '../tickets.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
+import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.js';
 
 type Row = Record<string, unknown>;
 
@@ -280,6 +281,13 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'id',
       tracked.supportMailboxes,
     );
+    // The demo's GitHub connection, unless a real token was saved over it (which names its own account).
+    if (tracked.supportGithubApps.length > 0)
+      await connection.query
+        .deleteFrom('supportGithubApps')
+        .where('id', 'in', [...tracked.supportGithubApps])
+        .where('login', '=', DEMO_GITHUB_LOGIN)
+        .execute();
     await deleteWhere(connection, 'approvals', 'id', approvals);
     for (const table of [
       'ticketEntries',

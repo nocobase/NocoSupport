@@ -210,6 +210,9 @@ const enUS = {
     save: 'Save',
     saved: 'GitHub saved',
     account: 'as {{name}}',
+    demo: 'Demo',
+    demoHint:
+      'This is the demo data’s connection, which never reaches GitHub: a new issue is numbered in the made-up repository nocobase-demo/nocobase. Save a token of your own to make it a real connection.',
     lastSync: 'Last read {{time}}',
     lastError: 'The last read stopped: {{code}}',
     state: { off: 'Off', connected: 'Connected', error: 'Failing' },

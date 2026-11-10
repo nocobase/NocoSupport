@@ -453,10 +453,15 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           authorizeReplay: async () => undefined,
           execute: async (transaction) => {
             if (openIn && openApp)
-              issue = await github.openIssue(openApp, openIn, {
-                title: input.title ?? '',
-                description: input.description || null,
-              });
+              issue = await github.openIssue(
+                openApp,
+                openIn,
+                {
+                  title: input.title ?? '',
+                  description: input.description || null,
+                },
+                transaction,
+              );
             const created = await createTask(
               transaction,
               deps.runtime(),

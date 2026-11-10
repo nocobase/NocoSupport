@@ -26,6 +26,7 @@ const unset = {
   lastWebhookAt: null,
   lastSyncAt: null,
   lastError: null,
+  demo: false,
 };
 const connected = {
   ...unset,
@@ -185,6 +186,18 @@ it('offers no disconnecting before there is a connection', async () => {
   expect(
     screen.queryByRole('button', { name: copy.disconnect }),
   ).not.toBeInTheDocument();
+});
+
+it("says the demo's connection is the demo's, and how to make it real", async () => {
+  settings(manager, {
+    ...connected,
+    demo: true,
+    login: 'nocobase-demo',
+    defaultRepo: 'nocobase-demo/nocobase',
+  });
+  expect(await screen.findByText(copy.demo)).toBeInTheDocument();
+  expect(screen.getByText(copy.demoHint)).toBeInTheDocument();
+  expect(screen.queryByText(copy.connectionHint)).not.toBeInTheDocument();
 });
 
 it('leaves a reader with the state and no form to send, nor the secret', async () => {

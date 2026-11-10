@@ -92,6 +92,10 @@ const AppView = z
     lastWebhookAt: z.string().nullable(),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
+    demo: z.boolean().meta({
+      description:
+        'The demo dataset’s connection: it plays GitHub with a made-up repository and never reaches it.',
+    }),
   })
   .meta({ ref: 'SupportGithubApp' });
 
@@ -117,7 +121,7 @@ const WebhookSetup = z
 const isoOf = (value: unknown): string | null =>
   value ? new Date(value as string).toISOString() : null;
 
-const appView = (app: Row | undefined) => ({
+const appView = (app: Row | undefined, demo = false) => ({
   configured: Boolean(app),
   enabled: Boolean(app?.enabled),
   login: app?.login ? str(app.login) : null,
@@ -125,6 +129,7 @@ const appView = (app: Row | undefined) => ({
   lastWebhookAt: isoOf(app?.lastWebhookAt),
   lastSyncAt: isoOf(app?.lastSyncAt),
   lastError: app?.lastError ? str(app.lastError) : null,
+  demo,
 });
 
 /** What GitHub answered, as this application says it. */
@@ -177,7 +182,13 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         'The token is never answered. Requires `support.github` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await github().app()) }),
+    async (c) => {
+      const service = github();
+      const app = await service.app();
+      return c.json({
+        data: appView(app, Boolean(app) && service.isDemoApp(app!)),
+      });
+    },
   );
 
   routes.get(
@@ -322,7 +333,10 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
             },
         Boolean(existing),
       );
-      return c.json({ data: appView(await service.app()) });
+      const saved = await service.app();
+      return c.json({
+        data: appView(saved, Boolean(saved) && service.isDemoApp(saved!)),
+      });
     },
   );
 

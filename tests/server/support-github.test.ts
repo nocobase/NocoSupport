@@ -996,3 +996,88 @@ test("the demo's tasks are never read from GitHub, nor changed by its webhook", 
     status: 'todo',
   });
 });
+
+test("the demo's connection plays GitHub with its made-up repository, and reads nothing", async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent } = await world(testApp);
+  const service = appService(app);
+  const database = app.container.resolve(databaseManagerToken);
+  // Only where there is none.
+  expect(
+    await database.transaction((connection) =>
+      service.createDemoConnection(connection),
+    ),
+  ).toBeNull();
+  await send(lead, 'DELETE', '/supportGithub');
+  expect(
+    await database.transaction((connection) =>
+      service.createDemoConnection(connection),
+    ),
+  ).toBe('github');
+
+  expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
+    configured: true,
+    enabled: true,
+    demo: true,
+    login: 'nocobase-demo',
+    defaultRepo: 'nocobase-demo/nocobase',
+  });
+  expect(
+    (await send(agent, 'GET', '/taskGithubRepositories')).body.data,
+  ).toEqual([{ fullName: 'nocobase-demo/nocobase', private: false }]);
+
+  // A new issue goes to the made-up repository, numbered after the demo's own.
+  const opened = await send(lead, 'POST', '/tasks', {
+    title: 'Export fails',
+    description: null,
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: 'nocobase-demo/nocobase',
+  });
+  expect(opened.status).toBe(201);
+  expect(opened.body.data.external).toMatchObject({
+    key: 'nocobase-demo/nocobase#4831',
+  });
+  // Another repository is one the token cannot see.
+  expect(
+    (
+      await send(lead, 'POST', '/tasks', {
+        title: 'Elsewhere',
+        description: null,
+        ownerId: lead.user.id,
+        dueAt: null,
+        externalRepo: 'noco/app',
+      })
+    ).body.error.reason,
+  ).toBe('GITHUB_NOT_FOUND');
+  // An issue of its own is answered as an open one.
+  const linked = await send(lead, 'POST', '/tasks', {
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalUrl: 'nocobase-demo/nocobase#12',
+  });
+  expect(linked.status).toBe(201);
+  expect(linked.body.data).toMatchObject({
+    title: 'Issue #12',
+    status: 'todo',
+  });
+
+  // Saving keeps it the demo's; a real token makes it real.
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        defaultRepo: 'nocobase-demo/nocobase',
+      })
+    ).body.data,
+  ).toMatchObject({ demo: true });
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: GOOD_TOKEN,
+        defaultRepo: null,
+      })
+    ).body.data,
+  ).toMatchObject({ demo: false });
+});

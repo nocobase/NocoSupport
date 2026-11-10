@@ -9,7 +9,7 @@ The issue says a task's title, description and status. Its owner, due time, note
 - `PATCH /tasks/:id` refuses a title or description on an external task, and the lifecycle's fire route refuses every transition (`TASK_EXTERNAL_READ_ONLY`). The only status changes are the service's own, as the system actor, so completing still runs `taskReturn` and tells the owners of the linked tickets.
 - The edit page and the checkboxes on the list and the ticket card are off for an external task; `available` is empty.
 - Linking replaces the task's words. What its description said moves to a note, and the old title stays in the `externalLinked` entry, so nothing is lost. Stopping keeps what the task reads then, and changes nothing on GitHub.
-- The demo dataset's tasks (`supportDemoRecords`) follow a made-up repository: `reconcile` and the webhook leave them alone, so they stay as the story wrote them (`.agents/rules/demo-data.md`).
+- The demo dataset's tasks (`supportDemoRecords`) follow a made-up repository: `reconcile` and the webhook leave them alone, so they stay as the story wrote them. Its connection, made only where there was none, is played by `DemoGithubGateway` and reads nothing (`.agents/rules/demo-data.md`).
 - One issue has one task (`uq_tasks_external`). Several tickets on one issue is one task linked to those tickets.
 
 ## No page of its own

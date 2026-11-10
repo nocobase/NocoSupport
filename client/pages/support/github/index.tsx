@@ -41,6 +41,8 @@ interface GithubApp {
   readonly lastWebhookAt: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
+  /** The demo dataset's connection, which plays GitHub with a made-up repository. */
+  readonly demo: boolean;
 }
 
 /** Route `/settings/integrations/github`, under Integrations: the token tasks reach GitHub with, and the webhook that tells them first. */
@@ -173,6 +175,11 @@ function AppForm({
                 : 'github.state.connected',
           )}
         </StatusBadge>
+        {app.demo ? (
+          <StatusBadge size='sm' tone='info'>
+            {t('github.demo')}
+          </StatusBadge>
+        ) : null}
         {app.login ? (
           <span className='text-sm text-muted-foreground'>
             {t('github.account', { name: app.login })}
@@ -189,7 +196,9 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>{t('github.connectionHint')}</FieldDescription>
+          <FieldDescription>
+            {t(app.demo ? 'github.demoHint' : 'github.connectionHint')}
+          </FieldDescription>
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('github.token')}
