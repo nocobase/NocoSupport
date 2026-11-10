@@ -1,0 +1,87 @@
+import { useTranslation } from '@nocobase/i18n/client';
+
+/** The platforms a task can follow an issue on, in the order they are offered. */
+export const TASK_PLATFORMS = ['github', 'linear'] as const;
+export type TaskPlatform = (typeof TASK_PLATFORMS)[number];
+
+export const isTaskPlatform = (value: unknown): value is TaskPlatform =>
+  (TASK_PLATFORMS as readonly unknown[]).includes(value);
+
+/** What a platform is called, and its words where a task follows or opens an issue there. */
+export interface PlatformCopy {
+  readonly name: string;
+  /** Add task → From an integration → the platform → … */
+  readonly followItem: string;
+  readonly openItem: string;
+  readonly followTitle: string;
+  readonly openTitle: string;
+  readonly followHint: string;
+  readonly openHint: string;
+  readonly openNoFiles: string;
+  readonly linkLabel: string;
+  readonly linkPlaceholder: string;
+  readonly linkHint: string;
+  readonly createLabel: string;
+  readonly createPlaceholder: string;
+  readonly createHint: string;
+  readonly repoInvalid: string;
+  readonly repoNotFound: string;
+  readonly statusFrom: string;
+  readonly failed: string;
+  readonly openOn: string;
+  readonly copyLink: string;
+  readonly followsHint: string;
+  readonly followPlaceholder: string;
+  readonly openPlaceholder: string;
+}
+
+// GitHub came first and keeps its own keys; every later platform has its words under `tasks.platforms.<platform>`.
+const GITHUB_KEYS: Readonly<Record<keyof PlatformCopy, string>> = {
+  name: 'navigation.github',
+  followItem: 'tickets.tasks.githubFollow',
+  openItem: 'tickets.tasks.githubOpen',
+  followTitle: 'tasks.form.followTitle',
+  openTitle: 'tasks.form.openTitle',
+  followHint: 'tasks.form.followHint',
+  openHint: 'tasks.form.openHint',
+  openNoFiles: 'tasks.form.openNoFiles',
+  linkLabel: 'tasks.external.linkLabel',
+  linkPlaceholder: 'tasks.external.linkPlaceholder',
+  linkHint: 'tasks.external.linkHint',
+  createLabel: 'tasks.external.createLabel',
+  createPlaceholder: 'tasks.external.createPlaceholder',
+  createHint: 'tasks.external.createHint',
+  repoInvalid: 'github.repoInvalid',
+  repoNotFound: 'github.repoNotFound',
+  statusFrom: 'tasks.external.statusFromGithub',
+  failed: 'tasks.external.failed',
+  openOn: 'tasks.external.open',
+  copyLink: 'tasks.external.copyLink',
+  followsHint: 'tasks.external.followsHint',
+  followPlaceholder: 'tasks.quickCreate.followPlaceholder',
+  openPlaceholder: 'tasks.quickCreate.openPlaceholder',
+};
+
+const COPY_FIELDS = Object.keys(GITHUB_KEYS) as (keyof PlatformCopy)[];
+
+/** A platform's words, in the reader's language; an unknown platform reads as GitHub's. */
+export function usePlatformCopy(platform: string | undefined): PlatformCopy {
+  const { t } = useTranslation();
+  const known = isTaskPlatform(platform) ? platform : 'github';
+  return Object.fromEntries(
+    COPY_FIELDS.map((field) => [
+      field,
+      known === 'github'
+        ? t(GITHUB_KEYS[field])
+        : t(`tasks.platforms.${known}.${field}`),
+    ]),
+  ) as unknown as PlatformCopy;
+}
+
+/** Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team key on Linear. */
+export function isContainer(platform: string, value: string): boolean {
+  const trimmed = value.trim();
+  return platform === 'linear'
+    ? /^[A-Za-z][A-Za-z0-9_]{0,9}$/u.test(trimmed)
+    : /^[\w.-]+\/[\w.-]+$/u.test(trimmed);
+}

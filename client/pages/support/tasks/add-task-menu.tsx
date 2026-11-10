@@ -22,77 +22,119 @@ import {
   LinearMark,
   NocoStudioMark,
 } from '../integrations/marks.js';
+import {
+  TASK_PLATFORMS,
+  type TaskPlatform,
+  usePlatformCopy,
+} from './platform-copy.js';
 import type { TaskExternalPlatform } from './types.js';
 
-/** What a task added from GitHub does: follow an issue or pull request there, or open a new issue. */
-export type GithubMode = 'follow' | 'open';
+/** What a task added from an integration does: follow an issue that is there, or open a new one. */
+export type ExternalMode = 'follow' | 'open';
+/** GitHub's, as it was first named. */
+export type GithubMode = ExternalMode;
 
-/** How the new-task dialog is told which GitHub dialog to be: router state, so it never stays in the address. */
+/**
+ * How the new-task dialog is told which integration dialog to be: router state, so it never stays in the address.
+ * Without a platform it is GitHub's, as the first was.
+ */
 export interface NewTaskState {
-  readonly github?: GithubMode;
+  readonly mode?: ExternalMode;
+  readonly platform?: TaskPlatform;
 }
+
+/** Each platform's mark in menus. */
+const MARKS: Readonly<
+  Record<TaskPlatform, ComponentType<{ className?: string }>>
+> = {
+  github: Github,
+  linear: LinearMark,
+};
 
 /** The platforms planned on the Integrations page, shown here as they are there: coming soon. */
 const PLANNED: readonly {
   readonly key: string;
   readonly mark: ComponentType<{ className?: string }>;
 }[] = [
-  { key: 'linear', mark: LinearMark },
   { key: 'jira', mark: JiraMark },
   { key: 'feishuProject', mark: FeishuProjectMark },
   { key: 'nocoStudio', mark: NocoStudioMark },
 ];
 
-/** Whether GitHub is connected, for whoever may create a task: until it is known, it is not offered. */
-function useGithubConnected(active: boolean): boolean {
+/** Which platforms are connected, for whoever may create a task: until it is known, none is offered. */
+function useConnectedPlatforms(active: boolean): ReadonlySet<string> {
   const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
     'taskExternalPlatforms',
     { active },
   );
-  return (
-    platforms.data?.data.some((platform) => platform.platform === 'github') ??
-    false
+  return new Set(
+    (platforms.data?.data ?? []).map((platform) => platform.platform),
   );
 }
 
-/** The integrations a task can be added from, as menu items: GitHub when connected, and the planned ones greyed. */
-function IntegrationItems({
-  github,
-  onGithub,
+/** One platform's item: what to do there when it is connected, else greyed as not connected. */
+function PlatformItem({
+  platform,
+  connected,
+  onPick,
 }: {
-  readonly github: boolean;
-  readonly onGithub: (mode: GithubMode) => void;
+  readonly platform: TaskPlatform;
+  readonly connected: boolean;
+  readonly onPick: (platform: TaskPlatform, mode: ExternalMode) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const copy = usePlatformCopy(platform);
+  const Mark = MARKS[platform];
+  if (!connected)
+    return (
+      <DropdownMenuItem disabled>
+        <Mark className='size-4' />
+        {copy.name}
+        <DropdownMenuShortcut>
+          {t('tickets.tasks.notConnected')}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+    );
+  // It asks one more thing: an issue that is there, or a new issue.
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Mark className='size-4' />
+        {copy.name}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className='min-w-48'>
+        <DropdownMenuItem onClick={() => onPick(platform, 'follow')}>
+          <LinkIcon />
+          {copy.followItem}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onPick(platform, 'open')}>
+          <PlusIcon />
+          {copy.openItem}
+        </DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+/** The integrations a task can be added from, as menu items: the connected ones, and the planned ones greyed. */
+function IntegrationItems({
+  connected,
+  onPick,
+}: {
+  readonly connected: ReadonlySet<string>;
+  readonly onPick: (platform: TaskPlatform, mode: ExternalMode) => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <>
-      {github ? (
-        // GitHub asks one more thing: an issue or pull request that is there, or a new issue.
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <Github />
-            {t('navigation.github')}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className='min-w-48'>
-            <DropdownMenuItem onClick={() => onGithub('follow')}>
-              <LinkIcon />
-              {t('tickets.tasks.githubFollow')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onGithub('open')}>
-              <PlusIcon />
-              {t('tickets.tasks.githubOpen')}
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      ) : (
-        <DropdownMenuItem disabled>
-          <Github />
-          {t('navigation.github')}
-          <DropdownMenuShortcut>
-            {t('tickets.tasks.notConnected')}
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-      )}
+      {TASK_PLATFORMS.map((platform) => (
+        <PlatformItem
+          key={platform}
+          platform={platform}
+          connected={connected.has(platform)}
+          onPick={onPick}
+        />
+      ))}
       {PLANNED.map(({ key, mark: Mark }) => (
         <DropdownMenuItem key={key} disabled>
           <Mark className='size-4' />
@@ -107,16 +149,16 @@ function IntegrationItems({
 }
 
 /**
- * Beside New task at the head of the task list: a task added from an integration. Opens on click or hover; GitHub's
- * choice goes to `onGithub`, which opens the line in place as New task does.
+ * Beside New task at the head of the task list: a task added from an integration. Opens on click or hover; the choice
+ * goes to `onPick`, which opens the line in place as New task does.
  */
 export function FromIntegrationMenu({
-  onGithub,
+  onPick,
 }: {
-  readonly onGithub: (mode: GithubMode) => void;
+  readonly onPick: (platform: TaskPlatform, mode: ExternalMode) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const github = useGithubConnected(true);
+  const connected = useConnectedPlatforms(true);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -132,7 +174,7 @@ export function FromIntegrationMenu({
         {t('tickets.tasks.fromIntegration')}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-48'>
-        <IntegrationItems github={github} onGithub={onGithub} />
+        <IntegrationItems connected={connected} onPick={onPick} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -152,7 +194,7 @@ export function AddTaskMenu({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const github = useGithubConnected(canCreate);
+  const connected = useConnectedPlatforms(canCreate);
   const open = (pathname: string, state?: NewTaskState): void => {
     void navigate({ pathname, search: location.search }, { state });
   };
@@ -194,8 +236,10 @@ export function AddTaskMenu({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className='min-w-48'>
               <IntegrationItems
-                github={github}
-                onGithub={(mode) => open('new-task', { github: mode })}
+                connected={connected}
+                onPick={(platform, mode) =>
+                  open('new-task', { platform, mode })
+                }
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>

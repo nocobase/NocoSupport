@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 
 export interface GithubRepository {
+  /** What the field takes: `owner/repository`, or a Linear team's key. */
   readonly fullName: string;
   readonly private: boolean;
+  /** What people read, where it differs: a Linear team's name. */
+  readonly name?: string;
 }
 
 /**

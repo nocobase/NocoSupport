@@ -52,6 +52,7 @@ import {
 } from '@nocobase/app-client/plugins';
 
 import systemSettingsRoutes from './pages/settings/routes.js';
+import { LinearMark } from './pages/support/integrations/marks.js';
 
 /** A route the page builders below return: a page with its children, checked by the page above it. */
 type PageRoute = AppClientRoutePageDefinition & {
@@ -1362,6 +1363,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.github', icon: Github },
         componentLoader: () => import('./pages/support/github/index.js'),
+      },
+      {
+        // The Linear connection, as GitHub's: tasks follow Linear issues through it.
+        name: 'supportLinear',
+        path: '/integrations/linear',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.linear' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.linear', icon: LinearMark },
+        componentLoader: () => import('./pages/support/linear/index.js'),
       },
     ],
   },

@@ -359,6 +359,7 @@ describe('app client routes', () => {
       { name: 'supportIntegrationsOverview', authorizedAs: null },
       // Integrations → GitHub: the connection tasks follow their issues through.
       { name: 'supportGithub', authorizedAs: 'settings:support.github' },
+      { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       // The help center closes the Business category; the Agent settings and Models are the AI category.
       {
         name: 'supportHelpCenter',

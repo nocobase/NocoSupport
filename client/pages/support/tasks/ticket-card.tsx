@@ -51,7 +51,7 @@ import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import { CHIP } from './list-rows.js';
 import { externalCheckbox } from './task-checkbox.js';
 import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
-import { TaskSource } from './task-source.js';
+import { ExternalStatusText, TaskSource } from './task-source.js';
 import { useToggleTask } from './use-toggle-task.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { SideCard } from './side-card.js';
@@ -124,7 +124,7 @@ function TaskPreview({
           </span>
           {task.external.syncStatus === 'failed' ? (
             <span className='text-destructive'>
-              {t('tasks.external.failed')}
+              <ExternalStatusText external={task.external} failedOnly />
             </span>
           ) : null}
         </div>
@@ -403,17 +403,15 @@ export function TicketTasksCard({
                     />
                     {/* From the mark rightwards, clear of the row's preview on its left. */}
                     <TooltipContent align='start'>
-                      {task.external
-                        ? t(
-                            task.external.syncStatus === 'failed'
-                              ? 'tasks.external.failed'
-                              : 'tasks.external.statusFromGithub',
-                          )
-                        : t(
-                            task.status === 'done'
-                              ? 'tickets.tasks.reopenHint'
-                              : 'tickets.tasks.completeHint',
-                          )}
+                      {task.external ? (
+                        <ExternalStatusText external={task.external} />
+                      ) : (
+                        t(
+                          task.status === 'done'
+                            ? 'tickets.tasks.reopenHint'
+                            : 'tickets.tasks.completeHint',
+                        )
+                      )}
                     </TooltipContent>
                   </Tooltip>
                   <span className='shrink-0 text-muted-foreground tabular-nums'>

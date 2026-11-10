@@ -210,6 +210,48 @@ const zhCN: AppResource = {
     lastWebhook: '上次收到 {{time}}',
     noWebhook: '还没有收到过',
   },
+  linear: {
+    title: 'Linear',
+    description:
+      '任务可以跟随 Linear 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
+    connection: '连接',
+    connectionHint:
+      '在 Linear → Settings → Security & access → Personal API keys 创建 API Key，权限选读写。任务按 API Key 能访问的团队新建和跟随 Issue。',
+    token: 'API Key',
+    tokenRequired: '请输入 API Key。',
+    tokenSaved: '已保存，留空则不变。',
+    refused: 'Linear 拒绝了这个 API Key。',
+    unreachable: '这台服务器连不上 Linear。',
+    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Key。',
+    repoInvalid: '团队请写团队标识，如 ENG。',
+    repoNotFound: 'Linear 上找不到这个团队，或 API Key 访问不到它。',
+    defaultRepo: '新建 Issue 的默认团队',
+    defaultRepoPlaceholder: '团队标识，如 ENG',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 Linear 连接？',
+    disconnectDescription:
+      '将删除已保存的 API Key 和 Webhook 签名密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
+    disconnected: '已断开 Linear 连接',
+    save: '保存',
+    saved: 'Linear 已保存',
+    account: '账号 {{name}}',
+    demo: '演示',
+    demoHint:
+      '这是演示数据的连接，不会访问 Linear：新建 Issue 会在虚构团队 DEMO 里模拟编号。填入自己的 API Key 并保存，就会换成真实连接。',
+    lastSync: '上次读取 {{time}}',
+    lastError: '上次读取中断：{{code}}',
+    state: { off: '未开启', connected: '已连接', error: '异常' },
+    webhook: 'Webhook（可选）',
+    webhookHint:
+      '任务每隔几分钟都会重新读取一次。在 Linear → Settings → API → Webhooks 新建 Webhook，URL 填下面的地址，数据类型勾选 Issues，再把 Linear 显示的签名密钥粘贴到这里，变化会立即同步。',
+    webhookUrl: 'URL',
+    webhookSecret: '签名密钥',
+    webhookSecretPlaceholder: '粘贴 Linear 显示的签名密钥',
+    webhookSecretSaved: '签名密钥已保存',
+    webhookUnsigned: '还没有保存签名密钥：保存之前，Linear 的推送都会被拒绝。',
+    lastWebhook: '上次收到 {{time}}',
+    noWebhook: '还没有收到过',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1230,6 +1272,7 @@ const zhCN: AppResource = {
     linear: {
       name: 'Linear',
       description: '任务可以跟随 Linear 上的 Issue，它完成后任务即完成。',
+      summary: '账号 {{name}}。',
     },
     jira: {
       name: 'Jira',
@@ -2492,6 +2535,38 @@ const zhCN: AppResource = {
       'createdAt:desc': '最新创建',
     },
     new: '新建任务',
+    platforms: {
+      linear: {
+        name: 'Linear',
+        followItem: '关联已有 Issue',
+        openItem: '新建 Issue',
+        followTitle: '跟随 Linear Issue',
+        openTitle: '新建 Linear Issue',
+        followHint:
+          '标题、描述和状态以 Linear 为准；负责人、截止时间和关联工单保留在这里。',
+        openHint:
+          '标题和描述会作为新 Issue 发送到 Linear，之后任务跟随这个 Issue。',
+        openNoFiles:
+          '新建 Linear Issue 不支持附件，请在 Issue 创建后到 Linear 上添加。',
+        linkLabel: 'Issue 链接',
+        linkPlaceholder: '粘贴链接，或 ENG-123',
+        linkHint:
+          '关联后标题、描述和状态以 Linear 为准，现有描述会转成一条备注。',
+        createLabel: '团队',
+        createPlaceholder: '团队标识，如 ENG',
+        createHint: '会把任务的标题和描述发送到 Linear。',
+        repoInvalid: '团队请写团队标识，如 ENG。',
+        repoNotFound: 'Linear 上找不到这个团队，或 API Key 访问不到它。',
+        statusFrom: '完成状态跟随 Linear：Issue 完成或取消后自动完成',
+        failed:
+          'Linear 上找不到这个 Issue，或 API Key 无权访问。恢复前任务内容保持不变。',
+        openOn: '在 Linear 打开',
+        copyLink: '复制 Linear 链接',
+        followsHint: '标题、描述和状态以 Linear 为准。',
+        followPlaceholder: '粘贴 Linear Issue 链接或 ENG-123，按回车创建',
+        openPlaceholder: '新 Linear Issue 的标题，按回车创建',
+      },
+    },
     external: {
       title: 'GitHub',
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
@@ -2521,6 +2596,11 @@ const zhCN: AppResource = {
         GITHUB_REFUSED:
           'GitHub 拒绝了这个操作：令牌访问不到这个仓库，或者没有它的 Issue 或 PR 的权限。',
         GITHUB_NOT_CONNECTED: 'GitHub 连接已关闭。',
+        LINEAR_NOT_CONNECTED: 'Linear 连接已关闭。',
+        LINEAR_NOT_FOUND: 'Linear 上找不到这个 Issue，或 API Key 无权访问。',
+        LINEAR_UNREACHABLE: '连不上 Linear，请稍后再试。',
+        LINEAR_REFUSED:
+          'Linear 拒绝了这个操作：API Key 访问不到这个团队或 Issue。',
         EXTERNAL_ALREADY_LINKED: '已有其他任务关联了这个 Issue 或 PR。',
         INVALID_INPUT: '这不像 Issue、PR 或仓库的写法。',
         failed: '操作没有成功，请稍后再试。',

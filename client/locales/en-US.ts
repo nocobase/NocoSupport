@@ -224,6 +224,50 @@ const enUS = {
     lastWebhook: 'Last delivery {{time}}',
     noWebhook: 'No delivery yet',
   },
+  linear: {
+    title: 'Linear',
+    description:
+      'A task can follow an issue on Linear: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it is completed or canceled.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an API key in Linear → Settings → Security & access → Personal API keys, with read and write access. Tasks open and follow issues in the teams the key can reach.',
+    token: 'API key',
+    tokenRequired: 'Enter the API key.',
+    tokenSaved: 'Saved. Leave empty to keep it.',
+    refused: 'Linear refused this API key.',
+    unreachable: 'This server cannot reach Linear.',
+    secretsNotConfigured:
+      'This deployment has no master keys, so the API key cannot be saved.',
+    repoInvalid: 'Write the team’s key, such as ENG.',
+    repoNotFound: 'Linear has no such team, or the API key cannot reach it.',
+    defaultRepo: 'Default team for new issues',
+    defaultRepoPlaceholder: 'Team key, such as ENG',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Linear?',
+    disconnectDescription:
+      'The saved API key and the webhook’s signing secret are deleted. Tasks following an issue keep what they last read and stop updating until Linear is connected again.',
+    disconnected: 'Linear disconnected',
+    save: 'Save',
+    saved: 'Linear saved',
+    account: 'as {{name}}',
+    demo: 'Demo',
+    demoHint:
+      'This is the demo data’s connection, which never reaches Linear: a new issue is numbered in the made-up team DEMO. Save an API key of your own to make it a real connection.',
+    lastSync: 'Last read {{time}}',
+    lastError: 'The last read stopped: {{code}}',
+    state: { off: 'Off', connected: 'Connected', error: 'Error' },
+    webhook: 'Webhook (optional)',
+    webhookHint:
+      'Tasks are read again every few minutes anyway. Add a webhook in Linear → Settings → API → Webhooks with the URL below and Issues as the data type, then paste the signing secret Linear shows here, and changes arrive at once.',
+    webhookUrl: 'URL',
+    webhookSecret: 'Signing secret',
+    webhookSecretPlaceholder: 'Paste the signing secret Linear shows',
+    webhookSecretSaved: 'Signing secret saved',
+    webhookUnsigned:
+      'No signing secret yet: until it is saved, Linear’s deliveries are refused.',
+    lastWebhook: 'Last delivery {{time}}',
+    noWebhook: 'No delivery yet',
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1345,6 +1389,7 @@ const enUS = {
       name: 'Linear',
       description:
         'A task can follow a Linear issue, and is done when it is completed.',
+      summary: 'Signed in as {{name}}.',
     },
     jira: {
       name: 'Jira',
@@ -2688,6 +2733,41 @@ const enUS = {
       'createdAt:desc': 'Newest first',
     },
     new: 'New task',
+    platforms: {
+      linear: {
+        name: 'Linear',
+        followItem: 'Link an issue',
+        openItem: 'New issue',
+        followTitle: 'Follow a Linear issue',
+        openTitle: 'New Linear issue',
+        followHint:
+          'Its title, description and status come from Linear. The owner, due time and tickets stay here.',
+        openHint:
+          'The title and the description go to Linear as a new issue; the task then follows it.',
+        openNoFiles:
+          'A new Linear issue takes no files: add them on Linear once it is open.',
+        linkLabel: 'Issue link',
+        linkPlaceholder: 'Paste a link, or ENG-123',
+        linkHint:
+          'Its title, description and status then come from Linear. What the description says now moves to a note.',
+        createLabel: 'Team',
+        createPlaceholder: 'Team key, such as ENG',
+        createHint: 'This sends the title and description to Linear.',
+        repoInvalid: 'Write the team’s key, such as ENG.',
+        repoNotFound:
+          'Linear has no such team, or the API key cannot reach it.',
+        statusFrom:
+          'Done follows Linear: the task completes when its issue is completed or canceled',
+        failed:
+          'Linear has no such issue, or the API key cannot reach it. The task stays as it is until it can.',
+        openOn: 'Open on Linear',
+        copyLink: 'Copy Linear link',
+        followsHint: 'Its title, description and status come from Linear.',
+        followPlaceholder:
+          'Paste a Linear issue link or ENG-123, Enter to create',
+        openPlaceholder: 'New Linear issue title, Enter to create',
+      },
+    },
     external: {
       title: 'GitHub',
       statusFromGithub:
@@ -2719,6 +2799,12 @@ const enUS = {
         GITHUB_REFUSED:
           'GitHub refused this: the token cannot reach this repository, or lacks access to its issues or pull requests.',
         GITHUB_NOT_CONNECTED: 'GitHub is no longer connected.',
+        LINEAR_NOT_CONNECTED: 'Linear is no longer connected.',
+        LINEAR_NOT_FOUND:
+          'Linear has no such issue, or the API key cannot reach it.',
+        LINEAR_UNREACHABLE: 'Linear could not be reached. Try again later.',
+        LINEAR_REFUSED:
+          'Linear refused this: the API key cannot reach this team or issue.',
         EXTERNAL_ALREADY_LINKED:
           'Another task already follows this issue or pull request.',
         INVALID_INPUT:

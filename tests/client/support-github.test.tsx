@@ -285,7 +285,7 @@ it('starts a new issue in the default repository', async () => {
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({
       path: 'tasks/k-1/externalIssue',
-      json: { repo: 'noco/app' },
+      json: { repo: 'noco/app', platform: 'github' },
     }),
   );
 });

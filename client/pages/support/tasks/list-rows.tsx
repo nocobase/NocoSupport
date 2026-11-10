@@ -36,7 +36,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import { externalCheckbox } from './task-checkbox.js';
 import { TASK_CHECKBOX } from './task-mark.js';
-import { TaskSource } from './task-source.js';
+import { ExternalStatusText, TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
@@ -160,11 +160,9 @@ export function TaskRow({
             }
           />
           <TooltipContent align='start' className='max-w-72'>
-            {t(
-              task.external?.syncStatus === 'failed'
-                ? 'tasks.external.failed'
-                : 'tasks.external.statusFromGithub',
-            )}
+            {task.external ? (
+              <ExternalStatusText external={task.external} />
+            ) : null}
           </TooltipContent>
         </Tooltip>
         <span className='shrink-0 text-muted-foreground tabular-nums'>
@@ -201,9 +199,11 @@ export function TaskRow({
               <span className='truncate'>{task.external.key}</span>
             </TooltipTrigger>
             <TooltipContent className='max-w-72'>
-              {task.external.syncStatus === 'failed'
-                ? t('tasks.external.failed')
-                : task.external.key}
+              {task.external.syncStatus === 'failed' ? (
+                <ExternalStatusText external={task.external} failedOnly />
+              ) : (
+                task.external.key
+              )}
             </TooltipContent>
           </Tooltip>
         ) : null}

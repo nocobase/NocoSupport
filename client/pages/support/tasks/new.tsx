@@ -56,7 +56,12 @@ import {
 } from '../use-pending-outcome.js';
 import { type DueErrors, type DueValue, dueErrorsOf, readDue } from './due.js';
 import { RepoField } from '../github/repo-field.js';
-import type { GithubMode, NewTaskState } from './add-task-menu.js';
+import type { ExternalMode, NewTaskState } from './add-task-menu.js';
+import {
+  isContainer,
+  type TaskPlatform,
+  usePlatformCopy,
+} from './platform-copy.js';
 import { DuePicker } from './due-input.js';
 import type {
   TaskDetail,
@@ -77,6 +82,7 @@ interface NewTaskInput {
   readonly externalUrl?: string;
   /** A repository to open a new issue in, which the task then follows. */
   readonly externalRepo?: string;
+  readonly externalPlatform?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: string[];
@@ -96,9 +102,13 @@ type Failure =
  * Which GitHub dialog this is, when opened from Add task → From an integration → GitHub: one that follows an issue or
  * pull request, or one that opens a new issue. Undefined for a task written here.
  */
-function useGithubMode(): GithubMode | undefined {
+function useExternal(): {
+  readonly mode: ExternalMode | undefined;
+  readonly platform: TaskPlatform;
+} {
   const location = useLocation();
-  return (location.state as NewTaskState | null)?.github;
+  const state = location.state as NewTaskState | null;
+  return { mode: state?.mode, platform: state?.platform ?? 'github' };
 }
 
 /**
@@ -108,7 +118,8 @@ function useGithubMode(): GithubMode | undefined {
  */
 export default function NewTaskPage(): ReactElement {
   const { t } = useTranslation();
-  const mode = useGithubMode();
+  const { mode, platform } = useExternal();
+  const copy = usePlatformCopy(platform);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -117,13 +128,13 @@ export default function NewTaskPage(): ReactElement {
   const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
     <RouteDialog
-      title={t(
+      title={
         mode === 'follow'
-          ? 'tasks.form.followTitle'
+          ? copy.followTitle
           : mode === 'open'
-            ? 'tasks.form.openTitle'
-            : 'tasks.form.newTitle',
-      )}
+            ? copy.openTitle
+            : t('tasks.form.newTitle')
+      }
       beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
@@ -224,7 +235,8 @@ function NewTaskForm({
   );
   const [description, setDescription] = useState('');
   // Opened to follow a GitHub issue: the task's words are the issue's, so only its link is asked for.
-  const mode = useGithubMode();
+  const { mode, platform } = useExternal();
+  const copy = usePlatformCopy(platform);
   const following = mode === 'follow';
   const [issueUrl, setIssueUrl] = useState('');
   // Opened to open a new issue: the task's words go to GitHub, in this repository, the default one unless changed.
@@ -236,7 +248,7 @@ function NewTaskForm({
   const [repoTyped, setRepoTyped] = useState<string>();
   const repo =
     repoTyped ??
-    platforms.data?.data.find((platform) => platform.platform === 'github')
+    platforms.data?.data.find((entry) => entry.platform === platform)
       ?.defaultRepo ??
     '';
   // The task that already follows the pasted issue: named, and from a ticket offered to link instead.
@@ -309,9 +321,7 @@ function NewTaskForm({
   const issueError = (value: string): string | undefined =>
     value.trim() ? undefined : t('tasks.form.issueRequired');
   const repoError = (value: string): string | undefined =>
-    /^[\w.-]+\/[\w.-]+$/u.test(value.trim())
-      ? undefined
-      : t('github.repoInvalid');
+    isContainer(platform, value) ? undefined : copy.repoInvalid;
   // A task that follows an issue takes its title and description from it, so only the link is asked for.
   const check = (next: {
     issue?: string;
@@ -386,6 +396,7 @@ function NewTaskForm({
               title: title.trim(),
               description: description.trim() ? description : null,
               externalRepo: repo.trim(),
+              externalPlatform: platform,
               ...linked,
             }
           : {
@@ -454,12 +465,11 @@ function NewTaskForm({
           (reason === 'INVALID_INPUT' && fields.includes('externalRepo')))
       ) {
         setErrors({
-          repo:
-            reason === 'GITHUB_NOT_FOUND'
-              ? t('github.repoNotFound')
-              : reason === 'INVALID_INPUT'
-                ? t('github.repoInvalid')
-                : t(`tasks.external.errors.${reason}`),
+          repo: reason.endsWith('_NOT_FOUND')
+            ? copy.repoNotFound
+            : reason === 'INVALID_INPUT'
+              ? copy.repoInvalid
+              : t(`tasks.external.errors.${reason}`),
         });
         document.getElementById(`${FORM_ID}-repo`)?.focus();
         return;
@@ -681,7 +691,7 @@ function NewTaskForm({
         {following ? (
           <Field data-invalid={errors.issue ? true : undefined} data-wide>
             <FieldLabel htmlFor={`${FORM_ID}-issue`}>
-              {t('tasks.external.linkLabel')}
+              {copy.linkLabel}
               <RequiredMark />
             </FieldLabel>
             <Input
@@ -690,7 +700,7 @@ function NewTaskForm({
               autoComplete='off'
               aria-required='true'
               aria-invalid={errors.issue ? true : undefined}
-              placeholder={t('tasks.external.linkPlaceholder')}
+              placeholder={copy.linkPlaceholder}
               onChange={(event) => {
                 setIssueUrl(event.target.value);
                 setTaken(undefined);
@@ -729,7 +739,7 @@ function NewTaskForm({
                 ) : null}
               </div>
             ) : (
-              <FieldDescription>{t('tasks.form.followHint')}</FieldDescription>
+              <FieldDescription>{copy.followHint}</FieldDescription>
             )}
           </Field>
         ) : null}
@@ -763,7 +773,7 @@ function NewTaskForm({
                 value={description}
                 // GitHub takes no files through its API, so a new issue's description offers none to add.
                 pending={opening ? undefined : pending}
-                filesRefused={opening ? t('tasks.form.openNoFiles') : undefined}
+                filesRefused={opening ? copy.openNoFiles : undefined}
                 invalid={Boolean(errors.description)}
                 onChange={(next) => {
                   setDescription(next);
@@ -787,15 +797,16 @@ function NewTaskForm({
             {opening ? (
               <Field data-invalid={errors.repo ? true : undefined} data-wide>
                 <FieldLabel htmlFor={`${FORM_ID}-repo`}>
-                  {t('tasks.external.createLabel')}
+                  {copy.createLabel}
                   <RequiredMark />
                 </FieldLabel>
                 <RepoField
+                  platform={platform}
                   id={`${FORM_ID}-repo`}
                   value={repo}
                   required
                   invalid={Boolean(errors.repo)}
-                  placeholder={t('tasks.external.createPlaceholder')}
+                  placeholder={copy.createPlaceholder}
                   onChange={(value) => {
                     setRepoTyped(value);
                     recheck({ repo: value });
@@ -804,9 +815,7 @@ function NewTaskForm({
                 {errors.repo ? (
                   <FieldError>{errors.repo}</FieldError>
                 ) : (
-                  <FieldDescription>
-                    {t('tasks.form.openHint')}
-                  </FieldDescription>
+                  <FieldDescription>{copy.openHint}</FieldDescription>
                 )}
               </Field>
             ) : null}

@@ -90,7 +90,6 @@ it('lists the planned integrations as coming soon, with nothing to open', async 
   await card();
   for (const name of [
     copy.nocoStudio.name,
-    copy.linear.name,
     copy.jira.name,
     copy.feishuProject.name,
   ]) {

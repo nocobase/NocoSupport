@@ -1,6 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Github } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -10,6 +9,8 @@ import { Spinner } from '#components/ui/spinner';
 import { reasonOf, statusOf } from '../../errors.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { TaskDetail } from '../types.js';
+import { usePlatformCopy } from '../platform-copy.js';
+import { PlatformMark } from '../task-source.js';
 
 type Mode = 'link' | 'create';
 
@@ -52,6 +53,9 @@ export function TaskExternalCard({
   const [error, setError] = useState<string>();
 
   const { external, linkable } = task;
+  // The platform its issue is on, or the one it can follow one on.
+  const platform = external?.platform ?? linkable?.platform ?? 'github';
+  const copy = usePlatformCopy(platform);
   if (!external && !linkable) return null;
 
   function start(next: Mode): void {
@@ -86,16 +90,16 @@ export function TaskExternalCard({
   const submit = (): void => {
     if (!value.trim()) return;
     void (mode === 'create'
-      ? run('POST', 'externalIssue', { repo: value.trim() })
+      ? run('POST', 'externalIssue', { repo: value.trim(), platform })
       : run('POST', 'externalLink', { url: value.trim() }));
   };
 
   return (
     <section
-      aria-label={t('tasks.external.title')}
+      aria-label={copy.name}
       className='flex flex-col gap-3 rounded-lg border bg-card p-4'
     >
-      <h2 className='text-sm font-semibold'>{t('tasks.external.title')}</h2>
+      <h2 className='text-sm font-semibold'>{copy.name}</h2>
       {external ? (
         <>
           <a
@@ -104,12 +108,12 @@ export function TaskExternalCard({
             rel='noreferrer noopener'
             className='flex min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline'
           >
-            <Github aria-hidden='true' className='size-4 shrink-0' />
+            <PlatformMark platform={platform} className='size-4 shrink-0' />
             <span className='truncate'>{external.key}</span>
           </a>
           {external.syncStatus === 'failed' ? (
             <p role='status' className='text-sm text-destructive'>
-              {t('tasks.external.failed')}
+              {copy.failed}
             </p>
           ) : (
             <p className='text-xs text-muted-foreground'>
@@ -120,9 +124,7 @@ export function TaskExternalCard({
                 : null}
             </p>
           )}
-          <p className='text-xs text-muted-foreground'>
-            {t('tasks.external.followsHint')}
-          </p>
+          <p className='text-xs text-muted-foreground'>{copy.followsHint}</p>
           {error ? <p className='text-sm text-destructive'>{error}</p> : null}
           {task.can.handle ? (
             <div>
@@ -152,13 +154,15 @@ export function TaskExternalCard({
             autoFocus
             value={value}
             maxLength={1024}
-            aria-label={t(`tasks.external.${mode}Label`)}
-            placeholder={t(`tasks.external.${mode}Placeholder`)}
+            aria-label={mode === 'create' ? copy.createLabel : copy.linkLabel}
+            placeholder={
+              mode === 'create' ? copy.createPlaceholder : copy.linkPlaceholder
+            }
             aria-invalid={error ? true : undefined}
             onChange={(event) => setValue(event.target.value)}
           />
           <p className='text-xs text-muted-foreground'>
-            {t(`tasks.external.${mode}Hint`)}
+            {mode === 'create' ? copy.createHint : copy.linkHint}
           </p>
           {error ? <p className='text-sm text-destructive'>{error}</p> : null}
           <div className='flex gap-2'>
@@ -185,8 +189,8 @@ export function TaskExternalCard({
             size='sm'
             onClick={() => start('link')}
           >
-            <Github data-icon='inline-start' />
-            {t('tasks.external.link')}
+            <PlatformMark platform={platform} className='size-4' />
+            {copy.followItem}
           </Button>
           <Button
             type='button'
@@ -194,7 +198,7 @@ export function TaskExternalCard({
             size='sm'
             onClick={() => start('create')}
           >
-            {t('tasks.external.create')}
+            {copy.openItem}
           </Button>
         </div>
       )}

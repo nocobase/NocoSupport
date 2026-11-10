@@ -39,6 +39,7 @@ export function RepoField({
   required,
   className,
   options,
+  platform = 'github',
 }: {
   readonly id: string;
   readonly value: string;
@@ -52,16 +53,18 @@ export function RepoField({
   readonly className?: string;
   /** The list to offer, when its owner reads it some other way, as settings do with a token not saved yet. */
   readonly options?: readonly GithubRepository[];
+  /** Whose containers to offer: GitHub's repositories, or Linear's teams by name. */
+  readonly platform?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const repos = useListData<{ data: readonly GithubRepository[] }>(
-    'taskGithubRepositories',
-    { active: !disabled && !options },
-  );
-  const fetched = useRememberedRepositories(
-    'taskGithubRepositories',
-    repos.data?.data,
-  );
+  const source =
+    platform === 'github'
+      ? 'taskGithubRepositories'
+      : `taskExternalContainers?platform=${encodeURIComponent(platform)}`;
+  const repos = useListData<{ data: readonly GithubRepository[] }>(source, {
+    active: !disabled && !options,
+  });
+  const fetched = useRememberedRepositories(source, repos.data?.data);
   const listed = options ?? fetched;
   const typed = value.trim().toLowerCase();
   const chosen = listed.find((repo) => repo.fullName.toLowerCase() === typed);
@@ -142,7 +145,17 @@ export function RepoField({
                   className={ITEM_CLASS}
                 >
                   {repo.private ? <LockIcon /> : <BookIcon />}
-                  {repo.fullName}
+                  {/* A Linear team reads by its name, its key beside it: the key is what the field takes. */}
+                  {repo.name && repo.name !== repo.fullName ? (
+                    <>
+                      {repo.name}
+                      <span className='text-muted-foreground'>
+                        {repo.fullName}
+                      </span>
+                    </>
+                  ) : (
+                    repo.fullName
+                  )}
                   {repo.fullName.toLowerCase() === typed ? (
                     <span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center'>
                       <CheckIcon />
