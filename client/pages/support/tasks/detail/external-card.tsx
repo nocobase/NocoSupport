@@ -4,7 +4,7 @@ import { CircleAlertIcon, ExternalLinkIcon, UnlinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { cn } from 'cn';
 
-import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
+import { Alert, AlertDescription } from '#components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -162,18 +162,20 @@ export function TaskExternalCard({
           {external.syncStatus === 'failed' ? (
             <Alert variant='destructive' role='status'>
               <CircleAlertIcon />
-              <AlertDescription>{copy.failed}</AlertDescription>
-              {/* Where stopping to follow it is most wanted: the issue cannot be read. */}
-              {task.can.handle ? (
-                <AlertAction>
+              <AlertDescription className='flex flex-col items-start gap-2'>
+                <p>{copy.failed}</p>
+                {/* Where stopping to follow it is most wanted: the issue cannot be read. Under the words, not beside
+                    them, so the message keeps the alert's width. */}
+                {task.can.handle ? (
                   <UnlinkTaskButton
                     task={task}
                     onChanged={onChanged}
                     variant='outline'
                     size='xs'
+                    className='text-foreground'
                   />
-                </AlertAction>
-              ) : null}
+                ) : null}
+              </AlertDescription>
             </Alert>
           ) : null}
           {/* On a page (not in the dialog, whose footer has it) the way to stop following it closes the section. */}
