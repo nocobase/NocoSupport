@@ -218,7 +218,16 @@ export interface DemoTask {
   readonly createdHoursAgo: number;
   /** Hours from the import; negative is overdue. */
   readonly dueHours: number | null;
-  readonly notes: readonly { readonly at: number; readonly text: string }[];
+  /**
+   * Its comments, in order: `at` hours after it was created, by `by` (its owner when left out). `@{agentA}` in the text
+   * mentions that colleague, as the comment box writes a mention; mention demo colleagues only, so inbox notices reach
+   * demo accounts only.
+   */
+  readonly notes: readonly {
+    readonly at: number;
+    readonly text: string;
+    readonly by?: StaffKey;
+  }[];
   /** Completed this many hours after it was created; for a task on GitHub, when GitHub closed or merged it. */
   readonly doneAt?: number;
   /**

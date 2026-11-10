@@ -4327,6 +4327,16 @@ const content: DemoContent = {
           at: 1,
           text: '已重新执行 31 条，剩余 12 条报主数据缺失，需要客户补物料编码。',
         },
+        {
+          at: 2,
+          by: 'supervisor',
+          text: '@{agentA} 缺物料编码的 12 条，先把清单发给客户的 MES 负责人，等他们补完再重跑。',
+        },
+        {
+          at: 3,
+          by: 'agentA',
+          text: '清单已发，客户说今天下班前补齐。',
+        },
       ],
     },
     {
@@ -4344,6 +4354,16 @@ const content: DemoContent = {
           at: 2,
           text: '定位到按关联字段“车辆位置”排序时没有走索引，正在验证改为创建时间排序的效果。',
         },
+        {
+          at: 5,
+          by: 'agentB',
+          text: '@{agentA} 我在测试库上给“车辆位置”加了复合索引试了下，排序从 4.8 秒降到 0.3 秒，要不要直接建索引？',
+        },
+        {
+          at: 8,
+          by: 'agentA',
+          text: '建索引更稳妥，客户的排序习惯不用改。迁移已写好，等今晚维护窗口执行。',
+        },
       ],
     },
     {
@@ -4356,7 +4376,23 @@ const content: DemoContent = {
       tickets: ['peakTimeout'],
       createdHoursAgo: 7,
       dueHours: 6,
-      notes: [],
+      notes: [
+        {
+          at: 1,
+          by: 'agentA',
+          text: '客户给了去年选课高峰的数据：峰值并发约 3000，单台应用 CPU 打满。',
+        },
+        {
+          at: 3,
+          by: 'supervisor',
+          text: '@{agentB} 帮忙查一下文档里多实例部署对会话和文件存储的要求，评估报告里要写清楚。',
+        },
+        {
+          at: 5,
+          by: 'agentB',
+          text: '多实例需要共享的 Redis 和对象存储，文档链接已贴进评估报告。',
+        },
+      ],
     },
     {
       key: 'licenseOffer',
@@ -4368,7 +4404,18 @@ const content: DemoContent = {
       tickets: ['licenseQuota'],
       createdHoursAgo: 28,
       dueHours: -4,
-      notes: [],
+      notes: [
+        {
+          at: 2,
+          by: 'agentA',
+          text: '三号基地要求独立部署、只在内网运行，按企业版单独授权报价。',
+        },
+        {
+          at: 20,
+          by: 'supervisor',
+          text: '价格以官网为准，我按官网企业版出初稿，@{agentA} 帮忙补上三号基地的用户数和上线时间。',
+        },
+      ],
     },
     {
       key: 'firmwareCall',
@@ -4379,7 +4426,18 @@ const content: DemoContent = {
       tickets: ['firmwareSchedule'],
       createdHoursAgo: 19,
       dueHours: 28,
-      notes: [],
+      notes: [
+        {
+          at: 4,
+          by: 'supervisor',
+          text: '@{agentA} 电话里顺便确认一下他们升级前有没有做完整备份。',
+        },
+        {
+          at: 6,
+          by: 'agentA',
+          text: '已约周五下午三点电话，备份会提醒。',
+        },
+      ],
     },
     {
       key: 'renewalPlan',
@@ -4390,7 +4448,18 @@ const content: DemoContent = {
       tickets: ['renewalQuote'],
       createdHoursAgo: 3,
       dueHours: 48,
-      notes: [],
+      notes: [
+        {
+          at: 1,
+          by: 'agentB',
+          text: '云帆想先弄清企业版和专业版在多应用、审计日志上的差别，我整理一份对比给他们。',
+        },
+        {
+          at: 2,
+          by: 'supervisor',
+          text: '对比以官网的版本说明为准，别自己承诺功能。',
+        },
+      ],
     },
     {
       key: 'fixEncoding',
@@ -4402,7 +4471,17 @@ const content: DemoContent = {
       tickets: ['excelEncoding'],
       createdHoursAgo: 197,
       dueHours: null,
-      notes: [{ at: 10, text: '修改说明已在测试应用里验证，发给客户。' }],
+      notes: [
+        {
+          at: 3,
+          by: 'agentB',
+          text: '@{agentA} 之前青石也遇到过同样的乱码，是导出没带 BOM，可以参考那次的说明。',
+        },
+        {
+          at: 10,
+          text: '修改说明已在测试应用里验证，发给客户。',
+        },
+      ],
       doneAt: 40,
     },
     {
@@ -4414,7 +4493,17 @@ const content: DemoContent = {
       tickets: ['promoSync'],
       createdHoursAgo: 259,
       dueHours: null,
-      notes: [{ at: 6, text: '共 214 单受影响，明细已发给罗总。' }],
+      notes: [
+        {
+          at: 2,
+          by: 'supervisor',
+          text: '@{agentB} 统计时把重复触发和真正失败的分开列，罗总要看的是真正失败的那些。',
+        },
+        {
+          at: 6,
+          text: '共 214 单受影响，明细已发给罗总。',
+        },
+      ],
       doneAt: 15,
     },
     {
@@ -4426,7 +4515,18 @@ const content: DemoContent = {
       tickets: ['sandboxCert'],
       createdHoursAgo: 189,
       dueHours: null,
-      notes: [],
+      notes: [
+        {
+          at: 4,
+          by: 'agentB',
+          text: '演示环境的证书 90 天到期，续期脚本之前没放进定时任务。',
+        },
+        {
+          at: 25,
+          by: 'agentB',
+          text: '已加进定时任务，每天检查一次，手动跑过一遍，续期成功。',
+        },
+      ],
       doneAt: 30,
     },
     // The R&D task the three customers' fault waits on, linked to one of them.
@@ -4462,7 +4562,20 @@ const content: DemoContent = {
       createdHoursAgo: 234,
       dueHours: 24,
       notes: [
-        { at: 6, text: '已提给研发：排序字段值相同时再按主键排序。' },
+        {
+          at: 6,
+          text: '已提给研发：排序字段值相同时再按主键排序。',
+        },
+        {
+          at: 30,
+          by: 'supervisor',
+          text: '@{agentB} 研发那边有排期了吗？客户在问。',
+        },
+        {
+          at: 48,
+          by: 'agentB',
+          text: '研发排进了 3.2.4，预计下周发布，已经回复客户。',
+        },
         {
           at: 220,
           text: '研发已在 Core 3.2.4 中修复：列表接口在排序字段相同时会再按主键排序，相邻两页不再出现重复记录。补丁已发布，客户升级到 3.2.4 或更高版本即可，调用方式不用改。之前拉取的数据建议按 ID 去重后复核一次。',
@@ -4624,6 +4737,11 @@ const content: DemoContent = {
           at: 0.5,
           text: '安卓终端在“设置 → 日期和时间”里打开自动同步即可；Windows 终端要确认时间服务器能访问。',
         },
+        {
+          at: 1,
+          by: 'agentA',
+          text: '恒通有一批终端在内网，连不上公网的时间服务器，需要他们 IT 指定内网的 NTP 服务器。',
+        },
       ],
     },
     {
@@ -4643,8 +4761,18 @@ const content: DemoContent = {
           text: '导入日志在附件表处中断，单次批量写入超过了数据库连接的超时时间。',
         },
         {
+          at: 8,
+          by: 'supervisor',
+          text: '客户问能不能不等新机器，先在现有机器上分批跑，帮忙评估一下。',
+        },
+        {
           at: 20,
           text: '准备把批量大小从 5000 调到 500 后续跑，等客户的新机器到位再执行。',
+        },
+        {
+          at: 24,
+          by: 'agentA',
+          text: '现有机器只有 8G 内存，批量调小后能跑，但要七八个小时，还是建议等新机器。',
         },
       ],
     },
@@ -4658,7 +4786,22 @@ const content: DemoContent = {
       tickets: ['gpsDrift'],
       createdHoursAgo: 48,
       dueHours: null,
-      notes: [{ at: 10, text: '研发预计下周二随补丁版本发布。' }],
+      notes: [
+        {
+          at: 10,
+          text: '研发预计下周二随补丁版本发布。',
+        },
+        {
+          at: 20,
+          by: 'agentB',
+          text: '@{supervisor} 云帆的陈总催得比较紧，补丁发布当天能不能安排人跟一下他们的回归？',
+        },
+        {
+          at: 22,
+          by: 'supervisor',
+          text: '可以，发布当天我来跟。',
+        },
+      ],
     },
     {
       key: 'adminComplianceTemplate',
@@ -4670,7 +4813,17 @@ const content: DemoContent = {
       tickets: ['complianceReport'],
       createdHoursAgo: 255,
       dueHours: null,
-      notes: [{ at: 18, text: '模板已整理好，第三季度报告已发给客户。' }],
+      notes: [
+        {
+          at: 6,
+          by: 'agentA',
+          text: '客户希望报告里加上备份恢复演练的结果，模板里留一节。',
+        },
+        {
+          at: 18,
+          text: '模板已整理好，第三季度报告已发给客户。',
+        },
+      ],
       doneAt: 20,
     },
     {
@@ -4683,7 +4836,18 @@ const content: DemoContent = {
       tickets: ['nightChangeFailed'],
       createdHoursAgo: 2,
       dueHours: 22,
-      notes: [],
+      notes: [
+        {
+          at: 0.5,
+          by: 'agentB',
+          text: '华信的变更窗口是凌晨两点到三点，502 从两点十分开始，和网关重启的时间对得上。',
+        },
+        {
+          at: 1.5,
+          by: 'supervisor',
+          text: '@{agentB} 把网关和应用的日志时间线对一下，复盘里写清楚先后顺序。',
+        },
+      ],
     },
     {
       key: 'adminKingdee',
@@ -4699,6 +4863,11 @@ const content: DemoContent = {
         {
           at: 3,
           text: '金蝶开放平台用应用签名鉴权，需要客户在金蝶后台先创建第三方应用。',
+        },
+        {
+          at: 5,
+          by: 'agentA',
+          text: '金蝶接口有调用频率限制，批量生成应收单时要分批，帮助文章里最好提醒一句。',
         },
       ],
     },
@@ -4717,6 +4886,11 @@ const content: DemoContent = {
           at: 2,
           text: '客户的 Nginx 把 client_max_body_size 设成了 200m，需要调大并延长读取超时。',
         },
+        {
+          at: 3,
+          by: 'agentB',
+          text: '除了 Nginx，对象存储那边单个分片的大小也要确认一下。',
+        },
       ],
     },
     {
@@ -4734,7 +4908,15 @@ const content: DemoContent = {
           at: 2,
           text: '已给推送的自动处理配置重试：共 3 次，间隔从 1 分钟起，已部署。',
         },
-        { at: 8, text: '漏推的 7 笔已列出，等客户确认补推范围。' },
+        {
+          at: 8,
+          text: '漏推的 7 笔已列出，等客户确认补推范围。',
+        },
+        {
+          at: 12,
+          by: 'agentB',
+          text: '客户确认 7 笔都要补推，我今晚手动触发一遍。',
+        },
       ],
     },
     {
@@ -4748,6 +4930,11 @@ const content: DemoContent = {
       createdHoursAgo: 630,
       dueHours: null,
       notes: [
+        {
+          at: 2,
+          by: 'agentA',
+          text: '华信服务器的时区是 UTC，计划里没写时区的都按 UTC 算了，所以早了 8 个小时。',
+        },
         {
           at: 10,
           text: '12 个计划都已写明 Asia/Shanghai，部署后下次执行时间都已对上。',
@@ -4766,7 +4953,15 @@ const content: DemoContent = {
       createdHoursAgo: 590,
       dueHours: null,
       notes: [
-        { at: 20, text: '同步规则已调整，17 个离职账号已停用，客户已确认。' },
+        {
+          at: 6,
+          by: 'supervisor',
+          text: '@{agentA} 停用前先导一份名单给客户确认，别误停在职的人。',
+        },
+        {
+          at: 20,
+          text: '同步规则已调整，17 个离职账号已停用，客户已确认。',
+        },
       ],
       doneAt: 24,
     },
@@ -4780,7 +4975,17 @@ const content: DemoContent = {
       tickets: ['offlineUpgrade'],
       createdHoursAgo: 690,
       dueHours: null,
-      notes: [{ at: 30, text: '手册已写好，客户按步骤完成了升级。' }],
+      notes: [
+        {
+          at: 10,
+          by: 'agentB',
+          text: '内网拉不了镜像，手册里要写上提前导出镜像包再拷进去的步骤。',
+        },
+        {
+          at: 30,
+          text: '手册已写好，客户按步骤完成了升级。',
+        },
+      ],
       doneAt: 40,
     },
     {
@@ -4794,6 +4999,11 @@ const content: DemoContent = {
       createdHoursAgo: 990,
       dueHours: null,
       notes: [
+        {
+          at: 8,
+          by: 'agentA',
+          text: 'NocoBase 2 里在界面上配的数据表和工作流，到 3 里都要写成应用代码，方案里要单独列一节。',
+        },
         {
           at: 24,
           text: '方案已发给客户：先在测试环境重建应用并演练导入，再切换正式环境。',
@@ -4813,6 +5023,11 @@ const content: DemoContent = {
       dueHours: null,
       notes: [
         {
+          at: 2,
+          by: 'supervisor',
+          text: '@{agentA} 升级期以授权记录为准，查到后把截止日期一起告诉客户。',
+        },
+        {
           at: 4,
           text: '升级期到明年 3 月，可以直接使用 NocoBase 3，已回复客户。',
         },
@@ -4831,6 +5046,11 @@ const content: DemoContent = {
       createdHoursAgo: 210,
       dueHours: null,
       notes: [
+        {
+          at: 8,
+          by: 'supervisor',
+          text: '@{agentB} 鼎信和康瑞问的是同一件事，说明写成一份发给两家就行。',
+        },
         {
           at: 20,
           text: '鼎信缺的几天正好是清理任务把保留期设成 30 天的那段时间，说明已发给两家客户。',

@@ -417,8 +417,8 @@ export async function importDemo(
           at: after(context, created, note.at),
           type: 'note',
           actorType: 'person',
-          actorId: ownerId,
-          content: note.text,
+          actorId: note.by ? staff.get(note.by)!.userId : ownerId,
+          content: withMentions(note.text, staff),
         });
       if (task.doneAt !== undefined) {
         const done = after(context, created, task.doneAt);
@@ -664,6 +664,19 @@ async function followDemoIssue(
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {
   return new Date(context.now.getTime() - hours * HOUR);
+}
+
+/**
+ * A comment's `@{agentA}` as the comment box writes a mention, `[@Name](mention://user/<id>)`, so it reads as one and
+ * tells that colleague (`taskEntryNotices`).
+ */
+function withMentions(text: string, staff: Map<StaffKey, DemoAccount>): string {
+  return text.replace(/@\{(\w+)\}/gu, (token, key: string) => {
+    const person = staff.get(key as StaffKey);
+    return person
+      ? `[@${person.name}](mention://user/${encodeURIComponent(person.userId)})`
+      : token;
+  });
 }
 
 /** `hours` after `from`, never after the import itself: the story never runs into the future. */

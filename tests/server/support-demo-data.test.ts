@@ -319,6 +319,48 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(new Set(tasks.map((t) => t.status))).toEqual(
     new Set(['todo', 'done']),
   );
+  // Tasks are talked over in comments: by colleagues other than the owner, mentioning one another as the comment box
+  // writes a mention, and each mentioned colleague is told; the follow-up's last comment still says what was fixed.
+  const slowQuery = await query()
+    .selectFrom('tasks')
+    .select(['id', 'ownerId'])
+    .where('title', '=', '排查调度看板慢查询')
+    .executeTakeFirstOrThrow();
+  const talk = await query()
+    .selectFrom('taskEntries')
+    .select(['actorId', 'content'])
+    .where('taskId', '=', slowQuery.id)
+    .where('type', '=', 'note')
+    .orderBy('id', 'asc')
+    .execute();
+  expect(talk.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(talk.map((note) => note.actorId)).size).toBeGreaterThan(1);
+  const mention = /\[@[^\]]+\]\(mention:\/\/user\/([^)]+)\)/u.exec(
+    talk.map((note) => String(note.content)).join('\n'),
+  );
+  expect(mention?.[1]).toBe(slowQuery.ownerId);
+  expect(
+    await query()
+      .selectFrom('supportNotices')
+      .select('userId')
+      .where('type', '=', 'taskMentioned')
+      .where('subjectId', '=', slowQuery.id)
+      .execute(),
+  ).toEqual([{ userId: slowQuery.ownerId }]);
+  const pagingFix = await query()
+    .selectFrom('tasks')
+    .select('id')
+    .where('title', '=', '修复列表接口分页时返回重复记录')
+    .executeTakeFirstOrThrow();
+  const lastWord = await query()
+    .selectFrom('taskEntries')
+    .select('content')
+    .where('taskId', '=', pagingFix.id)
+    .where('type', '=', 'note')
+    .orderBy('id', 'desc')
+    .executeTakeFirstOrThrow();
+  expect(String(lastWord.content)).toMatch(/^研发已在 Core 3\.2\.4 中修复/u);
+
   // Tasks on GitHub, in a made-up repository: issues followed, a pull request merged, an issue closed, one lost.
   const onGithub = await query()
     .selectFrom('tasks')
