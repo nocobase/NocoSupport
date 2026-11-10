@@ -1,0 +1,229 @@
+// Linear's GraphQL API, as much of it as a task needs: who the key is, its teams, an issue, a new issue.
+
+import {
+  ExternalApiError,
+  type ExternalContainer,
+  type ExternalGateway,
+  type ExternalIssue,
+} from '../support-external/types.js';
+
+const DEFAULT_API_URL = 'https://api.linear.app/graphql';
+export const DEFAULT_LINEAR_WEB_URL = 'https://linear.app';
+const TIMEOUT_MS = 15_000;
+
+export const LINEAR_NOT_FOUND = 'LINEAR_NOT_FOUND';
+export const LINEAR_UNAUTHORIZED = 'LINEAR_UNAUTHORIZED';
+export const LINEAR_FORBIDDEN = 'LINEAR_FORBIDDEN';
+export const LINEAR_UNREACHABLE = 'LINEAR_UNREACHABLE';
+export const LINEAR_REFUSED = 'LINEAR_REFUSED';
+
+export class LinearApiError extends ExternalApiError {
+  constructor(code: string, status: number) {
+    super(code, status, `Linear answered ${code} (${status}).`);
+    this.name = 'LinearApiError';
+  }
+}
+
+/** An issue by its identifier (`ENG-123`) or its id, either of which Linear's `issue` query takes. */
+export interface LinearRef {
+  readonly id: string;
+}
+
+type Payload = Record<string, unknown>;
+
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_]{0,9}-\d{1,9}$/u;
+const TEAM_KEY = /^[A-Za-z][A-Za-z0-9_]{0,9}$/u;
+
+/** A team's key as Linear writes them: letters and digits, upper case. */
+export const isLinearTeamKey = (value: string): boolean =>
+  TEAM_KEY.test(value.trim());
+
+/** A pasted link, or `ENG-123`; null for anything else, so only Linear's own address is ever asked. */
+export function parseLinearRef(
+  value: string,
+  webUrl: string = DEFAULT_LINEAR_WEB_URL,
+): LinearRef | null {
+  const trimmed = value.trim();
+  if (IDENTIFIER.test(trimmed)) return { id: trimmed.toUpperCase() };
+  const base = webUrl.replace(/\/+$/u, '');
+  if (!trimmed.startsWith(`${base}/`)) return null;
+  // `<workspace>/issue/ENG-123/<slug>`; the workspace is left out in some of Linear's own links.
+  const path =
+    /^(?:[\w.-]+\/)?issue\/([A-Za-z][A-Za-z0-9_]{0,9}-\d{1,9})(?:[/?#].*)?$/u.exec(
+      trimmed.slice(base.length + 1),
+    );
+  return path ? { id: path[1].toUpperCase() } : null;
+}
+
+/** How a stored issue reads to people: its identifier, from its address, else its key. */
+export function linearLabelOf(url: string, key: string): string {
+  return /\/issue\/([A-Za-z][A-Za-z0-9_]{0,9}-\d{1,9})/u.exec(url)?.[1] ?? key;
+}
+
+const ISSUE_FIELDS =
+  'id identifier title description url updatedAt state { type }';
+
+/** An issue as a task keeps it: its id is what stays when it moves to another team and takes another identifier. */
+export function linearIssueOf(node: Payload): ExternalIssue {
+  const state = text((node.state as Payload | undefined)?.type);
+  const description = text(node.description);
+  return {
+    key: text(node.id).toLowerCase(),
+    label: text(node.identifier),
+    pull: false,
+    title: text(node.title).slice(0, 255),
+    body: description.trim() ? description.slice(0, 30000) : null,
+    // Completed and canceled are both done here: nothing more will happen to it.
+    closed: state === 'completed' || state === 'canceled',
+    url: text(node.url),
+    updatedAt: new Date(text(node.updatedAt)),
+  };
+}
+
+/** What a GraphQL error says, as one of the codes above. */
+function codeOf(errors: readonly Payload[]): string {
+  const said = errors
+    .map((error) =>
+      [
+        text(error.message),
+        text((error.extensions as Payload | undefined)?.code),
+        text((error.extensions as Payload | undefined)?.type),
+      ].join(' '),
+    )
+    .join(' ');
+  if (/authenticat|api key/iu.test(said)) return LINEAR_UNAUTHORIZED;
+  if (/ratelimit|rate limit/iu.test(said)) return LINEAR_FORBIDDEN;
+  if (/not found|could not find|entity not found/iu.test(said))
+    return LINEAR_NOT_FOUND;
+  if (/forbidden|permission|not allowed/iu.test(said)) return LINEAR_FORBIDDEN;
+  return LINEAR_REFUSED;
+}
+
+export class LinearGateway implements ExternalGateway<LinearRef> {
+  private readonly apiUrl: string;
+
+  constructor(
+    private readonly apiKey: string,
+    apiUrl: string = DEFAULT_API_URL,
+  ) {
+    this.apiUrl = apiUrl;
+  }
+
+  private async request(
+    query: string,
+    variables: Record<string, unknown> = {},
+  ): Promise<Payload> {
+    let response: Response;
+    try {
+      response = await fetch(this.apiUrl, {
+        method: 'POST',
+        headers: {
+          // A personal API key goes as it is, without `Bearer`.
+          authorization: this.apiKey,
+          'content-type': 'application/json',
+          'user-agent': 'NocoSupport',
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new LinearApiError(LINEAR_UNREACHABLE, 0);
+    }
+    const { status } = response;
+    if (status >= 500) throw new LinearApiError(LINEAR_UNREACHABLE, status);
+    let body: Payload;
+    try {
+      body = (await response.json()) as Payload;
+    } catch {
+      throw new LinearApiError(
+        status === 401 ? LINEAR_UNAUTHORIZED : LINEAR_REFUSED,
+        status,
+      );
+    }
+    const errors = Array.isArray(body.errors) ? (body.errors as Payload[]) : [];
+    if (errors.length) throw new LinearApiError(codeOf(errors), status);
+    if (status === 401) throw new LinearApiError(LINEAR_UNAUTHORIZED, status);
+    if (status === 429) throw new LinearApiError(LINEAR_FORBIDDEN, status);
+    if (!response.ok) throw new LinearApiError(LINEAR_REFUSED, status);
+    return (body.data as Payload | undefined) ?? {};
+  }
+
+  /** The account the key is. */
+  async viewer(): Promise<{ login: string }> {
+    const data = await this.request('query { viewer { name email } }');
+    const viewer = (data.viewer as Payload | undefined) ?? {};
+    return { login: text(viewer.email) || text(viewer.name) };
+  }
+
+  private async team(key: string): Promise<Payload> {
+    const data = await this.request(
+      'query Team($key: String!) { teams(filter: { key: { eq: $key } }) { nodes { id key name private } } }',
+      { key: key.trim().toUpperCase() },
+    );
+    const nodes = ((data.teams as Payload | undefined)?.nodes ??
+      []) as Payload[];
+    const found = nodes[0];
+    if (!found) throw new LinearApiError(LINEAR_NOT_FOUND, 200);
+    return found;
+  }
+
+  /** A team by its key, as Linear writes it: what the default team has to be. Every team takes issues. */
+  async repository(
+    container: string,
+  ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }> {
+    const team = await this.team(container);
+    return { fullName: text(team.key), hasIssues: true };
+  }
+
+  /** The teams the key reaches, by name. */
+  async repositories(): Promise<readonly ExternalContainer[]> {
+    const data = await this.request(
+      'query { teams(first: 100) { nodes { key name private } } }',
+    );
+    const nodes = ((data.teams as Payload | undefined)?.nodes ??
+      []) as Payload[];
+    return nodes
+      .filter((node) => text(node.key))
+      .map((node) => ({
+        fullName: text(node.key),
+        name: text(node.name) || text(node.key),
+        private: node.private === true,
+      }))
+      .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
+  }
+
+  async issue({ id }: LinearRef): Promise<ExternalIssue> {
+    const data = await this.request(
+      `query Issue($id: String!) { issue(id: $id) { ${ISSUE_FIELDS} } }`,
+      { id },
+    );
+    const node = data.issue as Payload | null | undefined;
+    if (!node) throw new LinearApiError(LINEAR_NOT_FOUND, 200);
+    return linearIssueOf(node);
+  }
+
+  async createIssue(
+    container: string,
+    input: { readonly title: string; readonly body: string | null },
+  ): Promise<ExternalIssue> {
+    const team = await this.team(container);
+    const data = await this.request(
+      `mutation Create($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { ${ISSUE_FIELDS} } } }`,
+      {
+        input: {
+          teamId: text(team.id),
+          title: input.title,
+          ...(input.body ? { description: input.body } : {}),
+        },
+      },
+    );
+    const created = (data.issueCreate as Payload | undefined) ?? {};
+    const node = created.issue as Payload | null | undefined;
+    if (created.success !== true || !node)
+      throw new LinearApiError(LINEAR_REFUSED, 200);
+    return linearIssueOf(node);
+  }
+}

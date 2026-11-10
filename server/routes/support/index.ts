@@ -34,6 +34,7 @@ import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { supportAgentsToken } from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
+import { supportLinearToken } from '../../providers/support-linear.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
@@ -52,6 +53,7 @@ import { apiClientRoutes } from './api-clients.js';
 import { feishuRoutes } from './feishu.js';
 import { imTicketRoutes } from './im-groups.js';
 import { githubRoutes } from './github.js';
+import { linearRoutes } from './linear.js';
 import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
 import { discordRoutes } from './discord.js';
@@ -142,6 +144,15 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         publicBasePath: () => app.publicBasePath,
         github: () => app.container.resolve(supportGithubToken),
+      }),
+    );
+    router.route(
+      '/',
+      linearRoutes({
+        authenticate,
+        authorization,
+        publicBasePath: () => app.publicBasePath,
+        linear: () => app.container.resolve(supportLinearToken),
       }),
     );
     router.route(
@@ -248,7 +259,10 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         runtime,
         appName: app.appName,
         // Every platform a task can follow an issue on, GitHub's first.
-        trackers: () => [app.container.resolve(supportGithubToken)],
+        trackers: () => [
+          app.container.resolve(supportGithubToken),
+          app.container.resolve(supportLinearToken),
+        ],
         authenticate,
         authorization,
       }),

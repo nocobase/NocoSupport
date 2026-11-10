@@ -12,6 +12,7 @@ import type {
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
 import { githubLabelOf } from '../providers/support-github/gateway.js';
+import { linearLabelOf } from '../providers/support-linear/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
 import { noticeSafely } from './inbox.js';
@@ -466,7 +467,7 @@ export interface TaskSummaryView {
 
 export interface TaskExternalView {
   platform: string;
-  /** `Owner/Repo#12` as GitHub writes it. The row keeps it in lower case, for matching. */
+  /** As the platform writes it: `Owner/Repo#12` on GitHub, `ENG-123` on Linear. The row keeps its own key. */
   key: string;
   /** An issue, or a pull request. */
   kind: 'issue' | 'pull';
@@ -481,7 +482,10 @@ export interface TaskExternalView {
 export function taskExternal(row: Row): TaskExternalView | null {
   if (row.source !== 'external') return null;
   const url = str(row.externalUrl);
-  const shown = githubLabelOf(url, str(row.externalKey));
+  const shown =
+    row.externalPlatform === 'linear'
+      ? { label: linearLabelOf(url, str(row.externalKey)), pull: false }
+      : githubLabelOf(url, str(row.externalKey));
   return {
     platform: str(row.externalPlatform),
     key: shown.label,
