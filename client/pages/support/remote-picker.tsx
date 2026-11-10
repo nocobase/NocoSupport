@@ -380,11 +380,12 @@ export function RemoteMultiPicker({
         <ComboboxValue>
           {(chosen: CodedOption[]) => (
             <>
-              {/* One line each, as long as its title: cut only where the field ends, the whole of it on hover. */}
+              {/* One line each, as long as its title: cut just short of where the field ends, so the search box keeps a
+                  place on the last chip's line, the whole of it on hover. */}
               {chosen.map((item) => (
                 <ComboboxChip
                   key={item.id}
-                  className='max-w-full'
+                  className='max-w-[calc(100%-1.5rem)]'
                   title={optionLabel(item)}
                 >
                   <OptionText item={item} />
@@ -392,6 +393,8 @@ export function RemoteMultiPicker({
               ))}
               <ComboboxChipsInput
                 id={id}
+                // Beside chips it takes little room until it is typed in, so it adds no empty line under them.
+                className={chosen.length ? 'min-w-4 focus:min-w-16' : undefined}
                 aria-label={ariaLabel}
                 aria-invalid={invalid || undefined}
                 aria-busy={loading || query}
