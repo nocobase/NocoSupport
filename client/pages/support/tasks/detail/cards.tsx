@@ -95,15 +95,21 @@ function useOwnerOptions(
   };
 }
 
-/** The task's particulars: status, owner and due time edited in place, then who created it and when (§3.4). */
+/**
+ * The task's particulars: status, owner and due time edited in place, then who created it and when (§3.4). In the
+ * dialog a task on another platform opens in, without its frame and title, and without its status, which the dialog's
+ * header already shows and the platform decides.
+ */
 export function TaskPropertiesCard({
   task,
   client,
   onSaved,
   onChanged,
   onNotFound,
+  inDialog = false,
 }: {
   readonly task: TaskDetail;
+  readonly inDialog?: boolean;
   readonly client: LifecycleClient;
   readonly onSaved: (task: TaskDetail) => void;
   readonly onChanged: () => void;
@@ -128,18 +134,22 @@ export function TaskPropertiesCard({
   return (
     <PropertyCard
       title={t('tasks.cards.properties')}
+      titleHidden={inDialog}
+      framed={!inDialog}
       variant='inline'
       labels={labels}
     >
-      <PropertyRow label={t('tasks.fields.status')}>
-        <TaskStatusRow
-          task={task}
-          editable={handle}
-          client={client}
-          onChanged={onChanged}
-          onNotFound={onNotFound}
-        />
-      </PropertyRow>
+      {inDialog ? null : (
+        <PropertyRow label={t('tasks.fields.status')}>
+          <TaskStatusRow
+            task={task}
+            editable={handle}
+            client={client}
+            onChanged={onChanged}
+            onNotFound={onNotFound}
+          />
+        </PropertyRow>
+      )}
       <PropertyRow
         htmlFor={`${ID}-owner`}
         label={

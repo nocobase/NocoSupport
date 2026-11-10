@@ -49,6 +49,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import { Separator } from '#components/ui/separator';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
@@ -62,7 +63,6 @@ import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useNow } from '../../tickets/columns.js';
-import { useTicketFormat } from '../../tickets/format.js';
 import { useTicketLifecycle } from '../../tickets/options.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import {
@@ -99,7 +99,6 @@ function TaskPageContent({
   const toaster = useToaster();
   const location = useLocation();
   const navigate = useNavigate();
-  const format = useTicketFormat();
   const now = useNow();
   const parent = useOutletContext<Partial<TasksOutletContext> | undefined>();
   const reloadView = parent?.reload;
@@ -382,26 +381,18 @@ function TaskPageContent({
     );
   }
 
-  const description = task ? (
-    <span className='flex flex-col gap-2'>
-      <span className='flex flex-wrap items-center gap-2'>
-        <span className='tabular-nums'>
-          {t('tasks.numberLabel', { number: task.number })}
-        </span>
-        <TaskStatusBadge status={task.status} size='sm' />
-        {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+  // Above the title, as on a ticket's page: the task's number and state. Who created it and when are in Properties.
+  const overline = task ? (
+    <>
+      <span className='tabular-nums'>
+        {t('tasks.numberLabel', { number: task.number })}
       </span>
-      <span>
-        {task.createdBy
-          ? t('tasks.detail.createdLine', {
-              name: task.createdBy.name,
-              time: format.dateTime(task.createdAt),
-            })
-          : t('tasks.detail.createdLineNoName', {
-              time: format.dateTime(task.createdAt),
-            })}
-      </span>
-    </span>
+      <TaskStatusBadge status={task.status} size='sm' />
+      {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+    </>
+  ) : undefined;
+  const description = overline ? (
+    <span className='flex flex-wrap items-center gap-2'>{overline}</span>
   ) : undefined;
 
   const pageTitle = (
@@ -421,13 +412,17 @@ function TaskPageContent({
   );
   const pageActions = task ? (
     <>
-      <RefreshButton loading={request.loading} onRefresh={refreshAll} />
+      <RefreshButton
+        variant='ghost'
+        loading={request.loading}
+        onRefresh={refreshAll}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <Button
-              variant='outline'
-              size='icon'
+              variant='ghost'
+              size='icon-sm'
               aria-label={t('support.actions.moreActions')}
             />
           }
@@ -581,15 +576,18 @@ function TaskPageContent({
           }
         >
           {task ? (
+            // Where it lives first, as that is what the task is; then what stays here.
             <div className='flex flex-col gap-4'>
+              <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
+              <Separator />
               <TaskPropertiesCard
                 task={task}
                 client={lifecycle.client}
                 onSaved={onSaved}
                 onChanged={refreshAll}
                 onNotFound={onNotFound}
+                inDialog
               />
-              <TaskExternalCard task={task} onChanged={refreshAll} />
             </div>
           ) : notFound || request.error ? (
             body
@@ -613,7 +611,7 @@ function TaskPageContent({
           description={description}
         >
           {pageActions ? (
-            <div className='mb-4 flex justify-end gap-2'>{pageActions}</div>
+            <div className='mb-4 flex justify-end gap-1'>{pageActions}</div>
           ) : null}
           {body}
         </RouteDrawer>
@@ -623,9 +621,10 @@ function TaskPageContent({
             <PageHeader
               // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
               back={<BackButton />}
+              compact
+              overline={overline}
               title={pageTitle}
-              description={description}
-              actions={pageActions}
+              titleActions={pageActions}
             />
             {body}
           </PageContainer>

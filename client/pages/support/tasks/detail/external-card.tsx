@@ -1,7 +1,10 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { CircleAlertIcon, ExternalLinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
+import { cn } from 'cn';
 
+import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
@@ -39,8 +42,11 @@ function refusalKey(error: unknown): string {
 export function TaskExternalCard({
   task,
   onChanged,
+  inDialog = false,
 }: {
   readonly task: TaskDetail;
+  /** In the dialog a task on another platform opens in: its first section, without a frame or a heading. */
+  readonly inDialog?: boolean;
   /** The task changed: read it and its history again. */
   readonly onChanged: () => void;
 }): ReactElement | null {
@@ -94,52 +100,63 @@ export function TaskExternalCard({
       : run('POST', 'externalLink', { url: value.trim(), platform }));
   };
 
+  const synced =
+    external?.syncedAt && external.syncStatus !== 'failed'
+      ? t('tasks.external.syncedAt', {
+          time: format.dateTime(external.syncedAt),
+        })
+      : null;
+
   return (
     <section
       aria-label={copy.name}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4'
+      className={cn(
+        'flex flex-col gap-3',
+        !inDialog && 'rounded-lg border bg-card p-4',
+      )}
     >
-      <h2 className='text-sm font-semibold'>{copy.name}</h2>
+      <h2 className={cn('text-sm font-semibold', inDialog && 'sr-only')}>
+        {copy.name}
+      </h2>
       {external ? (
         <>
-          <a
-            href={external.url}
-            target='_blank'
-            rel='noreferrer noopener'
-            className='flex min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline'
-          >
-            <PlatformMark platform={platform} className='size-4 shrink-0' />
-            <span className='truncate'>{external.key}</span>
-          </a>
-          {external.syncStatus === 'failed' ? (
-            <p role='status' className='text-sm text-destructive'>
-              {copy.failed}
-            </p>
-          ) : (
-            <p className='text-xs text-muted-foreground'>
-              {external.syncedAt
-                ? t('tasks.external.syncedAt', {
-                    time: format.dateTime(external.syncedAt),
-                  })
-                : null}
-            </p>
-          )}
-          <p className='text-xs text-muted-foreground'>{copy.followsHint}</p>
-          {error ? <p className='text-sm text-destructive'>{error}</p> : null}
-          {task.can.handle ? (
-            <div>
+          {/* The issue, and beside it the way to stop following it. */}
+          <div className='flex min-w-0 items-center gap-2'>
+            <a
+              href={external.url}
+              target='_blank'
+              rel='noreferrer noopener'
+              className='group flex min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline'
+            >
+              <PlatformMark platform={platform} className='size-4 shrink-0' />
+              <span className='truncate'>{external.key}</span>
+              <ExternalLinkIcon className='size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground' />
+            </a>
+            {task.can.handle ? (
               <Button
                 type='button'
-                variant='outline'
+                variant='ghost'
                 size='sm'
+                className='ml-auto shrink-0 text-muted-foreground'
                 disabled={busy}
                 onClick={() => void run('DELETE', 'externalLink')}
               >
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('tasks.external.unlink')}
               </Button>
-            </div>
+            ) : null}
+          </div>
+          {external.syncStatus === 'failed' ? (
+            <Alert variant='destructive' role='status'>
+              <CircleAlertIcon />
+              <AlertDescription>{copy.failed}</AlertDescription>
+            </Alert>
           ) : null}
+          {error ? <p className='text-sm text-destructive'>{error}</p> : null}
+          <p className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+            <span>{copy.followsHint}</span>
+            {synced ? <span>{synced}</span> : null}
+          </p>
         </>
       ) : mode ? (
         <form

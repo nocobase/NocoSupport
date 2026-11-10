@@ -142,10 +142,13 @@ export function PropertyCard({
   variant = 'form',
   framed = true,
   titleBadge,
+  titleHidden = false,
   children,
   labels = defaultPropertyFieldLabels,
 }: {
   readonly title: string;
+  /** The title for assistive technology only, where what surrounds the card already says it (application addition). */
+  readonly titleHidden?: boolean;
   /** A short mark beside the title, such as where an SLA stands (application addition). */
   readonly titleBadge?: ReactNode;
   readonly busy?: boolean;
@@ -173,6 +176,7 @@ export function PropertyCard({
             // Application change: the card's title is muted; labels and values read in the foreground.
             'flex items-center gap-2 text-sm font-semibold text-muted-foreground',
             variant === 'inline' && 'pb-2',
+            titleHidden && 'sr-only',
           )}
         >
           {title}
