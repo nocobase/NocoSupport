@@ -763,6 +763,7 @@ function NewTaskForm({
                 value={description}
                 // GitHub takes no files through its API, so a new issue's description offers none to add.
                 pending={opening ? undefined : pending}
+                filesRefused={opening ? t('tasks.form.openNoFiles') : undefined}
                 invalid={Boolean(errors.description)}
                 onChange={(next) => {
                   setDescription(next);

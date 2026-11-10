@@ -2748,6 +2748,8 @@ const enUS = {
       openTitle: 'New GitHub issue',
       openHint:
         'The title and the description go to GitHub as a new issue; the task then follows it.',
+      openNoFiles:
+        'A new GitHub issue takes no files: add them on GitHub once it is open.',
       alreadyFollowed: '{{number}} already follows this issue or pull request.',
       linkTaken: 'Link {{number}} to this ticket',
       takenOnTicket: 'It is linked to this ticket already.',

@@ -386,6 +386,7 @@ function QuickCreateForm({
               value={description}
               // GitHub takes no files through its API, so a new issue's description offers none to add.
               pending={opening ? undefined : pending}
+              filesRefused={opening ? t('tasks.form.openNoFiles') : undefined}
               compact
               onChange={setDescription}
               onSubmit={() => void create()}

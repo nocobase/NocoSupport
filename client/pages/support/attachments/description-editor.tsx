@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { FileHandler } from '@tiptap/extension-file-handler';
+import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PaperclipIcon } from 'lucide-react';
 import {
@@ -64,11 +65,22 @@ class Live {
   know(files: readonly AttachedFile[]): void {
     for (const file of files) this.#files.set(file.id, file);
   }
+  #refuse: (() => void) | undefined;
+
+  /** What a file dropped or pasted where none can be added does instead. */
+  setRefuse(refuse: (() => void) | undefined): void {
+    this.#refuse = refuse;
+  }
+
   setAdd(add: PendingFiles['addAll'] | undefined): void {
     this.#add = add;
   }
   /** Uploads each file and puts it at the caret, or where it was dropped, once it has. */
   insert(editor: Editor, files: readonly File[], at?: number): void {
+    if (!this.#add) {
+      if (files.length > 0) this.#refuse?.();
+      return;
+    }
     for (const upload of this.#add?.(files) ?? [])
       void upload.then((record) => {
         if (!record) return;
@@ -108,6 +120,7 @@ export function DescriptionEditor({
   compact = false,
   oneLine = false,
   ref,
+  filesRefused,
 }: {
   readonly id: string;
   readonly value: string;
@@ -127,8 +140,11 @@ export function DescriptionEditor({
   /** With `compact`: one line while empty, growing as it is written. */
   readonly oneLine?: boolean;
   readonly ref?: Ref<DescriptionEditorHandle>;
+  /** Said when files are dropped or pasted on an editor that takes none, such as a new GitHub issue's. */
+  readonly filesRefused?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const toaster = useToaster();
   const editorRef = useRef<RichTextHandle>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // The editor reads its extensions once; they reach the current files and form through this.
@@ -158,6 +174,14 @@ export function DescriptionEditor({
     valueRef.current = value;
     onChangeRef.current = onChange;
   });
+
+  useEffect(() => {
+    live.setRefuse(
+      filesRefused
+        ? () => toaster.show({ type: 'warning', title: filesRefused })
+        : undefined,
+    );
+  }, [live, filesRefused, toaster]);
 
   // Each add first lets go of uploads taken out of the text, which nothing lists any more and would hold the file limit.
   const add = pending?.addAll;

@@ -1,6 +1,12 @@
 import { type ToastOptions, toasterToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Outlet, Route, Routes } from 'react-router';
@@ -621,6 +627,21 @@ describe('tasks list', () => {
         name: enUS.attachments.editor.insertFile,
       }),
     ).not.toBeInTheDocument();
+    // A file pasted there is refused, with why.
+    const editor = within(line).getByRole('textbox', {
+      name: enUS.tasks.fields.description,
+    });
+    fireEvent.paste(editor, {
+      clipboardData: {
+        files: [new File(['x'], 'shot.png', { type: 'image/png' })],
+        items: [],
+        types: ['Files'],
+        getData: () => '',
+      },
+    });
+    expect(
+      await screen.findByText(enUS.tasks.form.openNoFiles),
+    ).toBeInTheDocument();
     await userEvent.type(title, 'Export fails{Enter}');
     await waitFor(() =>
       expect(sent).toEqual([
