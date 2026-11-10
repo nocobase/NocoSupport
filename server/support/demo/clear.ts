@@ -30,6 +30,7 @@ import { deleteTask, unlinkTask } from '../tasks.js';
 import { restartEmptyNumbering } from '../tickets.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.js';
+import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
 
 type Row = Record<string, unknown>;
 
@@ -287,6 +288,12 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .deleteFrom('supportGithubApps')
         .where('id', 'in', [...tracked.supportGithubApps])
         .where('login', '=', DEMO_GITHUB_LOGIN)
+        .execute();
+    if (tracked.supportLinearApps.length > 0)
+      await connection.query
+        .deleteFrom('supportLinearApps')
+        .where('id', 'in', [...tracked.supportLinearApps])
+        .where('login', '=', DEMO_LINEAR_LOGIN)
         .execute();
     await deleteWhere(connection, 'approvals', 'id', approvals);
     for (const table of [

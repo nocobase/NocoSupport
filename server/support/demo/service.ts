@@ -78,6 +78,10 @@ export interface SupportDemoDependencies {
   readonly githubConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /** The same for Linear. */
+  readonly linearConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -350,6 +354,7 @@ export class SupportDemo {
         knowledge: this.deps.knowledge(),
         startSource: this.deps.startSource,
         githubConnection: this.deps.githubConnection,
+        linearConnection: this.deps.linearConnection,
         content: demoContent[language],
         now,
         progress: this.progress,

@@ -358,6 +358,31 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       syncStatus: 'synced',
     },
   ]);
+  // And on Linear, in a made-up team: one followed, one completed.
+  expect(
+    await query()
+      .selectFrom('tasks')
+      .select(['status', 'externalKey', 'externalUrl'])
+      .where('externalPlatform', '=', 'linear')
+      .orderBy('externalKey', 'asc')
+      .execute(),
+  ).toEqual([
+    {
+      status: 'done',
+      externalKey: 'demo-136',
+      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-136',
+    },
+    {
+      status: 'todo',
+      externalKey: 'demo-142',
+      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-142',
+    },
+  ]);
+  expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
+    configured: true,
+    demo: true,
+    defaultRepo: 'DEMO',
+  });
   // With no connection of its own, the installation gets the demo's, which plays GitHub.
   expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
     configured: true,
@@ -870,6 +895,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
   expect(
     await query().selectFrom('supportGithubApps').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('supportLinearApps').select('id').execute(),
   ).toEqual([]);
   for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
     expect({

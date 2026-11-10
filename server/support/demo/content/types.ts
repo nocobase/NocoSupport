@@ -227,6 +227,11 @@ export interface DemoTask {
     readonly pull?: boolean;
     readonly lost?: boolean;
   };
+  /** The same on Linear, in the made-up team `DEMO_LINEAR_TEAM`: `DEMO-<number>`. */
+  readonly linear?: {
+    readonly number: number;
+    readonly lost?: boolean;
+  };
 }
 
 export interface DemoApproval {

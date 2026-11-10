@@ -7,6 +7,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 import { supportLinearToken } from '../../server/providers/support-linear.js';
@@ -418,4 +419,50 @@ test('a task follows a Linear issue, opens one, and follows it as it is done, mo
     (await send(lead, 'GET', `/tasks/${String(opened.body.data.id)}`)).body.data
       .status,
   ).toBe('done');
+});
+
+test("the demo's Linear connection plays Linear with its made-up team, and reads nothing", async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent } = await world(testApp);
+  const database = app.container.resolve(databaseManagerToken);
+  await send(lead, 'DELETE', '/supportLinear');
+  expect(
+    await database.transaction((connection: any) =>
+      service(app).createDemoConnection(connection),
+    ),
+  ).toBe('linear');
+  expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
+    demo: true,
+    login: 'demo@nocobase.demo.example',
+    defaultRepo: 'DEMO',
+  });
+  expect(
+    (await send(agent, 'GET', '/taskExternalContainers?platform=linear')).body
+      .data,
+  ).toEqual([{ fullName: 'DEMO', name: 'NocoBase Demo', private: false }]);
+  const opened = await send(lead, 'POST', '/tasks', {
+    title: 'Export fails',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: 'DEMO',
+    externalPlatform: 'linear',
+  });
+  expect(opened.status).toBe(201);
+  expect(opened.body.data.external).toMatchObject({
+    platform: 'linear',
+    key: 'DEMO-141',
+  });
+  expect(
+    (
+      await send(lead, 'POST', '/tasks', {
+        title: 'Elsewhere',
+        ownerId: lead.user.id,
+        dueAt: null,
+        externalRepo: 'ENG',
+        externalPlatform: 'linear',
+      })
+    ).body.error.reason,
+  ).toBe('LINEAR_NOT_FOUND');
 });

@@ -18,7 +18,11 @@ import {
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
 import { demoIssue } from '../../providers/support-github/demo-gateway.js';
-import { writeFollowing } from '../../providers/support-github/service.js';
+import { GITHUB_PLATFORM } from '../../providers/support-github/service.js';
+import { writeFollowing as writeFollowingOn } from '../../providers/support-external/service.js';
+import { demoLinearIssue } from '../../providers/support-linear/demo-gateway.js';
+import { LINEAR_NOT_FOUND } from '../../providers/support-linear/gateway.js';
+import { LINEAR_PLATFORM } from '../../providers/support-linear/service.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { writeTriageSuggestions } from '../agent-runs.js';
@@ -247,6 +251,10 @@ export interface DemoImportContext {
   readonly githubConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /** The same for Linear (`SupportLinearService.createDemoConnection`). */
+  readonly linearConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -360,6 +368,11 @@ export async function importDemo(
       const id = await context.githubConnection!(connection);
       if (id) await track(connection, 'supportGithubApps', [id]);
     });
+  if (context.linearConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.linearConnection!(connection);
+      if (id) await track(connection, 'supportLinearApps', [id]);
+    });
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -384,7 +397,7 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
-      if (task.github)
+      if (task.github || task.linear)
         await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
         await appendTaskEntry(connection, {
@@ -398,16 +411,17 @@ export async function importDemo(
       if (task.doneAt !== undefined) {
         const done = after(context, created, task.doneAt);
         context.setClock(done);
-        // A task on GitHub completes as GitHub closes or merges its issue, by the system as a read would.
+        // A task on another platform completes as its issue is done there, by the system as a read would.
+        const external = Boolean(task.github || task.linear);
         await context.runtime.fire(
           TASK_LIFECYCLE,
           id,
           'complete',
-          task.github
+          external
             ? { actor: SYSTEM_ACTOR, transaction: connection }
             : { actor: { id: ownerId }, manual: true, transaction: connection },
         );
-        if (task.github)
+        if (external)
           await connection.repository('tasks').updateMany({
             filter: { id },
             values: { externalUpdatedAt: done, syncedAt: done },
@@ -597,27 +611,33 @@ async function followDemoIssue(
   created: Date,
   ownerId: string,
 ): Promise<void> {
-  const github = task.github!;
   const row = await connection.repository('tasks').findOne({
     filter: { id: taskId },
   });
-  await writeFollowing(
-    connection,
-    row!,
-    demoIssue(
-      github.number,
-      { title: task.title, body: task.description },
-      { pull: github.pull, updatedAt: created },
-    ),
-    created,
-    ownerId,
-  );
-  if (github.lost)
+  const words = { title: task.title, body: task.description };
+  const [platform, issue, lost, notFound] = task.linear
+    ? ([
+        LINEAR_PLATFORM,
+        demoLinearIssue(task.linear.number, words, { updatedAt: created }),
+        task.linear.lost,
+        LINEAR_NOT_FOUND,
+      ] as const)
+    : ([
+        GITHUB_PLATFORM,
+        demoIssue(task.github!.number, words, {
+          pull: task.github!.pull,
+          updatedAt: created,
+        }),
+        task.github!.lost,
+        GITHUB_NOT_FOUND,
+      ] as const);
+  await writeFollowingOn(connection, platform, row!, issue, created, ownerId);
+  if (lost)
     await connection.repository('tasks').updateMany({
       filter: { id: taskId },
       values: {
         syncStatus: 'failed',
-        syncError: GITHUB_NOT_FOUND,
+        syncError: notFound,
         syncedAt: context.now,
       },
     });

@@ -4525,6 +4525,34 @@ const content: DemoContent = {
       notes: [],
       github: { number: 4755, lost: true },
     },
+    // Product work tracked on Linear: a request the administrator follows, and one the product team shipped.
+    {
+      key: 'auditExportLinear',
+      title: '审计日志支持按时间范围批量导出',
+      description:
+        '审计日志页面目前只能逐页查看。增加按时间范围和操作类型筛选后一次导出为 CSV，大范围导出改为后台生成，完成后发通知下载。',
+      owner: 'admin',
+      createdBy: 'supervisor',
+      tickets: ['auditExport'],
+      createdHoursAgo: 210,
+      dueHours: null,
+      notes: [],
+      linear: { number: 142 },
+    },
+    {
+      key: 'partnerFieldsLinear',
+      title: '合作伙伴后台的客户资料增加行业和实施阶段字段',
+      description:
+        '合作伙伴需要按行业和实施阶段管理客户。客户资料增加“所属行业”和“实施阶段”两个字段，列表支持按这两个字段筛选。',
+      owner: 'agentB',
+      createdBy: 'agentB',
+      tickets: ['partnerField'],
+      createdHoursAgo: 190,
+      dueHours: null,
+      notes: [],
+      linear: { number: 136 },
+      doneAt: 120,
+    },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {
       key: 'adminTimeSync',
