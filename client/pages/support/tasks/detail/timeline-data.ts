@@ -40,11 +40,8 @@ export function taskActivitySentence(
     typeof id === 'string'
       ? (refs.users[id]?.name ?? t('tickets.timeline.someone'))
       : '—';
-  // `cancelled` is no state any more, but an old entry still names it.
   const status = (value: unknown) =>
-    value === 'todo' || value === 'done' || value === 'cancelled'
-      ? t(`tasks.status.${value}`)
-      : '—';
+    value === 'todo' || value === 'done' ? t(`tasks.status.${value}`) : '—';
   const ticket = (value: unknown) => {
     // The server names a ticket by its id through `refs.tickets`; an older entry may carry the ticket itself.
     if (typeof value === 'string')

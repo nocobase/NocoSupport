@@ -2825,7 +2825,6 @@ const enUS = {
     status: {
       todo: 'Not done',
       done: 'Done',
-      cancelled: 'Cancelled',
       all: 'All statuses',
     },
     due: { overdue: 'Overdue' },

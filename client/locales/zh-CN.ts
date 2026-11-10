@@ -2618,7 +2618,6 @@ const zhCN: AppResource = {
     status: {
       todo: '未完成',
       done: '已完成',
-      cancelled: '已取消',
       all: '全部状态',
     },
     due: { overdue: '已逾期' },
