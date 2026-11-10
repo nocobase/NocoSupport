@@ -307,7 +307,7 @@ it('links out to the issue, says when it is lost, and stops following it once co
     'https://github.com/noco/app/issues/12',
   );
   expect(screen.getByText(tasks.failed)).toBeInTheDocument();
-  // Stopping is offered beside the failure, and asks first.
+  // Stopping to follow it asks first.
   await userEvent.click(screen.getByRole('button', { name: tasks.unlink }));
   const confirm = await screen.findByRole('alertdialog');
   expect(

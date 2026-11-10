@@ -162,24 +162,11 @@ export function TaskExternalCard({
           {external.syncStatus === 'failed' ? (
             <Alert variant='destructive' role='status'>
               <CircleAlertIcon />
-              <AlertDescription className='flex flex-col items-start gap-2'>
-                <p>{copy.failed}</p>
-                {/* Where stopping to follow it is most wanted: the issue cannot be read. Under the words, not beside
-                    them, so the message keeps the alert's width. */}
-                {task.can.handle ? (
-                  <UnlinkTaskButton
-                    task={task}
-                    onChanged={onChanged}
-                    variant='outline'
-                    size='xs'
-                    className='text-foreground'
-                  />
-                ) : null}
-              </AlertDescription>
+              <AlertDescription>{copy.failed}</AlertDescription>
             </Alert>
           ) : null}
           {/* On a page (not in the dialog, whose footer has it) the way to stop following it closes the section. */}
-          {!inDialog && task.can.handle && external.syncStatus !== 'failed' ? (
+          {!inDialog && task.can.handle ? (
             <div>
               <UnlinkTaskButton task={task} onChanged={onChanged} />
             </div>

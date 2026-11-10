@@ -616,8 +616,7 @@ function TaskPageContent({
                       {t('support.actions.delete')}
                     </Button>
                   ) : null}
-                  {/* While the issue cannot be read, the failure's alert offers it instead. */}
-                  {task.can.handle && task.external.syncStatus !== 'failed' ? (
+                  {task.can.handle ? (
                     <UnlinkTaskButton
                       task={task}
                       onChanged={refreshAll}
