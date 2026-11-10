@@ -2687,7 +2687,6 @@ const zhCN: AppResource = {
           '任务会变回普通任务，保留现在的标题、描述和完成状态，之后不再随 {{platform}} 更新，可以在这里编辑。{{platform}} 上的 {{key}} 不受影响。',
         keep: '保留关联',
       },
-      details: '查看详情',
       syncedAt: '{{time}} 已同步',
       failed:
         'GitHub 上找不到这个 Issue 或 PR，或令牌无权访问。恢复前任务内容保持不变。',

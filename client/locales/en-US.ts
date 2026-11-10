@@ -2895,7 +2895,6 @@ const enUS = {
           'The task becomes an ordinary task, keeping its title, description and whether it is done as they are now. It no longer follows {{platform}} and can be edited here. {{key}} on {{platform}} is not changed.',
         keep: 'Keep following',
       },
-      details: 'View details',
       syncedAt: 'Read {{time}}',
       failed:
         'GitHub no longer shows this issue or pull request, or the token cannot see it. The task stays as it was until it can.',

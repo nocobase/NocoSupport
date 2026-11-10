@@ -5,7 +5,6 @@ import {
   ExternalLinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PanelRightOpenIcon,
   TicketIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -317,12 +316,15 @@ function TaskRowMenu({
         <DropdownMenuGroup>
           {external ? (
             <>
-              <DropdownMenuItem
-                render={<Link to={to} state={EXTERNAL_TASK_STATE} />}
-              >
-                <PanelRightOpenIcon />
-                {t('tasks.external.details')}
-              </DropdownMenuItem>
+              {/* As an ordinary task's Edit: its dialog edits what stays here (owner, due time, tickets). */}
+              {canEdit ? (
+                <DropdownMenuItem
+                  render={<Link to={to} state={EXTERNAL_TASK_STATE} />}
+                >
+                  <PencilIcon />
+                  {t('support.actions.edit')}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 render={
                   <a

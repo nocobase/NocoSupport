@@ -1040,7 +1040,7 @@ describe('tasks list', () => {
     );
     await user.click(
       await screen.findByRole('menuitem', {
-        name: enUS.tasks.external.details,
+        name: enUS.support.actions.edit,
       }),
     );
 

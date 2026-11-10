@@ -7,7 +7,7 @@ import {
   ClockAlertIcon,
   CopyIcon,
   MoreHorizontalIcon,
-  PanelRightOpenIcon,
+  PencilIcon,
   UnlinkIcon,
 } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
@@ -491,8 +491,8 @@ export function TicketTasksCard({
                       className='w-auto min-w-32'
                     >
                       <DropdownMenuGroup>
-                        {task.external && openable ? (
-                          // A task on another platform has no page: its dialog shows what stays here.
+                        {task.external && openable && canHandle ? (
+                          // A task on another platform has no page: its dialog edits what stays here.
                           <DropdownMenuItem
                             render={
                               <Link
@@ -504,8 +504,8 @@ export function TicketTasksCard({
                               />
                             }
                           >
-                            <PanelRightOpenIcon />
-                            {t('tasks.external.details')}
+                            <PencilIcon />
+                            {t('support.actions.edit')}
                           </DropdownMenuItem>
                         ) : null}
                         <DropdownMenuItem

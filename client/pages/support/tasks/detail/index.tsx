@@ -22,6 +22,7 @@ import {
   useNavigate,
   useOutletContext,
   useParams,
+  useResolvedPath,
 } from 'react-router';
 
 import { BackButton } from '#components/back-button';
@@ -102,6 +103,7 @@ function TaskPageContent({
   const location = useLocation();
   const navigate = useNavigate();
   const now = useNow();
+  const resolvedTask = useResolvedPath('.');
   const parent = useOutletContext<Partial<TasksOutletContext> | undefined>();
   const reloadView = parent?.reload;
   const focusAfterDelete = parent?.focusAfterDelete;
@@ -533,10 +535,18 @@ function TaskPageContent({
   // A task on GitHub has no page (`.agents/rules/external-tasks.md`): GitHub shows what it says, and its route — from a
   // row's menu, a notice, a link kept from before — is a dialog over the view for what stays here, its owner and due
   // time, and for stopping following the issue, after which it is ours again and its page shows.
+  const taskPath = resolvedTask.pathname.replace(/\/+$/u, '');
   const external = task
     ? Boolean(task.external)
     : (location.state as Partial<typeof EXTERNAL_TASK_STATE> | null)
         ?.externalTask === true;
+  // A linked ticket opened from the dialog is a page of its own (`tickets/:ticketId` under this route): the dialog,
+  // modal, would cover it, so it steps aside until the ticket's back button returns here.
+  const ticketOpen = location.pathname
+    .slice(taskPath.length)
+    .startsWith('/tickets/');
+  if (external && ticketOpen)
+    return outletContext ? <Outlet context={outletContext} /> : <></>;
   if (external)
     return (
       <>
