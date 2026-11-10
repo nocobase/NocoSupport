@@ -42,7 +42,8 @@ import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
 // left; what it is for, as chips, and who has it are on the right.
 
-const CHIP =
+/** A chip on a task's row: a ticket, or where the task lives. The ticket card's preview draws the latter the same. */
+export const CHIP =
   'inline-flex h-6 min-w-0 shrink items-center gap-1.5 rounded-md border bg-background px-2 text-xs';
 
 /**

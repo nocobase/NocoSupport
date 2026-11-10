@@ -4,8 +4,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
-  CircleDotIcon,
-  GitPullRequestIcon,
   ClockAlertIcon,
   CopyIcon,
   MoreHorizontalIcon,
@@ -50,6 +48,7 @@ import { LoadMoreRows } from '../load-more-rows.js';
 import { useTasksChanged } from '../live.js';
 import { useBatchedList } from '../use-batched-list.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
+import { CHIP } from './list-rows.js';
 import { externalCheckbox } from './task-checkbox.js';
 import { TASK_CHECKBOX, TaskMark } from './task-mark.js';
 import { TaskSource } from './task-source.js';
@@ -111,13 +110,16 @@ function TaskPreview({
       </div>
       {/* Where it lives: the issue or pull request, and when it cannot be read, why. */}
       {task.external ? (
-        <div className='flex flex-col gap-1 pl-6 text-xs'>
-          <span className='flex min-w-0 items-center gap-1.5 text-muted-foreground'>
-            {task.external.kind === 'pull' ? (
-              <GitPullRequestIcon aria-hidden='true' className='size-3.5' />
-            ) : (
-              <CircleDotIcon aria-hidden='true' className='size-3.5' />
+        <div className='flex flex-col items-start gap-1 pl-6 text-xs'>
+          {/* As the tasks list shows it. */}
+          <span
+            className={cn(
+              CHIP,
+              'max-w-full text-muted-foreground',
+              task.external.syncStatus === 'failed' &&
+                'border-destructive/50 text-destructive',
             )}
+          >
             <span className='truncate'>{task.external.key}</span>
           </span>
           {task.external.syncStatus === 'failed' ? (
