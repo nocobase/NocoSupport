@@ -105,6 +105,8 @@ function answers(call: ApiCall): unknown {
     return {
       data: {
         ...pending,
+        // As the API answers: the sender is in the snapshot, not beside it as in the list.
+        from: undefined,
         snapshot: {
           ready: true,
           message: {
@@ -257,7 +259,6 @@ it('ignores a mail and, if asked, its sender from now on, saying what else went 
         ? {
             data: {
               ...(response as { data: { snapshot: { message: object } } }).data,
-              from,
               snapshot: {
                 ready: true,
                 message: {

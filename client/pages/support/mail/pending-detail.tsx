@@ -228,8 +228,11 @@ function PendingBody({
   });
   // A sender who is already a contact starts the form chosen: their company and themselves.
   const known = item.senderContact;
-  // Ignoring a stranger's mail may ignore that sender from now on; a contact's never.
-  const ignorable = known ? null : senderRules(item.from?.address);
+  // Ignoring a stranger's mail may ignore that sender from now on; a contact's never. The detail carries the sender
+  // only in its snapshot: the list's `from` is not part of it.
+  const ignorable = known
+    ? null
+    : senderRules(item.snapshot.message.from?.address);
   const [ignoreSender, setIgnoreSender] = useState<
     'none' | 'address' | 'domain'
   >('none');
