@@ -3822,6 +3822,8 @@ const zhCN: AppResource = {
       orderedList: '有序列表',
       quote: '引用',
       insertFile: '在此处插入图片或文件',
+      fullscreen: '全屏编辑',
+      exitFullscreen: '退出全屏',
       emoji: '表情',
       link: '链接',
       linkAddress: '链接地址',

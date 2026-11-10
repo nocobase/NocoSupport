@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -129,6 +129,51 @@ describe('the description editor', () => {
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(expect.stringContaining('🙏')),
     );
+  });
+
+  it('fills the window from its toolbar, and Escape brings it back without reaching the composer', async () => {
+    const onEscape = vi.fn();
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='Thanks'
+        onChange={() => undefined}
+        onEscape={onEscape}
+      />,
+      options,
+    );
+    const frame = async () =>
+      (await screen.findByRole('textbox', { name: 'Description' })).closest(
+        '[data-slot=rich-text-editor]',
+      )!;
+    const host = (await frame()).parentElement;
+    expect(await frame()).not.toHaveAttribute('data-fullscreen');
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: enUS.attachments.editor.fullscreen,
+      }),
+    );
+    // Over the page, out of the layers around it.
+    expect(await frame()).toHaveAttribute('data-fullscreen');
+    expect(await frame()).toHaveClass('fixed', 'inset-0');
+    expect((await frame()).parentElement).toBe(document.body);
+    // Escape leaves full screen, back where it stood, and goes no further.
+    const textbox = screen.getByRole('textbox', { name: 'Description' });
+    act(() => textbox.focus());
+    await userEvent.keyboard('{Escape}');
+    expect(await frame()).not.toHaveAttribute('data-fullscreen');
+    expect((await frame()).parentElement).toBe(host);
+    expect(onEscape).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: enUS.attachments.editor.fullscreen }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Description' }),
+    ).toHaveTextContent('Thanks');
+    // Out of full screen, Escape is the composer's again.
+    await userEvent.keyboard('{Escape}');
+    expect(onEscape).toHaveBeenCalledOnce();
   });
 
   it('puts a link in from its toolbar, and takes only web and mail addresses', async () => {

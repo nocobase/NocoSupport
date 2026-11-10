@@ -21,6 +21,7 @@ import {
   type RichTextLabels,
   type RichTextMention,
   RichTextToolbar,
+  RichTextFullscreenButton,
   RichTextToolbarButton,
   RichTextToolbarSeparator,
 } from '#components/rich-text-editor';
@@ -264,6 +265,8 @@ export function DescriptionEditor({
       orderedList: t('attachments.editor.orderedList'),
       quote: t('attachments.editor.quote'),
     },
+    fullscreen: t('attachments.editor.fullscreen'),
+    exitFullscreen: t('attachments.editor.exitFullscreen'),
   };
 
   return (
@@ -314,6 +317,7 @@ export function DescriptionEditor({
                 />
               </>
             ) : null}
+            <RichTextFullscreenButton labels={labels} />
           </RichTextToolbar>
         )}
       />

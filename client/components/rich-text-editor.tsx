@@ -16,16 +16,21 @@ import {
   CodeIcon,
   ItalicIcon,
   ListIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   ListOrderedIcon,
   QuoteIcon,
   StrikethroughIcon,
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import {
+  createContext,
   type ReactElement,
   type ReactNode,
   type Ref,
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -83,6 +88,9 @@ export interface RichTextLabels {
   readonly toolbar: string;
   readonly uploading: string;
   readonly tools: Readonly<Record<RichTextTool, string>>;
+  /** The full-screen button, as it enters and as it leaves. */
+  readonly fullscreen?: string;
+  readonly exitFullscreen?: string;
 }
 
 const defaultRichTextLabels: RichTextLabels = {
@@ -99,7 +107,17 @@ const defaultRichTextLabels: RichTextLabels = {
     orderedList: 'Numbered list',
     quote: 'Quote',
   },
+  fullscreen: 'Full screen',
+  exitFullscreen: 'Exit full screen',
 };
+
+/**
+ * Whether the editor around a toolbar fills the window, and how to change it; `RichTextFullscreenButton` reads it.
+ */
+const FullscreenContext = createContext<{
+  readonly on: boolean;
+  readonly set: (on: boolean) => void;
+} | null>(null);
 
 export interface RichTextEditorProps {
   /** Markdown. The editor follows changes that did not come from itself (a reset, a reload after a conflict). */
@@ -191,6 +209,25 @@ export function RichTextEditor({
   const listId = useId();
   const [list, setList] = useState<MentionListState | null>(null);
   const [uploading, setUploading] = useState(0);
+  // Filling the window to write at length; Escape or the button brings it back. The page's layers (a sticky composer,
+  // an isolated main column) would keep the editor under the sidebar where it stands, so it goes to the top of the
+  // page meanwhile: to the body, or to the open drawer or dialog it is in, outside which nothing can be used.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const fullscreen = portal !== null;
+  const fullscreenState = useMemo(
+    () => ({
+      on: fullscreen,
+      set: (on: boolean) =>
+        setPortal(
+          on
+            ? (frameRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+                document.body)
+            : null,
+        ),
+    }),
+    [fullscreen],
+  );
   const lastEmittedRef = useRef(value);
 
   // The extensions are created once; they reach the current props and list through this.
@@ -339,40 +376,80 @@ export function RichTextEditor({
     [editor],
   );
 
-  return (
-    <Tiptap editor={editor}>
+  // Back from full screen, the caret stays where it was.
+  const wasFullscreenRef = useRef(fullscreen);
+  useEffect(() => {
+    if (wasFullscreenRef.current === fullscreen) return;
+    wasFullscreenRef.current = fullscreen;
+    editor.commands.focus();
+  }, [editor, fullscreen]);
+
+  const frame = (
+    <div
+      ref={frameRef}
+      className={cn(
+        'relative rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
+        disabled && 'opacity-60',
+        !fullscreen && className,
+        // Over the whole window (over a dialog's box, where the dialog is moved into place), the text in a readable
+        // column that scrolls; the class the caller gave is for its place in the page, which this is not.
+        fullscreen &&
+          'fixed inset-0 z-50 flex flex-col rounded-none border-0 bg-background focus-within:ring-0 dark:bg-background',
+      )}
+      data-slot='rich-text-editor'
+      data-fullscreen={fullscreen ? '' : undefined}
+      // Escape leaves full screen first, before the composer or a surrounding drawer hears it; an open mention
+      // list closes on its own first.
+      onKeyDownCapture={(event) => {
+        if (
+          fullscreen &&
+          !open &&
+          event.key === 'Escape' &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          setPortal(null);
+        }
+      }}
+    >
+      {open ? (
+        <MentionList
+          id={listId}
+          state={list}
+          placement={mentionPlacement}
+          labels={labels}
+          onActive={(active) => setList({ ...list, active })}
+        />
+      ) : null}
+      {toolbar === true ? (
+        <RichTextDefaultToolbar labels={labels} />
+      ) : typeof toolbar === 'function' ? (
+        toolbar(editor)
+      ) : null}
       <div
         className={cn(
-          'relative rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
-          disabled && 'opacity-60',
-          className,
+          fullscreen &&
+            'min-h-0 flex-1 overflow-y-auto [&_.ProseMirror]:mx-auto [&_.ProseMirror]:max-h-none [&_.ProseMirror]:min-h-full [&_.ProseMirror]:max-w-3xl [&_.ProseMirror]:overflow-visible [&_.ProseMirror]:py-6',
         )}
-        data-slot='rich-text-editor'
       >
-        {open ? (
-          <MentionList
-            id={listId}
-            state={list}
-            placement={mentionPlacement}
-            labels={labels}
-            onActive={(active) => setList({ ...list, active })}
-          />
-        ) : null}
-        {toolbar === true ? (
-          <RichTextDefaultToolbar labels={labels} />
-        ) : typeof toolbar === 'function' ? (
-          toolbar(editor)
-        ) : null}
         <EditorContent editor={editor} />
-        {uploading > 0 ? (
-          <p
-            role='status'
-            className='border-t px-3 py-1 text-xs text-muted-foreground'
-          >
-            {labels.uploading}
-          </p>
-        ) : null}
       </div>
+      {uploading > 0 ? (
+        <p
+          role='status'
+          className='border-t px-3 py-1 text-xs text-muted-foreground'
+        >
+          {labels.uploading}
+        </p>
+      ) : null}
+    </div>
+  );
+  return (
+    <Tiptap editor={editor}>
+      <FullscreenContext value={fullscreenState}>
+        {portal ? createPortal(frame, portal) : frame}
+      </FullscreenContext>
     </Tiptap>
   );
 }
@@ -710,7 +787,36 @@ export function RichTextToolbarSeparator(): ReactElement {
   return <span aria-hidden='true' className='mx-0.5 h-4 w-px bg-border' />;
 }
 
-/** The toolbar `RichTextEditor` shows by default: the inline tools, then the block tools. */
+/**
+ * At the toolbar's end: fills the window with the editor to write at length, and brings it back. Escape brings it back
+ * too.
+ */
+export function RichTextFullscreenButton({
+  labels = defaultRichTextLabels,
+}: {
+  readonly labels?: RichTextLabels;
+}): ReactElement | null {
+  const state = useContext(FullscreenContext);
+  if (!state) return null;
+  const label = state.on
+    ? (labels.exitFullscreen ?? defaultRichTextLabels.exitFullscreen!)
+    : (labels.fullscreen ?? defaultRichTextLabels.fullscreen!);
+  const Icon = state.on ? Minimize2Icon : Maximize2Icon;
+  return (
+    <Toggle
+      aria-label={label}
+      title={label}
+      pressed={state.on}
+      onMouseDown={(event) => event.preventDefault()}
+      onPressedChange={(on) => state.set(on)}
+      className='ml-auto size-6 min-w-6 rounded-md px-0 text-muted-foreground aria-pressed:text-foreground [&_svg:not([class*=size-])]:size-3.5'
+    >
+      <Icon aria-hidden='true' />
+    </Toggle>
+  );
+}
+
+/** The toolbar `RichTextEditor` shows by default: the inline tools, then the block tools, and full screen at its end. */
 export function RichTextDefaultToolbar({
   labels = defaultRichTextLabels,
 }: {
@@ -720,6 +826,7 @@ export function RichTextDefaultToolbar({
     <RichTextToolbar label={labels.toolbar}>
       <RichTextInlineTools labels={labels} />
       <RichTextBlockTools labels={labels} />
+      <RichTextFullscreenButton labels={labels} />
     </RichTextToolbar>
   );
 }

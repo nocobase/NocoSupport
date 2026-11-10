@@ -4095,6 +4095,8 @@ const enUS = {
       orderedList: 'Numbered list',
       quote: 'Quote',
       insertFile: 'Insert an image or file here',
+      fullscreen: 'Full screen',
+      exitFullscreen: 'Exit full screen',
       emoji: 'Emoji',
       link: 'Link',
       linkAddress: 'Link address',

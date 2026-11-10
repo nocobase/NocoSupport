@@ -276,7 +276,7 @@
     a[href]
   ):focus-visible:not([aria-invalid='true']),
 label:has(> .sr-only:focus-visible),
-[data-slot='rich-text-editor']:focus-within,
+[data-slot='rich-text-editor']:not([data-fullscreen]):focus-within,
 [data-slot='combobox-chips']:focus-within:not(:has([aria-invalid='true'])),
 [data-slot='input-group']:has(
     [data-slot='input-group-control']:focus-visible
