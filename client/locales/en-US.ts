@@ -2774,6 +2774,7 @@ const enUS = {
       unlinked: 'Unlinked task {{number}} "{{title}}"',
       copyLink: 'Copy task link',
       unlinkAction: 'Unlink',
+      unlinkConfirm: 'Unlink task {{number}} "{{title}}"?',
       markDone: 'Mark "{{title}}" as done',
       markNotDone: 'Mark "{{title}}" as not done',
       completeHint: 'Complete task',
@@ -2784,6 +2785,12 @@ const enUS = {
   },
 
   tasks: {
+    unlinkConfirm: {
+      description:
+        'The task and the ticket both stay; only the link between them goes. They can be linked again.',
+      confirm: 'Unlink',
+      keep: 'Keep linked',
+    },
     numberLabel: 'T-{{number}}',
     title: 'Tasks',
     description: "Tasks you own and everyone's, handled by due time.",
@@ -3057,6 +3064,7 @@ const enUS = {
       notLinked: '{{numbers}} not linked: {{reason}}',
       removed: 'Unlinked "{{number}}"',
       unlink: 'Unlink "{{number}}"',
+      unlinkConfirm: 'Unlink ticket "{{number}}"?',
       empty: 'No linked tickets.',
       failed: 'The ticket could not be linked. Try again later.',
       unlinkFailed: 'The ticket could not be unlinked. Try again later.',

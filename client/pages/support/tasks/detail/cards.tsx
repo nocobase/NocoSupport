@@ -36,6 +36,7 @@ import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import { SideCard } from '../side-card.js';
 import type { TaskDetail } from '../types.js';
 import { TaskDueField } from './due-field.js';
+import { UnlinkConfirm } from '../unlink-confirm.js';
 import { TaskStatusRow } from './status-row.js';
 
 const ID = 'task-card';
@@ -213,7 +214,7 @@ export function TaskPropertiesCard({
 
 /**
  * The tickets the task is linked to (design §3.4): each opens its own page among All tickets, or reads as plain text
- * when this page is itself opened over a ticket (one level of nesting, §3.1). Unlinking needs no confirmation.
+ * when this page is itself opened over a ticket (one level of nesting, §3.1). Unlinking asks first.
  */
 export function TaskTicketsCard({
   task,
@@ -242,6 +243,8 @@ export function TaskTicketsCard({
   const location = useLocation();
   const format = useTicketFormat();
   const [unlinking, setUnlinking] = useState<string | null>(null);
+  // The row whose ✕ asked to unlink, while the confirmation is open.
+  const [confirming, setConfirming] = useState<number | null>(null);
   const handle = task.can.handle;
   const tickets = task.tickets;
   // Back from a ticket opened over this task: focus its row again (A6), else Link ticket.
@@ -446,7 +449,9 @@ export function TaskTicketsCard({
                             'absolute top-1.5 right-1 z-10 bg-hover text-muted-foreground opacity-0 transition-opacity group-hover/ticket:opacity-100 focus-visible:opacity-100',
                             unlinking === ticket.id && 'opacity-100',
                           )}
-                          onClick={() => void unlink(index)}
+                          onClick={() => {
+                            if (!unlinking) setConfirming(index);
+                          }}
                         />
                       }
                     >
@@ -462,6 +467,21 @@ export function TaskTicketsCard({
           })}
         </ul>
       )}
+      <UnlinkConfirm
+        title={
+          confirming !== null && tickets[confirming]
+            ? t('tasks.links.unlinkConfirm', {
+                number: format.number(tickets[confirming].number),
+              })
+            : null
+        }
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          const index = confirming;
+          setConfirming(null);
+          if (index !== null) void unlink(index);
+        }}
+      />
     </SideCard>
   );
 }

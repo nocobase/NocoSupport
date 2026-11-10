@@ -1849,6 +1849,54 @@ describe("ticket's 任务 card", () => {
     );
   });
 
+  it('asks before taking a task off the ticket, and only then unlinks it', async () => {
+    await render('/card');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.unlinkAction,
+      }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(
+      within(confirm).getByText(enUS.tasks.unlinkConfirm.description),
+    ).toBeInTheDocument();
+    const unlinked = () =>
+      api.mock.calls.filter(
+        ([call]) =>
+          call.method === 'DELETE' && call.path === 'tickets/t-1/tasks/k-1',
+      ).length;
+    expect(unlinked()).toBe(0);
+    // Keeping it closes the question and sends nothing.
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: enUS.tasks.unlinkConfirm.keep,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(unlinked()).toBe(0);
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.support.actions.moreActions }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.tasks.unlinkAction,
+      }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: enUS.tasks.unlinkConfirm.confirm,
+      }),
+    );
+    await waitFor(() => expect(unlinked()).toBe(1));
+  });
+
   it('focuses a newly linked task once, and later reloads leave focus where the user is', async () => {
     await render('/card-focus');
 

@@ -2572,6 +2572,7 @@ const zhCN: AppResource = {
       linked: '已关联任务 {{number}}“{{title}}”',
       copyLink: '复制任务链接',
       unlinkAction: '取消关联',
+      unlinkConfirm: '取消关联任务 {{number}}“{{title}}”？',
       unlinked: '已取消关联任务 {{number}}“{{title}}”',
       markDone: '标记“{{title}}”为已完成',
       markNotDone: '标记“{{title}}”为未完成',
@@ -2583,6 +2584,11 @@ const zhCN: AppResource = {
   },
 
   tasks: {
+    unlinkConfirm: {
+      description: '任务和工单都会保留，只是不再关联，之后可以重新关联。',
+      confirm: '取消关联',
+      keep: '保留关联',
+    },
     numberLabel: 'T-{{number}}',
     title: '任务',
     description: '你负责的和全部任务，按截止时间处理。',
@@ -2839,6 +2845,7 @@ const zhCN: AppResource = {
       notLinked: '{{numbers}} 没有关联：{{reason}}',
       removed: '已取消关联“{{number}}”',
       unlink: '取消关联“{{number}}”',
+      unlinkConfirm: '取消关联工单“{{number}}”？',
       empty: '还没有关联工单。',
       failed: '关联失败，请稍后重试。',
       unlinkFailed: '取消关联失败，请稍后重试。',

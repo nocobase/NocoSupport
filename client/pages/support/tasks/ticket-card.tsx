@@ -38,6 +38,7 @@ import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { platformCopyKey } from './platform-copy.js';
+import { UnlinkConfirm } from './unlink-confirm.js';
 import { AddTaskMenu } from './add-task-menu.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { relativeTime } from '../list-row-styles.js';
@@ -238,6 +239,8 @@ export function TicketTasksCard({
     'tasks',
   );
   const [unlinking, setUnlinking] = useState<string | null>(null);
+  // The task whose menu asked to unlink it, while the confirmation is open.
+  const [confirming, setConfirming] = useState<number | null>(null);
   const { toggling, toggle } = useToggleTask({
     changed: onChanged,
     settled: reload,
@@ -526,7 +529,9 @@ export function TicketTasksCard({
                           )}
                         </DropdownMenuItem>
                         {task.canUnlink ? (
-                          <DropdownMenuItem onClick={() => void unlink(index)}>
+                          <DropdownMenuItem
+                            onClick={() => setConfirming(index)}
+                          >
                             <UnlinkIcon />
                             {t('tickets.tasks.unlinkAction')}
                           </DropdownMenuItem>
@@ -565,6 +570,24 @@ export function TicketTasksCard({
       actions={actions}
     >
       {content}
+      <UnlinkConfirm
+        title={
+          confirming !== null && tasks?.[confirming]
+            ? t('tickets.tasks.unlinkConfirm', {
+                number: t('tasks.numberLabel', {
+                  number: tasks[confirming].number,
+                }),
+                title: tasks[confirming].title,
+              })
+            : null
+        }
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          const index = confirming;
+          setConfirming(null);
+          if (index !== null) void unlink(index);
+        }}
+      />
     </SideCard>
   );
 }
