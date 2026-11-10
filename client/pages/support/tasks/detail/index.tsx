@@ -550,7 +550,7 @@ function TaskPageContent({
                   // At the far end from Open on the platform, as a page keeps Delete apart from what opens.
                   <Button
                     variant='ghost'
-                    className='mr-auto text-destructive hover:text-destructive'
+                    className='mr-auto -ml-2 text-destructive hover:text-destructive'
                     onClick={() => {
                       setDeleteError(undefined);
                       setDeleting('confirm');
