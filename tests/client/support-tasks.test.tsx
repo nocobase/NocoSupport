@@ -1430,6 +1430,10 @@ describe("ticket's 任务 card", () => {
       name: enUS.tickets.tasks.markDone.replace('{{title}}', summary.title),
     });
     expect(box).not.toBeChecked();
+    // Overdue is a red clock in the card's narrow room, saying since when.
+    expect(
+      screen.getByText(new RegExp(`^${enUS.tasks.due.overdue} · `, 'u')),
+    ).toHaveClass('sr-only');
     expect(screen.queryByText(enUS.tasks.status.todo)).toBeNull();
     // Hovering the mark says what pressing it does.
     await userEvent.hover(box);

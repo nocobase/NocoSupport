@@ -4,6 +4,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
+  ClockAlertIcon,
   CopyIcon,
   MoreHorizontalIcon,
   SlidersHorizontalIcon,
@@ -36,7 +37,6 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
-import { OverdueBadge } from '../badges.js';
 import { AddTaskMenu } from './add-task-menu.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { relativeTime } from '../list-row-styles.js';
@@ -397,7 +397,9 @@ export function TicketTasksCard({
                       </span>
                     )}
                   </div>
-                  {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+                  {isOverdue(task, now) && task.dueAt ? (
+                    <OverdueClock dueAt={task.dueAt} />
+                  ) : null}
                   {task.owner ? (
                     <span
                       className='relative z-10 flex shrink-0'
@@ -509,5 +511,25 @@ export function TicketTasksCard({
     >
       {content}
     </SideCard>
+  );
+}
+
+/** Overdue, in the card's narrow room: a red clock, saying since when on hover and to screen readers. */
+function OverdueClock({ dueAt }: { readonly dueAt: string }): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const label = `${t('tasks.due.overdue')} · ${format.dateTime(dueAt)}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className='relative z-10 flex shrink-0 text-destructive' />
+        }
+      >
+        <ClockAlertIcon aria-hidden='true' className='size-4' />
+        <span className='sr-only'>{label}</span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
