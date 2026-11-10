@@ -95,6 +95,16 @@ const AppView = z
   })
   .meta({ ref: 'SupportGithubApp' });
 
+const RepositoriesInput = z.strictObject({
+  token: z.string().trim().min(1).max(1024).optional().meta({
+    description: 'A token not saved yet; left out, the saved one.',
+  }),
+});
+
+const GithubRepositoryView = z
+  .strictObject({ fullName: z.string(), private: z.boolean() })
+  .meta({ ref: 'SupportGithubSettingsRepository' });
+
 const WebhookSetup = z
   .strictObject({
     path: z.string().meta({
@@ -313,6 +323,45 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         Boolean(existing),
       );
       return c.json({ data: appView(await service.app()) });
+    },
+  );
+
+  // A POST so that a token not saved yet goes in the body, never in a URL.
+  routes.post(
+    '/supportGithub/repositories',
+    authenticate,
+    authorization,
+    requireSettings(GITHUB_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'List the repositories a token can read',
+      operationId: 'listSupportGithubRepositories',
+      description:
+        'To pick the default repository from while the connection is set up: with the token typed, before it is saved, or the saved one. Empty when there is neither, or GitHub refuses the token. Requires `support.github` `update`.',
+      responses: {
+        '200': dataResponse(
+          GithubRepositoryView.array(),
+          'The repositories that take issues, most recently changed first.',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', RepositoriesInput),
+    async (c) => {
+      const { token: typed } = c.req.valid('json');
+      const service = github();
+      const saved = typed ? undefined : await service.app();
+      if (!typed && !saved) return c.json({ data: [] });
+      try {
+        const token = typed ?? service.open(str(saved?.token));
+        return c.json({
+          data: await service.gatewayFor(token).repositories(),
+        });
+      } catch (error) {
+        // A token GitHub refuses is told on saving; here it only offers nothing.
+        if (error instanceof GithubApiError) return c.json({ data: [] });
+        throw error;
+      }
     },
   );
 

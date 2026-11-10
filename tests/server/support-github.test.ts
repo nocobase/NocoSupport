@@ -319,6 +319,33 @@ test('a new issue is offered the repositories the token reaches that take issues
   ).toEqual([]);
 });
 
+test('settings list the repositories of a token typed before it is saved, or of the saved one', async ({
+  testApp,
+}) => {
+  const { lead, agent } = await world(testApp);
+  const repos = [
+    { fullName: 'noco/app', private: true },
+    { fullName: 'Noco/Docs', private: false },
+  ];
+  const list = (json: object) =>
+    send(lead, 'POST', '/supportGithub/repositories', json);
+  expect((await list({ token: GOOD_TOKEN })).body.data).toEqual(repos);
+  expect((await list({})).body.data).toEqual(repos);
+  // A token GitHub refuses offers nothing; saving it is where that is said.
+  const refused = await list({ token: 'github_pat_bad' });
+  expect(refused.status).toBe(200);
+  expect(refused.body.data).toEqual([]);
+  expect(
+    (
+      await send(agent, 'POST', '/supportGithub/repositories', {
+        token: GOOD_TOKEN,
+      })
+    ).status,
+  ).toBe(403);
+  await send(lead, 'DELETE', '/supportGithub');
+  expect((await list({})).body.data).toEqual([]);
+});
+
 test('every route is declared', async ({ app }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
 });

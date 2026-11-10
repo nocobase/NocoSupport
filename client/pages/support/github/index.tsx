@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -21,7 +21,7 @@ import { useListData } from '#hooks/use-list-data';
 import { SecretField } from '../api-clients/secret-field.js';
 import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import { RepoField } from './repo-field.js';
+import { type GithubRepository, RepoField } from './repo-field.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -90,6 +90,7 @@ function AppForm({
   const [token, setToken] = useState('');
   const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
   const [disconnecting, setDisconnecting] = useState(false);
+  const repoOptions = useRepoOptions(token.trim(), editable && app.configured);
   const [errors, setErrors] = useState<{
     token?: string;
     repo?: string;
@@ -214,6 +215,7 @@ function AppForm({
               value={defaultRepo}
               placeholder='owner/repository'
               invalid={Boolean(errors.repo)}
+              options={repoOptions}
               onChange={(value) => {
                 setDefaultRepo(value);
                 if (errors.repo) setErrors({});
@@ -279,6 +281,47 @@ function AppForm({
       />
     </section>
   );
+}
+
+/**
+ * The repositories to offer as the default: those of the token being typed, once typing pauses, or of the saved one.
+ * Settings read them themselves, as the list tasks use knows only the saved token, and only once it is saved.
+ */
+function useRepoOptions(
+  typed: string,
+  saved: boolean,
+): readonly GithubRepository[] {
+  const api = useApiClient();
+  const [options, setOptions] = useState<readonly GithubRepository[]>([]);
+  useEffect(() => {
+    if (!typed && !saved) return;
+    let current = true;
+    const timer = window.setTimeout(
+      () => {
+        api
+          .request<{ data: readonly GithubRepository[] }>({
+            path: 'supportGithub/repositories',
+            method: 'POST',
+            json: typed ? { token: typed } : {},
+          })
+          .then(
+            (answer) => {
+              if (current) setOptions(answer.data);
+            },
+            // Only suggestions: the field still takes a name typed.
+            () => {
+              if (current) setOptions([]);
+            },
+          );
+      },
+      typed ? 400 : 0,
+    );
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [api, typed, saved]);
+  return typed || saved ? options : [];
 }
 
 function WebhookSetup({

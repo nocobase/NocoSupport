@@ -12,7 +12,7 @@ import {
 } from '#components/ui/input-group';
 import { useListData } from '#hooks/use-list-data';
 
-interface GithubRepository {
+export interface GithubRepository {
   readonly fullName: string;
   readonly private: boolean;
 }
@@ -38,6 +38,7 @@ export function RepoField({
   ariaLabel,
   required,
   className,
+  options,
 }: {
   readonly id: string;
   readonly value: string;
@@ -49,13 +50,15 @@ export function RepoField({
   readonly ariaLabel?: string;
   readonly required?: boolean;
   readonly className?: string;
+  /** The list to offer, when its owner reads it some other way, as settings do with a token not saved yet. */
+  readonly options?: readonly GithubRepository[];
 }): ReactElement {
   const { t } = useTranslation();
   const repos = useListData<{ data: readonly GithubRepository[] }>(
     'taskGithubRepositories',
-    { active: !disabled },
+    { active: !disabled && !options },
   );
-  const listed = repos.data?.data ?? [];
+  const listed = options ?? repos.data?.data ?? [];
   const typed = value.trim().toLowerCase();
   const exact = listed.some((repo) => repo.fullName.toLowerCase() === typed);
   // Only said once the list is known and has something: GitHub away, or nothing listed, says nothing either way.
@@ -66,6 +69,7 @@ export function RepoField({
     ? listed
     : listed.filter((repo) => repo.fullName.toLowerCase().includes(typed));
   const [open, setOpen] = useState(false);
+  const listOpen = open && shown.length > 0;
   return (
     <div className='flex flex-col gap-1'>
       <Autocomplete.Root
@@ -75,7 +79,7 @@ export function RepoField({
         disabled={disabled}
         openOnInputClick={offered}
         // Nothing to suggest leaves the field a plain input rather than an empty list over the form.
-        open={open && shown.length > 0}
+        open={listOpen}
         onOpenChange={setOpen}
         filteredItems={shown}
         itemToStringValue={(repo: GithubRepository) => repo.fullName}
@@ -88,6 +92,12 @@ export function RepoField({
             aria-label={ariaLabel}
             aria-required={required || undefined}
             aria-invalid={invalid || undefined}
+            // Base UI empties the field on Escape with no list open; here the name is the value, and Escape is left
+            // to close the dialog the field is in.
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !listOpen)
+                event.preventBaseUIHandler();
+            }}
             render={<InputGroupInput disabled={disabled} />}
           />
           {offered ? (

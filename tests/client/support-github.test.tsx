@@ -49,7 +49,7 @@ function settings(
       return put(call);
     if (call.method === 'DELETE' && call.path === 'supportGithub')
       return { data: unset };
-    if (call.method === 'GET' && call.path === 'taskGithubRepositories')
+    if (call.method === 'POST' && call.path === 'supportGithub/repositories')
       return {
         data: [
           { fullName: 'noco/app', private: true },
@@ -150,6 +150,31 @@ it('disconnects only once confirmed', async () => {
     ),
   );
   expect(await screen.findByText(copy.disconnected)).toBeInTheDocument();
+});
+
+it('offers the repositories of a token as soon as it is typed, before it is saved', async () => {
+  const api = settings(manager, unset);
+  const repo = await screen.findByLabelText(copy.defaultRepo);
+  // Nothing to offer before there is a token.
+  expect(
+    screen.queryByRole('button', { name: copy.pickRepo }),
+  ).not.toBeInTheDocument();
+  await userEvent.type(
+    screen.getByLabelText(new RegExp(copy.token)),
+    'github_pat_new',
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: copy.pickRepo }),
+  );
+  expect(await screen.findAllByRole('option')).toHaveLength(2);
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'POST',
+      path: 'supportGithub/repositories',
+      json: { token: 'github_pat_new' },
+    }),
+  );
+  expect(repo).toHaveValue('');
 });
 
 it('offers no disconnecting before there is a connection', async () => {
