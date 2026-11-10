@@ -101,7 +101,29 @@ export function adfToMarkdown(doc: unknown): string | null {
   return written.trim() ? written : null;
 }
 
-/** Markdown as an ADF document: a paragraph per blank-line-separated part, a line break per line. */
+/** A line's text, its Markdown links (`[name](https://…)`, an image's too) as text with a link mark. */
+function inlineOf(line: string): Node[] {
+  const nodes: Node[] = [];
+  const pattern = /!?\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/gu;
+  let at = 0;
+  for (const match of line.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    if (start > at) nodes.push({ type: 'text', text: line.slice(at, start) });
+    const href = match[2] ?? '';
+    nodes.push({
+      type: 'text',
+      text: match[1] || href,
+      marks: [{ type: 'link', attrs: { href } }],
+    });
+    at = start + match[0].length;
+  }
+  if (at < line.length) nodes.push({ type: 'text', text: line.slice(at) });
+  return nodes;
+}
+
+/**
+ * Markdown as an ADF document: a paragraph per blank-line-separated part, a line break per line, its links as links.
+ */
 export function markdownToAdf(markdown: string | null): Node | null {
   if (!markdown?.trim()) return null;
   const paragraphs = markdown
@@ -117,7 +139,7 @@ export function markdownToAdf(markdown: string | null): Node | null {
         .split('\n')
         .flatMap((line, index) => [
           ...(index > 0 ? [{ type: 'hardBreak' }] : []),
-          ...(line ? [{ type: 'text', text: line }] : []),
+          ...inlineOf(line),
         ]),
     })),
   };

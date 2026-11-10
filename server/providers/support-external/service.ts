@@ -405,14 +405,15 @@ export abstract class ExternalTaskService<Ref> {
     const files = this.supportsFiles
       ? await fileContents(await heldFiles(this.root(), 'task', taskId))
       : [];
-    const issue = await this.gatewayOf(app).createIssue(container, {
-      title: str(before.title),
-      body: await this.issueBody(
-        app,
-        before.description ? str(before.description) : null,
-        files,
-      ),
-    });
+    const issue = await this.newIssue(
+      app,
+      container,
+      {
+        title: str(before.title),
+        description: before.description ? str(before.description) : null,
+      },
+      files,
+    );
     await this.database.transaction(async (connection) => {
       const row = await this.internalTask(connection, taskId, issue);
       await writeFollowing(
@@ -437,6 +438,20 @@ export abstract class ExternalTaskService<Ref> {
     connection?: DatabaseConnection,
     /** The task's files, sent with it where the platform takes files. */
     files: readonly FileContent[] = [],
+  ): Promise<ExternalIssue> {
+    return this.newIssue(app, container, input, files, connection);
+  }
+
+  /**
+   * Where both ways of opening an issue meet: its description written by `issueBody`, then the issue. A platform that
+   * takes files only on an issue that exists (Jira) opens it first and sends them after.
+   */
+  protected async newIssue(
+    app: Row,
+    container: string,
+    input: { readonly title: string; readonly description: string | null },
+    files: readonly FileContent[],
+    connection?: DatabaseConnection,
   ): Promise<ExternalIssue> {
     return this.gatewayOf(app, connection).createIssue(container, {
       title: input.title,

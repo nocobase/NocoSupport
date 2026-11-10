@@ -10,6 +10,7 @@ import {
 import { adfToMarkdown, markdownToAdf } from './adf.js';
 
 const TIMEOUT_MS = 15_000;
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 export const JIRA_NOT_FOUND = 'JIRA_NOT_FOUND';
 export const JIRA_UNAUTHORIZED = 'JIRA_UNAUTHORIZED';
@@ -152,7 +153,7 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
 
   private async request(
     path: string,
-    init: { method?: string; json?: unknown } = {},
+    init: { method?: string; json?: unknown; form?: FormData } = {},
   ): Promise<Payload> {
     let response: Response;
     try {
@@ -167,9 +168,12 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
           ...(init.json === undefined
             ? {}
             : { 'content-type': 'application/json' }),
+          // Jira refuses an upload without it, as its guard against cross-site forms.
+          ...(init.form ? { 'x-atlassian-token': 'no-check' } : {}),
         },
         ...(init.json === undefined ? {} : { body: JSON.stringify(init.json) }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(init.form ? { body: init.form } : {}),
+        signal: AbortSignal.timeout(init.form ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
       });
     } catch {
       throw new JiraApiError(JIRA_UNREACHABLE, 0);
@@ -177,7 +181,10 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
     const { status } = response;
     if (response.ok) {
       const body = await response.text();
-      return body ? (JSON.parse(body) as Payload) : {};
+      if (!body) return {};
+      const parsed = JSON.parse(body) as unknown;
+      // An upload answers with the list of what it attached.
+      return Array.isArray(parsed) ? { values: parsed } : (parsed as Payload);
     }
     if (status === 401) throw new JiraApiError(JIRA_UNAUTHORIZED, status);
     // An issue or a project the account cannot see answers 404 too: Jira does not say which it is.
@@ -265,5 +272,40 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
       },
     });
     return this.issue({ key: str(made.key) });
+  }
+
+  /** A file attached to an issue, in its Attachments; the address it answers with opens it for who can see the issue. */
+  async attach(
+    key: string,
+    file: {
+      readonly filename: string;
+      readonly contentType: string;
+      readonly bytes: Uint8Array;
+    },
+  ): Promise<string> {
+    const form = new FormData();
+    form.append(
+      'file',
+      new Blob([file.bytes as Uint8Array<ArrayBuffer>], {
+        type: file.contentType,
+      }),
+      file.filename,
+    );
+    const body = await this.request(
+      `/rest/api/3/issue/${encodeURIComponent(key)}/attachments`,
+      { method: 'POST', form },
+    );
+    const attached = ((body.values ?? []) as Payload[])[0];
+    const content = str(attached?.content);
+    if (!content) throw new JiraApiError(JIRA_REFUSED, 200);
+    return content;
+  }
+
+  /** An issue's description written again. */
+  async describe(key: string, markdown: string | null): Promise<void> {
+    await this.request(`/rest/api/3/issue/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      json: { fields: { description: markdownToAdf(markdown) } },
+    });
   }
 }

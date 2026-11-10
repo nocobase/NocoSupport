@@ -4,10 +4,12 @@ import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import type { FileContent } from '../../support/files.js';
 import {
   ExternalTaskService,
   type ExternalLogger,
   str,
+  withoutAttachments,
 } from '../support-external/service.js';
 import {
   ExternalApiError,
@@ -91,6 +93,70 @@ export class SupportJiraService extends ExternalTaskService<JiraRef> {
 
   override labelOf(url: string, key: string): string {
     return jiraLabelOf(url, key);
+  }
+
+  override get supportsFiles(): boolean {
+    return true;
+  }
+
+  /**
+   * Jira takes files only on an issue that exists: it is opened with the description's links to our files as their
+   * names, then each file goes to its Attachments, and the description is written again with those links pointing there.
+   * An image reads as its link, since a description shows only images Jira's own editor placed. A file that does not
+   * go up is left out rather than undo the issue, which is already in Jira.
+   */
+  protected override async newIssue(
+    app: Row,
+    container: string,
+    input: { readonly title: string; readonly description: string | null },
+    files: readonly FileContent[],
+    connection?: DatabaseConnection,
+  ): Promise<ExternalIssue> {
+    const gateway = this.gatewayOf(app, connection) as
+      JiraGateway | DemoJiraGateway;
+    const issue = await gateway.createIssue(container, {
+      title: input.title,
+      body: withoutAttachments(input.description),
+    });
+    if (files.length === 0) return issue;
+    const attached = new Map<string, string>();
+    for (const file of files)
+      try {
+        attached.set(
+          file.id,
+          await gateway.attach(issue.label, {
+            filename: file.filename,
+            contentType: file.mimeType,
+            bytes: file.bytes,
+          }),
+        );
+      } catch (error) {
+        this.logger.warn(
+          { err: error, issue: issue.label, file: file.id },
+          'A file did not go to the new Jira issue.',
+        );
+      }
+    const description = input.description;
+    if (!description || !/\]\(attachment:\/\//u.test(description)) return issue;
+    const linked = withoutAttachments(
+      description.replace(
+        /!?\[([^\]]*)\]\(attachment:\/\/([^)\s]+)\)/gu,
+        (whole, name: string, id: string) => {
+          const url = attached.get(id);
+          return url ? `[${name}](${url})` : whole;
+        },
+      ),
+    );
+    try {
+      await gateway.describe(issue.label, linked);
+    } catch (error) {
+      this.logger.warn(
+        { err: error, issue: issue.label },
+        'The new Jira issue kept its description without links to its files.',
+      );
+      return issue;
+    }
+    return { ...issue, body: linked };
   }
 
   /** A link to another site than the connection's is refused, as an issue the account cannot see. */

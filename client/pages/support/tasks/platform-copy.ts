@@ -86,9 +86,9 @@ export function usePlatformCopy(
   ) as unknown as PlatformCopy;
 }
 
-/** Whether a new issue on the platform takes the task's files: Linear's API does, GitHub's does not. */
+/** Whether a new issue on the platform takes the task's files: Linear's and Jira's APIs do, GitHub's does not. */
 export const platformTakesFiles = (platform: string): boolean =>
-  platform === 'linear';
+  platform === 'linear' || platform === 'jira';
 
 /**
  * Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team's key on Linear, a

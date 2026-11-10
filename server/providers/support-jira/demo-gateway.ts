@@ -65,6 +65,17 @@ export class DemoJiraGateway implements ExternalGateway<JiraRef> {
     await this.repository(container);
     return demoJiraIssue(await this.nextNumber(), input);
   }
+
+  /** A made-up address on the made-up site: nothing is sent. */
+  attach(key: string, file: { readonly filename: string }): Promise<string> {
+    return Promise.resolve(
+      `${DEMO_JIRA_SITE}/secure/attachment/${key}/${encodeURIComponent(file.filename)}`,
+    );
+  }
+
+  describe(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 /** An open issue in the made-up project, keyed by its key: the demo's issues never move. */

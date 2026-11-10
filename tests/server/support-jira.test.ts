@@ -44,6 +44,8 @@ const PROJECTS = [
 let jira: Server;
 const issues = new Map<string, Issue>();
 const created: Record<string, any>[] = [];
+/** What reached an issue's Attachments. */
+const attachments: { key: string; name: string }[] = [];
 let ids = 10_000;
 let clock = Date.parse('2026-11-01T00:00:00Z');
 // As Jira writes it: an offset without its colon.
@@ -110,6 +112,37 @@ beforeAll(async () => {
               { id: '10001', name: 'Task', subtask: false, hierarchyLevel: 0 },
             ],
           });
+        return;
+      }
+      const attaching = /^\/rest\/api\/3\/issue\/([^/]+)\/attachments$/u.exec(
+        url.pathname,
+      );
+      if (attaching && request.method === 'POST') {
+        if (request.headers['x-atlassian-token'] !== 'no-check') {
+          send(403);
+          return;
+        }
+        const name = /filename="([^"]+)"/u.exec(raw)?.[1] ?? '';
+        attachments.push({ key: decodeURIComponent(attaching[1]!), name });
+        send(200, [
+          {
+            id: String(attachments.length),
+            filename: name,
+            content: `${SITE}/rest/api/3/attachment/content/${attachments.length}`,
+          },
+        ]);
+        return;
+      }
+      const updating = /^\/rest\/api\/3\/issue\/([^/]+)$/u.exec(url.pathname);
+      if (updating && request.method === 'PUT') {
+        const target = find(decodeURIComponent(updating[1]!));
+        if (!target) {
+          send(404);
+          return;
+        }
+        const body = JSON.parse(raw) as { fields: Record<string, unknown> };
+        target.fields.description = body.fields.description;
+        send(204);
         return;
       }
       if (url.pathname === '/rest/api/3/issue' && request.method === 'POST') {
@@ -483,4 +516,57 @@ test("the demo's Jira connection plays Jira with its made-up project", async ({
   expect(
     (await send(lead, 'PUT', '/supportJira', { defaultRepo: 'SUP' })).body.data,
   ).toMatchObject({ demo: true });
+});
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+]);
+
+test('a new Jira issue takes the task’s files: attached once it exists, its description linking them there', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  await send(lead, 'PUT', '/supportJira', {
+    site: SITE,
+    email: EMAIL,
+    token: TOKEN,
+    defaultRepo: 'SUP',
+  });
+  const upload = async (name: string) => {
+    const form = new FormData();
+    form.append('file', new File([PNG], name, { type: 'image/png' }));
+    const body = (await (
+      await lead.fetch('/supportFiles/uploadOne', {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+        body: form,
+      })
+    ).json()) as Body;
+    return String(body.data.record.id);
+  };
+  const shot = await upload('shot.png');
+  const log = await upload('trace.png');
+  const before = attachments.length;
+  const made = await send(lead, 'POST', '/tasks', {
+    title: 'Blank page',
+    description: `Seen like this:\n\n![shot.png](attachment://${shot})`,
+    ownerId: lead.user.id,
+    dueAt: null,
+    fileIds: [shot, log],
+    externalRepo: 'SUP',
+    externalPlatform: 'jira',
+  });
+  expect(made.status).toBe(201);
+  const key = String(made.body.data.external.key);
+  expect(attachments.slice(before)).toEqual([
+    { key, name: 'shot.png' },
+    { key, name: 'trace.png' },
+  ]);
+  // Opened without the link, then written again with it.
+  expect(adfToMarkdown(created.at(-1)?.description)).toBe(
+    'Seen like this:\n\nshot.png',
+  );
+  const linked = `Seen like this:\n\n[shot.png](${SITE}/rest/api/3/attachment/content/${before + 1})`;
+  expect(adfToMarkdown(find(key)?.fields.description)).toBe(linked);
+  expect(made.body.data.description).toBe(linked);
 });
