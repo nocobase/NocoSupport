@@ -133,7 +133,6 @@ function QuickCreateForm({
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const copy = usePlatformCopy(platform);
   // GitHub's API takes no files with a new issue; Linear's does, uploaded there.
   const noFiles = opening && !platformTakesFiles(platform);
   const api = useApiClient();
@@ -153,14 +152,15 @@ function QuickCreateForm({
   // The repository a new issue goes to: the default one unless changed.
   const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
     'taskExternalPlatforms',
-    { active: opening },
+    { active: opening || following },
   );
-  const [repoTyped, setRepoTyped] = useState<string>();
-  const repo =
-    repoTyped ??
+  const defaultRepo =
     platforms.data?.data.find((entry) => entry.platform === platform)
-      ?.defaultRepo ??
-    '';
+      ?.defaultRepo ?? null;
+  // Its words, with an example of an issue's ID in the default team.
+  const copy = usePlatformCopy(platform, defaultRepo);
+  const [repoTyped, setRepoTyped] = useState<string>();
+  const repo = repoTyped ?? defaultRepo ?? '';
   // Everyone starts as the owner of what they create (design §3.3), until they pick another.
   const [picked, setPicked] = useState<{ readonly owner: Named | null }>();
   const me = session

@@ -55,7 +55,7 @@ export function TaskExternalCard({
   const { external, linkable } = task;
   // The platform its issue is on, or the one it can follow one on.
   const platform = external?.platform ?? linkable?.platform ?? 'github';
-  const copy = usePlatformCopy(platform);
+  const copy = usePlatformCopy(platform, linkable?.defaultRepo);
   if (!external && !linkable) return null;
 
   function start(next: Mode): void {

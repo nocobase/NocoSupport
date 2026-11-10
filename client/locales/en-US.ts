@@ -2747,7 +2747,7 @@ const enUS = {
         openNoFiles:
           'A new Linear issue takes no files: add them on Linear once it is open.',
         linkLabel: 'Issue link',
-        linkPlaceholder: 'Paste a link, or ENG-123',
+        linkPlaceholder: 'Paste a link, or an ID such as {{example}}',
         linkHint:
           'Its title, description and status then come from Linear. What the description says now moves to a note.',
         createLabel: 'Team',
@@ -2764,7 +2764,7 @@ const enUS = {
         copyLink: 'Copy Linear link',
         followsHint: 'Its title, description and status come from Linear.',
         followPlaceholder:
-          'Paste a Linear issue link or ENG-123, Enter to create',
+          'Paste a Linear issue link or an ID such as {{example}}, Enter to create',
         openPlaceholder: 'New Linear issue title, Enter to create',
       },
     },

@@ -2549,7 +2549,7 @@ const zhCN: AppResource = {
         openNoFiles:
           '新建 Linear Issue 不支持附件，请在 Issue 创建后到 Linear 上添加。',
         linkLabel: 'Issue 链接',
-        linkPlaceholder: '粘贴链接，或 ENG-123',
+        linkPlaceholder: '粘贴链接，或输入编号，如 {{example}}',
         linkHint:
           '关联后标题、描述和状态以 Linear 为准，现有描述会转成一条备注。',
         createLabel: '团队',
@@ -2563,7 +2563,8 @@ const zhCN: AppResource = {
         openOn: '在 Linear 打开',
         copyLink: '复制 Linear 链接',
         followsHint: '标题、描述和状态以 Linear 为准。',
-        followPlaceholder: '粘贴 Linear Issue 链接或 ENG-123，按回车创建',
+        followPlaceholder:
+          '粘贴 Linear Issue 链接或编号（如 {{example}}），按回车创建',
         openPlaceholder: '新 Linear Issue 的标题，按回车创建',
       },
     },

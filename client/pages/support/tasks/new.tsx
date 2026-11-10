@@ -237,7 +237,6 @@ function NewTaskForm({
   const [description, setDescription] = useState('');
   // Opened to follow a GitHub issue: the task's words are the issue's, so only its link is asked for.
   const { mode, platform } = useExternal();
-  const copy = usePlatformCopy(platform);
   const following = mode === 'follow';
   const [issueUrl, setIssueUrl] = useState('');
   // Opened to open a new issue: the task's words go to GitHub, in this repository, the default one unless changed.
@@ -246,14 +245,15 @@ function NewTaskForm({
   const noFiles = opening && !platformTakesFiles(platform);
   const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
     'taskExternalPlatforms',
-    { active: opening },
+    { active: opening || following },
   );
-  const [repoTyped, setRepoTyped] = useState<string>();
-  const repo =
-    repoTyped ??
+  const defaultRepo =
     platforms.data?.data.find((entry) => entry.platform === platform)
-      ?.defaultRepo ??
-    '';
+      ?.defaultRepo ?? null;
+  // Its words, with an example of an issue's ID in the default team.
+  const copy = usePlatformCopy(platform, defaultRepo);
+  const [repoTyped, setRepoTyped] = useState<string>();
+  const repo = repoTyped ?? defaultRepo ?? '';
   // The task that already follows the pasted issue: named, and from a ticket offered to link instead.
   const [taken, setTaken] = useState<{
     readonly id: string;
