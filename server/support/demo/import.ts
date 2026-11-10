@@ -254,17 +254,43 @@ export class DemoImportError extends Error {
   }
 }
 
+/**
+ * The database, letting the server answer what waits before each of the import's transactions. With a synchronous
+ * driver (SQLite) every query of the import resolves at once, so the import, hundreds of transactions in a row, never
+ * left the event loop: the page asking how far it had got, and every other request, waited until it was over. Only
+ * between transactions: a request answered inside one would read, or write, through the import's connection.
+ */
+function yieldingBetweenTransactions(
+  database: DatabaseManager,
+): DatabaseManager {
+  return new Proxy(database, {
+    get(target, property) {
+      if (property === 'transaction')
+        return async (...args: Parameters<DatabaseManager['transaction']>) => {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          return target.transaction(...args);
+        };
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
 /** Imports the whole dataset; throws on the first failure, leaving what it created tracked for removal. */
 export async function importDemo(
-  context: DemoImportContext,
+  input: DemoImportContext,
 ): Promise<DemoAccount[]> {
+  const context: DemoImportContext = {
+    ...input,
+    database: yieldingBetweenTransactions(input.database),
+  };
   const { database, content } = context;
   const staff = await createStaff(context);
   // Without an administrator to give them to, their tickets go to the demo's supervisor.
-  staff.set(
-    'admin',
-    (await makeAdministratorSupervisor(context)) ?? staff.get('supervisor')!,
-  );
+  const admin = await findAdministrator(context);
+  staff.set('admin', admin ?? staff.get('supervisor')!);
   await context.progress(10);
 
   const { tags, services, companies, contacts, portalUsers, customers } =
@@ -416,6 +442,9 @@ export async function importDemo(
     });
   await importArticles(context, staff.get('supervisor')!.userId);
   await importSources(context, staff.get('supervisor')!.userId);
+  // Last: the administrator's browser reads its permissions again the moment their roles change, and every page they
+  // have open waits for the answer. Made at the start, that wait lasted the whole import.
+  if (admin) await makeAdministratorSupervisor(context, admin.userId);
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
@@ -563,47 +592,49 @@ async function userByEmail(
 }
 
 /**
- * The installation's first administrator, who whoever imports the dataset is likely to be signed in as: made a
- * supervisor too, so the views and the tickets the dataset gives them read as a supervisor's. Tracked only when the
- * import is what made them one, so removal takes back exactly that.
+ * The installation's first administrator, who whoever imports the dataset is likely to be signed in as. Six tickets and
+ * four tasks go to them, and at the end they are made a supervisor too (`makeAdministratorSupervisor`).
  */
-async function makeAdministratorSupervisor(
+async function findAdministrator(
   context: DemoImportContext,
 ): Promise<DemoAccount | undefined> {
-  return context.database.transaction(async (connection) => {
-    const users = context.users.withConnection(connection);
-    const { items } = await users.list({
-      roleScope: 'app',
-      role: 'root',
-      status: 'enabled',
-      sort: 'name',
-      pageSize: 1,
-    });
-    const admin = items[0];
-    if (!admin) return undefined;
-    const roles = [admin.roleScopes.app ?? []].flat();
-    if (!roles.includes(SUPERVISOR_ROLE)) {
-      await users.replaceRoleScope(admin.id, 'app', [
-        ...roles,
-        SUPERVISOR_ROLE,
-      ]);
-      await track(connection, 'supervisorRole', [admin.id]);
-    }
-    return {
-      userId: admin.id,
-      username: admin.username ?? null,
-      email: admin.email,
-      name: admin.name,
-      role: 'supervisor',
-    };
+  const { items } = await context.users.list({
+    roleScope: 'app',
+    role: 'root',
+    status: 'enabled',
+    sort: 'name',
+    pageSize: 1,
   });
+  const admin = items[0];
+  if (!admin) return undefined;
+  return {
+    userId: admin.id,
+    username: admin.username ?? null,
+    email: admin.email,
+    name: admin.name,
+    role: 'supervisor',
+  };
 }
 
 /**
- * The supervisor and the agents, each with their permission set. An account an earlier import made (its username and
- * its address at the demo domain) is enabled again with the new password; one of that username that is not a demo
- * account stops the import, so a real colleague is never taken over.
+ * Makes the administrator a supervisor too, so the views and the tickets the dataset gives them read as a supervisor's.
+ * Tracked only when the import is what made them one, so removal takes back exactly that.
  */
+async function makeAdministratorSupervisor(
+  context: DemoImportContext,
+  adminId: string,
+): Promise<void> {
+  await context.database.transaction(async (connection) => {
+    const users = context.users.withConnection(connection);
+    const admin = await users.get(adminId);
+    if (!admin) return;
+    const roles = [admin.roleScopes.app ?? []].flat();
+    if (roles.includes(SUPERVISOR_ROLE)) return;
+    await users.replaceRoleScope(admin.id, 'app', [...roles, SUPERVISOR_ROLE]);
+    await track(connection, 'supervisorRole', [admin.id]);
+  });
+}
+
 async function createStaff(
   context: DemoImportContext,
 ): Promise<Map<StaffKey, DemoAccount>> {

@@ -1,5 +1,4 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 
@@ -36,6 +35,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { useSettledCan } from '#hooks/use-settled-can';
 import { Progress } from '#components/ui/progress';
 
 import { operationKey } from '../attachments/types.js';
@@ -69,7 +69,7 @@ export interface DemoStatus {
 
 const PATH = 'demoData';
 /** How often the page asks how a run stands. */
-const POLL_MS = 2000;
+const POLL_MS = 1000;
 const COUNTS = [
   'companies',
   'contacts',
@@ -95,7 +95,7 @@ const TONES = {
 
 /**
  * Route `/settings/demo-data`: the demo dataset's state, its records and accounts, importing it and removing it, each
- * after a confirmation. A run goes on in the background; the page asks how it stands every two seconds until it is
+ * after a confirmation. A run goes on in the background; the page asks how it stands every second until it is
  * over and says the outcome in a toast. Behind the settings item `support.demoData`: `read` to see, `update` to act.
  */
 export default function DemoDataPage(): ReactElement {
@@ -103,7 +103,8 @@ export default function DemoDataPage(): ReactElement {
   const { locale } = useLocale();
   const api = useApiClient();
   const toaster = useToaster();
-  const update = useCan({
+  // Settled: the import changes the administrator's permissions while this page watches it.
+  const update = useSettledCan({
     resource: { type: 'settings', id: 'support.demoData' },
     action: 'update',
   });

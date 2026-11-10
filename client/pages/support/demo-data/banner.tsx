@@ -1,4 +1,3 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { DatabaseIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
@@ -7,6 +6,7 @@ import { Link, Outlet } from 'react-router';
 import { buttonVariants, Button } from '#components/ui/button';
 import { Progress } from '#components/ui/progress';
 import { useListData } from '#hooks/use-list-data';
+import { useSettledCan } from '#hooks/use-settled-can';
 import { AppLayoutBannerContext } from '../../../layouts/app-layout-banner.js';
 
 import { onDemoDataChange } from './events.js';
@@ -17,7 +17,8 @@ import { cn } from 'cn';
 
 /** Dismissed in this browser only: blocked or cleared storage only means the banner shows again. */
 const DISMISSED_KEY = 'nocosupport:demo-banner-dismissed';
-const POLL_MS = 2000;
+/** How often a running import is asked about, as NocoCRM's banner asks. */
+const POLL_MS = 1000;
 const PAGE = '/settings/demo-data';
 
 function readDismissed(): boolean {
@@ -36,7 +37,8 @@ function readDismissed(): boolean {
  */
 export function DemoDataBanner(): ReactElement | null {
   const { t } = useTranslation();
-  const { can } = useCan({
+  // Settled: the import itself changes the administrator's permissions, and the banner must not drop out meanwhile.
+  const { can } = useSettledCan({
     resource: { type: 'settings', id: 'support.demoData' },
     action: 'update',
   });
