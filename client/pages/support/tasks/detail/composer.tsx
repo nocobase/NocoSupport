@@ -2,8 +2,8 @@ import { useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  type KeyboardEvent,
   type ReactElement,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -14,20 +14,16 @@ import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Field, FieldError } from '#components/ui/field';
-import { Kbd } from '#components/ui/kbd';
+import type { RichTextMention } from '#components/rich-text-editor';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 
+import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import {
-  AddFilesButton,
-  AttachFilesField,
-  DropHint,
-} from '../../attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../../attachments/drop.js';
+  DescriptionEditor,
+  type DescriptionEditorHandle,
+} from '../../attachments/description-editor.js';
+import { sendBlockedReason } from '../../attachments/drop.js';
+import { inlineFileIds } from '../../attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
@@ -46,6 +42,8 @@ import {
   writeDraftExtras,
 } from '../../tickets/drafts.js';
 import { sendModifierKey } from '../../tickets/format.js';
+import { personMark } from '../../option-marks.js';
+import type { Named } from '../../types.js';
 import type { TaskDetail, TaskEntry } from '../types.js';
 
 const MAX = 30000;
@@ -60,7 +58,10 @@ interface NoteInput {
   readonly fileIds?: readonly string[];
 }
 
-/** Adds a note to the task's history (design §3.4): one mode, ⌘/Ctrl Enter to send, the draft kept per task. */
+/**
+ * Comments on the task (stored as notes in its history, design §3.4): rich text with files where they are written about,
+ * `@` to mention a colleague, who is told (server `taskEntryNotices`), ⌘/Ctrl Enter to send, the draft kept per task.
+ */
 export function TaskComposer({
   task,
   onPosted,
@@ -87,11 +88,12 @@ export function TaskComposer({
   // Set by a failed send and cleared by a successful one; while set the text is checked as it changes (T3.3).
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<'failed' | 'sessionExpired'>();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<DescriptionEditorHandle>(null);
+  const editorId = useId();
+  const searchColleagues = useColleagueSearch(userId);
   const outcome = usePendingOutcome<NoteInput>(
     `${userId}:support:task-entry:${task.id}`,
   );
-  const addId = useId();
   const [restored] = useState(() =>
     freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
   );
@@ -101,7 +103,6 @@ export function TaskComposer({
     onSessionExpired: () => setFailure('sessionExpired'),
     onChange: (files) => writeDraftExtras(userId, draftKey, { files }),
   });
-  const drop = useFileDrop(pending);
   const { setLocked } = pending;
   useEffect(() => {
     setLocked(outcome.unknown);
@@ -142,16 +143,19 @@ export function TaskComposer({
     if (invalid) {
       setChecking(true);
       setFieldError(invalid);
-      textareaRef.current?.focus();
+      editorRef.current?.focus();
       return;
     }
     setFieldError(undefined);
     setFailure(undefined);
     setSending(true);
+    // The files the text holds: one taken out of it does not go with the comment.
+    const inline = inlineFileIds(text);
+    const sentFiles = pending.ids.filter((id) => inline.has(id));
     const json: NoteInput = again ?? {
       type: 'note',
       content: text.trim(),
-      ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
+      ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
     };
     try {
       const result = await outcome.run(json, (key) =>
@@ -172,7 +176,7 @@ export function TaskComposer({
       pending.clear();
       writeDraftExtras(userId, draftKey, { files: [] });
       onPosted(result.data.entries, result.data.task);
-      textareaRef.current?.focus();
+      editorRef.current?.focus();
     } catch (error: unknown) {
       const status = statusOf(error);
       if (status === 401) setFailure('sessionExpired');
@@ -226,29 +230,17 @@ export function TaskComposer({
     return found ? 'found' : 'notFound';
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (
-      event.key === 'Enter' &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      void send();
-    }
-  }
-
   return (
+    // The page holds it at the history's foot (`COMPOSER_FOOT`).
     <section
       aria-label={t('tasks.composer.label')}
-      data-dragging={drop.dragging ? true : undefined}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4 data-dragging:border-dashed data-dragging:border-primary lg:sticky lg:bottom-4'
-      {...drop.handlers}
+      className='flex flex-col gap-3'
     >
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void send(input)}
         check={check}
-        onReleased={() => textareaRef.current?.focus()}
+        onReleased={() => editorRef.current?.focus()}
       />
       {failure === 'sessionExpired' ? (
         <SessionExpiredAlert inline />
@@ -258,58 +250,109 @@ export function TaskComposer({
         </Alert>
       ) : null}
       <Field data-invalid={shownError ? true : undefined}>
-        <Textarea
-          ref={textareaRef}
-          value={text}
-          readOnly={sending}
-          aria-label={t('tasks.composer.label')}
-          aria-invalid={shownError ? true : undefined}
+        <DescriptionEditor
+          ref={editorRef}
+          id={editorId}
+          label={t('tasks.composer.label')}
           placeholder={t('tasks.composer.placeholder')}
-          className='max-h-64 min-h-24'
-          onChange={(event) => {
-            setText(event.target.value);
-            if (checking) setFieldError(contentError(event.target.value));
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            if (checking) setFieldError(contentError(next));
           }}
-          onKeyDown={onKeyDown}
-          onPaste={pasteFiles(pending)}
+          pending={pending}
+          invalid={Boolean(shownError)}
+          disabled={sending}
+          onSubmit={() => void send()}
+          onMentionSearch={searchColleagues}
+          compact
         />
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
-      <DropHint dragging={drop.dragging} />
       {restored.expired > 0 ? (
         <p className='text-sm text-muted-foreground'>
           {t('attachments.expiredDropped', { count: restored.expired })}
         </p>
       ) : null}
-      <AttachFilesField pending={pending} hideButton addButtonId={addId} />
-      <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-        <span className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
-          <Kbd>
-            {t('tickets.composer.shortcut', { key: sendModifierKey() })}
-          </Kbd>
-          <AddFilesButton id={addId} pending={pending} size='sm' />
-          {text.length >= COUNT_FROM ? (
-            <span className='tabular-nums'>
-              {t('tickets.composer.count', { count: text.length, max: MAX })}
-            </span>
-          ) : null}
-        </span>
-        <div className='flex flex-col-reverse gap-2 sm:flex-row sm:items-center'>
-          {blockedReason ? (
-            <span className='text-sm text-muted-foreground'>
-              {blockedReason}
-            </span>
-          ) : null}
-          <Button
-            disabled={sending || blockedReason !== null}
-            focusableWhenDisabled
-            onClick={() => void send()}
+      <AttachFilesField
+        pending={pending}
+        hideButton
+        hideDone
+        showPolicy={false}
+      />
+      <div className='flex flex-wrap items-center justify-end gap-2'>
+        {text.length >= COUNT_FROM ? (
+          <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
+            {t('tickets.composer.count', { count: text.length, max: MAX })}
+          </span>
+        ) : null}
+        {blockedReason ? (
+          <span className='text-sm text-muted-foreground'>{blockedReason}</span>
+        ) : null}
+        <Button
+          disabled={sending || blockedReason !== null}
+          focusableWhenDisabled
+          onClick={() => void send()}
+        >
+          {sending ? <Spinner data-icon='inline-start' /> : null}
+          {t('tasks.composer.send')}
+          <kbd
+            aria-hidden='true'
+            className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
           >
-            {sending ? <Spinner data-icon='inline-start' /> : null}
-            {t('tasks.composer.send')}
-          </Button>
-        </div>
+            {sendModifierKey()} ↵
+          </kbd>
+        </Button>
       </div>
     </section>
   );
+}
+
+/** The colleagues `@` offers: people tasks can be given to (`/supportAssignees`) by name, the writer left out. */
+function useColleagueSearch(
+  userId: string | undefined,
+): (query: string) => Promise<readonly RichTextMention[]> {
+  const api = useApiClient();
+  const { t } = useTranslation();
+  return useCallback(
+    async (query: string) => {
+      try {
+        const { data } = await api.request<{ data: Colleague[] }>({
+          path: 'supportAssignees',
+          query: { ...(query ? { q: query } : {}), limit: 8 },
+        });
+        // Each with their avatar, and their roles beside the name so two of the same name can be told apart.
+        return data
+          .filter((person) => person.id !== userId)
+          .map((person) => ({
+            kind: 'user',
+            id: person.id,
+            name: person.name,
+            icon: personMark(person),
+            hint:
+              (person.roles ?? [])
+                .map((role) =>
+                  typeof role.title === 'string'
+                    ? role.title
+                    : role.title
+                      ? t(role.title.key, { ns: role.title.ns })
+                      : role.key,
+                )
+                .join(t('tickets.activity.separator')) || undefined,
+          }));
+      } catch {
+        return [];
+      }
+    },
+    [api, t, userId],
+  );
+}
+
+/** A person `/supportAssignees` answers, with the permission sets assigned to them. */
+interface Colleague extends Named {
+  readonly roles?: readonly {
+    readonly key: string;
+    readonly title:
+      string | { readonly key: string; readonly ns: string } | null;
+  }[];
 }

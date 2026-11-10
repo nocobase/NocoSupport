@@ -286,6 +286,46 @@ test('an owner someone else chose is told once, with what the inbox renders', as
   expect(await noticesOf(app, other.user.id, 'taskAssigned')).toHaveLength(1);
 });
 
+test('a task comment tells each colleague it mentions, once, never the writer or someone unknown', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, other, lead } = await world(testApp);
+  const inbox = inboxOf(app);
+  const task = (
+    await send(lead, 'POST', '/tasks', {
+      title: '整理对接方案',
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const mention = (id: string, name: string) =>
+    `[@${name}](mention://user/${encodeURIComponent(id)})`;
+  const posted = await send(lead, 'POST', `/tasks/${task.id}/entries`, {
+    type: 'note',
+    content: `${mention(agent.user.id, agent.user.name)} 和 ${mention(other.user.id, other.user.name)} 看一下，${mention(agent.user.id, agent.user.name)} 先回；${mention(lead.user.id, lead.user.name)} ${mention('nobody', 'Nobody')}`,
+  });
+  expect(posted.status).toBe(201);
+  // Plain text names no one.
+  await send(lead, 'POST', `/tasks/${task.id}/entries`, {
+    type: 'note',
+    content: `@${agent.user.name} 没有选中的不算`,
+  });
+  await inbox.flush();
+  const mentioned = await noticesOf(app, agent.user.id, 'taskMentioned');
+  expect(mentioned).toHaveLength(1);
+  expect(parsed(mentioned[0]!.data)).toEqual({
+    actor: { id: lead.user.id, name: lead.user.name },
+    task: { id: task.id, title: '整理对接方案' },
+  });
+  expect(mentioned[0]).toMatchObject({
+    subjectType: 'task',
+    subjectId: task.id,
+    targetPath: `/my-tickets/tasks/${task.id}`,
+  });
+  expect(await noticesOf(app, other.user.id, 'taskMentioned')).toHaveLength(1);
+  expect(await noticesOf(app, lead.user.id, 'taskMentioned')).toEqual([]);
+});
+
 test('a customer message tells the owner and participants, never who recorded it or a customer', async ({
   app,
   testApp,
@@ -378,7 +418,7 @@ test('each person chooses which types reach them, saved with a version', async (
   const { agent, other, lead } = w;
   const initial = await send(agent, 'GET', '/me/notificationPreferences');
   expect(initial.body.data).toMatchObject({ version: 0, updatedAt: null });
-  expect(Object.values(initial.body.data.types)).toHaveLength(16);
+  expect(Object.values(initial.body.data.types)).toHaveLength(17);
   expect(Object.values(initial.body.data.types).every(Boolean)).toBe(true);
 
   const saved = await send(agent, 'PUT', '/me/notificationPreferences', {

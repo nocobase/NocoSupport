@@ -503,6 +503,47 @@ describe('inbox: 通知', () => {
     expect(screen.getAllByText('Something new')[0]).toBeVisible();
   });
 
+  it('says who mentioned the viewer in a task comment, and opens the task', async () => {
+    messagesAnswer = () => ({
+      data: [
+        {
+          id: 'm-9',
+          deliveryId: 'd-9',
+          notificationId: 'n-9',
+          title: 'Wang Fang mentioned you in a task comment',
+          body: 'Plan the integration',
+          target: { type: 'route', path: '/my-tickets/tasks/k-1' },
+          createdAt: '2026-10-30T08:00:00.000Z',
+        },
+      ],
+      meta: {},
+    });
+    noticesAnswer = () => ({
+      data: [
+        {
+          notificationId: 'n-9',
+          source: 'support',
+          kind: 'info',
+          type: 'taskMentioned',
+          subject: { type: 'task', id: 'k-1', label: null },
+          decisionKey: null,
+          data: {
+            actor: wang,
+            task: { id: 'k-1', title: 'Plan the integration' },
+          },
+          count: 1,
+          resolvedAt: null,
+          outcome: null,
+        },
+      ],
+    });
+    await render('/inbox', {});
+    expect(
+      (await screen.findAllByText(/Wang Fang mentioned you in a comment/u))[0],
+    ).toBeVisible();
+    expect(screen.getAllByText('Plan the integration')[0]).toBeVisible();
+  });
+
   it('words them in Chinese for a Chinese viewer', async () => {
     await render('/inbox', {}, 'zh-CN');
     expect((await screen.findAllByText(/Wang Fang分给了你/u))[0]).toBeVisible();

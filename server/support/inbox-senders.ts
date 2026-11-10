@@ -17,6 +17,7 @@ import {
   type NoticeJson,
 } from './inbox.js';
 import { slaView } from './sla.js';
+import { activeUsers } from './tickets.js';
 import {
   parseJson,
   slaPolicyOfRow,
@@ -209,13 +210,37 @@ export interface TaskEntryFact {
   readonly actorId: string | null;
   readonly action?: string | null;
   readonly changes?: readonly Change[] | null;
+  readonly content?: string | null;
 }
 
-/** A task someone else made a person the owner of, on creation or by changing the owner (`taskAssigned`). */
+/** A mention as the rich text editor writes it: `[@Name](mention://user/<id>)`. */
+const MENTION = /\[@[^\]\n]*\]\(mention:\/\/user\/([^)\s]+)\)/gu;
+
+/** The people a comment mentions, each once, at most twenty. */
+export function mentionedUserIds(content: string | null | undefined): string[] {
+  const ids = new Set<string>();
+  for (const match of (content ?? '').matchAll(MENTION)) {
+    try {
+      ids.add(decodeURIComponent(match[1]));
+    } catch {
+      // A malformed id names no one.
+    }
+  }
+  return [...ids].slice(0, 20);
+}
+
+/**
+ * A task someone else made a person the owner of, on creation or by changing the owner (`taskAssigned`); and the
+ * colleagues a comment on it mentions (`taskMentioned`): enabled staff only, never the writer.
+ */
 export async function taskEntryNotices(
   connection: DatabaseConnection,
   entry: TaskEntryFact,
 ): Promise<void> {
+  if (entry.type === 'note') {
+    await taskMentionNotices(connection, entry);
+    return;
+  }
   if (
     entry.type !== 'activity' ||
     (entry.action !== 'created' && entry.action !== 'ownerChanged')
@@ -251,6 +276,46 @@ export async function taskEntryNotices(
         },
       },
     ],
+    [entry.actorId],
+  );
+}
+
+async function taskMentionNotices(
+  connection: DatabaseConnection,
+  entry: TaskEntryFact,
+): Promise<void> {
+  const mentioned = mentionedUserIds(entry.content).filter(
+    (id) => id !== entry.actorId,
+  );
+  if (!mentioned.length) return;
+  const staff = await activeUsers(connection, mentioned);
+  const recipients = mentioned.filter((id) => staff.has(id));
+  if (!recipients.length) return;
+  const task = await connection.query
+    .selectFrom('tasks')
+    .select(['id', 'title'])
+    .where('id', '=', entry.taskId)
+    .executeTakeFirst();
+  if (!task) return;
+  const actor = await nameOf(connection, entry.actorId);
+  await recordNotices(
+    connection,
+    recipients.map((userId) => ({
+      key: `taskMentioned:${entry.id}:${userId}`,
+      userId,
+      type: 'taskMentioned' as const,
+      subject: { type: 'task' as const, id: str(task.id), label: null },
+      data: {
+        actor: person(actor),
+        task: { id: str(task.id), title: str(task.title) },
+      },
+      targetPath: taskPath(str(task.id)),
+      params: {
+        label: str(task.title),
+        title: str(task.title),
+        actor: actor?.name ?? '',
+      },
+    })),
     [entry.actorId],
   );
 }

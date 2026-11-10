@@ -13,6 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Outlet, Route, Routes } from 'react-router';
@@ -26,6 +27,7 @@ import { readDue } from '../../client/pages/support/tasks/due.js';
 import TasksPage from '../../client/pages/support/tasks/index.js';
 import TaskListPage from '../../client/pages/support/tasks/list.js';
 import MyTasksTab from '../../client/pages/support/tasks/my-tasks.js';
+import LinkTicketPage from '../../client/pages/support/tasks/link-ticket.js';
 import NewTaskPage from '../../client/pages/support/tasks/new.js';
 import { TicketTasksCard } from '../../client/pages/support/tasks/ticket-card.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
@@ -35,6 +37,25 @@ import {
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+
+// The comment box is rich text: ProseMirror measures its caret to scroll to it, which jsdom's ranges cannot.
+const ranges = Range.prototype as Partial<
+  Pick<Range, 'getClientRects' | 'getBoundingClientRect'>
+>;
+ranges.getClientRects ??= () =>
+  Object.assign([], { item: () => null }) as unknown as DOMRectList;
+ranges.getBoundingClientRect ??= () =>
+  ({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: 0,
+    height: 0,
+    toJSON: () => ({}),
+  }) as DOMRect;
 
 // The tasks pages against the server contract (server/routes/support/task-schemas.ts), as client/routes.ts declares
 // them: Mine / All as tabs, the create dialog and the task page over a view; the ticket page's Tasks card.
@@ -79,7 +100,13 @@ const detail = {
       status: 'open',
       substatus: null,
       ownerId: agent.id,
-      company: { id: 'c-1', name: 'Acme Robotics' },
+      updatedAt: '2026-10-30T08:00:00.000Z',
+      company: {
+        id: 'c-1',
+        name: 'Acme Robotics',
+        shortName: 'Acme',
+        logo: null,
+      },
     },
   ],
   available: [transition('complete', 'done')],
@@ -170,10 +197,12 @@ const api = vi.fn((call: ApiCall) => {
     return { data: [agent] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/tasks')
     return ticketTasks(call);
-  if (call.method === 'PUT' && call.path.startsWith('tickets/t-1/tasks/'))
+  if (call.method === 'PUT' && /^tickets\/t-\d+\/tasks\//u.test(call.path))
     return linkToTicket(call);
   if (call.method === 'POST' && call.path === 'lifecycles/tasks/k-1/fire')
     return fire(call);
+  if (call.method === 'PATCH' && call.path === 'tasks/k-1')
+    return { data: { ...detail, ...(call.json as object), version: 3 } };
   if (call.method === 'GET' && call.path === 'lifecycles/tasks/k-1')
     return {
       data: {
@@ -212,7 +241,9 @@ function Pages() {
         <Route path='/tasks' element={<TasksPage />}>
           <Route path=':view' element={<TaskListPage />}>
             <Route path='new' element={<NewTaskPage />} />
-            <Route path=':taskId' element={<TaskPage />} />
+            <Route path=':taskId' element={<TaskPage />}>
+              <Route path='link-ticket' element={<LinkTicketPage />} />
+            </Route>
           </Route>
         </Route>
         <Route
@@ -1527,17 +1558,25 @@ describe('task page', () => {
     });
     await render('/tasks/mine/k-1');
 
-    expect(
-      await screen.findByRole('heading', { name: summary.title }),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', {
+      name: summary.title,
+    });
+    // Its number above the title, as on a ticket's page; who created it is in Properties only.
+    const header = heading.closest('header')!;
+    expect(header).toHaveTextContent(
+      enUS.tasks.numberLabel.replace('{{number}}', String(summary.number)),
+    );
+    expect(header).not.toHaveTextContent(/Created/u);
     expect(
       screen.getByRole('link', { name: '#1024 Console shows a blank page' }),
-    ).toHaveAttribute('href', '/tasks/mine/k-1/tickets/t-1');
+    ).toHaveAttribute('href', '/tickets/all/t-1');
+    // Its company by the short name, the full one on hover.
+    expect(screen.getByText('Acme')).toHaveAttribute('title', 'Acme Robotics');
     expect(
       await screen.findByText(/Agent One linked ticket #1024/u),
     ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.tasks.transitions.complete }),
+      screen.getByRole('checkbox', { name: enUS.tasks.transitions.complete }),
     );
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -1553,6 +1592,130 @@ describe('task page', () => {
     );
   });
 
+  it('edits the title in place from a double-click, saved with Enter, and the description from Edit', async () => {
+    await render('/tasks/mine/k-1');
+    const heading = await screen.findByRole('heading', {
+      name: summary.title,
+    });
+    // The pencil at the end of the title, shown under the pointer; left out of the heading's name.
+    expect(
+      within(heading).getByTitle(enUS.tasks.detail.editTitle),
+    ).toHaveAttribute('aria-hidden', 'true');
+    await userEvent.dblClick(within(heading).getByText(summary.title));
+    const box = within(heading).getByRole('textbox', {
+      name: enUS.tasks.fields.title,
+    });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Call the customer today{Enter}');
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'tasks/k-1',
+          json: { version: 2, title: 'Call the customer today' },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Call the customer today' }),
+    ).toBeInTheDocument();
+
+    // The description opens its editor in place, not a dialog; Cancel puts it back.
+    const description = screen.getByRole('region', {
+      name: enUS.tasks.cards.description,
+    });
+    await userEvent.click(
+      within(description).getByRole('button', {
+        name: enUS.tasks.detail.editDescription,
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      within(description).getByRole('textbox', {
+        name: enUS.tasks.detail.editDescription,
+      }),
+    ).toHaveAttribute('contenteditable', 'true');
+    await userEvent.click(
+      within(description).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(
+      within(description).queryByRole('textbox', {
+        name: enUS.tasks.detail.editDescription,
+      }),
+    ).toBeNull();
+  });
+
+  it('links several tickets at once, and keeps the ones refused picked with why', async () => {
+    const linked: string[] = [];
+    linkToTicket = (call) => {
+      linked.push(call.path);
+      return call.path.startsWith('tickets/t-2/')
+        ? apiError(403, 'TICKET_HANDLE_DENIED')
+        : { data: summary };
+    };
+    await render('/tasks/mine/k-1/link-ticket');
+    const dialog = await screen.findByRole('dialog');
+    const picker = within(dialog).getByRole('combobox', {
+      name: enUS.tasks.links.ticket,
+    });
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('option', { name: /#21/u }));
+    await userEvent.click(await screen.findByRole('option', { name: /#22/u }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.tasks.links.confirm }),
+    );
+    await waitFor(() =>
+      expect(linked).toEqual([
+        'tickets/t-1/tasks/k-1',
+        'tickets/t-2/tasks/k-1',
+      ]),
+    );
+    // The one refused stays, with why; the one linked is gone from the picker.
+    expect(
+      await within(dialog).findByText(
+        new RegExp(`#22.*${enUS.tasks.error.ticketDenied}`, 'u'),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('ticks the task off from the round mark before its title, as a list row does', async () => {
+    fire = () => ({
+      data: { record: {}, state: 'done', version: 3, available: [] },
+    });
+    await render('/tasks/mine/k-1');
+    const heading = await screen.findByRole('heading', {
+      name: summary.title,
+    });
+    const mark = within(heading.closest('header')!).getByRole('checkbox', {
+      name: enUS.tickets.tasks.markDone.replace('{{title}}', summary.title),
+    });
+    expect(mark).not.toBeChecked();
+    await userEvent.click(mark);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'lifecycles/tasks/k-1/fire',
+          json: expect.objectContaining({ transition: 'complete' }),
+        }),
+      ),
+    );
+  });
+
+  it('shows the mark alone, with nothing to tick, to someone who cannot handle it', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, can: { handle: false, delete: false } },
+    });
+    await render('/tasks/mine/k-1');
+    const heading = await screen.findByRole('heading', {
+      name: summary.title,
+    });
+    expect(
+      within(heading.closest('header')!).queryByRole('checkbox'),
+    ).toBeNull();
+  });
+
   it('reads as text for someone who cannot handle it, with no delete', async () => {
     detailAnswer = () => ({
       data: { ...detail, can: { handle: false, delete: false } },
@@ -1563,7 +1726,7 @@ describe('task page', () => {
       await screen.findByText(enUS.tasks.detail.readOnly),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: enUS.tasks.transitions.complete }),
+      screen.queryByRole('checkbox', { name: enUS.tasks.transitions.complete }),
     ).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: enUS.support.actions.moreActions }),
@@ -2157,9 +2320,14 @@ describe('an unknown result (5xx) on a task write', () => {
     const composer = await screen.findByRole('region', {
       name: enUS.tasks.composer.label,
     });
+    // The comment box is rich text: its editor takes the words, as typing would.
     const box = within(composer).getByRole('textbox');
-    await userEvent.clear(box);
-    await userEvent.type(box, 'Called the vendor.');
+    const editor = (box as HTMLElement & { editor: Editor }).editor;
+    const write = (words: string) =>
+      act(() => {
+        editor.view.dispatch(editor.state.tr.insertText(words));
+      });
+    write('Called the vendor.');
     await userEvent.click(
       within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
     );
@@ -2171,7 +2339,7 @@ describe('an unknown result (5xx) on a task write', () => {
     ).not.toBeInTheDocument();
 
     // Without resolving it, a changed note is explained, not sent.
-    await userEvent.type(box, ' Twice.');
+    write(' Twice.');
     await userEvent.click(
       within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
     );
@@ -2199,7 +2367,7 @@ describe('an unknown result (5xx) on a task write', () => {
       ).not.toBeInTheDocument(),
     );
     // The edited text is not the one found, so it stays for its own send.
-    expect(box).toHaveValue('Called the vendor. Twice.');
+    expect(editor.getText()).toBe('Called the vendor. Twice.');
     await userEvent.click(
       within(composer).getByRole('button', { name: enUS.tasks.composer.send }),
     );

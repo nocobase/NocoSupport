@@ -29,6 +29,7 @@ export const INBOX_TOPIC = 'support:inbox';
 export const NOTIFICATION_TYPES = [
   'ticketAssigned',
   'taskAssigned',
+  'taskMentioned',
   'ticketCustomerMessage',
   'ticketCustomerSilent',
   'ticketSlaWarning',

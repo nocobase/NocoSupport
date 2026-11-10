@@ -34,6 +34,10 @@ const zhCN: AppServerResource = {
       title: '{{actor}} 把一个任务分给了你',
       body: '{{title}}',
     },
+    taskMentioned: {
+      title: '{{actor}} 在任务评论里提到了你',
+      body: '{{title}}',
+    },
     ticketCustomerMessage: {
       title: '{{label}} 有新的客户消息',
       body: '{{customer}}：{{excerpt}}',

@@ -193,8 +193,10 @@ export const MarkdownMention = Mention.extend({
     }),
 }).configure({
   HTMLAttributes: {
+    // As a sent message shows it (`markdown.tsx`): the name in the primary colour, inline with the text around it; a
+    // tint only while it is selected, so it can be seen to be.
     class:
-      'inline-flex items-center rounded-md bg-secondary px-1 font-medium text-secondary-foreground',
+      'rounded-sm font-medium text-primary [&.ProseMirror-selectednode]:bg-primary/15',
   },
   suggestion: { findSuggestionMatch: findMentionSuggestion },
 });

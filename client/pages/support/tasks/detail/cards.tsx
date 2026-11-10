@@ -13,6 +13,7 @@ import {
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+import { cn } from 'cn';
 import {
   Tooltip,
   TooltipContent,
@@ -21,7 +22,9 @@ import {
 
 import { EmptyValue } from '../../empty-value.js';
 
-import { TicketStatusBadge } from '../../badges.js';
+import { CompanyLogo } from '../../companies/company-logo.js';
+import { RelativeTime } from '../../relative-time.js';
+import { SubstatusIcon } from '../../tickets/substatus-icon.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
 import { withPersonMarks } from '../../option-marks.js';
@@ -107,9 +110,12 @@ export function TaskPropertiesCard({
   onChanged,
   onNotFound,
   inDialog = false,
+  framed = true,
 }: {
   readonly task: TaskDetail;
   readonly inDialog?: boolean;
+  /** Without its frame, as a section of the page's side column (`ASIDE`). */
+  readonly framed?: boolean;
   readonly client: LifecycleClient;
   readonly onSaved: (task: TaskDetail) => void;
   readonly onChanged: () => void;
@@ -135,12 +141,12 @@ export function TaskPropertiesCard({
     <PropertyCard
       title={t('tasks.cards.properties')}
       titleHidden={inDialog}
-      framed={!inDialog}
+      framed={framed && !inDialog}
       variant='inline'
       labels={labels}
     >
       {inDialog ? null : (
-        <PropertyRow label={t('tasks.fields.status')}>
+        <PropertyRow label={t('tasks.fields.status')} copyable={false}>
           <TaskStatusRow
             task={task}
             editable={handle}
@@ -206,7 +212,7 @@ export function TaskPropertiesCard({
 }
 
 /**
- * The tickets the task is linked to (design §3.4): each opens the ticket page over this one, or reads as plain text
+ * The tickets the task is linked to (design §3.4): each opens its own page among All tickets, or reads as plain text
  * when this page is itself opened over a ticket (one level of nesting, §3.1). Unlinking needs no confirmation.
  */
 export function TaskTicketsCard({
@@ -335,42 +341,93 @@ export function TaskTicketsCard({
           {t('tasks.links.empty')}
         </p>
       ) : (
-        <ul className='flex flex-col gap-3'>
+        <ul className='flex flex-col gap-1'>
           {tickets.map((ticket, index) => {
             const label = `${format.number(ticket.number)} ${ticket.title}`;
             const number = format.number(ticket.number);
             return (
-              <li key={ticket.id} className='flex items-start gap-2 text-sm'>
-                <div className='flex min-w-0 flex-1 flex-col gap-1'>
+              // As a ticket's tasks list theirs: the status as its icon, the number then the title on two lines at
+              // most, the company under it; the whole row opens the ticket, and Unlink shows under the pointer.
+              <li
+                key={ticket.id}
+                className='group/ticket relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover'
+              >
+                {/* Its status named under the pointer; over the link that fills the row, so the pointer reaches it. */}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className='relative z-10 mt-0.5 flex shrink-0 text-muted-foreground' />
+                    }
+                  >
+                    <SubstatusIcon
+                      status={ticket.status}
+                      substatusKey={ticket.substatus?.key}
+                      className='size-4'
+                    />
+                    <span className='sr-only'>
+                      {format.statusLine(ticket.status, ticket.substatus)}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {format.statusLine(ticket.status, ticket.substatus)}
+                  </TooltipContent>
+                </Tooltip>
+                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
                   {nested ? (
                     // Plain text over a ticket (one level of nesting), still a focus target for a new link.
                     <span
                       data-task-ticket={ticket.id}
                       tabIndex={-1}
-                      className='break-words outline-none'
+                      className='line-clamp-2 break-words outline-none'
                     >
-                      {label}
+                      <span className='text-muted-foreground tabular-nums'>
+                        {number}
+                      </span>{' '}
+                      {ticket.title}
                     </span>
                   ) : (
                     <RecordLink
                       data-task-ticket={ticket.id}
-                      to={{
-                        pathname: `tickets/${encodeURIComponent(ticket.id)}`,
-                        search: location.search,
-                      }}
-                      className='break-words'
+                      aria-label={label}
+                      // The ticket's own page among All tickets, as a task row's ticket chip opens it.
+                      to={`/tickets/all/${encodeURIComponent(ticket.id)}`}
+                      className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
                     >
-                      {label}
+                      <span className='text-muted-foreground tabular-nums'>
+                        {number}
+                      </span>{' '}
+                      {ticket.title}
                     </RecordLink>
                   )}
-                  <span className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
-                    <TicketStatusBadge
-                      status={ticket.status}
-                      substatus={ticket.substatus}
-                      size='sm'
+                  {ticket.company ? (
+                    // Its logo and the name the team uses (the full name on hover), then when the ticket last changed.
+                    <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+                      <CompanyLogo
+                        company={{
+                          id: ticket.company.id,
+                          logo: ticket.company.logo ?? null,
+                        }}
+                        size='sm'
+                        className='size-4 [&_svg]:size-2.5'
+                      />
+                      <span className='truncate' title={ticket.company.name}>
+                        {ticket.company.shortName || ticket.company.name}
+                      </span>
+                      {/* When it last changed, after the company, as a list row shows it. */}
+                      <span aria-hidden='true'>·</span>
+                      <RelativeTime
+                        at={ticket.updatedAt}
+                        full={format.fullDateTime(ticket.updatedAt)}
+                        className='shrink-0'
+                      />
+                    </span>
+                  ) : (
+                    <RelativeTime
+                      at={ticket.updatedAt}
+                      full={format.fullDateTime(ticket.updatedAt)}
+                      className='text-xs text-muted-foreground'
                     />
-                    {ticket.company?.name ?? null}
-                  </span>
+                  )}
                 </div>
                 {handle ? (
                   <Tooltip>
@@ -378,10 +435,17 @@ export function TaskTicketsCard({
                       render={
                         <Button
                           variant='ghost'
-                          size='icon-sm'
+                          size='icon-xs'
                           data-unlink-ticket={ticket.id}
                           aria-label={t('tasks.links.unlink', { number })}
                           aria-disabled={unlinking !== null || undefined}
+                          // Over the link that fills the row, at its top right, taking no width from the title; shown
+                          // under the pointer, or while it has focus, on the row's hover shade so the words under it
+                          // do not show through.
+                          className={cn(
+                            'absolute top-1.5 right-1 z-10 bg-hover text-muted-foreground opacity-0 transition-opacity group-hover/ticket:opacity-100 focus-visible:opacity-100',
+                            unlinking === ticket.id && 'opacity-100',
+                          )}
                           onClick={() => void unlink(index)}
                         />
                       }

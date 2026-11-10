@@ -3023,10 +3023,12 @@ const enUS = {
     },
     detail: {
       title: 'Task',
-      noDescription: 'No description.',
+      noDescription: 'No description. Double-click to add one.',
+      noDescriptionReadOnly: 'No description.',
       readOnly: 'You can only view this task.',
-      createdLine: 'Created by {{name}} on {{time}}',
-      createdLineNoName: 'Created on {{time}}',
+      editTitle: 'Edit title',
+      editDescription: 'Edit description',
+      titleRequired: 'Enter a title',
     },
     cards: {
       properties: 'Details',
@@ -3051,6 +3053,8 @@ const enUS = {
       ticketRequired: 'Choose a ticket',
       confirm: 'Link',
       added: 'Linked "{{number}}"',
+      addedMany: 'Linked {{count}} tickets',
+      notLinked: '{{numbers}} not linked: {{reason}}',
       removed: 'Unlinked "{{number}}"',
       unlink: 'Unlink "{{number}}"',
       empty: 'No linked tickets.',
@@ -3063,15 +3067,15 @@ const enUS = {
         'Its notes and history are deleted with it; linked tickets record the deletion. This cannot be undone.',
     },
     composer: {
-      label: 'Write a note',
-      placeholder: 'Write a note…',
-      send: 'Add note',
-      failed: 'The note could not be added; your text is kept. Try again.',
+      label: 'Write a comment',
+      placeholder: 'Write a comment, @ to mention a colleague…',
+      send: 'Comment',
+      failed: 'The comment was not posted; your text is kept. Try again.',
     },
     timeline: {
       label: 'History',
       empty: 'No history yet.',
-      note: 'Note',
+      note: 'Comment',
     },
     activity: {
       created: '{{actor}} created the task',
@@ -3083,10 +3087,12 @@ const enUS = {
       statusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       ticketLinked: '{{actor}} linked ticket {{number}}',
       ticketUnlinked: '{{actor}} unlinked ticket {{number}}',
-      externalLinked: '{{actor}} linked issue {{key}}',
-      externalUnlinked: '{{actor}} stopped following issue {{key}}',
-      externalLinkedPull: '{{actor}} linked pull request {{key}}',
-      externalUnlinkedPull: '{{actor}} stopped following pull request {{key}}',
+      externalLinked: '{{actor}} linked {{platform}} issue {{key}}',
+      externalUnlinked:
+        '{{actor}} stopped following {{platform}} issue {{key}}',
+      externalLinkedPull: '{{actor}} linked {{platform}} pull request {{key}}',
+      externalUnlinkedPull:
+        '{{actor}} stopped following {{platform}} pull request {{key}}',
       externalTitle: '{{actor}} brought the new title from GitHub: "{{to}}"',
       externalDescription: '{{actor}} brought the description from GitHub',
       fallback: '{{actor}} updated the task',
@@ -3843,6 +3849,10 @@ const enUS = {
         label: 'Task assigned to me',
         byActor: '{{actor}} assigned it to you',
       },
+      taskMentioned: {
+        label: 'Mentioned in a task',
+        byActor: '{{actor}} mentioned you in a comment',
+      },
       ticketCustomerMessage: {
         label: 'New message',
         detailLabel: 'New message on your ticket',
@@ -3911,6 +3921,7 @@ const enUS = {
       ticketAssigned:
         'When someone else or an assignment rule makes you a ticket’s owner',
       taskAssigned: 'When someone else makes you a task’s owner',
+      taskMentioned: 'When someone @-mentions you in a task comment',
       ticketCustomerMessage:
         'When a customer writes on a ticket you own or take part in',
       ticketSlaWarning: 'When a ticket you own is close to an SLA target',
@@ -4062,6 +4073,7 @@ const enUS = {
   attachments: {
     editor: {
       toolbar: 'Formatting',
+      mentionList: 'Colleagues to mention',
       uploading: 'Uploading…',
       bold: 'Bold',
       italic: 'Italic',

@@ -4,6 +4,7 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
+import { decodeAuthorizationTitle } from '@nocobase/authorization/core';
 import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 
@@ -15,6 +16,48 @@ import {
   SubdivisionsQuery,
 } from './schemas.js';
 import { notCustomer, requireAction, type SupportEnv } from './shared.js';
+
+type RoleTitle = string | { key: string; ns: string };
+
+/** Each person's directly assigned permission sets, by key, with their titles; a title that cannot be read is null. */
+async function rolesOf(
+  database: DatabaseManager,
+  userIds: readonly string[],
+): Promise<Map<string, { key: string; title: RoleTitle | null }[]>> {
+  const found = new Map<string, { key: string; title: RoleTitle | null }[]>();
+  if (!userIds.length) return found;
+  const rows = await database
+    .query()
+    .selectFrom('authorizationPermissionSetAssignments as assignment')
+    .innerJoin(
+      'authorizationPermissionSets as set',
+      'set.key',
+      'assignment.permissionSetKey',
+    )
+    .select([
+      'assignment.subjectId as userId',
+      'set.key as key',
+      'set.title as title',
+    ])
+    .where('assignment.subjectType', '=', 'user')
+    .where('assignment.subjectId', 'in', [...userIds])
+    .orderBy('set.key', 'asc')
+    .execute();
+  for (const row of rows) {
+    let title: RoleTitle | null = null;
+    try {
+      title = decodeAuthorizationTitle(row.title) ?? null;
+    } catch {
+      // A title stored in some other shape names nothing.
+    }
+    const userId = String(row.userId);
+    found.set(userId, [
+      ...(found.get(userId) ?? []),
+      { key: String(row.key), title },
+    ]);
+  }
+  return found;
+}
 
 /**
  * The people who may own a company or a contact: enabled persons, by name. Anyone who may create or edit either
@@ -73,10 +116,15 @@ export function assigneeRoutes(
         );
       }
       const rows = await query.orderBy('name', 'asc').limit(limit).execute();
+      const roles = await rolesOf(
+        database,
+        rows.map((row) => String(row.id)),
+      );
       return c.json({
         data: rows.map((row) => ({
           id: String(row.id),
           name: String(row.name),
+          roles: roles.get(String(row.id)) ?? [],
         })),
       });
     },

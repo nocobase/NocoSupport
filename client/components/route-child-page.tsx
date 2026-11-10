@@ -158,7 +158,9 @@ function RouteChildPageLayer({
   return (
     <div
       className={cn(
-        'absolute inset-0 z-10 overflow-hidden bg-background',
+        // `m-0`: the page it covers may space its children (`space-y-*`), and once another layer follows this one that
+        // would give it a bottom margin, cutting it short of the bottom so its content scrolls and shifts left.
+        'absolute inset-0 z-10 m-0 overflow-hidden bg-background',
         className,
       )}
       data-slot='route-child-page'

@@ -4,7 +4,7 @@ import type {
   SubstatusRef,
   TicketState,
 } from '../tickets/types.js';
-import type { Named } from '../types.js';
+import type { CompanySummary, Named } from '../types.js';
 
 // The shapes the tasks endpoints answer (server/routes/support/task-schemas.ts).
 
@@ -62,7 +62,11 @@ export interface LinkedTicket extends TicketRef {
   readonly status: TicketState;
   readonly substatus: SubstatusRef | null;
   readonly ownerId: string | null;
-  readonly company: Named | null;
+  /** When the ticket last changed. */
+  readonly updatedAt: string;
+  /** As a ticket row shows it: the short name where space is tight, and the logo. */
+  readonly company:
+    (Named & Partial<Pick<CompanySummary, 'shortName' | 'logo'>>) | null;
 }
 
 export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {

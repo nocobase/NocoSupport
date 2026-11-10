@@ -37,6 +37,10 @@ const enUS = {
       title: '{{actor}} assigned you a task',
       body: '{{title}}',
     },
+    taskMentioned: {
+      title: '{{actor}} mentioned you in a task comment',
+      body: '{{title}}',
+    },
     ticketCustomerMessage: {
       title: 'New customer message on {{label}}',
       body: '{{customer}}: {{excerpt}}',

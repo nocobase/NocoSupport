@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  AtSignIcon,
   BookOpenIcon,
   HourglassIcon,
   ListChecksIcon,
@@ -185,6 +186,21 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       return {
         title,
         sentence: t('supportInbox.types.taskAssigned.byActor', {
+          actor: nameAt(dataOf(entry), 'actor') ?? someone,
+        }),
+      };
+    },
+  },
+  taskMentioned: {
+    icon: AtSignIcon,
+    open: 'task',
+    Body: TaskBody,
+    text: (entry, { t, someone }) => {
+      const title = taskTitle(entry);
+      if (!title) return null;
+      return {
+        title,
+        sentence: t('supportInbox.types.taskMentioned.byActor', {
           actor: nameAt(dataOf(entry), 'actor') ?? someone,
         }),
       };

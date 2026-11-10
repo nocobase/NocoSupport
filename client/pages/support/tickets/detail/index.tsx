@@ -236,6 +236,15 @@ function TicketPageContent({
   }, []);
   // The ticket assistant, beside the composer's actions while the agents are on, as the Agent card reads it.
   const [agentsOn, setAgentsOn] = useState(false);
+  // The side column waits for the agents' card's first read (or a moment at most), so nothing in it jumps.
+  const [asideReady, setAsideReady] = useState(false);
+  const showAside = useCallback(() => setAsideReady(true), []);
+  const ticketLoaded = request.data !== undefined;
+  useEffect(() => {
+    if (!ticketLoaded || asideReady) return;
+    const timer = window.setTimeout(showAside, 1500);
+    return () => window.clearTimeout(timer);
+  }, [ticketLoaded, asideReady, showAside]);
   const assistant = agentsOn ? (
     <TicketAssistant ticketId={ticketId} onChanged={refreshAll} />
   ) : null;
@@ -650,61 +659,68 @@ function TicketPageContent({
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
         <aside className={ASIDE}>
-          <TicketAgentCard
-            ticket={ticket}
-            revision={request.revision}
-            onAssisted={refreshAll}
-            onAgentsOn={setAgentsOn}
-          />
-          <PropertiesCard
-            ticket={ticket}
-            onSaved={onSaved}
-            onNotFound={onNotFound}
-            onChanged={refreshAll}
-            client={lifecycle.client}
-            options={ticketOptions.options}
-            optionsError={Boolean(ticketOptions.error)}
-            onRetryOptions={ticketOptions.reload}
-          />
-          {ticket.source === 'feishu' ||
-          ticket.source === 'slack' ||
-          ticket.source === 'whatsapp' ||
-          ticket.source === 'discord' ||
-          ticket.source === 'teams' ||
-          ticket.source === 'wechat' ? (
-            <TicketImPanel
-              ticketId={ticket.id}
-              source={ticket.source}
-              onPosted={onPosted}
-              canHandle={ticket.can.handle}
-              revision={`${request.revision}:${ticket.version}`}
+          {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
+              arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
+              meanwhile, so that read is under way. */}
+          {asideReady ? null : <DetailSkeleton />}
+          <div className={asideReady ? 'contents' : 'hidden'}>
+            <TicketAgentCard
+              ticket={ticket}
+              revision={request.revision}
+              onAssisted={refreshAll}
+              onAgentsOn={setAgentsOn}
+              onSettled={showAside}
             />
-          ) : null}
-          <CustomerCard
-            ticket={ticket}
-            onSaved={onSaved}
-            onNotFound={onNotFound}
-            drawers={customerDrawers}
-          />
-          <TicketTasksCard
-            ticketId={ticket.id}
-            canHandle={ticket.can.handle}
-            nested={nested}
-            // The ticket's reads (Refresh, polling, a write) move it, and the card reads its tasks again.
-            revision={request.revision}
-            focusTaskId={focusTaskId}
-            onFocused={clearFocusTask}
-            onChanged={tasksChanged}
-          />
-          <TicketApprovalsCard
-            ticketId={ticket.id}
-            canHandle={ticket.can.handle}
-            nested={nested}
-            revision={request.revision}
-            focusApprovalId={focusApprovalId}
-            onFocused={clearFocusApproval}
-          />
-          <SlaCard ticket={ticket} />
+            <PropertiesCard
+              ticket={ticket}
+              onSaved={onSaved}
+              onNotFound={onNotFound}
+              onChanged={refreshAll}
+              client={lifecycle.client}
+              options={ticketOptions.options}
+              optionsError={Boolean(ticketOptions.error)}
+              onRetryOptions={ticketOptions.reload}
+            />
+            {ticket.source === 'feishu' ||
+            ticket.source === 'slack' ||
+            ticket.source === 'whatsapp' ||
+            ticket.source === 'discord' ||
+            ticket.source === 'teams' ||
+            ticket.source === 'wechat' ? (
+              <TicketImPanel
+                ticketId={ticket.id}
+                source={ticket.source}
+                onPosted={onPosted}
+                canHandle={ticket.can.handle}
+                revision={`${request.revision}:${ticket.version}`}
+              />
+            ) : null}
+            <CustomerCard
+              ticket={ticket}
+              onSaved={onSaved}
+              onNotFound={onNotFound}
+              drawers={customerDrawers}
+            />
+            <TicketTasksCard
+              ticketId={ticket.id}
+              canHandle={ticket.can.handle}
+              nested={nested}
+              // The ticket's reads (Refresh, polling, a write) move it, and the card reads its tasks again.
+              revision={request.revision}
+              focusTaskId={focusTaskId}
+              onFocused={clearFocusTask}
+              onChanged={tasksChanged}
+            />
+            <TicketApprovalsCard
+              ticketId={ticket.id}
+              canHandle={ticket.can.handle}
+              nested={nested}
+              revision={request.revision}
+              focusApprovalId={focusApprovalId}
+              onFocused={clearFocusApproval}
+            />
+            <SlaCard ticket={ticket} />
+          </div>
         </aside>
       </>
     );

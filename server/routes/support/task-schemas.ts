@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { TASK_STATES } from '../../lifecycles/tasks.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { Page, PageSize, Search } from './shared.js';
+import { CompanyLogo } from './schemas.js';
 import {
   AvailableTransition,
   FileIds,
@@ -75,7 +76,16 @@ export const LinkedTicket = TicketRef.extend({
   status: z.enum(TICKET_STATES),
   substatus: SubstatusRef.nullable(),
   ownerId: z.string().nullable(),
-  company: Named.nullable(),
+  updatedAt: Instant.meta({
+    description: 'When the ticket last changed, as the tickets lists sort by.',
+  }),
+  company: Named.extend({
+    shortName: z.string().nullable().meta({
+      description:
+        'What the team calls the company, shown where space is tight; null shows the name.',
+    }),
+    logo: CompanyLogo.nullable(),
+  }).nullable(),
 }).meta({ ref: 'SupportTaskLinkedTicket' });
 
 export const TaskDetail = TaskSummary.extend({

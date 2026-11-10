@@ -11,6 +11,7 @@ import type {
 export const NOTICE_TYPES = [
   'ticketAssigned',
   'taskAssigned',
+  'taskMentioned',
   'ticketCustomerMessage',
   'ticketCustomerSilent',
   'ticketSlaWarning',

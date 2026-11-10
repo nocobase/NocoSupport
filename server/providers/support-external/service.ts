@@ -118,6 +118,7 @@ export async function writeFollowing(
     action: 'externalLinked',
     // The label as the platform writes it, and the address that says what it is.
     changes: [
+      { field: 'externalPlatform', from: null, to: platform },
       { field: 'externalKey', from: null, to: issue.label },
       { field: 'externalUrl', from: null, to: issue.url },
       ...(issue.title === str(row.title)
@@ -524,6 +525,11 @@ export abstract class ExternalTaskService<Ref> {
         actorId,
         action: 'externalUnlinked',
         changes: [
+          {
+            field: 'externalPlatform',
+            from: str(row.externalPlatform) || this.platform,
+            to: null,
+          },
           {
             field: 'externalKey',
             from: this.labelOf(str(row.externalUrl), str(row.externalKey)),

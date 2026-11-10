@@ -19,6 +19,7 @@ import {
   type RichTextHandle,
   RichTextInlineTools,
   type RichTextLabels,
+  type RichTextMention,
   RichTextToolbar,
   RichTextToolbarButton,
   RichTextToolbarSeparator,
@@ -121,6 +122,8 @@ export function DescriptionEditor({
   oneLine = false,
   ref,
   filesRefused,
+  onMentionSearch,
+  mentionPlacement,
 }: {
   readonly id: string;
   readonly value: string;
@@ -142,6 +145,11 @@ export function DescriptionEditor({
   readonly ref?: Ref<DescriptionEditorHandle>;
   /** Said when files are dropped or pasted on an editor that takes none, such as a new GitHub issue's. */
   readonly filesRefused?: string;
+  /** Colleagues for `@`, written as mention links (`rich-text-markdown.ts`); without it `@` opens nothing. */
+  readonly onMentionSearch?: (
+    query: string,
+  ) => Promise<readonly RichTextMention[]>;
+  readonly mentionPlacement?: 'above' | 'below';
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -243,7 +251,7 @@ export function DescriptionEditor({
   );
 
   const labels: RichTextLabels = {
-    mentionList: t('attachments.editor.toolbar'),
+    mentionList: t('attachments.editor.mentionList'),
     noMatches: t('support.picker.empty'),
     toolbar: t('attachments.editor.toolbar'),
     uploading: t('attachments.editor.uploading'),
@@ -271,6 +279,8 @@ export function DescriptionEditor({
         disabled={disabled}
         onSubmit={onSubmit}
         onEscape={onEscape}
+        onMentionSearch={onMentionSearch}
+        mentionPlacement={mentionPlacement}
         className={cn(invalid && 'border-destructive')}
         contentClassName={cn(
           compact

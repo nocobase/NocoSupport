@@ -94,6 +94,8 @@ export function LongText({
       onClick={(event: MouseEvent<HTMLDivElement>) => {
         // A double-click selects a word rather than folding twice, and a selection is not a click.
         if (!foldable || event.detail > 1) return;
+        // A link or a button inside it, such as an image that opens its preview, does its own thing.
+        if ((event.target as Element).closest('a, button')) return;
         if (!window.getSelection()?.isCollapsed) return;
         clearTimeout(timerRef.current);
         timerRef.current = setTimeout(toggle, 220);

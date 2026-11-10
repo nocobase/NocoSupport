@@ -88,8 +88,11 @@ export function TicketAgentCard({
   revision,
   onAssisted,
   onAgentsOn,
+  onSettled,
 }: {
   readonly ticket: TicketDetail;
+  /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
+  readonly onSettled?: () => void;
   /** Whether the agents are on, as the card reads it: the page offers the assistant beside the composer then. */
   readonly onAgentsOn?: (on: boolean) => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the card reads again. */
@@ -103,7 +106,7 @@ export function TicketAgentCard({
   const toaster = useToaster();
   const location = useLocation();
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
-  const { data, reload } = useListData<{ data: Insights }>(
+  const { data, error, reload } = useListData<{ data: Insights }>(
     `${path}/agentInsights`,
     { keepPreviousData: true },
   );
@@ -111,6 +114,11 @@ export function TicketAgentCard({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
+
+  const settled = data !== undefined || error !== undefined;
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
 
   const enabled = insights?.enabled;
   useEffect(() => {

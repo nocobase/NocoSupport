@@ -15,7 +15,14 @@ import { githubLabelOf } from '../providers/support-github/gateway.js';
 import { jiraLabelOf } from '../providers/support-jira/gateway.js';
 import { linearLabelOf } from '../providers/support-linear/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
-import { attachFiles, detachFiles, filesOf, type FileView } from './files.js';
+import {
+  attachFiles,
+  companyLogos,
+  type CompanyLogoView,
+  detachFiles,
+  filesOf,
+  type FileView,
+} from './files.js';
 import { noticeSafely } from './inbox.js';
 import { taskEntryNotices } from './inbox-senders.js';
 import {
@@ -571,7 +578,11 @@ export interface LinkedTicketView extends TicketRef {
   status: TicketState;
   substatus: SubstatusView | null;
   ownerId: string | null;
-  company: Named | null;
+  /** When the ticket last changed, as the tickets lists sort by. */
+  updatedAt: string;
+  /** As a ticket row shows it: its short name where space is tight, and its logo. */
+  company:
+    (Named & { shortName: string | null; logo: CompanyLogoView | null }) | null;
 }
 
 /** Every ticket a task is linked to, in link order. */
@@ -583,7 +594,16 @@ export async function linkedTickets(
   const tickets = await byIds(
     connection,
     'tickets',
-    ['id', 'number', 'title', 'status', 'substatusId', 'ownerId', 'companyId'],
+    [
+      'id',
+      'number',
+      'title',
+      'status',
+      'substatusId',
+      'ownerId',
+      'companyId',
+      'updatedAt',
+    ],
     links,
   );
   const rows = links.flatMap((id) => {
@@ -598,10 +618,11 @@ export async function linkedTickets(
     byIds(
       connection,
       'companies',
-      ['id', 'name'],
+      ['id', 'name', 'shortName', 'logoFileId'],
       rows.map((row) => row.companyId),
     ),
   ]);
+  const logos = await companyLogos(connection, [...companies.values()]);
   return rows.map((row) => {
     const company = companies.get(str(row.companyId));
     return {
@@ -609,8 +630,14 @@ export async function linkedTickets(
       status: str(row.status) as TicketState,
       substatus: substatuses.get(str(row.substatusId)) ?? null,
       ownerId: text(row.ownerId),
+      updatedAt: iso(row.updatedAt) ?? '',
       company: company
-        ? { id: str(company.id), name: str(company.name) }
+        ? {
+            id: str(company.id),
+            name: str(company.name),
+            shortName: text(company.shortName),
+            logo: logos.get(str(company.id)) ?? null,
+          }
         : null,
     };
   });

@@ -93,6 +93,27 @@ test('declares every route and asks for a session', async ({
     expect((await request(path)).status).toBe(401);
 });
 
+test('the people to choose from carry the roles assigned to them, as the mention list shows them', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'rolesagent', ['support-agent']);
+  await person(testApp, admin, 'rolesnobody', []);
+  const people = (await send(agent, 'GET', '/supportAssignees?q=roles')).body
+    .data as Body[];
+  expect(people.find((one) => one.name === 'rolesagent')).toMatchObject({
+    roles: [
+      {
+        key: 'support-agent',
+        title: { key: 'authz.permissionSets.agent', ns: expect.any(String) },
+      },
+    ],
+  });
+  expect(people.find((one) => one.name === 'rolesnobody')).toMatchObject({
+    roles: [],
+  });
+});
+
 test('an agent works with companies and contacts but cannot delete or sell services', async ({
   testApp,
 }) => {

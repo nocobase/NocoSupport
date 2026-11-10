@@ -535,6 +535,7 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
   );
   expect(linkedEntry.changes).toEqual(
     expect.arrayContaining([
+      { field: 'externalPlatform', from: null, to: 'github' },
       { field: 'externalKey', from: null, to: `${spelled}#21` },
       { field: 'externalUrl', from: null, to: pull.html_url },
     ]),
@@ -554,7 +555,9 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
   const unlinkedEntry = after.body.data.find(
     (e: Body) => e.action === 'externalUnlinked',
   );
+  // Which platform it was on, so the history names it after the task stops following it.
   expect(unlinkedEntry.changes).toEqual([
+    { field: 'externalPlatform', from: 'github', to: null },
     { field: 'externalKey', from: `${spelled}#21`, to: null },
     { field: 'externalUrl', from: pull.html_url, to: null },
   ]);

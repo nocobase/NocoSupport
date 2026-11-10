@@ -13,7 +13,11 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 
-import { RemotePicker } from '../remote-picker.js';
+import {
+  type CodedOption,
+  RemoteMultiPicker,
+  RemotePicker,
+} from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import type { Named } from '../types.js';
 
@@ -27,7 +31,13 @@ export type LinkOutcome =
   | { readonly kind: 'gone'; readonly message: string }
   /** The picked record is gone: the picker is cleared and searched again. */
   | { readonly kind: 'pickedGone'; readonly message: string }
-  | { readonly kind: 'failed'; readonly message: string };
+  | { readonly kind: 'failed'; readonly message: string }
+  /** Several were picked and some did not link: those stay picked, with the message, for another try. */
+  | {
+      readonly kind: 'some';
+      readonly message: string;
+      readonly remaining: readonly CodedOption[];
+    };
 
 /**
  * A one-picker link dialog, shared by Link ticket (on a task) and Link existing task (on a ticket). Default width
@@ -45,7 +55,11 @@ interface LinkDialogProps {
   /** What marks a record before its name, in the list and once chosen. */
   readonly mark?: (option: Named) => ReactNode;
   /** Links the picked record and says how it went; the dialog shows the outcome or closes. */
-  readonly onLink: (picked: Named) => Promise<LinkOutcome>;
+  readonly onLink?: (picked: Named) => Promise<LinkOutcome>;
+  /** Given instead of `onLink`: several are picked, as chips, and linked together. */
+  readonly onLinkMany?: (
+    picked: readonly CodedOption[],
+  ) => Promise<LinkOutcome>;
 }
 
 export function LinkDialog(props: LinkDialogProps): ReactElement {
@@ -124,6 +138,7 @@ function LinkForm({
   toOption,
   mark,
   onLink,
+  onLinkMany,
   submitting,
   onSubmittingChange,
   onGone,
@@ -134,6 +149,7 @@ function LinkForm({
 }): ReactElement {
   const { close } = useRouteOverlay();
   const [picked, setPicked] = useState<Named | null>(null);
+  const [many, setMany] = useState<readonly CodedOption[]>([]);
   const [error, setError] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -142,7 +158,7 @@ function LinkForm({
 
   async function submit(): Promise<void> {
     if (submitting) return;
-    if (!picked) {
+    if (onLinkMany ? many.length === 0 : !picked) {
       setChecking(true);
       setError(requiredMessage);
       document.getElementById(`${FORM_ID}-picker`)?.focus();
@@ -152,7 +168,7 @@ function LinkForm({
     setFailure(undefined);
     let outcome: LinkOutcome;
     try {
-      outcome = await onLink(picked);
+      outcome = onLinkMany ? await onLinkMany(many) : await onLink!(picked!);
     } finally {
       onSubmittingChange(false);
     }
@@ -164,6 +180,9 @@ function LinkForm({
       setFailure(outcome.message);
       setPicked(null);
       setPickerKey((key) => key + 1);
+    } else if (outcome.kind === 'some') {
+      setFailure(outcome.message);
+      setMany(outcome.remaining);
     } else setFailure(outcome.message);
   }
 
@@ -187,21 +206,39 @@ function LinkForm({
             {fieldLabel}
             <RequiredMark />
           </FieldLabel>
-          <RemotePicker
-            key={pickerKey}
-            id={`${FORM_ID}-picker`}
-            path={path}
-            query={query}
-            toOption={toOption}
-            mark={mark}
-            value={picked}
-            onChange={(value) => {
-              setPicked(value);
-              if (checking) setError(value ? undefined : requiredMessage);
-            }}
-            invalid={Boolean(error)}
-            placeholder={placeholder}
-          />
+          {onLinkMany ? (
+            <RemoteMultiPicker
+              id={`${FORM_ID}-picker`}
+              path={path}
+              query={query}
+              toOption={toOption}
+              value={many}
+              onChange={(value) => {
+                setMany(value);
+                if (checking)
+                  setError(value.length ? undefined : requiredMessage);
+              }}
+              invalid={Boolean(error)}
+              placeholder={placeholder}
+              aria-label={fieldLabel}
+            />
+          ) : (
+            <RemotePicker
+              key={pickerKey}
+              id={`${FORM_ID}-picker`}
+              path={path}
+              query={query}
+              toOption={toOption}
+              mark={mark}
+              value={picked}
+              onChange={(value) => {
+                setPicked(value);
+                if (checking) setError(value ? undefined : requiredMessage);
+              }}
+              invalid={Boolean(error)}
+              placeholder={placeholder}
+            />
+          )}
           {error ? <FieldError>{error}</FieldError> : null}
         </Field>
       </FieldGroup>

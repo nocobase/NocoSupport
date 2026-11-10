@@ -9,15 +9,23 @@ import { cn } from 'cn';
 
 // Markdown written by people (ticket descriptions and timeline entries): GitHub-flavoured, raw HTML ignored
 // (react-markdown never renders it without a rehype plugin), every element styled with the theme's tokens.
+/** A mention link, `[@Name](mention://user/<id>)` as the rich text editor writes it (`rich-text-markdown.ts`). */
+const isMention = (href: string | undefined): boolean =>
+  href?.startsWith('mention://') === true;
+
 const components: Components = {
-  a: ({ node: _node, ...props }) => (
-    <a
-      {...props}
-      target='_blank'
-      rel='noreferrer'
-      className='font-medium text-foreground underline underline-offset-4'
-    />
-  ),
+  // A mention reads as the name in the primary colour, as a chat app marks an @; it opens nothing.
+  a: ({ node: _node, ...props }) =>
+    isMention(props.href) ? (
+      <span className='font-medium text-primary'>{props.children}</span>
+    ) : (
+      <a
+        {...props}
+        target='_blank'
+        rel='noreferrer'
+        className='font-medium text-foreground underline underline-offset-4'
+      />
+    ),
   p: ({ node: _node, ...props }) => <p {...props} className='break-words' />,
   ul: ({ node: _node, ...props }) => (
     <ul {...props} className='list-disc pl-5' />
@@ -117,9 +125,12 @@ export function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={shown}
-        // A text's own files keep their address until they are found; everything else as the default cleans it.
+        // A text's own files and its mentions keep their address until they are found; everything else as the default
+        // cleans it.
         urlTransform={(url) =>
-          attachment?.urlOf(url) ? url : defaultUrlTransform(url)
+          attachment?.urlOf(url) || url.startsWith('mention://')
+            ? url
+            : defaultUrlTransform(url)
         }
       >
         {children}

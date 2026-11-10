@@ -583,4 +583,16 @@ export const AssigneesQuery = z.object({
       'At most this many people; a select that lists everyone asks for up to 500.',
   }),
 });
-export const Assignee = UserRef.meta({ ref: 'SupportAssignee' });
+/** A permission set's title as stored: its own words, or a translation the client resolves. */
+const RoleTitle = z.union([
+  z.string(),
+  z.object({ key: z.string(), ns: z.string() }),
+]);
+export const Assignee = UserRef.extend({
+  roles: z
+    .array(z.object({ key: z.string(), title: RoleTitle.nullable() }))
+    .meta({
+      description:
+        'The permission sets assigned to the person directly, by key, with their titles (shown beside a name, as in the mention list).',
+    }),
+}).meta({ ref: 'SupportAssignee' });

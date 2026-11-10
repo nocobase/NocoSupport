@@ -56,8 +56,11 @@ export function TaskExternalCard({
   task,
   onChanged,
   inDialog = false,
+  framed = true,
 }: {
   readonly task: TaskDetail;
+  /** Without its frame, as a section of the page's side column (`ASIDE`). */
+  readonly framed?: boolean;
   /** In the dialog a task on another platform opens in: its first section, without a frame or a heading. */
   readonly inDialog?: boolean;
   /** The task changed: read it and its history again. */
@@ -123,12 +126,21 @@ export function TaskExternalCard({
   return (
     <section
       aria-label={copy.name}
+      // Parted from the unframed card above it by the side column's rule (styles.css).
+      data-framed={framed && !inDialog ? undefined : 'false'}
       className={cn(
         'flex flex-col gap-3',
-        !inDialog && 'rounded-lg border bg-card p-4',
+        !inDialog && framed && 'rounded-lg border bg-card p-4',
       )}
     >
-      <h2 className={cn('text-sm font-semibold', inDialog && 'sr-only')}>
+      <h2
+        className={cn(
+          'text-sm font-semibold',
+          inDialog && 'sr-only',
+          // Unframed, the title reads as an unframed PropertyCard's does: muted.
+          !framed && 'text-muted-foreground',
+        )}
+      >
         {copy.name}
       </h2>
       {external ? (

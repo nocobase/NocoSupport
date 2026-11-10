@@ -6,24 +6,26 @@ import {
 } from '@nocobase/lifecycle/react';
 import { type ReactElement, useState } from 'react';
 
-import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import { Spinner } from '#components/ui/spinner';
+import { cn } from 'cn';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { TaskStatusBadge } from '../../badges.js';
 import { statusOf } from '../../errors.js';
 import type { AvailableTransition } from '../../tickets/types.js';
+import { TASK_CHECKBOX, TaskMark } from '../task-mark.js';
 import { TASK_LIFECYCLE, type TaskDetail, type TaskState } from '../types.js';
 
 const ORDER = ['complete', 'reopen'];
 
 /**
- * The status row (design §3.4): the status as a badge, focusable so a transition can hand focus to it, and the
- * transitions the lifecycle offers now as outline buttons, which fire at once.
+ * The status row (design §3.4): the status as the lists' round mark and its words. For whoever may move the task the
+ * mark is a checkbox that fires the transition the lifecycle offers now (complete or reopen) at once; it keeps the id
+ * focus returns to after a transition.
  */
 export function TaskStatusRow({
   task,
@@ -92,47 +94,58 @@ export function TaskStatusRow({
     .filter((item) => ORDER.includes(item.name))
     .sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
 
+  // Done or not, ticked as in the lists and the page's header: the mark is the checkbox and its words its label, a
+  // click on either moving the task the one way it can go now (complete, or reopen).
+  const transition = editable ? transitions[0] : undefined;
+  const label = t(`tasks.status.${task.status}`);
+  if (!transition)
+    return (
+      <span
+        id='task-status'
+        tabIndex={-1}
+        className='flex min-h-7 items-center gap-2 outline-none'
+      >
+        <TaskMark done={task.status === 'done'} />
+        {label}
+      </span>
+    );
+  const box = (
+    <Checkbox
+      id='task-status'
+      className={cn(TASK_CHECKBOX, busy !== null && 'opacity-60')}
+      checked={task.status === 'done'}
+      disabled={!transition.allowed}
+      // Busy keeps it focusable (aria-disabled), so focus does not fall to the page.
+      aria-disabled={busy !== null || undefined}
+      aria-label={t(`tasks.transitions.${transition.name}`)}
+      onCheckedChange={() => {
+        if (busy) return;
+        void fire(transition).then((message) => {
+          if (message) toaster.show({ type: 'error', title: message });
+        });
+      }}
+    />
+  );
   return (
-    <div className='flex flex-col items-start gap-2 py-1'>
-      <TaskStatusBadge id='task-status' tabIndex={-1} status={task.status} />
-      {editable && transitions.length > 0 ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          {transitions.map((transition) => {
-            const button = (
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={!transition.allowed}
-                // Busy keeps the pressed button focusable (aria-disabled), so focus does not fall to the page.
-                aria-disabled={busy !== null || undefined}
-                onClick={() => {
-                  if (busy) return;
-                  void fire(transition).then((message) => {
-                    if (message)
-                      toaster.show({ type: 'error', title: message });
-                  });
-                }}
-              >
-                {busy === transition.name ? (
-                  <Spinner data-icon='inline-start' />
-                ) : null}
-                {t(`tasks.transitions.${transition.name}`)}
-              </Button>
-            );
-            return transition.allowed ? (
-              <span key={transition.name}>{button}</span>
-            ) : (
-              <Tooltip key={transition.name}>
-                <TooltipTrigger render={<span tabIndex={0} />}>
-                  {button}
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('tasks.lifecycle.unavailable')}
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
+    <div className='flex min-h-7 items-center gap-2'>
+      {transition.allowed ? (
+        box
+      ) : (
+        <Tooltip>
+          <TooltipTrigger render={<span className='flex' tabIndex={0} />}>
+            {box}
+          </TooltipTrigger>
+          <TooltipContent>{t('tasks.lifecycle.unavailable')}</TooltipContent>
+        </Tooltip>
+      )}
+      <label
+        htmlFor='task-status'
+        className={cn(transition.allowed && 'cursor-pointer select-none')}
+      >
+        {label}
+      </label>
+      {busy !== null ? (
+        <Spinner className='size-3.5 text-muted-foreground' />
       ) : null}
     </div>
   );

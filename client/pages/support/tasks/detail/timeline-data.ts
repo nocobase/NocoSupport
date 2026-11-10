@@ -3,6 +3,7 @@ import {
   useEntryTimeline,
 } from '../../tickets/detail/timeline-data.js';
 import type { TicketFormat } from '../../tickets/format.js';
+import { platformCopyKey } from '../platform-copy.js';
 import type { TaskEntry, TaskEntryRefs } from '../types.js';
 
 const EMPTY_REFS: TaskEntryRefs = { users: {}, tickets: {} };
@@ -104,9 +105,19 @@ export function taskActivitySentence(
       const url = change('externalUrl')?.[linked ? 'to' : 'from'];
       // Older entries kept no address; they read as an issue.
       const pull = typeof url === 'string' && /\/pull\/\d+/u.test(url);
+      // Which platform it was on: as the entry says, or, for one written before it did, as its address says.
+      const platform =
+        change('externalPlatform')?.[linked ? 'to' : 'from'] ??
+        platformOfUrl(url);
       return t(`tasks.activity.${entry.action}${pull ? 'Pull' : ''}`, {
         actor,
         key: typeof key === 'string' ? key : '',
+        platform: t(
+          platformCopyKey(
+            typeof platform === 'string' ? platform : undefined,
+            'name',
+          ),
+        ),
       });
     }
     case 'externalUpdated': {
@@ -121,4 +132,16 @@ export function taskActivitySentence(
     default:
       return t('tasks.activity.fallback', { actor });
   }
+}
+
+/**
+ * The platform an issue's address is on, for a timeline entry written before entries said so; GitHub, the first, for
+ * one with no address.
+ */
+function platformOfUrl(url: unknown): string {
+  if (typeof url !== 'string') return 'github';
+  if (/^https?:\/\/(?:www\.)?linear\.app\//u.test(url)) return 'linear';
+  if (/\.atlassian\.net\/|\/browse\/[A-Z][A-Z0-9]*-\d+/u.test(url))
+    return 'jira';
+  return 'github';
 }
