@@ -350,10 +350,10 @@ describe('tasks list', () => {
     const row = within(list).getByRole('listitem');
     expect(row).toHaveTextContent('T-1001');
     expect(row).toHaveTextContent('#1024');
-    expect(row).toHaveTextContent('Login fails');
-    // Two chips, the rest counted.
+    // One chip, the rest counted.
+    expect(row).not.toHaveTextContent('Login fails');
     expect(row).not.toHaveTextContent('Slow search');
-    expect(row).toHaveTextContent('+1');
+    expect(row).toHaveTextContent('+2');
     expect(row).toHaveTextContent(summary.owner.name);
   });
 

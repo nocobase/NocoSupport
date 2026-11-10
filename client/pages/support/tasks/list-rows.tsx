@@ -30,7 +30,6 @@ import {
 } from '#components/ui/tooltip';
 import { cn } from 'cn';
 
-import { OverdueBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -42,18 +41,27 @@ import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
 // left; what it is for, as chips, and who has it are on the right.
 
-/** How many of a task's tickets get a chip; the rest are counted. */
-const TICKET_CHIPS = 2;
-
 const CHIP =
   'inline-flex h-6 min-w-0 shrink items-center gap-1.5 rounded-md border bg-background px-2 text-xs';
 
-/** A linked ticket. Plain: the row opens the task, whose page links its tickets (design §3.2). */
-function TicketChip({ ticket }: { readonly ticket: TicketRef }): ReactElement {
+/**
+ * A linked ticket. Plain: the row opens the task, whose page links its tickets (design §3.2). How many more the task
+ * has is counted at its end, in the same chip, and named on hover.
+ */
+function TicketChip({
+  ticket,
+  more,
+  others,
+}: {
+  readonly ticket: TicketRef;
+  readonly more: number;
+  readonly others: readonly TicketRef[];
+}): ReactElement {
+  const { t } = useTranslation();
   const format = useTicketFormat();
   const number = format.number(ticket.number);
   return (
-    <span className={cn(CHIP, 'max-w-56')} title={`${number} ${ticket.title}`}>
+    <span className={cn(CHIP, 'max-w-64')}>
       <TicketIcon
         aria-hidden='true'
         className='size-3.5 shrink-0 text-muted-foreground'
@@ -61,7 +69,27 @@ function TicketChip({ ticket }: { readonly ticket: TicketRef }): ReactElement {
       <span className='shrink-0 text-muted-foreground tabular-nums'>
         {number}
       </span>
-      <span className='truncate'>{ticket.title}</span>
+      <span className='truncate' title={`${number} ${ticket.title}`}>
+        {ticket.title}
+      </span>
+      {more > 0 ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className='relative z-10 shrink-0 border-l pl-1.5 text-muted-foreground tabular-nums' />
+            }
+          >
+            {t('tasks.ticketsMore', { count: more })}
+          </TooltipTrigger>
+          <TooltipContent className='flex max-w-80 flex-col gap-0.5'>
+            {others.map((other) => (
+              <span key={other.id} className='truncate'>
+                {format.number(other.number)} {other.title}
+              </span>
+            ))}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
     </span>
   );
 }
@@ -91,8 +119,9 @@ export function TaskRow({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const done = task.status === 'done';
-  const chips = task.tickets.slice(0, TICKET_CHIPS);
-  const more = task.ticketCount - chips.length;
+  const overdue = isOverdue(task, now);
+  // One ticket, so the row keeps room for the title: a task is usually for one, and the rest are counted in its chip.
+  const chip = task.tickets[0];
   return (
     <li
       className={cn(
@@ -158,32 +187,28 @@ export function TaskRow({
       </div>
       <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
         {task.dueAt ? (
-          <span className='flex shrink-0 items-center gap-2 whitespace-nowrap'>
-            {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
+          // Overdue shows in the time's colour alone, with the word for screen readers: a badge took the row's room.
+          <span
+            className={cn(
+              'flex shrink-0 items-center gap-2 whitespace-nowrap',
+              overdue && 'text-destructive',
+            )}
+          >
             <time dateTime={task.dueAt} title={format.fullDateTime(task.dueAt)}>
+              {overdue ? (
+                <span className='sr-only'>{t('tasks.due.overdue')}</span>
+              ) : null}
               <span className='sr-only'>{t('tasks.fields.dueAt')}</span>
               {format.dateTime(task.dueAt)}
             </time>
           </span>
         ) : null}
-        {chips.map((ticket) => (
-          <TicketChip key={ticket.id} ticket={ticket} />
-        ))}
-        {more > 0 ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={<span className={cn(CHIP, 'relative z-10 shrink-0')} />}
-            >
-              {t('tasks.ticketsMore', { count: more })}
-            </TooltipTrigger>
-            <TooltipContent className='flex max-w-80 flex-col gap-0.5'>
-              {task.tickets.slice(TICKET_CHIPS).map((ticket) => (
-                <span key={ticket.id} className='truncate'>
-                  {format.number(ticket.number)} {ticket.title}
-                </span>
-              ))}
-            </TooltipContent>
-          </Tooltip>
+        {chip ? (
+          <TicketChip
+            ticket={chip}
+            more={task.ticketCount - 1}
+            others={task.tickets.slice(1)}
+          />
         ) : null}
         {task.owner ? (
           <Tooltip>
