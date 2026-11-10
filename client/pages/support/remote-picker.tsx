@@ -57,6 +57,13 @@ export interface CodedOption extends Named {
   readonly trailing?: ReactNode;
 }
 
+/**
+ * Room at an option's end for the chosen mark only on a chosen option: the primitive keeps it on every row, which left
+ * a wide gap after a status at the end of one that is not chosen. `aria-selected`, as the theme's `data-selected`
+ * variant wants `="true"` and Base UI writes the attribute empty.
+ */
+const ITEM_ROOM = 'pr-2 aria-selected:pr-8';
+
 /** The whole of an option, in one line of text: for typing, for a tooltip. */
 function optionLabel(item: CodedOption): string {
   return item.code ? `${item.code} ${item.name}` : item.name;
@@ -293,7 +300,7 @@ export function RemotePicker({
         </ComboboxEmpty>
         <ComboboxList>
           {(item: Named) => (
-            <ComboboxItem key={item.id} value={item}>
+            <ComboboxItem key={item.id} value={item} className={ITEM_ROOM}>
               {mark?.(item)}
               {item.name}
               {(item as CodedOption).trailing}
@@ -345,7 +352,12 @@ export function RemoteMultiPicker({
   ];
   const groups = groupOf ? groupOptions(options, groupOf) : null;
   const item = (option: CodedOption): ReactElement => (
-    <ComboboxItem key={option.id} value={option} title={optionLabel(option)}>
+    <ComboboxItem
+      key={option.id}
+      value={option}
+      title={optionLabel(option)}
+      className={ITEM_ROOM}
+    >
       <OptionText item={option} />
       {option.trailing}
     </ComboboxItem>
