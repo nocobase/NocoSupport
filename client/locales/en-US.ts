@@ -2747,7 +2747,8 @@ const enUS = {
         openNoFiles:
           'A new Linear issue takes no files: add them on Linear once it is open.',
         linkLabel: 'Issue link',
-        linkPlaceholder: 'Paste a link, or an ID such as {{example}}',
+        linkPlaceholder:
+          'Paste a Linear issue link or an ID such as {{example}}',
         linkHint:
           'Its title, description and status then come from Linear. What the description says now moves to a note.',
         createLabel: 'Team',
@@ -2774,7 +2775,8 @@ const enUS = {
         'Done follows GitHub: the task completes when its issue closes or its pull request merges',
       link: 'Link an issue or pull request',
       linkLabel: 'Issue or pull request link',
-      linkPlaceholder: 'Paste a link, or owner/repo#12',
+      linkPlaceholder:
+        'Paste a GitHub issue or pull request link, or an ID such as owner/repo#12',
       linkHint:
         'Its title, description and status then come from GitHub. What the description says now moves to a note.',
       linkSubmit: 'Link',
@@ -2815,7 +2817,7 @@ const enUS = {
     quickCreate: {
       placeholder: 'Task title, Enter to create',
       followPlaceholder:
-        'Paste a GitHub issue or pull request link, Enter to create',
+        'Paste a GitHub issue or pull request link, or an ID such as owner/repo#12, Enter to create',
       openPlaceholder: 'New GitHub issue title, Enter to create',
       descriptionPlaceholder: 'Add a description…',
       ticketPlaceholder: 'Link tickets…',

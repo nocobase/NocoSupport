@@ -2549,7 +2549,7 @@ const zhCN: AppResource = {
         openNoFiles:
           '新建 Linear Issue 不支持附件，请在 Issue 创建后到 Linear 上添加。',
         linkLabel: 'Issue 链接',
-        linkPlaceholder: '粘贴链接，或输入编号，如 {{example}}',
+        linkPlaceholder: '粘贴 Linear Issue 链接或编号（如 {{example}}）',
         linkHint:
           '关联后标题、描述和状态以 Linear 为准，现有描述会转成一条备注。',
         createLabel: '团队',
@@ -2573,7 +2573,7 @@ const zhCN: AppResource = {
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       link: '关联 Issue 或 PR',
       linkLabel: 'Issue 或 PR 链接',
-      linkPlaceholder: '粘贴链接，或 owner/repo#12',
+      linkPlaceholder: '粘贴 GitHub Issue 或 PR 链接或编号（如 owner/repo#12）',
       linkHint:
         '关联后标题、描述和状态以 GitHub 为准，现有描述会转成一条备注。',
       linkSubmit: '关联',
@@ -2609,7 +2609,8 @@ const zhCN: AppResource = {
     },
     quickCreate: {
       placeholder: '输入任务标题，按回车创建',
-      followPlaceholder: '粘贴 GitHub Issue 或 PR 链接，按回车创建',
+      followPlaceholder:
+        '粘贴 GitHub Issue 或 PR 链接或编号（如 owner/repo#12），按回车创建',
       openPlaceholder: '新 GitHub Issue 的标题，按回车创建',
       descriptionPlaceholder: '添加描述…',
       ticketPlaceholder: '关联工单…',
