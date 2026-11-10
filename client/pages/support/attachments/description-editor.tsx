@@ -121,6 +121,7 @@ export function DescriptionEditor({
   onEscape,
   compact = false,
   oneLine = false,
+  className,
   ref,
   filesRefused,
   onMentionSearch,
@@ -143,6 +144,8 @@ export function DescriptionEditor({
   readonly compact?: boolean;
   /** With `compact`: one line while empty, growing as it is written. */
   readonly oneLine?: boolean;
+  /** On the editor's frame, such as a background where it does not sit on a card. */
+  readonly className?: string;
   readonly ref?: Ref<DescriptionEditorHandle>;
   /** Said when files are dropped or pasted on an editor that takes none, such as a new GitHub issue's. */
   readonly filesRefused?: string;
@@ -284,7 +287,7 @@ export function DescriptionEditor({
         onEscape={onEscape}
         onMentionSearch={onMentionSearch}
         mentionPlacement={mentionPlacement}
-        className={cn(invalid && 'border-destructive')}
+        className={cn(className, invalid && 'border-destructive')}
         contentClassName={cn(
           compact
             ? cn('max-h-64 overflow-y-auto', oneLine ? 'min-h-0' : 'min-h-24')

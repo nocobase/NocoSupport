@@ -266,6 +266,8 @@ export function TaskComposer({
           onSubmit={() => void send()}
           onMentionSearch={searchColleagues}
           compact
+          // On the page itself rather than in a card, as a ticket's reply box is: its own white ground.
+          className='bg-card'
         />
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
