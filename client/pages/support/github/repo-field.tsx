@@ -19,7 +19,7 @@ export interface GithubRepository {
 
 // The look of the application's combobox item; Autocomplete has its own item part, so the shared one cannot be used.
 const ITEM_CLASS =
-  "relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "relative flex w-full whitespace-nowrap cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 /**
  * Where a new GitHub issue goes: typed as `owner/repository`, or picked from the repositories the saved token can read
@@ -118,7 +118,11 @@ export function RepoField({
           ) : null}
         </InputGroup>
         {offered ? (
-          <ComboboxContent>
+          // As wide as the longest name, so none wraps, within the screen: a narrow field still lists whole names.
+          <ComboboxContent
+            align='start'
+            className='w-max max-w-(--available-width) min-w-(--anchor-width)'
+          >
             <ComboboxList>
               {(repo: GithubRepository) => (
                 <Autocomplete.Item
