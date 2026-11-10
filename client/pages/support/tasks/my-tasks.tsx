@@ -35,6 +35,7 @@ import { TasksEmpty } from './list-states.js';
 import { MyWorkTabs } from './my-work-tabs.js';
 import { useMyTasksAllowed } from './permissions.js';
 import type { TaskSummary, TasksOutletContext } from './types.js';
+import { useTasksChanged } from '../live.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 /** Overdue first: by due time, those without one last (the confirmed §12 deviation from T1.8). */
@@ -116,6 +117,7 @@ export default function MyTasksTab(): ReactElement {
     reloadRows();
     reloadProbe();
   }, [reloadRows, reloadProbe]);
+  useTasksChanged(reload);
 
   const focusSearchAfterReloadRef = useRef(false);
   useEffect(() => {

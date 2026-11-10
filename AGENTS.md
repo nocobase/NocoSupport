@@ -145,7 +145,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/api-channel.md](.agents/rules/api-channel.md)             | Changing the customer-facing API, its keys, or adding a ticket source                                        |
 | [.agents/rules/external-tasks.md](.agents/rules/external-tasks.md)       | Changing tasks that follow a GitHub issue, or adding another platform                                        |
 | [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)               | Changing what agents do on tickets, their runs, or the Agent settings                                        |
-| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)           | Adding a page over tickets or channel intake, or writing those tables outside a Repository                   |
+| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)           | Adding a page over tickets, tasks or channel intake, or writing those tables outside a Repository            |
 | [.agents/rules/accounts.md](.agents/rules/accounts.md)                   | Deleting accounts, or adding a table that holds a user id                                                    |
 | [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md) | Changing how external documents are read into the help space, or their citations                             |
 

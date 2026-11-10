@@ -56,6 +56,22 @@ describe('what a transaction announces', () => {
     ]).toEqual([]);
   });
 
+  it('names the tasks written and those a note belongs to, or says some when a write does not say which', () => {
+    const found = changes([
+      event('tasks', [{ collection: 'tasks', key: { id: 'k-1' } }]),
+      event('taskEntries', [
+        {
+          collection: 'taskEntries',
+          key: { id: 'e-1' },
+          values: { taskId: 'k-2', content: 'never passed on' },
+        },
+      ]),
+    ]);
+    expect([...found.tasks!].sort()).toEqual(['k-1', 'k-2']);
+    expect(found.tickets).toBeNull();
+    expect([...changes([event('tasks', 3)]).tasks!]).toEqual([]);
+  });
+
   it('says mail or form requests changed, and nothing of tickets it did not touch', () => {
     const found = changes([
       event('supportMailMessages', [
@@ -64,6 +80,7 @@ describe('what a transaction announces', () => {
       event('supportFormRequests', 2),
     ]);
     expect(found.tickets).toBeNull();
+    expect(found.tasks).toBeNull();
     expect([...found.intake].sort()).toEqual(['forms', 'mail']);
   });
 });

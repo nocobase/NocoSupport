@@ -45,6 +45,7 @@ import { RowError } from '../inline-fields.js';
 import { useNow } from '../tickets/columns.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { LoadMoreRows } from '../load-more-rows.js';
+import { useTasksChanged } from '../live.js';
 import { useBatchedList } from '../use-batched-list.js';
 import { EXTERNAL_TASK_STATE, taskLinkProps } from './task-link.js';
 import {
@@ -186,6 +187,11 @@ export function TicketTasksCard({
     if (revision > 0) reload();
   }, [revision, reload]);
   const tasks = request.rows;
+  // One of its tasks changed, here or on GitHub; a task linked meanwhile comes with the ticket's own change.
+  useTasksChanged((ids) => {
+    if (ids.length === 0 || tasks?.some((task) => ids.includes(task.id)))
+      reload();
+  });
   // Back from a task opened over this ticket: focus its row again (A6), else the card's title.
   const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
   const focusTitle = useCallback(

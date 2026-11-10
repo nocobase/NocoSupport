@@ -1,9 +1,11 @@
 import { useRealtimeTopic } from '@nocobase/app-client';
 import { useEffect, useRef } from 'react';
 
-// The server's topics (server/providers/support-live.ts): which tickets changed, and that mail or form requests did.
+// The server's topics (server/providers/support-live.ts): which tickets or tasks changed, and that mail or form
+// requests did.
 export const TICKETS_TOPIC = 'support:tickets';
 export const INTAKE_TOPIC = 'support:intake';
+export const TASKS_TOPIC = 'support:tasks';
 // server/providers/support-knowledge-sources.ts: an external document source changed, or its sync moved on.
 export const KNOWLEDGE_SOURCES_TOPIC = 'support:knowledge-sources';
 
@@ -30,6 +32,28 @@ export function useTicketsChanged(
   const readyRef = useRef(false);
   useRealtimeTopic<TicketsChanged>(
     enabled ? TICKETS_TOPIC : null,
+    (event) => settle(event.payload.ids.length ? event.payload.ids : null),
+    {
+      onReady: () => {
+        if (readyRef.current) settle(null);
+        readyRef.current = true;
+      },
+    },
+  );
+}
+
+/**
+ * Calls back as tasks change, with their ids; with none when the change did not say which, and after the connection
+ * comes back. A task changes on its own too, as GitHub closes an issue it follows.
+ */
+export function useTasksChanged(
+  onChange: (ids: readonly string[]) => void,
+  enabled = true,
+): void {
+  const settle = useSettled(onChange);
+  const readyRef = useRef(false);
+  useRealtimeTopic<TicketsChanged>(
+    enabled ? TASKS_TOPIC : null,
     (event) => settle(event.payload.ids.length ? event.payload.ids : null),
     {
       onReady: () => {

@@ -1,7 +1,12 @@
-import { type ToastOptions, toasterToken } from '@nocobase/app-client';
+import {
+  realtimeClientToken,
+  type ToastOptions,
+  toasterToken,
+} from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -326,6 +331,75 @@ describe('tasks list', () => {
         }),
       }),
     );
+  });
+
+  it('reads the list and a ticket card again at once when tasks change, as when GitHub closes an issue', async () => {
+    // Keep the realtime hooks real without a connection, and keep what each topic is told to the test.
+    const watches: {
+      topic: string;
+      onEvent?: (event: { payload: unknown }) => void;
+    }[] = [];
+    const services = (app: {
+      container: { resolve: (token: never) => unknown };
+    }) => {
+      const realtime = app.container.resolve(realtimeClientToken as never) as {
+        watch: (...args: never[]) => unknown;
+      };
+      vi.spyOn(realtime, 'watch').mockImplementation(((
+        topic: string,
+        options: object,
+      ) => {
+        watches.push({ topic, ...options });
+        return { close: vi.fn() };
+      }) as never);
+    };
+    const reads = (path: string) =>
+      api.mock.calls.filter(
+        ([call]) => call.method === 'GET' && call.path === path,
+      ).length;
+    const tell = (ids: string[]) =>
+      act(() => {
+        for (const watch of watches)
+          if (watch.topic === 'support:tasks')
+            watch.onEvent?.({ payload: { ids } });
+      });
+
+    await renderSupport(<Pages />, {
+      route: '/tasks/mine',
+      grants: handler,
+      api,
+      services: services as never,
+    });
+    await screen.findByRole('link', { name: summary.title });
+    await waitFor(() =>
+      expect(watches.some((w) => w.topic === 'support:tasks')).toBe(true),
+    );
+    const listed = reads('tasks');
+    await tell(['k-9']);
+    await waitFor(() => expect(reads('tasks')).toBeGreaterThan(listed));
+    cleanup();
+    watches.length = 0;
+
+    // A ticket's card reads again for one of its own tasks, not for another's.
+    await renderSupport(<Pages />, {
+      route: '/card',
+      grants: handler,
+      api,
+      services: services as never,
+    });
+    await screen.findByRole('checkbox', {
+      name: enUS.tickets.tasks.markDone.replace('{{title}}', summary.title),
+    });
+    await waitFor(() =>
+      expect(watches.some((w) => w.topic === 'support:tasks')).toBe(true),
+    );
+    const card = () => reads('tickets/t-1/tasks');
+    const before = card();
+    await tell(['k-9']);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(card()).toBe(before);
+    await tell(['k-1']);
+    await waitFor(() => expect(card()).toBeGreaterThan(before));
   });
 
   it('lists a task on one line: number, title, its tickets as chips and the owner', async () => {

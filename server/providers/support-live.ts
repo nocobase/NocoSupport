@@ -13,6 +13,10 @@ import { isActiveUser } from '../routes/support/shared.js';
 export interface TicketsChanged {
   readonly ids: readonly string[];
 }
+/** Which tasks changed; empty when a write did not say which. */
+export interface TasksChanged {
+  readonly ids: readonly string[];
+}
 /** What came in through a channel changed: mail, or form requests. */
 export interface IntakeChanged {
   readonly kind: 'mail' | 'forms';
@@ -21,19 +25,22 @@ export interface IntakeChanged {
 // The client's names for these (client/pages/support/live.ts).
 export const TICKETS_TOPIC = 'support:tickets';
 export const INTAKE_TOPIC = 'support:intake';
+export const TASKS_TOPIC = 'support:tasks';
 
 const TICKET_ROWS = new Set([
   'ticketEntries',
   'ticketTags',
   'ticketParticipants',
 ]);
+// A task's own rows: a note on it moves it on lists that show the latest change.
+const TASK_ROWS = new Set(['taskEntries']);
 const INTAKE: Readonly<Record<string, IntakeChanged['kind']>> = {
   supportMailMessages: 'mail',
   supportFormRequests: 'forms',
 };
 
 /**
- * Tells the staff pages that tickets, or what waits in Channels, changed, so an open ticket, the lists and the counts
+ * Tells the staff pages that tickets, tasks, or what waits in Channels, changed, so an open ticket, the lists and the counts
  * read again at once instead of on their next minute. Every Repository write to those tables is observed after it
  * commits, wherever it was made (a reply, mail coming in, a channel, an agent, a lifecycle change). An event carries
  * ids only, never what changed: the page reads it again through its own endpoint, which applies the reader's
@@ -62,6 +69,12 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
       authenticated: true,
       authorize: staff,
     });
+    // Tasks change on their own too, as GitHub closes an issue a task follows: lists and cards read them again.
+    const tasks = realtime.defineTopic<TasksChanged, 'public'>(TASKS_TOPIC, {
+      audience: 'public',
+      authenticated: true,
+      authorize: staff,
+    });
     const logger = this.app.container
       .resolve(loggingToken)
       .getLogger('support-live');
@@ -76,7 +89,13 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
     const off = database.connection().onRepositoryMutation(
       {
         id: 'support-live',
-        collections: ['tickets', ...TICKET_ROWS, ...Object.keys(INTAKE)],
+        collections: [
+          'tickets',
+          ...TICKET_ROWS,
+          'tasks',
+          ...TASK_ROWS,
+          ...Object.keys(INTAKE),
+        ],
         // A bulk write stays one statement: its count says enough to read everything again.
         keys: false,
         // For the ticket a ticket's row belongs to; nothing written is passed on.
@@ -87,12 +106,19 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
           const changed = changes(events);
           if (changed.tickets)
             publish(() => tickets.publish({ ids: [...changed.tickets!] }));
+          if (changed.tasks)
+            publish(() => tasks.publish({ ids: [...changed.tasks!] }));
           for (const kind of changed.intake)
             publish(() => intake.publish({ kind }));
         },
       },
     );
-    this.release = [off, () => tickets.close(), () => intake.close()];
+    this.release = [
+      off,
+      () => tickets.close(),
+      () => intake.close(),
+      () => tasks.close(),
+    ];
     return Promise.resolve();
   }
 
@@ -103,23 +129,36 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
   }
 }
 
-/** The tickets one transaction changed (an empty set: some, not known which) and the kinds of intake it touched. */
+/**
+ * The tickets and tasks one transaction changed (an empty set: some, not known which) and the kinds of intake it
+ * touched.
+ */
 export function changes(events: readonly RepositoryMutationEvent[]): {
   tickets: Set<string> | null;
+  tasks: Set<string> | null;
   intake: Set<IntakeChanged['kind']>;
 } {
   let tickets: Set<string> | null = null;
   let unknown = false;
+  let tasks: Set<string> | null = null;
+  let unknownTask = false;
   const intake = new Set<IntakeChanged['kind']>();
   const ticket = (id: unknown) => {
     tickets ??= new Set();
     if (typeof id === 'string' && id) tickets.add(id);
     else unknown = true;
   };
+  const task = (id: unknown) => {
+    tasks ??= new Set();
+    if (typeof id === 'string' && id) tasks.add(id);
+    else unknownTask = true;
+  };
   for (const event of events) {
     if (event.granularity !== 'rows') {
       if (event.collection === 'tickets' || TICKET_ROWS.has(event.collection))
         ticket(undefined);
+      if (event.collection === 'tasks' || TASK_ROWS.has(event.collection))
+        task(undefined);
       const kind = INTAKE[event.collection];
       if (kind) intake.add(kind);
       continue;
@@ -128,10 +167,14 @@ export function changes(events: readonly RepositoryMutationEvent[]): {
       if (change.collection === 'tickets') ticket(change.key.id);
       else if (TICKET_ROWS.has(change.collection))
         ticket(change.values?.ticketId ?? change.key.ticketId);
+      else if (change.collection === 'tasks') task(change.key.id);
+      else if (TASK_ROWS.has(change.collection))
+        task(change.values?.taskId ?? change.key.taskId);
       const kind = INTAKE[change.collection];
       if (kind) intake.add(kind);
     }
   }
   if (unknown && tickets) (tickets as Set<string>).clear();
-  return { tickets, intake };
+  if (unknownTask && tasks) (tasks as Set<string>).clear();
+  return { tickets, tasks, intake };
 }

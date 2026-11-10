@@ -78,6 +78,7 @@ import { TaskComposer } from './composer.js';
 import { TaskTimeline } from './timeline.js';
 import { useTaskTimeline } from './timeline-data.js';
 import type { EXTERNAL_TASK_STATE } from '../task-link.js';
+import { useTasksChanged } from '../../live.js';
 
 /**
  * Route `:taskId` under every view that opens a task (the tasks views, My tickets → Tasks, a company's Tasks tab, a
@@ -125,6 +126,12 @@ function TaskPageContent({
     reloadNewest();
     reloadView?.();
   }, [reloadTask, reloadNewest, reloadView]);
+  // Changed by someone else, or by GitHub for a task that follows an issue: the page reads it again at once.
+  useTasksChanged((ids) => {
+    if (ids.length > 0 && !ids.includes(taskId)) return;
+    reloadTask();
+    reloadNewest();
+  });
   const onSaved = useCallback(
     (saved: TaskDetail) => {
       replaceData({ data: saved });

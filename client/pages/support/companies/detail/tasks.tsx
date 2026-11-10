@@ -23,6 +23,7 @@ import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type { TaskSummary, TasksOutletContext } from '../../tasks/types.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import type { ListBody, RecordTabsContext } from '../../types.js';
+import { useTasksChanged } from '../../live.js';
 
 const PAGE_SIZE = 20;
 const DEFAULT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
@@ -102,6 +103,13 @@ export default function CompanyTasksTab(): ReactElement {
     reloadProbe();
     reloadCompany();
   }, [reloadRows, reloadProbe, reloadCompany]);
+  // A task changing elsewhere, or on GitHub, reads the rows again; the record's counts keep their own refresh.
+  useTasksChanged(
+    useCallback(() => {
+      reloadRows();
+      reloadProbe();
+    }, [reloadRows, reloadProbe]),
+  );
   const focusAfterDelete = useCallback(() => {
     requestAnimationFrame(focusTitle);
     window.setTimeout(() => {

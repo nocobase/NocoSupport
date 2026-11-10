@@ -60,6 +60,7 @@ import { DeleteTaskDialog } from './delete-task.js';
 import { TaskRow, TaskRowsSkeleton } from './list-rows.js';
 import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
+import { useTasksChanged } from '../live.js';
 import { useAnyTask } from './list-data.js';
 import { QuickCreateTask } from './quick-create.js';
 import { TaskMark } from './task-mark.js';
@@ -294,6 +295,8 @@ function TaskList({
   // The task whose Delete was chosen on its row, asked about before it goes.
   const [deleting, setDeleting] = useState<TaskSummary | null>(null);
   const { toggling, toggle } = useToggleTask({ settled: reload });
+  // Tasks change on their own too, as GitHub closes an issue one follows: the list, its probe and the counts read again.
+  useTasksChanged(reload);
 
   // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
   // blank (guideline T1.2).
