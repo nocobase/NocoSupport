@@ -9,12 +9,13 @@ import { Outlet, useLocation } from 'react-router';
 
 import { AppNavigationBadgesContext } from '../../layouts/app-navigation-badges.js';
 import { usePendingMailBadge } from '../support/mail/pending-count.js';
+import { useTaskMenuBadge } from '../support/tasks/menu-count.js';
 import { useTicketMenuBadges } from '../support/tickets/menu-counts.js';
 import { SUPPORT_INBOX_TOPIC, useInboxBadge } from './decisions.js';
 
 /**
  * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar the Inbox entry's count of waiting
- * decisions (inbox design §3), the Pending mail entry's count and the tickets' counts. The approval queue's topic `support:inbox` is watched here once, on every staff page,
+ * decisions (inbox design §3), the Pending mail entry's count, the tickets' counts and Tasks' count. The approval queue's topic `support:inbox` is watched here once, on every staff page,
  * and refreshes only the decisions; away from the inbox page the in-app plugin's refresh (its events, reconnect,
  * focus) is mounted here too, while on the inbox page the block mounts its own.
  */
@@ -24,9 +25,11 @@ export function InboxNavigationBadges(): ReactElement {
   const pendingMail = usePendingMailBadge();
   // And My tickets' and All tickets' views of work.
   const tickets = useTicketMenuBadges();
+  // And Tasks' count of the viewer's tasks still to do.
+  const tasks = useTaskMenuBadge();
   const badges = useMemo(
-    () => ({ ...inbox, ...pendingMail, ...tickets }),
-    [inbox, pendingMail, tickets],
+    () => ({ ...inbox, ...pendingMail, ...tickets, ...tasks }),
+    [inbox, pendingMail, tickets, tasks],
   );
   const { pathname } = useLocation();
   const onInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');

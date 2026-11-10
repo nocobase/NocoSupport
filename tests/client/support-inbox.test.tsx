@@ -152,6 +152,7 @@ let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
 let fireAnswer: () => unknown;
 let preferencesAnswer: (call: ApiCall) => unknown;
 let schedulesAnswer: (call: ApiCall) => unknown;
+let tasksAnswer: (call: ApiCall) => unknown;
 
 const api = vi.fn((call: ApiCall): unknown => {
   const { method, path } = call;
@@ -172,6 +173,7 @@ const api = vi.fn((call: ApiCall): unknown => {
     return { data: detailOf('a-2', 13) };
   if (method === 'POST' && path === 'lifecycles/approvals/a-1/fire')
     return fireAnswer();
+  if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
   if (path === 'me/notificationPreferences') return preferencesAnswer(call);
   if (path.startsWith('scheduler/schedules')) return schedulesAnswer(call);
   return apiError(404, 'NOT_HANDLED');
@@ -179,7 +181,12 @@ const api = vi.fn((call: ApiCall): unknown => {
 
 function ShellBadge(): ReactElement {
   const badges = useContext(AppNavigationBadgesContext);
-  return <output data-testid='shell-badge'>{String(badges.inbox ?? 0)}</output>;
+  return (
+    <>
+      <output data-testid='shell-badge'>{String(badges.inbox ?? 0)}</output>
+      <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
+    </>
+  );
 }
 
 function BadgeProbe(): ReactElement {
@@ -255,6 +262,7 @@ beforeEach(() => {
   watched = [];
   preferencesAnswer = () => apiError(500);
   schedulesAnswer = () => apiError(500);
+  tasksAnswer = () => apiError(500);
 });
 
 afterEach(() => {
@@ -883,6 +891,54 @@ describe('inbox: review additions', () => {
       await screen.findByText("Couldn't load your decisions"),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  });
+
+  it('counts my tasks still to do beside Tasks, and again when tasks change (support:tasks)', async () => {
+    tasksAnswer = () => ({
+      data: [],
+      meta: { page: 1, pageSize: 1, total: 3 },
+    });
+    await render('/shell', {
+      ...deciding,
+      'page:support.tasks': ['access'],
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('shell-tasks')).toHaveTextContent('3'),
+    );
+    const call = api.mock.calls
+      .map(([request]) => request)
+      .find((request) => request.path === 'tasks');
+    // The Mine tab's own query: mine, status left to its default of to do.
+    expect(call?.query).toMatchObject({ view: 'mine' });
+    expect(call?.query).not.toHaveProperty('status');
+    tasksAnswer = () => ({
+      data: [],
+      meta: { page: 1, pageSize: 1, total: 2 },
+    });
+    const topic = watched.find((entry) => entry.topic === 'support:tasks');
+    expect(topic).toBeDefined();
+    topic?.onEvent?.({ payload: { ids: ['k-1'] } });
+    await waitFor(() =>
+      expect(screen.getByTestId('shell-tasks')).toHaveTextContent('2'),
+    );
+  });
+
+  it('shows no task count to who may not open Tasks', async () => {
+    tasksAnswer = () => ({
+      data: [],
+      meta: { page: 1, pageSize: 1, total: 3 },
+    });
+    await render('/shell');
+    // The other counts were asked for, so the task count had its chance.
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(([request]) => request.path === 'approvals'),
+      ).toBe(true),
+    );
+    expect(screen.getByTestId('shell-tasks')).toHaveTextContent('0');
+    expect(api.mock.calls.some(([request]) => request.path === 'tasks')).toBe(
+      false,
+    );
   });
 
   it('refreshes the sidebar count when the approval queue changes (support:inbox)', async () => {
