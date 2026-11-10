@@ -312,6 +312,23 @@ label:has(> .sr-only:focus-visible),
 [data-slot='route-overlay-content'][data-presentation='dialog'] {
   border-radius: var(--radius-xl);
 }
+/* A dialog opened over another (a confirmation, a dialog route over a dialog):
+   Base UI draws no backdrop for it and marks the one under it instead, which
+   takes the same faint blur, so the one on top reads as on top. */
+:is(
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='route-overlay-content']
+  )[data-nested-dialog-open]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 0.1);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
 :is([data-slot='dialog-title'], [data-slot='alert-dialog-title']) {
   font-size: var(--text-lg);
   font-weight: 600;
