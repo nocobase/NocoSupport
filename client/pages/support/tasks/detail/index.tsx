@@ -59,6 +59,7 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
+import { PlatformMark } from '../task-source.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
 import { TaskMark } from '../task-mark.js';
@@ -576,6 +577,13 @@ function TaskPageContent({
                   <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
                     {t('tasks.numberLabel', { number: task.number })}
                   </span>
+                  {/* Where its issue is, as the lists show it between the number and the title. */}
+                  {task.external ? (
+                    <PlatformMark
+                      platform={task.external.platform}
+                      className='mr-2 inline-block size-[0.9em] align-[-0.1em] text-muted-foreground'
+                    />
+                  ) : null}
                   {pageTitle}
                 </span>
               </span>
@@ -637,10 +645,9 @@ function TaskPageContent({
           }
         >
           {task ? (
-            // Where it lives first, as that is what the task is; then what stays here.
+            // What the issue says, then the issue itself; then what stays here.
             <div className='flex flex-col gap-4'>
-              <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
-              {/* What the issue says, read from the platform, as the task's page would show it. */}
+              {/* What the issue says, read from the platform, as the task's page would show it; the issue's own row under it. */}
               {task.description?.trim() ? (
                 <section aria-label={t('tasks.cards.description')}>
                   <LongText lines={5}>
@@ -656,6 +663,7 @@ function TaskPageContent({
                   />
                 </section>
               ) : null}
+              <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
               <Separator />
               <TaskPropertiesCard
                 task={task}
