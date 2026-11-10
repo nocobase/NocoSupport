@@ -8,6 +8,7 @@ allowBuilds:
   tesseract.js: false
   '@mongodb-js/zstd': false
   node-liblzma: false
+  protobufjs: false
 
 # The application stays at the workspace root; reusable internal packages live below packages/.
 packages: [ 'packages/*' ]
