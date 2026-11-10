@@ -58,6 +58,7 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard } from './external-card.js';
+import { usePlatformCopy } from '../platform-copy.js';
 import { OverdueBadge, TaskStatusBadge } from '../../badges.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -112,6 +113,8 @@ function TaskPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(request.error) === 404;
   const task = notFound ? undefined : request.data?.data;
+  // Open on GitHub, Linear or Jira, as the platform the task's issue is on.
+  const externalCopy = usePlatformCopy(task?.external?.platform ?? 'github');
   const timeline = useTaskTimeline(taskId);
   const { reloadNewest, append } = timeline;
   const lifecycle = useTicketLifecycle(TASK_LIFECYCLE, taskId);
@@ -544,7 +547,7 @@ function TaskPageContent({
             task?.external ? (
               <>
                 {task.can.delete ? (
-                  // At the far end from Open on GitHub, as a page keeps Delete apart from what opens.
+                  // At the far end from Open on the platform, as a page keeps Delete apart from what opens.
                   <Button
                     variant='ghost'
                     className='mr-auto text-destructive hover:text-destructive'
@@ -569,7 +572,7 @@ function TaskPageContent({
                   }
                 >
                   <ExternalLinkIcon data-icon='inline-start' />
-                  {t('tasks.external.open')}
+                  {externalCopy.openOn}
                 </Button>
               </>
             ) : undefined
