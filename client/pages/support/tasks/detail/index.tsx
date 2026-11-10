@@ -25,6 +25,8 @@ import {
   useResolvedPath,
 } from 'react-router';
 
+import { cn } from 'cn';
+
 import { BackButton } from '#components/back-button';
 import { LongText } from '#components/long-text';
 import { PageContainer } from '#components/page-container';
@@ -89,6 +91,11 @@ import { useTasksChanged } from '../../live.js';
  * Route `:taskId` under every view that opens a task (the tasks views, My tickets → Tasks, a company's Tasks tab, a
  * ticket page): the task's own page, covering that view (design §3.4). It leaves by the back button.
  */
+// In the dialog of a task on another platform: the round mark before its title is 1.1em of the dialog title's size
+// (`--text-lg`, styles.css) with a 2.5 gap, and what follows lines up with the number after it. The footer stays on the
+// mark's line.
+const TITLE_INDENT = 'pl-[calc(1.1*var(--text-lg)+var(--spacing)*2.5)]';
+
 export default function TaskPage(): ReactElement {
   const { taskId = '' } = useParams();
   return <TaskPageContent key={taskId} taskId={taskId} />;
@@ -598,10 +605,11 @@ function TaskPageContent({
           }
           footer={
             task?.external ? (
-              <>
+              // One row inside the footer: its buttons are then not the footer's own, which styles.css sizes as a
+              // form's (taller, padded), and the row trims the footer's padding, for a bar as low as the dialog's rows.
+              <div className='-my-1 flex w-full flex-wrap items-center gap-2'>
                 {/* Delete and Stop following at the far end from Open on the platform, as a page keeps them apart from
-                    what opens; in a group of their own, so the footer's button sizing (styles.css) leaves them as
-                    ghost buttons, pulled back so the first icon meets the content's edge. */}
+                    what opens, pulled back by their padding so the first icon meets the content's edge. */}
                 <div className='mr-auto -ml-2 flex flex-wrap items-center gap-1'>
                   {task.can.delete ? (
                     <Button
@@ -639,13 +647,14 @@ function TaskPageContent({
                   <ExternalLinkIcon data-icon='inline-start' />
                   {externalCopy.openOn}
                 </Button>
-              </>
+              </div>
             ) : undefined
           }
         >
           {task ? (
-            // What the issue says, then the issue itself; then what stays here.
-            <div className='flex flex-col gap-4'>
+            // What the issue says, then the issue itself; then what stays here. Indented to the number in the title,
+            // past the round mark and its gap (the title's own size, styles.css).
+            <div className={cn('flex flex-col gap-4', TITLE_INDENT)}>
               {/* What the issue says, read from the platform, as the task's page would show it; the issue's own row under it. */}
               {task.description?.trim() ? (
                 <section aria-label={t('tasks.cards.description')}>
