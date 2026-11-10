@@ -38,6 +38,8 @@ import {
   normalizeMessageId,
   type IncomingMail,
   automaticMail,
+  ignoredSenderRule,
+  IGNORED_SENDER,
 } from './contracts.js';
 
 type Row = Record<string, unknown>;
@@ -104,6 +106,7 @@ export interface MailboxInput {
   tagIds: string[];
   acknowledge: boolean;
   ack: string;
+  ignoredSenders: string[];
 }
 
 /** The application stores business associations only. Mail owns credentials, synchronization and its sending outbox. */
@@ -190,6 +193,7 @@ export class SupportMailService {
     }
     return {
       ...input,
+      ignoredSenders: [...new Set(input.ignoredSenders)],
       address: address(account.address),
       cursor,
       enabledAt,
@@ -555,6 +559,83 @@ export class SupportMailService {
       .execute();
     return rows.length === 1 ? rows[0] : undefined;
   }
+  /** Whether any contact has this address, however many: the ignore list never sets a contact's mail aside. */
+  private async isContact(
+    email: string,
+    connection = this.root(),
+  ): Promise<boolean> {
+    const rows = await connection.query
+      .selectFrom('contacts')
+      .select('id')
+      .where((eb) => eb(eb.fn.lower('email'), '=', address(email)))
+      .limit(1)
+      .execute();
+    return rows.length > 0;
+  }
+  ignoredSenders(mailbox: Row): string[] {
+    return json<string[] | null>(mailbox.ignoredSenders) ?? [];
+  }
+  /**
+   * Ignoring a mail, a person may have its mailbox ignore its sender from now on: its address, or its domain. That
+   * sender's other mail still waiting as from an unknown sender is set aside with it; the number of those is returned.
+   * A contact's address is never added.
+   */
+  async ignoreSender(
+    connection: DatabaseConnection,
+    row: Row,
+    by: 'address' | 'domain',
+  ): Promise<{ rule: string; ignored: number } | undefined> {
+    const sender = address(
+      json<IncomingMail>(row.snapshot).message.from?.address ?? '',
+    );
+    const at = sender.lastIndexOf('@');
+    if (at < 1) return undefined;
+    const rule = by === 'domain' ? sender.slice(at) : sender;
+    if (
+      !IGNORED_SENDER.test(rule) ||
+      (await this.isContact(sender, connection))
+    )
+      return undefined;
+    const mailbox = await this.mailbox(str(row.mailboxId), connection);
+    const rules = this.ignoredSenders(mailbox);
+    if (!rules.includes(rule))
+      await connection.repository('supportMailboxes').updateOne({
+        filter: { id: str(mailbox.id) },
+        values: { ignoredSenders: [...rules, rule], updatedAt: new Date() },
+      });
+    const waiting = await connection
+      .repository('supportMailMessages')
+      .findMany({
+        filter: (f) =>
+          f.and([
+            f.string('mailboxId').eq(str(mailbox.id)),
+            f.string('id').ne(str(row.id)),
+            f.string('state').eq('pending'),
+            f.string('reason').eq('MAIL_SENDER_UNKNOWN'),
+          ]),
+        limit: 500,
+      });
+    const same = waiting.filter((other) =>
+      ignoredSenderRule(
+        [rule],
+        json<IncomingMail>(other.snapshot).message.from?.address ?? '',
+      ),
+    );
+    for (const other of same)
+      await connection.repository('supportMailMessages').updateMany({
+        filter: (f) =>
+          f.and([
+            f.string('id').eq(str(other.id)),
+            f.string('state').eq('pending'),
+          ]),
+        values: {
+          state: 'ignored',
+          reason: 'MAIL_SENDER_IGNORED',
+          ignoredAt: new Date(),
+        },
+      });
+    return { rule, ignored: same.length };
+  }
   private async canonical(
     connection: DatabaseConnection,
     id: string,
@@ -707,8 +788,23 @@ export class SupportMailService {
     }
     // A support mailbox's own sent copy is not mail that came in: it only maps replies, and is listed nowhere.
     const sent = own.some((row) => address(str(row.address)) === sender);
-    const filtered = !options.unfiltered && (sent || automaticMail(message));
-    const reason = sent ? 'MAIL_SENT' : filtered ? 'MAIL_FILTERED' : null;
+    const automatic = !options.unfiltered && automaticMail(message);
+    // A sender the mailbox ignores, unless a contact: a customer's mail always reaches support.
+    const listed =
+      !options.unfiltered &&
+      !sent &&
+      !automatic &&
+      Boolean(sender) &&
+      Boolean(ignoredSenderRule(this.ignoredSenders(mailbox), sender)) &&
+      !(await this.isContact(sender));
+    const filtered = (!options.unfiltered && (sent || automatic)) || listed;
+    const reason = sent
+      ? 'MAIL_SENT'
+      : listed
+        ? 'MAIL_SENDER_IGNORED'
+        : filtered
+          ? 'MAIL_FILTERED'
+          : null;
     const id = previous ? str(previous.id) : randomUUID();
     if (!previous)
       await this.root()

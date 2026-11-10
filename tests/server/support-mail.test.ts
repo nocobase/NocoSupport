@@ -259,6 +259,166 @@ test('claiming for an existing contact adds what it lacks and never replaces its
   ).toBe('processed');
 });
 
+test('a mailbox ignores the senders on its list, by address or domain, but never a contact', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const domain = `news-${w.num}.test`;
+  // Written as people type them; kept lower case, once each. A bare word is not a sender.
+  expect(
+    (
+      await send(w.admin, 'PUT', `/supportMailboxes/${w.mailbox.id}`, {
+        ...w.config,
+        ignoredSenders: ['nope'],
+      })
+    ).status,
+  ).toBe(400);
+  const saved = await send(
+    w.admin,
+    'PUT',
+    `/supportMailboxes/${w.mailbox.id}`,
+    {
+      ...w.config,
+      ignoredSenders: [
+        `Alerts@Vendor-${w.num}.test`,
+        `@${domain.toUpperCase()}`,
+        `alerts@vendor-${w.num}.test`,
+      ],
+    },
+  );
+  expect(saved.status).toBe(200);
+  expect(saved.body.data.ignoredSenders).toEqual([
+    `alerts@vendor-${w.num}.test`,
+    `@${domain}`,
+  ]);
+  const colleague = (
+    await send(w.admin, 'POST', '/contacts', {
+      companyId: w.company.id,
+      name: 'Reader',
+      email: `reader@${domain}`,
+      ownerId: w.admin.user.id,
+    })
+  ).body.data;
+  const byAddress = w.message({
+    from: { address: `alerts@vendor-${w.num}.test` },
+  });
+  const byDomain = w.message({ from: { address: `digest@${domain}` } });
+  const subdomain = w.message({ from: { address: `digest@mail.${domain}` } });
+  const contact = w.message({ from: { address: colleague.email } });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const row = (m: typeof byAddress) =>
+    rows.find((r) => r.messageId === m.message.id)!;
+  expect(row(byAddress)).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_SENDER_IGNORED',
+  });
+  expect(row(byDomain)).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_SENDER_IGNORED',
+  });
+  expect(row(subdomain)).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_SENDER_UNKNOWN',
+  });
+  expect(row(contact).state).toBe('processed');
+  // Listed apart from what the automatic filter and people ignored.
+  const ignoredIds = async (reason: string) =>
+    (
+      await send(
+        w.admin,
+        'GET',
+        `/pendingMail?view=ignored&mailboxId=${w.mailbox.id}&reason=${reason}`,
+      )
+    ).body.data.map((m: { id: string }) => m.id);
+  expect(await ignoredIds('MAIL_SENDER_IGNORED')).toEqual(
+    expect.arrayContaining([row(byAddress).id, row(byDomain).id]),
+  );
+  expect(await ignoredIds('manual')).toEqual([]);
+  // Processed again by a person, the list is left out: from an unknown sender, it waits.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/pendingMail/${row(byDomain).id}/restore`,
+        {},
+        key(),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: String(row(byDomain).id) }))[0],
+  ).toMatchObject({ state: 'pending', reason: 'MAIL_SENDER_UNKNOWN' });
+});
+
+test("ignoring a mail can add its sender to the list, setting aside that sender's other waiting mail", async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const domain = `promo-${w.num}.test`;
+  const first = w.message({ from: { address: `deals@${domain}` } });
+  const second = w.message({ from: { address: `offers@${domain}` } });
+  const elsewhere = w.message({
+    from: { address: `someone-${w.num}@elsewhere.test` },
+  });
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const row = (m: typeof first) =>
+    rows.find((r) => r.messageId === m.message.id)!;
+  const ignored = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${row(first).id}/ignore`,
+    { ignoreSender: 'domain' },
+    key(),
+  );
+  expect(ignored.status).toBe(200);
+  expect(ignored.body.data.sender).toEqual({ rule: `@${domain}`, ignored: 1 });
+  const [mailbox] = await w.rows('supportMailboxes', { id: w.mailbox.id });
+  expect(mailbox!.ignoredSenders).toEqual([`@${domain}`]);
+  const state = async (m: typeof first) =>
+    (await w.rows('supportMailMessages', { id: String(row(m).id) }))[0];
+  // The mail ignored keeps why it waited; the other is set aside by the list.
+  expect(await state(first)).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_SENDER_UNKNOWN',
+  });
+  expect(await state(second)).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_SENDER_IGNORED',
+  });
+  expect((await state(elsewhere))!.state).toBe('pending');
+  // Mail from that domain arriving later goes straight to ignored mail.
+  const later = w.message({ from: { address: `news@${domain}` } });
+  await w.poll();
+  const [laterRow] = await w.rows('supportMailMessages', {
+    messageId: later.message.id,
+  });
+  expect(laterRow).toMatchObject({
+    state: 'ignored',
+    reason: 'MAIL_SENDER_IGNORED',
+  });
+  // A contact's address is never added: the mail is ignored, the list stays as it was.
+  const contactMail = w.message({ subject: '[#999999] where is it' });
+  await w.poll();
+  const [contactRow] = await w.rows('supportMailMessages', {
+    messageId: contactMail.message.id,
+  });
+  expect(contactRow!.state).toBe('pending');
+  const contactIgnored = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${contactRow!.id}/ignore`,
+    { ignoreSender: 'address' },
+    key(),
+  );
+  expect(contactIgnored.body.data.sender ?? null).toBeNull();
+  expect(
+    (await w.rows('supportMailboxes', { id: w.mailbox.id }))[0]!.ignoredSenders,
+  ).toEqual([`@${domain}`]);
+});
+
 test('ignored mail is listed apart, can be read, and comes back when processed again', async ({
   testApp,
 }) => {

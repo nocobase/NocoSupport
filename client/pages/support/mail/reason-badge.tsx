@@ -13,8 +13,8 @@ import type { PendingMail } from './types.js';
 import { ignoredReason, useMailReason } from './use-mail-reason.js';
 
 /**
- * Why a mail is in its list, as a tag: why it waits, or why it was ignored. The automatic filter's short tag says on
- * hover what it sets aside, since one reason covers several rules.
+ * Why a mail is in its list, as a tag: why it waits, or why it was ignored. The automatic filter's and the ignored
+ * senders' short tags say on hover what set the mail aside.
  */
 export function MailReasonBadge({
   mail,
@@ -27,7 +27,13 @@ export function MailReasonBadge({
   const mailReason = useMailReason();
   const label = ignoredReason(mail, mailReason, t);
   const tone = mail.state === 'ignored' ? 'neutral' : 'warning';
-  if (mail.reason !== 'MAIL_FILTERED')
+  const hint =
+    mail.reason === 'MAIL_FILTERED'
+      ? t('mail.filteredHint')
+      : mail.reason === 'MAIL_SENDER_IGNORED'
+        ? t('mail.senderIgnoredHint')
+        : null;
+  if (!hint)
     return (
       <StatusBadge
         tone={tone}
@@ -47,15 +53,13 @@ export function MailReasonBadge({
           <StatusBadge
             tone={tone}
             className={cn('relative z-10 max-w-full', className)}
-            aria-label={`${label} · ${t('mail.filteredHint')}`}
+            aria-label={`${label} · ${hint}`}
           />
         }
       >
         <span className='truncate'>{label}</span>
       </TooltipTrigger>
-      <TooltipContent className='max-w-xs text-left'>
-        {t('mail.filteredHint')}
-      </TooltipContent>
+      <TooltipContent className='max-w-xs text-left'>{hint}</TooltipContent>
     </Tooltip>
   );
 }

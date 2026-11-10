@@ -26,6 +26,23 @@ export function automaticMail(
   );
 }
 
+/**
+ * A rule on a support mailbox's list of ignored senders: a whole address, or `@domain` for every address at exactly
+ * that domain (not its subdomains). Kept lower case.
+ */
+export const IGNORED_SENDER = /^[^\s@]*@[^\s@]+\.[^\s@]+$/;
+/** The rule of `rules` an address matches: the address itself, or its domain. */
+export function ignoredSenderRule(
+  rules: readonly string[],
+  sender: string,
+): string | undefined {
+  const value = sender.trim().toLowerCase();
+  const at = value.lastIndexOf('@');
+  if (at < 1) return undefined;
+  const domain = value.slice(at);
+  return rules.find((rule) => rule === value || rule === domain);
+}
+
 export const MAILBOX_SETTINGS = 'support.mailboxes';
 export const PENDING_MAIL_SETTINGS = 'support.pendingMail';
 export const MAIL_OPERATIONS = 'support.mailOperations';

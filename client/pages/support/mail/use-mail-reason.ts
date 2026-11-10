@@ -30,6 +30,7 @@ export const MAIL_REASONS = new Set([
   'MAIL_CONTACT_EMAIL_TAKEN',
   'MAIL_IGNORED',
   'MAIL_FILTERED',
+  'MAIL_SENDER_IGNORED',
 ]);
 export function useMailReason() {
   const { t } = useTranslation();
@@ -38,7 +39,8 @@ export function useMailReason() {
 }
 
 /**
- * Why a mail is where it is: for ignored mail, why it was ignored, by the automatic filter or by a person, rather than
+ * Why a mail is where it is: for ignored mail, why it was ignored, by the automatic filter, its mailbox's ignored
+ * senders or a person, rather than
  * why it waited before someone set it aside; for waiting mail, why it waits.
  */
 export function ignoredReason(
@@ -47,7 +49,8 @@ export function ignoredReason(
   t: (key: string) => string,
 ): string {
   if (mail.state !== 'ignored') return reason(mail.reason);
-  return mail.reason === 'MAIL_FILTERED'
+  return mail.reason === 'MAIL_FILTERED' ||
+    mail.reason === 'MAIL_SENDER_IGNORED'
     ? reason(mail.reason)
     : t('mail.ignoredByPerson');
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  parseIgnoredSenders,
+  senderRules,
+} from '../../client/pages/support/mail/ignored-senders.js';
+import {
   mailText as pageText,
   mailTitle as pageTitle,
 } from '../../client/pages/support/mail/body.js';
@@ -42,5 +46,30 @@ describe('mail title', () => {
   it('starts the claim form from the title the ticket would get', () => {
     for (const [subject] of subjects)
       expect(pageTitle(subject!)).toBe(ticketTitle(subject!));
+  });
+});
+
+describe('ignored senders', () => {
+  it('keeps addresses and domains as typed, lower case and once each, and names the rest', () => {
+    expect(
+      parseIgnoredSenders(
+        ' Alerts@Vendor.test \n\n@News.test\nalerts@vendor.test\nnewsletter\n@nodot',
+      ),
+    ).toEqual({
+      rules: ['alerts@vendor.test', '@news.test'],
+      invalid: ['newsletter', '@nodot'],
+    });
+  });
+
+  it("offers a sender's domain only where not anyone can have an address", () => {
+    expect(senderRules('Deals@Promo.test')).toEqual({
+      address: 'deals@promo.test',
+      domain: '@promo.test',
+    });
+    expect(senderRules('someone@gmail.com')).toEqual({
+      address: 'someone@gmail.com',
+      domain: null,
+    });
+    expect(senderRules('')).toBeNull();
   });
 });

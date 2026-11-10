@@ -37,6 +37,7 @@ import {
   MAILBOX_SETTINGS,
   PENDING_MAIL_SETTINGS,
   MAIL_OPERATIONS,
+  IGNORED_SENDER,
   fullMailText,
   shownMailBody,
 } from '../../providers/support-mail/contracts.js';
@@ -81,6 +82,12 @@ const Mailbox = z.object({
   serviceId: Id.nullable().default(null),
   priority: z.enum(PRIORITIES).default('normal'),
   tagIds: z.array(Id).max(100).default([]),
+  // Senders whose mail goes straight to ignored mail unless they are contacts: `name@example.com`, or `@example.com`
+  // for every address at that domain (not its subdomains).
+  ignoredSenders: z
+    .array(z.string().trim().toLowerCase().max(255).regex(IGNORED_SENDER))
+    .max(500)
+    .default([]),
   acknowledge: z.boolean().default(false),
   // Sent as written, in whatever language it is written in. The page fills it in the administrator's language.
   ack: z
@@ -158,6 +165,10 @@ const DeliveryView = z.object({
   deliveryError: z.unknown().optional(),
   canRetry: z.boolean().optional(),
   refreshUnavailable: z.boolean().optional(),
+});
+const ignoreInput = z.object({
+  // Also ignore its sender from now on: its address, or every address at its domain.
+  ignoreSender: z.enum(['address', 'domain']).optional(),
 });
 const claimInput = z
   .object({
@@ -749,7 +760,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           // Only the mail one support mailbox received.
           mailboxId: Id.optional(),
           // Waiting mail: one reason it waits for. Ignored mail: `MAIL_FILTERED` for what the automatic filter set
-          // aside, `manual` for what a person did.
+          // aside, `MAIL_SENDER_IGNORED` for what its mailbox's ignored senders did, `manual` for what a person did.
           reason: z.string().trim().min(1).max(64).optional(),
           // Processed mail: `auto` for what went in on its own, `manual` for what a person made into a ticket.
           handled: z.enum(['auto', 'manual']).optional(),
@@ -786,7 +797,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   reason === 'manual'
                     ? f.or([
                         f.string('reason').empty(),
-                        f.string('reason').ne('MAIL_FILTERED'),
+                        f.and([
+                          f.string('reason').ne('MAIL_FILTERED'),
+                          f.string('reason').ne('MAIL_SENDER_IGNORED'),
+                        ]),
                       ])
                     : f.string('reason').eq(reason),
                 ]
@@ -1348,8 +1362,22 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           tags,
           summary: `${action} pending mail`,
           operationId: `${action}SupportMail`,
+          ...(action === 'ignore'
+            ? {
+                description:
+                  "`ignoreSender` also has the mailbox ignore its sender from now on, by address or by domain, and sets aside that sender's other mail waiting as from an unknown sender; a contact's address is never added. `sender` says the rule and how many other mails it set aside.",
+              }
+            : {}),
           responses: {
-            '200': dataResponse(z.object({ id: Id })),
+            '200': dataResponse(
+              z.object({
+                id: Id,
+                sender: z
+                  .object({ rule: z.string(), ignored: z.number() })
+                  .nullable()
+                  .optional(),
+              }),
+            ),
             ...apiErrorResponses,
             '400': apiErrorResponse(400),
             '404': apiErrorResponse(404),
@@ -1358,7 +1386,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         }),
         apiValidator('param', Params),
         apiValidator('header', IdempotencyHeader),
-        apiValidator('json', action === 'claim' ? claimInput : z.object({})),
+        apiValidator('json', action === 'claim' ? claimInput : ignoreInput),
         async (c) => {
           const { id } = c.req.valid('param');
           const input = c.req.valid('json');
@@ -1420,7 +1448,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 return service().claim(
                   connection,
                   id,
-                  input,
+                  input as z.infer<typeof claimInput>,
                   prepared!,
                   userIdOf(c),
                 );
@@ -1445,7 +1473,14 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 });
               if (!ignored.updatedCount)
                 throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
-              return { id };
+              const by = (input as z.infer<typeof ignoreInput>).ignoreSender;
+              return {
+                id,
+                sender: by
+                  ? ((await service().ignoreSender(connection, row, by)) ??
+                    null)
+                  : null,
+              };
             },
           });
           const row = await root()

@@ -23,7 +23,8 @@ import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { Input } from '#components/ui/input';
-import { FieldLabel } from '#components/ui/field';
+import { Field, FieldLabel, FieldLegend, FieldSet } from '#components/ui/field';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -59,6 +60,7 @@ import { MailFailure } from './shared.js';
 import type { PendingDetail, RetryResult } from './types.js';
 import { mailText, mailTitle } from './body.js';
 import { MailReasonBadge } from './reason-badge.js';
+import { senderRules } from './ignored-senders.js';
 import { FullBodyNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
 // on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
@@ -226,6 +228,11 @@ function PendingBody({
   });
   // A sender who is already a contact starts the form chosen: their company and themselves.
   const known = item.senderContact;
+  // Ignoring a stranger's mail may ignore that sender from now on; a contact's never.
+  const ignorable = known ? null : senderRules(item.from?.address);
+  const [ignoreSender, setIgnoreSender] = useState<
+    'none' | 'address' | 'domain'
+  >('none');
   const [company, setCompany] = useState<
     (Named & { logo?: CompanyLogo | null }) | null
   >(known?.company ?? null);
@@ -393,20 +400,37 @@ function PendingBody({
     onBusy(true);
     setError(undefined);
     try {
-      const result = await submission.run({ kind, id: item.id }, (key) =>
-        api.request({
-          path: `pendingMail/${item.id}/${kind}`,
-          method: 'POST',
-          json: {},
-          headers: { 'Idempotency-Key': key },
-        }),
+      const json =
+        kind === 'ignore' && ignoreSender !== 'none' ? { ignoreSender } : {};
+      const result = await submission.run(
+        { kind, id: item.id, ...json },
+        (key) =>
+          api.request<{
+            data: { sender?: { rule: string; ignored: number } | null };
+          }>({
+            path: `pendingMail/${item.id}/${kind}`,
+            method: 'POST',
+            json,
+            headers: { 'Idempotency-Key': key },
+          }),
       );
       if (result) {
         parent.reload();
         setIgnoring(false);
+        // Its sender ignored from now on: which rule, and how much of that sender's waiting mail went with it.
+        const sender = kind === 'ignore' ? result.data.sender : null;
         toaster.show({
           type: 'success',
-          title: t(kind === 'ignore' ? 'mail.ignored' : 'mail.restored'),
+          title: sender
+            ? t('mail.ignoredWithSender', { rule: sender.rule })
+            : t(kind === 'ignore' ? 'mail.ignored' : 'mail.restored'),
+          ...(sender?.ignored
+            ? {
+                description: t('mail.ignoredOthers', {
+                  count: sender.ignored,
+                }),
+              }
+            : {}),
         });
         onBusy(false);
         void close();
@@ -929,6 +953,48 @@ function PendingBody({
               {t('mail.ignoreHint')}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {ignorable ? (
+            <FieldSet>
+              <FieldLegend variant='label'>{t('mail.ignoreLater')}</FieldLegend>
+              <RadioGroup
+                value={ignoreSender}
+                disabled={busy}
+                onValueChange={(value) =>
+                  setIgnoreSender(value as typeof ignoreSender)
+                }
+              >
+                {(
+                  [
+                    ['none', t('mail.ignoreOnlyThis')],
+                    [
+                      'address',
+                      t('mail.ignoreAddress', { address: ignorable.address }),
+                    ],
+                    ...(ignorable.domain
+                      ? [
+                          [
+                            'domain',
+                            t('mail.ignoreDomain', {
+                              domain: ignorable.domain,
+                            }),
+                          ] as const,
+                        ]
+                      : []),
+                  ] as const
+                ).map(([value, label]) => (
+                  <Field key={value} orientation='horizontal'>
+                    <RadioGroupItem value={value} id={`mail-ignore-${value}`} />
+                    <FieldLabel
+                      htmlFor={`mail-ignore-${value}`}
+                      className='font-normal break-all'
+                    >
+                      {label}
+                    </FieldLabel>
+                  </Field>
+                ))}
+              </RadioGroup>
+            </FieldSet>
+          ) : null}
           <MailFailure error={error} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>

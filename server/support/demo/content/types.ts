@@ -160,6 +160,8 @@ export interface DemoMailbox {
   readonly displayName: string;
   /** The acknowledgement a new ticket from mail is sent; `{{number}}` is its number. */
   readonly ack: string;
+  /** Senders whose mail goes straight to ignored mail: addresses, or `@domain`. */
+  readonly ignoredSenders: readonly string[];
 }
 
 /** What became of a mail that did not simply open or join a ticket. */
@@ -183,7 +185,9 @@ export type DemoMailCase =
   /** Set aside by a colleague `hoursAgo` before the import, keeping why it waited. */
   | { readonly kind: 'ignored'; readonly hoursAgo: number }
   /** Set aside by the automatic filter: a bounce, an automatic reply. */
-  | { readonly kind: 'filtered' };
+  | { readonly kind: 'filtered' }
+  /** Set aside because its sender is on the mailbox's ignored senders. */
+  | { readonly kind: 'blocked' };
 
 /** A mail in the demo's mailbox beside those of the email tickets, each showing one case of pending mail. */
 export interface DemoMail {

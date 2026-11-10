@@ -1046,6 +1046,13 @@ const zhCN: AppResource = {
     companyService: '使用公司当前服务',
     priority: '优先级',
     tags: '标签',
+    ignoredSenders: '忽略的发件人',
+    ignoredSendersHint:
+      '这些发件人的邮件会直接进入“已忽略”，不再进入待处理。已有联系人发来的邮件不受影响。',
+    ignoredSendersField: '地址或域名',
+    ignoredSendersFormat:
+      '每行一个：完整地址，如 alerts@vendor.com；或 @域名，如 @newsletter.com，表示该域名下的所有地址（不含子域名）。',
+    ignoredSendersInvalid: '以下内容不是有效的地址或 @域名：{{lines}}',
     ackHint:
       '可在建单后自动发送带工单编号的确认邮件，用什么语言写就以什么语言发送。',
     sendAck: '新工单自动发送确认邮件',
@@ -1101,6 +1108,8 @@ const zhCN: AppResource = {
     ignoredByPerson: '手动忽略',
     filteredHint:
       '发件人是 noreply、mailer-daemon 等自动发信地址，或主题是自动回复、退信的邮件，会被自动归到这里。',
+    senderIgnoredHint:
+      '发件人在这个客服邮箱的忽略名单里。名单可以在客服邮箱设置中修改。',
     allMailboxes: '全部客服邮箱',
     allReasons: '全部原因',
     allHandling: '全部处理方式',
@@ -1174,6 +1183,13 @@ const zhCN: AppResource = {
     ignoreTitle: '忽略“{{subject}}”？',
     ignoreHint: '忽略后将移到“已忽略”，重复同步也不会建单，可以随时恢复处理。',
     ignored: '邮件已忽略',
+    ignoreLater: '这个发件人以后的邮件',
+    ignoreOnlyThis: '只忽略这一封',
+    ignoreAddress: '以后也忽略 {{address}}',
+    ignoreDomain: '以后也忽略 {{domain}} 的所有邮件',
+    ignoredWithSender: '邮件已忽略，以后也会忽略 {{rule}}',
+    ignoredOthers_one: '该发件人另有 {{count}} 封待处理邮件也已忽略。',
+    ignoredOthers_other: '该发件人另有 {{count}} 封待处理邮件也已忽略。',
     retryCreated: '已转为工单 #{{number}}',
     retryAdded: '已追加到工单 #{{number}}',
     retryWaiting: '已重试，邮件仍需人工处理',
@@ -1205,6 +1221,7 @@ const zhCN: AppResource = {
       MAIL_CONTACT_INACTIVE: '联系人或公司已停用',
       MAIL_IGNORED: '已手动忽略',
       MAIL_FILTERED: '自动过滤',
+      MAIL_SENDER_IGNORED: '按发件人过滤',
       MAIL_CONTACT_EMAIL_DIFFERS:
         '此联系人已使用其他邮箱，请选择其他联系人或新建联系人。',
       MAIL_CONTACT_EMAIL_TAKEN: '这家公司已有其他联系人使用发件人的邮箱。',

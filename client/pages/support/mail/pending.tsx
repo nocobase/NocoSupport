@@ -45,7 +45,7 @@ const REASON_OPTIONS: Record<'pending' | 'ignored' | 'processed', string[]> = {
     'MAIL_CONTENT_INCOMPLETE',
     'MAIL_PROCESSING_FAILED',
   ],
-  ignored: ['MAIL_FILTERED', 'manual'],
+  ignored: ['MAIL_FILTERED', 'MAIL_SENDER_IGNORED', 'manual'],
   processed: ['auto', 'manual'],
 };
 

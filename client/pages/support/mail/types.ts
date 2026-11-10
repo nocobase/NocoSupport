@@ -18,6 +18,8 @@ export interface Mailbox {
   serviceId: string | null;
   priority: Priority;
   tagIds: string[];
+  /** Senders whose mail goes straight to ignored mail unless they are contacts: addresses, or `@domain`. */
+  ignoredSenders: string[] | null;
   acknowledge: boolean;
   ack: string;
   syncError: string | null;

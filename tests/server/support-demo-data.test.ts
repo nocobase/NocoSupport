@@ -677,6 +677,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   }[];
   const demoMailbox = mailboxList.find((m) => m.demo)!;
   expect(demoMailbox.address).toBe(zhCN.mailbox.address);
+  // It ignores the sender whose mail the demo shows set aside by its list.
+  expect(demoMailbox.ignoredSenders).toEqual(zhCN.mailbox.ignoredSenders);
   const saved = await send(
     admin,
     'PUT',
@@ -747,6 +749,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(reasons('ignored')).toEqual([
     'MAIL_FILTERED',
     'MAIL_FILTERED',
+    'MAIL_SENDER_IGNORED',
     'MAIL_SENDER_UNKNOWN',
   ]);
   // Each email ticket came from a mail, one by a colleague's hand, and its contact's replies by mail joined it.

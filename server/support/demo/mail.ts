@@ -57,6 +57,7 @@ export async function createDemoMailbox(
     serviceId: null,
     priority: 'normal',
     tagIds: [],
+    ignoredSenders: [...mailbox.ignoredSenders],
     acknowledge: true,
     ack: mailbox.ack,
     cursor: null,
@@ -344,6 +345,12 @@ async function importMail(
         };
       case 'filtered':
         return { state: 'ignored', reason: 'MAIL_FILTERED', ignoredAt: at };
+      case 'blocked':
+        return {
+          state: 'ignored',
+          reason: 'MAIL_SENDER_IGNORED',
+          ignoredAt: at,
+        };
     }
   })();
   await recordMail(connection, input.mailbox, sent, values);

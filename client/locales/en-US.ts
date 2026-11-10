@@ -1106,6 +1106,13 @@ const enUS = {
     companyService: 'Use the company’s service',
     priority: 'Priority',
     tags: 'Tags',
+    ignoredSenders: 'Ignored senders',
+    ignoredSendersHint:
+      'Mail from these senders goes straight to Ignored instead of pending mail. Mail from your contacts always comes through.',
+    ignoredSendersField: 'Addresses or domains',
+    ignoredSendersFormat:
+      'One per line: a full address such as alerts@vendor.com, or @domain such as @newsletter.com for every address at that domain (not its subdomains).',
+    ignoredSendersInvalid: 'Not an address or @domain: {{lines}}',
     ackHint:
       'Optionally confirm receipt with the new ticket number. It is sent as written, in whatever language you write it.',
     sendAck: 'Send an acknowledgement for new tickets',
@@ -1168,6 +1175,8 @@ const enUS = {
     ignoredByPerson: 'Manual',
     filteredHint:
       'Mail from an automatic sender such as noreply or mailer-daemon, or whose subject is an automatic reply or a bounce, is set aside here.',
+    senderIgnoredHint:
+      'The sender is on this support mailbox’s ignored senders. Change the list in the mailbox’s settings.',
     allMailboxes: 'All support mailboxes',
     allReasons: 'All reasons',
     allHandling: 'Handled any way',
@@ -1248,6 +1257,15 @@ const enUS = {
     ignoreHint:
       'It moves to Ignored and repeated syncs will not create a ticket from it. It can be processed again at any time.',
     ignored: 'Mail ignored',
+    ignoreLater: 'Mail from this sender later',
+    ignoreOnlyThis: 'Only ignore this mail',
+    ignoreAddress: 'Also ignore {{address}} from now on',
+    ignoreDomain: 'Also ignore everything from {{domain}} from now on',
+    ignoredWithSender: 'Mail ignored, and {{rule}} from now on',
+    ignoredOthers_one:
+      '{{count}} other waiting mail from this sender was ignored too.',
+    ignoredOthers_other:
+      '{{count}} other waiting mails from this sender were ignored too.',
     retryCreated: 'Made into ticket #{{number}}',
     retryAdded: 'Added to ticket #{{number}}',
     retryWaiting: 'Retried; the mail still needs a person',
@@ -1283,6 +1301,7 @@ const enUS = {
       MAIL_CONTACT_INACTIVE: 'Contact or company is inactive',
       MAIL_IGNORED: 'Ignored by a person',
       MAIL_FILTERED: 'Auto-filtered',
+      MAIL_SENDER_IGNORED: 'Ignored sender',
       MAIL_CONTACT_EMAIL_DIFFERS:
         'This contact already uses another address. Choose another contact or create one.',
       MAIL_CONTACT_EMAIL_TAKEN:

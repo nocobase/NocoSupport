@@ -208,6 +208,104 @@ it.each(['en-US', 'zh-CN'] as const)(
     );
   },
 );
+it('keeps the senders a mailbox ignores, one a line, refusing what is no address or domain', async () => {
+  const save = vi.fn((call: ApiCall) => ({
+    data: { ...mailbox, ...(call.json as object) },
+  }));
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/box-1/edit',
+    grants,
+    api: (call) =>
+      call.path === 'supportMailboxes/box-1' ? save(call) : answers(call),
+  });
+  const list = await screen.findByRole('textbox', {
+    name: enUS.mail.ignoredSendersField,
+  });
+  // A mailbox from before the list ignores nobody.
+  expect(list).toHaveValue('');
+  const user = userEvent.setup();
+  await user.type(list, 'Alerts@Vendor.test{Enter}newsletter');
+  expect(
+    await screen.findByText(
+      enUS.mail.ignoredSendersInvalid.replace('{{lines}}', 'newsletter'),
+    ),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: enUS.actions.save }));
+  expect(save).not.toHaveBeenCalled();
+  await user.clear(list);
+  await user.type(list, 'Alerts@Vendor.test{Enter}@promo.test');
+  await user.click(screen.getByRole('button', { name: enUS.actions.save }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0]![0].json).toMatchObject({
+    ignoredSenders: ['alerts@vendor.test', '@promo.test'],
+  });
+});
+it('ignores a mail and, if asked, its sender from now on, saying what else went with it', async () => {
+  const ignore = vi.fn((_json: unknown) => ({
+    data: { id: pending.id, sender: { rule: '@promo.test', ignored: 2 } },
+  }));
+  const from = { address: 'deals@promo.test' };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path === 'pendingMail/pending-1/ignore')
+        return ignore(call.json);
+      const response = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(response as { data: { snapshot: { message: object } } }).data,
+              from,
+              snapshot: {
+                ready: true,
+                message: {
+                  ...(response as { data: { snapshot: { message: object } } })
+                    .data.snapshot.message,
+                  from,
+                },
+              },
+              senderContact: null,
+            },
+          }
+        : response;
+    },
+  });
+  const user = userEvent.setup();
+  const drawer = await screen.findByRole('dialog', { name: pending.subject });
+  await user.click(
+    await within(drawer).findByRole('button', { name: enUS.mail.ignore }),
+  );
+  const confirm = await screen.findByRole('alertdialog');
+  // Only this mail unless chosen otherwise.
+  expect(
+    within(confirm).getByRole('radio', { name: enUS.mail.ignoreOnlyThis }),
+  ).toBeChecked();
+  expect(
+    within(confirm).getByRole('radio', {
+      name: enUS.mail.ignoreAddress.replace('{{address}}', from.address),
+    }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(confirm).getByRole('radio', {
+      name: enUS.mail.ignoreDomain.replace('{{domain}}', '@promo.test'),
+    }),
+  );
+  await user.click(
+    within(confirm).getByRole('button', { name: enUS.mail.ignore }),
+  );
+  await waitFor(() =>
+    expect(ignore).toHaveBeenCalledWith({ ignoreSender: 'domain' }),
+  );
+  expect(
+    await screen.findByText(
+      enUS.mail.ignoredWithSender.replace('{{rule}}', '@promo.test'),
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(enUS.mail.ignoredOthers_other.replace('{{count}}', '2')),
+  ).toBeInTheDocument();
+});
 it('opens pending mail from anywhere on its row', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail',
@@ -663,6 +761,29 @@ it('explains on hover what the automatic filter sets aside', async () => {
   const badge = await screen.findByText(enUS.mail.reasons.MAIL_FILTERED);
   await user.hover(badge);
   expect(await screen.findByText(enUS.mail.filteredHint)).toBeInTheDocument();
+});
+it("explains on hover that the mailbox's ignored senders set a mail aside", async () => {
+  const listed = {
+    ...pending,
+    state: 'ignored',
+    reason: 'MAIL_SENDER_IGNORED',
+    ignoredAt: new Date().toISOString(),
+  };
+  await renderSupport(<Pages />, {
+    route: '/pending-mail?view=ignored',
+    grants,
+    api: (call) =>
+      call.path === 'pendingMail' && call.query?.view === 'ignored'
+        ? { data: [listed], meta: { total: 1 } }
+        : answers(call),
+  });
+  const user = userEvent.setup();
+  await user.hover(
+    await screen.findByText(enUS.mail.reasons.MAIL_SENDER_IGNORED),
+  );
+  expect(
+    await screen.findByText(enUS.mail.senderIgnoredHint),
+  ).toBeInTheDocument();
 });
 it('lists ignored mail apart and processes one again from its page', async () => {
   const restore = vi.fn(() => ({ data: { id: pending.id } }));

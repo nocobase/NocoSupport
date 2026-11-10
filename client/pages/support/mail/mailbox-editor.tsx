@@ -28,6 +28,7 @@ import {
   FieldGroup,
   FieldLabel,
   FieldDescription,
+  FieldError,
 } from '#components/ui/field';
 import { Checkbox } from '#components/ui/checkbox';
 import { Switch } from '#components/ui/switch';
@@ -49,6 +50,7 @@ import {
   rememberAuthorizing,
 } from './authorizing.js';
 import { ConnectForm, type ConnectRequest } from './connect-form.js';
+import { parseIgnoredSenders } from './ignored-senders.js';
 import type { AccountOptions, Mailbox, MailServer } from './types.js';
 
 /**
@@ -83,7 +85,8 @@ export default function MailboxEditor() {
           footer={footer}
           guardRef={guardRef}
           initial={
-            row ?? {
+            // Mailboxes from before the list ignore nobody: an empty list, so the form starts unchanged.
+            (row && { ...row, ignoredSenders: row.ignoredSenders ?? [] }) ?? {
               id: '',
               serviceUserId: '',
               accountId: '',
@@ -95,6 +98,7 @@ export default function MailboxEditor() {
               serviceId: null,
               priority: 'normal',
               tagIds: [],
+              ignoredSenders: [],
               acknowledge: true,
               // In the administrator's language; whatever language it is changed to is what customers get.
               ack: t('mail.defaultAck', { number: '{{number}}' }),
@@ -137,6 +141,11 @@ function MailboxForm({
       ? { ...initial, serviceUserId: returned.authorizing.serviceUserId }
       : initial,
   );
+  // The ignored senders as typed, one a line; the draft keeps the rules they make.
+  const [ignoredText, setIgnoredText] = useState(() =>
+    (initial.ignoredSenders ?? []).join('\n'),
+  );
+  const ignoredInvalid = parseIgnoredSenders(ignoredText).invalid;
   // Why a sign-in did not connect a mailbox, shown over the connect form.
   const [authorization, setAuthorization] = useState<
     'failed' | 'notFound' | null
@@ -241,6 +250,8 @@ function MailboxForm({
   const update = <K extends keyof Mailbox>(key: K, value: Mailbox[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
   async function save(again?: Mailbox) {
+    // Lines that are no address or domain are said under the list, not sent.
+    if (!again && ignoredInvalid.length) return;
     setError(undefined);
     setBusy(true);
     try {
@@ -550,6 +561,49 @@ function MailboxForm({
                     </label>
                   ))}
                 </div>
+              </Field>
+            </FieldGroup>
+          </div>
+        </Section>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>{t('mail.ignoredSenders')}</SectionTitle>
+            <SectionDescription>
+              {t('mail.ignoredSendersHint')}
+            </SectionDescription>
+          </SectionHeader>
+          <div>
+            <FieldGroup>
+              <Field data-invalid={ignoredInvalid.length > 0 || undefined}>
+                <FieldLabel htmlFor='mail-ignored-senders'>
+                  {t('mail.ignoredSendersField')}
+                </FieldLabel>
+                <Textarea
+                  id='mail-ignored-senders'
+                  rows={4}
+                  placeholder={'alerts@vendor.com\n@newsletter.example'}
+                  value={ignoredText}
+                  disabled={locked}
+                  aria-invalid={ignoredInvalid.length > 0 || undefined}
+                  onChange={(e) => {
+                    setIgnoredText(e.target.value);
+                    update(
+                      'ignoredSenders',
+                      parseIgnoredSenders(e.target.value).rules,
+                    );
+                  }}
+                />
+                {ignoredInvalid.length ? (
+                  <FieldError>
+                    {t('mail.ignoredSendersInvalid', {
+                      lines: ignoredInvalid.join(', '),
+                    })}
+                  </FieldError>
+                ) : (
+                  <FieldDescription>
+                    {t('mail.ignoredSendersFormat')}
+                  </FieldDescription>
+                )}
               </Field>
             </FieldGroup>
           </div>
