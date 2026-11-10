@@ -31,6 +31,8 @@ export interface DeleteDialogProps {
   readonly title: (name: string) => string;
   readonly description: string;
   readonly success: (name: string) => string;
+  /** The confirming button, when the record goes in another way than a delete, such as a disconnection. */
+  readonly actionLabel?: string;
   /**
    * The explanations of the reasons the server refuses a delete with for good, such as `COMPANY_IN_USE`: the dialog
    * shows it and keeps only "Cancel".
@@ -57,6 +59,7 @@ export function DeleteDialog({
   title,
   description,
   success,
+  actionLabel,
   refusals = {},
   onDeleted,
   onUncertain,
@@ -144,7 +147,7 @@ export function DeleteDialog({
               }}
             >
               {pending ? <Spinner data-icon='inline-start' /> : null}
-              {t('support.actions.delete')}
+              {actionLabel ?? t('support.actions.delete')}
             </AlertDialogAction>
           )}
         </AlertDialogFooter>

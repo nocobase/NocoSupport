@@ -138,6 +138,16 @@ export class SupportGithubService {
     else await apps.createOne({ values });
   }
 
+  /**
+   * Forgets the connection: its token, its account and its webhook's secret. Tasks following an issue keep what they
+   * last read and are read again once GitHub is connected anew.
+   */
+  async disconnect(): Promise<void> {
+    await this.root()
+      .repository('supportGithubApps')
+      .deleteMany({ filter: { id: GITHUB_APP_ID } });
+  }
+
   private gatewayOf(app: Row): GithubGateway {
     return this.gatewayFor(this.open(str(app.token)));
   }

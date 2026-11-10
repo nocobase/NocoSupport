@@ -865,3 +865,50 @@ test('with the connection off, tasks offer no link and the webhook is refused', 
   expect(refused.body.error.reason).toBe('GITHUB_NOT_CONNECTED');
   expect((await webhook(app, 'x', 'issues', {})).status).toBe(401);
 });
+
+test('disconnecting forgets the token and the secret, while followed tasks keep what they read', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, task, repo } = await world(testApp);
+  const mine = await task();
+  issue(repo, 4, { title: 'Export fails on large files' });
+  expect(
+    (
+      await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
+        url: `${repo}#4`,
+      })
+    ).status,
+  ).toBe(200);
+  const before = (await send(lead, 'GET', '/supportGithub/webhookSetup')).body
+    .data.secret;
+
+  expect((await send(agent, 'DELETE', '/supportGithub')).status).toBe(403);
+  const gone = await send(lead, 'DELETE', '/supportGithub');
+  expect(gone.status).toBe(200);
+  expect(gone.body.data).toMatchObject({ configured: false, login: null });
+  expect(await appService(app).app()).toBeUndefined();
+  expect(
+    (await send(lead, 'GET', '/supportGithub/webhookSetup')).body.data,
+  ).toBeNull();
+  expect((await webhook(app, 'x', 'issues', {})).status).toBe(401);
+  const kept = await send(lead, 'GET', `/tasks/${mine.id}`);
+  expect(kept.body.data.title).toBe('Export fails on large files');
+  expect(kept.body.data.linkable).toBeNull();
+
+  // Connecting again is the first time over: the token is asked for, and the webhook gets a new secret.
+  expect(
+    (await send(lead, 'PUT', '/supportGithub', { defaultRepo: null })).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: GOOD_TOKEN,
+        defaultRepo: null,
+      })
+    ).body.data,
+  ).toMatchObject({ configured: true, enabled: true });
+  expect(
+    (await send(lead, 'GET', '/supportGithub/webhookSetup')).body.data.secret,
+  ).not.toBe(before);
+});

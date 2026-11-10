@@ -25,6 +25,7 @@ An external task has no task page: GitHub shows what it says and keeps its discu
 
 - The task's own trouble (the issue is gone, or out of the token's reach): `syncStatus: 'failed'` on the task, a danger chip on its row, and one `taskSyncFailed` notice to its owner when it first fails. Reads go on, so it recovers by itself.
 - The connection's trouble (the token, the rate limit, GitHub being away): the run stops, `lastError` shows in Settings → Integrations → GitHub, and the tasks are untouched. The owner is not told, because every task would be told at once.
+- Disconnecting (`DELETE /supportGithub`) deletes the connection's row: the token, the account and the webhook's secret. Settings offer no pause; `enabled` stays in the table and the API only for rows saved before, and a save turns it on. Followed tasks keep what they last read, are not told, and are read again once a new connection is saved, whose webhook has a new secret.
 
 ## What leaves the deployment
 

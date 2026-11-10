@@ -77,7 +77,10 @@ const AppInput = z.strictObject({
   defaultRepo: Repo.nullable().meta({
     description: 'Where a new issue goes unless the person says otherwise.',
   }),
-  enabled: z.boolean(),
+  enabled: z.boolean().optional().meta({
+    description:
+      'Left out, the connection is on: settings no longer pause it, they disconnect it.',
+  }),
 });
 
 const AppView = z
@@ -294,7 +297,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         token: service.seal(token),
         login,
         defaultRepo,
-        enabled: input.enabled,
+        enabled: input.enabled ?? true,
         lastError: null,
         updatedAt: now,
       };
@@ -310,6 +313,26 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         Boolean(existing),
       );
       return c.json({ data: appView(await service.app()) });
+    },
+  );
+
+  routes.delete(
+    '/supportGithub',
+    authenticate,
+    authorization,
+    requireSettings(GITHUB_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect GitHub',
+      operationId: 'deleteSupportGithub',
+      description:
+        'Deletes the saved token, the account it belongs to and the webhook’s secret; connecting again makes a new secret. Tasks following an issue or a pull request keep what they last read. Requires `support.github` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      const service = github();
+      await service.disconnect();
+      return c.json({ data: appView(undefined) });
     },
   );
 

@@ -188,7 +188,11 @@ const zhCN: AppResource = {
     repoUnlisted:
       '不在令牌授权的仓库里：可以跟随它的 Issue，但新建 Issue 可能会被拒绝。',
     defaultRepo: '新建 Issue 的默认仓库',
-    enabled: '启用 GitHub 连接',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 GitHub 连接？',
+    disconnectDescription:
+      '将删除已保存的令牌和 Webhook 密钥。跟随 Issue 或 PR 的任务保留最后读到的内容，重新连接前不再更新；重新连接后，仓库上的 Webhook 要换成新的密钥。',
+    disconnected: '已断开 GitHub 连接',
     save: '保存',
     saved: 'GitHub 已保存',
     account: '账号 {{name}}',

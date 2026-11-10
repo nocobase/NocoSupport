@@ -47,6 +47,8 @@ function settings(
       return { data: { path: '/main/webhooks/github', secret: 'abc123' } };
     if (call.method === 'PUT' && call.path === 'supportGithub')
       return put(call);
+    if (call.method === 'DELETE' && call.path === 'supportGithub')
+      return { data: unset };
     if (call.method === 'GET' && call.path === 'taskGithubRepositories')
       return {
         data: [
@@ -85,7 +87,7 @@ it('asks for the token the first time and says when GitHub refuses it', async ()
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({
       method: 'PUT',
-      json: { token: 'nope', defaultRepo: 'noco/app', enabled: true },
+      json: { token: 'nope', defaultRepo: 'noco/app' },
     }),
   );
   // The webhook has nothing to say before there is a connection.
@@ -129,6 +131,35 @@ it('shows the webhook to who may change it, and keeps a saved token out of the f
   expect(screen.getByLabelText(new RegExp(copy.token))).toHaveValue('');
   expect(screen.getByLabelText(copy.defaultRepo)).toHaveValue('noco/app');
   expect(screen.getByText(copy.state.connected)).toBeInTheDocument();
+});
+
+it('disconnects only once confirmed', async () => {
+  const api = settings(manager, connected);
+  await userEvent.click(
+    await screen.findByRole('button', { name: copy.disconnect }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent(copy.disconnectTitle);
+  expect(api).not.toHaveBeenCalledWith(
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: copy.disconnect }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'DELETE', path: 'supportGithub' }),
+    ),
+  );
+  expect(await screen.findByText(copy.disconnected)).toBeInTheDocument();
+});
+
+it('offers no disconnecting before there is a connection', async () => {
+  settings(manager, unset);
+  expect(
+    await screen.findByRole('button', { name: copy.save }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: copy.disconnect }),
+  ).not.toBeInTheDocument();
 });
 
 it('leaves a reader with the state and no form to send, nor the secret', async () => {

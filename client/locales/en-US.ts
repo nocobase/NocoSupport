@@ -202,7 +202,11 @@ const enUS = {
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
     defaultRepo: 'Default repository for new issues',
-    enabled: 'Turn on the GitHub connection',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect GitHub?',
+    disconnectDescription:
+      'The saved token and the webhook’s secret are deleted. Tasks following an issue or a pull request keep what they last read and stop updating until GitHub is connected again; a webhook on a repository then needs the new secret.',
+    disconnected: 'GitHub disconnected',
     save: 'Save',
     saved: 'GitHub saved',
     account: 'as {{name}}',
