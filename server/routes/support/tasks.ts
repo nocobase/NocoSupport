@@ -489,6 +489,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           deps.trackers(),
           input.externalUrl,
           'externalUrl',
+          input.externalPlatform,
         );
         platform = target.service;
         try {

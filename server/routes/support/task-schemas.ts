@@ -160,7 +160,8 @@ export const CreateTaskInput = z
         'Where to open a new issue with the title and description, which the task then follows: a GitHub repository as `owner/repository`, a Linear team by its key. Files cannot go with it.',
     }),
     externalPlatform: z.string().min(1).max(16).optional().meta({
-      description: 'The platform `externalRepo` is on, `github` unless said.',
+      description:
+        'The platform `externalRepo` is on, `github` unless said; with `externalUrl`, the platform the link is on, where its short form could be another’s.',
     }),
   })
   .superRefine((input, context) => {

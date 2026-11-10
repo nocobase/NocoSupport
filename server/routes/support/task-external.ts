@@ -35,7 +35,11 @@ const TaskParams = z.object({ taskId: z.string().min(1).max(64) });
 const LinkInput = z.strictObject({
   url: z.string().trim().min(1).max(1024).meta({
     description:
-      'A link to the issue (a GitHub issue or pull request, a Linear issue), or its short form: `owner/repo#12`, `ENG-123`.',
+      'A link to the issue (a GitHub issue or pull request, a Linear or Jira issue), or its short form: `owner/repo#12`, `ENG-123`.',
+  }),
+  platform: z.string().min(1).max(16).optional().meta({
+    description:
+      'The platform the link is on, where its short form could be another’s (`ENG-123` is Linear’s and Jira’s alike); left out, the first platform that reads it.',
   }),
 });
 const IssueInput = z.strictObject({
@@ -131,8 +135,13 @@ export async function linkTarget(
   trackers: readonly Tracker[],
   url: string,
   field: string,
+  platform?: string,
 ): Promise<{ service: Tracker; app: Record<string, unknown>; ref: unknown }> {
-  for (const service of trackers) {
+  // Named, only that platform reads it: `ENG-123` is Linear's and Jira's alike.
+  const readers = platform
+    ? trackers.filter((tracker) => tracker.platform === platform)
+    : trackers;
+  for (const service of readers) {
     const ref = service.parseRef(url);
     if (ref === null) continue;
     const app = await service.enabledApp();
@@ -207,10 +216,12 @@ export function taskExternalRoutes(
     apiValidator('json', LinkInput),
     async (c) => {
       const { taskId } = c.req.valid('param');
+      const input = c.req.valid('json');
       const { service, app, ref } = await linkTarget(
         trackers(),
-        c.req.valid('json').url,
+        input.url,
         'url',
+        input.platform,
       );
       try {
         await service.link(app, taskId, ref, userIdOf(c));

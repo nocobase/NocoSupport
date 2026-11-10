@@ -676,6 +676,8 @@ describe('tasks list', () => {
       expect(sent).toEqual([
         {
           externalUrl: 'noco/app#60',
+      externalPlatform: 'github',
+          externalPlatform: 'github',
           ownerId: expect.any(String),
           dueAt: null,
         },
@@ -1844,6 +1846,7 @@ describe("ticket's 任务 card", () => {
     // The ticket it was opened from is linked at once.
     expect(sent[0]).toEqual({
       externalUrl: 'noco/app#60',
+      externalPlatform: 'github',
       ownerId: expect.any(String),
       dueAt: null,
       ticketIds: ['t-1'],

@@ -392,7 +392,11 @@ function NewTaskForm({
     const json: NewTaskInput =
       again ??
       (following
-        ? { externalUrl: issueUrl.trim(), ...linked }
+        ? {
+            externalUrl: issueUrl.trim(),
+            externalPlatform: platform,
+            ...linked,
+          }
         : opening
           ? {
               // Only the words go where the platform takes no files.

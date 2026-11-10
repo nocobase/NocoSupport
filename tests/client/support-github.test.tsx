@@ -267,7 +267,7 @@ it('links an issue, and says why when GitHub has no such issue', async () => {
     expect.objectContaining({
       path: 'tasks/k-1/externalLink',
       method: 'POST',
-      json: { url: 'noco/app#12' },
+      json: { url: 'noco/app#12', platform: 'github' },
     }),
   );
 });

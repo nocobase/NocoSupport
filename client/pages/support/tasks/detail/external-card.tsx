@@ -91,7 +91,7 @@ export function TaskExternalCard({
     if (!value.trim()) return;
     void (mode === 'create'
       ? run('POST', 'externalIssue', { repo: value.trim(), platform })
-      : run('POST', 'externalLink', { url: value.trim() }));
+      : run('POST', 'externalLink', { url: value.trim(), platform }));
   };
 
   return (

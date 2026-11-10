@@ -235,7 +235,7 @@ function QuickCreateForm({
         : {}),
     };
     const json: NewTaskInput = following
-      ? { externalUrl: shown, ...linked }
+      ? { externalUrl: shown, externalPlatform: platform, ...linked }
       : opening
         ? {
             // Only the words go where the platform takes no files.
