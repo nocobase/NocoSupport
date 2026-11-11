@@ -417,7 +417,7 @@ function EntryItem({
           quoteHiddenUrl ||
           refusedFiles?.length ? (
             <>
-              <TranslationBlock translation={translation} files={entry.files} />
+              {/* What is said of the original mail first, beside it; its translation after. */}
               {quoteHiddenUrl ? (
                 <QuoteHiddenNotice url={quoteHiddenUrl} />
               ) : null}
@@ -429,6 +429,7 @@ function EntryItem({
               {refusedFiles?.length ? (
                 <RefusedFilesNotice files={refusedFiles} />
               ) : null}
+              <TranslationBlock translation={translation} files={entry.files} />
             </>
           ) : undefined
         }
