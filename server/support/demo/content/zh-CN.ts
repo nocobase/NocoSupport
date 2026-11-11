@@ -4681,13 +4681,14 @@ const content: DemoContent = {
       notes: [],
       linear: { number: 128, lost: true },
     },
-    // Engineering work tracked on Jira: one followed, one done, and one whose work item was deleted.
+    // Engineering work tracked on Jira: one followed, the administrator's to own, one done, and one whose work item was
+    // deleted.
     {
       key: 'dispatchSlowJira',
       title: '调度看板查询在数据量大时缺少索引，加载超过 30 秒',
       description:
         '调度看板按日期和车队筛选时全表扫描，早高峰数据量大时要 30 秒以上。为筛选条件补上复合索引，并把看板首屏改为分页加载。',
-      owner: 'agentB',
+      owner: 'admin',
       createdBy: 'agentB',
       tickets: ['dispatchSlow'],
       createdHoursAgo: 20,
