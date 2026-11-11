@@ -39,6 +39,23 @@ export interface ExternalContainer {
   readonly name?: string;
 }
 
+/** Someone a new issue can be given to on its platform: their id there, and how they read. */
+export interface ExternalAssignee {
+  /** What the platform takes as the issue's assignee: a GitHub login, a Linear user's id, a Jira account id… */
+  readonly id: string;
+  readonly name: string;
+  /** What tells two of the same name apart, such as an email. */
+  readonly detail?: string | null;
+}
+
+/** A new issue's words, and who it is given to on its platform, if anyone. */
+export interface NewIssueWords {
+  readonly title: string;
+  readonly body: string | null;
+  /** An `ExternalAssignee` id, as `assignees` lists them for the container. */
+  readonly assignee?: string;
+}
+
 /** The calls a task makes on a platform: who the token is, where issues go, an issue, a new issue. */
 export interface ExternalGateway<Ref> {
   viewer(): Promise<{ login: string }>;
@@ -48,8 +65,7 @@ export interface ExternalGateway<Ref> {
   ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }>;
   repositories(): Promise<readonly ExternalContainer[]>;
   issue(ref: Ref): Promise<ExternalIssue>;
-  createIssue(
-    container: string,
-    input: { readonly title: string; readonly body: string | null },
-  ): Promise<ExternalIssue>;
+  createIssue(container: string, input: NewIssueWords): Promise<ExternalIssue>;
+  /** Who a new issue in the container can be given to. */
+  assignees(container: string): Promise<readonly ExternalAssignee[]>;
 }

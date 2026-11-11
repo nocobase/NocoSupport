@@ -2,7 +2,9 @@
 
 import {
   ExternalApiError,
+  type ExternalAssignee,
   type ExternalIssue,
+  type NewIssueWords,
 } from '../support-external/types.js';
 
 const DEFAULT_API_URL = 'https://api.github.com';
@@ -188,14 +190,25 @@ export class GithubGateway {
     return issueOf(repoOf(body, repo), body);
   }
 
-  async createIssue(
-    repo: string,
-    input: { readonly title: string; readonly body: string | null },
-  ): Promise<GithubIssue> {
+  async createIssue(repo: string, input: NewIssueWords): Promise<GithubIssue> {
     const body = await this.request(`/repos/${repo}/issues`, {
       method: 'POST',
-      json: { title: input.title, body: input.body ?? '' },
+      json: {
+        title: input.title,
+        body: input.body ?? '',
+        ...(input.assignee ? { assignees: [input.assignee] } : {}),
+      },
     });
     return issueOf(repoOf(body, repo), body);
+  }
+
+  /** Who an issue in the repository can be assigned to: those with push access, as GitHub lists them. */
+  async assignees(repo: string): Promise<readonly ExternalAssignee[]> {
+    const body = (await this.request(
+      `/repos/${repo}/assignees?per_page=100`,
+    )) as unknown;
+    return ((Array.isArray(body) ? body : []) as Record<string, unknown>[])
+      .filter((user) => text(user.login))
+      .map((user) => ({ id: text(user.login), name: text(user.login) }));
   }
 }

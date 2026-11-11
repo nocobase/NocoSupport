@@ -8,6 +8,7 @@ import type { FileContent } from '../../support/files.js';
 import {
   ExternalTaskService,
   type ExternalLogger,
+  type NewIssueInput,
   str,
   withoutAttachments,
 } from '../support-external/service.js';
@@ -108,7 +109,7 @@ export class SupportJiraService extends ExternalTaskService<JiraRef> {
   protected override async newIssue(
     app: Row,
     container: string,
-    input: { readonly title: string; readonly description: string | null },
+    input: NewIssueInput,
     files: readonly FileContent[],
     connection?: DatabaseConnection,
   ): Promise<ExternalIssue> {
@@ -117,6 +118,7 @@ export class SupportJiraService extends ExternalTaskService<JiraRef> {
     const issue = await gateway.createIssue(container, {
       title: input.title,
       body: withoutAttachments(input.description),
+      ...(input.assignee ? { assignee: input.assignee } : {}),
     });
     if (files.length === 0) return issue;
     const attached = new Map<string, string>();

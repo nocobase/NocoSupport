@@ -1,7 +1,10 @@
+import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
 import type {
+  ExternalAssignee,
   ExternalContainer,
   ExternalGateway,
   ExternalIssue,
+  NewIssueWords,
 } from '../support-external/types.js';
 import {
   DEFAULT_LINEAR_WEB_URL,
@@ -73,10 +76,15 @@ export class DemoLinearGateway implements ExternalGateway<LinearRef> {
 
   async createIssue(
     container: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<ExternalIssue> {
     await this.repository(container);
     return demoLinearIssue(await this.nextNumber(), input);
+  }
+
+  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+    await this.repository(container);
+    return DEMO_ASSIGNEES;
   }
 }
 

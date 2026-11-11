@@ -1,0 +1,11 @@
+import type { ExternalAssignee } from './types.js';
+
+/**
+ * The people a demo connection says a new issue can be given to, on every platform it plays: made-up engineers, so the
+ * demo's form offers someone to pick and nothing reaches a platform.
+ */
+export const DEMO_ASSIGNEES: readonly ExternalAssignee[] = [
+  { id: 'lin-hao', name: '林浩', detail: 'lin-hao@nocobase.demo.example' },
+  { id: 'zhou-yan', name: '周岩', detail: 'zhou-yan@nocobase.demo.example' },
+  { id: 'gu-ning', name: '顾宁', detail: 'gu-ning@nocobase.demo.example' },
+];

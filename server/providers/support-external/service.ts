@@ -14,6 +14,7 @@ import { taskPath } from '../../support/inbox-senders.js';
 import type { FileContent } from '../../support/files.js';
 import { appendTaskEntry, updateTaskIf } from '../../support/tasks.js';
 import {
+  type ExternalAssignee,
   type ExternalContainer,
   ExternalApiError,
   type ExternalGateway,
@@ -130,6 +131,8 @@ export interface NewIssueInput {
   readonly description: string | null;
   /** The email of the task's owner. */
   readonly ownerEmail?: string | null;
+  /** Who it is given to on the platform, from `assignees`; left out, the platform's own default. */
+  readonly assignee?: string | null;
 }
 
 export interface ExternalLogger {
@@ -332,6 +335,32 @@ export abstract class ExternalTaskService<Ref> {
     { readonly at: number; readonly list: readonly ExternalContainer[] }
   >();
 
+  // Per token and container, by a digest; this process only.
+  private readonly assigneeLists = new Map<
+    string,
+    { readonly at: number; readonly list: readonly ExternalAssignee[] }
+  >();
+
+  /** Who a new issue in the container can be given to, kept for a few minutes. */
+  async assignees(
+    app: Row,
+    container: string,
+  ): Promise<readonly ExternalAssignee[]> {
+    const token = this.open(str(app.token));
+    const key = createHash('sha256')
+      .update(`${token}\n${container.trim().toLowerCase()}`)
+      .digest('hex');
+    const now = Date.now();
+    const kept = this.assigneeLists.get(key);
+    if (kept && now - kept.at < CONTAINERS_KEPT_MS) return kept.list;
+    const list = await this.gatewayFor(token).assignees(container.trim());
+    for (const [other, entry] of this.assigneeLists)
+      if (now - entry.at >= CONTAINERS_KEPT_MS)
+        this.assigneeLists.delete(other);
+    this.assigneeLists.set(key, { at: now, list });
+    return list;
+  }
+
   /** Where the connection's token can open an issue. */
   async repositories(app: Row): Promise<readonly ExternalContainer[]> {
     return this.repositoriesFor(this.open(str(app.token)));
@@ -406,6 +435,7 @@ export abstract class ExternalTaskService<Ref> {
     return this.gatewayOf(app, connection).createIssue(container, {
       title: input.title,
       body: await this.issueBody(app, input.description, files, connection),
+      ...(input.assignee ? { assignee: input.assignee } : {}),
     });
   }
 

@@ -1,7 +1,10 @@
+import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
 import type {
+  ExternalAssignee,
   ExternalContainer,
   ExternalGateway,
   ExternalIssue,
+  NewIssueWords,
 } from '../support-external/types.js';
 import { JIRA_NOT_FOUND, JiraApiError, type JiraRef } from './gateway.js';
 
@@ -60,10 +63,15 @@ export class DemoJiraGateway implements ExternalGateway<JiraRef> {
 
   async createIssue(
     container: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<ExternalIssue> {
     await this.repository(container);
     return demoJiraIssue(await this.nextNumber(), input);
+  }
+
+  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+    await this.repository(container);
+    return DEMO_ASSIGNEES;
   }
 
   /** A made-up address on the made-up site: nothing is sent. */

@@ -3,9 +3,11 @@
 
 import {
   ExternalApiError,
+  type ExternalAssignee,
   type ExternalContainer,
   type ExternalGateway,
   type ExternalIssue,
+  type NewIssueWords,
 } from '../support-external/types.js';
 import { adfToMarkdown, markdownToAdf } from './adf.js';
 
@@ -254,9 +256,28 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
     return str(chosen.id);
   }
 
+  /** Who an issue in the project can be assigned to: its assignable people, not apps. */
+  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+    const body = await this.request(
+      `/rest/api/3/user/assignable/search?project=${encodeURIComponent(container.trim().toUpperCase())}&maxResults=100`,
+    );
+    return ((body.values ?? []) as Payload[])
+      .filter(
+        (user) =>
+          str(user.accountId) &&
+          (!user.accountType || user.accountType === 'atlassian') &&
+          user.active !== false,
+      )
+      .map((user) => ({
+        id: str(user.accountId),
+        name: str(user.displayName) || str(user.accountId),
+        detail: str(user.emailAddress) || null,
+      }));
+  }
+
   async createIssue(
     container: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<ExternalIssue> {
     const project = container.trim().toUpperCase();
     const description = markdownToAdf(input.body);
@@ -268,6 +289,9 @@ export class JiraGateway implements ExternalGateway<JiraRef> {
           issuetype: { id: await this.issueType(project) },
           summary: input.title,
           ...(description ? { description } : {}),
+          ...(input.assignee
+            ? { assignee: { accountId: input.assignee } }
+            : {}),
         },
       },
     });

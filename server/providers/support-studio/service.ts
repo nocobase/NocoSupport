@@ -116,7 +116,9 @@ export class SupportStudioService extends ExternalTaskService<StudioRef> {
   ): Promise<ExternalIssue> {
     const gateway = this.gatewayOf(app, connection) as
       StudioGateway | DemoStudioGateway;
-    const ownerUserId = await this.ownerFor(app, input.ownerEmail);
+    // The person picked on the form, else the one the task owner's email names.
+    const ownerUserId =
+      input.assignee ?? (await this.ownerFor(app, input.ownerEmail));
     const uploaded = new Map<string, { id: string; url: string }>();
     for (const file of files)
       try {

@@ -104,6 +104,11 @@ beforeAll(async () => {
         else send(404);
         return;
       }
+      // Who an issue in a repository can be assigned to: GitHub lists logins.
+      if (/^\/repos\/[^/]+\/[^/]+\/assignees\?/u.test(url)) {
+        send(200, [{ login: 'octo-dev' }, { login: 'noco-bot' }]);
+        return;
+      }
       const list = /^\/repos\/([^/]+\/[^/]+)\/issues$/u.exec(url);
       if (list && request.method === 'POST') {
         const body = JSON.parse(raw) as { title: string; body: string };
@@ -554,6 +559,31 @@ test('a new issue opened as a task is created goes without our attachment links'
     body: 'Look at shot.png please',
   });
   expect(made.body.data.external.key).toContain(`${repo}#`);
+});
+
+test('a new issue can be assigned to someone the repository lists, by their login', async ({
+  testApp,
+}) => {
+  const { lead, repo } = await world(testApp);
+  const listed = await send(
+    lead,
+    'GET',
+    `/taskExternalAssignees?platform=github&repo=${repo}`,
+  );
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toEqual([
+    { id: 'octo-dev', name: 'octo-dev' },
+    { id: 'noco-bot', name: 'noco-bot' },
+  ]);
+  const made = await send(lead, 'POST', '/tasks', {
+    title: 'Assigned on GitHub',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: repo,
+    externalAssignee: 'octo-dev',
+  });
+  expect(made.status).toBe(201);
+  expect(created.at(-1)).toMatchObject({ assignees: ['octo-dev'] });
 });
 
 test('the schedule follows the issue: title, closing with the tickets told, reopening, nothing older', async ({

@@ -162,12 +162,22 @@ export const CreateTaskInput = z
       description:
         'Where to open a new issue with the title and description, which the task then follows: a GitHub repository as `owner/repository`, a Linear team by its key. Files cannot go with it.',
     }),
+    externalAssignee: z.string().trim().min(1).max(255).optional().meta({
+      description:
+        'With `externalRepo`, who the new issue is given to on its platform, as `taskExternalAssignees` lists them; left out, the platform’s own default (on NocoBase Studio, the person with the owner’s email, else the default owner).',
+    }),
     externalPlatform: z.string().min(1).max(16).optional().meta({
       description:
         'The platform `externalRepo` is on, `github` unless said; with `externalUrl`, the platform the link is on, where its short form could be another’s.',
     }),
   })
   .superRefine((input, context) => {
+    if (input.externalAssignee !== undefined && !input.externalRepo)
+      context.addIssue({
+        code: 'custom',
+        path: ['externalAssignee'],
+        message: 'An assignee goes only with a new issue.',
+      });
     if (input.externalRepo) {
       // A new issue takes the task's title and description; GitHub could not open our files.
       if (input.externalUrl !== undefined)

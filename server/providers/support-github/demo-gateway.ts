@@ -5,6 +5,11 @@ import {
   type GithubIssue,
   type GithubRef,
 } from './gateway.js';
+import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
+import type {
+  ExternalAssignee,
+  NewIssueWords,
+} from '../support-external/types.js';
 
 /**
  * The demo dataset's connection: its token is this placeholder, sealed as any other, and a gateway opened with it is
@@ -60,10 +65,15 @@ export class DemoGithubGateway extends GithubGateway {
 
   override async createIssue(
     repo: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<GithubIssue> {
     if (!isDemoRepo(repo)) throw notFound();
     return demoIssue(await this.nextNumber(), input);
+  }
+
+  override assignees(repo: string): Promise<readonly ExternalAssignee[]> {
+    if (!isDemoRepo(repo)) return Promise.reject(notFound());
+    return Promise.resolve(DEMO_ASSIGNEES);
   }
 }
 

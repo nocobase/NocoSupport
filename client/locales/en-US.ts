@@ -3074,6 +3074,11 @@ const enUS = {
       linkTaken: 'Link {{number}} to this ticket',
       takenOnTicket: 'It is linked to this ticket already.',
       issueRequired: 'Paste a link to an issue or pull request',
+      assignee: '{{platform}} assignee',
+      assigneeNone: 'Not set',
+      assigneeWaiting: 'Choose where the issue goes first',
+      assigneeHintStudio:
+        'When not set, the person on NocoBase Studio with the task owner’s email, else the default owner.',
       followHint:
         'Its title, description and status come from GitHub. The owner, due time and tickets stay here.',
       linkedTicket: 'Linked ticket',

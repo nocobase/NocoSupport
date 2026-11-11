@@ -182,6 +182,11 @@ test('a task is created from a ticket, and handled by its owner and creator only
   };
   expect((await send(nobody, 'GET', '/tasks')).status).toBe(403);
   expect((await send(nobody, 'POST', '/tasks', input)).status).toBe(403);
+  // Who a new issue goes to on a platform is for those who may create tasks, signed in.
+  const assignees = '/taskExternalAssignees?platform=github&repo=noco/app';
+  expect((await send(nobody, 'GET', assignees)).status).toBe(403);
+  expect((await testApp.request(assignees)).status).toBe(401);
+  expect((await send(agent, 'GET', assignees)).body.data).toEqual([]);
   expect(
     (await send(agent, 'POST', '/tasks', { ...input, ownerId: 'nobody' })).body
       .error.reason,

@@ -1,7 +1,10 @@
+import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
 import type {
+  ExternalAssignee,
   ExternalContainer,
   ExternalGateway,
   ExternalIssue,
+  NewIssueWords,
 } from '../support-external/types.js';
 import {
   STUDIO_NOT_FOUND,
@@ -72,10 +75,15 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
 
   async createIssue(
     container: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<ExternalIssue> {
     await this.repository(container);
     return demoStudioIssue(await this.nextNumber(), input);
+  }
+
+  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+    await this.repository(container);
+    return DEMO_ASSIGNEES;
   }
 
   /** Nobody to match: a new issue in the made-up project needs no owner. */

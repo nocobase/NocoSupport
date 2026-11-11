@@ -2,9 +2,11 @@
 
 import {
   ExternalApiError,
+  type ExternalAssignee,
   type ExternalContainer,
   type ExternalGateway,
   type ExternalIssue,
+  type NewIssueWords,
 } from '../support-external/types.js';
 
 const DEFAULT_API_URL = 'https://api.linear.app/graphql';
@@ -251,9 +253,28 @@ export class LinearGateway implements ExternalGateway<LinearRef> {
     return assetUrl;
   }
 
+  /** The team's members, who an issue in it can be assigned to. */
+  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+    const data = await this.request(
+      'query Members($key: String!) { teams(filter: { key: { eq: $key } }) { nodes { members(first: 250) { nodes { id name displayName email active } } } } }',
+      { key: container.trim().toUpperCase() },
+    );
+    const team = (
+      ((data.teams as Payload | undefined)?.nodes ?? []) as Payload[]
+    )[0];
+    if (!team) throw new LinearApiError(LINEAR_NOT_FOUND, 200);
+    return (((team.members as Payload | undefined)?.nodes ?? []) as Payload[])
+      .filter((user) => text(user.id) && user.active !== false)
+      .map((user) => ({
+        id: text(user.id),
+        name: text(user.name) || text(user.displayName) || text(user.email),
+        detail: text(user.email) || null,
+      }));
+  }
+
   async createIssue(
     container: string,
-    input: { readonly title: string; readonly body: string | null },
+    input: NewIssueWords,
   ): Promise<ExternalIssue> {
     const team = await this.team(container);
     const data = await this.request(
@@ -263,6 +284,7 @@ export class LinearGateway implements ExternalGateway<LinearRef> {
           teamId: text(team.id),
           title: input.title,
           ...(input.body ? { description: input.body } : {}),
+          ...(input.assignee ? { assigneeId: input.assignee } : {}),
         },
       },
     );

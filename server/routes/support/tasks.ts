@@ -103,6 +103,26 @@ import { decodeCursor, encodeCursor } from './tickets.js';
 type Row = Record<string, unknown>;
 const tags = ['Tasks'];
 const ContainersQuery = z.object({ platform: z.string().min(1).max(16) });
+const AssigneesQuery = z.object({
+  platform: z.string().min(1).max(16),
+  repo: z.string().trim().min(1).max(255),
+});
+const ExternalAssigneeSchema = z
+  .object({
+    id: z.string().meta({
+      description:
+        'What the platform takes as the assignee: a GitHub login, a Linear user id, a Jira account id, a NocoBase Studio user id.',
+    }),
+    name: z.string(),
+    detail: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({
+        description: 'What tells two of one name apart, such as an email.',
+      }),
+  })
+  .meta({ id: 'TaskExternalAssignee' });
 const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
 
 export interface TaskRouteDeps {
@@ -135,6 +155,22 @@ async function containersOf(
   if (!service || !app) return [];
   try {
     return [...(await service.repositories(app))];
+  } catch (error) {
+    throw externalApiError(error);
+  }
+}
+
+/** Who a new issue in the container can be given to; nothing when the platform is not connected or the container is no container. */
+async function assigneesOf(
+  trackers: readonly Tracker[],
+  platform: string,
+  container: string,
+): Promise<unknown[]> {
+  const service = trackers.find((tracker) => tracker.platform === platform);
+  const app = service ? await service.enabledApp() : undefined;
+  if (!service || !app || !service.validContainer(container)) return [];
+  try {
+    return [...(await service.assignees(app, container))];
   } catch (error) {
     throw externalApiError(error);
   }
@@ -528,6 +564,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                   description: input.description || null,
                   ownerEmail:
                     typeof owner?.email === 'string' ? owner.email : null,
+                  assignee: input.externalAssignee ?? null,
                 },
                 transaction,
                 files,
@@ -641,6 +678,35 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           c.req.valid('query').platform,
         ),
       }),
+  );
+
+  routes.get(
+    '/taskExternalAssignees',
+    authenticate,
+    authorization,
+    requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
+    describeRoute({
+      tags,
+      summary: 'Who a new issue can be given to on a platform',
+      operationId: 'listTaskExternalAssignees',
+      description:
+        'The people a new issue in the container can be assigned to on its platform, to pick as `externalAssignee` when a task opens one; they need not be anyone in this application. Empty when the platform is not connected. Requires `support.tasks` `create`.',
+      responses: {
+        '200': dataResponse(ExternalAssigneeSchema.array(), 'The people.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The platform refused the token (`GITHUB_REFUSED`, `LINEAR_REFUSED`…), could not be reached (`GITHUB_UNREACHABLE`…), or has no such container (`GITHUB_NOT_FOUND`…).',
+        ),
+      },
+    }),
+    apiValidator('query', AssigneesQuery),
+    async (c) => {
+      const query = c.req.valid('query');
+      return c.json({
+        data: await assigneesOf(deps.trackers(), query.platform, query.repo),
+      });
+    },
   );
 
   routes.get(

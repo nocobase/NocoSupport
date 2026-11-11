@@ -2858,6 +2858,11 @@ const zhCN: AppResource = {
       linkTaken: '关联 {{number}} 到此工单',
       takenOnTicket: '它已关联在本工单上。',
       issueRequired: '请粘贴 Issue 或 PR 链接',
+      assignee: '{{platform}} 负责人',
+      assigneeNone: '不指定',
+      assigneeWaiting: '先选择上一栏，再选负责人',
+      assigneeHintStudio:
+        '不指定时，按任务负责人的邮箱在 NocoBase Studio 上找人，找不到则用默认负责人。',
       followHint:
         '标题、描述和状态以 GitHub 为准；负责人、截止时间和关联工单留在本系统。',
       linkedTicket: '关联工单',

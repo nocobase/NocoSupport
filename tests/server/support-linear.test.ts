@@ -114,6 +114,41 @@ beforeAll(async () => {
         });
         return;
       }
+      // A team's members, who an issue in it can be assigned to; one has left.
+      if (query.includes('members(')) {
+        const team = TEAMS.find((one) => one.key === variables.key);
+        send({
+          data: {
+            teams: {
+              nodes: team
+                ? [
+                    {
+                      members: {
+                        nodes: [
+                          {
+                            id: 'user-ada',
+                            name: 'Ada Lovelace',
+                            displayName: 'ada',
+                            email: 'ada@noco.test',
+                            active: true,
+                          },
+                          {
+                            id: 'user-gone',
+                            name: 'Gone',
+                            displayName: 'gone',
+                            email: 'gone@noco.test',
+                            active: false,
+                          },
+                        ],
+                      },
+                    },
+                  ]
+                : [],
+            },
+          },
+        });
+        return;
+      }
       if (query.includes('teams(filter')) {
         send({
           data: {
@@ -450,6 +485,62 @@ test('a task follows a Linear issue, opens one, and follows it as it is done, mo
     (await send(lead, 'GET', `/tasks/${String(opened.body.data.id)}`)).body.data
       .status,
   ).toBe('done');
+});
+
+test('a new Linear issue can be given to one of the team’s members, who need not be the task’s owner', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  await send(lead, 'PUT', '/supportLinear', {
+    token: GOOD_KEY,
+    defaultRepo: 'ENG',
+  });
+  const listed = await send(
+    lead,
+    'GET',
+    '/taskExternalAssignees?platform=linear&repo=OPS',
+  );
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toEqual([
+    { id: 'user-ada', name: 'Ada Lovelace', detail: 'ada@noco.test' },
+  ]);
+  // Something that is no team lists nobody rather than asking Linear.
+  expect(
+    (await send(lead, 'GET', '/taskExternalAssignees?platform=linear&repo=a/b'))
+      .body.data,
+  ).toEqual([]);
+
+  const opened = await send(lead, 'POST', '/tasks', {
+    title: 'Export stalls',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: 'OPS',
+    externalPlatform: 'linear',
+    externalAssignee: 'user-ada',
+  });
+  expect(opened.status).toBe(201);
+  expect(created.at(-1)).toMatchObject({
+    teamId: 'team-ops',
+    assigneeId: 'user-ada',
+  });
+  // Left out, Linear is asked for no assignee.
+  await send(lead, 'POST', '/tasks', {
+    title: 'Nobody yet',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: 'OPS',
+    externalPlatform: 'linear',
+  });
+  expect(created.at(-1)).not.toHaveProperty('assigneeId');
+  // An assignee goes only with a new issue.
+  const alone = await send(lead, 'POST', '/tasks', {
+    title: 'Here only',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalAssignee: 'user-ada',
+  });
+  expect(alone.status).toBe(400);
+  expect(alone.body.error.reason).toBe('INVALID_INPUT');
 });
 
 test("the demo's Linear connection plays Linear with its made-up team, and reads nothing", async ({

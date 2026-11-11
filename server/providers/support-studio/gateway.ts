@@ -4,9 +4,11 @@
 
 import {
   ExternalApiError,
+  type ExternalAssignee,
   type ExternalContainer,
   type ExternalGateway,
   type ExternalIssue,
+  type NewIssueWords,
 } from '../support-external/types.js';
 
 const TIMEOUT_MS = 15_000;
@@ -281,11 +283,18 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
     return studioIssueOf(this.server, issue);
   }
 
+  /** Who owns a new issue: Studio's people; a project does not narrow them. */
+  async assignees(): Promise<readonly ExternalAssignee[]> {
+    return (await this.members()).map((member) => ({
+      id: member.id,
+      name: member.name,
+      detail: member.email,
+    }));
+  }
+
   async createIssue(
     container: string,
-    input: {
-      readonly title: string;
-      readonly body: string | null;
+    input: NewIssueWords & {
       /** Files uploaded first (`upload`), attached as the issue is made. */
       readonly attachmentIds?: readonly string[];
       /** The Studio user who owns it; left out, the key's own person, which a service account's key has none of. */
@@ -301,7 +310,9 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
         ...(input.attachmentIds?.length
           ? { attachmentIds: input.attachmentIds }
           : {}),
-        ...(input.ownerUserId ? { ownerUserId: input.ownerUserId } : {}),
+        ...((input.ownerUserId ?? input.assignee)
+          ? { ownerUserId: input.ownerUserId ?? input.assignee }
+          : {}),
       },
     })) as Payload | null;
     if (!made) throw new StudioApiError(STUDIO_REFUSED, 200);

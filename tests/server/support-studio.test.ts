@@ -518,4 +518,29 @@ test('a new issue made with a service account’s key is owned by the task owner
   ).toMatchObject({ defaultOwner: 'u-ann' });
   expect((await open(admin.user.id)).status).toBe(201);
   expect(created.at(-1)).toMatchObject({ ownerUserId: 'u-ann' });
+
+  // Someone picked on the form owns it instead, whoever owns the task here.
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/taskExternalAssignees?platform=studio&repo=${PROJECTS[0]!.id}`,
+      )
+    ).body.data,
+  ).toEqual([
+    { id: 'u-ann', name: 'Ann', detail: 'ann@nocobase.example' },
+    { id: 'u-lead', name: 'Lead', detail: lead.user.email },
+  ]);
+  // The admin's task would go to the default owner, Ann; the lead is picked.
+  const picked = await send(lead, 'POST', '/tasks', {
+    title: 'Given to the lead',
+    ownerId: admin.user.id,
+    dueAt: null,
+    externalRepo: PROJECTS[0]!.id,
+    externalPlatform: 'studio',
+    externalAssignee: 'u-lead',
+  });
+  expect(picked.status).toBe(201);
+  expect(created.at(-1)).toMatchObject({ ownerUserId: 'u-lead' });
 });

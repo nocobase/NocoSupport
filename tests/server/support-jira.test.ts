@@ -145,6 +145,36 @@ beforeAll(async () => {
         send(204);
         return;
       }
+      // Who an issue in a project can be assigned to: a person, an app and someone deactivated.
+      if (url.pathname === '/rest/api/3/user/assignable/search') {
+        send(
+          200,
+          url.searchParams.get('project') === 'SUP'
+            ? [
+                {
+                  accountId: 'acc-ada',
+                  accountType: 'atlassian',
+                  displayName: 'Ada Lovelace',
+                  emailAddress: 'ada@noco.test',
+                  active: true,
+                },
+                {
+                  accountId: 'acc-bot',
+                  accountType: 'app',
+                  displayName: 'Automation',
+                  active: true,
+                },
+                {
+                  accountId: 'acc-gone',
+                  accountType: 'atlassian',
+                  displayName: 'Gone',
+                  active: false,
+                },
+              ]
+            : [],
+        );
+        return;
+      }
       if (url.pathname === '/rest/api/3/issue' && request.method === 'POST') {
         const body = JSON.parse(raw) as { fields: Record<string, any> };
         created.push(body.fields);
@@ -477,6 +507,37 @@ test('a task follows a Jira issue, opens one, and follows it as it is done, move
     (await send(lead, 'GET', `/tasks/${String(opened.body.data.id)}`)).body.data
       .status,
   ).toBe('done');
+});
+
+test('a new Jira issue can be given to one of the project’s assignable people, not an app', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  await send(lead, 'PUT', '/supportJira', {
+    site: SITE,
+    email: EMAIL,
+    token: TOKEN,
+    defaultRepo: 'SUP',
+  });
+  const listed = await send(
+    lead,
+    'GET',
+    '/taskExternalAssignees?platform=jira&repo=SUP',
+  );
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toEqual([
+    { id: 'acc-ada', name: 'Ada Lovelace', detail: 'ada@noco.test' },
+  ]);
+  const opened = await send(lead, 'POST', '/tasks', {
+    title: 'Export stalls',
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalRepo: 'SUP',
+    externalPlatform: 'jira',
+    externalAssignee: 'acc-ada',
+  });
+  expect(opened.status).toBe(201);
+  expect(created.at(-1)).toMatchObject({ assignee: { accountId: 'acc-ada' } });
 });
 
 test("the demo's Jira connection plays Jira with its made-up project", async ({

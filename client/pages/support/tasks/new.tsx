@@ -56,6 +56,7 @@ import {
 } from '../use-pending-outcome.js';
 import { type DueErrors, type DueValue, dueErrorsOf, readDue } from './due.js';
 import { RepoField } from '../github/repo-field.js';
+import { AssigneeField, type ExternalAssignee } from './assignee-field.js';
 import type { ExternalMode, NewTaskState } from './add-task-menu.js';
 import {
   isContainer,
@@ -84,6 +85,7 @@ interface NewTaskInput {
   /** A repository to open a new issue in, which the task then follows. */
   readonly externalRepo?: string;
   readonly externalPlatform?: string;
+  readonly externalAssignee?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: string[];
@@ -254,6 +256,8 @@ function NewTaskForm({
   const copy = usePlatformCopy(platform, defaultRepo);
   const [repoTyped, setRepoTyped] = useState<string>();
   const repo = repoTyped ?? defaultRepo ?? '';
+  // Who the new issue is given to on the platform, among the container's people; another container starts it over.
+  const [assignee, setAssignee] = useState<ExternalAssignee | null>(null);
   // The task that already follows the pasted issue: named, and from a ticket offered to link instead.
   const [taken, setTaken] = useState<{
     readonly id: string;
@@ -302,6 +306,7 @@ function NewTaskForm({
   onDirtyChange(
     issueUrl.trim() !== '' ||
       repoTyped !== undefined ||
+      assignee !== null ||
       title.trim() !== '' ||
       description.trim() !== '' ||
       due.date !== undefined ||
@@ -404,6 +409,7 @@ function NewTaskForm({
               description: description.trim() ? description : null,
               externalRepo: repo.trim(),
               externalPlatform: platform,
+              ...(assignee ? { externalAssignee: assignee.id } : {}),
               ...linked,
               ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
             }
@@ -803,7 +809,7 @@ function NewTaskForm({
               ) : null}
             </Field>
             {opening ? (
-              <Field data-invalid={errors.repo ? true : undefined} data-wide>
+              <Field data-invalid={errors.repo ? true : undefined}>
                 <FieldLabel htmlFor={`${FORM_ID}-repo`}>
                   {copy.createLabel}
                   <RequiredMark />
@@ -817,6 +823,7 @@ function NewTaskForm({
                   placeholder={copy.createPlaceholder}
                   onChange={(value) => {
                     setRepoTyped(value);
+                    if (value.trim() !== repo.trim()) setAssignee(null);
                     recheck({ repo: value });
                   }}
                 />
@@ -825,6 +832,25 @@ function NewTaskForm({
                 ) : (
                   <FieldDescription>{copy.openHint}</FieldDescription>
                 )}
+              </Field>
+            ) : null}
+            {opening ? (
+              <Field>
+                <FieldLabel htmlFor={`${FORM_ID}-assignee`}>
+                  {t('tasks.form.assignee', { platform: copy.name })}
+                </FieldLabel>
+                <AssigneeField
+                  id={`${FORM_ID}-assignee`}
+                  platform={platform}
+                  container={repo}
+                  value={assignee}
+                  onChange={setAssignee}
+                />
+                {platform === 'studio' ? (
+                  <FieldDescription>
+                    {t('tasks.form.assigneeHintStudio')}
+                  </FieldDescription>
+                ) : null}
               </Field>
             ) : null}
           </>
