@@ -9,7 +9,11 @@ import {
 } from '#components/ui/tooltip';
 import { cn } from 'cn';
 
-import { JiraMark, LinearMark, NocoStudioMark } from '../integrations/marks.js';
+import {
+  JiraColorMark,
+  LinearColorMark,
+  NocoStudioMark,
+} from '../integrations/marks.js';
 import { isTaskPlatform, usePlatformCopy } from './platform-copy.js';
 import type { TaskExternal } from './types.js';
 
@@ -22,9 +26,9 @@ export function PlatformMark({
   readonly className?: string;
 }): ReactElement | null {
   if (platform === 'linear')
-    return <LinearMark aria-hidden='true' className={className} />;
+    return <LinearColorMark aria-hidden='true' className={className} />;
   if (platform === 'jira')
-    return <JiraMark aria-hidden='true' className={className} />;
+    return <JiraColorMark aria-hidden='true' className={className} />;
   if (platform === 'studio')
     return <NocoStudioMark aria-hidden='true' className={className} />;
   if (platform === 'github')

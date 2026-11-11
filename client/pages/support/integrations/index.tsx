@@ -14,11 +14,7 @@ import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
 import { IntegrationTile } from './integration-tile.js';
-import {
-  JiraColorMark,
-  LinearColorMark,
-  NocoStudioColorMark,
-} from './marks.js';
+import { JiraColorMark, LinearColorMark, NocoStudioMark } from './marks.js';
 
 /** Whether an integration is in use, beside its name; nothing until that is known. */
 type IntegrationStatus = 'connected' | 'off' | 'error' | 'notConfigured';
@@ -261,7 +257,7 @@ function StudioIntegration(): ReactElement {
           : 'connected';
   return (
     <IntegrationCard
-      icon={NocoStudioColorMark}
+      icon={NocoStudioMark}
       name={t('integrations.studio.name')}
       to='/settings/integrations/studio'
       editable={editable}

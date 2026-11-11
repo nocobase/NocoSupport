@@ -16,7 +16,11 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
-import { JiraMark, LinearMark, NocoStudioMark } from '../integrations/marks.js';
+import {
+  JiraColorMark,
+  LinearColorMark,
+  NocoStudioMark,
+} from '../integrations/marks.js';
 import {
   TASK_PLATFORMS,
   type TaskPlatform,
@@ -43,8 +47,8 @@ const MARKS: Readonly<
   Record<TaskPlatform, ComponentType<{ className?: string }>>
 > = {
   github: Github,
-  linear: LinearMark,
-  jira: JiraMark,
+  linear: LinearColorMark,
+  jira: JiraColorMark,
   studio: NocoStudioMark,
 };
 
