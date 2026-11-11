@@ -36,6 +36,7 @@ import { MyWorkTabs } from './my-work-tabs.js';
 import { useMyTasksAllowed } from './permissions.js';
 import type { TaskSummary, TasksOutletContext } from './types.js';
 import { useTasksChanged } from '../live.js';
+import { OVER_PAGE_OUTLET } from '../tickets/detail/layout.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 /** Overdue first: by due time, those without one last (the confirmed §12 deviation from T1.8). */
@@ -261,7 +262,10 @@ export default function MyTasksTab(): ReactElement {
       />
       <MyWorkTabs basePath={basePath} />
       {content}
-      <Outlet context={outletContext} />
+      {/* Out of the flow, so a route's loading placeholder does not lengthen the list for a moment. */}
+      <div className={OVER_PAGE_OUTLET}>
+        <Outlet context={outletContext} />
+      </div>
     </PageContainer>
   );
 }

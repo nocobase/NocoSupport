@@ -984,13 +984,10 @@ describe('tasks list', () => {
     const list = await screen.findByRole('list', { name: enUS.tasks.title });
     expect(within(list).getByText('noco/app#12')).toBeInTheDocument();
     expect(within(list).getByRole('checkbox')).toHaveAttribute('data-disabled');
-    // It has no page here: its title opens the issue, in a tab of its own.
+    // It has no page here: its title opens its dialog over the list, not the issue.
     const title = within(list).getByRole('link', { name: summary.title });
-    expect(title).toHaveAttribute(
-      'href',
-      'https://github.com/noco/app/issues/12',
-    );
-    expect(title).toHaveAttribute('target', '_blank');
+    expect(title).toHaveAttribute('href', '/tasks/mine/k-1');
+    expect(title).not.toHaveAttribute('target');
   });
 
   it('offers Edit and Copy link in an ordinary task row menu', async () => {
@@ -1884,7 +1881,13 @@ describe("ticket's 任务 card", () => {
   it('opens its task in a drawer over the ticket, which leads to the task page', async () => {
     await render('/from-ticket/tasks/k-1');
     const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText(summary.title)).toBeInTheDocument();
+    // The task's page itself, its heading in the drawer.
+    expect(
+      await within(drawer).findByRole('heading', {
+        level: 1,
+        name: new RegExp(summary.title, 'u'),
+      }),
+    ).toBeInTheDocument();
     expect(drawer.querySelector('a[href="/tasks/all/k-1"]')).not.toBeNull();
     await userEvent.click(
       within(drawer).getByRole('button', { name: enUS.actions.close }),

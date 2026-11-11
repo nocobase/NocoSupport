@@ -23,7 +23,7 @@ The issue says a task's title, description and status. Its owner, due time, note
 
 ## No page of its own
 
-An external task has no task page: GitHub shows what it says and keeps its discussion. `taskLinkProps` (`client/pages/support/tasks/task-link.ts`) makes every title link to it (the tasks list, the task tables, a ticket's Tasks card) open the issue in a new tab. Its route (`…/:taskId`, reached from the row's menu, the ticket card's menu, a notice or an older link) is a dialog over the view instead of the page: the owner and due time, the GitHub card with its sync state and Unlink, and Open on GitHub. Pass `EXTERNAL_TASK_STATE` as the link's state so the dialog, not the page, shows while the task loads. Once unlinked the task is ours again and the same route shows its page.
+An external task has no task page: GitHub shows what it says and keeps its discussion. Its route (`…/:taskId`) is a dialog over the view instead of the page, and every way to it opens that dialog: its title wherever it is listed (the tasks list, the task tables, a ticket's Tasks card, through `taskLinkProps` in `client/pages/support/tasks/task-link.ts`), the row's menu, the ticket card's menu, a notice or an older link. The issue itself opens from the dialog's Open on GitHub or the row's menu. The dialog holds the owner and due time, the GitHub card with its sync state and Unlink, and Open on GitHub. Pass `EXTERNAL_TASK_STATE` as the link's state so the dialog, not the page, shows while the task loads. Once unlinked the task is ours again and the same route shows its page.
 
 ## How it stays current
 

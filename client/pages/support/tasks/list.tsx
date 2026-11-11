@@ -72,6 +72,7 @@ import {
   type TasksOutletContext,
   type TaskView,
 } from './types.js';
+import { OVER_PAGE_OUTLET } from '../tickets/detail/layout.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 /** Each view's default order (design §3.2): Mine by due time (the confirmed §12 deviation), All by update. */
@@ -632,7 +633,10 @@ function TaskList({
         }}
       />
       {/* The create dialog and the task page render here and refresh the list through its context. */}
-      <Outlet context={outletContext} />
+      {/* Out of the flow, so a route's loading placeholder does not lengthen the list for a moment. */}
+      <div className={OVER_PAGE_OUTLET}>
+        <Outlet context={outletContext} />
+      </div>
     </PageContainer>
   );
 }

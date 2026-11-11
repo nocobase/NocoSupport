@@ -265,9 +265,9 @@ export function TaskRow({
 }
 
 /**
- * A row's own actions. A task of ours: edit it over the list, copy its page's address. A task on GitHub has no page:
- * the row opens the issue, and the menu sets what stays here (owner, due time) in the task's dialog, where it also
- * stops following the issue.
+ * A row's own actions. A task of ours: edit it over the list, copy its page's address. A task on another platform has no
+ * page: the row opens its dialog, where what stays here (owner, due time) is set and it stops following the issue, and
+ * the menu also opens the issue itself.
  */
 function TaskRowMenu({
   task,

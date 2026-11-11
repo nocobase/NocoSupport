@@ -74,6 +74,7 @@ import { useTicketLifecycle } from '../../tickets/options.js';
 import {
   ASIDE,
   COLUMNS,
+  COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
   CONVERSATION,
   CONVERSATION_HEAD,
@@ -106,6 +107,9 @@ import { useTasksChanged } from '../../live.js';
  * Route `:taskId` under every view that opens a task (the tasks views, My tickets → Tasks, a company's Tasks tab, a
  * ticket page): the task's own page, covering that view (design §3.4). It leaves by the back button.
  */
+/** How long opening a task waits for it before showing the loading layout. */
+const LOADING_SHOWN_AFTER_MS = 400;
+
 // In the dialog of a task on another platform: the round mark before its title is 1.1em of the dialog title's size
 // (`--text-lg`, styles.css) with a 2.5 gap, and what follows lines up with the number after it. The footer stays on the
 // mark's line.
@@ -143,6 +147,17 @@ function TaskPageContent({
   // Open on GitHub, Linear or Jira, as the platform the task's issue is on.
   const externalCopy = usePlatformCopy(task?.external?.platform ?? 'github');
   const timeline = useTaskTimeline(taskId);
+  // Opening waits for what it shows while that is quick, so the drawer, the dialog or the page opens once, whole, over
+  // the view that stays still behind it; only a slow answer shows the loading layout first. A layout that opens empty
+  // and then fills reads as a flash, and a dialog that grows as its content arrives as a jump.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setWaited(true),
+      LOADING_SHOWN_AFTER_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
   const { reloadNewest, append } = timeline;
   const lifecycle = useTicketLifecycle(TASK_LIFECYCLE, taskId);
 
@@ -415,27 +430,6 @@ function TaskPageContent({
     );
   }
 
-  // Before the title, on its line: whether it is done as the lists' round mark (its words for screen readers), then its
-  // number. Who created it and when are in Properties.
-  const mark = task ? (
-    <span className='flex items-center gap-2'>
-      <TaskMark
-        done={task.status === 'done'}
-        tone={
-          task.external
-            ? task.external.syncStatus === 'failed'
-              ? 'failed'
-              : 'external'
-            : undefined
-        }
-        className='size-5'
-      />
-      <span className='sr-only'>{t(`tasks.status.${task.status}`)}</span>
-      <span className='text-xl leading-8 text-muted-foreground tabular-nums'>
-        {t('tasks.numberLabel', { number: task.number })}
-      </span>
-    </span>
-  ) : undefined;
   // A red clock after the title, saying since when on hover, rather than a badge out at the header's edge. On the
   // text's baseline, its box is centred on the title's letters; any shift down from there leaves it low.
   const overdue =
@@ -445,13 +439,6 @@ function TaskPageContent({
         className='inline-flex size-[1.2em] items-center justify-center align-baseline [&_svg]:size-[0.8em]'
       />
     ) : undefined;
-  const description = mark ? (
-    <span className='flex flex-wrap items-center gap-2'>
-      {mark}
-      {overdue}
-    </span>
-  ) : undefined;
-
   const pageTitle = (
     <span
       ref={setTitleElement}
@@ -617,8 +604,9 @@ function TaskPageContent({
   );
   const header = (
     <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
+      // closes instead.
+      back={nested ? undefined : <BackButton />}
       compact
       media={headerMark}
       title={headerTitle}
@@ -677,6 +665,16 @@ function TaskPageContent({
   const ticketOpen = location.pathname
     .slice(taskPath.length)
     .startsWith('/tickets/');
+  // Held back until the task (and, for its page or drawer, its history) has come, or a moment has passed.
+  const shown =
+    waited ||
+    notFound ||
+    Boolean(request.error) ||
+    (Boolean(task) &&
+      (external ||
+        timeline.entries !== undefined ||
+        timeline.error !== undefined));
+  if (!shown) return <></>;
   if (external && ticketOpen)
     return outletContext ? <Outlet context={outletContext} /> : <></>;
   if (external)
@@ -820,75 +818,79 @@ function TaskPageContent({
       </>
     );
 
+  /**
+   * The page's columns, in its own page or, opened from a ticket, in a drawer over the ticket that shows the same page
+   * (`.agents/rules/shell.md`): from lg up the history scrolls under its header with the comment box at its foot, and
+   * the side column runs the height against the right edge.
+   */
+  const columns = (className: string): ReactElement => (
+    <div className={className}>
+      {task ? (
+        <>
+          <div className={MIDDLE}>
+            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+                {header}
+              </div>
+              {descriptionSection}
+              <TaskTimeline timeline={timeline} />
+              <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>{composer}</div>
+              {/* After the foot: scrolling here shows the newest entry above it. */}
+              <div ref={endRef} className='lg:-mt-4' />
+            </div>
+          </div>
+          <aside className={ASIDE}>{sideCards(false)}</aside>
+        </>
+      ) : notFound || request.error ? (
+        // The padding is what the fixed page's columns take back from the page.
+        <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
+          {notFound ? null : header}
+          {body}
+        </div>
+      ) : (
+        <>
+          <div className={MIDDLE}>
+            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+                {header}
+              </div>
+              <div
+                role='status'
+                aria-label={t('status.loading')}
+                className='flex flex-col gap-3'
+              >
+                <Skeleton className='h-24 w-full' />
+                <Skeleton className='h-5 w-2/3' />
+                <Skeleton className='h-24 w-full' />
+              </div>
+            </div>
+          </div>
+          <div className={ASIDE}>
+            <DetailSkeleton />
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <>
       {/* Opened from a ticket it is a drawer over the ticket, showing what the task's own page shows. */}
       {nested ? (
         <RouteDrawer
-          className='sm:max-w-5xl'
+          className='sm:max-w-6xl'
           pageTo={`/tasks/all/${encodeURIComponent(taskId)}`}
           title={pageTitle}
-          description={description}
+          asPage
         >
-          {pageActions ? (
-            <div className='mb-4 flex justify-end gap-1'>{pageActions}</div>
-          ) : null}
-          {body}
+          {columns(COLUMNS_IN_DRAWER)}
         </RouteDrawer>
       ) : (
         <RouteChildPage>
           <PageContainer>
             {/* Laid out as a ticket's page: from lg up the history scrolls under its header with the comment box at its
                 foot, and the side column runs the page's height against its right edge. */}
-            <div className={COLUMNS}>
-              {task ? (
-                <>
-                  <div className={MIDDLE}>
-                    <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-                      <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
-                        {header}
-                      </div>
-                      {descriptionSection}
-                      <TaskTimeline timeline={timeline} />
-                      <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
-                        {composer}
-                      </div>
-                      {/* After the foot: scrolling here shows the newest entry above it. */}
-                      <div ref={endRef} className='lg:-mt-4' />
-                    </div>
-                  </div>
-                  <aside className={ASIDE}>{sideCards(false)}</aside>
-                </>
-              ) : notFound || request.error ? (
-                // The padding is what the fixed page's columns take back from the page.
-                <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
-                  {notFound ? null : header}
-                  {body}
-                </div>
-              ) : (
-                <>
-                  <div className={MIDDLE}>
-                    <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-                      <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
-                        {header}
-                      </div>
-                      <div
-                        role='status'
-                        aria-label={t('status.loading')}
-                        className='flex flex-col gap-3'
-                      >
-                        <Skeleton className='h-24 w-full' />
-                        <Skeleton className='h-5 w-2/3' />
-                        <Skeleton className='h-24 w-full' />
-                      </div>
-                    </div>
-                  </div>
-                  <div className={ASIDE}>
-                    <DetailSkeleton />
-                  </div>
-                </>
-              )}
-            </div>
+            {columns(COLUMNS)}
           </PageContainer>
         </RouteChildPage>
       )}

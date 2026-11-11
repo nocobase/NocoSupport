@@ -50,12 +50,15 @@ export function TruncatedText({
 export function TruncatedLink({
   value,
   to,
+  state,
   target,
   rel,
   className = 'max-w-60',
 }: {
   readonly value: string;
   readonly to: To;
+  /** Location state the link carries, such as what a task's route opens as while it loads. */
+  readonly state?: unknown;
   /** `_blank` for a record that lives on another site. */
   readonly target?: '_blank';
   readonly rel?: string;
@@ -67,6 +70,7 @@ export function TruncatedLink({
         render={
           <RecordLink
             to={to}
+            state={state}
             target={target}
             rel={rel}
             className={cn('block truncate', className)}

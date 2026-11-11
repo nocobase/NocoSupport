@@ -51,6 +51,12 @@ export interface RouteOverlayProps {
    * that shows what a page shows).
    */
   readonly pageTo?: To;
+  /**
+   * The body is the record's page itself, laid out as on its own (application addition, `.agents/rules/shell.md`):
+   * the panel draws no title row of its own (the title stays for screen readers) and gives the body only the page's
+   * side padding, leaving its columns to scroll apart as the page's do.
+   */
+  readonly asPage?: boolean;
   readonly className?: string;
 }
 
@@ -168,6 +174,7 @@ function RouteOverlayFrame({
   closeTo,
   beforeClose,
   pageTo,
+  asPage = false,
   className,
   drawer = false,
   closeBlocked = false,
@@ -304,6 +311,8 @@ function RouteOverlayFrame({
                   // Application addition: a drawer's body is often long, so a rule under its title keeps what scrolls
                   // from running up against it.
                   drawer && 'border-b pb-4',
+                  // The page in the body has its own title.
+                  asPage && 'sr-only',
                 )}
               >
                 <DialogHeader>
@@ -318,6 +327,8 @@ function RouteOverlayFrame({
                 className={cn(
                   'min-h-0 flex-1 overflow-y-auto px-6 pt-5',
                   footer != null ? 'pb-5' : 'pb-6',
+                  // The page's own padding; from lg up its columns scroll, not the body.
+                  asPage && 'px-8 py-6 lg:overflow-hidden lg:py-0',
                 )}
               >
                 {children}

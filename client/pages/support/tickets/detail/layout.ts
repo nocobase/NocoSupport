@@ -7,11 +7,18 @@ import { cn } from 'cn';
 export const FIXED_PAGE =
   'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
 export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+// The same columns as the body of a drawer that shows the page (`RouteDrawer` `asPage`): as tall as the body, whose
+// padding is the page's, rather than the screen less the header.
+export const COLUMNS_IN_DRAWER =
+  'grid items-start gap-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
 // Opened from a list, the list's tickets come first from xl up, against the page's left edge.
 export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // What opens over a ticket or its list renders here: a dialog in its portal, a page anchored over the content area, neither
-// in the flow. A route's loading placeholder would be, and would push the page about for the moment it shows.
-export const OVER_PAGE_OUTLET = 'contents [&>[role=status]]:hidden';
+// in the flow. A route's loading placeholder would be, and would push the page about for the moment it shows: it is a
+// `data-slot=loading` block as tall as the screen, with a `role=status` beside it, and a route shows it for at least one
+// frame, while even a module already loaded resolves. In a fixed page's grid it took the rows and left the page blank.
+export const OVER_PAGE_OUTLET =
+  'contents [&>[role=status]]:hidden [&>[data-slot=loading]]:hidden';
 // No scrollbar: its track would leave a strip beside the rows that the open ticket's and hovered row's colour stop short of.
 export const QUEUE =
   'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:pb-6 xl:[scrollbar-width:none]';

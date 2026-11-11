@@ -96,3 +96,9 @@ Follow the synchronized [page data freshness rules](../skills/nocobase-app-devel
 ## Features and extensions
 
 Features and extensions belongs in System settings under the System category, alongside Database Explorer. Use the permission-filtered settings catalog rather than a separate sidebar footer entry. Its detail breadcrumb includes System settings and returns to the filtered catalog. The homepage retains its discovery link.
+
+## A drawer that shows a record's page
+
+A record opened in a drawer shows what its page shows, laid out the same way, not a drawer-only copy. `RouteOverlay` (and so `RouteDrawer`) takes `asPage`: the panel's own title row stays only for screen readers, and the body keeps just the page's side padding, so the page's columns fit it and scroll apart as on the page. The task page renders its one `columns(...)` with `COLUMNS` on its own page and `COLUMNS_IN_DRAWER` (`client/pages/support/tickets/detail/layout.ts`) in the drawer over a ticket; the header drops its back button there, since the drawer closes.
+
+Opening a record over a view waits briefly for its data (`LOADING_SHOWN_AFTER_MS` in the task page) and renders nothing until then, so the drawer or dialog opens once with its content instead of opening as a skeleton and then filling or growing. Only a slow answer shows the loading layout.
