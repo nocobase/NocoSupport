@@ -459,6 +459,7 @@ const taskFields = [
   'syncError',
   'syncedAt',
   'externalUpdatedAt',
+  'externalAssignee',
 ] as const;
 
 /**

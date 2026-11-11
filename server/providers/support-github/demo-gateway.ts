@@ -5,7 +5,10 @@ import {
   type GithubIssue,
   type GithubRef,
 } from './gateway.js';
-import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
+import {
+  DEMO_ASSIGNEES,
+  demoAssigneeName,
+} from '../support-external/demo-assignees.js';
 import type {
   ExternalAssignee,
   NewIssueWords,
@@ -68,7 +71,10 @@ export class DemoGithubGateway extends GithubGateway {
     input: NewIssueWords,
   ): Promise<GithubIssue> {
     if (!isDemoRepo(repo)) throw notFound();
-    return demoIssue(await this.nextNumber(), input);
+    return {
+      ...demoIssue(await this.nextNumber(), input),
+      assignee: demoAssigneeName(input.assignee),
+    };
   }
 
   override assignees(repo: string): Promise<readonly ExternalAssignee[]> {

@@ -76,6 +76,23 @@ type Payload = Record<string, unknown>;
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
+/** Who an issue is assigned to: every login, joined; nothing said where the answer has neither field. */
+function assigneeOf(payload: Payload): { assignee?: string | null } {
+  if (Array.isArray(payload.assignees))
+    return {
+      assignee:
+        (payload.assignees as Payload[])
+          .map((user) => text(user.login))
+          .filter(Boolean)
+          .join(', ') || null,
+    };
+  if ('assignee' in payload)
+    return {
+      assignee: text((payload.assignee as Payload | null)?.login) || null,
+    };
+  return {};
+}
+
 /** What a task keeps of an issue or a pull request, from the API's answer or a webhook's. */
 export function issueOf(repo: string, payload: Payload): GithubIssue {
   const key = `${repo}#${Number(payload.number)}`.toLowerCase();
@@ -94,6 +111,7 @@ export function issueOf(repo: string, payload: Payload): GithubIssue {
     closed: payload.state === 'closed',
     url,
     updatedAt: new Date(text(payload.updated_at)),
+    ...assigneeOf(payload),
   };
 }
 

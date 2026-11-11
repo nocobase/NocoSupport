@@ -141,10 +141,16 @@ export function jiraIssueOf(site: string, node: Payload): ExternalIssue {
     closed: category === 'done',
     url: `${normalizeSite(site)}/browse/${key}`,
     updatedAt: jiraDate(fields.updated),
+    ...('assignee' in fields
+      ? {
+          assignee:
+            str((fields.assignee as Payload | null)?.displayName) || null,
+        }
+      : {}),
   };
 }
 
-const ISSUE_FIELDS = 'summary,description,status,updated';
+const ISSUE_FIELDS = 'summary,description,status,updated,assignee';
 
 export class JiraGateway implements ExternalGateway<JiraRef> {
   private readonly site: string;

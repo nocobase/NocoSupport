@@ -2876,6 +2876,7 @@ const zhCN: AppResource = {
         keep: '保留关联',
       },
       syncedAt: '{{time}} 已同步',
+      assignedTo: '指派给 {{name}}',
       failed:
         'GitHub 上找不到这个 Issue 或 PR，或令牌无权访问。恢复前任务内容保持不变。',
       followsHint: '标题、描述和状态以 GitHub 为准。',

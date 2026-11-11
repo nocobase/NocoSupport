@@ -1,4 +1,7 @@
-import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
+import {
+  DEMO_ASSIGNEES,
+  demoAssigneeName,
+} from '../support-external/demo-assignees.js';
 import type {
   ExternalAssignee,
   ExternalContainer,
@@ -66,7 +69,10 @@ export class DemoJiraGateway implements ExternalGateway<JiraRef> {
     input: NewIssueWords,
   ): Promise<ExternalIssue> {
     await this.repository(container);
-    return demoJiraIssue(await this.nextNumber(), input);
+    return {
+      ...demoJiraIssue(await this.nextNumber(), input),
+      assignee: demoAssigneeName(input.assignee),
+    };
   }
 
   async assignees(container: string): Promise<readonly ExternalAssignee[]> {

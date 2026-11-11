@@ -671,7 +671,16 @@ async function followDemoIssue(
             task.github!.lost,
             GITHUB_NOT_FOUND,
           ] as const);
-  await writeFollowingOn(connection, platform, row!, issue, created, ownerId);
+  const assignee = (task.studio ?? task.jira ?? task.linear ?? task.github)
+    ?.assignee;
+  await writeFollowingOn(
+    connection,
+    platform,
+    row!,
+    { ...issue, assignee: assignee ?? null },
+    created,
+    ownerId,
+  );
   if (lost)
     await connection.repository('tasks').updateMany({
       filter: { id: taskId },

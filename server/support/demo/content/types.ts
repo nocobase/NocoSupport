@@ -239,21 +239,26 @@ export interface DemoTask {
     readonly number: number;
     readonly pull?: boolean;
     readonly lost?: boolean;
+    /** Who it is assigned to there, as the platform names them. */
+    readonly assignee?: string;
   };
   /** The same on Linear, in the made-up team `DEMO_LINEAR_TEAM`: `DEMO-<number>`. */
   readonly linear?: {
     readonly number: number;
     readonly lost?: boolean;
+    readonly assignee?: string;
   };
   /** The same on Jira, in the made-up project `DEMO_JIRA_PROJECT`: `SUP-<number>`. */
   readonly jira?: {
     readonly number: number;
     readonly lost?: boolean;
+    readonly assignee?: string;
   };
   /** The same on NocoBase Studio, in the made-up project `DEMO_STUDIO_PROJECT`: `NB-<number>`. */
   readonly studio?: {
     readonly number: number;
     readonly lost?: boolean;
+    readonly assignee?: string;
   };
 }
 

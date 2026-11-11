@@ -68,7 +68,7 @@ export function linearLabelOf(url: string, key: string): string {
 }
 
 const ISSUE_FIELDS =
-  'id identifier title description url updatedAt state { type }';
+  'id identifier title description url updatedAt state { type } assignee { name displayName }';
 
 /** An issue as a task keeps it: its id is what stays when it moves to another team and takes another identifier. */
 export function linearIssueOf(node: Payload): ExternalIssue {
@@ -84,6 +84,15 @@ export function linearIssueOf(node: Payload): ExternalIssue {
     closed: state === 'completed' || state === 'canceled',
     url: text(node.url),
     updatedAt: new Date(text(node.updatedAt)),
+    // A webhook's data may leave the person out: then nothing is said of them.
+    ...('assignee' in node
+      ? {
+          assignee:
+            text((node.assignee as Payload | null)?.name) ||
+            text((node.assignee as Payload | null)?.displayName) ||
+            null,
+        }
+      : {}),
   };
 }
 

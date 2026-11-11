@@ -31,6 +31,8 @@ export interface TaskExternal {
   readonly syncStatus: 'synced' | 'failed';
   readonly syncError: string | null;
   readonly syncedAt: string | null;
+  /** Who the issue is assigned to on its platform, as it names them; null for nobody or not read yet. */
+  readonly assignee?: string | null;
 }
 
 /** A connected platform a new task can follow an issue on. */

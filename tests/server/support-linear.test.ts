@@ -28,6 +28,7 @@ interface Issue {
   url: string;
   updatedAt: string;
   state: { type: string };
+  assignee?: { name: string } | null;
 }
 
 const TEAMS = [
@@ -184,12 +185,15 @@ beforeAll(async () => {
           teamId: string;
           title: string;
           description?: string;
+          assigneeId?: string;
         };
         created.push(input);
         const team = TEAMS.find((one) => one.id === input.teamId)!;
         const made = issue(`${team.key}-${200 + created.length}`, {
           title: input.title,
           description: input.description ?? null,
+          assignee:
+            input.assigneeId === 'user-ada' ? { name: 'Ada Lovelace' } : null,
         });
         send({ data: { issueCreate: { success: true, issue: made } } });
         return;
@@ -488,6 +492,7 @@ test('a task follows a Linear issue, opens one, and follows it as it is done, mo
 });
 
 test('a new Linear issue can be given to one of the team’s members, who need not be the task’s owner', async ({
+  app,
   testApp,
 }) => {
   const { lead } = await world(testApp);
@@ -523,8 +528,21 @@ test('a new Linear issue can be given to one of the team’s members, who need n
     teamId: 'team-ops',
     assigneeId: 'user-ada',
   });
+  // The task shows who it went to there, and follows a change there.
+  const openedId = String(opened.body.data.id);
+  const read = async (): Promise<unknown> =>
+    (await send(lead, 'GET', `/tasks/${openedId}`)).body.data.external.assignee;
+  expect(await read()).toBe('Ada Lovelace');
+  issue(
+    String(
+      (await send(lead, 'GET', `/tasks/${openedId}`)).body.data.external.key,
+    ),
+    { assignee: { name: 'Grace Hopper' } },
+  );
+  await service(app).reconcile(new Date(Date.now() + 10 * 60_000));
+  expect(await read()).toBe('Grace Hopper');
   // Left out, Linear is asked for no assignee.
-  await send(lead, 'POST', '/tasks', {
+  const nobody = await send(lead, 'POST', '/tasks', {
     title: 'Nobody yet',
     ownerId: lead.user.id,
     dueAt: null,
@@ -532,6 +550,10 @@ test('a new Linear issue can be given to one of the team’s members, who need n
     externalPlatform: 'linear',
   });
   expect(created.at(-1)).not.toHaveProperty('assigneeId');
+  expect(
+    (await send(lead, 'GET', `/tasks/${String(nobody.body.data.id)}`)).body.data
+      .external.assignee,
+  ).toBeNull();
   // An assignee goes only with a new issue.
   const alone = await send(lead, 'POST', '/tasks', {
     title: 'Here only',

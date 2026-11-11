@@ -1,4 +1,7 @@
-import { DEMO_ASSIGNEES } from '../support-external/demo-assignees.js';
+import {
+  DEMO_ASSIGNEES,
+  demoAssigneeName,
+} from '../support-external/demo-assignees.js';
 import type {
   ExternalAssignee,
   ExternalContainer,
@@ -75,10 +78,13 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
 
   async createIssue(
     container: string,
-    input: NewIssueWords,
+    input: NewIssueWords & { readonly ownerUserId?: string },
   ): Promise<ExternalIssue> {
     await this.repository(container);
-    return demoStudioIssue(await this.nextNumber(), input);
+    return {
+      ...demoStudioIssue(await this.nextNumber(), input),
+      assignee: demoAssigneeName(input.ownerUserId ?? input.assignee),
+    };
   }
 
   async assignees(container: string): Promise<readonly ExternalAssignee[]> {

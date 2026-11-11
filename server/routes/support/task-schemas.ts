@@ -43,6 +43,10 @@ export const TaskExternal = z
       description: 'Why the last read failed.',
     }),
     syncedAt: Instant.nullable(),
+    assignee: z.string().nullable().meta({
+      description:
+        'Who the issue is assigned to on its platform, as it names them; null for nobody or not read yet.',
+    }),
   })
   .meta({ ref: 'SupportTaskExternal' });
 

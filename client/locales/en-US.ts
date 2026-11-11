@@ -3088,6 +3088,7 @@ const enUS = {
         keep: 'Keep following',
       },
       syncedAt: 'Read {{time}}',
+      assignedTo: 'Assigned to {{name}}',
       failed:
         'GitHub no longer shows this issue or pull request, or the token cannot see it. The task stays as it was until it can.',
       followsHint: 'Its title, description and status come from GitHub.',

@@ -114,17 +114,26 @@ function TaskPreview({
       {/* Where it lives: the issue or pull request, and when it cannot be read, why. */}
       {task.external ? (
         <div className='flex flex-col items-start gap-1 pl-6 text-xs'>
-          {/* As the tasks list shows it. */}
-          <span
-            className={cn(
-              CHIP,
-              'max-w-full text-muted-foreground',
-              task.external.syncStatus === 'failed' &&
-                'border-destructive/50 text-destructive',
-            )}
-          >
-            <span className='truncate'>{task.external.key}</span>
-          </span>
+          {/* As the tasks list shows it, and who it is assigned to there. */}
+          <div className='flex max-w-full min-w-0 items-center gap-2'>
+            <span
+              className={cn(
+                CHIP,
+                'max-w-full text-muted-foreground',
+                task.external.syncStatus === 'failed' &&
+                  'border-destructive/50 text-destructive',
+              )}
+            >
+              <span className='truncate'>{task.external.key}</span>
+            </span>
+            {task.external.assignee ? (
+              <span className='min-w-0 truncate text-muted-foreground'>
+                {t('tasks.external.assignedTo', {
+                  name: task.external.assignee,
+                })}
+              </span>
+            ) : null}
+          </div>
           {task.external.syncStatus === 'failed' ? (
             <span className='text-destructive'>
               <ExternalStatusText external={task.external} failedOnly />

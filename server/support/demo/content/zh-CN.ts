@@ -4542,7 +4542,7 @@ const content: DemoContent = {
       createdHoursAgo: 38,
       dueHours: 10,
       // Filed for R&D on GitHub, so the task closes with the issue.
-      github: { number: 4821 },
+      github: { number: 4821, assignee: 'zhou-yan' },
       notes: [
         {
           at: 4,
@@ -4596,7 +4596,7 @@ const content: DemoContent = {
       createdHoursAgo: 190,
       dueHours: null,
       notes: [],
-      github: { number: 4808 },
+      github: { number: 4808, assignee: 'lin-hao' },
     },
     {
       key: 'exportBomPr',
@@ -4609,7 +4609,7 @@ const content: DemoContent = {
       createdHoursAgo: 190,
       dueHours: null,
       notes: [],
-      github: { number: 4790, pull: true },
+      github: { number: 4790, pull: true, assignee: 'lin-hao' },
       doneAt: 70,
     },
     {
@@ -4637,7 +4637,7 @@ const content: DemoContent = {
       createdHoursAgo: 24,
       dueHours: 48,
       notes: [],
-      github: { number: 4755, lost: true },
+      github: { number: 4755, lost: true, assignee: 'gu-ning' },
     },
     // Product work tracked on Linear: a request the administrator follows, and one the product team shipped.
     {
@@ -4651,7 +4651,7 @@ const content: DemoContent = {
       createdHoursAgo: 210,
       dueHours: null,
       notes: [],
-      linear: { number: 142 },
+      linear: { number: 142, assignee: '周岩' },
     },
     {
       key: 'partnerFieldsLinear',
@@ -4679,7 +4679,7 @@ const content: DemoContent = {
       createdHoursAgo: 4,
       dueHours: 24,
       notes: [],
-      linear: { number: 128, lost: true },
+      linear: { number: 128, lost: true, assignee: '顾宁' },
     },
     // Engineering work tracked on Jira: one followed, the administrator's to own, one done, and one whose work item was
     // deleted.
@@ -4694,7 +4694,7 @@ const content: DemoContent = {
       createdHoursAgo: 20,
       dueHours: 30,
       notes: [],
-      jira: { number: 305 },
+      jira: { number: 305, assignee: '林浩' },
     },
     {
       key: 'peakTimeoutJira',
@@ -4707,7 +4707,7 @@ const content: DemoContent = {
       createdHoursAgo: 7,
       dueHours: null,
       notes: [],
-      jira: { number: 301 },
+      jira: { number: 301, assignee: '周岩' },
       doneAt: 5,
     },
     {
@@ -4736,7 +4736,7 @@ const content: DemoContent = {
       createdHoursAgo: 6,
       dueHours: 24,
       notes: [],
-      studio: { number: 1386 },
+      studio: { number: 1386, assignee: '顾宁' },
     },
     {
       key: 'upgradeGateStudio',
@@ -4749,7 +4749,7 @@ const content: DemoContent = {
       createdHoursAgo: 30,
       dueHours: null,
       notes: [],
-      studio: { number: 1382 },
+      studio: { number: 1382, assignee: '林浩' },
       doneAt: 20,
     },
     {

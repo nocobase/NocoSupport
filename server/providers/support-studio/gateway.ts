@@ -149,6 +149,10 @@ export function studioIssueOf(server: string, node: Payload): ExternalIssue {
     closed: FINISHED.has(str(node.statusKey)),
     url: `${normalizeServer(server)}/issues/${encodeURIComponent(identifier)}`,
     updatedAt: new Date(str(node.updatedAt) || Date.now()),
+    // Studio's owner is who the issue is given to.
+    ...('owner' in node
+      ? { assignee: str((node.owner as Payload | null)?.name) || null }
+      : {}),
   };
 }
 

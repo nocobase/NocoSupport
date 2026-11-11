@@ -485,6 +485,8 @@ export interface TaskExternalView {
   /** Why the last read failed. */
   syncError: string | null;
   syncedAt: string | null;
+  /** Who the issue is assigned to there, as the platform names them. */
+  assignee: string | null;
 }
 
 /** A task row's external record, or null for a task of our own. */
@@ -507,6 +509,7 @@ export function taskExternal(row: Row): TaskExternalView | null {
     syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
     syncError: row.syncError ? str(row.syncError) : null,
     syncedAt: iso(row.syncedAt),
+    assignee: row.externalAssignee ? str(row.externalAssignee) : null,
   };
 }
 

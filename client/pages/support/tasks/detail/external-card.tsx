@@ -110,6 +110,12 @@ export function TaskExternalCard({
           <span className='truncate'>{external.key}</span>
           <ExternalLinkIcon className='size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground' />
         </a>
+        {/* Who it is assigned to there, on the issue's own line. */}
+        {external.assignee ? (
+          <span className='min-w-0 truncate text-sm text-muted-foreground'>
+            {t('tasks.external.assignedTo', { name: external.assignee })}
+          </span>
+        ) : null}
         {synced ? (
           <Tooltip>
             <TooltipTrigger

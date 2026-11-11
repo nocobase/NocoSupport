@@ -15,6 +15,11 @@ export interface ExternalIssue {
   readonly closed: boolean;
   readonly url: string;
   readonly updatedAt: Date;
+  /**
+   * Who it is assigned to there, as the platform names them (several on GitHub, joined); null for nobody. Left out
+   * where the answer does not say (a webhook that leaves it out): what the task holds stays.
+   */
+  readonly assignee?: string | null;
 }
 
 /** A platform's refusal, by code: each platform's gateway throws its own codes through this. */

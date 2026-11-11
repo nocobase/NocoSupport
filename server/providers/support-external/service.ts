@@ -78,6 +78,14 @@ export async function demoTaskIds(
  * A task of ours becomes this issue on `platform`, as at `now`: its words become the issue's, and its timeline says it
  * follows it. The demo dataset writes its tasks on other platforms through this, on the story's clock.
  */
+/** Who the issue is assigned to, for the task's row; nothing where the answer did not say, so what it holds stays. */
+const assigneeValue = (
+  issue: ExternalIssue,
+): { externalAssignee?: string | null } =>
+  issue.assignee === undefined
+    ? {}
+    : { externalAssignee: issue.assignee?.slice(0, 255) ?? null };
+
 export async function writeFollowing(
   connection: DatabaseConnection,
   platform: string,
@@ -100,6 +108,7 @@ export async function writeFollowing(
       syncError: null,
       syncedAt: now,
       externalUpdatedAt: issue.updatedAt,
+      ...assigneeValue(issue),
       title: issue.title,
       description: issue.body,
       updatedAt: now,
@@ -490,6 +499,7 @@ export abstract class ExternalTaskService<Ref> {
           syncError: null,
           syncedAt: null,
           externalUpdatedAt: null,
+          externalAssignee: null,
           updatedAt: now,
         },
       );
@@ -559,6 +569,7 @@ export abstract class ExternalTaskService<Ref> {
       const values = {
         ...sync,
         externalUpdatedAt: issue.updatedAt,
+        ...assigneeValue(issue),
         ...(moved ? { externalKey: issue.key, externalUrl: issue.url } : {}),
       };
       if (changes.length) {
