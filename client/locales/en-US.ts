@@ -3183,8 +3183,8 @@ const enUS = {
       linkTaken: 'Link {{number}} to this ticket',
       takenOnTicket: 'It is linked to this ticket already.',
       issueRequired: 'Paste a link to an issue or pull request',
-      assignee: '{{platform}} assignee',
-      assigneeNone: 'Not set',
+      assignee: 'Assign on {{platform}}',
+      assigneeNone: 'Unassigned',
       assigneeWaiting: 'Choose where the issue goes first',
       followHint:
         'Its title, description and status come from GitHub. The owner, due time and tickets stay here.',
