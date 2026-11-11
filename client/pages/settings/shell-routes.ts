@@ -28,7 +28,9 @@ const settingsShellRoutes: AppClientRouteContribution = defineAppRoutes([
       },
       {
         name: 'settingsAccount',
-        navigation: { title: 'settings.categories.account', order: 10 },
+        // Changed from the template's 10, which put it first: at the user's request it follows Business, the
+        // configuration this application's administrators open most.
+        navigation: { title: 'settings.categories.account', order: 25 },
         children: [],
       },
       {
