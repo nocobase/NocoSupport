@@ -667,13 +667,20 @@ describe('tasks list', () => {
       ]);
     await render('/tasks/mine');
     const from = enUS.tasks.external.from.replace('{{name}}', 'GitHub');
-    expect(await screen.findAllByRole('img', { name: from })).toHaveLength(1);
+    // Named by its platform, and what that means: the platform says the task's words and status.
+    const named = `${from} · ${enUS.tasks.external.followsHint}`;
+    const marks = await screen.findAllByRole('img', { name: named });
+    expect(marks).toHaveLength(1);
+    await userEvent.hover(marks[0]!);
+    expect(
+      await screen.findByText(enUS.tasks.external.followsHint),
+    ).toBeInTheDocument();
     const ours = screen
       .getByText(summary.title)
       .closest('li, tr, [data-slot=task-row]');
     if (ours)
       expect(
-        within(ours as HTMLElement).queryByRole('img', { name: from }),
+        within(ours as HTMLElement).queryByRole('img', { name: named }),
       ).toBeNull();
   });
 

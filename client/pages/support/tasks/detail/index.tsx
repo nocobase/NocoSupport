@@ -42,6 +42,11 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { Checkbox } from '#components/ui/checkbox';
 import {
   DropdownMenu,
@@ -61,7 +66,7 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
-import { PlatformMark } from '../task-source.js';
+import { ExternalStatusText, TaskSource } from '../task-source.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { TASK_CHECKBOX, TaskMark } from '../task-mark.js';
 import { useToggleTask } from '../use-toggle-task.js';
@@ -687,15 +692,27 @@ function TaskPageContent({
           title={
             task ? (
               <span className='flex items-start gap-2.5'>
-                <TaskMark
-                  done={task.status === 'done'}
-                  tone={
-                    task.external?.syncStatus === 'failed'
-                      ? 'failed'
-                      : 'external'
-                  }
-                  className='mt-[0.2em] size-[1.1em]'
-                />
+                {/* Grey, as the platform says when it is done: what that means, under the pointer, as on the lists. */}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={<span className='mt-[0.2em] flex shrink-0' />}
+                  >
+                    <TaskMark
+                      done={task.status === 'done'}
+                      tone={
+                        task.external?.syncStatus === 'failed'
+                          ? 'failed'
+                          : 'external'
+                      }
+                      className='size-[1.1em]'
+                    />
+                  </TooltipTrigger>
+                  {task.external ? (
+                    <TooltipContent align='start' className='max-w-72'>
+                      <ExternalStatusText external={task.external} />
+                    </TooltipContent>
+                  ) : null}
+                </Tooltip>
                 <span className='sr-only'>
                   {t(`tasks.status.${task.status}`)}
                 </span>
@@ -704,12 +721,11 @@ function TaskPageContent({
                     {t('tasks.numberLabel', { number: task.number })}
                   </span>
                   {/* Where its issue is, as the lists show it between the number and the title. */}
-                  {task.external ? (
-                    <PlatformMark
-                      platform={task.external.platform}
-                      className='mr-2 inline-block size-[0.9em] align-[-0.1em] text-muted-foreground'
-                    />
-                  ) : null}
+                  <TaskSource
+                    external={task.external}
+                    className='mr-2 align-[-0.1em]'
+                    markClassName='size-[0.9em]'
+                  />
                   {pageTitle}
                   {overdue ? <span className='ml-1.5'>{overdue}</span> : null}
                 </span>

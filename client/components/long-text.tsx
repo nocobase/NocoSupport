@@ -20,8 +20,10 @@ import {
 
 // The last line fades out rather than ending in an ellipsis mid-sentence.
 const FADE = '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]';
-// Cut at a height of whole lines rather than with line-clamp, which would add an ellipsis under the fade.
-const CLAMP = 'overflow-hidden max-h-[calc(var(--long-text-lines)*1lh)]';
+// Cut at a height of whole lines rather than with line-clamp, which would add an ellipsis under the fade. Clipped
+// rather than hidden: a hidden overflow is still a scroll box, which focus moving to a link further down (a dialog
+// focusing its first link as it opens) scrolls, hiding the first lines behind the fold.
+const CLAMP = 'overflow-clip max-h-[calc(var(--long-text-lines)*1lh)]';
 
 /**
  * Whether the element's content is taller than the lines it shows, measured again on every resize. The element comes
