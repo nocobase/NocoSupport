@@ -27,7 +27,7 @@ The plan is in `SPEC.md`, chapter 3, of the NocoSolution repository. This file r
 
 The knowledge base has two spaces (`server/support/knowledge-spaces.ts`), bound in `server/providers/support-knowledge.ts`. The help space is readable by anyone, and the help center (`/help`, `publicHelp` routes, off until `helpCenter` is turned on) reads as nobody in particular, so it cannot reach the internal space whatever its routes do. A draft may read internal articles, but its skill says not to quote them; a customer-facing agent must search the help space only.
 
-Settings → Agent (`/settings/agent`) turns the agents on, chooses the model and sets the boundary, under the settings item `support.agent`, which `/agent-runs` and the acceptance figures also read. Settings → Models (`/settings/models`) is the Agents plugin's page, under `agents.services`, and holds the keys.
+Settings → Agent (`/settings/agent`) turns the agents on, chooses the model and sets the boundary, under the settings item `support.agent`, which `/agent-runs` and the acceptance figures also read. The Agents plugin's own pages sit in the Agent team section of the sidebar, beside what the agents do: Skills (`/skills`), Models (`/models`, under `agents.services`, which holds the keys) and Usage (`/usage`, what every model call used and cost, since the gateway records each with its caller's source). Models is administration, which would otherwise go in System settings; it is placed with the agents at the user's request, a deliberate exception. Agents and Runtimes are not mounted: this application runs no runners.
 
 ## Keep these true
 

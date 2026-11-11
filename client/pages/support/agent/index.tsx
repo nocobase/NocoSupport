@@ -353,7 +353,7 @@ function Form({
                 variant='outline'
                 size='sm'
                 nativeButton={false}
-                render={<Link to='/settings/models' />}
+                render={<Link to='/models' />}
               >
                 {t('agentSettings.manageModels')}
               </Button>

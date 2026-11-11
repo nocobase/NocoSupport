@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Contact,
   Cpu,
+  Gauge,
   DatabaseZap,
   FileClock,
   Globe,
@@ -38,6 +39,7 @@ import {
 import {
   modelsRoute,
   skillsRoute,
+  usageRoute,
 } from '@nocobase/app-plugin-agents/client/routes';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import { createAppClientConfig } from '@nocobase/app-client';
@@ -812,6 +814,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.skills', icon: ScrollText },
       },
       {
+        // The Agents plugin's model services, where the keys are kept. An administration page, but placed with the
+        // agents rather than in System settings at the user's request, beside what the agents do and cost
+        // (.agents/rules/agent-runs.md). It declares the route and its grant (`agents.services`); placing it is ours.
+        ...modelsRoute,
+        navigation: { title: 'navigation.models', icon: Cpu },
+      },
+      {
+        // What the agents' model calls used and cost: the gateway records every call, triage and summaries included.
+        ...usageRoute,
+        navigation: { title: 'navigation.usage', icon: Gauge },
+      },
+      {
         name: 'agentRuns',
         path: '/agent-runs',
         auth: 'required',
@@ -1439,16 +1453,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       icon: LifeBuoy,
     },
     componentLoader: () => import('./pages/support/help-center/index.js'),
-  },
-  {
-    // The Agents plugin's model services, where the keys are kept: it declares the route and leaves placing it to us.
-    ...modelsRoute,
-    parent: 'settingsAi',
-    navigation: {
-      title: 'navigation.models',
-      description: 'navigation.descriptions.models',
-      icon: Cpu,
-    },
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings

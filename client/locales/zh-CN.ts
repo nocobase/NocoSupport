@@ -1618,6 +1618,7 @@ const zhCN: AppResource = {
     knowledgeSources: '外部文档',
     helpCenter: '帮助中心',
     models: '模型',
+    usage: '用量',
     apiClients: 'API 接入',
     feishu: '飞书 / Lark',
     slack: 'Slack',

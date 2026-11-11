@@ -283,10 +283,12 @@ describe('app client routes', () => {
       // A source is added and edited in a drawer, by those who may edit the knowledge base.
       { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
       { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
-      // The Agents plugin's skill library, placed in this group.
+      // The Agents plugin's skill library, model services and usage, placed in this group.
       { name: 'skills', authorizedAs: 'skills' },
       { name: 'skills-new', authorizedAs: 'skills' },
       { name: 'skills-detail', authorizedAs: 'skills' },
+      { name: 'models', authorizedAs: 'settings:agents.services' },
+      { name: 'usage', authorizedAs: 'usage' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
@@ -362,13 +364,12 @@ describe('app client routes', () => {
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
       { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
-      // The help center closes the Business category; the Agent settings and Models are the AI category.
+      // The help center closes the Business category; the Agent settings are the AI category.
       {
         name: 'supportHelpCenter',
         authorizedAs: 'settings:support.helpCenter',
       },
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
-      { name: 'models', authorizedAs: 'settings:agents.services' },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).

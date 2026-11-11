@@ -1751,6 +1751,7 @@ const enUS = {
     knowledgeSources: 'External documents',
     helpCenter: 'Help center',
     models: 'Models',
+    usage: 'Usage',
     apiClients: 'API access',
     feishu: 'Lark / Feishu',
     slack: 'Slack',
