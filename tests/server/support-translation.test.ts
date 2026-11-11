@@ -187,6 +187,17 @@ describe('the language to answer a customer in', () => {
     ).toEqual({ language: 'en', source: 'detected' });
   });
 
+  it('follows a language they have settled on, two messages in a row, after switching', () => {
+    expect(
+      customerLanguageOf([
+        { language: 'en', requested: null },
+        { language: 'ja', requested: null },
+        { language: 'zh-CN', requested: null },
+        { language: 'zh-CN', requested: null },
+      ]),
+    ).toEqual({ language: 'zh-CN', source: 'detected' });
+  });
+
   it('keeps the first language while their latest messages switch back and forth', () => {
     expect(
       customerLanguageOf([

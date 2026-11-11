@@ -37,9 +37,10 @@ const RECENT = 4;
 /**
  * The language to answer a customer in, from what their messages said, oldest first:
  * - a language they asked for holds until they ask for another;
- * - otherwise the language of their latest message with words of their own, so "OK" or a pasted log changes nothing;
- * - but when their latest messages switch back and forth, the language they first wrote in, rather than following
- *   each message.
+ * - otherwise the language of their latest message with words of their own, so "OK" or a pasted log changes nothing,
+ *   once it is settled: when it and the one before agree, that is the language now, whatever came earlier;
+ * - but when the latest just switched, and their messages have been switching back and forth, the language they first
+ *   wrote in, rather than following each message.
  * Null while no message has said.
  */
 export function customerLanguageOf(signs: readonly LanguageSign[]): {
@@ -54,12 +55,16 @@ export function customerLanguageOf(signs: readonly LanguageSign[]): {
     .map((sign) => sign.language)
     .filter((language): language is string => Boolean(language));
   if (!spoken.length) return null;
+  const last = spoken[spoken.length - 1];
+  // Two in a row in one language: they have settled on it.
+  if (spoken.length >= 2 && sameLanguage(spoken[spoken.length - 2], last))
+    return { language: last, source: 'detected' };
   const recent = spoken.slice(-RECENT);
   let switches = 0;
   for (let index = 1; index < recent.length; index += 1)
     if (!sameLanguage(recent[index], recent[index - 1])) switches += 1;
   return {
-    language: switches >= 2 ? spoken[0] : spoken[spoken.length - 1],
+    language: switches >= 2 ? spoken[0] : last,
     source: 'detected',
   };
 }
