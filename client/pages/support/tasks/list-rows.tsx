@@ -29,6 +29,7 @@ import {
 } from '#components/ui/tooltip';
 import { cn } from 'cn';
 
+import { allTicketsLink } from '../tickets/all-tickets-link.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -66,7 +67,7 @@ function TicketChip({
   return (
     <span className={cn(CHIP, 'relative z-10 max-w-64 hover:bg-hover')}>
       <Link
-        to={`/tickets/all/${encodeURIComponent(ticket.id)}`}
+        to={allTicketsLink(ticket)}
         title={`${number} ${ticket.title}`}
         className='flex min-w-0 items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
       >

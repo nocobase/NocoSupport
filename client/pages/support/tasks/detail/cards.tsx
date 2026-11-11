@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { allTicketsLink } from '../../tickets/all-tickets-link.js';
 import { EmptyValue } from '../../empty-value.js';
 
 import { CompanyLogo } from '../../companies/company-logo.js';
@@ -392,8 +393,9 @@ export function TaskTicketsCard({
                     <RecordLink
                       data-task-ticket={ticket.id}
                       aria-label={label}
-                      // The ticket's own page among All tickets, as a task row's ticket chip opens it.
-                      to={`/tickets/all/${encodeURIComponent(ticket.id)}`}
+                      // The ticket's own page among All tickets, as a task row's ticket chip opens it, with the list
+                      // beside it filtered so that it is in it.
+                      to={allTicketsLink(ticket)}
                       className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
                     >
                       <span className='text-muted-foreground tabular-nums'>

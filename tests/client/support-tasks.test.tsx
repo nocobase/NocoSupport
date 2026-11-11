@@ -486,10 +486,11 @@ describe('tasks list', () => {
     const row = within(list).getByRole('listitem');
     expect(row).toHaveTextContent('T-1001');
     expect(row).toHaveTextContent('#1024');
-    // The ticket's chip opens the ticket.
+    // The ticket's chip opens the ticket, among every ticket since the row does not say its status, so the list beside
+    // it has it.
     expect(within(row).getByRole('link', { name: /#1024/u })).toHaveAttribute(
       'href',
-      '/tickets/all/t-1',
+      '/tickets/all/t-1?status=all',
     );
     // One chip, the rest counted.
     expect(row).not.toHaveTextContent('Login fails');
