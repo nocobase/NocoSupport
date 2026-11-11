@@ -26,7 +26,7 @@ import {
   useRememberedRepositories,
 } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
-import { JiraMark } from '../integrations/marks.js';
+import { JiraColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -62,7 +62,7 @@ export default function JiraPage(): ReactElement {
       <div className='max-w-2xl'>
         <PageHeader
           compact
-          media={<IntegrationTile icon={JiraMark} size='sm' />}
+          media={<IntegrationTile icon={JiraColorMark} size='sm' />}
           title={t('jira.title')}
           description={t('jira.description')}
         />

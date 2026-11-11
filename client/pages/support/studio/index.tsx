@@ -30,7 +30,7 @@ import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import type { GithubRepository } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
-import { NocoStudioMark } from '../integrations/marks.js';
+import { NocoStudioColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -69,7 +69,7 @@ export default function StudioPage(): ReactElement {
       <div className='max-w-2xl'>
         <PageHeader
           compact
-          media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
+          media={<IntegrationTile icon={NocoStudioColorMark} size='sm' />}
           title={t('studio.title')}
           description={t('studio.description')}
         />

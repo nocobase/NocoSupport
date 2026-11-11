@@ -26,7 +26,7 @@ import {
   useRememberedRepositories,
 } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
-import { LinearMark } from '../integrations/marks.js';
+import { LinearColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -63,7 +63,7 @@ export default function LinearPage(): ReactElement {
       <div className='max-w-2xl'>
         <PageHeader
           compact
-          media={<IntegrationTile icon={LinearMark} size='sm' />}
+          media={<IntegrationTile icon={LinearColorMark} size='sm' />}
           title={t('linear.title')}
           description={t('linear.description')}
         />
