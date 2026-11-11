@@ -4094,6 +4094,13 @@ const enUS = {
       bulletList: 'Bulleted list',
       orderedList: 'Numbered list',
       quote: 'Quote',
+      heading: {
+        menu: 'Text style',
+        paragraph: 'Text',
+        h1: 'Heading 1',
+        h2: 'Heading 2',
+        h3: 'Heading 3',
+      },
       insertFile: 'Insert an image or file here',
       fullscreen: 'Full screen',
       exitFullscreen: 'Exit full screen',

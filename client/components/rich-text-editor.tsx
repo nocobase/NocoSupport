@@ -13,12 +13,19 @@ import type {
 } from '@tiptap/suggestion';
 import {
   BoldIcon,
+  CheckIcon,
+  ChevronDownIcon,
   CodeIcon,
+  Heading1Icon,
+  Heading2Icon,
+  Heading3Icon,
+  HeadingIcon,
   ItalicIcon,
   ListIcon,
   Maximize2Icon,
   Minimize2Icon,
   ListOrderedIcon,
+  PilcrowIcon,
   QuoteIcon,
   StrikethroughIcon,
   UserIcon,
@@ -39,6 +46,12 @@ import {
   useState,
 } from 'react';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Toggle } from '#components/ui/toggle';
 import { cn } from 'cn';
 
@@ -88,9 +101,19 @@ export interface RichTextLabels {
   readonly toolbar: string;
   readonly uploading: string;
   readonly tools: Readonly<Record<RichTextTool, string>>;
+  /** The heading menu: its button, and its choices from plain text to the third level. */
+  readonly heading?: RichTextHeadingLabels;
   /** The full-screen button, as it enters and as it leaves. */
   readonly fullscreen?: string;
   readonly exitFullscreen?: string;
+}
+
+export interface RichTextHeadingLabels {
+  readonly menu: string;
+  readonly paragraph: string;
+  readonly h1: string;
+  readonly h2: string;
+  readonly h3: string;
 }
 
 const defaultRichTextLabels: RichTextLabels = {
@@ -106,6 +129,13 @@ const defaultRichTextLabels: RichTextLabels = {
     bulletList: 'Bulleted list',
     orderedList: 'Numbered list',
     quote: 'Quote',
+  },
+  heading: {
+    menu: 'Text style',
+    paragraph: 'Text',
+    h1: 'Heading 1',
+    h2: 'Heading 2',
+    h3: 'Heading 3',
   },
   fullscreen: 'Full screen',
   exitFullscreen: 'Exit full screen',
@@ -176,7 +206,7 @@ interface MentionListState {
 // Compact prose matching `MarkdownView`, applied to the ProseMirror content through descendant selectors.
 const CONTENT_CLASS = cn(
   'min-h-16 px-3 py-2 text-sm leading-6 wrap-anywhere outline-none',
-  '[&_p:not(:first-child)]:mt-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold',
+  '[&_p:not(:first-child)]:mt-2 [&_:is(h1,h2,h3):not(:first-child)]:mt-3 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold',
   '[&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_ul[data-type=taskList]]:ml-0 [&_ul[data-type=taskList]]:list-none',
   '[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground',
   '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs',
@@ -405,6 +435,8 @@ export function RichTextEditor({
           fullscreen &&
           !open &&
           event.key === 'Escape' &&
+          // A menu or popover the toolbar opened is portalled out of the frame; its Escape closes it alone.
+          frameRef.current?.contains(event.target as Node) &&
           !event.nativeEvent.isComposing
         ) {
           event.preventDefault();
@@ -617,6 +649,10 @@ function MentionList({
   );
 }
 
+/** The look of a toolbar button, for buttons a caller adds to the toolbar (a picker's trigger, say) to match. */
+export const RICH_TEXT_TOOL_CLASS =
+  'size-7 min-w-7 rounded-md px-0 text-foreground/75 hover:bg-background hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs aria-expanded:bg-background aria-expanded:text-foreground [&_svg:not([class*=size-])]:size-4';
+
 /** The toolbar frame: a labelled `role="toolbar"` row above the content. Put groups and buttons in it. */
 export function RichTextToolbar({
   label = defaultRichTextLabels.toolbar,
@@ -632,7 +668,8 @@ export function RichTextToolbar({
       role='toolbar'
       aria-label={label}
       className={cn(
-        'flex flex-wrap items-center gap-0.5 border-b px-1 py-1',
+        // A tinted strip with a soft rule under it, its top corners following the frame's (flat in full screen).
+        'flex flex-wrap items-center gap-px rounded-t-[calc(var(--radius-lg)-1px)] border-b border-border/60 bg-muted/60 px-1.5 py-1.5 in-data-fullscreen:rounded-none',
         className,
       )}
     >
@@ -680,7 +717,7 @@ export function RichTextToolbarButton({
       disabled={!enabled}
       onMouseDown={(event) => event.preventDefault()}
       onPressedChange={() => run(editor)}
-      className='size-6 min-w-6 rounded-md px-0 text-muted-foreground aria-pressed:text-foreground [&_svg:not([class*=size-])]:size-3.5'
+      className={RICH_TEXT_TOOL_CLASS}
     >
       <Icon aria-hidden='true' />
     </Toggle>
@@ -782,9 +819,104 @@ export function RichTextBlockTools({
   return <ToolGroup tools={BLOCK_TOOLS} labels={labels} />;
 }
 
+const HEADING_LEVELS = [
+  {
+    level: 1,
+    key: 'h1',
+    icon: Heading1Icon,
+    className: 'text-lg font-semibold',
+  },
+  {
+    level: 2,
+    key: 'h2',
+    icon: Heading2Icon,
+    className: 'text-base font-semibold',
+  },
+  { level: 3, key: 'h3', icon: Heading3Icon, className: 'font-semibold' },
+] as const;
+
+/**
+ * Plain text or a heading of the first three levels for the block the caret is in, from a menu that shows each in its
+ * own size; the button shows the current one. Choosing returns focus to the editor with its selection.
+ */
+export function RichTextHeadingMenu({
+  labels = defaultRichTextLabels,
+}: {
+  readonly labels?: RichTextLabels;
+}): ReactElement {
+  const { editor } = useTiptap();
+  const text = labels.heading ?? defaultRichTextLabels.heading!;
+  const { level, enabled } = useTiptapState(
+    ({ editor: current }) => ({
+      level:
+        HEADING_LEVELS.find((item) =>
+          current.isActive('heading', { level: item.level }),
+        )?.level ?? 0,
+      enabled: current.isEditable,
+    }),
+    (a, b) => a.level === b?.level && a.enabled === b?.enabled,
+  );
+  const Icon =
+    HEADING_LEVELS.find((item) => item.level === level)?.icon ?? HeadingIcon;
+  const choices = [
+    {
+      key: 'paragraph',
+      label: text.paragraph,
+      icon: PilcrowIcon,
+      className: '',
+      active: level === 0,
+      run: () => editor.chain().focus().setParagraph().run(),
+    },
+    ...HEADING_LEVELS.map((item) => ({
+      key: item.key,
+      label: text[item.key],
+      icon: item.icon,
+      className: item.className,
+      active: level === item.level,
+      run: () => editor.chain().focus().setHeading({ level: item.level }).run(),
+    })),
+  ];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={text.menu}
+        title={text.menu}
+        disabled={!enabled}
+        // The menu opens on press, so the press is not held back as the other buttons' is; the editor keeps its
+        // selection while the menu has focus, and gets focus back when it closes.
+        className={cn(
+          'inline-flex items-center justify-center gap-0.5 transition-colors outline-none disabled:pointer-events-none disabled:opacity-50',
+          RICH_TEXT_TOOL_CLASS,
+          'w-auto px-1',
+        )}
+      >
+        <Icon aria-hidden='true' />
+        <ChevronDownIcon aria-hidden='true' className='size-3 opacity-60' />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className='w-44' finalFocus={() => editor.view.dom}>
+        {choices.map((choice) => (
+          <DropdownMenuItem
+            key={choice.key}
+            onClick={choice.run}
+            className={cn('gap-2 py-1.5', choice.className)}
+          >
+            <choice.icon aria-hidden='true' className='text-muted-foreground' />
+            <span className='flex-1'>{choice.label}</span>
+            {choice.active ? (
+              <CheckIcon aria-hidden='true' className='size-3.5' />
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** A thin divider between groups. */
 export function RichTextToolbarSeparator(): ReactElement {
-  return <span aria-hidden='true' className='mx-0.5 h-4 w-px bg-border' />;
+  return (
+    <span aria-hidden='true' className='mx-1 h-4 w-px shrink-0 bg-border' />
+  );
 }
 
 /**
@@ -809,7 +941,7 @@ export function RichTextFullscreenButton({
       pressed={state.on}
       onMouseDown={(event) => event.preventDefault()}
       onPressedChange={(on) => state.set(on)}
-      className='ml-auto size-6 min-w-6 rounded-md px-0 text-muted-foreground aria-pressed:text-foreground [&_svg:not([class*=size-])]:size-3.5'
+      className={cn(RICH_TEXT_TOOL_CLASS, 'ml-auto')}
     >
       <Icon aria-hidden='true' />
     </Toggle>
@@ -824,7 +956,10 @@ export function RichTextDefaultToolbar({
 }): ReactElement {
   return (
     <RichTextToolbar label={labels.toolbar}>
+      <RichTextHeadingMenu labels={labels} />
+      <RichTextToolbarSeparator />
       <RichTextInlineTools labels={labels} />
+      <RichTextToolbarSeparator />
       <RichTextBlockTools labels={labels} />
       <RichTextFullscreenButton labels={labels} />
     </RichTextToolbar>

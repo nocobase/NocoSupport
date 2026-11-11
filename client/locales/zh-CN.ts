@@ -3821,6 +3821,13 @@ const zhCN: AppResource = {
       bulletList: '无序列表',
       orderedList: '有序列表',
       quote: '引用',
+      heading: {
+        menu: '文本样式',
+        paragraph: '正文',
+        h1: '标题 1',
+        h2: '标题 2',
+        h3: '标题 3',
+      },
       insertFile: '在此处插入图片或文件',
       fullscreen: '全屏编辑',
       exitFullscreen: '退出全屏',

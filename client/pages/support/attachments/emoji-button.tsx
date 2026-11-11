@@ -2,6 +2,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { SmileIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
 
+import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-editor';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import {
@@ -254,7 +255,7 @@ export function EmojiButton({
             aria-label={label}
             title={label}
             // As the toolbar's own buttons are (`RichTextToolbarButton`), keeping the caret where it is.
-            className="size-6 min-w-6 rounded-md px-0 text-muted-foreground [&_svg:not([class*='size-'])]:size-3.5"
+            className={RICH_TEXT_TOOL_CLASS}
             onMouseDown={(event) => event.preventDefault()}
           />
         }

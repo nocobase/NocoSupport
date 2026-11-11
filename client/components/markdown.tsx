@@ -56,13 +56,14 @@ const components: Components = {
       className='overflow-x-auto rounded-md bg-foreground/[0.06] p-3 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]'
     />
   ),
+  // The sizes the rich text editor writes them in, so a heading reads after posting as it did while written.
   h1: ({ node: _node, ...props }) => (
-    <p {...props} className='text-base font-medium' />
+    <p {...props} className='text-lg font-semibold' />
   ),
   h2: ({ node: _node, ...props }) => (
-    <p {...props} className='text-base font-medium' />
+    <p {...props} className='text-base font-semibold' />
   ),
-  h3: ({ node: _node, ...props }) => <p {...props} className='font-medium' />,
+  h3: ({ node: _node, ...props }) => <p {...props} className='font-semibold' />,
   table: ({ node: _node, ...props }) => (
     <div className='overflow-x-auto'>
       <table {...props} className='w-full border-collapse text-left' />

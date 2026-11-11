@@ -176,6 +176,33 @@ describe('the description editor', () => {
     expect(onEscape).toHaveBeenCalledOnce();
   });
 
+  it('turns the line into a heading from its toolbar, and back into text', async () => {
+    const onChange = vi.fn();
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='Steps'
+        onChange={onChange}
+      />,
+      options,
+    );
+    const { heading } = enUS.attachments.editor;
+    const choose = async (name: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: heading.menu }),
+      );
+      await userEvent.click(await screen.findByRole('menuitem', { name }));
+    };
+    await choose(heading.h2);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('## Steps'));
+    expect(
+      screen.getByRole('textbox', { name: 'Description' }).querySelector('h2'),
+    ).toHaveTextContent('Steps');
+    await choose(heading.paragraph);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('Steps'));
+  });
+
   it('puts a link in from its toolbar, and takes only web and mail addresses', async () => {
     const onChange = vi.fn();
     await renderSupport(

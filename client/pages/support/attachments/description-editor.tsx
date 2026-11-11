@@ -17,6 +17,7 @@ import {
   RichTextBlockTools,
   RichTextEditor,
   type RichTextHandle,
+  RichTextHeadingMenu,
   RichTextInlineTools,
   type RichTextLabels,
   type RichTextMention,
@@ -268,6 +269,13 @@ export function DescriptionEditor({
       orderedList: t('attachments.editor.orderedList'),
       quote: t('attachments.editor.quote'),
     },
+    heading: {
+      menu: t('attachments.editor.heading.menu'),
+      paragraph: t('attachments.editor.heading.paragraph'),
+      h1: t('attachments.editor.heading.h1'),
+      h2: t('attachments.editor.heading.h2'),
+      h3: t('attachments.editor.heading.h3'),
+    },
     fullscreen: t('attachments.editor.fullscreen'),
     exitFullscreen: t('attachments.editor.exitFullscreen'),
   };
@@ -296,8 +304,11 @@ export function DescriptionEditor({
         )}
         toolbar={() => (
           <RichTextToolbar label={labels.toolbar}>
+            <RichTextHeadingMenu labels={labels} />
+            <RichTextToolbarSeparator />
             <RichTextInlineTools labels={labels} />
             <LinkButton />
+            <RichTextToolbarSeparator />
             <RichTextBlockTools labels={labels} />
             <RichTextToolbarSeparator />
             <EmojiButton
