@@ -14,7 +14,7 @@ import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
 import { IntegrationTile } from './integration-tile.js';
-import { JiraColorMark, LinearColorMark, NocoStudioMark } from './marks.js';
+import { JiraColorMark, LinearMark, NocoStudioMark } from './marks.js';
 
 /** Whether an integration is in use, beside its name; nothing until that is known. */
 type IntegrationStatus = 'connected' | 'off' | 'error' | 'notConfigured';
@@ -185,7 +185,7 @@ function LinearIntegration(): ReactElement {
           : 'connected';
   return (
     <IntegrationCard
-      icon={LinearColorMark}
+      icon={LinearMark}
       name={t('integrations.linear.name')}
       to='/settings/integrations/linear'
       editable={editable}

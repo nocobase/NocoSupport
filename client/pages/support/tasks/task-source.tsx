@@ -11,7 +11,7 @@ import { cn } from 'cn';
 
 import {
   JiraColorMark,
-  LinearColorMark,
+  LinearMark,
   NocoStudioMark,
 } from '../integrations/marks.js';
 import { isTaskPlatform, usePlatformCopy } from './platform-copy.js';
@@ -26,7 +26,7 @@ export function PlatformMark({
   readonly className?: string;
 }): ReactElement | null {
   if (platform === 'linear')
-    return <LinearColorMark aria-hidden='true' className={className} />;
+    return <LinearMark aria-hidden='true' className={className} />;
   if (platform === 'jira')
     return <JiraColorMark aria-hidden='true' className={className} />;
   if (platform === 'studio')

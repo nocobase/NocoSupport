@@ -18,7 +18,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import {
   JiraColorMark,
-  LinearColorMark,
+  LinearMark,
   NocoStudioMark,
 } from '../integrations/marks.js';
 import {
@@ -47,7 +47,7 @@ const MARKS: Readonly<
   Record<TaskPlatform, ComponentType<{ className?: string }>>
 > = {
   github: Github,
-  linear: LinearColorMark,
+  linear: LinearMark,
   jira: JiraColorMark,
   studio: NocoStudioMark,
 };

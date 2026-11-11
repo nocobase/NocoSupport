@@ -10,10 +10,10 @@ interface MarkProps {
   readonly className?: string;
 }
 
-// Linear's and Jira's marks are Simple Icons' paths (simple-icons 13.21.0, CC0). Each mark comes in its brand colour,
-// for its tile, a task's row and the add menu, where it names the platform as a channel's coloured mark does, and plain,
-// in the text colour, for the sidebar, where an entry's icon follows its state. GitHub's and NocoBase's own marks are
-// black and white, so they are only ever plain. The brand colours stay as they are in every theme.
+// Linear's and Jira's marks are Simple Icons' paths (simple-icons 13.21.0, CC0). Jira's comes in its brand colour, for
+// its tile, a task's row and the add menu, where it names the platform as a channel's coloured mark does, and plain, in
+// the text colour, for the sidebar, where an entry's icon follows its state; its blue stays as it is in every theme.
+// Linear's, GitHub's and NocoBase's own marks are black and white, so they are only ever plain.
 const LINEAR_PATH =
   'M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z';
 const JIRA_PATH =
@@ -59,20 +59,6 @@ export function NocoStudioMark({ className }: MarkProps): ReactElement {
         transform={BRAND_MARK_TRANSLATE}
         d={BRAND_MARK_PATH}
       />
-    </svg>
-  );
-}
-
-/** Linear's mark in Linear's indigo. */
-export function LinearColorMark({ className }: MarkProps): ReactElement {
-  return (
-    <svg
-      xmlns='http://www.w3.org/2000/svg'
-      viewBox='0 0 24 24'
-      aria-hidden='true'
-      className={className}
-    >
-      <path fill='#5E6AD2' d={LINEAR_PATH} />
     </svg>
   );
 }
