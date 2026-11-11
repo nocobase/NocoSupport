@@ -60,7 +60,8 @@ export default function LinearPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
-        media={<IntegrationTile icon={LinearMark} />}
+        compact
+        media={<IntegrationTile icon={LinearMark} size='sm' />}
         title={t('linear.title')}
         description={t('linear.description')}
       />

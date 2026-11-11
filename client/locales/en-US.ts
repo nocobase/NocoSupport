@@ -347,6 +347,7 @@ const enUS = {
     save: 'Save',
     saved: 'NocoStudio saved',
     account: 'Account {{name}}',
+    serviceAccount: 'Service account',
     demo: 'Demo',
     demoHint:
       'This is the demo data’s connection and never reaches NocoStudio: new issues get made-up numbers in the made-up project NocoBase. Enter your own server address and API key and save to replace it with a real connection.',

@@ -66,7 +66,8 @@ export default function StudioPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
-        media={<IntegrationTile icon={NocoStudioMark} />}
+        compact
+        media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
         title={t('studio.title')}
         description={t('studio.description')}
       />
@@ -236,7 +237,10 @@ function AppForm({
         ) : null}
         {app.login ? (
           <span className='text-sm text-muted-foreground'>
-            {t('studio.account', { name: app.login })}
+            {/* A service account's made-up address, saved before its name was: said as what it is. */}
+            {app.login.endsWith('@service.invalid')
+              ? t('studio.serviceAccount')
+              : t('studio.account', { name: app.login })}
           </span>
         ) : null}
       </div>

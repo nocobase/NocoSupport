@@ -59,7 +59,8 @@ export default function GithubPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
-        media={<IntegrationTile icon={Github} />}
+        compact
+        media={<IntegrationTile icon={Github} size='sm' />}
         title={t('github.title')}
         description={t('github.description')}
       />

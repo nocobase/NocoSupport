@@ -329,6 +329,7 @@ const zhCN: AppResource = {
     save: '保存',
     saved: 'NocoStudio 已保存',
     account: '账号 {{name}}',
+    serviceAccount: '服务账号',
     demo: '演示',
     demoHint:
       '这是演示数据的连接，不会访问 NocoStudio：新建 Issue 会在虚构项目 NocoBase 里模拟编号。填入自己的服务器地址和 API 密钥并保存，就会换成真实连接。',

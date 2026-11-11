@@ -59,7 +59,8 @@ export default function JiraPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
-        media={<IntegrationTile icon={JiraMark} />}
+        compact
+        media={<IntegrationTile icon={JiraMark} size='sm' />}
         title={t('jira.title')}
         description={t('jira.description')}
       />
