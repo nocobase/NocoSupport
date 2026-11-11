@@ -8,6 +8,7 @@ import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import settings from '../../client/pages/settings/routes.js';
 import shell from '../../client/pages/settings/shell-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
+import { overviewRoute } from '../../client/lib/navigation-transform.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -261,4 +262,23 @@ it('places database browsing in System and hides its card when access is denied'
   expect(
     systemModules(routes, new Set([routeKey(page)])).map(([name]) => name),
   ).not.toContain('databaseExplorer');
+});
+
+it('leads the breadcrumb level of a group with no page of its own (Channels, Integrations) to its overview', () => {
+  const routes = resolveAppClientContributions([
+    {
+      packageName: app,
+      source: 'application',
+      routes: createApplicationRoutes({}),
+    },
+  ]).routes;
+  expect(overviewRoute(find(routes, 'supportIntegrations'))?.path).toBe(
+    '/settings/integrations',
+  );
+  expect(overviewRoute(find(routes, 'supportChannels'))?.path).toBe(
+    '/settings/channels',
+  );
+  // A page, or another group, is not one of them.
+  expect(overviewRoute(find(routes, 'supportStudio'))).toBeUndefined();
+  expect(overviewRoute(find(routes, 'settingsBusiness'))).toBeUndefined();
 });

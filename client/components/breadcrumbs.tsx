@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { settingsHomeRoute } from '#lib/navigation-transform';
+import { overviewRoute, settingsHomeRoute } from '#lib/navigation-transform';
 import { cn } from 'cn';
 
 import {
@@ -73,8 +73,10 @@ export function Breadcrumbs({
     trail.flatMap((entry): PageBreadcrumbLevel[] => {
       const title = routeLevelTitle(entry);
       if (title === undefined || denied?.has(routeKey(entry.route))) return [];
-      // The settings group links to its home page, the way back from any settings module.
-      const home = settingsHomeRoute(entry.route);
+      // The settings group links to its home page, the way back from any settings module. Application change: a group
+      // that opens an overview (Channels, Integrations) links to it the same way, as it has no page of its own and the
+      // rule below would leave it plain text.
+      const home = settingsHomeRoute(entry.route) ?? overviewRoute(entry.route);
       if (home)
         return [
           {

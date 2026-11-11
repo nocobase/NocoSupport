@@ -350,6 +350,20 @@ const OVERVIEW_GROUPS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The overview page a group with no page of its own opens (Channels, Integrations): where its breadcrumb level leads,
+ * as the menu's entry does. Nothing for any other route.
+ */
+export function overviewRoute(
+  route: AppClientRegisteredRoute,
+): AppClientRegisteredRoute | undefined {
+  const overviewName = OVERVIEW_GROUPS[route.name];
+  if (!overviewName || route.componentLoader) return undefined;
+  return route.children?.find(
+    (child) => child.name === overviewName && child.componentLoader,
+  );
+}
+
+/**
  * Channels and Integrations each as one entry that opens its overview and stays lit on each of its pages. The overview
  * asks for no permission of its own, so it is what the other pages' permissions leave that decides: with none of them
  * the entry goes, and a group left with nothing goes with it.
