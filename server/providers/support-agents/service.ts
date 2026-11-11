@@ -87,6 +87,7 @@ import {
 import { parseSummary, summaryRequest } from './summary.js';
 import {
   parseTranslation,
+  repeatedTranslation,
   translationRequest,
   translationSubject,
   writeTranslation,
@@ -400,6 +401,15 @@ export class SupportAgentService {
         await this.finish(id, 'succeeded', null, result, tx);
         await writeTranslation(tx, { id }, subject, team, result, new Date());
       };
+      // The description again, as a mail's ticket has it: its translation stands.
+      const repeated = await repeatedTranslation(this.root(), subject, team);
+      if (repeated)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          sourceEntryId: entryId,
+          answered: (tx) => finish(tx, repeated),
+        };
       // Nothing written: no language to find and nothing to translate.
       if (!subject.text.trim() && !subject.title?.trim())
         return {

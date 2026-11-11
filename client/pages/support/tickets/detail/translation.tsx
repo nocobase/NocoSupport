@@ -50,15 +50,16 @@ export function TranslationBlock({
       })
     : t('tickets.translation.label');
   return (
-    <div className='flex flex-col gap-1 border-t border-foreground/10 pt-1.5'>
+    // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
+    <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <LanguagesIcon aria-hidden='true' className='size-3.5' />
-        <span>{from}</span>
+        <LanguagesIcon aria-hidden='true' className='size-3.5 shrink-0' />
+        <span className='min-w-0 truncate'>{from}</span>
         <Button
           type='button'
           variant='link'
           size='sm'
-          className='h-auto p-0 text-xs text-muted-foreground'
+          className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
@@ -66,7 +67,7 @@ export function TranslationBlock({
         </Button>
       </div>
       {open ? (
-        <div className='min-w-0'>
+        <div className='flex min-w-0 flex-col gap-1'>
           {translation.title ? (
             <p className='font-medium'>{translation.title}</p>
           ) : null}

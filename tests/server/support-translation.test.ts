@@ -394,3 +394,27 @@ test('translations go with their ticket', async ({ app, testApp }) => {
   expect((await send(lead, 'DELETE', `/tickets/${ticketId}`)).status).toBe(204);
   expect(await rows()).toEqual([]);
 });
+
+test('a message repeating the description, as a mail’s ticket has, takes its translation without asking again', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn();
+  const body = 'The page keeps spinning.';
+  const ticketId = await newTicket('Cannot sign in', body);
+  await message(app, ticketId, body);
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: '无法登录',
+    text: '页面一直转圈。',
+  });
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+  expect(model.requests).toHaveLength(1);
+  const read = await send(agent, 'GET', `/tickets/${ticketId}/translations`);
+  expect(read.body.data.map((item: Body) => [item.state, item.text])).toEqual([
+    ['ready', '页面一直转圈。'],
+    ['ready', '页面一直转圈。'],
+  ]);
+});
