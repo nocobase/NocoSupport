@@ -292,9 +292,8 @@ describe('app client routes', () => {
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
-      // System settings: its home lists what the viewer may open and grants nothing; the Accounts category first.
+      // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
-      ...systemSettingsAuthorizations,
       // Services are created and edited in place, so the catalog has no child routes.
       { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
@@ -314,11 +313,6 @@ describe('app client routes', () => {
         'workflowExecution',
         'workflowExecutionLegacy',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // Settings → Attachments (attachments design §3.9): the upload policy and every file's metadata.
-      ...['attachmentSettings', 'attachmentFiles'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.attachments',
-      })),
       // Settings → Channels: the overview shows what each channel's own grant allows, and asks for none itself.
       { name: 'supportChannelsOverview', authorizedAs: null },
       ...['supportFeishu', 'supportFeishuGroupBinding'].map((name) => ({
@@ -364,11 +358,18 @@ describe('app client routes', () => {
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
       { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
-      // The help center closes the Business category; the Agent settings are the AI category.
+      // Settings → Attachments (attachments design §3.9): the upload policy and every file's metadata.
+      ...['attachmentSettings', 'attachmentFiles'].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.attachments',
+      })),
+      // The help center closes the Business category, the Accounts category follows, then the Agent settings of
+      // the AI category.
       {
         name: 'supportHelpCenter',
         authorizedAs: 'settings:support.helpCenter',
       },
+      ...systemSettingsAuthorizations,
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
