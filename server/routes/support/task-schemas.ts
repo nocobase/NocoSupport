@@ -105,13 +105,6 @@ export const TaskDetail = TaskSummary.extend({
   }),
   available: AvailableTransition.array(),
   can: z.object({ handle: z.boolean(), delete: z.boolean() }),
-  linkable: z
-    .object({ platform: z.string(), defaultRepo: z.string().nullable() })
-    .nullable()
-    .meta({
-      description:
-        'The platform this caller could link the task to, when it is ours and one is connected.',
-    }),
 }).meta({ ref: 'SupportTaskDetail' });
 
 export const ListTasksQuery = z.object({

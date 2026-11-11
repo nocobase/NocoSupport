@@ -2825,11 +2825,8 @@ const enUS = {
         linkLabel: 'Issue link',
         linkPlaceholder:
           'Paste a Linear issue link or an ID such as {{example}}',
-        linkHint:
-          'Its title, description and status then come from Linear. What the description says now moves to a note.',
         createLabel: 'Team',
         createPlaceholder: 'Team key, such as ENG',
-        createHint: 'This sends the title and description to Linear.',
         repoInvalid: 'Write the team’s key, such as ENG.',
         repoNotFound:
           'Linear has no such team, or the API key cannot reach it.',
@@ -2859,11 +2856,8 @@ const enUS = {
         linkLabel: 'Work item link',
         linkPlaceholder:
           'Paste a Jira work item link or a key such as {{example}}',
-        linkHint:
-          'Its title, description and status then come from Jira. What the description says now moves to a note.',
         createLabel: 'Project',
         createPlaceholder: 'Project key, such as SUP',
-        createHint: 'This sends the title and description to Jira.',
         repoInvalid: 'Write the project’s key, such as SUP.',
         repoNotFound: 'Jira has no such project, or the account cannot see it.',
         statusFrom:
@@ -2882,18 +2876,11 @@ const enUS = {
       title: 'GitHub',
       statusFromGithub:
         'Done follows GitHub: the task completes when its issue closes or its pull request merges',
-      link: 'Link an issue or pull request',
       linkLabel: 'Issue or pull request link',
       linkPlaceholder:
         'Paste a GitHub issue or pull request link, or an ID such as owner/repo#12',
-      linkHint:
-        'Its title, description and status then come from GitHub. What the description says now moves to a note.',
-      linkSubmit: 'Link',
-      create: 'New issue',
       createLabel: 'Repository',
       createPlaceholder: 'owner/repository',
-      createHint: 'This sends the title and description to GitHub.',
-      createSubmit: 'Create issue',
       open: 'Open on GitHub',
       settings: 'Owner and due time',
       copyLink: 'Copy GitHub link',

@@ -179,13 +179,10 @@ async function detailFor(
     'TASK_HANDLE_DENIED',
   );
   const external = row.source === 'external';
-  const linkable =
-    handle && !external ? (await connectedPlatforms(deps.trackers()))[0] : null;
   return taskDetail(deps.database.connection(), row, {
     can: { handle, delete: remove },
     // Its issue says when it is done.
     available: external ? [] : available,
-    linkable: linkable ?? null,
   });
 }
 

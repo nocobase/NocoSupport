@@ -33,26 +33,6 @@ const nameOf = (platform: string): string =>
   PLATFORM_NAMES[platform] ?? platform;
 
 const TaskParams = z.object({ taskId: z.string().min(1).max(64) });
-const LinkInput = z.strictObject({
-  url: z.string().trim().min(1).max(1024).meta({
-    description:
-      'A link to the issue (a GitHub issue or pull request, a Linear or Jira issue), or its short form: `owner/repo#12`, `ENG-123`.',
-  }),
-  platform: z.string().min(1).max(16).optional().meta({
-    description:
-      'The platform the link is on, where its short form could be another’s (`ENG-123` is Linear’s and Jira’s alike); left out, the first platform that reads it.',
-  }),
-});
-const IssueInput = z.strictObject({
-  repo: z.string().trim().min(1).max(255).meta({
-    description:
-      'Where the issue goes: a GitHub repository as `owner/repository`, a Linear team by its key.',
-  }),
-  platform: z.string().min(1).max(16).optional().meta({
-    description: 'The platform, `github` unless said.',
-  }),
-});
-
 export interface TaskExternalRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -205,70 +185,8 @@ export function taskExternalRoutes(
     ),
   };
 
-  routes.post(
-    '/tasks/:taskId/externalLink',
-    authenticate,
-    authorization,
-    handling,
-    onTask,
-    describeRoute({
-      tags,
-      summary: 'Make a task follow an issue on another platform',
-      operationId: 'linkTaskExternal',
-      description:
-        'The issue’s title, description and status replace the task’s; what the description said moves to a note. Requires `support.tasks` `handle` on this task.',
-      responses: { '200': dataResponse(TaskDetail), ...refusals },
-    }),
-    apiValidator('param', TaskParams),
-    apiValidator('json', LinkInput),
-    async (c) => {
-      const { taskId } = c.req.valid('param');
-      const input = c.req.valid('json');
-      const { service, app, ref } = await linkTarget(
-        trackers(),
-        input.url,
-        'url',
-        input.platform,
-      );
-      try {
-        await service.link(app, taskId, ref, userIdOf(c));
-      } catch (error) {
-        throw externalError(error);
-      }
-      return c.json({ data: await view(c, taskId) });
-    },
-  );
-
-  routes.post(
-    '/tasks/:taskId/externalIssue',
-    authenticate,
-    authorization,
-    handling,
-    onTask,
-    describeRoute({
-      tags,
-      summary: 'Open an issue on another platform from a task',
-      operationId: 'createTaskExternalIssue',
-      description:
-        'Sends the task’s title and description to the platform; the task then follows the new issue. Requires `support.tasks` `handle` on this task.',
-      responses: { '200': dataResponse(TaskDetail), ...refusals },
-    }),
-    apiValidator('param', TaskParams),
-    apiValidator('json', IssueInput),
-    async (c) => {
-      const { taskId } = c.req.valid('param');
-      const input = c.req.valid('json');
-      const { service, app } = await platformTarget(trackers(), input.platform);
-      if (!service.validContainer(input.repo)) throw invalidContainer('repo');
-      try {
-        await service.createIssue(app, taskId, input.repo, userIdOf(c));
-      } catch (error) {
-        throw externalError(error);
-      }
-      return c.json({ data: await view(c, taskId) });
-    },
-  );
-
+  // A task follows an issue only from its creation (`POST /tasks`): turning a task of ours into one would replace its
+  // own words, status and page, so there is no route for it. It can still stop following one.
   routes.delete(
     '/tasks/:taskId/externalLink',
     authenticate,

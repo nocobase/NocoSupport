@@ -646,8 +646,6 @@ export async function linkedTickets(
 export interface TaskDetailExtras {
   can: { handle: boolean; delete: boolean };
   available: readonly AvailableTransition[];
-  /** The platform this caller could link the task to, when it is ours and one is connected. */
-  linkable: { platform: string; defaultRepo: string | null } | null;
 }
 
 export async function taskDetail(
@@ -674,7 +672,6 @@ export async function taskDetail(
     tickets,
     available: [...extras.available],
     can: extras.can,
-    linkable: extras.linkable,
   };
 }
 

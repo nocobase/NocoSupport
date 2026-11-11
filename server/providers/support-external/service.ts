@@ -11,11 +11,7 @@ import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { noticeSafely, recordNotices } from '../../support/inbox.js';
 import { taskPath } from '../../support/inbox-senders.js';
-import {
-  type FileContent,
-  fileContents,
-  heldFiles,
-} from '../../support/files.js';
+import type { FileContent } from '../../support/files.js';
 import { appendTaskEntry, updateTaskIf } from '../../support/tasks.js';
 import {
   type ExternalContainer,
@@ -352,42 +348,18 @@ export abstract class ExternalTaskService<Ref> {
     return this.gatewayOf(app).issue(ref);
   }
 
-  /** Makes a task this issue. What it said so far stays on its timeline: the issue's words replace it. */
-  async link(
-    app: Row,
-    taskId: string,
-    ref: Ref,
-    actorId: string,
-  ): Promise<void> {
-    const issue = await this.read(app, ref);
-    await this.database.transaction(async (connection) => {
-      await this.follow(connection, taskId, issue, actorId, true);
-    });
-  }
-
   /**
-   * Inside the caller's transaction, a task of ours becomes this issue: a task created from it just now, or one that
-   * had words of its own, which `keepDescription` moves to a note. An issue already done completes it.
+   * Inside the caller's transaction, a task created from this issue just now follows it. An issue already done
+   * completes it.
    */
   async follow(
     connection: DatabaseConnection,
     taskId: string,
     issue: ExternalIssue,
     actorId: string,
-    keepDescription = false,
   ): Promise<void> {
     const row = await this.internalTask(connection, taskId, issue);
     const now = new Date();
-    const description = row.description ? str(row.description) : null;
-    if (keepDescription && description && description !== issue.body)
-      await appendTaskEntry(connection, {
-        taskId,
-        at: now,
-        type: 'note',
-        actorType: 'person',
-        actorId,
-        content: description,
-      });
     await writeFollowing(connection, this.platform, row, issue, now, actorId);
     if (issue.closed && row.status === 'todo')
       await this.runtime().fire(TASK_LIFECYCLE, taskId, 'complete', {
@@ -395,39 +367,6 @@ export abstract class ExternalTaskService<Ref> {
         requestId: `${this.platform}:link:${taskId}:${issue.updatedAt.getTime()}`,
         transaction: connection,
       });
-  }
-
-  /** Opens an issue from a task, which then is that issue. */
-  async createIssue(
-    app: Row,
-    taskId: string,
-    container: string,
-    actorId: string,
-  ): Promise<void> {
-    const before = await this.internalTask(this.root(), taskId, null);
-    const files = this.supportsFiles
-      ? await fileContents(await heldFiles(this.root(), 'task', taskId))
-      : [];
-    const issue = await this.newIssue(
-      app,
-      container,
-      {
-        title: str(before.title),
-        description: before.description ? str(before.description) : null,
-      },
-      files,
-    );
-    await this.database.transaction(async (connection) => {
-      const row = await this.internalTask(connection, taskId, issue);
-      await writeFollowing(
-        connection,
-        this.platform,
-        row,
-        issue,
-        new Date(),
-        actorId,
-      );
-    });
   }
 
   /**

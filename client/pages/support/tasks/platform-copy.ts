@@ -20,10 +20,8 @@ export interface PlatformCopy {
   readonly openNoFiles: string;
   readonly linkLabel: string;
   readonly linkPlaceholder: string;
-  readonly linkHint: string;
   readonly createLabel: string;
   readonly createPlaceholder: string;
-  readonly createHint: string;
   readonly repoInvalid: string;
   readonly repoNotFound: string;
   readonly statusFrom: string;
@@ -47,10 +45,8 @@ const GITHUB_KEYS: Readonly<Record<keyof PlatformCopy, string>> = {
   openNoFiles: 'tasks.form.openNoFiles',
   linkLabel: 'tasks.external.linkLabel',
   linkPlaceholder: 'tasks.external.linkPlaceholder',
-  linkHint: 'tasks.external.linkHint',
   createLabel: 'tasks.external.createLabel',
   createPlaceholder: 'tasks.external.createPlaceholder',
-  createHint: 'tasks.external.createHint',
   repoInvalid: 'github.repoInvalid',
   repoNotFound: 'github.repoNotFound',
   statusFrom: 'tasks.external.statusFromGithub',

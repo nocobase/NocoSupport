@@ -213,11 +213,9 @@ const ours = {
   id: 'k-1',
   can: { handle: true, delete: true },
   external: null,
-  linkable: { platform: 'github', defaultRepo: 'noco/app' },
 } as unknown as TaskDetail;
 const theirs = {
   ...ours,
-  linkable: null,
   external: {
     platform: 'github',
     key: 'noco/app#12',
@@ -241,53 +239,12 @@ async function card(task: TaskDetail, answer: (call: ApiCall) => unknown) {
 
 const tasks = enUS.tasks.external;
 
-it('shows nothing on a task of ours without a connection', async () => {
-  await card({ ...ours, linkable: null } as TaskDetail, () => ({}));
+it('shows nothing on a task of ours: it follows an issue only from its creation', async () => {
+  await card(ours, () => ({}));
   expect(
     screen.queryByRole('region', { name: tasks.title }),
   ).not.toBeInTheDocument();
-});
-
-it('links an issue, and says why when GitHub has no such issue', async () => {
-  let fail = true;
-  const { api, onChanged } = await card(ours, () =>
-    fail ? apiError(400, 'GITHUB_NOT_FOUND') : { data: theirs },
-  );
-  await userEvent.click(screen.getByRole('button', { name: tasks.link }));
-  const input = screen.getByRole('textbox', { name: tasks.linkLabel });
-  await userEvent.type(input, 'noco/app#12{Enter}');
-  expect(
-    await screen.findByText(tasks.errors.GITHUB_NOT_FOUND),
-  ).toBeInTheDocument();
-  expect(onChanged).not.toHaveBeenCalled();
-  fail = false;
-  await userEvent.click(screen.getByRole('button', { name: tasks.linkSubmit }));
-  await waitFor(() => expect(onChanged).toHaveBeenCalled());
-  expect(api).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      path: 'tasks/k-1/externalLink',
-      method: 'POST',
-      json: { url: 'noco/app#12', platform: 'github' },
-    }),
-  );
-});
-
-it('starts a new issue in the default repository', async () => {
-  const { api, onChanged } = await card(ours, () => ({ data: theirs }));
-  await userEvent.click(screen.getByRole('button', { name: tasks.create }));
-  expect(screen.getByRole('textbox', { name: tasks.createLabel })).toHaveValue(
-    'noco/app',
-  );
-  await userEvent.click(
-    screen.getByRole('button', { name: tasks.createSubmit }),
-  );
-  await waitFor(() => expect(onChanged).toHaveBeenCalled());
-  expect(api).toHaveBeenCalledWith(
-    expect.objectContaining({
-      path: 'tasks/k-1/externalIssue',
-      json: { repo: 'noco/app', platform: 'github' },
-    }),
-  );
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
 it('links out to the issue, says when it is lost, and stops following it once confirmed', async () => {

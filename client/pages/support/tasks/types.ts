@@ -81,11 +81,6 @@ export interface TaskDetail extends Omit<TaskSummary, 'tickets'> {
   readonly tickets: readonly LinkedTicket[];
   readonly available: readonly AvailableTransition[];
   readonly can: { readonly handle: boolean; readonly delete: boolean };
-  /** What this caller could link the task to, when it is ours and GitHub is connected. */
-  readonly linkable?: {
-    readonly platform: string;
-    readonly defaultRepo: string | null;
-  } | null;
 }
 
 /** A task on a ticket's Tasks card. */

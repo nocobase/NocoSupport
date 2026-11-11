@@ -229,7 +229,17 @@ async function world(testApp: TestApp) {
     expect(made.status).toBe(201);
     return made.body.data as Body;
   };
-  return { admin, lead, agent, task, repo: `noco/app${n}` };
+  // A task follows an issue only from its creation.
+  const follow = async (externalUrl: string): Promise<Body> => {
+    const made = await send(lead, 'POST', '/tasks', {
+      ownerId: lead.user.id,
+      dueAt: null,
+      externalUrl,
+    });
+    expect(made.status).toBe(201);
+    return made.body.data as Body;
+  };
+  return { admin, lead, agent, task, follow, repo: `noco/app${n}` };
 }
 
 const appService = (app: { container: any }) =>
@@ -391,40 +401,37 @@ test('settings: checks the token, never answers it, and only supervisors reach i
   ).toBe(403);
 });
 
-test('linking: the issue replaces the words, the old description becomes a note, and both are read-only', async ({
+test('a task of ours never becomes an issue; one that follows an issue reads it, and can stop following it', async ({
   testApp,
 }) => {
-  const { lead, agent, task, repo } = await world(testApp);
-  const mine = await task('Our title');
+  const { lead, task, follow, repo } = await world(testApp);
   const open = issue(repo, 12);
 
-  // Someone who cannot handle the task cannot link it.
+  // There is no way to turn a task of ours into an issue, by a link or by opening one.
+  const ours = await task('Our title');
+  expect(ours).not.toHaveProperty('linkable');
   expect(
     (
-      await send(agent, 'POST', `/tasks/${mine.id}/externalLink`, {
-        url: `${repo}#12`,
+      await send(lead, 'POST', `/tasks/${ours.id}/externalLink`, {
+        url: open.html_url,
       })
     ).status,
-  ).toBe(403);
-  const bad = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: 'https://evil.test/x/y/issues/1',
-  });
-  expect(bad.status).toBe(400);
-  const missing = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#999`,
-  });
-  expect(missing.status).toBe(400);
-  expect(missing.body.error.reason).toBe('GITHUB_NOT_FOUND');
+  ).toBe(404);
+  expect(
+    (
+      await send(lead, 'POST', `/tasks/${ours.id}/externalIssue`, {
+        repo,
+      })
+    ).status,
+  ).toBe(404);
+  const still = await send(lead, 'GET', `/tasks/${ours.id}`);
+  expect(still.body.data).toMatchObject({ title: 'Our title', external: null });
 
-  const linked = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: open.html_url,
-  });
-  expect(linked.status).toBe(200);
-  expect(linked.body.data).toMatchObject({
+  const mine = await follow(open.html_url);
+  expect(mine).toMatchObject({
     title: open.title,
     description: open.body,
     available: [],
-    linkable: null,
     external: {
       platform: 'github',
       key: `${repo}#12`,
@@ -432,20 +439,9 @@ test('linking: the issue replaces the words, the old description becomes a note,
       syncStatus: 'synced',
     },
   });
-  const entries = await send(lead, 'GET', `/tasks/${mine.id}/entries`);
-  const notes = entries.body.data.filter((e: Body) => e.type === 'note');
-  expect(notes.map((e: Body) => e.content)).toEqual(['What we know so far']);
-  const linkedEntry = entries.body.data.find(
-    (e: Body) => e.action === 'externalLinked',
-  );
-  expect(linkedEntry.changes).toEqual(
-    expect.arrayContaining([
-      { field: 'title', from: 'Our title', to: open.title },
-    ]),
-  );
 
   // Its title, description and status are the issue's; its owner and due time stay ours.
-  const version = linked.body.data.version as number;
+  const version = mine.version as number;
   const renamed = await send(lead, 'PATCH', `/tasks/${mine.id}`, {
     version,
     title: 'Ours again',
@@ -464,15 +460,6 @@ test('linking: the issue replaces the words, the old description becomes a note,
   });
   expect(fired.status).toBe(400);
   expect(fired.body.error.reason).toBe('TASK_EXTERNAL_READ_ONLY');
-
-  // One issue, one task.
-  const other = await task('Another');
-  const twice = await send(lead, 'POST', `/tasks/${other.id}/externalLink`, {
-    url: `${repo}#12`,
-  });
-  expect(twice.status).toBe(400);
-  expect(twice.body.error.reason).toBe('EXTERNAL_ALREADY_LINKED');
-  expect(twice.body.error.metadata.number).toBe(mine.number);
 
   // In the list too.
   const listed = await send(
@@ -497,22 +484,10 @@ test('linking: the issue replaces the words, the old description becomes a note,
   ).toBe(200);
 });
 
-test('a closed issue completes the task on linking', async ({ testApp }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
-  issue(repo, 3, { state: 'closed' });
-  const linked = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#3`,
-  });
-  expect(linked.status).toBe(200);
-  expect(linked.body.data.status).toBe('done');
-});
-
 test('a pull request shows as GitHub writes it and is named as one, while the key matches in lower case', async ({
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
+  const { lead, follow, repo } = await world(testApp);
   // GitHub answers in its own spelling of the owner and the repository, whatever was pasted.
   const [owner, name] = repo.split('/');
   const spelled = `${owner.toUpperCase()}/${name}`;
@@ -520,11 +495,8 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
     html_url: `${WEB}/${spelled}/pull/21`,
     pull_request: { url: `${WEB}/${spelled}/pull/21` },
   });
-  const linked = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#21`,
-  });
-  expect(linked.status).toBe(200);
-  expect(linked.body.data.external).toMatchObject({
+  const mine = await follow(`${repo}#21`);
+  expect(mine.external).toMatchObject({
     key: `${spelled}#21`,
     kind: 'pull',
     url: pull.html_url,
@@ -542,9 +514,10 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
   );
 
   // The same pull request in another spelling is still the one already followed.
-  const other = await task();
-  const again = await send(lead, 'POST', `/tasks/${other.id}/externalLink`, {
-    url: `${repo.toUpperCase()}#21`,
+  const again = await send(lead, 'POST', '/tasks', {
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalUrl: `${repo.toUpperCase()}#21`,
   });
   expect(again.status).toBe(400);
   expect(again.body.error.reason).toBe('EXTERNAL_ALREADY_LINKED');
@@ -563,51 +536,33 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
   ]);
 });
 
-test('opening an issue sends the task and follows it, without our attachment links', async ({
+test('a new issue opened as a task is created goes without our attachment links', async ({
   testApp,
 }) => {
   const { lead, repo } = await world(testApp);
+  const before = created.length;
   const made = await send(lead, 'POST', '/tasks', {
     title: 'New for GitHub',
     description: 'Look at ![shot.png](attachment://abc) please',
     ownerId: lead.user.id,
     dueAt: null,
+    externalRepo: repo,
   });
-  const before = created.length;
-  const opened = await send(
-    lead,
-    'POST',
-    `/tasks/${made.body.data.id}/externalIssue`,
-    { repo },
-  );
-  expect(opened.status).toBe(200);
+  expect(made.status).toBe(201);
   expect(created[before]).toEqual({
     title: 'New for GitHub',
     body: 'Look at shot.png please',
   });
-  expect(opened.body.data.external.key).toContain(`${repo}#`);
-  expect(opened.body.data.description).toBe('Look at shot.png please');
-
-  const again = await send(
-    lead,
-    'POST',
-    `/tasks/${made.body.data.id}/externalIssue`,
-    { repo },
-  );
-  expect(again.body.error.reason).toBe('TASK_ALREADY_EXTERNAL');
-  expect(created.length).toBe(before + 1);
+  expect(made.body.data.external.key).toContain(`${repo}#`);
 });
 
 test('the schedule follows the issue: title, closing with the tickets told, reopening, nothing older', async ({
   app,
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
+  const { lead, follow, repo } = await world(testApp);
   issue(repo, 20);
-  await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#20`,
-  });
+  const mine = await follow(`${repo}#20`);
   const read = async () =>
     (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data as Body;
 
@@ -644,12 +599,9 @@ test('a task losing its issue says so and tells the owner once; the connection f
   app,
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
+  const { lead, follow, repo } = await world(testApp);
   issue(repo, 30);
-  await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#30`,
-  });
+  const mine = await follow(`${repo}#30`);
   const read = async () =>
     (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data as Body;
 
@@ -690,12 +642,9 @@ test('the webhook takes only what is signed, and applies issues', async ({
   app,
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
+  const { lead, follow, repo } = await world(testApp);
   issue(repo, 40);
-  await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#40`,
-  });
+  const mine = await follow(`${repo}#40`);
   const secret = appService(app).open(
     String((await appService(app).app()).webhookSecret),
   );
@@ -873,26 +822,15 @@ test('a task can follow an issue from its creation, or is not created at all', a
   expect(off.body.error.reason).toBe('GITHUB_NOT_CONNECTED');
 });
 
-test('with the connection off, tasks offer no link and the webhook is refused', async ({
+test('with the connection off, the webhook is refused', async ({
   app,
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task();
-  expect(mine.linkable).toEqual({
-    platform: 'github',
-    defaultRepo: 'noco/app',
-  });
+  const { lead } = await world(testApp);
   await send(lead, 'PUT', '/supportGithub', {
     defaultRepo: null,
     enabled: false,
   });
-  const off = await send(lead, 'GET', `/tasks/${mine.id}`);
-  expect(off.body.data.linkable).toBeNull();
-  const refused = await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#1`,
-  });
-  expect(refused.body.error.reason).toBe('GITHUB_NOT_CONNECTED');
   expect((await webhook(app, 'x', 'issues', {})).status).toBe(401);
 });
 
@@ -900,16 +838,9 @@ test('disconnecting forgets the token and the secret, while followed tasks keep 
   app,
   testApp,
 }) => {
-  const { lead, agent, task, repo } = await world(testApp);
-  const mine = await task();
+  const { lead, agent, follow, repo } = await world(testApp);
   issue(repo, 4, { title: 'Export fails on large files' });
-  expect(
-    (
-      await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-        url: `${repo}#4`,
-      })
-    ).status,
-  ).toBe(200);
+  const mine = await follow(`${repo}#4`);
   const before = (await send(lead, 'GET', '/supportGithub/webhookSetup')).body
     .data.secret;
 
@@ -924,7 +855,6 @@ test('disconnecting forgets the token and the secret, while followed tasks keep 
   expect((await webhook(app, 'x', 'issues', {})).status).toBe(401);
   const kept = await send(lead, 'GET', `/tasks/${mine.id}`);
   expect(kept.body.data.title).toBe('Export fails on large files');
-  expect(kept.body.data.linkable).toBeNull();
 
   // Connecting again is the first time over: the token is asked for, and the webhook gets a new secret.
   expect(
@@ -947,12 +877,9 @@ test("the demo's tasks are never read from GitHub, nor changed by its webhook", 
   app,
   testApp,
 }) => {
-  const { lead, task, repo } = await world(testApp);
-  const mine = await task('Our title');
+  const { lead, follow, repo } = await world(testApp);
   issue(repo, 50, { title: 'As the story says' });
-  await send(lead, 'POST', `/tasks/${mine.id}/externalLink`, {
-    url: `${repo}#50`,
-  });
+  const mine = await follow(`${repo}#50`);
   // Tracked as the demo import tracks what it writes.
   await app.container
     .resolve(databaseManagerToken)

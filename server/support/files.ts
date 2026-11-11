@@ -343,21 +343,6 @@ export async function attachableFiles(
   );
 }
 
-/** A record's files: its own, as `attachFiles` left them. */
-export async function heldFiles(
-  connection: DatabaseConnection,
-  ownerType: FileOwner,
-  ownerId: string,
-): Promise<readonly Row[]> {
-  const rows: Row[] = await connection.query
-    .selectFrom(FILES_COLLECTION)
-    .selectAll()
-    .where('ownerType', '=', ownerType)
-    .where('ownerId', '=', ownerId)
-    .execute();
-  return rows;
-}
-
 /** The bytes of these files, read from the disk; nothing when the disk is not there. */
 export async function fileContents(
   rows: readonly Row[],
