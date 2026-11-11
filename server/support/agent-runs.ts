@@ -23,6 +23,7 @@ export const AGENT_CAPABILITIES = [
   'review',
   'insight',
   'nextStep',
+  'translate',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -191,7 +192,30 @@ export async function queueTicketAgentRuns(
 ): Promise<void> {
   await contained(connection, ticketId, async (savepoint) => {
     await queueTriage(savepoint, ticketId, now);
+    await queueTranslation(savepoint, ticketId, null, now);
     if (source !== 'manual') await queueCustomerReply(savepoint, ticketId, now);
+  });
+}
+
+/**
+ * Queues the translation of what a customer wrote, a ticket's opening (`entryId` null) or one of their messages, while
+ * translating is on. Whether it needs translating is the run's to find, as the language is.
+ */
+async function queueTranslation(
+  connection: DatabaseConnection,
+  ticketId: string,
+  entryId: string | null,
+  now: Date,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.translate === 'off') return;
+  await insertRun(connection, {
+    capability: 'translate',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    sourceEntryId: entryId,
+    now,
   });
 }
 
@@ -203,8 +227,10 @@ export async function reconsiderAfterCustomerMessage(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
+  entryId?: string,
 ): Promise<void> {
   await contained(connection, ticketId, async (savepoint) => {
+    if (entryId) await queueTranslation(savepoint, ticketId, entryId, now);
     const { updatedCount } = await savepoint.query
       .updateTable('supportAgentSuggestions')
       .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })

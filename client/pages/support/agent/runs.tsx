@@ -17,6 +17,7 @@ import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
 import type { Priority } from '../values.js';
+import { useLanguageName } from '../languages.js';
 
 type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 
@@ -77,6 +78,9 @@ interface AgentRun {
       readonly reason: string;
       readonly note: string;
     } | null;
+    /** For a translation: the language found (null for none) and any asked for; `text` is the translation. */
+    readonly language?: string | null;
+    readonly requested?: string | null;
   } | null;
   readonly createdAt: string;
 }
@@ -94,6 +98,23 @@ const TONES: Readonly<
 /** What came of a run: what it found, or why it found nothing. */
 function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   const { t } = useTranslation();
+  const languageName = useLanguageName();
+  if (run.result && 'language' in run.result)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.language
+          ? t('agentRuns.translation.language', {
+              language: languageName(run.result.language),
+            })
+          : t('agentRuns.translation.noWords')}
+        {run.result.requested
+          ? ` · ${t('agentRuns.translation.requested', {
+              language: languageName(run.result.requested),
+            })}`
+          : ''}
+        {run.result.text ? ` · ${run.result.text}` : ''}
+      </p>
+    );
   if (run.result?.themes)
     return (
       <p className='w-72 text-xs whitespace-normal text-muted-foreground'>

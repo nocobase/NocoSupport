@@ -29,6 +29,7 @@ import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
+import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
 
@@ -49,6 +50,8 @@ interface Setting {
     readonly review: 'on' | 'off';
     readonly insights: 'on' | 'off';
     readonly nextStep: 'on' | 'off';
+    readonly translate: 'on' | 'off';
+    readonly workingLanguage: string;
     readonly customerTrust: Bar;
   };
 }
@@ -102,6 +105,7 @@ interface CapabilitySkill {
     | 'review'
     | 'insight'
     | 'nextStep'
+    | 'translate'
     | 'assistant';
   readonly slug: string;
   readonly skillId: string | null;
@@ -213,6 +217,15 @@ function Form({
   const [review, setReview] = useState(setting.values.review);
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
+  const [translate, setTranslate] = useState(setting.values.translate);
+  const [workingLanguage, setWorkingLanguage] = useState(
+    setting.values.workingLanguage,
+  );
+  const languageName = useLanguageName();
+  // A language saved before the list changed stays on view, so that saving something else keeps it.
+  const languages = TEAM_LANGUAGES.some((tag) => tag === workingLanguage)
+    ? [...TEAM_LANGUAGES]
+    : [...TEAM_LANGUAGES, workingLanguage];
   const [sample, setSample] = useState(
     String(setting.values.customerTrust.sample),
   );
@@ -277,6 +290,8 @@ function Form({
             review,
             insights,
             nextStep,
+            translate,
+            workingLanguage,
             customerTrust: bar,
           },
         },
@@ -373,6 +388,53 @@ function Form({
             </FieldLabel>
             <FieldDescription>
               {t('agentSettings.enabledHint')}
+            </FieldDescription>
+          </div>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='agent-language'>
+            {t('agentSettings.workingLanguage')}
+          </FieldLabel>
+          <Select
+            value={workingLanguage}
+            disabled={!editable}
+            items={Object.fromEntries(
+              languages.map((tag) => [tag, languageName(tag)]),
+            )}
+            onValueChange={(value) => {
+              if (value) setWorkingLanguage(value);
+            }}
+          >
+            <SelectTrigger id='agent-language' className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {languages.map((tag) => (
+                  <SelectItem key={tag} value={tag}>
+                    {languageName(tag)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            {t('agentSettings.workingLanguageHint')}
+          </FieldDescription>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='agent-translate'
+            disabled={!editable}
+            checked={translate === 'on'}
+            onCheckedChange={(checked) => setTranslate(checked ? 'on' : 'off')}
+          />
+          <div className='flex flex-col gap-1'>
+            <FieldLabel htmlFor='agent-translate'>
+              {t('agentSettings.translate')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('agentSettings.translateHint')}
             </FieldDescription>
           </div>
         </Field>

@@ -1,0 +1,82 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { LanguagesIcon } from 'lucide-react';
+import { type ReactElement, useState } from 'react';
+
+import { LongText } from '#components/long-text';
+import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
+
+import { EntryMarkdown } from '../../attachments/entry-markdown.js';
+import type { AttachedFile } from '../../attachments/types.js';
+import { useLanguageName } from '../../languages.js';
+import type { Translation } from './translation-data.js';
+
+/**
+ * Under what a customer wrote: its translation into the team's language, marked as one and from which language, which
+ * the reader can fold away; the original above it stays as it was. Nothing when it needed none.
+ */
+export function TranslationBlock({
+  translation,
+  files,
+}: {
+  readonly translation: Translation | undefined;
+  /** The message's files, which links in the translation may show. */
+  readonly files?: readonly AttachedFile[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  const [open, setOpen] = useState(true);
+  if (!translation) return null;
+  if (translation.state === 'pending')
+    return (
+      <p
+        role='status'
+        className='flex items-center gap-1.5 text-xs text-muted-foreground'
+      >
+        <Spinner className='size-3.5' />
+        {t('tickets.translation.pending')}
+      </p>
+    );
+  if (translation.state === 'failed')
+    return (
+      <p className='text-xs text-muted-foreground'>
+        {t('tickets.translation.failed')}
+      </p>
+    );
+  if (!translation.text && !translation.title) return null;
+  const from = translation.language
+    ? t('tickets.translation.from', {
+        language: languageName(translation.language),
+      })
+    : t('tickets.translation.label');
+  return (
+    <div className='flex flex-col gap-1 border-t border-foreground/10 pt-1.5'>
+      <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+        <LanguagesIcon aria-hidden='true' className='size-3.5' />
+        <span>{from}</span>
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='h-auto p-0 text-xs text-muted-foreground'
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? t('tickets.translation.hide') : t('tickets.translation.show')}
+        </Button>
+      </div>
+      {open ? (
+        <div className='min-w-0'>
+          {translation.title ? (
+            <p className='font-medium'>{translation.title}</p>
+          ) : null}
+          {translation.text ? (
+            <LongText lines={5}>
+              <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
+            </LongText>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

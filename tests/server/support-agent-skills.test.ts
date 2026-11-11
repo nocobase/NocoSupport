@@ -159,6 +159,8 @@ test('the shipped skills are in the library from the start, and a run follows th
     values: {
       enabled: true,
       model: { modelService: service.name, model: 'fake-chat' },
+      // Its own tests: here the model answers only what each test asks of it.
+      translate: 'off',
     },
   });
   const company = (
@@ -272,7 +274,7 @@ test('the Agent settings name each capability’s skill, for those who may read 
   expect((await send(agent, 'GET', '/supportAgentSkills')).status).toBe(403);
   const listed = await send(lead, 'GET', '/supportAgentSkills');
   expect(listed.status).toBe(200);
-  expect(listed.body.data).toHaveLength(10);
+  expect(listed.body.data).toHaveLength(11);
   // Untouched by the tests before: as it was put there.
   expect(
     listed.body.data.find((row: Body) => row.capability === 'insight'),

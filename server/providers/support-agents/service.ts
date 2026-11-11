@@ -86,6 +86,13 @@ import {
 } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
+  parseTranslation,
+  translationRequest,
+  translationSubject,
+  writeTranslation,
+} from './translate.js';
+import { languageName } from '../../support/languages.js';
+import {
   InvalidModelOutput,
   parseTriage,
   triagePrompt,
@@ -108,6 +115,22 @@ const MOST_OUTPUT_TOKENS = 4000;
  * week it was found to spend them all and answer nothing, and to take over 90 seconds with more. Within the lease.
  */
 const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
+/**
+ * What an agent writes for the team rather than for a customer: it is written in the team's working language whatever
+ * language the ticket is in. A reply, a draft and a follow-up are the customer's, in theirs.
+ */
+const FOR_THE_TEAM = new Set([
+  'triage',
+  'summary',
+  'nextStep',
+  'grouping',
+  'insight',
+  'review',
+]);
+
+/** Said after a skill and its rules, so that it holds whatever language they or the ticket are in. */
+const inTeamLanguage = (team: string): string =>
+  `The team's working language is ${languageName(team)} (\`${team}\`). Write what the answer tells the team in ${languageName(team)}, whatever language the ticket, the instructions above or the examples are in; anything addressed to the customer stays in the customer's language. JSON keys and ids stay as they are.`;
 export const MOST_OUTPUT_TOKENS_OVER_MANY = 16_000;
 const MODEL_TIMEOUT_OVER_MANY_MS = 4 * 60_000;
 
@@ -284,9 +307,9 @@ export class SupportAgentService {
     // Turned off since it was queued: no more calls are made in its name.
     if (!values.enabled) return this.finish(id, 'skipped', 'agentDisabled');
     if (!values.model) return this.fail(run, 'config', new Date());
-    const { model } = values;
+    const { model, workingLanguage } = values;
     try {
-      const work = await this.prepare(run, model);
+      const work = await this.prepare(run, model, workingLanguage);
       if (!work) return await this.finish(id, 'skipped', 'ticketGone');
       await this.root()
         .query.updateTable('supportAgentRuns')
@@ -304,7 +327,10 @@ export class SupportAgentService {
         return;
       }
       const { text } = await this.gateway().generate({
-        system: work.system,
+        system:
+          work.system && FOR_THE_TEAM.has(str(run.capability))
+            ? `${work.system}\n\n${inTeamLanguage(workingLanguage)}`
+            : work.system,
         prompt: work.prompt,
         model,
         source: `nocosupport.${str(run.capability)}`,
@@ -350,6 +376,7 @@ export class SupportAgentService {
   private async prepare(
     run: Row,
     model: { readonly modelService: string; readonly model: string },
+    team: string,
   ): Promise<{
     readonly system?: string;
     readonly prompt: string;
@@ -361,6 +388,39 @@ export class SupportAgentService {
   } | null> {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
+    if (run.capability === 'translate') {
+      const entryId = str(run.sourceEntryId) || null;
+      const skill = await this.skill('message-translation');
+      const subject = await translationSubject(this.root(), ticketId, entryId);
+      if (!subject) return null;
+      const finish = async (
+        tx: DatabaseConnection,
+        result: ReturnType<typeof parseTranslation>,
+      ) => {
+        await this.finish(id, 'succeeded', null, result, tx);
+        await writeTranslation(tx, { id }, subject, team, result, new Date());
+      };
+      // Nothing written: no language to find and nothing to translate.
+      if (!subject.text.trim() && !subject.title?.trim())
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          sourceEntryId: entryId,
+          answered: (tx) =>
+            finish(tx, {
+              language: null,
+              requested: null,
+              title: null,
+              text: null,
+            }),
+        };
+      return {
+        ...translationRequest(skill.text, subject, team),
+        skillVersion: skill.version,
+        sourceEntryId: entryId,
+        finish: (tx, text) => finish(tx, parseTranslation(text, subject, team)),
+      };
+    }
     if (run.capability === 'nextStep') {
       const skill = await this.skill('next-step');
       const subject = await nextStepSubject(this.root(), ticketId);

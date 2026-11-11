@@ -341,6 +341,8 @@ const ticketFields = [
   'slaWarnAt',
   'slaDueAt',
   'slaBreached',
+  'customerLanguage',
+  'customerLanguageSource',
   'createdAt',
   'updatedAt',
 ] as const;

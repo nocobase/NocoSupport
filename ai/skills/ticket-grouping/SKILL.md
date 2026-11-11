@@ -15,7 +15,7 @@ You are given the open tickets of the last two weeks, each with a company letter
 
 ## What to write
 
-- `theme`: a short name for the problem as a task title, such as "报表导出超时". In the language of the tickets.
+- `theme`: a short name for the problem as a task title, such as "报表导出超时". In the team's working language.
 - `reason`: one or two sentences on what the tickets have in common, naming the symptom they share, for the owner to judge.
 - `task`: the number of an open task that is clearly about this same problem, or null. A task about something nearby is not it.
 

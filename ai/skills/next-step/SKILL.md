@@ -23,7 +23,7 @@ Choose at most three actions from the list you are given, in the order to do the
 
 ## The reason
 
-One short sentence, in the language of the ticket, at most about 30 Chinese characters or 20 English words: why this, now. Point at what in the ticket calls for it.
+One short sentence, in the team's working language, at most about 30 Chinese characters or 20 English words: why this, now. Point at what in the ticket calls for it.
 
 ## What not to do
 

@@ -656,7 +656,12 @@ export async function appendEntry(
     customerVisible: entry.customerVisible ?? false,
   });
   if (entry.type === 'customerMessage')
-    await reconsiderAfterCustomerMessage(connection, entry.ticketId, entry.at);
+    await reconsiderAfterCustomerMessage(
+      connection,
+      entry.ticketId,
+      entry.at,
+      str(record.id),
+    );
   // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
   if (entry.customerVisible)
     await connection.repository('tickets').updateMany({

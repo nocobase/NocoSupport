@@ -82,6 +82,16 @@ export const AgentSettings = z.strictObject({
   insights: z.enum(['on', 'off']).default('on'),
   /** Whether a ticket's page says what to do next, from the actions its page offers, for anyone to take or dismiss. */
   nextStep: z.enum(['on', 'off']).default('on'),
+  /** Whether what customers write in another language than the team's is translated into the team's as it arrives. */
+  translate: z.enum(['on', 'off']).default('on'),
+  /**
+   * The team's working language, a BCP 47 tag: what customers write is translated into it, and every text an agent writes
+   * for the team (summaries, triage reasons, next steps, themes) is in it. What goes to a customer is in theirs.
+   */
+  workingLanguage: z
+    .string()
+    .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
+    .default('zh-CN'),
   /**
    * What sending directly needs, read again before every reply: of the latest `sample` drafts a person decided, at least
    * `unchangedPercent` went out as drafted. Below it the agent drafts for a person again until the figures recover.
@@ -192,6 +202,8 @@ export const SETTINGS = {
       review: 'off',
       insights: 'on',
       nextStep: 'on',
+      translate: 'on',
+      workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },
     } satisfies AgentSettings,
   },

@@ -152,6 +152,11 @@ const AgentRun = z
         sent: z.boolean().optional().meta({
           description: 'Whether the customer agent sent the reply itself.',
         }),
+        language: z.string().nullable().optional().meta({
+          description:
+            'For a translation, the language the customer wrote their own words in (null for none), and `requested`, one they asked to be answered in; `text` is the translation, absent when none was needed.',
+        }),
+        requested: z.string().nullable().optional(),
         held: z.enum(HELD_REASONS).optional().meta({
           description:
             'Why a reply it was allowed to send waited for a person: the figures fell short (`trust`), a person had already answered (`personReplied`), or it did not rest on the help center (`notGrounded`).',
@@ -660,6 +665,15 @@ export function agentRunRoutes(
               }),
             ),
             proposed: Number(result.proposed ?? 0),
+          };
+        // A translation: the language found, any asked for, and the translation, none when it needed none.
+        if ('language' in result)
+          return {
+            language:
+              typeof result.language === 'string' ? result.language : null,
+            requested:
+              typeof result.requested === 'string' ? result.requested : null,
+            ...(typeof result.text === 'string' ? { text: result.text } : {}),
           };
         if (typeof result.text === 'string')
           return {
@@ -1295,6 +1309,124 @@ export function agentRunRoutes(
                     },
                   ];
                 }),
+        },
+      });
+    },
+  );
+
+  routes.get(
+    '/tickets/:ticketId/translations',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'What the customer wrote on a ticket, translated',
+      operationId: 'listTicketTranslations',
+      description:
+        'The ticket’s opening (`sourceKey` `ticket`) and each customer message translated into the team’s working language, with the language the customer wrote it in, for the staff timeline. Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': listResponse(
+          z.object({
+            sourceKey: z.string(),
+            state: z.enum(['pending', 'ready', 'failed']),
+            language: z.string().nullable(),
+            title: z.string().nullable(),
+            text: z.string().nullable(),
+          }),
+          z.object({
+            enabled: z.boolean().meta({
+              description: 'Whether translating is on.',
+            }),
+            teamLanguage: z.string(),
+            customerLanguage: z.string().nullable(),
+            customerLanguageSource: z
+              .enum(['detected', 'requested', 'person'])
+              .nullable()
+              .meta({
+                description:
+                  'Whether the language to answer in was found in what the customer wrote, asked for by them, or chosen by a person.',
+              }),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const ticket = await viewable(c, ticketId);
+      const { values } = await readSetting(root(), 'agent');
+      const team = values.workingLanguage;
+      const [rows, runs] = await Promise.all([
+        root()
+          .query.selectFrom('supportTranslations')
+          .selectAll()
+          .where('ticketId', '=', ticketId)
+          .where('targetLanguage', '=', team)
+          .execute(),
+        root()
+          .query.selectFrom('supportAgentRuns')
+          .select(['sourceEntryId', 'status'])
+          .where('ticketId', '=', ticketId)
+          .where('capability', '=', 'translate')
+          .orderBy('id')
+          .execute(),
+      ]);
+      // The latest run of each piece says whether one is on its way or the last one failed.
+      const latest = new Map<string, string>();
+      for (const run of runs)
+        latest.set(str(run.sourceEntryId) || 'ticket', str(run.status));
+      const items = new Map<
+        string,
+        {
+          sourceKey: string;
+          state: 'pending' | 'ready' | 'failed';
+          language: string | null;
+          title: string | null;
+          text: string | null;
+        }
+      >();
+      for (const row of rows)
+        items.set(str(row.sourceKey), {
+          sourceKey: str(row.sourceKey),
+          state: 'ready',
+          language: str(row.language) || null,
+          title: str(row.title) || null,
+          text: str(row.text) || null,
+        });
+      for (const [sourceKey, status] of latest) {
+        const state =
+          status === 'queued' || status === 'running'
+            ? 'pending'
+            : status === 'failed' && !items.has(sourceKey)
+              ? 'failed'
+              : null;
+        if (state)
+          items.set(sourceKey, {
+            ...(items.get(sourceKey) ?? {
+              sourceKey,
+              language: null,
+              title: null,
+              text: null,
+            }),
+            state,
+          });
+      }
+      const source = str(ticket.customerLanguageSource);
+      return c.json({
+        data: [...items.values()],
+        meta: {
+          enabled: values.enabled && values.translate === 'on',
+          teamLanguage: team,
+          customerLanguage: str(ticket.customerLanguage) || null,
+          customerLanguageSource:
+            source === 'detected' ||
+            source === 'requested' ||
+            source === 'person'
+              ? source
+              : null,
         },
       });
     },

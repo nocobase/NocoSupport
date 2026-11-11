@@ -16,7 +16,7 @@ You are given the tickets that came in this week. The team reads a short summary
 
 ## What to write
 
-- `theme`: a short name a team would use, in the language of the tickets.
+- `theme`: a short name a team would use, in the team's working language.
 - `note`: one sentence the team can act on: what the tickets share, and if it is clear, what would stop them, such as a help article or a fix.
 
 Name the few themes that matter most rather than many small ones.

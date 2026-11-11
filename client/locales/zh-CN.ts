@@ -847,6 +847,12 @@ const zhCN: AppResource = {
       auto: '直接发送（注明由 AI 回复）',
     },
     summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
+    workingLanguage: '团队工作语言',
+    workingLanguageHint:
+      '客户的外语消息会翻译成这种语言；摘要、分诊理由、下一步建议等给团队看的内容也用它。给客户的回复仍用客户的语言。',
+    translate: '翻译客户消息',
+    translateHint:
+      '客户用其他语言来信时，自动翻译成团队工作语言，译文显示在原文下面，原文保留。只有外语消息会调用模型。',
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
@@ -928,6 +934,11 @@ const zhCN: AppResource = {
     group_one: '{{theme}}（{{count}} 张工单）',
     group_other: '{{theme}}（{{count}} 张工单）',
     noGroups: '没有发现同类问题',
+    translation: {
+      language: '客户用{{language}}',
+      noWords: '没有客户自己的话',
+      requested: '要求用{{language}}回复',
+    },
     sent: '已直接发送',
     held: {
       trust: '数据未达标，改为起草',
@@ -947,6 +958,7 @@ const zhCN: AppResource = {
       review: '质检',
       insight: '每周洞察',
       nextStep: '下一步',
+      translate: '翻译',
     },
     statuses: {
       queued: '排队中',
@@ -2590,6 +2602,14 @@ const zhCN: AppResource = {
       statusUnavailable: '暂时无法修改状态。',
       statusForbidden: '你没有修改状态的权限。',
       noServices: '没有可选的服务',
+    },
+    translation: {
+      label: '机器翻译',
+      from: '译自{{language}} · 机器翻译',
+      pending: '正在翻译…',
+      failed: '没能翻译这条消息',
+      hide: '收起译文',
+      show: '显示译文',
     },
     timeline: {
       label: '时间线',

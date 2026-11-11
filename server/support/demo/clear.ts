@@ -321,6 +321,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'supportKnowledgeGaps',
       'supportReplyReviews',
       'supportAgentSuggestions',
+      'supportTranslations',
       'supportAgentRuns',
     ])
       await deleteWhere(connection, table, 'ticketId', tickets);

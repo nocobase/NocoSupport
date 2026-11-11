@@ -905,6 +905,12 @@ const enUS = {
       'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
+    workingLanguage: 'Team working language',
+    workingLanguageHint:
+      'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it. Replies to customers stay in the customer’s language.',
+    translate: 'Translate customer messages',
+    translateHint:
+      'When a customer writes in another language, their message is translated into the team’s working language and shown under the original, which is kept. Only messages in another language call the model.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -976,6 +982,11 @@ const enUS = {
     group_one: '{{theme}} ({{count}} ticket)',
     group_other: '{{theme}} ({{count}} tickets)',
     noGroups: 'No shared problem found',
+    translation: {
+      language: 'Written in {{language}}',
+      noWords: 'No words of the customer’s own',
+      requested: 'Asked to be answered in {{language}}',
+    },
     sent: 'sent directly',
     held: {
       trust: 'drafted: the figures fall short',
@@ -995,6 +1006,7 @@ const enUS = {
       review: 'Review',
       insight: 'Weekly insight',
       nextStep: 'Next step',
+      translate: 'Translation',
     },
     statuses: {
       queued: 'Queued',
@@ -2787,6 +2799,14 @@ const enUS = {
       statusUnavailable: "The status can't be changed right now.",
       statusForbidden: "You don't have permission to change the status.",
       noServices: 'No services to choose from',
+    },
+    translation: {
+      label: 'Machine translation',
+      from: 'Translated from {{language}} · machine translation',
+      pending: 'Translating…',
+      failed: 'This message could not be translated',
+      hide: 'Hide translation',
+      show: 'Show translation',
     },
     timeline: {
       label: 'Timeline',

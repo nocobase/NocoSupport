@@ -132,6 +132,8 @@ async function world(testApp: TestApp) {
       values: {
         enabled,
         model: { modelService: service.name, model: 'fake-chat' },
+        // Translation has tests of its own; here the model answers only what each test asks of it.
+        translate: 'off',
       },
     });
     expect(saved.status).toBe(200);
@@ -183,6 +185,8 @@ test('reading runs and turning the agents on need the settings item', async ({
     review: 'off',
     insights: 'on',
     nextStep: 'on',
+    translate: 'on',
+    workingLanguage: 'zh-CN',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
   const refused = await send(lead, 'PUT', '/supportSettings/agent', {
@@ -1309,6 +1313,7 @@ async function customerAgent(
       triage: 'off',
       summary: 'off',
       customerAgent: mode,
+      translate: 'off',
     },
   });
   expect(saved.status).toBe(200);

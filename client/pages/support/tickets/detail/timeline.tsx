@@ -46,6 +46,12 @@ import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketDetail } from '../types.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
+import { TranslationBlock } from './translation.js';
+import {
+  OPENING,
+  type Translation,
+  useTicketTranslations,
+} from './translation-data.js';
 import { TriageActivity } from './agent-triage.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
@@ -88,6 +94,8 @@ export function Timeline({
   const { entries, refs } = timeline;
   // Read again with the timeline: a write, a refresh or a new message moves `entries`.
   const triages = useTriages(ticket.id, entries);
+  // What the customer wrote in another language than the team's, translated; read again with the timeline too.
+  const translations = useTicketTranslations(ticket.id, entries);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -193,6 +201,7 @@ export function Timeline({
         ticket={ticket}
         contactName={contactName}
         format={format}
+        translation={translations.get(entry.id)}
         onEntryEdited={timeline.replaceEntry}
       />
     </li>
@@ -228,6 +237,12 @@ export function Timeline({
                 name: contactName,
               }}
               files={ticket.descriptionFiles}
+              footer={
+                <TranslationBlock
+                  translation={translations.get(OPENING)}
+                  files={ticket.descriptionFiles}
+                />
+              }
             >
               {ticket.description ?? ''}
             </MessageCard>
@@ -276,6 +291,7 @@ function EntryItem({
   ticket,
   contactName,
   format,
+  translation,
   onEntryEdited,
 }: {
   readonly entry: Entry;
@@ -283,6 +299,8 @@ function EntryItem({
   readonly ticket: TicketDetail;
   readonly contactName: string;
   readonly format: TicketFormat;
+  /** A customer's message in another language than the team's, translated. */
+  readonly translation?: Translation;
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -393,8 +411,13 @@ function EntryItem({
         files={entry.files}
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
-          fullBody || bodyMissing || quoteHiddenUrl || refusedFiles?.length ? (
+          translation ||
+          fullBody ||
+          bodyMissing ||
+          quoteHiddenUrl ||
+          refusedFiles?.length ? (
             <>
+              <TranslationBlock translation={translation} files={entry.files} />
               {quoteHiddenUrl ? (
                 <QuoteHiddenNotice url={quoteHiddenUrl} />
               ) : null}
