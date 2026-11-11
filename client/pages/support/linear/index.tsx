@@ -60,7 +60,7 @@ export default function LinearPage(): ReactElement {
   return (
     <PageContainer>
       {/* As wide as the form below, so the description wraps where the fields end. */}
-      <div className='max-w-xl'>
+      <div className='max-w-2xl'>
         <PageHeader
           compact
           media={<IntegrationTile icon={LinearMark} size='sm' />}
@@ -196,7 +196,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-xl'
+        className='max-w-2xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -405,7 +405,7 @@ function WebhookSetup({
   }
 
   return (
-    <section className='mb-8 flex max-w-xl flex-col gap-3'>
+    <section className='mb-8 flex max-w-2xl flex-col gap-3'>
       <div>
         <h2 className='text-base font-medium'>{t('linear.webhook')}</h2>
         <p className='text-sm text-muted-foreground'>
