@@ -35,6 +35,7 @@ import {
   type MailboxInput,
 } from '../../providers/support-mail/service.js';
 import { readSetting } from '../../support/settings.js';
+import { sentRecipients } from '../../support/mail-recipients.js';
 import {
   MAILBOX_SETTINGS,
   PENDING_MAIL_SETTINGS,
@@ -196,6 +197,9 @@ const DeliveryView = z.object({
   deliveryError: z.unknown().optional(),
   canRetry: z.boolean().optional(),
   refreshUnavailable: z.boolean().optional(),
+  // Whom it went to and was copied to, once composed.
+  to: z.array(MailAddressView).optional(),
+  cc: z.array(MailAddressView).optional(),
 });
 const ignoreInput = z.object({
   // Also ignore its sender from now on: its address, or every address at its domain.
@@ -1626,6 +1630,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       async (c) => {
         const { ticketId } = c.req.valid('param');
         const deliveries = await service().deliveryStatuses(ticketId);
+        const sent = await sentRecipients(root(), deliveries);
         const followers = await root()
           .repository('supportMailFollowers')
           .findMany({
@@ -1668,7 +1673,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           });
         return c.json({
           data: {
-            deliveries: deliveries.map(readDelivery),
+            deliveries: deliveries.map((d) => ({
+              ...readDelivery(d),
+              ...sent.get(str(d.id)),
+            })),
             followers,
             mergedIntoId: ticket?.mergedIntoId ?? null,
             cutBodies: cut

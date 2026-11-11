@@ -1297,6 +1297,7 @@ async function createDemoTicket(
         key: `entry:${entryId}`,
         text: step.text,
         at,
+        to: contact,
       });
     if (step.kind === 'assign') {
       owner = step.to;

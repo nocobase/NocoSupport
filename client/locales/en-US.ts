@@ -1508,6 +1508,7 @@ const enUS = {
     },
     envelope: {
       from: 'From',
+      to: 'To',
       cc: 'Cc',
       ccMore: '{{count}} more',
     },

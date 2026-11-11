@@ -119,6 +119,9 @@ export interface Delivery {
   refreshUnavailable?: boolean;
   createdAt: string;
   deliveryError?: { rejectedRecipients?: readonly string[] };
+  /** Whom it went to and was copied to, once composed. */
+  to?: MailAddress[];
+  cc?: MailAddress[];
 }
 export interface TicketMail {
   deliveries: Delivery[];
@@ -150,5 +153,7 @@ export interface MailAddress {
 }
 export interface MailEnvelope {
   from: MailAddress | null;
+  /** Whom a reply was sent to; a customer's mail says only whom it was copied to. */
+  to?: MailAddress[];
   cc: MailAddress[];
 }

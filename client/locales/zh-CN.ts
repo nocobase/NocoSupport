@@ -1426,6 +1426,7 @@ const zhCN: AppResource = {
     },
     envelope: {
       from: '发件人',
+      to: '收件人',
       cc: '抄送',
       ccMore: '还有 {{count}} 位',
     },

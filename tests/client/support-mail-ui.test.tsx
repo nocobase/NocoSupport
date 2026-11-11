@@ -1327,6 +1327,30 @@ it('shows a long Cc list in part, with each name beside its address', async () =
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
+it('shows under a reply by mail whom it went to and was copied to', async () => {
+  await renderSupport(
+    <MailEnvelopeLine
+      envelope={{
+        from: null,
+        to: [{ address: 'ada@example.test', name: 'Ada' }],
+        cc: [{ address: 'partner@example.test' }],
+      }}
+    />,
+    { route: '/tickets/all/ticket-1', grants, api: () => ({ data: {} }) },
+  );
+  expect(
+    screen.queryByText(enUS.mail.envelope.from, { selector: 'dt' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByText(enUS.mail.envelope.to, { selector: 'dt' })
+      .nextElementSibling,
+  ).toHaveTextContent('Ada ada@example.test');
+  expect(
+    screen.getByText(enUS.mail.envelope.cc, { selector: 'dt' })
+      .nextElementSibling,
+  ).toHaveTextContent('partner@example.test');
+});
+
 it('says whom a reply by mail goes to, and changes its Cc in place to contacts or any address', async () => {
   const to = {
     contactId: 'contact-1',

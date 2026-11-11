@@ -198,6 +198,7 @@ export async function openedByMail(
     key: `ack:${rowId}`,
     text: str(mailbox.ack).replaceAll('{{number}}', String(input.number)),
     at: new Date(input.at.getTime() + 60_000),
+    to: input.contact,
   });
   return { first: mail, last: mail };
 }
@@ -248,6 +249,8 @@ export async function recordSent(
     key: string;
     text: string;
     at: Date;
+    /** The contact it went to, which the ticket shows under the reply. */
+    to: Row;
   },
 ): Promise<void> {
   const id = randomUUID();
@@ -262,7 +265,11 @@ export async function recordSent(
       providerMessageId: null,
       status: 'accepted',
       error: null,
-      compose: null,
+      // Only whom it went to: nothing was submitted.
+      compose: {
+        to: [{ address: str(input.to.email), name: str(input.to.name) }],
+        cc: [],
+      },
       text: input.text,
       createdAt: input.at,
     },

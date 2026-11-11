@@ -134,6 +134,8 @@ export async function readMailRecipients(
       f.and([
         f.string('ticketId').eq(ticketId),
         f.string('entryId').notEmpty(),
+        // A support mailbox's own sent copy maps a reply to its ticket; it is no mail the customer sent.
+        f.or([f.string('reason').empty(), f.string('reason').ne('MAIL_SENT')]),
       ]),
     select: (s) => s.fields('envelope', 'createdAt'),
     sort: (s) => [s.field('createdAt').asc()],
@@ -210,4 +212,61 @@ export async function setMailCc(
     values: { cc: JSON.stringify(cc), ccEditedAt: new Date() },
   });
   return readMailRecipients(connection, ticketId);
+}
+
+/** An address as sent, named as the contact who has it when exactly one does. */
+export interface SentAddress {
+  readonly address: string;
+  readonly name?: string;
+}
+
+/**
+ * Whom each send went to and was copied to, as composed when it was submitted: nothing for one not yet composed, as a
+ * send still waiting, or one recorded before sends kept it.
+ */
+export async function sentRecipients(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+): Promise<
+  Map<string, { to: readonly SentAddress[]; cc: readonly SentAddress[] }>
+> {
+  const composed = rows.flatMap((row) => {
+    const compose = parsed(row.compose) as {
+      to?: unknown;
+      cc?: unknown;
+    } | null;
+    if (!compose) return [];
+    const to = addressList(compose.to);
+    return to.length
+      ? [{ id: text(row.id), to, cc: addressList(compose.cc) }]
+      : [];
+  });
+  const addresses = [
+    ...new Set(
+      composed
+        .flatMap((item) => [...item.to, ...item.cc])
+        .map((item) => item.address),
+    ),
+  ];
+  const names = new Map<string, string[]>();
+  if (addresses.length)
+    for (const row of await connection.query
+      .selectFrom('contacts')
+      .select(['name', 'email'])
+      .where((eb) => eb(eb.fn.lower('email'), 'in', addresses))
+      .execute()) {
+      const address = normal(text(row.email));
+      names.set(address, [...(names.get(address) ?? []), text(row.name)]);
+    }
+  const named = (item: { address: string; name: string }): SentAddress => {
+    const known = names.get(item.address);
+    const name = known?.length === 1 ? known[0] : item.name;
+    return name ? { address: item.address, name } : { address: item.address };
+  };
+  return new Map(
+    composed.map((item) => [
+      item.id,
+      { to: item.to.map(named), cc: item.cc.map(named) },
+    ]),
+  );
 }

@@ -19,9 +19,9 @@ function Person({ person }: { readonly person: MailAddress }): ReactElement {
 }
 
 /**
- * Under a customer message that came by mail: the address it came from and whom it was copied to, as the mail had
- * them, labelled in a column of their own; the message's name says only which contact it is. A long Cc list shows its
- * first few and folds the rest behind a count.
+ * Under a message that went by mail, labelled in a column of their own: a customer's, the address it came from and whom
+ * it was copied to, as the mail had them; a reply's, whom it was sent to and copied to, as it was sent. The message's
+ * name says only who wrote it. A long Cc list shows its first few and folds the rest behind a count.
  */
 export function MailEnvelopeLine({
   envelope,
@@ -30,7 +30,8 @@ export function MailEnvelopeLine({
 }): ReactElement | null {
   const { t } = useTranslation();
   const [allCc, setAllCc] = useState(false);
-  if (!envelope.from && !envelope.cc.length) return null;
+  if (!envelope.from && !envelope.to?.length && !envelope.cc.length)
+    return null;
   const folded = allCc ? 0 : Math.max(0, envelope.cc.length - CC_SHOWN);
   const cc = folded ? envelope.cc.slice(0, CC_SHOWN) : envelope.cc;
   return (
@@ -40,6 +41,21 @@ export function MailEnvelopeLine({
           <dt>{t('mail.envelope.from')}</dt>
           <dd className='min-w-0 text-foreground/80 wrap-anywhere'>
             {envelope.from.address}
+          </dd>
+        </>
+      ) : null}
+      {envelope.to?.length ? (
+        <>
+          <dt>{t('mail.envelope.to')}</dt>
+          <dd className='flex min-w-0 flex-wrap gap-x-1'>
+            {envelope.to.map((person, index, all) => (
+              <span key={person.address} className='max-w-full wrap-anywhere'>
+                <Person person={person} />
+                {index < all.length - 1
+                  ? t('mail.ccSeparator').trimEnd()
+                  : null}
+              </span>
+            ))}
           </dd>
         </>
       ) : null}

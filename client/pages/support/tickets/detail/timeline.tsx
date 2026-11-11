@@ -438,6 +438,14 @@ function EntryItem({
         speaker={{ side: 'staff', id: entry.actorId ?? entry.id, name }}
         files={entry.files}
         status={delivery ? <DeliveryStatus delivery={delivery} /> : undefined}
+        // Whom the mail went to and was copied to, as it was sent.
+        byline={
+          delivery?.to?.length ? (
+            <MailEnvelopeLine
+              envelope={{ from: null, to: delivery.to, cc: delivery.cc ?? [] }}
+            />
+          ) : undefined
+        }
         footer={delivery ? <DeliveryProblem delivery={delivery} /> : undefined}
       >
         {entry.content ?? ''}

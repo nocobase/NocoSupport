@@ -116,6 +116,38 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
     { address: colleague.email },
     { address: stranger },
   ]);
+  // The ticket shows whom that reply went to and was copied to, named as contacts where they are.
+  const [delivery] = (
+    await send(w.admin, 'GET', `/tickets/${ticketId}/mail`)
+  ).body.data.deliveries.filter(
+    (item: { entryId: string | null }) => item.entryId,
+  );
+  expect(delivery).toMatchObject({
+    to: [{ address: w.customerEmail, name: w.contact.name }],
+    cc: [
+      { address: colleague.email, name: 'Colleague' },
+      { address: stranger },
+    ],
+  });
+  // The mailbox's own copy of that reply, read back from its Sent folder, is no mail from the customer.
+  await w.database.repository('supportMailMessages').createOne({
+    values: {
+      id: `sent-${w.num}`,
+      mailboxId: w.mailbox.id,
+      dedupKey: `sent-${w.num}`,
+      messageId: `sent-${w.num}`,
+      state: 'processed',
+      reason: 'MAIL_SENT',
+      snapshot: JSON.stringify({}),
+      ticketId,
+      entryId: String(delivery.entryId),
+      createdAt: new Date(Date.now() + 60_000),
+    },
+  });
+  expect((await send(w.admin, 'GET', path)).body.data).toMatchObject({
+    cc: [{ address: colleague.email }, { address: stranger }],
+    fromLatestMail: true,
+  });
 
   // A support mailbox is refused, and what is no address.
   const refused = await send(w.admin, 'PUT', `${path}/cc`, {
@@ -172,9 +204,10 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
     text: 'Still broken.',
   });
   await w.poll();
+  // Its two mails and the copy of the first answer.
   expect(
     await w.rows('supportMailMessages', { mailboxId: w.mailbox.id, ticketId }),
-  ).toHaveLength(2);
+  ).toHaveLength(3);
   expect((await send(w.admin, 'GET', path)).body.data).toMatchObject({
     cc: [{ contactId: other.id, name: 'Other', address: other.email }],
     fromLatestMail: true,
