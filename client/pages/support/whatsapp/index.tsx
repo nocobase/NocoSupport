@@ -32,6 +32,9 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { reasonOf, statusOf } from '../errors.js';
+import { ConnectionBadge } from '../im-channel/connection-badge.js';
+import { SetupGuide } from '../setup-guide.js';
+import { whatsappSteps } from '../setup-guides.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -202,9 +205,7 @@ function AppForm({
     <section className='mb-8 flex flex-col gap-3'>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('whatsapp.connection')}</h2>
-        <Badge variant='outline'>
-          {t(`imChannel.state.${app.connection.state}`)}
-        </Badge>
+        <ConnectionBadge state={app.connection.state} />
         {app.displayPhone ? (
           <span className='text-sm text-muted-foreground'>
             {t('whatsapp.number', { number: app.displayPhone })}
@@ -221,7 +222,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>{t('whatsapp.connectionHint')}</FieldDescription>
+          <SetupGuide steps={whatsappSteps(t)} defaultOpen={!app.configured} />
           <Field data-invalid={Boolean(errors.phoneNumberId)}>
             <FieldLabel htmlFor={`${FORM_ID}-phone`}>
               {t('whatsapp.phoneNumberId')}

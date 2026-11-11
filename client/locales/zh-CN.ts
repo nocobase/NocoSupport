@@ -4,13 +4,117 @@ import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  setupGuide: {
+    title: '设置步骤',
+    copy: '复制 {{value}}',
+    feishu: {
+      create:
+        '打开开放平台的开发者后台，点“创建企业自建应用”，填好名称和图标。',
+      bot: '进入应用，在“应用能力 → 添加应用能力”里找到“机器人”，点“添加”。',
+      scopes:
+        '在“开发配置 → 权限管理”里点“开通权限”，搜索并勾选下面三个权限，确认开通。',
+      threadScope:
+        '想让客户在话题里继续说话时不用 @机器人，再开通这个权限。它是敏感权限，应用会收到群里的所有消息，本系统只保存属于工单的。',
+      credentials:
+        '在“凭证与基础信息 → 应用凭证”里复制 App ID 和 App Secret，填到下面，选好版本（飞书或 Lark），点“保存并连接”。',
+      events:
+        '回到开放平台，在“事件与回调 → 事件配置”里把订阅方式改为“使用长连接接收事件”并保存，再点“添加事件”，选“接收消息”，确认添加。订阅方式要等上一步连接成功后才能保存。',
+      publish:
+        '在“应用发布 → 版本管理与发布”里点“创建版本”：可用范围要包含会拉机器人进群的同事；要进客户的外部群，在“对外共享”里勾选“允许机器人被添加到外部群中使用”（企业需已认证，否则是灰的）。保存后点“申请线上发布”，由管理员审核通过。权限、事件和机器人的改动都要发布新版本后才生效。',
+      group:
+        '在群设置的“群机器人”里添加这个应用，在群里 @它说一句话。群会出现在下面的列表里，给它绑定公司和默认联系人。',
+    },
+    slack: {
+      create:
+        '在 Slack 的应用管理页点“Create New App”，选从零创建（Blank app，旧界面叫 From scratch），填应用名称、选工作区。',
+      socket:
+        '在“Socket Mode”里打开 Enable Socket Mode，按提示生成 App-Level Token，权限选下面这个（之后也能在“Basic Information → App-Level Tokens”里找到）。以 xapp- 开头的就是下面的 App-Level Token。',
+      scopes: '在“OAuth & Permissions”的 Bot Token Scopes 里添加下面这些权限。',
+      events:
+        '在“Event Subscriptions”里打开事件，在 Subscribe to bot events 里添加下面这个事件。',
+      threads:
+        '想让客户在话题里继续说话时不用 @机器人，再添加下面两个权限和两个事件。应用会收到频道里的所有消息，本系统只保存属于工单的。',
+      install:
+        '在“OAuth & Permissions”里点“Install to Workspace”（以后改了权限要点 Reinstall）。OAuth Tokens 里以 xoxb- 开头的令牌就是下面的 Bot Token，和 App-Level Token 一起填进去保存。',
+      channel:
+        '在频道里邀请这个机器人并 @它说一句话。频道会出现在下面的列表里，给它绑定公司和默认联系人。',
+    },
+    whatsapp: {
+      create:
+        '在 Meta 开发者后台点“Create App”，用途选“Connect with customers through WhatsApp”，再选企业资产组合。这个应用只给本系统用：一个 Meta 应用只有一个回调地址。',
+      ids: '在应用的“API Setup”里选好专用的发件号码，复制它的电话号码 ID，以及 WhatsApp 企业账号 ID（新界面叫 Messaging account ID）。',
+      token:
+        '在 Meta 企业设置的“System Users”里新建系统用户，把这个应用和 WhatsApp 账号分配给它（完全控制），点“Generate token”，勾选下面三个权限，生成访问令牌。',
+      secret: '在应用的“Settings → Basic”里显示并复制 App Secret。',
+      save: '把电话号码 ID、企业账号 ID、访问令牌和应用密钥填到下面，保存。',
+      webhook:
+        '保存后，把下方“Webhook”里的回调地址和验证令牌填到应用的 Webhook 配置里（新应用在“Use cases → Customize → Configuration”，旧应用在“WhatsApp → Configuration”），验证通过后订阅下面这个字段。本系统需要有公网 HTTPS 地址。',
+      live: '按“Publish”里的要求把应用上线（Live），否则真实客户发来的消息 Meta 不会推送。',
+    },
+    discord: {
+      create: '打开 Discord 开发者后台，点“New Application”创建应用。',
+      token: '在“Bot”页面点“Reset Token”，复制机器人的 Token。',
+      intent:
+        '在同一页的 Privileged Gateway Intents 里打开“Message Content Intent”，否则机器人读不到子区里的内容，保存时也会被拒绝。',
+      save: '把 Token 填到下面，保存。',
+      invite: '保存后，打开下方显示的邀请链接，把机器人加到服务器。',
+      channel:
+        '在频道里 @机器人说一句话。频道会出现在下面的列表里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
+    },
+    teams: {
+      create:
+        '在 Azure 门户点“Create a resource”，搜索并创建“Azure Bot”，Microsoft App ID 的类型选“Single Tenant”（多租户已不能新建）。',
+      channel:
+        '创建后进入资源，在“Channels”里添加 Microsoft Teams，同意条款后点 Apply。',
+      secret:
+        '在“Configuration”里复制 Microsoft App ID 和 App Tenant ID，点 Microsoft App ID 旁的“Manage”，在“Certificates & secrets”里新建客户端密码，复制它的 Value。',
+      save: '把 Microsoft App ID、客户端密码和租户 ID 填到下面，保存。',
+      endpoint:
+        '保存后，把下方显示的消息终结点填到 Azure Bot 的“Configuration”→ Messaging endpoint。这个地址必须是公网 HTTPS。',
+      package:
+        '从下方下载应用包，在 Teams 里上传它并添加到团队，然后在频道里 @机器人说一句话，给频道绑定公司和默认联系人。',
+    },
+    wechat: {
+      api: '在企业微信管理后台打开“应用管理 → 微信客服”，点“API”，在“可调用接口的应用”里选一个自建应用，再把要接入的客服账号绑定给它。绑定后，企业微信原有的接待规则对这些账号不再生效。',
+      corpId: '在“我的企业 → 企业信息”最下方复制企业 ID。',
+      secret:
+        '在“应用管理 → 自建”里打开这个应用，查看并复制它的 Secret；它的可见范围要包含负责接待的同事，否则会报 60030。',
+      save: '把企业 ID 和应用 Secret 填到下面，保存。',
+      callback:
+        '保存后，把下方显示的 URL、Token 和 EncodingAESKey 填到这个应用的“接收消息 → 设置 API 接收”。企业微信保存时会校验地址：必须是公网可访问的域名（不能是 IP），且域名的备案主体要与企业一致或有关联。',
+      ip: '新建的自建应用必须在应用详情里配置“企业可信 IP”，填这台服务器的公网 IP，否则调用会报 60020。',
+      link: '在下方为客服账号获取链接，放到客户能看到的地方。',
+    },
+    github: {
+      token:
+        '在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens 里点“Generate new token”：Resource owner 选仓库所属的用户或组织，Repository access 选“Only select repositories”并选好仓库。',
+      permissions:
+        '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only。',
+      organization: '组织的仓库可能要等组织管理员批准这个令牌后才能用。',
+      save: '把令牌填到下面，保存，再选新建 Issue 的默认仓库。',
+    },
+    linear: {
+      key: '在 Linear 的 Settings → Security & access → Personal API keys 里新建 API Key，权限选读写，团队选要用的那些。',
+      save: '把 API Key 填到下面保存。任务按这个 API Key 能访问的团队新建和跟随 Issue。',
+    },
+    jira: {
+      token:
+        '在 Atlassian 账号设置 → 安全 → API 令牌里点“创建 API 令牌”（不要选带范围的那个），复制它。',
+      site: '准备好 Jira 站点地址（如 acme.atlassian.net）和创建令牌的这个账号的邮箱。',
+      save: '把站点地址、邮箱和 API Token 填到下面保存。任务能在这个账号看得到的项目里新建和跟随工作项。',
+    },
+    studio: {
+      key: '在 NocoStudio 的“设置 → API 密钥”里新建一个 API 密钥，复制它。',
+      server:
+        '准备好 NocoStudio 的地址，要包含应用路径，如 studio.nocobase.com/main。',
+      save: '把地址和 API 密钥填到下面保存。任务能在这个密钥看得到的项目里新建和跟随 Issue。',
+    },
+  },
   feishu: {
-    title: '飞书',
+    title: '飞书 / Lark',
     description:
       '客户在群里 @机器人 发起工单，在对应话题里继续沟通，客服在工单里回复。',
     connection: '连接',
-    connectionHint:
-      '在飞书开放平台创建企业自建应用，开启机器人能力，事件订阅选“长连接”并订阅“接收消息”。要进客户的外部群，还需在版本详情里开启“对外共享”。',
     appId: 'App ID',
     appSecret: 'App Secret',
     appSecretSaved: '已保存，不修改请留空',
@@ -18,12 +122,16 @@ const zhCN: AppResource = {
     appSecretRequired: '请填写 App Secret',
     domain: '版本',
     domains: { feishu: '飞书', lark: 'Lark（国际版）' },
-    enabled: '开启',
     save: '保存并连接',
     saved: '已保存',
+    disconnect: '断开连接',
+    disconnectTitle: '断开飞书 / Lark 连接？',
+    disconnectDescription:
+      '将关闭连接并删除已保存的 App Secret，群的绑定和已有工单保留。断开期间群里的消息收不到，工单的回复也发不出去，重新连接时需要再填一次 App Secret。',
+    disconnected: '已断开飞书 / Lark 连接',
     refused:
-      '飞书拒绝了这组凭据（错误码 {{code}}），请检查 App ID 和 App Secret。',
-    unreachable: '这台服务器连不上飞书，请检查网络。',
+      '飞书 / Lark 拒绝了这组凭据（错误码 {{code}}），请检查 App ID 和 App Secret，以及选的版本是否正确。',
+    unreachable: '这台服务器连不上飞书 / Lark，请检查网络。',
     secretsNotConfigured: '应用没有配置主密钥，无法保存 App Secret。',
     bot: '机器人：{{name}}',
     groups: '群',
@@ -138,8 +246,6 @@ const zhCN: AppResource = {
       refused: '这个模板现在不能发送，请同步后重试。',
     },
     connection: '连接',
-    connectionHint:
-      '用 Meta 官方的 Cloud API。在 Meta 开发者后台准备一个专用号码，填入电话号码 ID、系统用户的永久访问令牌和 App Secret。需要应用有公网 HTTPS 地址，Meta 才能推送消息。',
     phoneNumberId: '电话号码 ID',
     accessToken: '访问令牌',
     appSecret: 'App Secret',
@@ -172,8 +278,6 @@ const zhCN: AppResource = {
     description:
       '任务可以跟随 GitHub 上的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。',
     connection: '连接',
-    connectionHint:
-      '在 GitHub → Settings → Developer settings 创建令牌，授予所用仓库 Issue 的读写权限；任务要跟随 PR 的话，再授予 Pull requests 的读权限。组织的仓库可能要等组织管理员批准令牌后才能用。',
     token: '令牌',
     tokenRequired: '请输入令牌。',
     tokenSaved: '已保存，留空则不变。',
@@ -215,8 +319,6 @@ const zhCN: AppResource = {
     description:
       '任务可以跟随 Linear 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
     connection: '连接',
-    connectionHint:
-      '在 Linear → Settings → Security & access → Personal API keys 创建 API Key，权限选读写。任务按 API Key 能访问的团队新建和跟随 Issue。',
     token: 'API Key',
     tokenRequired: '请输入 API Key。',
     tokenSaved: '已保存，留空则不变。',
@@ -257,8 +359,6 @@ const zhCN: AppResource = {
     description:
       '任务可以跟随 Jira 上的工作项：标题、描述和状态以它为准，它进入“完成”类的状态后会通知关联工单的负责人。',
     connection: '连接',
-    connectionHint:
-      '在 Atlassian 账号设置 → 安全 → API 令牌（id.atlassian.com/manage-profile/security/api-tokens）创建 API Token，再填 Jira 站点地址和这个账号的邮箱。任务能在这个账号看得到的项目里新建和跟随工作项。',
     site: '站点地址',
     sitePlaceholder: 'acme.atlassian.net',
     siteRequired: '请输入站点地址。',
@@ -301,8 +401,6 @@ const zhCN: AppResource = {
     description:
       '任务可以跟随 NocoStudio 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
     connection: '连接',
-    connectionHint:
-      '在 NocoStudio 的“设置 → API 密钥”新建一个 API 密钥，再填 NocoStudio 的地址（包含应用路径，如 studio.nocobase.com/main）。任务能在这个密钥看得到的项目里新建和跟随 Issue。',
     server: '服务器地址',
     serverPlaceholder: 'studio.example.com/main',
     serverRequired: '请输入服务器地址。',
@@ -344,8 +442,6 @@ const zhCN: AppResource = {
     description:
       '客户在频道里 @机器人 发起工单，在对应话题里继续沟通，客服在工单里回复。Slack Connect 共享频道也可以。',
     connection: '连接',
-    connectionHint:
-      '在 api.slack.com 创建应用，开启 Socket Mode 并生成带 connections:write 的 App-Level Token。Bot Token 需要 app_mentions:read、chat:write、channels:read、groups:read、users:read，订阅 app_mention 事件。要不 @ 也能在话题里续聊，再加 channels:history、groups:history，订阅 message.channels、message.groups。',
     botToken: 'Bot Token',
     appToken: 'App-Level Token',
     tokenSaved: '已保存，不修改请留空',
@@ -368,8 +464,6 @@ const zhCN: AppResource = {
     description:
       '客户在频道里 @机器人 发起工单，在机器人开的子区里继续沟通，客服在工单里回复。',
     connection: '连接',
-    connectionHint:
-      '在 discord.com/developers 创建应用，添加机器人并复制它的 Token。在 Bot 页面打开 Message Content Intent，否则机器人读不到子区里的内容。',
     token: 'Bot Token',
     tokenSaved: '已保存，不修改请留空',
     tokenRequired: '请填写 Bot Token',
@@ -399,8 +493,6 @@ const zhCN: AppResource = {
     description:
       '客户在频道里 @机器人 发起工单，在对应的回复串里继续沟通，客服在工单里回复。只支持频道，不支持群聊。',
     connection: '连接',
-    connectionHint:
-      '创建单租户类型的 Azure Bot，打开它的 Microsoft Teams 频道，并给它的应用添加客户端密码。微软要能访问这个应用，所以需要公网 HTTPS 地址。',
     appId: 'Microsoft App ID',
     appSecret: '客户端密码',
     secretSaved: '已保存，不修改请留空',
@@ -954,8 +1046,6 @@ const zhCN: AppResource = {
     description:
       '客户从微信给你们的客服账号发消息，就会建工单，后续消息接着这张工单，客服在工单里回复。只支持一对一，不支持群。',
     connection: '连接',
-    connectionHint:
-      '在企业微信管理后台的微信客服里打开 API，选择一个自建应用来调用，再把客服账号交给这个应用管理。企业微信要能访问这个应用，所以需要公网地址。账号交给 API 管理后，企业微信原有的接待规则对它不再生效。',
     corpId: '企业 ID',
     appSecret: '应用 Secret',
     secretSaved: '已保存，不修改请留空',
@@ -1157,6 +1247,13 @@ const zhCN: AppResource = {
     server: '邮箱服务器',
     serverHint: '修改后，所有通过这个服务器连接的邮箱都会使用新配置。',
     passwordHint: '大多数邮箱需要填写应用专用密码或授权码，不是登录密码。',
+    passwordHints: {
+      gmail:
+        '填 16 位应用专用密码，不是登录密码：先在 Google 账号里开启两步验证，再到 myaccount.google.com/apppasswords 生成。',
+      qq: '填授权码，不是 QQ 密码：在 QQ 邮箱的“设置 → 账号与安全 → 安全设置”里开启 IMAP/SMTP 服务，按提示发短信验证后生成。改了 QQ 密码后授权码会失效。',
+      netease:
+        '填授权码，不是登录密码：在网易邮箱的“设置 → POP3/SMTP/IMAP”里开启 IMAP/SMTP 服务，点“新增授权密码”，短信验证后生成。授权码只显示一次。',
+    },
     detecting: '正在识别邮箱服务器…',
     detected: '将通过 {{name}} 连接。',
     changeServer: '修改服务器',
@@ -1245,6 +1342,11 @@ const zhCN: AppResource = {
     fullBody: '查看完整正文',
     bodyMissing: '邮件正文未能下载，请在邮箱中查看原邮件。',
     refusedFiles: '未转入工单的附件：{{list}}',
+    quoteHidden: '已隐藏引用的往来邮件。',
+    quoteShown: '下面包含引用的往来邮件。',
+    showQuote: '显示',
+    hideQuote: '隐藏',
+    wholeMail: '查看完整邮件',
     willRefuseFiles: '以下附件不会转入工单：{{list}}',
     refusedFile: '{{name}}（{{reason}}）',
     refusalReasons: {
@@ -1432,6 +1534,9 @@ const zhCN: AppResource = {
       configured: '已配置',
       disabled: '已停用',
       notConfigured: '未配置',
+      connected: '已连接',
+      connecting: '连接中',
+      connectionFailed: '连接失败',
     },
     setUp: '设置',
     manage: '管理',
@@ -1457,32 +1562,24 @@ const zhCN: AppResource = {
       problem_other: '{{count}} 个同步异常。',
     },
     feishu: {
-      description: '在绑定公司的飞书群里 @机器人 就能提交工单。',
+      description: '在绑定公司的飞书或 Lark 群里 @机器人 就能提交工单。',
       summary_one: '{{count}} 个群已绑定公司。',
       summary_other: '{{count}} 个群已绑定公司。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     whatsapp: {
       description: '客户给你的 WhatsApp 号码发消息就能发起工单。',
       summary_one: '{{count}} 位客户已对应到联系人。',
       summary_other: '{{count}} 位客户已对应到联系人。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     discord: {
       description: '在绑定公司的 Discord 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
       summary_other: '{{count}} 个频道已绑定公司。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     teams: {
       description: '在绑定公司的 Teams 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
       summary_other: '{{count}} 个频道已绑定公司。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     form: {
       description: '不用账号就能提交请求的公开页面，由客服确认后通过邮件回复。',
@@ -1491,15 +1588,11 @@ const zhCN: AppResource = {
       description: '客户从微信给你们的客服账号发消息就会建工单。',
       summary_one: '{{count}} 位客户已绑定联系人。',
       summary_other: '{{count}} 位客户已绑定联系人。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     slack: {
       description: '在绑定公司的 Slack 频道里 @机器人 就能发起工单。',
       summary_one: '{{count}} 个频道已绑定公司。',
       summary_other: '{{count}} 个频道已绑定公司。',
-      connecting: '正在连接。',
-      connectionFailed: '连接异常。',
     },
     api: {
       description: '客户的系统通过 API 创建工单和收发消息。',
@@ -1525,7 +1618,7 @@ const zhCN: AppResource = {
     helpCenter: '帮助中心',
     models: '模型',
     apiClients: 'API 接入',
-    feishu: '飞书',
+    feishu: '飞书 / Lark',
     slack: 'Slack',
     github: 'GitHub',
     linear: 'Linear',
@@ -1643,7 +1736,7 @@ const zhCN: AppResource = {
     },
     settings: {
       apiClients: 'API 接入',
-      feishu: '飞书',
+      feishu: '飞书 / Lark',
       slack: 'Slack',
       github: 'GitHub',
       linear: 'Linear',
@@ -2362,7 +2455,7 @@ const zhCN: AppResource = {
     source: {
       api: 'API',
       email: '邮件',
-      feishu: '飞书',
+      feishu: '飞书 / Lark',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
@@ -4189,7 +4282,7 @@ const zhCN: AppResource = {
     source: {
       api: 'API',
       email: '邮件',
-      feishu: '飞书',
+      feishu: '飞书 / Lark',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',

@@ -29,13 +29,24 @@ import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
 
 /** Whether a channel is in use, beside its name; nothing until that is known. */
-type ChannelStatus = 'enabled' | 'configured' | 'disabled' | 'notConfigured';
+type ChannelStatus =
+  | 'enabled'
+  | 'configured'
+  | 'disabled'
+  | 'notConfigured'
+  // A group channel's connection, as its page says it.
+  | 'connected'
+  | 'connecting'
+  | 'connectionFailed';
 
 const STATUS_TONE = {
   enabled: 'success',
   configured: 'success',
   disabled: 'neutral',
   notConfigured: 'neutral',
+  connected: 'success',
+  connecting: 'neutral',
+  connectionFailed: 'warning',
 } as const satisfies Record<ChannelStatus, string>;
 
 /** Every channel's card: its mark, name and status, one paragraph on what it is and how it stands, and at the foot the one thing to do with it. */
@@ -322,18 +333,20 @@ function ImChannel({
   const app = request.data?.data;
   const bound = groups.data?.data.filter((row) => row.company).length ?? 0;
   const inUse = app?.configured && app.enabled;
+  // Whether it is connected, not only filled in: the label its page shows.
   let status: ChannelStatus | undefined;
   if (app)
     status = !app.configured
       ? 'notConfigured'
-      : app.enabled
-        ? 'configured'
-        : 'disabled';
-  let problem: string | null = null;
-  if (inUse && app.connection.state === 'error')
-    problem = t(`channels.${source}.connectionFailed`);
-  else if (inUse && app.connection.state === 'connecting')
-    problem = t(`channels.${source}.connecting`);
+      : !app.enabled
+        ? 'disabled'
+        : app.connection.state === 'connected'
+          ? 'connected'
+          : app.connection.state === 'connecting'
+            ? 'connecting'
+            : app.connection.state === 'error'
+              ? 'connectionFailed'
+              : 'configured';
   return (
     <ManagedChannel
       source={source}
@@ -346,7 +359,6 @@ function ImChannel({
           ? t(`channels.${source}.summary`, { count: bound })
           : null
       }
-      problem={problem}
       failed={Boolean(request.error) && !app}
       onRetry={request.reload}
     />

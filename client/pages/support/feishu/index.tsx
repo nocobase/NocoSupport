@@ -6,11 +6,9 @@ import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -25,13 +23,16 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
+import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
+import { ConnectionBadge } from '../im-channel/connection-badge.js';
+import { SetupGuide } from '../setup-guide.js';
+import { feishuSteps } from '../setup-guides.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import type { FeishuApp } from './types.js';
@@ -100,7 +101,8 @@ function AppForm({
   const [appId, setAppId] = useState(app.appId ?? '');
   const [appSecret, setAppSecret] = useState('');
   const [domain, setDomain] = useState(app.domain);
-  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  // Rather than a switch that pauses it: disconnecting deletes the secret, and connecting asks for it again.
+  const [disconnecting, setDisconnecting] = useState(false);
   const [errors, setErrors] = useState<{
     appId?: string;
     appSecret?: string;
@@ -135,7 +137,7 @@ function AppForm({
           appId: appId.trim(),
           ...(appSecret ? { appSecret } : {}),
           domain,
-          enabled,
+          enabled: true,
         },
       });
       setAppSecret('');
@@ -164,11 +166,7 @@ function AppForm({
     <section className='mb-8 flex flex-col gap-3'>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('feishu.connection')}</h2>
-        <Badge
-          variant={app.connection.state === 'error' ? 'destructive' : 'outline'}
-        >
-          {t(`imChannel.state.${app.connection.state}`)}
-        </Badge>
+        <ConnectionBadge state={app.connection.state} />
         {app.botName ? (
           <span className='text-sm text-muted-foreground'>
             {t('feishu.bot', { name: app.botName })}
@@ -185,7 +183,10 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>{t('feishu.connectionHint')}</FieldDescription>
+          <SetupGuide
+            steps={feishuSteps(t, domain)}
+            defaultOpen={!app.configured}
+          />
           <Field data-invalid={Boolean(errors.appId)}>
             <FieldLabel htmlFor={`${FORM_ID}-id`}>
               {t('feishu.appId')}
@@ -250,17 +251,6 @@ function AppForm({
               </SelectContent>
             </Select>
           </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id={`${FORM_ID}-enabled`}
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-              {t('feishu.enabled')}
-            </FieldLabel>
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
@@ -268,15 +258,40 @@ function AppForm({
             <FieldError errors={[{ message: app.connection.error }]} />
           ) : null}
           {editable ? (
-            <div>
+            <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('feishu.save')}
               </Button>
+              {app.configured ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='text-destructive hover:text-destructive'
+                  disabled={busy}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  {t('feishu.disconnect')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </FieldGroup>
       </form>
+      <DeleteDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        target={{ name: t('feishu.title'), path: 'supportFeishu' }}
+        title={() => t('feishu.disconnectTitle')}
+        description={t('feishu.disconnectDescription')}
+        success={() => t('feishu.disconnected')}
+        actionLabel={t('feishu.disconnect')}
+        onDeleted={() => {
+          setDisconnecting(false);
+          onSaved();
+        }}
+        onUncertain={onSaved}
+      />
     </section>
   );
 }

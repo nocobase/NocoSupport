@@ -356,6 +356,38 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     .select('appSecret')
     .executeTakeFirstOrThrow();
   expect(after.appSecret).not.toBeNull();
+
+  // Disconnecting deletes the secret and keeps the App ID: connecting again asks for the secret.
+  expect((await send(w.agent, 'DELETE', '/supportFeishu')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportFeishu');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    appId: 'cli_test',
+    enabled: false,
+    connection: { state: 'off' },
+  });
+  const cleared = await connection.query
+    .selectFrom('supportFeishuApps')
+    .select('appSecret')
+    .executeTakeFirstOrThrow();
+  expect(cleared.appSecret).toBe('');
+  const withoutSecret = await send(w.lead, 'PUT', '/supportFeishu', {
+    appId: 'cli_test',
+    domain: 'feishu',
+    enabled: true,
+  });
+  expect(withoutSecret.status).toBe(400);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportFeishu', {
+        appId: 'cli_test',
+        appSecret: 'good-secret',
+        domain: 'feishu',
+        enabled: true,
+      })
+    ).body.data,
+  ).toMatchObject({ configured: true, enabled: true });
 });
 
 test('what is not about a ticket is not stored, and a message from before the binding is kept and picked up', async ({

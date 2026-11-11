@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { MailMessage } from '@nocobase/app-plugin-mail';
 import { compile } from 'html-to-text';
 
+import { replyWithoutQuote } from './quote.js';
+
 /** A snapshot obtained through beta.21's public message detail API. */
 export interface IncomingMail {
   message: MailMessage;
@@ -164,6 +166,21 @@ export function shownMailBody(message: MailMessage): {
     text: full.slice(0, end).trimEnd(),
     fullLength: full.replace(/ {2}\n/g, '\n').length,
   };
+}
+
+/**
+ * What a reply joining a ticket shows: only what the customer newly wrote above the mail it quotes, which the ticket
+ * holds already (`quoteHidden`), or the whole mail as `shownMailBody` gives it when no quote is told apart.
+ */
+export function shownReplyBody(message: MailMessage): {
+  text: string;
+  fullLength: number | null;
+  quoteHidden: boolean;
+} {
+  const reply = replyWithoutQuote(message);
+  if (reply === null) return { ...shownMailBody(message), quoteHidden: false };
+  const shown = shownMailBody({ ...message, text: reply, html: undefined });
+  return { ...shown, quoteHidden: true };
 }
 
 /** A mail's whole text as plain text, to be read on its own: what `mailBody` gives, without its Markdown line breaks. */

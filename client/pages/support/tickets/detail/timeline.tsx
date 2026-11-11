@@ -58,6 +58,7 @@ import {
 import {
   FullBodyNotice,
   MissingBodyNotice,
+  QuoteHiddenNotice,
   RefusedFilesNotice,
 } from '../../mail/full-body.js';
 import { MailEnvelopeLine } from '../../mail/envelope-line.js';
@@ -296,6 +297,8 @@ function EntryItem({
   const envelope = ticketMail?.envelopes.get(entry.id);
   // Its mail's attachments the upload policy left out.
   const refusedFiles = ticketMail?.refusedFiles.get(entry.id);
+  // A reply shown without the earlier mail it quoted: where its whole mail is read.
+  const quoteHiddenUrl = ticketMail?.quoteHidden.get(entry.id);
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -390,8 +393,11 @@ function EntryItem({
         files={entry.files}
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
-          fullBody || bodyMissing || refusedFiles?.length ? (
+          fullBody || bodyMissing || quoteHiddenUrl || refusedFiles?.length ? (
             <>
+              {quoteHiddenUrl ? (
+                <QuoteHiddenNotice url={quoteHiddenUrl} />
+              ) : null}
               {fullBody ? (
                 <FullBodyNotice body={fullBody} />
               ) : bodyMissing ? (

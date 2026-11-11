@@ -33,6 +33,7 @@ import { quotingMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
   shownMailBody,
+  shownReplyBody,
   mailTitle,
   noSubjectTitle,
   mailDedupKey,
@@ -1195,7 +1196,11 @@ export class SupportMailService {
     const now = new Date();
     const actorId = str(mailbox.serviceUserId);
     const runtime = this.runtime();
-    const body = shownMailBody(item.message);
+    // A reply joining its ticket keeps what is new in it; a mail opening a ticket keeps all it says, a forwarded mail
+    // being the very question.
+    const body = existing
+      ? shownReplyBody(item.message)
+      : { ...shownMailBody(item.message), quoteHidden: false };
     let ticket = existing;
     // A reply to a finished ticket reopens it within the reopening period, closed (by itself after no reply, say) or
     // resolved alike, as a reply in the portal or a chat does; past the period it waits for a person.
@@ -1324,6 +1329,7 @@ export class SupportMailService {
         processedAt: new Date(),
         processedById: claimedById,
         fullBodyLength: body.fullLength,
+        quoteHidden: body.quoteHidden,
         envelope: envelopeOf(item.message),
         // The attachments left out of the ticket, which says so beside the message.
         refusedFiles: refusedFiles.length ? refusedFiles : null,

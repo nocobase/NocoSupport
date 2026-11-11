@@ -389,6 +389,36 @@ it('says before a mail is claimed which of its attachments the upload policy wil
   ).toBeInTheDocument();
 });
 
+it('shows a reply without the earlier mail it quotes, and the quote on asking', async () => {
+  const user = userEvent.setup();
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      const answer = answers(call);
+      if (call.path !== 'pendingMail/pending-1') return answer;
+      const detail = (answer as { data: Record<string, unknown> }).data;
+      return { data: { ...detail, replyText: 'Customer body' } };
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    [...dialog.querySelectorAll('.max-h-96 p')].map((p) => p.textContent),
+  ).toEqual(['Customer body']);
+  expect(
+    within(dialog).getByText(enUS.mail.quoteHidden, { exact: false }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.mail.showQuote }),
+  );
+  expect(
+    [...dialog.querySelectorAll('.max-h-96 p')].map((p) => p.textContent),
+  ).toEqual(['Customer body', 'Second paragraph']);
+  expect(
+    within(dialog).getByRole('button', { name: enUS.mail.hideQuote }),
+  ).toBeInTheDocument();
+});
+
 it('says a long mail is shown cut short and opens its whole text in a tab of its own', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',

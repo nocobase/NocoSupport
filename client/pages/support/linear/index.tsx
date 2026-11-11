@@ -28,6 +28,8 @@ import {
 import { RepoField } from '../github/repo-field.js';
 import { LinearMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
+import { SetupGuide } from '../setup-guide.js';
+import { linearSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -203,9 +205,13 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>
-            {t(app.demo ? 'linear.demoHint' : 'linear.connectionHint')}
-          </FieldDescription>
+          {app.demo ? (
+            <FieldDescription>{t('linear.demoHint')}</FieldDescription>
+          ) : null}
+          <SetupGuide
+            steps={linearSteps(t)}
+            defaultOpen={!app.configured || app.demo}
+          />
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('linear.token')}

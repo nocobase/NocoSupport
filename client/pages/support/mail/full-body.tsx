@@ -64,3 +64,25 @@ export function RefusedFilesNotice({
     </p>
   );
 }
+
+/** Under a reply shown without the earlier mail it quoted, which the ticket holds already: the whole mail in a tab. */
+export function QuoteHiddenNotice({
+  url,
+}: {
+  readonly url: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <p className='text-xs text-muted-foreground'>
+      {t('mail.quoteHidden')}{' '}
+      <a
+        className='text-primary hover:text-primary/80'
+        href={url}
+        target='_blank'
+        rel='noopener noreferrer'
+      >
+        {t('mail.wholeMail')}
+      </a>
+    </p>
+  );
+}

@@ -69,8 +69,9 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<SupportEnv>();
 
+  // Disconnected, the app keeps its id and its service account but no secret: connecting again asks for the secret.
   const appView = (app: Row | undefined) => ({
-    configured: Boolean(app),
+    configured: Boolean(app?.appSecret),
     appId: app ? str(app.appId) : null,
     domain: (app ? str(app.domain) : 'feishu') as FeishuDomain,
     enabled: Boolean(app?.enabled),
@@ -127,7 +128,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
             'The application has no master keys to keep the secret with.',
         });
       const existing = await service.app();
-      if (!input.appSecret && !existing)
+      if (!input.appSecret && !existing?.appSecret)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           reason: 'INVALID_INPUT',
@@ -198,6 +199,31 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
           .values({ id: FEISHU_APP_ID, createdAt: now, ...values })
           .execute();
       await service.connect();
+      return c.json({ data: appView(await service.app()) });
+    },
+  );
+
+  routes.delete(
+    '/supportFeishu',
+    authenticate,
+    authorization,
+    requireSettings(FEISHU_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the Feishu app',
+      operationId: 'deleteSupportFeishu',
+      description:
+        'Closes the connection and deletes the saved secret; the App ID, the groups and their tickets stay. Nothing is received or sent until the app is connected again with its secret. Requires `support.feishu` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      const service = feishu();
+      await root()
+        .query.updateTable('supportFeishuApps')
+        .set({ appSecret: '', enabled: false, updatedAt: new Date() })
+        .where('id', '=', FEISHU_APP_ID)
+        .execute();
+      service.disconnect();
       return c.json({ data: appView(await service.app()) });
     },
   );

@@ -29,6 +29,8 @@ import {
 } from './remembered-repositories.js';
 import { RepoField } from './repo-field.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
+import { SetupGuide } from '../setup-guide.js';
+import { githubSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -204,9 +206,13 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>
-            {t(app.demo ? 'github.demoHint' : 'github.connectionHint')}
-          </FieldDescription>
+          {app.demo ? (
+            <FieldDescription>{t('github.demoHint')}</FieldDescription>
+          ) : null}
+          <SetupGuide
+            steps={githubSteps(t)}
+            defaultOpen={!app.configured || app.demo}
+          />
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('github.token')}

@@ -29,7 +29,7 @@ A template that Meta paused since the last sync fails when sent, and tells the o
 ## Setting it up
 
 1. In Meta's developer dashboard, prepare a business account, an app and a dedicated number. Use an app of its own: a Meta app has one callback address, so it cannot be shared with NocoCRM.
-2. Create a system user's permanent access token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+2. Create a system user's permanent access token with `business_management`, `whatsapp_business_management` and `whatsapp_business_messaging`.
 3. In Settings → WhatsApp (`/settings/whatsapp`), enter the phone number ID, the WhatsApp business account ID for templates, the access token and the app secret. The number and token are checked with Meta before saving; the app secret is proved only by the first delivery it signs. All are encrypted with the application's master keys (`secrets`), which must be configured.
 4. Copy the callback URL and verify token shown there into the app's webhook settings, and subscribe to the `messages` field. The application needs a public HTTPS address for this; it cannot be reached on localhost.
 5. Move the app to Live mode, or Meta delivers nothing from real customers.

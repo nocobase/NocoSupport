@@ -377,8 +377,9 @@ it('shows Feishu by its own item: how many groups are bound, and a connection in
   const row = (await screen.findByText(enUS.tickets.source.feishu)).closest(
     'li',
   )!;
+  // Whether it is connected, not only filled in.
   expect(
-    await within(row).findByText(copy.status.configured),
+    await within(row).findByText(copy.status.connectionFailed),
   ).toBeInTheDocument();
   // On its own card it wears its own colours.
   expect(row.querySelector('svg [fill="#3370FF"]')).not.toBeNull();
@@ -386,9 +387,6 @@ it('shows Feishu by its own item: how many groups are bound, and a connection in
     await within(row).findByText(
       copy.feishu.summary_one.replace('{{count}}', '1'),
     ),
-  ).toBeInTheDocument();
-  expect(
-    within(row).getByText(copy.feishu.connectionFailed),
   ).toBeInTheDocument();
   expect(
     within(row).getByRole('button', {
@@ -405,7 +403,7 @@ it('shows Slack by its own item: how many channels are bound', async () => {
   )!;
   expect(row.querySelector('svg [fill="#E01E5A"]')).not.toBeNull();
   expect(
-    await within(row).findByText(copy.status.configured),
+    await within(row).findByText(copy.status.connected),
   ).toBeInTheDocument();
   expect(
     await within(row).findByText(

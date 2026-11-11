@@ -7,13 +7,119 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  setupGuide: {
+    title: 'Setup steps',
+    copy: 'Copy {{value}}',
+    feishu: {
+      create:
+        'Open the developer console and choose Create custom app, with a name and an icon.',
+      bot: 'In the app, under Features → Add features, find Bot and add it.',
+      scopes:
+        'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these three.',
+      threadScope:
+        'So that customers can carry on in a thread without mentioning the bot, add this one too. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.',
+      credentials:
+        'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
+      events:
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save, then add the event for receiving messages. The mode saves only once the previous step has connected.',
+      publish:
+        'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
+      group:
+        'In a group’s settings, add the app under the group’s bots and mention it there. The group then appears in the list below: bind it to a company and a default contact.',
+    },
+    slack: {
+      create:
+        'On Slack’s app page, choose Create New App, then a blank app (From scratch on older screens), with a name and the workspace.',
+      socket:
+        'Under Socket Mode, enable it and generate an app-level token with this scope when asked (it is also under Basic Information → App-Level Tokens). The token starting with xapp- is the App-Level Token below.',
+      scopes: 'Under OAuth & Permissions, add these Bot Token Scopes.',
+      events:
+        'Under Event Subscriptions, turn events on and subscribe to this bot event.',
+      threads:
+        'So that customers can carry on in a thread without mentioning the bot, also add these two scopes and two events. The app then receives every message in its channels; this application stores only those belonging to a ticket.',
+      install:
+        'Under OAuth & Permissions, choose Install to Workspace (reinstall after changing scopes). The token starting with xoxb- under OAuth Tokens is the Bot Token below; enter it with the App-Level Token and save.',
+      channel:
+        'Invite the bot to a channel and mention it. The channel then appears in the list below: bind it to a company and a default contact.',
+    },
+    whatsapp: {
+      create:
+        'In Meta’s developer dashboard, choose Create App with the use case to connect with customers through WhatsApp, and pick a business portfolio. Keep it for this application alone: a Meta app has one callback address.',
+      ids: 'Under the app’s API Setup, choose the dedicated number, and copy its phone number ID and the WhatsApp Business Account ID (Messaging account ID on newer screens).',
+      token:
+        'In Meta’s business settings, under System Users, add a system user, assign it the app and the WhatsApp account with full control, and generate a token with these three permissions.',
+      secret: 'Under the app’s Settings → Basic, show and copy the App Secret.',
+      save: 'Enter the phone number ID, the business account ID, the access token and the App Secret below, and save.',
+      webhook:
+        'After saving, enter the callback URL and verify token from Webhook below in the app’s webhook configuration (Use cases → Customize → Configuration on newer apps, WhatsApp → Configuration on older ones) and, once verified, subscribe to this field. This needs the application on a public HTTPS address.',
+      live: 'Take the app live as its Publish section requires, or Meta delivers nothing from real customers.',
+    },
+    discord: {
+      create: 'In Discord’s developer portal, choose New Application.',
+      token: 'On the Bot page, choose Reset Token and copy the bot’s token.',
+      intent:
+        'On the same page, under Privileged Gateway Intents, turn on Message Content Intent. Without it the bot cannot read threads, and saving is refused.',
+      save: 'Enter the token below and save.',
+      invite:
+        'After saving, open the invite link shown below to add the bot to a server.',
+      channel:
+        'Mention the bot in a channel. The channel then appears in the list below: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
+    },
+    teams: {
+      create:
+        'In the Azure portal, choose Create a resource and create an Azure Bot, with Single Tenant as the Microsoft App ID’s type (multi-tenant can no longer be created).',
+      channel:
+        'In the new resource, under Channels, add Microsoft Teams, accept the terms and apply.',
+      secret:
+        'Under Configuration, copy the Microsoft App ID and the App Tenant ID, choose Manage beside the Microsoft App ID and add a new client secret under Certificates & secrets, copying its Value.',
+      save: 'Enter the Microsoft App ID, the client secret and the tenant ID below, and save.',
+      endpoint:
+        'After saving, enter the messaging endpoint shown below as the Azure Bot’s Messaging endpoint under Configuration. It must be a public HTTPS address.',
+      package:
+        'Download the app package below, upload it to Teams and add it to a team, then mention the bot in a channel and bind the channel to a company and a default contact.',
+    },
+    wechat: {
+      api: 'In WeCom’s admin console, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect. WeCom’s own reception rules stop applying to those accounts.',
+      corpId: 'Copy the Corp ID at the bottom of My Company → Company Info.',
+      secret:
+        'Open the app under App Management → Self-built, and view and copy its Secret. Its visibility must include the colleagues who receive customers, or calls fail with 60030.',
+      save: 'Enter the Corp ID and the app’s Secret below, and save.',
+      callback:
+        'After saving, enter the URL, Token and EncodingAESKey shown below under the app’s Receive messages → API receiving settings. WeCom checks the address when saving: it must be a public domain (not an IP), registered to your enterprise or one related to it.',
+      ip: 'A new self-built app must list this server’s public IP among its trusted IPs on the app’s page, or calls fail with 60020.',
+      link: 'Get an account’s link below and put it where customers will find it.',
+    },
+    github: {
+      token:
+        'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
+      permissions:
+        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only.',
+      organization:
+        'An organization’s repositories may need an organization owner to approve the token first.',
+      save: 'Enter the token below, save, and choose the default repository for new issues.',
+    },
+    linear: {
+      key: 'In Linear, under Settings → Security & access → Personal API keys, create an API key with read and write access to the teams you use.',
+      save: 'Enter the API key below and save. Tasks open and follow issues in the teams the key can reach.',
+    },
+    jira: {
+      token:
+        'Under your Atlassian account’s Security → API tokens, choose Create API token (not the one with scopes) and copy it.',
+      site: 'Have your Jira site’s address (such as acme.atlassian.net) and the email of the account that made the token at hand.',
+      save: 'Enter the site, the email and the API token below and save. Tasks open and follow work items in the projects that account can see.',
+    },
+    studio: {
+      key: 'In NocoStudio, under Settings → API keys, create an API key and copy it.',
+      server:
+        'Have NocoStudio’s address at hand, with the application path, such as studio.nocobase.com/main.',
+      save: 'Enter the address and the API key below and save. Tasks open and follow issues in the projects the key can see.',
+    },
+  },
   feishu: {
-    title: 'Feishu',
+    title: 'Lark / Feishu',
     description:
       'Customers mention the bot in a group to open a ticket and carry on in its thread; support replies from the ticket.',
     connection: 'Connection',
-    connectionHint:
-      'Create a custom app on the Feishu Open Platform, enable the bot capability, choose the long connection under event subscription and subscribe to receiving messages. To join a customer’s external group, also turn on external sharing in the version details.',
     appId: 'App ID',
     appSecret: 'App Secret',
     appSecretSaved: 'Saved; leave empty to keep it',
@@ -21,13 +127,17 @@ const enUS = {
     appSecretRequired: 'Enter the App Secret',
     domain: 'Edition',
     domains: { feishu: 'Feishu', lark: 'Lark (international)' },
-    enabled: 'On',
     save: 'Save and connect',
     saved: 'Saved',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Lark / Feishu?',
+    disconnectDescription:
+      'Closes the connection and deletes the saved App Secret; the groups’ bindings and their tickets stay. While disconnected, nothing said in the groups is received and no reply reaches them; connecting again asks for the App Secret.',
+    disconnected: 'Lark / Feishu disconnected',
     refused:
-      'Feishu refused these credentials (code {{code}}). Check the App ID and App Secret.',
+      'Lark / Feishu refused these credentials (code {{code}}). Check the App ID, the App Secret and the edition chosen.',
     unreachable:
-      'Feishu could not be reached from this server. Check its network access.',
+      'Lark / Feishu could not be reached from this server. Check its network access.',
     secretsNotConfigured:
       'The application has no master keys to keep the App Secret with.',
     bot: 'Bot: {{name}}',
@@ -148,8 +258,6 @@ const enUS = {
       refused: 'This template cannot be sent now. Sync and try again.',
     },
     connection: 'Connection',
-    connectionHint:
-      'This uses Meta’s official Cloud API. Prepare a dedicated number in Meta’s developer dashboard, and enter its phone number ID, a system user’s permanent access token and the app secret. The application needs a public HTTPS address for Meta to deliver messages.',
     phoneNumberId: 'Phone number ID',
     accessToken: 'Access token',
     appSecret: 'App secret',
@@ -185,8 +293,6 @@ const enUS = {
     description:
       'A task can follow an issue or a pull request on GitHub: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes.',
     connection: 'Connection',
-    connectionHint:
-      'Create a token at GitHub → Settings → Developer settings with read and write access to the issues of the repositories you use, and read access to their pull requests if tasks will follow those. For an organization’s repositories, it may wait for an owner’s approval.',
     token: 'Token',
     tokenRequired: 'Enter the token.',
     tokenSaved: 'Saved. Leave empty to keep it.',
@@ -229,8 +335,6 @@ const enUS = {
     description:
       'A task can follow an issue on Linear: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it is completed or canceled.',
     connection: 'Connection',
-    connectionHint:
-      'Create an API key in Linear → Settings → Security & access → Personal API keys, with read and write access. Tasks open and follow issues in the teams the key can reach.',
     token: 'API key',
     tokenRequired: 'Enter the API key.',
     tokenSaved: 'Saved. Leave empty to keep it.',
@@ -273,8 +377,6 @@ const enUS = {
     description:
       'A task can follow a work item on Jira: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it reaches a status in the Done category.',
     connection: 'Connection',
-    connectionHint:
-      'Create an API token in your Atlassian account → Security → API tokens (id.atlassian.com/manage-profile/security/api-tokens), then enter the Jira site and the account’s email. Tasks open and follow work items in the projects the account can see.',
     site: 'Site',
     sitePlaceholder: 'acme.atlassian.net',
     siteRequired: 'Enter the site.',
@@ -318,8 +420,6 @@ const enUS = {
     description:
       'A task can follow a NocoStudio issue: its title, description and status come from there, and the owners of its linked tickets are told when it is done or cancelled.',
     connection: 'Connection',
-    connectionHint:
-      'Create an API key in NocoStudio under Settings › API keys, then enter NocoStudio’s address, its application path included (such as studio.nocobase.com/main). Tasks open and follow issues in the projects this key can see.',
     server: 'Server address',
     serverPlaceholder: 'studio.example.com/main',
     serverRequired: 'Enter the server’s address.',
@@ -362,8 +462,6 @@ const enUS = {
     description:
       'Customers mention the bot in a channel to open a ticket and carry on in its thread; support replies from the ticket. Slack Connect shared channels work too.',
     connection: 'Connection',
-    connectionHint:
-      'Create an app at api.slack.com, turn on Socket Mode and generate an app-level token with connections:write. The bot token needs app_mentions:read, chat:write, channels:read, groups:read and users:read, with the app_mention event. So that writing in a thread needs no mention, also add channels:history and groups:history, with the message.channels and message.groups events.',
     botToken: 'Bot Token',
     appToken: 'App-Level Token',
     tokenSaved: 'Saved; leave empty to keep it',
@@ -388,8 +486,6 @@ const enUS = {
     description:
       'Customers mention the bot in a channel to open a ticket and carry on in the thread it opens; support replies from the ticket.',
     connection: 'Connection',
-    connectionHint:
-      'Create an application at discord.com/developers, add a bot and copy its token. On the Bot page, turn on the Message Content intent: without it the bot cannot read what is written in a thread.',
     token: 'Bot token',
     tokenSaved: 'Saved; leave empty to keep it',
     tokenRequired: 'Enter the bot token',
@@ -421,8 +517,6 @@ const enUS = {
     description:
       'Customers mention the bot in a channel to open a ticket and carry on in its thread; support replies from the ticket. Channels only, not group chats.',
     connection: 'Connection',
-    connectionHint:
-      'Create an Azure Bot of the single-tenant type, turn on its Microsoft Teams channel and add a client secret to its app. Microsoft has to reach this application, so it needs a public HTTPS address.',
     appId: 'Microsoft App ID',
     appSecret: 'Client secret',
     secretSaved: 'Saved; leave empty to keep it',
@@ -1004,8 +1098,6 @@ const enUS = {
     description:
       'A customer writes to your customer service account from WeChat, which opens a ticket; further messages continue it, and support replies from the ticket. One to one, not in groups.',
     connection: 'Connection',
-    connectionHint:
-      'In WeCom’s admin console, turn on the API under WeChat Customer Service and choose a self-built app to use it, then put your accounts under that app’s management. WeCom has to reach this application, so it needs a public address. Once an account is managed this way, WeCom’s own reception rules stop applying to it.',
     corpId: 'Corp ID',
     appSecret: 'App secret',
     secretSaved: 'Saved; leave empty to keep it',
@@ -1223,6 +1315,13 @@ const enUS = {
     serverHint: 'Changes apply to every mailbox connected through this server.',
     passwordHint:
       'Most mailboxes need an app password or authorization code here, not the sign-in password.',
+    passwordHints: {
+      gmail:
+        'Enter a 16-character app password, not the sign-in password: turn on 2-Step Verification in the Google account, then make one at myaccount.google.com/apppasswords.',
+      qq: 'Enter an authorization code, not the QQ password: in QQ Mail, under Settings → Account & security → Security settings, turn on the IMAP/SMTP service and make one after the text message check. Changing the QQ password voids it.',
+      netease:
+        'Enter an authorization code, not the sign-in password: in NetEase Mail, under Settings → POP3/SMTP/IMAP, turn on the IMAP/SMTP service and add an authorization password after the text message check. It is shown only once.',
+    },
     detecting: 'Finding the mail servers…',
     detected: 'Connects through {{name}}.',
     changeServer: 'Change servers',
@@ -1319,6 +1418,11 @@ const enUS = {
     bodyMissing:
       'The mail’s body could not be downloaded; read the original in the mailbox.',
     refusedFiles: 'Attachments left out of the ticket: {{list}}',
+    quoteHidden: 'Earlier mail quoted in this reply is hidden.',
+    quoteShown: 'This includes the earlier mail the reply quotes.',
+    showQuote: 'Show',
+    hideQuote: 'Hide',
+    wholeMail: 'View the whole mail',
     willRefuseFiles: 'These attachments will not go into the ticket: {{list}}',
     refusedFile: '{{name}} ({{reason}})',
     refusalReasons: {
@@ -1554,6 +1658,9 @@ const enUS = {
       configured: 'Configured',
       disabled: 'Disabled',
       notConfigured: 'Not configured',
+      connected: 'Connected',
+      connecting: 'Connecting',
+      connectionFailed: 'Connection failed',
     },
     setUp: 'Set up',
     manage: 'Manage',
@@ -1582,34 +1689,26 @@ const enUS = {
     },
     feishu: {
       description:
-        'Mention the bot in a Feishu group bound to a company to open a ticket.',
+        'Mention the bot in a Lark or Feishu group bound to a company to open a ticket.',
       summary_one: '{{count}} group bound to a company.',
       summary_other: '{{count}} groups bound to a company.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     whatsapp: {
       description: 'A customer writing to your WhatsApp number opens a ticket.',
       summary_one: '{{count}} customer matched to a contact.',
       summary_other: '{{count}} customers matched to contacts.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     discord: {
       description:
         'Mention the bot in a Discord channel bound to a company to open a ticket.',
       summary_one: '{{count}} channel bound to a company.',
       summary_other: '{{count}} channels bound to a company.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     teams: {
       description:
         'Mention the bot in a Teams channel bound to a company to open a ticket.',
       summary_one: '{{count}} channel bound to a company.',
       summary_other: '{{count}} channels bound to a company.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     form: {
       description:
@@ -1620,16 +1719,12 @@ const enUS = {
         'A customer writing to your customer service account from WeChat opens a ticket.',
       summary_one: '{{count}} customer bound to a contact.',
       summary_other: '{{count}} customers bound to contacts.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
       summary_one: '{{count}} channel bound to a company.',
       summary_other: '{{count}} channels bound to a company.',
-      connecting: 'Connecting.',
-      connectionFailed: 'Connection failing.',
     },
     api: {
       description:
@@ -1656,7 +1751,7 @@ const enUS = {
     helpCenter: 'Help center',
     models: 'Models',
     apiClients: 'API access',
-    feishu: 'Feishu',
+    feishu: 'Lark / Feishu',
     slack: 'Slack',
     github: 'GitHub',
     linear: 'Linear',
@@ -1788,7 +1883,7 @@ const enUS = {
       agent: 'Agent',
       helpCenter: 'Help center',
       apiClients: 'API access',
-      feishu: 'Feishu',
+      feishu: 'Lark / Feishu',
       slack: 'Slack',
       github: 'GitHub',
       linear: 'Linear',
@@ -2550,7 +2645,7 @@ const enUS = {
     source: {
       api: 'API',
       email: 'Email',
-      feishu: 'Feishu',
+      feishu: 'Lark / Feishu',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
@@ -4487,7 +4582,7 @@ const enUS = {
     source: {
       api: 'API',
       email: 'Email',
-      feishu: 'Feishu',
+      feishu: 'Lark / Feishu',
       slack: 'Slack',
       whatsapp: 'WhatsApp',
       discord: 'Discord',

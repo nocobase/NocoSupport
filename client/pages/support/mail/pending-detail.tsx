@@ -309,6 +309,8 @@ function PendingBody({
   const [error, setError] = useState<unknown>();
   const [ignoring, setIgnoring] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A reply shows what is new in it, as its ticket will; the earlier mail it quotes a click away.
+  const [quoteShown, setQuoteShown] = useState(false);
   const submission = useSubmission();
   const outcome = usePendingOutcome<ClaimInput>(`claim-mail:${item.id}`);
   // The ticket a reply could not go into because its sender is not one of the ticket's contacts: it may join it.
@@ -662,7 +664,9 @@ function PendingBody({
         </h2>
         {/* As the ticket will show it: the same text, through the same renderer as its timeline. */}
         <div className='max-h-96 overflow-auto rounded-md border bg-muted/30 p-4 text-sm'>
-          {item.snapshot.ready ? (
+          {item.snapshot.ready && item.replyText && !quoteShown ? (
+            <EntryMarkdown files={item.files}>{item.replyText}</EntryMarkdown>
+          ) : item.snapshot.ready ? (
             <EntryMarkdown files={item.files}>
               {mailText(
                 message.text ||
@@ -679,7 +683,21 @@ function PendingBody({
             </p>
           )}
         </div>
-        {item.fullBody ? <FullBodyNotice body={item.fullBody} /> : null}
+        {item.snapshot.ready && item.replyText ? (
+          <p className='text-xs text-muted-foreground'>
+            {t(quoteShown ? 'mail.quoteShown' : 'mail.quoteHidden')}{' '}
+            <button
+              type='button'
+              className='text-primary hover:text-primary/80'
+              onClick={() => setQuoteShown((shown) => !shown)}
+            >
+              {t(quoteShown ? 'mail.hideQuote' : 'mail.showQuote')}
+            </button>
+          </p>
+        ) : null}
+        {item.fullBody && (!item.replyText || quoteShown) ? (
+          <FullBodyNotice body={item.fullBody} />
+        ) : null}
         {onlyPreview ? (
           <p className='text-xs text-muted-foreground'>
             {t('mail.previewOnly')}

@@ -42,6 +42,7 @@ import {
   IGNORED_SENDER,
   fullMailText,
   shownMailBody,
+  shownReplyBody,
 } from '../../providers/support-mail/contracts.js';
 import type {
   IncomingMail,
@@ -1004,6 +1005,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               fullBody: z
                 .object({ length: z.number(), url: z.string() })
                 .nullable(),
+              // A reply's text without the earlier mail it quotes, as its ticket would keep it; null when it is no
+              // reply or no quote is told apart.
+              replyText: z.string().nullable(),
               // The one active contact of an active company with the sender's address, for the claim form to start from.
               senderContact: z
                 .object({
@@ -1055,6 +1059,15 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const body = snapshot.message
           ? shownMailBody(snapshot.message)
           : { text: '', fullLength: null };
+        // A reply, by its headers or its subject: shown as its ticket would keep it, the quote a click away.
+        const reply =
+          snapshot.message &&
+          (snapshot.message.inReplyTo ||
+            /^\s*(?:re|回复|答复)\s*[:：]/iu.test(
+              snapshot.message.subject ?? '',
+            ))
+            ? shownReplyBody(snapshot.message)
+            : null;
         const base = app.publicBasePath.replace(/\/$/, '');
         const ticket = row.ticketId
           ? await root()
@@ -1193,6 +1206,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   },
                 }
               : null,
+            replyText: reply?.quoteHidden ? reply.text : null,
             fullBody:
               body.fullLength === null
                 ? null
@@ -1592,6 +1606,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   ),
                 }),
               ),
+              // The messages from replies shown without the earlier mail they quoted, and where the whole mail is read.
+              quoteHidden: z.array(z.object({ entryId: Id, url: z.string() })),
               // Who each customer message that came by mail was from and copied to.
               envelopes: z.array(
                 z.object({
@@ -1647,7 +1663,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 f.string('ticketId').eq(ticketId),
                 f.string('entryId').notEmpty(),
               ]),
-            select: (s) => s.fields('entryId', 'envelope', 'refusedFiles'),
+            select: (s) =>
+              s.fields('entryId', 'envelope', 'refusedFiles', 'quoteHidden'),
           });
         return c.json({
           data: {
@@ -1662,6 +1679,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
               })),
             missingBodies: missing.map((r) => str(r.entryId)).filter(Boolean),
+            quoteHidden: enveloped
+              .filter((r) => Boolean(r.quoteHidden))
+              .map((r) => ({
+                entryId: str(r.entryId),
+                url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
+              })),
             refusedFiles: enveloped.flatMap((r) => {
               const files = (
                 typeof r.refusedFiles === 'string'

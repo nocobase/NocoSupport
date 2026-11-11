@@ -256,7 +256,8 @@ export abstract class ImChannelService {
 
   private async run(): Promise<void> {
     const app = await this.app();
-    if (!app) return;
+    // A channel turned off or disconnected neither takes in nor sends: what waits goes once it is on again.
+    if (!app?.enabled) return;
     await this.drainTable('supportImMessages', (row, now) =>
       this.handleClaimed(app, row, now),
     );

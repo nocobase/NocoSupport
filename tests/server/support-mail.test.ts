@@ -923,6 +923,62 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
   );
 });
 
+test('a reply joins its ticket with what it newly says, the earlier mail it quotes hidden; a forwarded mail opening one keeps it all', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const quoted = [
+    '希望尽快回复，很急',
+    '------------------ Original ------------------',
+    'From:  "Support"<help@example.test>;',
+    'Subject:  [#1] Help with login',
+    '',
+    '我们已收到您的邮件。',
+  ].join('\n');
+  // Opening a ticket, a mail keeps everything: what it forwards is the question.
+  const first = w.message({ text: quoted });
+  await w.poll();
+  const [opened] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(opened!.ticketId);
+  expect(Boolean(opened!.quoteHidden)).toBe(false);
+  const [description] = await w.rows('ticketEntries', {
+    id: String(opened!.entryId),
+  });
+  expect(description!.content).toContain('我们已收到您的邮件。');
+  // A reply keeps what it newly says.
+  w.message({
+    inReplyTo: first.message.internetMessageId,
+    references: [first.message.internetMessageId!],
+    subject: 'Re: Help with login',
+    text: 'Still broken.\n\nOn Wed, 11 Nov 2026 at 15:19, Support <help@example.test> wrote:\n> Try again now.',
+  });
+  await w.poll();
+  const reply = (
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })
+  ).find((r) => r.id !== opened!.id)!;
+  expect(reply.ticketId).toBe(ticketId);
+  expect(Boolean(reply.quoteHidden)).toBe(true);
+  const [entry] = await w.rows('ticketEntries', { id: String(reply.entryId) });
+  expect(entry!.content).toBe('Still broken.');
+  // The ticket says so and where the whole mail is, which still holds the quote.
+  const mail = (await send(w.admin, 'GET', `/tickets/${ticketId}/mail`)).body
+    .data;
+  expect(mail.quoteHidden).toEqual([
+    {
+      entryId: reply.entryId,
+      url: expect.stringContaining(
+        `/api/tickets/${ticketId}/mail/bodies/${String(reply.entryId)}`,
+      ),
+    },
+  ]);
+  const whole = await w.admin.fetch(
+    `/tickets/${ticketId}/mail/bodies/${String(reply.entryId)}`,
+  );
+  expect(await whole.text()).toContain('> Try again now.');
+});
+
 test('thread headers and ticket numbers append; a stranger cannot inject into a ticket', async ({
   testApp,
 }) => {

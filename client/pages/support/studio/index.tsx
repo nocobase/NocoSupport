@@ -32,6 +32,8 @@ import type { GithubRepository } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
 import { NocoStudioMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
+import { SetupGuide } from '../setup-guide.js';
+import { studioSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -257,9 +259,13 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>
-            {t(app.demo ? 'studio.demoHint' : 'studio.connectionHint')}
-          </FieldDescription>
+          {app.demo ? (
+            <FieldDescription>{t('studio.demoHint')}</FieldDescription>
+          ) : null}
+          <SetupGuide
+            steps={studioSteps(t)}
+            defaultOpen={!app.configured || app.demo}
+          />
           <Field data-invalid={Boolean(errors.server)}>
             <FieldLabel htmlFor={`${FORM_ID}-server`}>
               {t('studio.server')}

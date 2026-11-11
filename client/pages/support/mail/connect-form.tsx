@@ -183,7 +183,7 @@ export function ConnectForm({
           type='password'
           required
           disabled={busy}
-          description={t('mail.passwordHint')}
+          description={t(passwordHint(result))}
         />
       )}
       {editing && endpoints ? (
@@ -221,4 +221,17 @@ export function ConnectForm({
       </div>
     </FieldGroup>
   );
+}
+
+/**
+ * Where the detected service's app password or authorization code is made, for those whose page differs from the rest;
+ * any other says only that it is not the sign-in password.
+ */
+function passwordHint(result: MailDetection | undefined): string {
+  const name = result?.kind === 'server' ? result.name : '';
+  if (name === 'Gmail' || name === 'Google Workspace')
+    return 'mail.passwordHints.gmail';
+  if (name === 'QQ Mail') return 'mail.passwordHints.qq';
+  if (name.startsWith('NetEase ')) return 'mail.passwordHints.netease';
+  return 'mail.passwordHint';
 }

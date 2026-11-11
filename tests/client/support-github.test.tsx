@@ -197,7 +197,8 @@ it("says the demo's connection is the demo's, and how to make it real", async ()
   });
   expect(await screen.findByText(copy.demo)).toBeInTheDocument();
   expect(screen.getByText(copy.demoHint)).toBeInTheDocument();
-  expect(screen.queryByText(copy.connectionHint)).not.toBeInTheDocument();
+  // How to make it real: the steps for a token of one's own, open.
+  expect(screen.getByText(enUS.setupGuide.github.token)).toBeVisible();
 });
 
 it('leaves a reader with the state and no form to send, nor the secret', async () => {

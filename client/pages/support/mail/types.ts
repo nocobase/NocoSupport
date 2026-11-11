@@ -72,6 +72,8 @@ export interface PendingDetail extends PendingMail {
   files: (AttachedFile & { refusal?: RefusedFile['reason'] | null })[];
   /** When the text in `snapshot` is only its beginning: the whole text's length, and where it is read. */
   fullBody: FullBody | null;
+  /** A reply's text without the earlier mail it quotes, as its ticket would keep it; null when there is none. */
+  replyText?: string | null;
   /** The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts. */
   ticket: { id: string; number: number; title: string } | null;
   /** Waiting mail whose thread names several tickets (its subject's number and the mail it replies to disagree). */
@@ -128,6 +130,8 @@ export interface TicketMail {
   missingBodies: string[];
   /** Who each customer message that came by mail was from and copied to. */
   envelopes?: (MailEnvelope & { entryId: string })[];
+  /** The messages from replies shown without the earlier mail they quoted, and where the whole mail is read. */
+  quoteHidden?: { entryId: string; url: string }[];
   /** The attachments each message's mail had that the upload policy left out of the ticket. */
   refusedFiles?: { entryId: string; files: RefusedFile[] }[];
 }

@@ -6,11 +6,9 @@ import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -31,6 +29,9 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { reasonOf, statusOf } from '../errors.js';
+import { ConnectionBadge } from '../im-channel/connection-badge.js';
+import { SetupGuide } from '../setup-guide.js';
+import { wechatSteps } from '../setup-guides.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -177,9 +178,7 @@ function AppForm({
     <section className='mb-8 flex flex-col gap-3'>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('wechat.connection')}</h2>
-        <Badge variant='outline'>
-          {t(`imChannel.state.${app.connection.state}`)}
-        </Badge>
+        <ConnectionBadge state={app.connection.state} />
       </div>
       <form
         id={FORM_ID}
@@ -191,7 +190,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>{t('wechat.connectionHint')}</FieldDescription>
+          <SetupGuide steps={wechatSteps(t)} defaultOpen={!app.configured} />
           <Field data-invalid={Boolean(errors.corpId)}>
             <FieldLabel htmlFor={`${FORM_ID}-corp`}>
               {t('wechat.corpId')}

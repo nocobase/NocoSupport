@@ -28,6 +28,8 @@ export interface TicketMailState {
   readonly missingBodies: ReadonlySet<string>;
   /** Who the customer messages that came by mail were from and copied to, by entry. */
   readonly envelopes: ReadonlyMap<string, MailEnvelope>;
+  /** The customer messages from replies shown without the mail they quoted: where each whole mail is read, by entry. */
+  readonly quoteHidden: ReadonlyMap<string, string>;
   /** The attachments left out of the customer messages that came by mail, by entry. */
   readonly refusedFiles: ReadonlyMap<string, readonly RefusedFile[]>;
   /** Whoever may handle the ticket and retry sends. */
@@ -110,6 +112,9 @@ export function useTicketMailState(
         entryId,
         envelope,
       ]),
+    ),
+    quoteHidden: new Map(
+      (data.quoteHidden ?? []).map(({ entryId, url }) => [entryId, url]),
     ),
     refusedFiles: new Map(
       (data.refusedFiles ?? []).map(({ entryId, files }) => [entryId, files]),

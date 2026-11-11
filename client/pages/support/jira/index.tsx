@@ -28,6 +28,8 @@ import {
 import { RepoField } from '../github/repo-field.js';
 import { JiraColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
+import { SetupGuide } from '../setup-guide.js';
+import { jiraSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -223,9 +225,13 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <FieldDescription>
-            {t(app.demo ? 'jira.demoHint' : 'jira.connectionHint')}
-          </FieldDescription>
+          {app.demo ? (
+            <FieldDescription>{t('jira.demoHint')}</FieldDescription>
+          ) : null}
+          <SetupGuide
+            steps={jiraSteps(t)}
+            defaultOpen={!app.configured || app.demo}
+          />
           <Field data-invalid={Boolean(errors.site)}>
             <FieldLabel htmlFor={`${FORM_ID}-site`}>
               {t('jira.site')}

@@ -20,7 +20,7 @@ A reply can reach the customer **within 48 hours of their last message, and five
 3. Enter the URL, Token and EncodingAESKey the page then shows in the self-built app's message receiving settings. WeCom checks the address when you save there, so it must be public.
 4. Get an account's link from the same page and put it where customers will find it.
 
-WeCom may also require the server's public IP to be on the app's trusted list, and the callback's domain to be one your enterprise has verified. Their documentation for this channel does not spell these out; a refusal with code 60020 means the IP.
+A self-built app created since June 2022 must list the server's public IP among its trusted IPs, or calls are refused with code 60020; its visibility must include the colleagues who receive customers, or they are refused with 60030. The callback must be a public domain rather than an IP, and WeCom checks that its registration matches or is related to your enterprise.
 
 ## What to expect
 
