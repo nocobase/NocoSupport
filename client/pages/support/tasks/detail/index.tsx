@@ -436,12 +436,13 @@ function TaskPageContent({
       </span>
     </span>
   ) : undefined;
-  // A red clock after the title, saying since when on hover, rather than a badge out at the header's edge.
+  // A red clock after the title, saying since when on hover, rather than a badge out at the header's edge. On the
+  // text's baseline, its box is centred on the title's letters; any shift down from there leaves it low.
   const overdue =
     task?.dueAt && isOverdue(task, now) ? (
       <OverdueClock
         dueAt={task.dueAt}
-        className='inline-flex size-[1.2em] items-center justify-center align-[-0.15em] [&_svg]:size-[0.8em]'
+        className='inline-flex size-[1.2em] items-center justify-center align-baseline [&_svg]:size-[0.8em]'
       />
     ) : undefined;
   const description = mark ? (
