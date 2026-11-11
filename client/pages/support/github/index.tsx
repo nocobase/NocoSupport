@@ -58,12 +58,15 @@ export default function GithubPage(): ReactElement {
   const app = useListData<{ data: GithubApp }>('supportGithub');
   return (
     <PageContainer>
-      <PageHeader
-        compact
-        media={<IntegrationTile icon={Github} size='sm' />}
-        title={t('github.title')}
-        description={t('github.description')}
-      />
+      {/* As wide as the form below, so the description wraps where the fields end. */}
+      <div className='max-w-xl'>
+        <PageHeader
+          compact
+          media={<IntegrationTile icon={Github} size='sm' />}
+          title={t('github.title')}
+          description={t('github.description')}
+        />
+      </div>
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (

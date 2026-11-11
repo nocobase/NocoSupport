@@ -59,12 +59,15 @@ export default function LinearPage(): ReactElement {
   const app = useListData<{ data: LinearApp }>('supportLinear');
   return (
     <PageContainer>
-      <PageHeader
-        compact
-        media={<IntegrationTile icon={LinearMark} size='sm' />}
-        title={t('linear.title')}
-        description={t('linear.description')}
-      />
+      {/* As wide as the form below, so the description wraps where the fields end. */}
+      <div className='max-w-xl'>
+        <PageHeader
+          compact
+          media={<IntegrationTile icon={LinearMark} size='sm' />}
+          title={t('linear.title')}
+          description={t('linear.description')}
+        />
+      </div>
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (

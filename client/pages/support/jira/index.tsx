@@ -58,12 +58,15 @@ export default function JiraPage(): ReactElement {
   const app = useListData<{ data: JiraApp }>('supportJira');
   return (
     <PageContainer>
-      <PageHeader
-        compact
-        media={<IntegrationTile icon={JiraMark} size='sm' />}
-        title={t('jira.title')}
-        description={t('jira.description')}
-      />
+      {/* As wide as the form below, so the description wraps where the fields end. */}
+      <div className='max-w-xl'>
+        <PageHeader
+          compact
+          media={<IntegrationTile icon={JiraMark} size='sm' />}
+          title={t('jira.title')}
+          description={t('jira.description')}
+        />
+      </div>
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (

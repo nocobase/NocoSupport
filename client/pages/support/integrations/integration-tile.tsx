@@ -17,7 +17,9 @@ export function IntegrationTile({
     <span
       className={cn(
         'flex shrink-0 items-center justify-center rounded-lg border bg-background',
-        size === 'sm' ? 'size-8' : 'size-10',
+        // Small, it is as tall as the title's line; the page header lifts its media by 4px, as suits a logo, which
+        // this gives back so it stays centred on the title.
+        size === 'sm' ? 'mt-1 size-8' : 'size-10',
       )}
     >
       <Icon className={size === 'sm' ? 'size-4' : 'size-5'} />

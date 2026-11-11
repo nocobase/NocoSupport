@@ -65,12 +65,15 @@ export default function StudioPage(): ReactElement {
   const app = useListData<{ data: StudioApp }>('supportStudio');
   return (
     <PageContainer>
-      <PageHeader
-        compact
-        media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
-        title={t('studio.title')}
-        description={t('studio.description')}
-      />
+      {/* As wide as the form below, so the description wraps where the fields end. */}
+      <div className='max-w-xl'>
+        <PageHeader
+          compact
+          media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
+          title={t('studio.title')}
+          description={t('studio.description')}
+        />
+      </div>
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (
