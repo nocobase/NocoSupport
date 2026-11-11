@@ -4230,12 +4230,7 @@ const enUS = {
       customer: 'These files will be visible to the customer',
       internal: 'These files are internal only',
     },
-    policy:
-      "Up to {{size}} each, {{count}} at most; files can't be removed once sent. Drag in or paste.",
     policyCompany: 'Up to {{size}} each; drag in, or click this area and paste',
-    policyDraft: 'Up to {{size}} each, {{count}} at most. Drag in or paste.',
-    policyUnknown:
-      "Upload limits didn't load; the server will check each file.",
     uploaded: 'Uploaded "{{name}}"',
     uploadFailed: '"{{name}}" didn\'t upload',
     reason: {

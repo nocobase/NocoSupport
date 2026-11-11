@@ -1042,7 +1042,7 @@ function ApprovalForm({
               </FieldDescription>
             </>
           ) : null}
-          <AttachFilesField pending={pending} draftFiles />
+          <AttachFilesField pending={pending} />
           <DropHint dragging={drop.dragging} />
           {sendBlockedReason(pending, t) ? (
             <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>

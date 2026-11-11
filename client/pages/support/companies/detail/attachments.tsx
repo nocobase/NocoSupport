@@ -328,7 +328,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
     pending.items.length > 0 ||
     pending.notAdded.length > 0 ||
     pending.overflow > 0 ? (
-      <AttachFilesField pending={pendingView} hideButton showPolicy={false} />
+      <AttachFilesField pending={pendingView} hideButton />
     ) : null;
 
   return (

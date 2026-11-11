@@ -9,24 +9,18 @@ import {
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
-import {
-  formatSize,
-  useAttachmentLabels,
-  useAttachmentLocale,
-} from './format.js';
+import { useAttachmentLabels, useAttachmentLocale } from './format.js';
 import type { PendingFiles } from './use-pending-files.js';
 
 /**
- * The add control and the files waiting to go with a send (design §3.1): Attach files, the chips, who will see them, what
- * was not added and the policy, with a polite live region for each upload's result.
+ * The add control and the files waiting to go with a send (design §3.1): Attach files, the chips, who will see them and what
+ * was not added, with a polite live region for each upload's result.
  */
 export function AttachFilesField({
   pending,
   visibility,
   hideButton = false,
   hideDone = false,
-  showPolicy = true,
-  draftFiles = false,
   addButtonId,
   disabled = false,
 }: {
@@ -39,10 +33,6 @@ export function AttachFilesField({
   readonly hideButton?: boolean;
   /** Uploaded files show where they are used (a description's text): chips only while uploading or failed. */
   readonly hideDone?: boolean;
-  /** The surface states the limits itself (the company panel's hint). */
-  readonly showPolicy?: boolean;
-  /** The files can still be changed after saving (an approval draft): the line leaves out "can't be removed". */
-  readonly draftFiles?: boolean;
   readonly disabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
@@ -82,20 +72,10 @@ export function AttachFilesField({
   };
 
   const notAdded = pending.notAdded.slice(0, 3);
-  const policyLine = !showPolicy
-    ? null
-    : pending.policy
-      ? t(draftFiles ? 'attachments.policyDraft' : 'attachments.policy', {
-          size: formatSize(pending.policy.maxFileSize, locale),
-          count: pending.policy.maxFiles,
-        })
-      : pending.policyFailed
-        ? t('attachments.policyUnknown')
-        : null;
-
   const showsVisibility = pending.items.length > 0 && Boolean(visibility);
   const showsRefusals = notAdded.length > 0 || pending.overflow > 0;
-  const showsTools = !hideButton || policyLine !== null;
+  // The limits are not spelled out ahead: a file over them is named, with why, as it is refused.
+  const showsTools = !hideButton;
   return (
     <div
       // With nothing to show it takes no room, its live region only heard: no gap left in the form around it.
@@ -155,12 +135,7 @@ export function AttachFilesField({
       ) : null}
       {showsTools ? (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-          {hideButton ? null : (
-            <AddFilesButton id={addId} pending={pending} disabled={disabled} />
-          )}
-          {policyLine ? (
-            <span className='text-xs text-muted-foreground'>{policyLine}</span>
-          ) : null}
+          <AddFilesButton id={addId} pending={pending} disabled={disabled} />
         </div>
       ) : null}
       <p className='sr-only' aria-live='polite'>

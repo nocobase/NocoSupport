@@ -415,12 +415,7 @@ function QuickCreateForm({
             />
             {noFiles ? null : (
               <>
-                <AttachFilesField
-                  pending={pending}
-                  hideButton
-                  hideDone
-                  showPolicy={false}
-                />
+                <AttachFilesField pending={pending} hideButton hideDone />
                 {blocked ? (
                   <p className='text-xs text-muted-foreground'>{blocked}</p>
                 ) : null}

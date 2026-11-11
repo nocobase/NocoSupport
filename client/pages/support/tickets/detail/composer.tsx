@@ -742,12 +742,7 @@ export function Composer({
               {t('attachments.expiredDropped', { count: restored.expired })}
             </p>
           ) : null}
-          <AttachFilesField
-            pending={pending}
-            hideButton
-            hideDone
-            showPolicy={false}
-          />
+          <AttachFilesField pending={pending} hideButton hideDone />
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}

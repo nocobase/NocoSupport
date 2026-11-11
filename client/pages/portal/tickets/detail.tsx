@@ -999,12 +999,7 @@ function PortalComposer({
           {t('attachments.expiredDropped', { count: restored.expired })}
         </p>
       ) : null}
-      <AttachFilesField
-        pending={pending}
-        hideButton
-        hideDone
-        showPolicy={false}
-      />
+      <AttachFilesField pending={pending} hideButton hideDone />
       <div className='flex flex-wrap items-center justify-end gap-2'>
         {blockedReason ? (
           <span className='text-sm text-muted-foreground'>{blockedReason}</span>

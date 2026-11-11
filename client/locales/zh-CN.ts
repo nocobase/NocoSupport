@@ -3955,11 +3955,7 @@ const zhCN: AppResource = {
       customer: '这些附件将对客户可见',
       internal: '这些附件仅内部可见',
     },
-    policy:
-      '单个不超过 {{size}}，最多 {{count}} 个；发送后不能删除。可以拖入或粘贴。',
     policyCompany: '单个不超过 {{size}}；可拖入，点击此区域后可粘贴',
-    policyDraft: '单个不超过 {{size}}，最多 {{count}} 个。可以拖入或粘贴。',
-    policyUnknown: '上传限制没有加载，以服务器检查为准。',
     uploaded: '“{{name}}”已上传',
     uploadFailed: '“{{name}}”上传失败',
     reason: {
