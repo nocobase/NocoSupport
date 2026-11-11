@@ -176,6 +176,33 @@ describe('the description editor', () => {
     expect(onEscape).toHaveBeenCalledOnce();
   });
 
+  it('holds its footer inside its frame, under the text, in full screen too', async () => {
+    await renderSupport(
+      <DescriptionEditor
+        id='description'
+        label='Description'
+        value='Thanks'
+        onChange={() => undefined}
+        footer={<button type='button'>Send</button>}
+      />,
+      options,
+    );
+    const frame = async () =>
+      (await screen.findByRole('textbox', { name: 'Description' })).closest(
+        '[data-slot=rich-text-editor]',
+      )!;
+    expect(await frame()).toContainElement(
+      screen.getByRole('button', { name: 'Send' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.attachments.editor.fullscreen }),
+    );
+    expect(await frame()).toHaveAttribute('data-fullscreen');
+    expect(await frame()).toContainElement(
+      screen.getByRole('button', { name: 'Send' }),
+    );
+  });
+
   it('turns the line into a heading from its toolbar, and back into text', async () => {
     const onChange = vi.fn();
     await renderSupport(

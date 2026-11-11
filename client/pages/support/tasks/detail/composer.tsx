@@ -108,6 +108,8 @@ export function TaskComposer({
     setLocked(outcome.unknown);
   }, [outcome.unknown, setLocked]);
   const blockedReason = sendBlockedReason(pending, t);
+  // Nothing written and no file: the button stays grey and ⌘/Ctrl Enter does nothing.
+  const empty = text.trim() === '' && pending.items.length === 0;
   // "Write something or attach a file" goes once a file is added (the files are the message then).
   const shownError =
     fieldError === t('attachments.contentOrFiles') && pending.items.length > 0
@@ -138,7 +140,7 @@ export function TaskComposer({
   /** `again` repeats an attempt whose result is unknown, exactly as it was sent (same operation key). */
   async function send(again?: NoteInput): Promise<void> {
     if (sending) return;
-    if (!again && pending.blocking) return;
+    if (!again && (pending.blocking || empty)) return;
     const invalid = again ? undefined : contentError(text);
     if (invalid) {
       setChecking(true);
@@ -268,6 +270,39 @@ export function TaskComposer({
           compact
           // On the page itself rather than in a card, as a ticket's reply box is: its own white ground.
           className='bg-card'
+          // The send button sits in the box, at the foot of what it sends.
+          footer={
+            <>
+              {text.length >= COUNT_FROM ? (
+                <span className='mr-auto pl-1 text-xs text-muted-foreground tabular-nums'>
+                  {t('tickets.composer.count', {
+                    count: text.length,
+                    max: MAX,
+                  })}
+                </span>
+              ) : null}
+              {blockedReason ? (
+                <span className='text-sm text-muted-foreground'>
+                  {blockedReason}
+                </span>
+              ) : null}
+              <Button
+                size='sm'
+                disabled={sending || empty || blockedReason !== null}
+                focusableWhenDisabled
+                onClick={() => void send()}
+              >
+                {sending ? <Spinner data-icon='inline-start' /> : null}
+                {t('tasks.composer.send')}
+                <kbd
+                  aria-hidden='true'
+                  className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
+                >
+                  {sendModifierKey()} ↵
+                </kbd>
+              </Button>
+            </>
+          }
         />
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
@@ -282,30 +317,6 @@ export function TaskComposer({
         hideDone
         showPolicy={false}
       />
-      <div className='flex flex-wrap items-center justify-end gap-2'>
-        {text.length >= COUNT_FROM ? (
-          <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
-            {t('tickets.composer.count', { count: text.length, max: MAX })}
-          </span>
-        ) : null}
-        {blockedReason ? (
-          <span className='text-sm text-muted-foreground'>{blockedReason}</span>
-        ) : null}
-        <Button
-          disabled={sending || blockedReason !== null}
-          focusableWhenDisabled
-          onClick={() => void send()}
-        >
-          {sending ? <Spinner data-icon='inline-start' /> : null}
-          {t('tasks.composer.send')}
-          <kbd
-            aria-hidden='true'
-            className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
-          >
-            {sendModifierKey()} ↵
-          </kbd>
-        </Button>
-      </div>
     </section>
   );
 }

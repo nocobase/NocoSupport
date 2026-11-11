@@ -184,6 +184,8 @@ export interface RichTextEditorProps {
   readonly labels?: RichTextLabels;
   readonly className?: string;
   readonly contentClassName?: string;
+  /** Inside the frame under the text, at its end: the send button of a message box, say. */
+  readonly footer?: ReactNode;
   readonly ref?: Ref<RichTextHandle>;
 }
 
@@ -234,6 +236,7 @@ export function RichTextEditor({
   labels = defaultRichTextLabels,
   className,
   contentClassName,
+  footer,
   ref,
 }: RichTextEditorProps): ReactElement {
   const listId = useId();
@@ -474,6 +477,18 @@ export function RichTextEditor({
         >
           {labels.uploading}
         </p>
+      ) : null}
+      {footer ? (
+        <div
+          data-slot='rich-text-editor-footer'
+          className={cn(
+            'flex flex-wrap items-center justify-end gap-2 px-2 pb-2',
+            // Under the readable column the text keeps in full screen.
+            fullscreen && 'mx-auto w-full max-w-3xl px-3 pb-4',
+          )}
+        >
+          {footer}
+        </div>
       ) : null}
     </div>
   );

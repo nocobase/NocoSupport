@@ -5,6 +5,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { PaperclipIcon } from 'lucide-react';
 import {
   type ReactElement,
+  type ReactNode,
   type Ref,
   useEffect,
   useImperativeHandle,
@@ -127,6 +128,7 @@ export function DescriptionEditor({
   filesRefused,
   onMentionSearch,
   mentionPlacement,
+  footer,
 }: {
   readonly id: string;
   readonly value: string;
@@ -155,6 +157,8 @@ export function DescriptionEditor({
     query: string,
   ) => Promise<readonly RichTextMention[]>;
   readonly mentionPlacement?: 'above' | 'below';
+  /** Inside the editor's frame under the text, such as the send button of a message box. */
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -295,6 +299,7 @@ export function DescriptionEditor({
         onEscape={onEscape}
         onMentionSearch={onMentionSearch}
         mentionPlacement={mentionPlacement}
+        footer={footer}
         className={cn(className, invalid && 'border-destructive')}
         contentClassName={cn(
           compact
