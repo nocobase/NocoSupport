@@ -345,7 +345,8 @@ export function TaskTicketsCard({
           {t('tasks.links.empty')}
         </p>
       ) : (
-        <ul className='flex flex-col gap-1'>
+        // A little apart, so that each ticket's two lines read as one.
+        <ul className='flex flex-col gap-1.5'>
           {tickets.map((ticket, index) => {
             const label = `${format.number(ticket.number)} ${ticket.title}`;
             const number = format.number(ticket.number);
@@ -376,13 +377,13 @@ export function TaskTicketsCard({
                     {format.statusLine(ticket.status, ticket.substatus)}
                   </TooltipContent>
                 </Tooltip>
-                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <div className='flex min-w-0 flex-1 flex-col gap-1'>
                   {nested ? (
                     // Plain text over a ticket (one level of nesting), still a focus target for a new link.
                     <span
                       data-task-ticket={ticket.id}
                       tabIndex={-1}
-                      className='line-clamp-2 break-words outline-none'
+                      className='line-clamp-2 font-medium break-words outline-none'
                     >
                       <span className='text-muted-foreground tabular-nums'>
                         {number}
@@ -413,7 +414,8 @@ export function TaskTicketsCard({
                           logo: ticket.company.logo ?? null,
                         }}
                         size='sm'
-                        className='size-4 [&_svg]:size-2.5'
+                        // A size below the text's, so the name, not the mark, carries the line.
+                        className='size-3.5 rounded-sm [&_svg]:size-2'
                       />
                       <span className='truncate' title={ticket.company.name}>
                         {ticket.company.shortName || ticket.company.name}
