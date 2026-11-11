@@ -316,6 +316,11 @@ const zhCN: AppResource = {
     repoNotFound: 'NocoStudio 上找不到这个项目，或密钥看不到它。',
     defaultRepo: '新建 Issue 的默认项目',
     defaultRepoPlaceholder: '选择项目',
+    defaultOwner: '新 Issue 的默认负责人',
+    defaultOwnerHint:
+      '新建 Issue 时，负责人是 NocoStudio 上与任务负责人邮箱相同的人；找不到时用这里选的人。用服务账号密钥时必须有负责人。',
+    defaultOwnerNone: '不指定',
+    ownerNotFound: 'NocoStudio 上找不到这个人。',
     disconnect: '断开连接',
     disconnectTitle: '断开 NocoStudio 连接？',
     disconnectDescription:
@@ -2786,6 +2791,8 @@ const zhCN: AppResource = {
         STUDIO_UNREACHABLE: '连不上 NocoStudio，请稍后再试。',
         STUDIO_REFUSED:
           'NocoStudio 拒绝了这个操作：密钥看不到这个项目或 Issue，或没有创建权限。',
+        STUDIO_OWNER_REQUIRED:
+          'NocoStudio 上没有与任务负责人邮箱相同的人，新 Issue 没有负责人。请到“集成 → NocoStudio”设置默认负责人。',
         EXTERNAL_ALREADY_LINKED: '已有其他任务关联了这个 Issue 或 PR。',
         INVALID_INPUT: '这不像 Issue、PR 或仓库的写法。',
         failed: '操作没有成功，请稍后再试。',

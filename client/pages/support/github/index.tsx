@@ -3,6 +3,8 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
 
+import { Github } from 'lucide-react';
+
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
@@ -26,6 +28,7 @@ import {
   useRememberedRepositories,
 } from './remembered-repositories.js';
 import { RepoField } from './repo-field.js';
+import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -56,6 +59,7 @@ export default function GithubPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
+        media={<IntegrationTile icon={Github} />}
         title={t('github.title')}
         description={t('github.description')}
       />

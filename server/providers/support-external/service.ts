@@ -124,6 +124,14 @@ export async function writeFollowing(
   });
 }
 
+/** A new issue's words, and whose task it is, for a platform that names an owner (NocoBase Studio, by email). */
+export interface NewIssueInput {
+  readonly title: string;
+  readonly description: string | null;
+  /** The email of the task's owner. */
+  readonly ownerEmail?: string | null;
+}
+
 export interface ExternalLogger {
   warn(context: Record<string, unknown>, message: string): void;
 }
@@ -376,7 +384,7 @@ export abstract class ExternalTaskService<Ref> {
   async openIssue(
     app: Row,
     container: string,
-    input: { readonly title: string; readonly description: string | null },
+    input: NewIssueInput,
     connection?: DatabaseConnection,
     /** The task's files, sent with it where the platform takes files. */
     files: readonly FileContent[] = [],
@@ -391,7 +399,7 @@ export abstract class ExternalTaskService<Ref> {
   protected async newIssue(
     app: Row,
     container: string,
-    input: { readonly title: string; readonly description: string | null },
+    input: NewIssueInput,
     files: readonly FileContent[],
     connection?: DatabaseConnection,
   ): Promise<ExternalIssue> {

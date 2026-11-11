@@ -26,6 +26,8 @@ import {
   useRememberedRepositories,
 } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
+import { JiraMark } from '../integrations/marks.js';
+import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -56,7 +58,11 @@ export default function JiraPage(): ReactElement {
   const app = useListData<{ data: JiraApp }>('supportJira');
   return (
     <PageContainer>
-      <PageHeader title={t('jira.title')} description={t('jira.description')} />
+      <PageHeader
+        media={<IntegrationTile icon={JiraMark} />}
+        title={t('jira.title')}
+        description={t('jira.description')}
+      />
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (

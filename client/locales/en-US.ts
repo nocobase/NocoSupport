@@ -334,6 +334,11 @@ const enUS = {
     repoNotFound: 'NocoStudio has no such project, or the key cannot see it.',
     defaultRepo: 'Default project for new issues',
     defaultRepoPlaceholder: 'Pick a project',
+    defaultOwner: 'Default owner of new issues',
+    defaultOwnerHint:
+      'A new issue is owned by the NocoStudio person with the task owner’s email, or by the person picked here when there is none. A service account’s key needs an owner.',
+    defaultOwnerNone: 'Nobody',
+    ownerNotFound: 'NocoStudio has no such person.',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect NocoStudio?',
     disconnectDescription:
@@ -3000,6 +3005,8 @@ const enUS = {
         STUDIO_UNREACHABLE: 'NocoStudio cannot be reached. Try again later.',
         STUDIO_REFUSED:
           'NocoStudio refused this: the key cannot see the project or issue, or may not create issues.',
+        STUDIO_OWNER_REQUIRED:
+          'No one on NocoStudio has the task owner’s email, so the new issue has no owner. Set a default owner under Integrations › NocoStudio.',
         EXTERNAL_ALREADY_LINKED:
           'Another task already follows this issue or pull request.',
         INVALID_INPUT:

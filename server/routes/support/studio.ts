@@ -70,6 +70,10 @@ const AppInput = z.strictObject({
     description:
       'The id of the project a new issue goes to unless the person says otherwise.',
   }),
+  defaultOwner: z.string().trim().min(1).max(64).nullable().optional().meta({
+    description:
+      'The Studio user who owns a new issue when the task’s owner has no Studio account with the same email; left out, the saved one stays.',
+  }),
 });
 
 const AppView = z
@@ -79,6 +83,7 @@ const AppView = z
     server: z.string().nullable(),
     login: z.string().nullable(),
     defaultRepo: z.string().nullable(),
+    defaultOwner: z.string().nullable(),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
     demo: z.boolean().meta({
@@ -104,6 +109,14 @@ const ProjectView = z
   })
   .meta({ ref: 'SupportStudioProject' });
 
+const MemberView = z
+  .strictObject({
+    id: z.string(),
+    name: z.string(),
+    email: z.string().nullable(),
+  })
+  .meta({ ref: 'SupportStudioMember' });
+
 const isoOf = (value: unknown): string | null =>
   value ? new Date(value as string).toISOString() : null;
 
@@ -114,6 +127,7 @@ function appView(service: SupportStudioService, app: Row | undefined) {
     server: app?.server ? str(app.server) : null,
     login: app?.login ? str(app.login) : null,
     defaultRepo: app?.defaultRepo ? str(app.defaultRepo) : null,
+    defaultOwner: app?.defaultOwner ? str(app.defaultOwner) : null,
     lastSyncAt: isoOf(app?.lastSyncAt),
     lastError: app?.lastError ? str(app.lastError) : null,
     demo: Boolean(app) && service.isDemoApp(app!),
@@ -264,12 +278,41 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
           throw externalApiError(error);
         }
       }
+      // The default owner has to be one of Studio's people; left out, the saved one stays.
+      let defaultOwner: string | null =
+        input.defaultOwner === undefined
+          ? existing?.defaultOwner
+            ? str(existing.defaultOwner)
+            : null
+          : input.defaultOwner;
+      if (input.defaultOwner) {
+        try {
+          const people = await service.membersFor(credential);
+          if (!people.some((person) => person.id === input.defaultOwner))
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'STUDIO_OWNER_NOT_FOUND',
+              domain: SUPPORT_DOMAIN,
+              message: 'Studio has no such person.',
+              fieldViolations: [
+                {
+                  field: 'defaultOwner',
+                  description: 'Studio has no such person.',
+                },
+              ],
+            });
+        } catch (error) {
+          if (error instanceof ApiError) throw error;
+          throw externalApiError(error);
+        }
+      } else if (input.defaultOwner === null) defaultOwner = null;
       const now = new Date();
       const values = {
         token: service.seal(credential),
         server: keepDemo ? str(existing!.server) : normalizeServer(server!),
         login,
         defaultRepo,
+        defaultOwner,
         enabled: true,
         lastError: null,
         updatedAt: now,
@@ -316,6 +359,48 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
         return c.json({ data: await service.repositoriesFor(credential) });
       } catch (error) {
         // A key Studio refuses is told on saving; here it only offers nothing.
+        if (error instanceof ExternalApiError) return c.json({ data: [] });
+        throw error;
+      }
+    },
+  );
+
+  // A POST so that a key not saved yet goes in the body, never in a URL.
+  routes.post(
+    '/supportStudio/members',
+    authenticate,
+    authorization,
+    requireSettings(STUDIO_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'List the people a new issue can be owned by',
+      operationId: 'listSupportStudioMembers',
+      description:
+        'Studio’s active people, to pick the default owner from: with the key typed, before it is saved, or the saved one. Empty when there is neither, or Studio refuses it. Requires `support.studio` `update`.',
+      responses: {
+        '200': dataResponse(MemberView.array(), 'The people, by name.'),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', RepositoriesInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const service = studio();
+      const existing = await service.app();
+      try {
+        let credential: string | null = null;
+        if (input.key) {
+          const server =
+            input.server ?? savedCredential(service, existing)?.server;
+          if (server)
+            credential = studioCredentialText({ server, key: input.key });
+        } else if (existing) credential = service.open(str(existing.token));
+        if (!credential) return c.json({ data: [] });
+        const people = await service.membersFor(credential);
+        return c.json({
+          data: [...people].sort((a, b) => a.name.localeCompare(b.name)),
+        });
+      } catch (error) {
         if (error instanceof ExternalApiError) return c.json({ data: [] });
         throw error;
       }

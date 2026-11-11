@@ -3,7 +3,12 @@ import type {
   ExternalGateway,
   ExternalIssue,
 } from '../support-external/types.js';
-import { STUDIO_NOT_FOUND, StudioApiError, type StudioRef } from './gateway.js';
+import {
+  STUDIO_NOT_FOUND,
+  StudioApiError,
+  type StudioMember,
+  type StudioRef,
+} from './gateway.js';
 
 /**
  * The demo dataset's NocoBase Studio connection: its credential is this placeholder, sealed as any other, and a gateway
@@ -71,6 +76,11 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
   ): Promise<ExternalIssue> {
     await this.repository(container);
     return demoStudioIssue(await this.nextNumber(), input);
+  }
+
+  /** Nobody to match: a new issue in the made-up project needs no owner. */
+  members(): Promise<readonly StudioMember[]> {
+    return Promise.resolve([]);
   }
 
   /** A made-up file on the made-up server: nothing is sent. */

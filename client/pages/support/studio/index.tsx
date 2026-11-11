@@ -15,16 +15,23 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import {
-  type GithubRepository,
-  useRememberedRepositories,
-} from '../github/remembered-repositories.js';
+import type { GithubRepository } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
+import { NocoStudioMark } from '../integrations/marks.js';
+import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -38,6 +45,7 @@ interface StudioApp {
   readonly server: string | null;
   readonly login: string | null;
   readonly defaultRepo: string | null;
+  readonly defaultOwner: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
   /** The demo dataset's connection, which plays Studio with a made-up project. */
@@ -58,6 +66,7 @@ export default function StudioPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
+        media={<IntegrationTile icon={NocoStudioMark} />}
         title={t('studio.title')}
         description={t('studio.description')}
       />
@@ -94,18 +103,42 @@ function AppForm({
   const [server, setServer] = useState(app.demo ? '' : (app.server ?? ''));
   const [key, setKey] = useState('');
   const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
+  const [defaultOwner, setDefaultOwner] = useState(app.defaultOwner ?? '');
   const [disconnecting, setDisconnecting] = useState(false);
-  const repoOptions = useProjectOptions(
-    key.trim() ? { server: server.trim(), key: key.trim() } : null,
+  const typedCredential = key.trim()
+    ? { server: server.trim(), key: key.trim() }
+    : null;
+  const repoOptions = useStudioList<GithubRepository>(
+    'supportStudio/repositories',
+    typedCredential,
+    editable && app.configured,
+  );
+  const people = useStudioList<StudioPerson>(
+    'supportStudio/members',
+    typedCredential,
     editable && app.configured,
   );
   const [errors, setErrors] = useState<{
     server?: string;
     key?: string;
     repo?: string;
+    owner?: string;
     root?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+
+  // Nobody named first: the issue then belongs to the key's own person, which a service account's key has none of.
+  const ownerItems = [
+    { value: '', label: t('studio.defaultOwnerNone') },
+    ...people.map((person) => ({
+      value: person.id,
+      label: person.email ? `${person.name} (${person.email})` : person.name,
+    })),
+    // Saved before the list has come, or no longer on Studio: still shown as what is set.
+    ...(defaultOwner && !people.some((person) => person.id === defaultOwner)
+      ? [{ value: defaultOwner, label: defaultOwner }]
+      : []),
+  ];
 
   async function save(): Promise<void> {
     // A first connection, or a key for the demo's, needs both.
@@ -132,10 +165,12 @@ function AppForm({
           ...(server.trim() ? { server: server.trim() } : {}),
           ...(key ? { key } : {}),
           defaultRepo: defaultRepo.trim() || null,
+          defaultOwner: defaultOwner || null,
         },
       });
       setKey('');
       setDefaultRepo(saved.data.defaultRepo ?? '');
+      setDefaultOwner(saved.data.defaultOwner ?? '');
       toaster.show({ type: 'success', title: t('studio.saved') });
       onSaved();
     } catch (failure: unknown) {
@@ -148,6 +183,11 @@ function AppForm({
         violatedFields(failure).includes('defaultRepo')
       )
         setErrors({ repo: t('studio.repoNotFound') });
+      else if (
+        reason === 'STUDIO_OWNER_NOT_FOUND' ||
+        violatedFields(failure).includes('defaultOwner')
+      )
+        setErrors({ owner: t('studio.ownerNotFound') });
       else if (violatedFields(failure).includes('server'))
         setErrors({ server: t('studio.serverInvalid') });
       else
@@ -272,6 +312,41 @@ function AppForm({
               <FieldError errors={[{ message: errors.repo }]} />
             ) : null}
           </Field>
+          <Field data-invalid={Boolean(errors.owner)}>
+            <FieldLabel htmlFor={`${FORM_ID}-owner`}>
+              {t('studio.defaultOwner')}
+            </FieldLabel>
+            <Select
+              items={ownerItems}
+              value={defaultOwner}
+              disabled={!editable}
+              onValueChange={(value: string | null) => {
+                setDefaultOwner(value ?? '');
+                if (errors.owner) setErrors({});
+              }}
+            >
+              <SelectTrigger
+                id={`${FORM_ID}-owner`}
+                className='w-full'
+                aria-invalid={errors.owner ? true : undefined}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {ownerItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FieldDescription>{t('studio.defaultOwnerHint')}</FieldDescription>
+            {errors.owner ? (
+              <FieldError errors={[{ message: errors.owner }]} />
+            ) : null}
+          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
@@ -334,21 +409,30 @@ function AppForm({
   );
 }
 
+/** One of Studio's people, who can own a new issue. */
+interface StudioPerson {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string | null;
+}
+
 /**
- * The projects to offer as the default: those of the key being typed, once typing pauses, or of the saved one.
- * Settings read them themselves, as the list tasks use knows only the saved key, and only once it is saved.
+ * A list to pick a default from (Studio's projects, or its people): those the key being typed sees, once typing pauses,
+ * or the saved key's. Settings read them themselves, as what tasks use knows only the saved key, and only once it is
+ * saved.
  */
-function useProjectOptions(
+function useStudioList<Item>(
+  path: string,
   typedCredential: { readonly server: string; readonly key: string } | null,
   saved: boolean,
-): readonly GithubRepository[] {
+): readonly Item[] {
   // The typed credential as one value, so a change to either part reads again; '' for the saved one.
   const typed = typedCredential ? JSON.stringify(typedCredential) : '';
   const api = useApiClient();
   // Each answer with the credential it is for: '' for the saved one.
   const [answer, setAnswer] = useState<{
     readonly key: string;
-    readonly list: readonly GithubRepository[];
+    readonly list: readonly Item[];
   }>();
   useEffect(() => {
     if (!typed && !saved) return;
@@ -356,8 +440,8 @@ function useProjectOptions(
     const timer = window.setTimeout(
       () => {
         api
-          .request<{ data: readonly GithubRepository[] }>({
-            path: 'supportStudio/repositories',
+          .request<{ data: readonly Item[] }>({
+            path,
             method: 'POST',
             json: typed ? (JSON.parse(typed) as object) : {},
           })
@@ -365,7 +449,7 @@ function useProjectOptions(
             (answered) => {
               if (current) setAnswer({ key: typed, list: answered.data });
             },
-            // Only suggestions: an unlisted project is refused on saving.
+            // Only choices: what is not listed is refused on saving.
             () => {
               if (current) setAnswer({ key: typed, list: [] });
             },
@@ -377,13 +461,8 @@ function useProjectOptions(
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, typed, saved]);
+  }, [api, path, typed, saved]);
   const mine = answer?.key === typed ? answer.list : undefined;
-  // The saved key's list is remembered across visits; a key being typed is another's, until it is saved.
-  const savedList = useRememberedRepositories(
-    'supportStudio/repositories',
-    !typed && saved ? mine : undefined,
-  );
   if (typed) return mine ?? [];
-  return saved ? savedList : [];
+  return saved ? (mine ?? []) : [];
 }

@@ -70,6 +70,14 @@ export function externalApiError(error: unknown): unknown {
       message:
         'The platform has no such issue or container this token can see.',
     });
+  if (error.code.endsWith('_OWNER_REQUIRED'))
+    return new ApiError({
+      status: 'FAILED_PRECONDITION',
+      reason: error.code,
+      domain: SUPPORT_DOMAIN,
+      message:
+        'The platform needs a person to own a new issue, and none was found.',
+    });
   if (error.code.endsWith('_UNREACHABLE'))
     return new ApiError({
       status: 'FAILED_PRECONDITION',

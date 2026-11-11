@@ -26,6 +26,8 @@ import {
   useRememberedRepositories,
 } from '../github/remembered-repositories.js';
 import { RepoField } from '../github/repo-field.js';
+import { LinearMark } from '../integrations/marks.js';
+import { IntegrationTile } from '../integrations/integration-tile.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -58,6 +60,7 @@ export default function LinearPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
+        media={<IntegrationTile icon={LinearMark} />}
         title={t('linear.title')}
         description={t('linear.description')}
       />

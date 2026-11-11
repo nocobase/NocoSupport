@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
@@ -6,6 +8,7 @@ import type { FileContent } from '../../support/files.js';
 import {
   ExternalTaskService,
   type ExternalLogger,
+  type NewIssueInput,
   str,
   withoutAttachments,
 } from '../support-external/service.js';
@@ -27,6 +30,7 @@ import {
   STUDIO_UNAUTHORIZED,
   StudioApiError,
   StudioGateway,
+  type StudioMember,
   type StudioRef,
   studioLabelOf,
 } from './gateway.js';
@@ -36,6 +40,9 @@ type Row = Record<string, unknown>;
 export const STUDIO_SECRET_PURPOSE = 'support-studio-credentials';
 export const STUDIO_APP_ID = 'studio';
 export const STUDIO_PLATFORM = 'studio';
+
+/** How long Studio's people are kept for matching owners and for the settings' list. */
+const MEMBERS_KEPT_MS = 5 * 60_000;
 
 /**
  * Tasks that are NocoBase Studio issues (`ExternalTaskService`): a Studio server's gateway and its links. The
@@ -103,12 +110,13 @@ export class SupportStudioService extends ExternalTaskService<StudioRef> {
   protected override async newIssue(
     app: Row,
     container: string,
-    input: { readonly title: string; readonly description: string | null },
+    input: NewIssueInput,
     files: readonly FileContent[],
     connection?: DatabaseConnection,
   ): Promise<ExternalIssue> {
     const gateway = this.gatewayOf(app, connection) as
       StudioGateway | DemoStudioGateway;
+    const ownerUserId = await this.ownerFor(app, input.ownerEmail);
     const uploaded = new Map<string, { id: string; url: string }>();
     for (const file of files)
       try {
@@ -143,7 +151,59 @@ export class SupportStudioService extends ExternalTaskService<StudioRef> {
       title: input.title,
       body: linked,
       attachmentIds: [...uploaded.values()].map((file) => file.id),
+      ...(ownerUserId ? { ownerUserId } : {}),
     });
+  }
+
+  /**
+   * Who owns a new issue on Studio: the person there with the task owner's email, else the connection's default owner,
+   * else nobody named, which a person's key takes as itself and a service account's key is refused for
+   * (`STUDIO_OWNER_REQUIRED`). The people are not asked for when the demo plays Studio.
+   */
+  private async ownerFor(
+    app: Row,
+    email: string | null | undefined,
+  ): Promise<string | undefined> {
+    const fallback = str(app.defaultOwner) || undefined;
+    if (!email || this.isDemoApp(app)) return fallback;
+    try {
+      const wanted = email.trim().toLowerCase();
+      const match = (await this.members(app)).find(
+        (member) => member.email?.toLowerCase() === wanted,
+      );
+      return match?.id ?? fallback;
+    } catch (error) {
+      // Studio's people out of reach: the default, as no match would give.
+      this.logger.warn(
+        { err: error },
+        'NocoBase Studio’s people could not be read to name an owner.',
+      );
+      return fallback;
+    }
+  }
+
+  // Per credential, by a digest of it; this process only.
+  private readonly memberLists = new Map<
+    string,
+    { readonly at: number; readonly list: readonly StudioMember[] }
+  >();
+
+  /** The connection's Studio people. */
+  async members(app: Row): Promise<readonly StudioMember[]> {
+    return this.membersFor(this.open(str(app.token)));
+  }
+
+  /** A credential's Studio people, kept for a few minutes. */
+  async membersFor(token: string): Promise<readonly StudioMember[]> {
+    const key = createHash('sha256').update(token).digest('hex');
+    const now = Date.now();
+    const kept = this.memberLists.get(key);
+    if (kept && now - kept.at < MEMBERS_KEPT_MS) return kept.list;
+    const list = await this.gatewayFor(token).members();
+    for (const [other, entry] of this.memberLists)
+      if (now - entry.at >= MEMBERS_KEPT_MS) this.memberLists.delete(other);
+    this.memberLists.set(key, { at: now, list });
+    return list;
   }
 
   /** A link to another server than the connection's is refused, as an issue the key cannot see. */

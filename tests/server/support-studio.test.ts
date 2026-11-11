@@ -31,6 +31,11 @@ interface Issue {
   updatedAt: string;
 }
 
+// Studio's people; a test adds the support lead whose task it opens an issue for.
+const MEMBERS: { userId: string; name: string; email: string | null }[] = [
+  { userId: 'u-ann', name: 'Ann', email: 'ann@nocobase.example' },
+];
+
 const PROJECTS = [
   { id: '390957186940928', name: 'NocoBase 3', visibility: 'public' },
   { id: '391140341710848', name: 'NocoCRM', visibility: 'private' },
@@ -99,8 +104,13 @@ beforeAll(async () => {
         send(200, keyed ? { session: {}, user: { email: OWNER } } : null);
         return;
       }
-      if (!keyed) {
+      const service = request.headers['x-api-key'] === SERVICE_KEY;
+      if (!keyed && !service) {
         send(401, { error: { reason: 'UNAUTHENTICATED' } });
+        return;
+      }
+      if (path === '/projects/members') {
+        send(200, { data: MEMBERS, meta: { total: MEMBERS.length } });
         return;
       }
       if (path === '/projects/attachments' && request.method === 'POST') {
@@ -119,6 +129,17 @@ beforeAll(async () => {
       if (path === '/projects/issues' && request.method === 'POST') {
         const body = JSON.parse(raw) as Record<string, any>;
         created.push(body);
+        // A service account owns nothing: an issue it opens names a person, as Studio requires.
+        if (service && !body.ownerUserId) {
+          send(400, {
+            error: {
+              reason: 'OWNER_REQUIRED',
+              message:
+                'An API key owns no issues: name the person who owns this one.',
+            },
+          });
+          return;
+        }
         if (!PROJECTS.some((project) => project.id === body.projectId)) {
           send(404, { error: { reason: 'NOT_FOUND' } });
           return;
@@ -441,4 +462,60 @@ test('a task follows a Studio issue, opens one with its files, and is done when 
     server: SERVER,
     login: OWNER,
   });
+});
+
+test('a new issue made with a service account’s key is owned by the task owner’s person on Studio, else the default owner', async ({
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  // The lead has an account on Studio too, under the same email.
+  MEMBERS.push({ userId: 'u-lead', name: 'Lead', email: lead.user.email });
+  // The service account's key: the people are listed to pick the default owner from.
+  const saved = await send(lead, 'PUT', '/supportStudio', {
+    server: SERVER,
+    key: SERVICE_KEY,
+    defaultRepo: null,
+  });
+  expect(saved.body.data).toMatchObject({ defaultOwner: null });
+  expect(
+    (await send(lead, 'POST', '/supportStudio/members', {})).body.data,
+  ).toEqual([
+    { id: 'u-ann', name: 'Ann', email: 'ann@nocobase.example' },
+    { id: 'u-lead', name: 'Lead', email: lead.user.email },
+  ]);
+  const open = (ownerId: string) =>
+    send(lead, 'POST', '/tasks', {
+      title: 'Owned on Studio',
+      ownerId,
+      dueAt: null,
+      externalRepo: PROJECTS[0]!.id,
+      externalPlatform: 'studio',
+    });
+  // The task's owner has a Studio account with the same email: that person owns the issue.
+  const mine = await open(lead.user.id);
+  expect(mine.status).toBe(201);
+  expect(created.at(-1)).toMatchObject({ ownerUserId: 'u-lead' });
+  // Nobody there with the email, and no default: Studio refuses, and the refusal says why.
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const unmatched = await open(admin.user.id);
+  expect(unmatched.body.error.reason).toBe('STUDIO_OWNER_REQUIRED');
+  // With a default owner, that person owns it.
+  expect(
+    (
+      await send(lead, 'PUT', '/supportStudio', {
+        defaultRepo: null,
+        defaultOwner: 'u-nobody',
+      })
+    ).body.error.reason,
+  ).toBe('STUDIO_OWNER_NOT_FOUND');
+  expect(
+    (
+      await send(lead, 'PUT', '/supportStudio', {
+        defaultRepo: null,
+        defaultOwner: 'u-ann',
+      })
+    ).body.data,
+  ).toMatchObject({ defaultOwner: 'u-ann' });
+  expect((await open(admin.user.id)).status).toBe(201);
+  expect(created.at(-1)).toMatchObject({ ownerUserId: 'u-ann' });
 });

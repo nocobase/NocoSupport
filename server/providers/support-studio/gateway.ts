@@ -17,6 +17,8 @@ export const STUDIO_UNAUTHORIZED = 'STUDIO_UNAUTHORIZED';
 export const STUDIO_FORBIDDEN = 'STUDIO_FORBIDDEN';
 export const STUDIO_UNREACHABLE = 'STUDIO_UNREACHABLE';
 export const STUDIO_REFUSED = 'STUDIO_REFUSED';
+/** A new issue needs a person to own it: a service account's key owns nothing, and no owner was named or found. */
+export const STUDIO_OWNER_REQUIRED = 'STUDIO_OWNER_REQUIRED';
 
 export class StudioApiError extends ExternalApiError {
   constructor(code: string, status: number) {
@@ -56,6 +58,13 @@ export function parseStudioCredential(value: string): StudioCredential | null {
 export function normalizeServer(value: string): string {
   const trimmed = value.trim().replace(/\/+$/u, '');
   return /^https?:\/\//iu.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/** A person on Studio, who can own an issue. */
+export interface StudioMember {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string | null;
 }
 
 /** An issue by its identifier (`PM-12`) or its id, either of which Studio's issue route takes; `server`, a link's. */
@@ -188,6 +197,17 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
     if (status === 403) throw new StudioApiError(STUDIO_FORBIDDEN, status);
     if (status === 429 || status >= 500)
       throw new StudioApiError(STUDIO_UNREACHABLE, status);
+    // An issue no person owns: Studio says so by its reason, which is worth telling apart from any other refusal.
+    if (status === 400) {
+      const reason = await response
+        .json()
+        .then((body: Payload) =>
+          str((body.error as Payload | undefined)?.reason),
+        )
+        .catch(() => '');
+      if (reason === 'OWNER_REQUIRED' || reason === 'INVALID_OWNER')
+        throw new StudioApiError(STUDIO_OWNER_REQUIRED, status);
+    }
     throw new StudioApiError(STUDIO_REFUSED, status);
   }
 
@@ -241,6 +261,18 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** Studio's people, every active one, with their email: who a new issue's owner is, matched by email. */
+  async members(): Promise<readonly StudioMember[]> {
+    const members = await this.data('/projects/members');
+    return ((Array.isArray(members) ? members : []) as Payload[])
+      .filter((member) => str(member.userId))
+      .map((member) => ({
+        id: str(member.userId),
+        name: str(member.name) || str(member.email) || str(member.userId),
+        email: str(member.email) || null,
+      }));
+  }
+
   async issue({ key }: StudioRef): Promise<ExternalIssue> {
     const issue = (await this.data(
       `/projects/issues/${encodeURIComponent(key)}`,
@@ -256,6 +288,8 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
       readonly body: string | null;
       /** Files uploaded first (`upload`), attached as the issue is made. */
       readonly attachmentIds?: readonly string[];
+      /** The Studio user who owns it; left out, the key's own person, which a service account's key has none of. */
+      readonly ownerUserId?: string;
     },
   ): Promise<ExternalIssue> {
     const made = (await this.data('/projects/issues', {
@@ -267,6 +301,7 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
         ...(input.attachmentIds?.length
           ? { attachmentIds: input.attachmentIds }
           : {}),
+        ...(input.ownerUserId ? { ownerUserId: input.ownerUserId } : {}),
       },
     })) as Payload | null;
     if (!made) throw new StudioApiError(STUDIO_REFUSED, 200);

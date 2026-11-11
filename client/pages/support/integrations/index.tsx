@@ -13,6 +13,7 @@ import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
+import { IntegrationTile } from './integration-tile.js';
 import { JiraMark, LinearMark, NocoStudioMark } from './marks.js';
 
 /** Whether an integration is in use, beside its name; nothing until that is known. */
@@ -41,9 +42,7 @@ function CardFrame({
     <li>
       <Card className='h-full gap-3 px-4'>
         <div className='flex items-center gap-3'>
-          <span className='flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background'>
-            <Icon className='size-5' />
-          </span>
+          <IntegrationTile icon={Icon} />
           <span className='min-w-0 truncate font-medium'>{name}</span>
           <span className='ml-auto shrink-0'>{badge}</span>
         </div>

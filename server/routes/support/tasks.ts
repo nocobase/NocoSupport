@@ -513,17 +513,26 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                     await attachableFiles(transaction, input.fileIds, me),
                   )
                 : [];
-            if (openIn && openApp && platform)
+            if (openIn && openApp && platform) {
+              // Whose task it is, for a platform that names a new issue's owner by email (NocoBase Studio).
+              const owner = await transaction.query
+                .selectFrom('user')
+                .select('email')
+                .where('id', '=', input.ownerId)
+                .executeTakeFirst();
               issue = await platform.openIssue(
                 openApp,
                 openIn,
                 {
                   title: input.title ?? '',
                   description: input.description || null,
+                  ownerEmail:
+                    typeof owner?.email === 'string' ? owner.email : null,
                 },
                 transaction,
                 files,
               );
+            }
             const created = await createTask(
               transaction,
               deps.runtime(),
