@@ -869,6 +869,20 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     processed.filter((row) => row.outcome === 'created' && row.processedById),
   ).toHaveLength(mailTickets.filter((t) => t.claimedBy).length);
+  // The timeline says who created each: its customer, or the colleague who made it a ticket.
+  for (const row of processed.filter((r) => r.outcome === 'created')) {
+    const created = await query()
+      .selectFrom('ticketEntries')
+      .select(['actorType', 'actorId'])
+      .where('ticketId', '=', String(row.ticketId))
+      .where('action', '=', 'created')
+      .executeTakeFirst();
+    expect(created).toMatchObject(
+      row.processedById
+        ? { actorType: 'person', actorId: row.processedById }
+        : { actorType: 'customer' },
+    );
+  }
   expect(processed.filter((row) => row.outcome === 'added')).toHaveLength(
     mailTickets
       .flatMap((t) => t.steps)

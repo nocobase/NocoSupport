@@ -1197,8 +1197,24 @@ async function createDemoTicket(
         ticket.source === 'email' ? 'email' : portalUser ? 'portal' : 'manual',
     },
     portalUser ?? userOf(ticket.createdBy),
-    // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
-    { now: created, autoAssign: false, agents: false },
+    {
+      now: created,
+      // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
+      autoAssign: false,
+      agents: false,
+      // A ticket from mail was made as the support mailbox makes one: created by its customer when it went in on its
+      // own, by the colleague who made it a ticket by hand otherwise.
+      ...(ticket.source === 'email'
+        ? {
+            createdBy: ticket.claimedBy
+              ? { type: 'person' as const, id: userOf(ticket.claimedBy) }
+              : {
+                  type: 'customer' as const,
+                  id: str(contact.userId) || null,
+                },
+          }
+        : {}),
+    },
   );
   await track(connection, 'tickets', [id]);
   if (ticket.service) {

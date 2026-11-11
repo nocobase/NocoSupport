@@ -130,6 +130,15 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
     contactId: w.contact.id,
     companyId: w.company.id,
   });
+  // The customer asked for it: the timeline says they created it, not the mailbox's service account.
+  expect(
+    await w.rows('ticketEntries', { ticketId: ticket.id, action: 'created' }),
+  ).toEqual([
+    expect.objectContaining({
+      actorType: 'customer',
+      actorId: w.contact.userId ?? null,
+    }),
+  ]);
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]).toMatchObject({
     subject: `[#${ticket.number}] Help with login`,
@@ -633,6 +642,15 @@ test('unknown senders wait for claim, can create a contact, and ignored mail sta
   expect(claimedTicket!.title).toBe('Cannot export reports');
   // And goes to whom it was given.
   expect(claimedTicket!.ownerId).toBe(w.admin.user.id);
+  // Made a ticket by a person: the timeline says they created it.
+  expect(
+    await w.rows('ticketEntries', {
+      ticketId: claimedTicket!.id,
+      action: 'created',
+    }),
+  ).toEqual([
+    expect.objectContaining({ actorType: 'person', actorId: w.admin.user.id }),
+  ]);
   expect(claimed).toMatchObject({
     state: 'processed',
     outcome: 'created',

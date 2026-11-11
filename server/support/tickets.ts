@@ -676,6 +676,15 @@ export interface CreateTicketOptions {
   readonly serviceId?: string | null;
   /** Whether the agents take it up; true by default. The demo dataset's story has happened already. */
   readonly agents?: boolean;
+  /**
+   * Who the timeline says created it, when that is not whoever the lifecycle acts as: a channel's service account
+   * creates a ticket from a customer's mail or message, yet the customer asked for it (`id` their account, if any), or
+   * the person who made it a ticket by hand. By default the actor, as a customer from the portal and a person otherwise.
+   */
+  readonly createdBy?: {
+    readonly type: 'customer' | 'person';
+    readonly id: string | null;
+  };
 }
 
 /** Creates a manually entered ticket through the lifecycle, with its tags and its `created` timeline entry. */
@@ -751,8 +760,10 @@ export async function createTicket(
     ticketId: id,
     at: now,
     type: 'activity',
-    actorType: input.source === 'portal' ? 'customer' : 'person',
-    actorId,
+    actorType:
+      options.createdBy?.type ??
+      (input.source === 'portal' ? 'customer' : 'person'),
+    actorId: options.createdBy ? options.createdBy.id : actorId,
     action: 'created',
     changes: [
       { field: 'status', from: null, to: 'open' },

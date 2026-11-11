@@ -1145,7 +1145,14 @@ export class SupportMailService {
           ownerId,
         },
         actorId,
-        { serviceId: str(mailbox.serviceId) || null },
+        {
+          serviceId: str(mailbox.serviceId) || null,
+          // The mailbox's service account creates it; the timeline names who did: the customer whose mail went in
+          // on its own, or the person who made it a ticket.
+          createdBy: claimedById
+            ? { type: 'person', id: claimedById }
+            : { type: 'customer', id: str(contact.userId) || null },
+        },
       );
       ticket = (await connection
         .repository('tickets')
