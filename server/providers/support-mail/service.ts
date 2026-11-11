@@ -44,6 +44,57 @@ import {
 } from './contracts.js';
 
 type Row = Record<string, unknown>;
+/** An attachment left out of a ticket, and why: the upload policy refuses it, or the mail carries more than it allows. */
+export type RefusedFile = {
+  readonly name: string;
+  readonly reason:
+    | 'FILE_TYPE_BLOCKED'
+    | 'FILE_TOO_LARGE'
+    | 'FILE_TYPE_MISMATCH'
+    | 'MAIL_TOO_MANY_ATTACHMENTS';
+};
+/** A mail's attachments as fetched for its ticket: those that go in, and those the upload policy leaves out. */
+export type IncomingFiles = {
+  readonly files: readonly File[];
+  readonly refused: readonly RefusedFile[];
+};
+const NO_FILES: IncomingFiles = { files: [], refused: [] };
+const extensionOf = (name: string): string => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+};
+/**
+ * Which of a mail's attachments the upload policy leaves out before any is fetched, by name, declared size and count:
+ * what a pending mail says of its attachments, and what processing does not fetch. Content checks come on upload.
+ */
+export function refusedByPolicy(
+  attachments: readonly {
+    readonly id: string;
+    readonly fileName?: string | null;
+    readonly size?: number | null;
+  }[],
+  policy: {
+    readonly maxFiles: number;
+    readonly maxFileSizeMb: number;
+    readonly blockedExtensions: readonly string[];
+  },
+): Map<string, RefusedFile['reason']> {
+  const refused = new Map<string, RefusedFile['reason']>();
+  let taken = 0;
+  for (const attachment of attachments) {
+    const reason: RefusedFile['reason'] | null =
+      policy.blockedExtensions.includes(extensionOf(str(attachment.fileName)))
+        ? 'FILE_TYPE_BLOCKED'
+        : Number(attachment.size) > policy.maxFileSizeMb * 1024 * 1024
+          ? 'FILE_TOO_LARGE'
+          : taken >= policy.maxFiles
+            ? 'MAIL_TOO_MANY_ATTACHMENTS'
+            : null;
+    if (reason) refused.set(attachment.id, reason);
+    else taken += 1;
+  }
+  return refused;
+}
 /** How a mail names a ticket: the mail it answers, earlier mail of its thread, or the subject's `[#number]`. */
 type Via = 'reply' | 'thread' | 'subject';
 const str = (value: unknown): string =>
@@ -900,7 +951,7 @@ export class SupportMailService {
     try {
       const files =
         delivery || filtered
-          ? []
+          ? NO_FILES
           : await this.downloadIncoming(mailbox, message);
       await this.database.transaction(async (connection) => {
         const currentMailbox = await this.mailbox(str(mailbox.id), connection);
@@ -992,22 +1043,33 @@ export class SupportMailService {
         });
     }
   }
+  /**
+   * A mail's attachments, fetched for its ticket. One the upload policy refuses is left out rather than refusing the
+   * whole mail, as a customer's mail is still theirs to be answered: what it is called and why it was left out goes
+   * with the ticket. A type or size the policy refuses by name or declared size is not even fetched.
+   */
   private async downloadIncoming(
     mailbox: Row,
     message: MailMessage,
-  ): Promise<File[]> {
+  ): Promise<IncomingFiles> {
     const policy = (await readSetting(this.root(), 'uploads')).values;
-    if (message.attachments.length > policy.maxFiles)
-      throw mailError('MAIL_TOO_MANY_ATTACHMENTS');
-    const result: File[] = [];
+    const cap = policy.maxFileSizeMb * 1024 * 1024;
+    const files: File[] = [];
+    const refused: RefusedFile[] = [];
+    const planned = refusedByPolicy(message.attachments, policy);
     for (const attachment of message.attachments) {
+      const name = str(attachment.fileName) || str(attachment.id);
+      const reason = planned.get(attachment.id);
+      if (reason) {
+        refused.push({ name, reason });
+        continue;
+      }
       const content = await this.mail.getAttachment(
         { actorId: str(mailbox.serviceUserId) },
         str(mailbox.accountId),
         message.id,
         attachment.id,
       );
-      const cap = policy.maxFileSizeMb * 1024 * 1024;
       const chunks: Uint8Array[] = [];
       let size = 0;
       const reader = content.stream.getReader();
@@ -1016,28 +1078,33 @@ export class SupportMailService {
           const part = await reader.read();
           if (part.done) break;
           size += part.value.byteLength;
-          if (size > cap) throw mailError('FILE_TOO_LARGE');
+          if (size > cap) break;
           chunks.push(part.value);
         }
       } finally {
         await reader.cancel();
         reader.releaseLock();
       }
-      result.push(
+      if (size > cap) {
+        refused.push({ name, reason: 'FILE_TOO_LARGE' });
+        continue;
+      }
+      files.push(
         new File([Buffer.concat(chunks)], content.fileName, {
           type: content.contentType,
         }),
       );
     }
-    return result;
+    return { files, refused };
   }
   private async incomingFiles(
     connection: DatabaseConnection,
     mailbox: Row,
     files: readonly File[],
     entryId: string,
-  ) {
+  ): Promise<RefusedFile[]> {
     const policy = (await readSetting(connection, 'uploads')).values;
+    const refused: RefusedFile[] = [];
     for (const file of files) {
       const repository = this.files.repository(FILES_COLLECTION, {
         transaction: connection,
@@ -1057,7 +1124,14 @@ export class SupportMailService {
         file,
       });
       const refusal = await uploadRefusal(record as unknown as Row, policy);
-      if (refusal) throw mailError(refusal.reason);
+      if (refusal) {
+        // Left unattached, the hourly cleanup removes the upload and its object.
+        refused.push({
+          name: file.name,
+          reason: refusal.reason as RefusedFile['reason'],
+        });
+        continue;
+      }
       await connection.repository(FILES_COLLECTION).updateOne({
         filter: { id: record.id },
         values: {
@@ -1067,6 +1141,7 @@ export class SupportMailService {
         },
       });
     }
+    return refused;
   }
   private async convert(
     connection: DatabaseConnection,
@@ -1075,7 +1150,7 @@ export class SupportMailService {
     item: IncomingMail,
     contact: Row,
     existing?: Row,
-    incomingFiles: readonly File[] = [],
+    incoming: IncomingFiles = NO_FILES,
     // Who turned it into a ticket by hand; nobody when it went in on its own.
     claimedById: string | null = null,
     // The title they gave the new ticket, in place of the subject.
@@ -1168,7 +1243,15 @@ export class SupportMailService {
       content: body.text,
       customerVisible: true,
     });
-    await this.incomingFiles(connection, mailbox, incomingFiles, str(entry.id));
+    const refusedFiles = [
+      ...incoming.refused,
+      ...(await this.incomingFiles(
+        connection,
+        mailbox,
+        incoming.files,
+        str(entry.id),
+      )),
+    ];
     if (ticket.status === 'paused' || ticket.status === 'done') {
       await runtime.fire(
         TICKET_LIFECYCLE,
@@ -1221,6 +1304,8 @@ export class SupportMailService {
         processedById: claimedById,
         fullBodyLength: body.fullLength,
         envelope: envelopeOf(item.message),
+        // The attachments left out of the ticket, which says so beside the message.
+        refusedFiles: refusedFiles.length ? refusedFiles : null,
         // Made into a ticket by a person without its body (only processing by hand goes ahead without one): the
         // message holds what the provider previewed, if anything, and the ticket says the body is missing.
         reason: item.ready ? null : 'MAIL_CONTENT_INCOMPLETE',
@@ -1290,14 +1375,14 @@ export class SupportMailService {
 
   async prepareClaim(
     id: string,
-  ): Promise<{ item: IncomingMail; files: File[] }> {
+  ): Promise<{ item: IncomingMail; files: IncomingFiles }> {
     const row = await this.root()
       .repository('supportMailMessages')
       .findOne({ filter: { id } });
     if (!row) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
     // A settled receipt can replay after Mail has removed the original message. No native read is needed then.
     if (row.state !== 'pending' && row.state !== 'retry')
-      return { item: json<IncomingMail>(row.snapshot), files: [] };
+      return { item: json<IncomingMail>(row.snapshot), files: NO_FILES };
     const mailbox = await this.mailbox(str(row.mailboxId));
     const fresh = await this.loadedMessage(mailbox, str(row.messageId));
     const item = fresh
@@ -1325,7 +1410,7 @@ export class SupportMailService {
       // With `join`: which ticket, of those its thread names when they disagree.
       ticketId?: string;
     },
-    prepared: { item: IncomingMail; files: File[] },
+    prepared: { item: IncomingMail; files: IncomingFiles },
     // The person claiming it, recorded as who turned it into a ticket.
     claimedById: string | null = null,
   ) {

@@ -62,7 +62,7 @@ import type { PendingDetail, RetryResult } from './types.js';
 import { mailText, mailTitle } from './body.js';
 import { MailReasonBadge } from './reason-badge.js';
 import { senderRules } from './ignored-senders.js';
-import { FullBodyNotice } from './full-body.js';
+import { FullBodyNotice, RefusedFilesNotice } from './full-body.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
 // on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
 // form's are at least as tall as a field (FORM_ROWS).
@@ -690,6 +690,15 @@ function PendingBody({
         <section className='flex flex-col gap-3'>
           <h2 className='font-semibold'>{t('mail.attachments')}</h2>
           <EntryFiles files={item.files} />
+          {/* Said before it is claimed, as the ticket will say it after. */}
+          {!processed && item.files.some((f) => f.refusal) ? (
+            <RefusedFilesNotice
+              pending
+              files={item.files.flatMap((f) =>
+                f.refusal ? [{ name: f.filename, reason: f.refusal }] : [],
+              )}
+            />
+          ) : null}
         </section>
       ) : null}
       {processed ? null : ignored ? (

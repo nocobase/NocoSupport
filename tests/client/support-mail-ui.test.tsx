@@ -351,6 +351,39 @@ it("shows a pending mail's body under its heading, tidied, and its attachments t
     within(dialog).queryByRole('link', { name: enUS.mail.fullBody }),
   ).not.toBeInTheDocument();
 });
+it('says before a mail is claimed which of its attachments the upload policy will leave out, and why', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: async (call) => {
+      const answer = await answers(call);
+      if (call.path !== 'pendingMail/pending-1') return answer;
+      const detail = (answer as { data: { files: object[] } }).data;
+      return {
+        data: {
+          ...detail,
+          files: [
+            ...detail.files,
+            {
+              ...detail.files[0],
+              id: 'att-2',
+              filename: 'page.html',
+              ext: 'html',
+              refusal: 'FILE_TYPE_BLOCKED',
+            },
+          ],
+        },
+      };
+    },
+  });
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  expect(
+    await within(dialog).findByText(
+      'These attachments will not go into the ticket: page.html (file type not allowed)',
+    ),
+  ).toBeInTheDocument();
+});
+
 it('says a long mail is shown cut short and opens its whole text in a tab of its own', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',

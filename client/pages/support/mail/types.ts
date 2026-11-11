@@ -68,8 +68,8 @@ export interface PendingMail {
 }
 export interface PendingDetail extends PendingMail {
   snapshot: { message: MailMessage; ready: boolean };
-  /** Its attachments, opened from Mail until the mail is claimed. */
-  files: AttachedFile[];
+  /** Its attachments, opened from Mail until the mail is claimed, each with why the upload policy will leave it out. */
+  files: (AttachedFile & { refusal?: RefusedFile['reason'] | null })[];
   /** When the text in `snapshot` is only its beginning: the whole text's length, and where it is read. */
   fullBody: FullBody | null;
   /** The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts. */
@@ -128,6 +128,17 @@ export interface TicketMail {
   missingBodies: string[];
   /** Who each customer message that came by mail was from and copied to. */
   envelopes?: (MailEnvelope & { entryId: string })[];
+  /** The attachments each message's mail had that the upload policy left out of the ticket. */
+  refusedFiles?: { entryId: string; files: RefusedFile[] }[];
+}
+/** An attachment left out of a ticket, and why. */
+export interface RefusedFile {
+  name: string;
+  reason:
+    | 'FILE_TYPE_BLOCKED'
+    | 'FILE_TOO_LARGE'
+    | 'FILE_TYPE_MISMATCH'
+    | 'MAIL_TOO_MANY_ATTACHMENTS';
 }
 export interface MailAddress {
   address: string;

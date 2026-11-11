@@ -1318,6 +1318,15 @@ const enUS = {
     fullBody: 'View the whole text',
     bodyMissing:
       'The mail’s body could not be downloaded; read the original in the mailbox.',
+    refusedFiles: 'Attachments left out of the ticket: {{list}}',
+    willRefuseFiles: 'These attachments will not go into the ticket: {{list}}',
+    refusedFile: '{{name}} ({{reason}})',
+    refusalReasons: {
+      FILE_TYPE_BLOCKED: 'file type not allowed',
+      FILE_TOO_LARGE: 'over the size limit',
+      FILE_TYPE_MISMATCH: 'content does not match its extension',
+      MAIL_TOO_MANY_ATTACHMENTS: 'over the attachment limit',
+    },
     attachments: 'Attachments',
     claim: 'Create ticket',
     ticketTitle: 'Ticket title',

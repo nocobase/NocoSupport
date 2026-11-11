@@ -31,8 +31,10 @@ import {
 } from '../../providers/support-mail/detect.js';
 import {
   mailError,
+  refusedByPolicy,
   type MailboxInput,
 } from '../../providers/support-mail/service.js';
+import { readSetting } from '../../support/settings.js';
 import {
   MAILBOX_SETTINGS,
   PENDING_MAIL_SETTINGS,
@@ -133,6 +135,15 @@ const PendingFile = z.object({
   updatedAt: z.unknown(),
   contentUrl: z.string(),
   inline: z.boolean(),
+  // Why the upload policy will leave it out of the ticket, by its name, size or count; null when it goes in.
+  refusal: z
+    .enum([
+      'FILE_TYPE_BLOCKED',
+      'FILE_TOO_LARGE',
+      'FILE_TYPE_MISMATCH',
+      'MAIL_TOO_MANY_ATTACHMENTS',
+    ])
+    .nullable(),
 });
 const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   // When the mailbox received it, or when it was recorded when the provider does not say.
@@ -1088,7 +1099,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ])
             ).get(str(match.companyId))
           : undefined;
-        const files = attachmentsOf(row).map((a) => {
+        const attachments = attachmentsOf(row);
+        const refused = refusedByPolicy(
+          attachments,
+          (await readSetting(root(), 'uploads')).values,
+        );
+        const files = attachments.map((a) => {
           const ext = extensionOf(a.fileName);
           return {
             id: a.id,
@@ -1100,6 +1116,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             updatedAt: row.createdAt,
             contentUrl: `${base}/api/pendingMail/${encodeURIComponent(str(row.id))}/attachments/${encodeURIComponent(a.id)}`,
             inline: servedMimeType(ext) !== 'application/octet-stream',
+            refusal: refused.get(a.id) ?? null,
           };
         });
         return c.json({
@@ -1562,6 +1579,15 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ),
               // The messages made from mail whose body could not be downloaded: what they hold is a preview at most.
               missingBodies: z.array(Id),
+              // The attachments each message's mail had that the upload policy left out of the ticket, and why.
+              refusedFiles: z.array(
+                z.object({
+                  entryId: Id,
+                  files: z.array(
+                    z.object({ name: z.string(), reason: z.string() }),
+                  ),
+                }),
+              ),
               // Who each customer message that came by mail was from and copied to.
               envelopes: z.array(
                 z.object({
@@ -1617,7 +1643,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 f.string('ticketId').eq(ticketId),
                 f.string('entryId').notEmpty(),
               ]),
-            select: (s) => s.fields('entryId', 'envelope'),
+            select: (s) => s.fields('entryId', 'envelope', 'refusedFiles'),
           });
         return c.json({
           data: {
@@ -1632,6 +1658,24 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 url: `${app.publicBasePath.replace(/\/$/, '')}/api/tickets/${encodeURIComponent(ticketId)}/mail/bodies/${encodeURIComponent(str(r.entryId))}`,
               })),
             missingBodies: missing.map((r) => str(r.entryId)).filter(Boolean),
+            refusedFiles: enveloped.flatMap((r) => {
+              const files = (
+                typeof r.refusedFiles === 'string'
+                  ? JSON.parse(r.refusedFiles)
+                  : r.refusedFiles
+              ) as { name?: unknown; reason?: unknown }[] | null;
+              return Array.isArray(files) && files.length
+                ? [
+                    {
+                      entryId: str(r.entryId),
+                      files: files.map((f) => ({
+                        name: str(f.name),
+                        reason: str(f.reason),
+                      })),
+                    },
+                  ]
+                : [];
+            }),
             envelopes: enveloped.flatMap((r) => {
               const envelope = readEnvelope(r.envelope);
               return envelope ? [{ entryId: str(r.entryId), ...envelope }] : [];

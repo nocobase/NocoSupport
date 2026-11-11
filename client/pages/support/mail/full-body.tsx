@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import type { FullBody } from './types.js';
+import type { FullBody, RefusedFile } from './types.js';
 
 /**
  * Under a mail shown cut short: that only its beginning is shown, how long the whole is, and a link opening the whole
@@ -32,6 +32,35 @@ export function FullBodyNotice({
       >
         {t('mail.fullBody')}
       </a>
+    </p>
+  );
+}
+
+/**
+ * The attachments the upload policy left out, each with why: under a message made from mail (`refusedFiles`), or on a
+ * pending mail before it is claimed (`willRefuseFiles`).
+ */
+export function RefusedFilesNotice({
+  files,
+  pending = false,
+}: {
+  readonly files: readonly RefusedFile[];
+  readonly pending?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const list = files
+    .map(({ name, reason }) =>
+      t('mail.refusedFile', {
+        name,
+        reason: t(`mail.refusalReasons.${reason}`, {
+          defaultValue: reason,
+        }),
+      }),
+    )
+    .join(t('mail.ccSeparator'));
+  return (
+    <p className='text-xs text-muted-foreground'>
+      {t(pending ? 'mail.willRefuseFiles' : 'mail.refusedFiles', { list })}
     </p>
   );
 }

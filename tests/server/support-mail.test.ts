@@ -184,6 +184,71 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   ).toContain(ticket.id);
 });
 
+test('an attachment the upload policy refuses is left out, said so, and does not keep the mail out of its ticket', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const attachments = [
+    { id: 'ok', fileName: 'notes.txt', contentType: 'text/plain', size: 15 },
+    {
+      id: 'blocked',
+      fileName: 'setup.exe',
+      contentType: 'application/octet-stream',
+      size: 10,
+    },
+    {
+      id: 'huge',
+      fileName: 'dump.zip',
+      contentType: 'application/zip',
+      size: 2 * 1024 * 1024 * 1024,
+    },
+  ];
+  // A stranger's mail waits: before anyone claims it, it says which attachments will be left out.
+  w.message({
+    from: { address: `stranger-${w.num}@example.test` },
+    hasAttachments: true,
+    attachments,
+  });
+  // A contact's mail goes in on its own.
+  w.message({ hasAttachments: true, attachments });
+  vi.mocked(w.mock.getAttachment).mockClear();
+  await w.poll();
+  const rows = await w.rows('supportMailMessages', { mailboxId: w.mailbox.id });
+  const pending = rows.find((r) => r.state === 'pending')!;
+  const detail = await send(w.admin, 'GET', `/pendingMail/${pending.id}`);
+  expect(
+    detail.body.data.files.map((f: { filename: string; refusal: string }) => [
+      f.filename,
+      f.refusal,
+    ]),
+  ).toEqual([
+    ['notes.txt', null],
+    ['setup.exe', 'FILE_TYPE_BLOCKED'],
+    ['dump.zip', 'FILE_TOO_LARGE'],
+  ]);
+  const processed = rows.find((r) => r.state === 'processed')!;
+  expect(processed.outcome).toBe('created');
+  // Only what goes in is fetched, once for each mail.
+  expect(
+    vi.mocked(w.mock.getAttachment).mock.calls.map((call) => call[3]),
+  ).toEqual(['ok', 'ok']);
+  expect(
+    await w.rows('supportFiles', { ownerId: String(processed.entryId) }),
+  ).toHaveLength(1);
+  const mail = (
+    await send(w.admin, 'GET', `/tickets/${processed.ticketId}/mail`)
+  ).body.data;
+  expect(mail.refusedFiles).toEqual([
+    {
+      entryId: processed.entryId,
+      files: [
+        { name: 'setup.exe', reason: 'FILE_TYPE_BLOCKED' },
+        { name: 'dump.zip', reason: 'FILE_TOO_LARGE' },
+      ],
+    },
+  ]);
+});
+
 test('a pending mail lists its attachments and serves each one as a download', async ({
   testApp,
 }) => {

@@ -55,7 +55,11 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
-import { FullBodyNotice, MissingBodyNotice } from '../../mail/full-body.js';
+import {
+  FullBodyNotice,
+  MissingBodyNotice,
+  RefusedFilesNotice,
+} from '../../mail/full-body.js';
 import { MailEnvelopeLine } from '../../mail/envelope-line.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
 
@@ -290,6 +294,8 @@ function EntryItem({
   const bodyMissing = ticketMail?.missingBodies.has(entry.id) ?? false;
   // A customer's mail: whom it came from and was copied to.
   const envelope = ticketMail?.envelopes.get(entry.id);
+  // Its mail's attachments the upload policy left out.
+  const refusedFiles = ticketMail?.refusedFiles.get(entry.id);
   const name =
     entry.actor?.name ??
     (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
@@ -384,10 +390,17 @@ function EntryItem({
         files={entry.files}
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
-          fullBody ? (
-            <FullBodyNotice body={fullBody} />
-          ) : bodyMissing ? (
-            <MissingBodyNotice />
+          fullBody || bodyMissing || refusedFiles?.length ? (
+            <>
+              {fullBody ? (
+                <FullBodyNotice body={fullBody} />
+              ) : bodyMissing ? (
+                <MissingBodyNotice />
+              ) : null}
+              {refusedFiles?.length ? (
+                <RefusedFilesNotice files={refusedFiles} />
+              ) : null}
+            </>
           ) : undefined
         }
       >
