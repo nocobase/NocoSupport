@@ -175,7 +175,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-xl'
+        className='max-w-2xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();

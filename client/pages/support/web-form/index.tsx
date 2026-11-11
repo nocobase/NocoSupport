@@ -141,7 +141,7 @@ function Form({
   return (
     <form
       noValidate
-      className='flex max-w-xl flex-col gap-6'
+      className='flex max-w-2xl flex-col gap-6'
       onSubmit={(event) => {
         event.preventDefault();
         void save();

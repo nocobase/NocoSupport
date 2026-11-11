@@ -167,7 +167,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-xl'
+        className='max-w-2xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -279,7 +279,7 @@ function Setup({ app }: { readonly app: TeamsApp }): ReactElement {
   const format = useTicketFormat();
   const download = useFileDownload();
   return (
-    <section className='mb-8 flex max-w-xl flex-col gap-6'>
+    <section className='mb-8 flex max-w-2xl flex-col gap-6'>
       <Field>
         <FieldLabel>{t('teams.endpoint')}</FieldLabel>
         <SecretField
