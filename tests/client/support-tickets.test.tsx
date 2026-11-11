@@ -2985,17 +2985,20 @@ describe('ticket page', () => {
     await userEvent.clear(within(composer).getByRole('textbox'));
   });
 
-  it('keeps the text and refuses an empty reply', async () => {
+  it('keeps the send button grey while nothing is written, and sends nothing', async () => {
     await render('/tickets/all/t-1');
     const composer = await openComposer();
-    await userEvent.click(
-      within(composer).getByRole('button', {
-        name: enUS.tickets.composer.send.reply,
-      }),
-    );
+    const send = within(composer).getByRole('button', {
+      name: enUS.tickets.composer.send.reply,
+    });
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(send);
+    // ⌘/Ctrl Enter neither.
+    within(composer).getByRole('textbox').focus();
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
     expect(
-      await within(composer).findByText(enUS.attachments.contentOrFiles),
-    ).toBeInTheDocument();
+      within(composer).queryByText(enUS.attachments.contentOrFiles),
+    ).not.toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST', path: 'tickets/t-1/entries' }),
     );

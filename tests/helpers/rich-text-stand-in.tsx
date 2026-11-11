@@ -1,5 +1,6 @@
 import {
   type ReactElement,
+  type ReactNode,
   type Ref,
   useEffect,
   useImperativeHandle,
@@ -36,6 +37,7 @@ export function RichTextStandIn({
   onEscape,
   disabled,
   'aria-label': label,
+  footer,
   ref,
 }: {
   readonly value: string;
@@ -44,6 +46,8 @@ export function RichTextStandIn({
   readonly onEscape?: () => void;
   readonly disabled?: boolean;
   readonly 'aria-label'?: string;
+  /** What the editor holds under its text, such as a message box's send button. */
+  readonly footer?: ReactNode;
   readonly ref?: Ref<RichTextHandle>;
 }): ReactElement {
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -84,17 +88,20 @@ export function RichTextStandIn({
     [],
   );
   return (
-    <textarea
-      ref={boxRef}
-      aria-label={label}
-      value={value}
-      readOnly={disabled}
-      onChange={(event) => onChange(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
-          onSubmit?.();
-        if (event.key === 'Escape') onEscape?.();
-      }}
-    />
+    <>
+      <textarea
+        ref={boxRef}
+        aria-label={label}
+        value={value}
+        readOnly={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
+            onSubmit?.();
+          if (event.key === 'Escape') onEscape?.();
+        }}
+      />
+      {footer}
+    </>
   );
 }

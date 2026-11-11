@@ -315,7 +315,7 @@ export function Composer({
     const andThen = replyAction !== 'reply';
     if (sending) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
-    if (!again && pending.blocking) return;
+    if (!again && (pending.blocking || text.trim() === '')) return;
     const content = text.trim();
     const invalid = again ? undefined : contentError(text);
     if (invalid) {
@@ -458,6 +458,8 @@ export function Composer({
   }
 
   const blockedReason = sendBlockedReason(pending, t);
+  // Nothing written (a file is written into the text): the button stays grey and ⌘/Ctrl Enter does nothing.
+  const empty = text.trim() === '';
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
   // The assistant's box, in place of the reply and note box while it is open.
@@ -628,6 +630,110 @@ export function Composer({
               onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
               onEscape={closeBox}
               compact
+              // The send button sits in the box, at the foot of what it sends.
+              footer={
+                <>
+                  {text.length >= COUNT_FROM ? (
+                    <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
+                      {t('tickets.composer.count', {
+                        count: text.length,
+                        max: MAX,
+                      })}
+                    </span>
+                  ) : null}
+                  {blockedReason ? (
+                    <span className='text-sm text-muted-foreground'>
+                      {blockedReason}
+                    </span>
+                  ) : null}
+                  <div className='flex items-stretch'>
+                    <Button
+                      size='sm'
+                      disabled={sending || empty || blockedReason !== null}
+                      focusableWhenDisabled
+                      aria-label={
+                        mode === 'reply'
+                          ? actionLabel(action)
+                          : t(`tickets.composer.send.${mode}`)
+                      }
+                      className={
+                        mode === 'reply' && replyActions.length > 1
+                          ? 'rounded-r-none border-r-0'
+                          : undefined
+                      }
+                      onClick={() =>
+                        void send(mode === 'reply' ? action : 'reply')
+                      }
+                    >
+                      {sending ? <Spinner data-icon='inline-start' /> : null}
+                      {mode === 'reply'
+                        ? actionLabel(action)
+                        : t(`tickets.composer.send.${mode}`)}
+                      <kbd
+                        aria-hidden='true'
+                        className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
+                      >
+                        {sendModifierKey()} ↵
+                      </kbd>
+                    </Button>
+                    {mode === 'reply' && replyActions.length > 1 ? (
+                      <DropdownMenu>
+                        {/* A hair between the two, as one button with two ends. */}
+                        <span
+                          aria-hidden='true'
+                          className='my-px w-px bg-primary/70'
+                        />
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              size='icon-sm'
+                              disabled={sending}
+                              aria-label={t('tickets.composer.send.more')}
+                              title={t('tickets.composer.send.more')}
+                              className='rounded-l-none border-l-0'
+                            />
+                          }
+                        >
+                          <ChevronUpIcon />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          side='top'
+                          align='end'
+                          className='w-auto'
+                        >
+                          {replyActions.map((item) => (
+                            <DropdownMenuItem
+                              key={item}
+                              // Chooses what the button does; the send stays a click of its own.
+                              onClick={() => {
+                                setChosenAction(item);
+                                writeReplyAction(userId, item);
+                                requestAnimationFrame(() => focusBox());
+                              }}
+                            >
+                              <ReplyIcon
+                                aria-hidden='true'
+                                className={REPLY_ACTION_ICON[item]}
+                              />
+                              {actionLabel(item)}
+                              {item === action ? (
+                                <CheckIcon
+                                  aria-hidden='true'
+                                  className='ml-auto size-4 pl-1'
+                                />
+                              ) : item === 'done' ? (
+                                <span className='ml-auto pl-3 text-xs text-muted-foreground'>
+                                  {sendModifierKey()} ⇧ ↵
+                                </span>
+                              ) : null}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </>
+              }
             />
             {shownError ? <FieldError>{shownError}</FieldError> : null}
           </Field>
@@ -642,101 +748,6 @@ export function Composer({
             hideDone
             showPolicy={false}
           />
-          <div className='flex flex-wrap items-center justify-end gap-2'>
-            {text.length >= COUNT_FROM ? (
-              <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
-                {t('tickets.composer.count', { count: text.length, max: MAX })}
-              </span>
-            ) : null}
-            {blockedReason ? (
-              <span className='text-sm text-muted-foreground'>
-                {blockedReason}
-              </span>
-            ) : null}
-            <div className='flex items-stretch'>
-              <Button
-                disabled={sending || blockedReason !== null}
-                focusableWhenDisabled
-                aria-label={
-                  mode === 'reply'
-                    ? actionLabel(action)
-                    : t(`tickets.composer.send.${mode}`)
-                }
-                className={
-                  mode === 'reply' && replyActions.length > 1
-                    ? 'rounded-r-none border-r-0'
-                    : undefined
-                }
-                onClick={() => void send(mode === 'reply' ? action : 'reply')}
-              >
-                {sending ? <Spinner data-icon='inline-start' /> : null}
-                {mode === 'reply'
-                  ? actionLabel(action)
-                  : t(`tickets.composer.send.${mode}`)}
-                <kbd
-                  aria-hidden='true'
-                  className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
-                >
-                  {sendModifierKey()} ↵
-                </kbd>
-              </Button>
-              {mode === 'reply' && replyActions.length > 1 ? (
-                <DropdownMenu>
-                  {/* A hair between the two, as one button with two ends. */}
-                  <span
-                    aria-hidden='true'
-                    className='my-px w-px bg-primary/70'
-                  />
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        size='icon'
-                        disabled={sending}
-                        aria-label={t('tickets.composer.send.more')}
-                        title={t('tickets.composer.send.more')}
-                        className='rounded-l-none border-l-0'
-                      />
-                    }
-                  >
-                    <ChevronUpIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    side='top'
-                    align='end'
-                    className='w-auto'
-                  >
-                    {replyActions.map((item) => (
-                      <DropdownMenuItem
-                        key={item}
-                        // Chooses what the button does; the send stays a click of its own.
-                        onClick={() => {
-                          setChosenAction(item);
-                          writeReplyAction(userId, item);
-                          requestAnimationFrame(() => focusBox());
-                        }}
-                      >
-                        <ReplyIcon
-                          aria-hidden='true'
-                          className={REPLY_ACTION_ICON[item]}
-                        />
-                        {actionLabel(item)}
-                        {item === action ? (
-                          <CheckIcon
-                            aria-hidden='true'
-                            className='ml-auto size-4 pl-1'
-                          />
-                        ) : item === 'done' ? (
-                          <span className='ml-auto pl-3 text-xs text-muted-foreground'>
-                            {sendModifierKey()} ⇧ ↵
-                          </span>
-                        ) : null}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-            </div>
-          </div>
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}

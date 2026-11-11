@@ -178,15 +178,14 @@ describe('composer files', () => {
     });
   });
 
-  it('asks for text or a file when there is neither', async () => {
+  it('keeps the send button grey when there is neither text nor a file', async () => {
     const user = userEvent.setup();
     await renderComposer();
-    await user.click(
-      screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
-    );
-    expect(
-      await screen.findByText(enUS.attachments.contentOrFiles),
-    ).toBeVisible();
+    const send = screen.getByRole('button', {
+      name: enUS.tickets.composer.send.reply,
+    });
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    await user.click(send);
     expect(posted).toHaveLength(0);
   });
 
