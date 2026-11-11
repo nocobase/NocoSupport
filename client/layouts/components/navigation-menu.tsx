@@ -591,9 +591,15 @@ function NavigationSubItem({
         >
           {content}
         </SidebarMenuSubButton>
-        {/* The sub-menu button is no `menu-button` peer, so the badge's height is set here, and its right a pixel in to undo the sub-menu's own nudge, in line with the top-level counts. */}
+        {/* The sub-menu button is no `menu-button` peer, so the badge's height is set here: centred on the row, whose
+            height the theme decides (a fixed offset sat it high), and its right a pixel in to undo the sub-menu's own
+            nudge, in line with the top-level counts. */}
         {badge.count > 0 && (
-          <EntryBadge {...badge} dot={false} className='top-1 right-1.25' />
+          <EntryBadge
+            {...badge}
+            dot={false}
+            className='top-1/2 right-1.25 -translate-y-1/2'
+          />
         )}
       </SidebarMenuSubItem>
     );
