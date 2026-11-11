@@ -4,6 +4,7 @@ import { type ReactElement, useRef } from 'react';
 import { LongText } from '#components/long-text';
 import { Skeleton } from '#components/ui/skeleton';
 
+import { TitleChange } from '../../title-change.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import {
@@ -115,7 +116,12 @@ export function TaskTimeline({
                     </span>
                     {/* The time runs on after the words rather than holding a column, so a long line wraps as text. */}
                     <p className='min-w-0 flex-1 break-words'>
-                      {taskActivitySentence(entry, refs, actor, t, format)}
+                      <TitleChange
+                        action={entry.action}
+                        changes={entry.changes}
+                      >
+                        {taskActivitySentence(entry, refs, actor, t, format)}
+                      </TitleChange>
                       <RelativeTime
                         at={entry.at}
                         full={format.fullDateTime(entry.at)}

@@ -1552,6 +1552,43 @@ describe('due time rules', () => {
 });
 
 describe('task page', () => {
+  it('says a renamed task in one short line, the old and new titles under the pointer', async () => {
+    const renamed = {
+      ...entries.data[0],
+      id: 'e-title',
+      action: 'titleChanged',
+      changes: [
+        {
+          field: 'title',
+          from: 'Console blank',
+          to: 'Console shows a blank page after the upgrade to 3.0',
+        },
+      ],
+    };
+    entriesAnswer = () => ({ ...entries, data: [renamed] });
+    await render('/tasks/mine/k-1');
+
+    const line = await screen.findByText(
+      enUS.tasks.activity.titleChanged.replace('{{actor}}', agent.name),
+    );
+    // Neither title in the line itself.
+    expect(line).not.toHaveTextContent(/Console/u);
+    await userEvent.hover(line);
+    expect(
+      await screen.findByText(
+        enUS.tickets.activity.titleTo.replace(
+          '{{title}}',
+          'Console shows a blank page after the upgrade to 3.0',
+        ),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        enUS.tickets.activity.titleFrom.replace('{{title}}', 'Console blank'),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('shows the task, its linked ticket and history, and completes it with focus on the status', async () => {
     fire = () => ({
       data: { record: {}, state: 'done', version: 3, available: [] },

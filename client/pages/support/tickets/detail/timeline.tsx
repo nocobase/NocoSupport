@@ -32,6 +32,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
+import { TitleChange } from '../../title-change.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import {
@@ -334,7 +335,9 @@ function EntryItem({
         {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
             as text instead of being squeezed beside it. */}
         <p className='min-w-0 flex-1 px-3 break-words'>
-          {sentences.join(t('tickets.activity.separator'))}
+          <TitleChange action={entry.action} changes={entry.changes}>
+            {sentences.join(t('tickets.activity.separator'))}
+          </TitleChange>
           {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
           <RelativeTime
             at={entry.at}
