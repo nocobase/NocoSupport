@@ -45,13 +45,8 @@ const MARKS: Readonly<
   github: Github,
   linear: LinearMark,
   jira: JiraMark,
+  studio: NocoStudioMark,
 };
-
-/** The platforms planned on the Integrations page, shown here as they are there: coming soon. */
-const PLANNED: readonly {
-  readonly key: string;
-  readonly mark: ComponentType<{ className?: string }>;
-}[] = [{ key: 'nocoStudio', mark: NocoStudioMark }];
 
 /** Which platforms are connected, for whoever may create a task: until it is known, none is offered. */
 function useConnectedPlatforms(active: boolean): ReadonlySet<string> {
@@ -108,7 +103,7 @@ function PlatformItem({
   );
 }
 
-/** The integrations a task can be added from, as menu items: the connected ones, and the planned ones greyed. */
+/** The integrations a task can be added from, as menu items: the connected ones, the others greyed. */
 function IntegrationItems({
   connected,
   onPick,
@@ -116,7 +111,6 @@ function IntegrationItems({
   readonly connected: ReadonlySet<string>;
   readonly onPick: (platform: TaskPlatform, mode: ExternalMode) => void;
 }): ReactElement {
-  const { t } = useTranslation();
   return (
     <>
       {TASK_PLATFORMS.map((platform) => (
@@ -126,15 +120,6 @@ function IntegrationItems({
           connected={connected.has(platform)}
           onPick={onPick}
         />
-      ))}
-      {PLANNED.map(({ key, mark: Mark }) => (
-        <DropdownMenuItem key={key} disabled>
-          <Mark className='size-4' />
-          {t(`integrations.${key}.name`)}
-          <DropdownMenuShortcut>
-            {t('integrations.comingSoon')}
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
       ))}
     </>
   );

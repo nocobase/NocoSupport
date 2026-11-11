@@ -2087,7 +2087,7 @@ describe("ticket's 任务 card", () => {
     expect(
       screen.getByRole('menuitem', { name: enUS.tickets.tasks.link }),
     ).toBeInTheDocument();
-    // Integrations: GitHub until it is connected, and the planned ones, all unavailable.
+    // Integrations: none connected here, so every one is unavailable.
     await userEvent.click(
       screen.getByRole('menuitem', {
         name: enUS.tickets.tasks.fromIntegration,
@@ -2099,7 +2099,7 @@ describe("ticket's 任务 card", () => {
     for (const name of [
       enUS.integrations.linear.name,
       enUS.integrations.jira.name,
-      enUS.integrations.nocoStudio.name,
+      enUS.integrations.studio.name,
     ])
       expect(
         screen.getByRole('menuitem', { name: new RegExp(name, 'u') }),

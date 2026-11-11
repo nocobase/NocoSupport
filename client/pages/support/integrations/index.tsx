@@ -53,32 +53,6 @@ function CardFrame({
   );
 }
 
-/** One that is planned and not built: what it will do, with nothing to open yet. */
-function ComingSoonCard({
-  icon,
-  name,
-  description,
-}: {
-  readonly icon: ComponentType<{ className?: string }>;
-  readonly name: string;
-  readonly description: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <CardFrame
-      icon={icon}
-      name={name}
-      badge={
-        <StatusBadge tone='neutral' size='sm'>
-          {t('integrations.comingSoon')}
-        </StatusBadge>
-      }
-    >
-      <p className='text-sm text-muted-foreground'>{description}</p>
-    </CardFrame>
-  );
-}
-
 /** One that works: how it stands, and a button to its page. */
 function IntegrationCard({
   icon,
@@ -265,6 +239,42 @@ function JiraIntegration(): ReactElement {
   );
 }
 
+function StudioIntegration(): ReactElement {
+  const { t } = useTranslation();
+  const editable = useCan({
+    resource: { type: 'settings', id: 'support.studio' },
+    action: 'update',
+  }).can;
+  const request = useListData<{ data: GithubApp }>('supportStudio');
+  const app = request.data?.data;
+  let status: IntegrationStatus | undefined;
+  if (app)
+    status = !app.configured
+      ? 'notConfigured'
+      : !app.enabled
+        ? 'off'
+        : app.lastError
+          ? 'error'
+          : 'connected';
+  return (
+    <IntegrationCard
+      icon={NocoStudioMark}
+      name={t('integrations.studio.name')}
+      to='/settings/integrations/studio'
+      editable={editable}
+      status={status}
+      description={t('integrations.studio.description')}
+      summary={
+        app?.configured && app.login
+          ? t('integrations.studio.summary', { name: app.login })
+          : null
+      }
+      failed={Boolean(request.error) && !app}
+      onRetry={request.reload}
+    />
+  );
+}
+
 /**
  * Route `/settings/integrations`: the systems whose items a task can follow, where Channels are where tickets come from. It holds no
  * setting of its own: each card says how its integration stands and opens its page, under that page's own permission,
@@ -287,9 +297,18 @@ export default function IntegrationsPage(): ReactElement {
     resource: { type: 'settings', id: 'support.jira' },
     action: 'read',
   });
-  if (github.isPending || linear.isPending || jira.isPending)
+  const studio = useCan({
+    resource: { type: 'settings', id: 'support.studio' },
+    action: 'read',
+  });
+  if (
+    github.isPending ||
+    linear.isPending ||
+    jira.isPending ||
+    studio.isPending
+  )
     return <PageContainer />;
-  if (!github.can && !linear.can && !jira.can)
+  if (!github.can && !linear.can && !jira.can && !studio.can)
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
         <section className='w-full max-w-lg space-y-3 text-center'>
@@ -310,13 +329,7 @@ export default function IntegrationsPage(): ReactElement {
         {github.can ? <GithubIntegration /> : null}
         {linear.can ? <LinearIntegration /> : null}
         {jira.can ? <JiraIntegration /> : null}
-        {/* Planned: becomes a card like GitHub's once it is built. Feishu Project is set aside (2026-11-11): connecting
-            it takes a published plugin installed in each space. */}
-        <ComingSoonCard
-          icon={NocoStudioMark}
-          name={t('integrations.nocoStudio.name')}
-          description={t('integrations.nocoStudio.description')}
-        />
+        {studio.can ? <StudioIntegration /> : null}
       </ul>
     </PageContainer>
   );

@@ -23,6 +23,9 @@ import { writeFollowing as writeFollowingOn } from '../../providers/support-exte
 import { demoJiraIssue } from '../../providers/support-jira/demo-gateway.js';
 import { JIRA_NOT_FOUND } from '../../providers/support-jira/gateway.js';
 import { JIRA_PLATFORM } from '../../providers/support-jira/service.js';
+import { demoStudioIssue } from '../../providers/support-studio/demo-gateway.js';
+import { STUDIO_NOT_FOUND } from '../../providers/support-studio/gateway.js';
+import { STUDIO_PLATFORM } from '../../providers/support-studio/service.js';
 import { demoLinearIssue } from '../../providers/support-linear/demo-gateway.js';
 import { LINEAR_NOT_FOUND } from '../../providers/support-linear/gateway.js';
 import { LINEAR_PLATFORM } from '../../providers/support-linear/service.js';
@@ -262,6 +265,10 @@ export interface DemoImportContext {
   readonly jiraConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /** The same for NocoBase Studio. */
+  readonly studioConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -385,6 +392,11 @@ export async function importDemo(
       const id = await context.jiraConnection!(connection);
       if (id) await track(connection, 'supportJiraApps', [id]);
     });
+  if (context.studioConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.studioConnection!(connection);
+      if (id) await track(connection, 'supportStudioApps', [id]);
+    });
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -409,7 +421,7 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
-      if (task.github || task.linear || task.jira)
+      if (task.github || task.linear || task.jira || task.studio)
         await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
         await appendTaskEntry(connection, {
@@ -424,7 +436,9 @@ export async function importDemo(
         const done = after(context, created, task.doneAt);
         context.setClock(done);
         // A task on another platform completes as its issue is done there, by the system as a read would.
-        const external = Boolean(task.github || task.linear || task.jira);
+        const external = Boolean(
+          task.github || task.linear || task.jira || task.studio,
+        );
         await context.runtime.fire(
           TASK_LIFECYCLE,
           id,
@@ -627,29 +641,36 @@ async function followDemoIssue(
     filter: { id: taskId },
   });
   const words = { title: task.title, body: task.description };
-  const [platform, issue, lost, notFound] = task.jira
+  const [platform, issue, lost, notFound] = task.studio
     ? ([
-        JIRA_PLATFORM,
-        demoJiraIssue(task.jira.number, words, { updatedAt: created }),
-        task.jira.lost,
-        JIRA_NOT_FOUND,
+        STUDIO_PLATFORM,
+        demoStudioIssue(task.studio.number, words, { updatedAt: created }),
+        task.studio.lost,
+        STUDIO_NOT_FOUND,
       ] as const)
-    : task.linear
+    : task.jira
       ? ([
-          LINEAR_PLATFORM,
-          demoLinearIssue(task.linear.number, words, { updatedAt: created }),
-          task.linear.lost,
-          LINEAR_NOT_FOUND,
+          JIRA_PLATFORM,
+          demoJiraIssue(task.jira.number, words, { updatedAt: created }),
+          task.jira.lost,
+          JIRA_NOT_FOUND,
         ] as const)
-      : ([
-          GITHUB_PLATFORM,
-          demoIssue(task.github!.number, words, {
-            pull: task.github!.pull,
-            updatedAt: created,
-          }),
-          task.github!.lost,
-          GITHUB_NOT_FOUND,
-        ] as const);
+      : task.linear
+        ? ([
+            LINEAR_PLATFORM,
+            demoLinearIssue(task.linear.number, words, { updatedAt: created }),
+            task.linear.lost,
+            LINEAR_NOT_FOUND,
+          ] as const)
+        : ([
+            GITHUB_PLATFORM,
+            demoIssue(task.github!.number, words, {
+              pull: task.github!.pull,
+              updatedAt: created,
+            }),
+            task.github!.lost,
+            GITHUB_NOT_FOUND,
+          ] as const);
   await writeFollowingOn(connection, platform, row!, issue, created, ownerId);
   if (lost)
     await connection.repository('tasks').updateMany({

@@ -461,6 +461,39 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     demo: true,
     defaultRepo: 'SUP',
   });
+  // And on NocoBase Studio, in a made-up project: one lost, one done, one followed.
+  expect(
+    await query()
+      .selectFrom('tasks')
+      .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
+      .where('externalPlatform', '=', 'studio')
+      .orderBy('externalKey', 'asc')
+      .execute(),
+  ).toEqual([
+    {
+      status: 'todo',
+      externalKey: 'nb-1379',
+      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1379',
+      syncStatus: 'failed',
+    },
+    {
+      status: 'done',
+      externalKey: 'nb-1382',
+      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1382',
+      syncStatus: 'synced',
+    },
+    {
+      status: 'todo',
+      externalKey: 'nb-1386',
+      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1386',
+      syncStatus: 'synced',
+    },
+  ]);
+  expect((await send(lead, 'GET', '/supportStudio')).body.data).toMatchObject({
+    configured: true,
+    demo: true,
+    defaultRepo: '100000000000001',
+  });
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
     configured: true,
     demo: true,
@@ -987,6 +1020,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toEqual([]);
   expect(
     await query().selectFrom('supportJiraApps').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('supportStudioApps').select('id').execute(),
   ).toEqual([]);
   for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
     expect({

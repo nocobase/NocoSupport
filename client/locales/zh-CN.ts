@@ -296,6 +296,43 @@ const zhCN: AppResource = {
     lastWebhook: '上次收到 {{time}}',
     noWebhook: '还没有收到过',
   },
+  studio: {
+    title: 'NocoStudio',
+    description:
+      '任务可以跟随 NocoStudio 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
+    connection: '连接',
+    connectionHint:
+      '在 NocoStudio 的“设置 → API 密钥”新建一个 API 密钥，再填 NocoStudio 的地址（包含应用路径，如 studio.nocobase.com/main）。任务能在这个密钥看得到的项目里新建和跟随 Issue。',
+    server: '服务器地址',
+    serverPlaceholder: 'studio.example.com/main',
+    serverRequired: '请输入服务器地址。',
+    serverInvalid: '请输入有效的地址，如 studio.example.com/main。',
+    key: 'API 密钥',
+    keyRequired: '请输入 API 密钥。',
+    keySaved: '已保存，留空则不变。',
+    refused: 'NocoStudio 拒绝了这个 API 密钥。',
+    unreachable: '这台服务器连不上 NocoStudio，请检查地址。',
+    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API 密钥。',
+    repoNotFound: 'NocoStudio 上找不到这个项目，或密钥看不到它。',
+    defaultRepo: '新建 Issue 的默认项目',
+    defaultRepoPlaceholder: '选择项目',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 NocoStudio 连接？',
+    disconnectDescription:
+      '将删除已保存的 API 密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
+    disconnected: '已断开 NocoStudio 连接',
+    save: '保存',
+    saved: 'NocoStudio 已保存',
+    account: '账号 {{name}}',
+    demo: '演示',
+    demoHint:
+      '这是演示数据的连接，不会访问 NocoStudio：新建 Issue 会在虚构项目 NocoBase 里模拟编号。填入自己的服务器地址和 API 密钥并保存，就会换成真实连接。',
+    syncHint:
+      'NocoStudio 不推送变更：任务每分钟检查一次，几分钟内同步；打开任务时会立即读取。',
+    lastSync: '上次读取 {{time}}。',
+    lastError: '上次读取中断：{{code}}',
+    state: { off: '未开启', connected: '已连接', error: '异常' },
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1340,10 +1377,11 @@ const zhCN: AppResource = {
     manage: '管理',
     view: '查看',
     failed: '加载失败',
-    comingSoon: '即将推出',
-    nocoStudio: {
+    studio: {
       name: 'NocoStudio',
-      description: '任务可以跟随 NocoStudio 上的 Issue，它关闭后任务即完成。',
+      description:
+        '任务可以跟随 NocoStudio 上的 Issue，它完成或取消后任务即完成。',
+      summary: '账号 {{name}}。',
     },
     linear: {
       name: 'Linear',
@@ -1465,6 +1503,7 @@ const zhCN: AppResource = {
     github: 'GitHub',
     linear: 'Linear',
     jira: 'Jira',
+    studio: 'NocoStudio',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
@@ -1582,6 +1621,7 @@ const zhCN: AppResource = {
       github: 'GitHub',
       linear: 'Linear',
       jira: 'Jira',
+      studio: 'NocoStudio',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
@@ -2675,6 +2715,33 @@ const zhCN: AppResource = {
           '粘贴 Jira 工作项链接或编号（如 {{example}}），按回车创建',
         openPlaceholder: '新 Jira 工作项的标题，按回车创建',
       },
+      studio: {
+        name: 'NocoStudio',
+        followItem: '关联已有 Issue',
+        openItem: '新建 Issue',
+        followTitle: '跟随 NocoStudio Issue',
+        openTitle: '新建 NocoStudio Issue',
+        followHint:
+          '标题、描述和状态以 NocoStudio 为准；负责人、截止时间和关联工单保留在这里。',
+        openHint:
+          '标题、描述和附件会作为新 Issue 发送到 NocoStudio，之后任务跟随这个 Issue。',
+        openNoFiles: '新建 NocoStudio Issue 不支持附件。',
+        linkLabel: 'Issue 链接',
+        linkPlaceholder: '粘贴 NocoStudio Issue 链接或编号（如 PM-123）',
+        createLabel: '项目',
+        createPlaceholder: '选择项目',
+        repoInvalid: '请选择项目。',
+        repoNotFound: 'NocoStudio 上找不到这个项目，或密钥看不到它。',
+        statusFrom: '完成状态跟随 NocoStudio：Issue 完成或取消后自动完成',
+        failed:
+          'NocoStudio 上找不到这个 Issue，或密钥无权查看。恢复前任务内容保持不变。',
+        openOn: '在 NocoStudio 打开',
+        copyLink: '复制 NocoStudio 链接',
+        followsHint: '标题、描述和状态以 NocoStudio 为准。',
+        followPlaceholder:
+          '粘贴 NocoStudio Issue 链接或编号（如 PM-123），按回车创建',
+        openPlaceholder: '新 NocoStudio Issue 的标题，按回车创建',
+      },
     },
     external: {
       title: 'GitHub',
@@ -2714,6 +2781,11 @@ const zhCN: AppResource = {
         JIRA_UNREACHABLE: '连不上 Jira，请稍后再试。',
         JIRA_REFUSED:
           'Jira 拒绝了这个操作：账号看不到这个项目或工作项，或没有创建权限。',
+        STUDIO_NOT_CONNECTED: 'NocoStudio 连接已关闭。',
+        STUDIO_NOT_FOUND: 'NocoStudio 上找不到这个 Issue，或密钥无权查看。',
+        STUDIO_UNREACHABLE: '连不上 NocoStudio，请稍后再试。',
+        STUDIO_REFUSED:
+          'NocoStudio 拒绝了这个操作：密钥看不到这个项目或 Issue，或没有创建权限。',
         EXTERNAL_ALREADY_LINKED: '已有其他任务关联了这个 Issue 或 PR。',
         INVALID_INPUT: '这不像 Issue、PR 或仓库的写法。',
         failed: '操作没有成功，请稍后再试。',

@@ -53,7 +53,7 @@ export function RepoField({
   readonly className?: string;
   /** The list to offer, when its owner reads it some other way, as settings do with a token not saved yet. */
   readonly options?: readonly GithubRepository[];
-  /** Whose containers to offer: GitHub's repositories, or Linear's teams by name. */
+  /** Whose containers to offer: GitHub's repositories, Linear's teams by name, Studio's projects. */
   readonly platform?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -66,8 +66,16 @@ export function RepoField({
   });
   const fetched = useRememberedRepositories(source, repos.data?.data);
   const listed = options ?? fetched;
-  const typed = value.trim().toLowerCase();
-  const chosen = listed.find((repo) => repo.fullName.toLowerCase() === typed);
+  // A NocoBase Studio project is known by a long id that means nothing to read: the field shows and takes its name,
+  // and the value it hands on is the id behind the name picked.
+  const byName = platform === 'studio';
+  const nameOf = (repo: GithubRepository): string =>
+    byName ? (repo.name ?? repo.fullName) : repo.fullName;
+  const shownValue = byName
+    ? (listed.find((repo) => repo.fullName === value.trim())?.name ?? value)
+    : value;
+  const typed = shownValue.trim().toLowerCase();
+  const chosen = listed.find((repo) => nameOf(repo).toLowerCase() === typed);
   const exact = Boolean(chosen);
   // Only said once the list is known and has something: GitHub away, or nothing listed, says nothing either way.
   const unlisted = listed.length > 0 && typed.includes('/') && !exact;
@@ -75,22 +83,28 @@ export function RepoField({
   // A name already chosen shows the whole list again, so another can be picked without clearing it first.
   const shown = exact
     ? listed
-    : listed.filter((repo) => repo.fullName.toLowerCase().includes(typed));
+    : listed.filter((repo) => nameOf(repo).toLowerCase().includes(typed));
   const [open, setOpen] = useState(false);
   const listOpen = open && shown.length > 0;
   return (
     <div className='flex flex-col gap-1'>
       <Autocomplete.Root
         items={listed}
-        value={value}
-        onValueChange={(next) => onChange(next)}
+        value={shownValue}
+        onValueChange={(next) =>
+          onChange(
+            byName
+              ? (listed.find((repo) => nameOf(repo) === next)?.fullName ?? next)
+              : next,
+          )
+        }
         disabled={disabled}
         openOnInputClick={offered}
         // Nothing to suggest leaves the field a plain input rather than an empty list over the form.
         open={listOpen}
         onOpenChange={setOpen}
         filteredItems={shown}
-        itemToStringValue={(repo: GithubRepository) => repo.fullName}
+        itemToStringValue={nameOf}
       >
         <InputGroup className={className} data-disabled={disabled || undefined}>
           {/* A listed name keeps its mark from the list: private or not. */}
@@ -146,7 +160,7 @@ export function RepoField({
                 >
                   {repo.private ? <LockIcon /> : <BookIcon />}
                   {/* A Linear team reads by its name, its key beside it: the key is what the field takes. */}
-                  {repo.name && repo.name !== repo.fullName ? (
+                  {repo.name && repo.name !== repo.fullName && !byName ? (
                     <>
                       {repo.name}
                       <span className='text-muted-foreground'>
@@ -154,9 +168,9 @@ export function RepoField({
                       </span>
                     </>
                   ) : (
-                    repo.fullName
+                    nameOf(repo)
                   )}
-                  {repo.fullName.toLowerCase() === typed ? (
+                  {nameOf(repo).toLowerCase() === typed ? (
                     <span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center'>
                       <CheckIcon />
                     </span>

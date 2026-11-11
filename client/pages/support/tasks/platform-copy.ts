@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 
 /** The platforms a task can follow an issue on, in the order they are offered. */
-export const TASK_PLATFORMS = ['github', 'linear', 'jira'] as const;
+export const TASK_PLATFORMS = ['github', 'linear', 'jira', 'studio'] as const;
 export type TaskPlatform = (typeof TASK_PLATFORMS)[number];
 
 export const isTaskPlatform = (value: unknown): value is TaskPlatform =>
@@ -91,16 +91,17 @@ export const platformCopyKey = (
     ? `tasks.platforms.${platform}.${field}`
     : GITHUB_KEYS[field];
 
-/** Whether a new issue on the platform takes the task's files: Linear's and Jira's APIs do, GitHub's does not. */
+/** Whether a new issue on the platform takes the task's files: Linear's, Jira's and Studio's APIs do, GitHub's does not. */
 export const platformTakesFiles = (platform: string): boolean =>
-  platform === 'linear' || platform === 'jira';
+  platform === 'linear' || platform === 'jira' || platform === 'studio';
 
 /**
  * Whether a container is written as the platform writes one: `owner/repository` on GitHub, a team's key on Linear, a
- * project's key on Jira.
+ * project's key on Jira, a project's id on NocoBase Studio (picked by its name).
  */
 export function isContainer(platform: string, value: string): boolean {
   const trimmed = value.trim();
+  if (platform === 'studio') return /^[A-Za-z0-9_-]{1,64}$/u.test(trimmed);
   return platform === 'linear' || platform === 'jira'
     ? /^[A-Za-z][A-Za-z0-9_]{0,9}$/u.test(trimmed)
     : /^[\w.-]+\/[\w.-]+$/u.test(trimmed);

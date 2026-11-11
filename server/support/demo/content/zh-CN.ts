@@ -4722,6 +4722,48 @@ const content: DemoContent = {
       notes: [],
       jira: { number: 299, lost: true },
     },
+    // NocoBase's own engineering work, tracked on NocoBase Studio: one followed, one done, and one whose issue was
+    // deleted there.
+    {
+      key: 'agentStuckStudio',
+      title: 'Agent 任务卡在“执行中”时超时并说明原因',
+      description:
+        'Agent 任务在 Runner 断线后一直停在“执行中”，页面上看不出原因。给任务加上无进展超时，超时后转为“阻塞”并写明是哪台 Runner、最后一次心跳在什么时候。',
+      owner: 'agentB',
+      createdBy: 'agentB',
+      tickets: ['agentTaskStuck'],
+      createdHoursAgo: 6,
+      dueHours: 24,
+      notes: [],
+      studio: { number: 1386 },
+    },
+    {
+      key: 'upgradeGateStudio',
+      title: 'Core 升级任务的 PR 检查不通过时，说明原因和处理办法',
+      description:
+        'Core 升级任务的 PR 检查失败时只显示“未通过”。在任务页列出失败的检查和日志链接，并针对常见的迁移失败给出处理建议。',
+      owner: 'agentA',
+      createdBy: 'agentA',
+      tickets: ['upgradeGate'],
+      createdHoursAgo: 30,
+      dueHours: null,
+      notes: [],
+      studio: { number: 1382 },
+      doneAt: 20,
+    },
+    {
+      key: 'billingGapStudio',
+      title: '用量记录补上模型服务商的重试调用，和账单对齐',
+      description:
+        '模型服务商对失败后重试的调用也计费，Studio 的用量记录只记了最后一次，月底对账差了 3 笔。重试的调用也要记入用量，并在用量页标出来。',
+      owner: 'supervisor',
+      createdBy: 'supervisor',
+      tickets: ['billingReconcile'],
+      createdHoursAgo: 10,
+      dueHours: 48,
+      notes: [],
+      studio: { number: 1379, lost: true },
+    },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {
       key: 'adminTimeSync',

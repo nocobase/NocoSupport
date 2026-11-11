@@ -313,6 +313,44 @@ const enUS = {
     lastWebhook: 'Last delivery {{time}}',
     noWebhook: 'No delivery yet',
   },
+  studio: {
+    title: 'NocoStudio',
+    description:
+      'A task can follow a NocoStudio issue: its title, description and status come from there, and the owners of its linked tickets are told when it is done or cancelled.',
+    connection: 'Connection',
+    connectionHint:
+      'Create an API key in NocoStudio under Settings › API keys, then enter NocoStudio’s address, its application path included (such as studio.nocobase.com/main). Tasks open and follow issues in the projects this key can see.',
+    server: 'Server address',
+    serverPlaceholder: 'studio.example.com/main',
+    serverRequired: 'Enter the server’s address.',
+    serverInvalid: 'Enter a valid address, such as studio.example.com/main.',
+    key: 'API key',
+    keyRequired: 'Enter an API key.',
+    keySaved: 'Saved; leave empty to keep it.',
+    refused: 'NocoStudio refused this API key.',
+    unreachable: 'This server cannot reach NocoStudio. Check the address.',
+    secretsNotConfigured:
+      'This deployment has no master keys configured, so the API key cannot be saved.',
+    repoNotFound: 'NocoStudio has no such project, or the key cannot see it.',
+    defaultRepo: 'Default project for new issues',
+    defaultRepoPlaceholder: 'Pick a project',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect NocoStudio?',
+    disconnectDescription:
+      'The saved API key is deleted. Tasks following an issue keep what they last read and stop updating until NocoStudio is connected again.',
+    disconnected: 'NocoStudio disconnected',
+    save: 'Save',
+    saved: 'NocoStudio saved',
+    account: 'Account {{name}}',
+    demo: 'Demo',
+    demoHint:
+      'This is the demo data’s connection and never reaches NocoStudio: new issues get made-up numbers in the made-up project NocoBase. Enter your own server address and API key and save to replace it with a real connection.',
+    syncHint:
+      'NocoStudio does not push changes: tasks are checked every minute and catch up within a few minutes, and a task is read again as it is opened.',
+    lastSync: 'Last read {{time}}.',
+    lastError: 'The last read stopped: {{code}}',
+    state: { off: 'Off', connected: 'Connected', error: 'Error' },
+  },
   slack: {
     title: 'Slack',
     description:
@@ -1458,11 +1496,11 @@ const enUS = {
     manage: 'Manage',
     view: 'View',
     failed: 'Could not load',
-    comingSoon: 'Coming soon',
-    nocoStudio: {
+    studio: {
       name: 'NocoStudio',
       description:
-        'A task can follow a NocoStudio issue, and is done when it closes.',
+        'A task can follow a NocoStudio issue, and is done when it is done or cancelled.',
+      summary: 'Account {{name}}.',
     },
     linear: {
       name: 'Linear',
@@ -1596,6 +1634,7 @@ const enUS = {
     github: 'GitHub',
     linear: 'Linear',
     jira: 'Jira',
+    studio: 'NocoStudio',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',
@@ -1727,6 +1766,7 @@ const enUS = {
       github: 'GitHub',
       linear: 'Linear',
       jira: 'Jira',
+      studio: 'NocoStudio',
       whatsapp: 'WhatsApp',
       discord: 'Discord',
       teams: 'Microsoft Teams',
@@ -2881,6 +2921,35 @@ const enUS = {
           'Paste a Jira work item link or a key such as {{example}}, Enter to create',
         openPlaceholder: 'New Jira work item title, Enter to create',
       },
+      studio: {
+        name: 'NocoStudio',
+        followItem: 'Follow an existing issue',
+        openItem: 'New issue',
+        followTitle: 'Follow a NocoStudio issue',
+        openTitle: 'New NocoStudio issue',
+        followHint:
+          'The title, description and status come from NocoStudio; the owner, due time and linked tickets stay here.',
+        openHint:
+          'The title, description and files go to NocoStudio as a new issue, which the task then follows.',
+        openNoFiles: 'A new NocoStudio issue takes no files.',
+        linkLabel: 'Issue link',
+        linkPlaceholder: 'Paste a NocoStudio issue link or ID (such as PM-123)',
+        createLabel: 'Project',
+        createPlaceholder: 'Pick a project',
+        repoInvalid: 'Pick a project.',
+        repoNotFound:
+          'NocoStudio has no such project, or the key cannot see it.',
+        statusFrom:
+          'Done follows NocoStudio: the task is done once its issue is done or cancelled',
+        failed:
+          'NocoStudio has no such issue, or the key cannot see it. The task stays as it was until it can be read again.',
+        openOn: 'Open in NocoStudio',
+        copyLink: 'Copy NocoStudio link',
+        followsHint: 'The title, description and status come from NocoStudio.',
+        followPlaceholder:
+          'Paste a NocoStudio issue link or ID (such as PM-123), then press Enter',
+        openPlaceholder: 'Title of the new NocoStudio issue, then press Enter',
+      },
     },
     external: {
       title: 'GitHub',
@@ -2925,6 +2994,12 @@ const enUS = {
         JIRA_UNREACHABLE: 'Jira could not be reached. Try again later.',
         JIRA_REFUSED:
           'Jira refused this: the account cannot see this project or work item, or may not create one.',
+        STUDIO_NOT_CONNECTED: 'NocoStudio is disconnected.',
+        STUDIO_NOT_FOUND:
+          'NocoStudio has no such issue, or the key cannot see it.',
+        STUDIO_UNREACHABLE: 'NocoStudio cannot be reached. Try again later.',
+        STUDIO_REFUSED:
+          'NocoStudio refused this: the key cannot see the project or issue, or may not create issues.',
         EXTERNAL_ALREADY_LINKED:
           'Another task already follows this issue or pull request.',
         INVALID_INPUT:

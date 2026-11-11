@@ -54,6 +54,7 @@ import {
 import systemSettingsRoutes from './pages/settings/routes.js';
 import {
   JiraMark,
+  NocoStudioMark,
   LinearMark,
 } from './pages/support/integrations/marks.js';
 
@@ -1390,6 +1391,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.jira', icon: JiraMark },
         componentLoader: () => import('./pages/support/jira/index.js'),
+      },
+      {
+        // The NocoBase Studio connection, as Jira's: tasks follow Studio issues through it.
+        name: 'supportStudio',
+        path: '/integrations/studio',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.studio' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.studio', icon: NocoStudioMark },
+        componentLoader: () => import('./pages/support/studio/index.js'),
       },
     ],
   },

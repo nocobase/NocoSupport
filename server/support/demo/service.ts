@@ -86,6 +86,10 @@ export interface SupportDemoDependencies {
   readonly jiraConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /** The same for NocoBase Studio. */
+  readonly studioConnection?: (
+    connection: DatabaseConnection,
+  ) => Promise<string | null>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -360,6 +364,7 @@ export class SupportDemo {
         githubConnection: this.deps.githubConnection,
         linearConnection: this.deps.linearConnection,
         jiraConnection: this.deps.jiraConnection,
+        studioConnection: this.deps.studioConnection,
         content: demoContent[language],
         now,
         progress: this.progress,

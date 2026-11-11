@@ -361,6 +361,7 @@ describe('app client routes', () => {
       { name: 'supportGithub', authorizedAs: 'settings:support.github' },
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
+      { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
       // The help center closes the Business category; the Agent settings and Models are the AI category.
       {
         name: 'supportHelpCenter',

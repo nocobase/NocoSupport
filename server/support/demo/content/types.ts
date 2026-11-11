@@ -250,6 +250,11 @@ export interface DemoTask {
     readonly number: number;
     readonly lost?: boolean;
   };
+  /** The same on NocoBase Studio, in the made-up project `DEMO_STUDIO_PROJECT`: `NB-<number>`. */
+  readonly studio?: {
+    readonly number: number;
+    readonly lost?: boolean;
+  };
 }
 
 export interface DemoApproval {

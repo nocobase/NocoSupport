@@ -25,6 +25,8 @@ async function setup(grants: Grants, app: () => unknown = () => connected) {
   const api = vi.fn((call: ApiCall) => {
     if (call.method === 'GET' && call.path === 'supportGithub')
       return app() instanceof Response ? app() : { data: app() };
+    if (call.method === 'GET' && call.path === 'supportStudio')
+      return { data: { ...connected, login: 'pm@nocobase.example' } };
     return new Response(null, { status: 404 });
   });
   await renderSupport(
@@ -85,14 +87,29 @@ it('says when the reads are failing, and when following is off', async () => {
   ).toBeInTheDocument();
 });
 
-it('lists the planned integration as coming soon, with nothing to open', async () => {
+it('shows NocoStudio as the other integrations, under its own grant, and opens its page', async () => {
+  await setup({ ...reader, 'settings:support.studio': ['read'] });
+  const item = (await screen.findByText(copy.studio.name)).closest(
+    'li',
+  ) as HTMLElement;
+  expect(
+    await within(item).findByText(
+      copy.studio.summary.replace('{{name}}', 'pm@nocobase.example'),
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    within(item).getByRole('button', {
+      name: `${copy.view} ${copy.studio.name}`,
+    }),
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/settings/integrations/studio',
+  );
+  // Nothing is planned and not built any more: no card says coming soon.
+  cleanup();
   await setup(reader);
   await card();
-  for (const name of [copy.nocoStudio.name]) {
-    const item = screen.getByText(name).closest('li') as HTMLElement;
-    expect(within(item).getByText(copy.comingSoon)).toBeInTheDocument();
-    expect(within(item).queryByRole('button')).toBeNull();
-  }
+  expect(screen.queryByText(copy.studio.name)).toBeNull();
 });
 
 it('refuses someone who may read no integration, and asks nothing', async () => {

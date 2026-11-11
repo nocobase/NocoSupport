@@ -144,5 +144,7 @@ function platformOfUrl(url: unknown): string {
   if (/^https?:\/\/(?:www\.)?linear\.app\//u.test(url)) return 'linear';
   if (/\.atlassian\.net\/|\/browse\/[A-Z][A-Z0-9]*-\d+/u.test(url))
     return 'jira';
+  // NocoBase Studio's issue pages name an issue by its identifier, where GitHub's have a number.
+  if (/\/issues\/[A-Za-z][A-Za-z0-9]*-\d+/u.test(url)) return 'studio';
   return 'github';
 }

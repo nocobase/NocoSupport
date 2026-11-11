@@ -17,6 +17,7 @@ import { lifecycleParametersToken } from './lifecycles.js';
 import { supportKnowledgeSourcesToken } from './support-knowledge-sources.js';
 import { supportGithubToken } from './support-github.js';
 import { supportJiraToken } from './support-jira.js';
+import { supportStudioToken } from './support-studio.js';
 import { supportLinearToken } from './support-linear.js';
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
@@ -53,6 +54,10 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container.resolve(supportKnowledgeSourcesToken).start(sourceId),
         jiraConnection: (connection) =>
           container.resolve(supportJiraToken).createDemoConnection(connection),
+        studioConnection: (connection) =>
+          container
+            .resolve(supportStudioToken)
+            .createDemoConnection(connection),
         linearConnection: (connection) =>
           container
             .resolve(supportLinearToken)

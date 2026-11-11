@@ -35,6 +35,7 @@ import { supportAgentsToken } from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
 import { supportJiraToken } from '../../providers/support-jira.js';
+import { supportStudioToken } from '../../providers/support-studio.js';
 import { supportLinearToken } from '../../providers/support-linear.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
@@ -55,6 +56,7 @@ import { feishuRoutes } from './feishu.js';
 import { imTicketRoutes } from './im-groups.js';
 import { githubRoutes } from './github.js';
 import { jiraRoutes } from './jira.js';
+import { studioRoutes } from './studio.js';
 import { linearRoutes } from './linear.js';
 import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
@@ -168,6 +170,14 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
+      studioRoutes({
+        authenticate,
+        authorization,
+        studio: () => app.container.resolve(supportStudioToken),
+      }),
+    );
+    router.route(
+      '/',
       slackRoutes({
         database,
         authenticate,
@@ -274,6 +284,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           app.container.resolve(supportGithubToken),
           app.container.resolve(supportLinearToken),
           app.container.resolve(supportJiraToken),
+          app.container.resolve(supportStudioToken),
         ],
         authenticate,
         authorization,

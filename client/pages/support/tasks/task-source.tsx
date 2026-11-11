@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
 
-import { JiraMark, LinearMark } from '../integrations/marks.js';
+import { JiraMark, LinearMark, NocoStudioMark } from '../integrations/marks.js';
 import { isTaskPlatform, usePlatformCopy } from './platform-copy.js';
 import type { TaskExternal } from './types.js';
 
@@ -20,6 +20,8 @@ export function PlatformMark({
     return <LinearMark aria-hidden='true' className={className} />;
   if (platform === 'jira')
     return <JiraMark aria-hidden='true' className={className} />;
+  if (platform === 'studio')
+    return <NocoStudioMark aria-hidden='true' className={className} />;
   if (platform === 'github')
     return <Github aria-hidden='true' className={className} />;
   return null;

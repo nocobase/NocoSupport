@@ -28,6 +28,7 @@ const PLATFORM_NAMES: Readonly<Record<string, string>> = {
   github: 'GitHub',
   linear: 'Linear',
   jira: 'Jira',
+  studio: 'NocoBase Studio',
 };
 const nameOf = (platform: string): string =>
   PLATFORM_NAMES[platform] ?? platform;
