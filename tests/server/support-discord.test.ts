@@ -488,11 +488,16 @@ test('a mention waits for a binding, then opens a ticket and a thread on that me
     state: 'waiting',
     reason: 'GROUP_NOT_BOUND',
   });
-  expect(posted.length).toBe(before + 1);
-  expect(posted.at(-1)).toMatchObject({
-    channel: w.channel,
-    message_reference: { message_id: first },
-  });
+  // Nothing is said in the group: whoever may bind it is told once, in their inbox, that it waits.
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['userId', 'targetPath'])
+      .where('type', '=', 'channelGroupUnbound')
+      .where('userId', '=', w.lead.user.id)
+      .execute(),
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/discord' }]);
+  expect(posted.length).toBe(before);
   expect(started.length).toBe(threadsBefore);
   expect(await w.group()).toMatchObject({
     name: `Acme server #support-${String(channels.get(w.channel)?.name).slice(8)}`,

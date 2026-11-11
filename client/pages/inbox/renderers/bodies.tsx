@@ -433,6 +433,43 @@ export function CustomerSpikeBody({
   );
 }
 
+/** A group waits to be bound to a company: which one, and the way to its channel's settings. */
+export function ChannelGroupBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  const labels = usePropertyLabels();
+  const data = dataOf(entry);
+  const channel = typeof data.channel === 'string' ? data.channel : null;
+  return (
+    <div className='flex flex-col gap-4'>
+      <PropertyCard
+        title={t('supportInbox.types.channelGroupUnbound.label')}
+        variant='inline'
+        labels={labels}
+      >
+        {channel ? (
+          <PropertyRow label={t('supportInbox.channelGroup.channel')}>
+            {t(`tickets.source.${channel}`, { defaultValue: channel })}
+          </PropertyRow>
+        ) : null}
+        <PropertyRow label={t('supportInbox.channelGroup.group')}>
+          {typeof data.group === 'string' && data.group ? (
+            data.group
+          ) : (
+            <EmptyValue />
+          )}
+        </PropertyRow>
+      </PropertyCard>
+      <p className='text-muted-foreground text-sm'>
+        {t('supportInbox.types.channelGroupUnbound.sentence')}
+      </p>
+      <OpenButton onOpen={onOpen} label={t('supportInbox.open.channel')} />
+    </div>
+  );
+}
+
 /** An external document source could not be synced: which one, and the way to its settings. */
 export function KnowledgeSyncBody({
   entry,

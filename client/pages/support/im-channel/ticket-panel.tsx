@@ -12,6 +12,7 @@ import { TemplateDialog } from '../whatsapp/template-dialog.js';
 
 interface Delivery {
   readonly id: string;
+  readonly kind: string;
   readonly state: 'pending' | 'processing' | 'sent' | 'failed';
   readonly error: string | null;
   readonly createdAt: string;
@@ -140,7 +141,11 @@ export function TicketImPanel({
           className='flex flex-wrap items-center justify-between gap-2'
         >
           <span className='flex items-center gap-2'>
-            {t('imChannel.panel.reply')}
+            {t(
+              delivery.kind === 'ack'
+                ? 'imChannel.panel.ack'
+                : 'imChannel.panel.reply',
+            )}
             <StatusBadge
               size='sm'
               tone={delivery.state === 'failed' ? 'danger' : 'neutral'}

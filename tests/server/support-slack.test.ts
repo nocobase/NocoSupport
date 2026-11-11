@@ -354,11 +354,16 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
     state: 'waiting',
     reason: 'GROUP_NOT_BOUND',
   });
-  expect(posted.length).toBe(before + 1);
-  expect(posted.at(-1)).toMatchObject({
-    channel: w.channel,
-    thread_ts: first,
-  });
+  // Nothing is said in the group: whoever may bind it is told once, in their inbox, that it waits.
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['userId', 'targetPath'])
+      .where('type', '=', 'channelGroupUnbound')
+      .where('userId', '=', w.lead.user.id)
+      .execute(),
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/slack' }]);
+  expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
     name: `support-${w.channel.slice(1)}`,
     external: true,
@@ -512,7 +517,14 @@ test('a reply Slack refuses is retried, tells the owner, and shows on the ticket
   const panel = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
   expect(panel.body.data).toMatchObject({
     group: { name: `support-${w.channel.slice(1)}` },
-    deliveries: [{ state: 'failed', error: 'not_in_channel' }],
+    // Beside the confirmation its creation was sent.
+    deliveries: expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'reply',
+        state: 'failed',
+        error: 'not_in_channel',
+      }),
+    ]),
   });
 
   postError = null;

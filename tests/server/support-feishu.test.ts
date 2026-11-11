@@ -420,9 +420,16 @@ test('what is not about a ticket is not stored, and a message from before the bi
     reason: 'GROUP_NOT_BOUND',
     ticketId: null,
   });
-  // They are told, and the group now shows in settings with what waits.
-  expect(sent.length).toBe(sentBefore + 1);
-  expect(sent.at(-1)!.body.content).toContain('还没有开通');
+  // Nothing is said in the group: whoever may bind it is told once, in their inbox, that it waits.
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['userId', 'targetPath'])
+      .where('type', '=', 'channelGroupUnbound')
+      .where('userId', '=', w.lead.user.id)
+      .execute(),
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/feishu' }]);
+  expect(sent.length).toBe(sentBefore);
   const group = await w.groupOf();
   expect(group).toMatchObject({
     name: expect.stringContaining('群'),
@@ -447,6 +454,15 @@ test('what is not about a ticket is not stored, and a message from before the bi
     contact: { id: w.contact.id },
   });
   expect((await w.groupOf()).waiting).toBe(0);
+  // The ticket lists the confirmation it was sent, beside its replies, for its timeline to show.
+  const thread = await send(
+    w.lead,
+    'GET',
+    `/tickets/${done.ticketId}/imThread`,
+  );
+  expect(
+    (thread.body.data.deliveries as Body[]).map((delivery) => delivery.kind),
+  ).toContain('ack');
   const ack = sent.at(-1)!;
   expect(ack.messageId).toBe(first);
   expect(ack.body.content).toContain(`#${ticket.body.data.number as number}`);

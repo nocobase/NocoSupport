@@ -724,7 +724,14 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
   const closed = await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
   expect(closed.body.data).toMatchObject({
     replyWindowOpen: false,
-    deliveries: [{ state: 'failed', error: 'meta_131047' }],
+    // Beside the confirmation its creation was sent.
+    deliveries: expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'reply',
+        state: 'failed',
+        error: 'meta_131047',
+      }),
+    ]),
   });
 
   // A passing outage, though, is tried again.

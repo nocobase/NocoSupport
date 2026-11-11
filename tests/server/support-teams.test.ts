@@ -513,8 +513,16 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
     reason: 'GROUP_NOT_BOUND',
     chatId: w.channel,
   });
-  expect(posted.length).toBe(before + 1);
-  expect(posted.at(-1)?.conversation).toBe(`${w.channel};messageid=${first}`);
+  // Nothing is said in the group: whoever may bind it is told once, in their inbox, that it waits.
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['userId', 'targetPath'])
+      .where('type', '=', 'channelGroupUnbound')
+      .where('userId', '=', w.lead.user.id)
+      .execute(),
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/teams' }]);
+  expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
     name: 'Acme team / General',
     waiting: 1,

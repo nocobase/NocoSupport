@@ -19,7 +19,7 @@ Customers open and follow tickets from a Feishu group, and support answers from 
 6. Publish the version.
 7. In Settings → Feishu (`/settings/feishu`), enter the App ID and App Secret. They are checked with Feishu before saving, and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
 
-Then add the bot to a group and mention it. The group appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
+Then add the bot to a group and mention it. The group appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
 
 ## What to expect
 

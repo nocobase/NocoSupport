@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   AtSignIcon,
   BookOpenIcon,
+  UsersRoundIcon,
   HourglassIcon,
   ListChecksIcon,
   AlarmClockIcon,
@@ -30,6 +31,7 @@ import { useWhen, useCalendarDate } from '../when.js';
 import {
   ApprovalDecidedBody,
   CustomerSpikeBody,
+  ChannelGroupBody,
   KnowledgeSyncBody,
   ServiceBody,
   TaskBody,
@@ -63,7 +65,8 @@ interface Wording {
 /** What one type says, from the notice's `data` in the viewer's language (inbox design §6.1). */
 interface TypeSpec {
   readonly icon: LucideIcon;
-  readonly open: 'ticket' | 'task' | 'company' | 'approval' | 'sources';
+  readonly open:
+    'ticket' | 'task' | 'company' | 'approval' | 'sources' | 'channel';
   readonly Body: ComponentType<InboxPartProps<null>>;
   readonly text: (entry: InboxEntry, words: Wording) => EntryText | null;
 }
@@ -338,6 +341,19 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       };
     },
   },
+  channelGroupUnbound: {
+    icon: UsersRoundIcon,
+    open: 'channel',
+    Body: ChannelGroupBody,
+    text: (entry, { t }) => {
+      const group = dataOf(entry).group;
+      if (typeof group !== 'string' || !group) return null;
+      return {
+        title: group,
+        sentence: t('supportInbox.types.channelGroupUnbound.sentence'),
+      };
+    },
+  },
   knowledgeSyncFailed: {
     icon: BookOpenIcon,
     open: 'sources',
@@ -415,6 +431,7 @@ const OPEN_LABEL = {
   company: 'supportInbox.open.company',
   approval: 'supportInbox.approval.open',
   sources: 'supportInbox.open.sources',
+  channel: 'supportInbox.open.channel',
 } as const;
 
 function rendererFor(type: NoticeType): InboxEntryRenderer<never> {

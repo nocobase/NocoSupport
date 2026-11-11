@@ -147,6 +147,13 @@ const enUS = {
     bind: 'Bind',
   },
   imChannel: {
+    ackLine: 'Confirmation {{status}}',
+    ackStatus: {
+      pending: 'being sent',
+      processing: 'being sent',
+      sent: 'sent',
+      failed: 'not sent; send it again on the right',
+    },
     unnamed: 'Unnamed',
     external: 'External',
     internal: 'Internal',
@@ -201,6 +208,7 @@ const enUS = {
       pending: 'Sending',
       sent: 'Sent',
       reply: 'Reply',
+      ack: 'Confirmation',
       retry: 'Send again',
       queued: 'Queued again',
       none: 'No reply has been sent yet.',
@@ -4033,11 +4041,13 @@ const enUS = {
         company: 'You can no longer view this company.',
       },
     },
+    channelGroup: { channel: 'Channel', group: 'Group' },
     open: {
       ticket: 'Open ticket',
       task: 'Open task',
       company: 'Open company',
       sources: 'Open external documents',
+      channel: 'Bind it',
     },
     when: {
       today: 'today at {{time}}',
@@ -4048,6 +4058,11 @@ const enUS = {
       day: 'on {{date}}',
     },
     types: {
+      channelGroupUnbound: {
+        label: 'Group waiting for a company',
+        sentence:
+          'Someone mentioned the bot there. Once it is bound, their messages become tickets.',
+      },
       knowledgeSyncFailed: {
         label: 'External documents not synced',
         sentence:
@@ -4150,6 +4165,8 @@ const enUS = {
     hint: {
       knowledgeSyncFailed:
         'When an external document source you saved last could not be synced at all',
+      channelGroupUnbound:
+        'When a group in a channel you manage waits to be bound to a company',
       taskSyncFailed:
         'When a task you own can no longer read its GitHub issue or pull request',
       agentHandoff:

@@ -22,7 +22,7 @@ In a shared channel, Microsoft's permission for receiving every message does not
 3. Copy the messaging endpoint the page then shows into the Azure Bot's configuration. Microsoft has no outbound connection for Teams, so this address must be public, over HTTPS, and `APP_PUBLIC_ORIGIN` should name it.
 4. Download the app package from the same page and upload it to Teams, then add the app to a team. Its icons and names are plain; change them in the Teams Developer Portal if you like. The package's links point to this deployment's address, and Teams requires them to be HTTPS.
 
-Then mention the bot in a channel. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
+Then mention the bot in a channel. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
 
 ## What to expect
 

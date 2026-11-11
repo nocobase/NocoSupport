@@ -512,7 +512,8 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             'sentAt',
           ])
           .where('ticketId', '=', ticketId)
-          .where('kind', '=', 'reply')
+          // The ticket's replies and the confirmation its creation was sent.
+          .where('kind', 'in', ['reply', 'ack'])
           .orderBy('createdAt', 'desc')
           .limit(20)
           .execute(),

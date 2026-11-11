@@ -291,8 +291,9 @@ export function TicketChannel({
   readonly large?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  // At the top of a ticket it stands for itself, in its own colours; among rows the marks stay grey.
-  const mark = large ? COLORED_CHANNEL_ICONS[source] : undefined;
+  // A ticket's channel is a fact about that ticket, at its top and on its row alike: in the channel's own colours, as
+  // tasks show their platforms' marks. Menus and filters keep the plain marks (`TicketChannelIcon`).
+  const mark = COLORED_CHANNEL_ICONS[source];
   const Icon = mark ?? CHANNEL_ICONS[source];
   const name = t('tickets.sourceHint', {
     name: t(`tickets.source.${source}`),

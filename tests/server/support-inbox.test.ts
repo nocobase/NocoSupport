@@ -418,7 +418,7 @@ test('each person chooses which types reach them, saved with a version', async (
   const { agent, other, lead } = w;
   const initial = await send(agent, 'GET', '/me/notificationPreferences');
   expect(initial.body.data).toMatchObject({ version: 0, updatedAt: null });
-  expect(Object.values(initial.body.data.types)).toHaveLength(17);
+  expect(Object.values(initial.body.data.types)).toHaveLength(18);
   expect(Object.values(initial.body.data.types).every(Boolean)).toBe(true);
 
   const saved = await send(agent, 'PUT', '/me/notificationPreferences', {

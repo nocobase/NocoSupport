@@ -44,6 +44,7 @@ export const NOTIFICATION_TYPES = [
   'agentHandoff',
   'customerSpike',
   'knowledgeSyncFailed',
+  'channelGroupUnbound',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

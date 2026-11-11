@@ -17,7 +17,7 @@ Customers open and follow tickets from a Slack channel, Slack Connect channels s
 4. So that writing in a thread needs no mention, also add `channels:history` and `groups:history`, and subscribe to `message.channels` and `message.groups`. These let the app receive every message in its channels; this application stores only those belonging to a ticket.
 5. In Settings → Slack (`/settings/slack`), enter the bot token and the app-level token. They are checked with Slack before saving and encrypted with the application's master keys (`secrets`), which must be configured.
 
-Then invite the bot to a channel and mention it. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
+Then invite the bot to a channel and mention it. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
 
 A self-hosted deployment needs no public address for this. Slack does not allow Socket Mode apps in its Marketplace, which this does not need.
 

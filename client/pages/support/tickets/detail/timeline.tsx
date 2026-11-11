@@ -61,6 +61,7 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
+import { ImAcknowledgementLines } from '../../im-channel/acknowledgement-lines.js';
 import {
   FullBodyNotice,
   MissingBodyNotice,
@@ -71,6 +72,15 @@ import { MailEnvelopeLine } from '../../mail/envelope-line.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
+/** The channels whose bot confirms a new ticket where the customer asked. */
+const IM_SOURCES: ReadonlySet<string> = new Set([
+  'feishu',
+  'slack',
+  'whatsapp',
+  'discord',
+  'teams',
+  'wechat',
+]);
 const ENTRY_HASH = 'entry-';
 
 /** The ticket's timeline: its description, then every entry, oldest first (design §3.4). */
@@ -380,6 +390,9 @@ function EntryItem({
       <div className='flex flex-col gap-1.5 [&:has(>:nth-child(2))>:first-child_[data-activity-rail]]:bottom-0'>
         {row}
         <AcknowledgementLines />
+        {IM_SOURCES.has(ticket.source) ? (
+          <ImAcknowledgementLines ticketId={ticket.id} source={ticket.source} />
+        ) : null}
       </div>
     ) : (
       row

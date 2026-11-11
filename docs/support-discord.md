@@ -17,7 +17,7 @@ Customers open and follow tickets from a Discord channel, and support answers fr
 4. Open the invite link the page then shows, to add the bot to a server. It asks for View Channels, Send Messages, Create Public Threads, Send Messages in Threads and Read Message History.
 5. If your colleagues and your customers share a server, enter the IDs of the roles your colleagues hold. See below.
 
-Then mention the bot in a channel. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
+Then mention the bot in a channel. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
 
 A self-hosted deployment needs no public address for this: the connection is outbound, over Discord's Gateway.
 

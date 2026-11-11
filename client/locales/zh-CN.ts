@@ -140,6 +140,13 @@ const zhCN: AppResource = {
     bind: '绑定',
   },
   imChannel: {
+    ackLine: '确认消息{{status}}',
+    ackStatus: {
+      pending: '发送中',
+      processing: '发送中',
+      sent: '已发出',
+      failed: '发送失败，可在右侧重发',
+    },
     unnamed: '未命名',
     external: '外部',
     internal: '内部',
@@ -189,6 +196,7 @@ const zhCN: AppResource = {
       pending: '发送中',
       sent: '已发送',
       reply: '回复',
+      ack: '确认消息',
       retry: '重发',
       queued: '已重新排队',
       none: '还没有回复发出去。',
@@ -3777,11 +3785,13 @@ const zhCN: AppResource = {
         company: '你已无法查看这家公司。',
       },
     },
+    channelGroup: { channel: '渠道', group: '群' },
     open: {
       ticket: '打开工单',
       task: '打开任务',
       company: '打开公司',
       sources: '打开外部文档',
+      channel: '去绑定',
     },
     when: {
       today: '今天 {{time}}',
@@ -3792,6 +3802,10 @@ const zhCN: AppResource = {
       day: '{{date}}',
     },
     types: {
+      channelGroupUnbound: {
+        label: '群等待绑定公司',
+        sentence: '有人在群里 @了机器人。绑定公司后，消息会建成工单。',
+      },
       knowledgeSyncFailed: {
         label: '外部文档同步失败',
         sentence:
@@ -3883,6 +3897,7 @@ const zhCN: AppResource = {
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
       knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
+      channelGroupUnbound: '你管理的群聊渠道有新群等待绑定公司时',
       taskSyncFailed: '你负责的任务读不到 GitHub Issue 或 PR 时',
       agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
       customerSpike: '你负责的公司本周工单比平时多出一倍以上时',

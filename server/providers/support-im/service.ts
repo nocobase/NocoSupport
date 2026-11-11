@@ -19,6 +19,7 @@ import { myTicketPath } from '../../support/inbox-senders.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { titleOf } from './title.js';
 import {
+  activeUsers,
   appendEntry,
   createTicket,
   reopenWithinDays,
@@ -410,6 +411,61 @@ export abstract class ImChannelService {
    * group's default contact stand in, or, without one, a contact made under a placeholder. `byName` says whether the
    * contact is the writer themself, so their words need no signature.
    */
+  /**
+   * Tells whoever may bind this channel's groups (its settings' `update`, and the unrestricted administrators) that a
+   * group waits for a company: once for the group, however many messages wait in it.
+   */
+  private async tellUnbound(
+    connection: DatabaseConnection,
+    chatId: string,
+    groupName: string,
+  ): Promise<void> {
+    const settings = `support.${this.provider}`;
+    const sets = await connection.query
+      .selectFrom('authorizationPermissionSets')
+      .select(['key', 'grants'])
+      .execute();
+    const binding = sets
+      .filter(({ key, grants }) => {
+        if (key === 'root') return true;
+        const list = parseJson<
+          {
+            resource?: { type?: string; id?: string };
+            actions?: { action?: string }[];
+          }[]
+        >(grants);
+        return (list ?? []).some(
+          (grant) =>
+            grant.resource?.type === 'settings' &&
+            grant.resource.id === settings &&
+            (grant.actions ?? []).some((a) => a.action === 'update'),
+        );
+      })
+      .map(({ key }) => str(key));
+    if (!binding.length) return;
+    const people = await connection.query
+      .selectFrom('authorizationPermissionSetAssignments')
+      .select('subjectId')
+      .where('subjectType', '=', 'user')
+      .where('permissionSetKey', 'in', binding)
+      .execute();
+    const active = await activeUsers(connection, [
+      ...new Set(people.map((row) => str(row.subjectId))),
+    ]);
+    await recordNotices(
+      connection,
+      [...active].map((userId) => ({
+        key: `channelGroupUnbound:${this.provider}:${chatId}:${userId}`,
+        userId,
+        type: 'channelGroupUnbound' as const,
+        subject: null,
+        data: { group: groupName, channel: this.provider },
+        targetPath: `/settings/${this.provider}`,
+        params: { label: groupName },
+      })),
+    );
+  }
+
   /** Whether the channel is connected and on, for a contact's page to offer matching someone here to them. */
   async isOn(): Promise<boolean> {
     if (!this.byPerson) return false;
@@ -662,7 +718,8 @@ export abstract class ImChannelService {
       : undefined;
     const locale = group.locale;
     if (company?.status !== 'active' || (!this.byPerson && !fallback)) {
-      // Kept, not lost: binding the group picks it up. They are told once per message that it is waiting.
+      // Kept, not lost: binding the group picks it up. A customer writing alone is told once per message that it
+      // waits; a group's customers are told nothing, and whoever may bind the group is told once that it waits.
       await this.root().transaction(async (connection) => {
         await connection.query
           .updateTable('supportImMessages')
@@ -674,7 +731,7 @@ export abstract class ImChannelService {
           })
           .where('id', '=', id)
           .execute();
-        if (Number(row.attempts) === 0)
+        if (Number(row.attempts) === 0 && !this.byPerson)
           await queueImDelivery(connection, {
             provider,
             kind: 'notice',
@@ -682,6 +739,10 @@ export abstract class ImChannelService {
             targetMessageId: messageId,
             content: this.unboundCopy(locale),
           });
+        if (this.byPerson)
+          await noticeSafely(connection, 'channelGroupUnbound', (savepoint) =>
+            this.tellUnbound(savepoint, chatId, str(group.name)),
+          );
       });
       return;
     }
