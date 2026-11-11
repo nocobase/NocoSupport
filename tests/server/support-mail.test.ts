@@ -850,6 +850,93 @@ test('a subject number naming no ticket gives way to the thread headers, and wit
   });
 });
 
+test('mail whose subject and thread name different tickets waits with both, and joins the one a person chooses', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const first = w.message({ subject: 'Login fails' });
+  w.message({ subject: 'Exports are garbled' });
+  w.message({ subject: 'Something else' });
+  await w.poll();
+  const mails = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketOf = async (subject: string) => {
+    const mail = mails.find(
+      (m) =>
+        (m.snapshot as { message: { subject: string } }).message.subject ===
+        subject,
+    )!;
+    return (await w.rows('tickets', { id: mail.ticketId }))[0]!;
+  };
+  const login = await ticketOf('Login fails');
+  const exports = await ticketOf('Exports are garbled');
+  const other = await ticketOf('Something else');
+  // A reply to the login mail, its subject changed to the exports ticket's number.
+  const both = w.message({
+    inReplyTo: first.message.internetMessageId,
+    references: [first.message.internetMessageId!],
+    subject: `Re: [#${String(exports.number)}] Exports are garbled`,
+    text: 'Both of these, in one mail.',
+  });
+  await w.poll();
+  const row = (
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })
+  ).find((r) => r.messageId === both.message.id)!;
+  expect(row).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_THREAD_CONFLICT',
+  });
+  // Its detail names both, for a person to choose.
+  const detail = (await send(w.admin, 'GET', `/pendingMail/${row.id}`)).body
+    .data;
+  expect((detail.tickets as { id: string }[]).map((t) => t.id).sort()).toEqual(
+    [String(login.id), String(exports.id)].sort(),
+  );
+  // Each with how it is named: the replied-to mail is the login ticket's, the subject's number the exports one's.
+  expect(detail.tickets).toContainEqual({
+    id: String(exports.id),
+    number: exports.number,
+    title: exports.title,
+    via: ['subject'],
+  });
+  expect(detail.tickets).toContainEqual(
+    expect.objectContaining({ id: String(login.id), via: ['reply'] }),
+  );
+  // A ticket its thread does not name is refused.
+  const contactId = String(login.contactId);
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${row.id}/claim`, {
+        contactId,
+        thread: 'join',
+        ticketId: String(other.id),
+      })
+    ).body.error?.reason,
+  ).toBe('MAIL_THREAD_CONFLICT');
+  // One it names takes it.
+  expect(
+    (
+      await send(w.admin, 'POST', `/pendingMail/${row.id}/claim`, {
+        contactId,
+        thread: 'join',
+        ticketId: String(exports.id),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await w.rows('supportMailMessages', { id: row.id }))[0],
+  ).toMatchObject({ state: 'processed', ticketId: exports.id });
+  expect(
+    (
+      await w.rows('ticketEntries', {
+        ticketId: exports.id,
+        type: 'customerMessage',
+      })
+    ).map((e) => e.content),
+  ).toContain('Both of these, in one mail.');
+});
+
 test('a reply from someone not on its ticket can join that ticket, making them a contact by mail, or open its own', async ({
   testApp,
 }) => {

@@ -204,6 +204,8 @@ const claimInput = z
     // Mail that replies to a ticket: `join` adds it to that ticket when its sender is not one of the ticket's contacts
     // yet, making them one; `new` makes a ticket of its own whatever it replies to. Left out, it follows its thread.
     thread: z.enum(['join', 'new']).optional(),
+    // With `join`, for mail whose thread names several tickets (`MAIL_THREAD_CONFLICT`): which of them it goes to.
+    ticketId: Id.optional(),
   })
   .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
 const tags = ['Support mail'];
@@ -1015,6 +1017,17 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ticket: z
                 .object({ id: Id, number: z.number(), title: z.string() })
                 .nullable(),
+              // Waiting mail whose thread names several tickets: those tickets, for a person to choose one, each with
+              // how it is named: the mail answers one of its messages, has one in its thread's earlier mail, or its
+              // subject carries the ticket's number.
+              tickets: z.array(
+                z.object({
+                  id: Id,
+                  number: z.number(),
+                  title: z.string(),
+                  via: z.array(z.enum(['reply', 'thread', 'subject'])),
+                }),
+              ),
             }),
           ),
           ...apiErrorResponses,
@@ -1120,6 +1133,22 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   title: str(ticket.title),
                 }
               : null,
+            tickets:
+              row.state === 'pending' &&
+              row.reason === 'MAIL_THREAD_CONFLICT' &&
+              snapshot.message
+                ? (
+                    await service().threadTickets(
+                      str(row.mailboxId),
+                      snapshot.message,
+                    )
+                  ).map((candidate) => ({
+                    id: str(candidate.id),
+                    number: Number(candidate.number),
+                    title: str(candidate.title),
+                    via: candidate.via as ('reply' | 'thread' | 'subject')[],
+                  }))
+                : [],
             outcome:
               row.outcome === 'created' || row.outcome === 'added'
                 ? row.outcome
@@ -1436,7 +1465,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             (input as z.infer<typeof claimInput>).thread === 'join'
           ) {
             const row = await pendingMail(id);
-            const ticketId = str(row.ticketId);
+            // The ticket chosen among those a conflicting thread names, or the one it replies to.
+            const ticketId =
+              (input as z.infer<typeof claimInput>).ticketId ??
+              str(row.ticketId);
             if (
               !ticketId ||
               !(await ticketPolicy(c.get('authz'), 'handle')) ||

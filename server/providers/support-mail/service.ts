@@ -44,6 +44,8 @@ import {
 } from './contracts.js';
 
 type Row = Record<string, unknown>;
+/** How a mail names a ticket: the mail it answers, earlier mail of its thread, or the subject's `[#number]`. */
+type Via = 'reply' | 'thread' | 'subject';
 const str = (value: unknown): string =>
   typeof value === 'string'
     ? value
@@ -657,8 +659,14 @@ export class SupportMailService {
     mailbox: Row,
     message: MailMessage,
     contact: Row,
-  ): Promise<{ ticket?: Row; reason?: string }> {
-    const candidates = new Set<string>();
+    // Of the tickets a conflicting thread names, the one a person chose.
+    chosen?: string,
+  ): Promise<{ ticket?: Row; reason?: string; candidates?: Row[] }> {
+    // Each ticket named, and how: the mail answers one of its messages (In-Reply-To), has one in the thread's earlier
+    // mail (References), or carries its number in the subject.
+    const candidates = new Map<string, Set<Via>>();
+    const name = (id: string, via: Via) =>
+      candidates.set(id, (candidates.get(id) ?? new Set()).add(via));
     const refs = [
       ...message.references,
       ...(message.inReplyTo ? [message.inReplyTo] : []),
@@ -683,26 +691,48 @@ export class SupportMailService {
               ),
             ]),
         });
+      const answered = normalizeMessageId(message.inReplyTo ?? undefined);
+      const replyKey = answered
+        ? createHash('sha256').update(`mid:${answered}`).digest('hex')
+        : null;
       for (const link of links)
-        if (link.ticketId) candidates.add(str(link.ticketId));
+        if (link.ticketId)
+          name(
+            str(link.ticketId),
+            link.dedupKey === replyKey ? 'reply' : 'thread',
+          );
     }
     const number = message.subject.match(/\[#(\d+)\]/)?.[1];
     if (number) {
       const ticket = await connection
         .repository('tickets')
         .findOne({ filter: { number: Number(number) } });
-      if (ticket) candidates.add(str(ticket.id));
+      if (ticket) name(str(ticket.id), 'subject');
       // A number naming no ticket (edited or mistyped by the customer) gives way to the thread headers,
       // which the mail client sets; with nothing in them, the mail waits.
       else if (!candidates.size) return { reason: 'MAIL_THREAD_NOT_FOUND' };
     }
+    // Merged tickets count as the ticket they went into, named however any of theirs was.
     const resolved = new Map<string, Row>();
-    for (const id of candidates) {
+    const named = new Map<string, Set<Via>>();
+    for (const [id, via] of candidates) {
       const ticket = await this.canonical(connection, id);
-      if (ticket) resolved.set(str(ticket.id), ticket);
+      if (!ticket) continue;
+      const key = str(ticket.id);
+      resolved.set(key, ticket);
+      named.set(key, new Set([...(named.get(key) ?? []), ...via]));
     }
-    if (resolved.size > 1) return { reason: 'MAIL_THREAD_CONFLICT' };
-    const ticket = [...resolved.values()][0];
+    // Several tickets named (the subject's number and the replied-to mail disagree): the mail waits for a person to
+    // choose one of them, which is then taken as if it were the only one.
+    if (resolved.size > 1 && !(chosen && resolved.has(chosen)))
+      return {
+        reason: 'MAIL_THREAD_CONFLICT',
+        candidates: [...resolved.entries()].map(([key, ticket]) => ({
+          ...ticket,
+          via: [...(named.get(key) ?? [])],
+        })),
+      };
+    const ticket = chosen ? resolved.get(chosen) : [...resolved.values()][0];
     if (!ticket) return refs.length ? { reason: 'MAIL_THREAD_NOT_FOUND' } : {};
     const belongs =
       ticket.contactId === contact.id ||
@@ -718,6 +748,15 @@ export class SupportMailService {
     return belongs && hasMailbox
       ? { ticket }
       : { ticket, reason: 'MAIL_THREAD_FORBIDDEN' };
+  }
+  /** The tickets a mail's thread names when they disagree (`MAIL_THREAD_CONFLICT`), for a person to choose from. */
+  async threadTickets(mailboxId: string, message: MailMessage): Promise<Row[]> {
+    const connection = this.root();
+    const mailbox = await this.mailbox(mailboxId, connection);
+    // The contact is looked at only once a single ticket is named. By number, so they are listed alike each time.
+    return (
+      (await this.target(connection, mailbox, message, {})).candidates ?? []
+    ).sort((a, b) => Number(a.number) - Number(b.number));
   }
   private async ingest(
     mailbox: Row,
@@ -1270,6 +1309,8 @@ export class SupportMailService {
       phone?: string;
       jobTitle?: string;
       thread?: 'join' | 'new';
+      // With `join`: which ticket, of those its thread names when they disagree.
+      ticketId?: string;
     },
     prepared: { item: IncomingMail; files: File[] },
     // The person claiming it, recorded as who turned it into a ticket.
@@ -1330,7 +1371,16 @@ export class SupportMailService {
     const target: { ticket?: Row; reason?: string } =
       input.thread === 'new'
         ? {}
-        : await this.target(connection, mailbox, item.message, contact);
+        : await this.target(
+            connection,
+            mailbox,
+            item.message,
+            contact,
+            input.ticketId,
+          );
+    // A ticket named by the person must be the one the mail goes to: never another its thread happens to name.
+    if (input.ticketId && str(target.ticket?.id) !== input.ticketId)
+      throw mailError('MAIL_THREAD_CONFLICT');
     if (
       input.thread === 'join' &&
       target.reason === 'MAIL_THREAD_FORBIDDEN' &&

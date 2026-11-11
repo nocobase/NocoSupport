@@ -1214,12 +1214,17 @@ const enUS = {
     subject: 'Subject',
     from: 'From',
     cc: 'Cc',
+    ccSeparator: ', ',
     supportMailbox: 'Support mailbox',
     mailState: 'Status',
     ignoredReason: 'Why ignored',
     ignoredByPerson: 'Manual',
     filteredHint:
       'Mail from an automatic sender such as noreply or mailer-daemon, or whose subject is an automatic reply or a bounce, is set aside here.',
+    threadConflictHint:
+      'The ticket number in the subject and the mail it replies to point to different tickets, so which one it belongs to needs a person to decide.',
+    processingFailedHint:
+      'Something unexpected went wrong while handling this mail. It is tried again each time mail is checked, or you can turn it into a ticket or ignore it now. If it keeps failing, check the server log.',
     senderIgnoredHint:
       'The sender is on this support mailbox’s ignored senders. Change the list in the mailbox’s settings.',
     handledAuto: 'On its own',
@@ -1272,6 +1277,13 @@ const enUS = {
     ticketTitle: 'Ticket title',
     claimed: 'Mail converted to a ticket',
     repliesTo: 'Replies to',
+    namedTickets: 'Tickets named',
+    namedViaSeparator: '; ',
+    namedVia: {
+      reply: 'The mail it directly replies to belongs to this ticket',
+      thread: 'An earlier mail in its reply chain belongs to this ticket',
+      subject: 'The subject carries this ticket’s number',
+    },
     wentInto: 'Went into',
     handling: 'Handled',
     claimAs: 'Handle as',
@@ -1352,11 +1364,11 @@ const enUS = {
       MAIL_CONTACT_EMAIL_TAKEN:
         'Another contact of this company already uses the sender’s address.',
       MAIL_CONTENT_INCOMPLETE: 'Body could not be downloaded automatically',
-      MAIL_PROCESSING_FAILED: 'Message processing failed',
+      MAIL_PROCESSING_FAILED: 'Error, will retry',
       MAIL_SYNC_FAILED: 'Could not check this mailbox. Check its connection.',
       MAIL_THREAD_NOT_FOUND: 'Original ticket has not been found',
       MAIL_THREAD_FORBIDDEN: 'Sender does not belong to this ticket',
-      MAIL_THREAD_CONFLICT: 'Conflicting ticket references need review',
+      MAIL_THREAD_CONFLICT: 'Matches several tickets',
       MAIL_TICKET_CLOSED:
         'The ticket is closed or outside its reopening window',
       MAILBOX_DISABLED: 'This support mailbox is disabled',

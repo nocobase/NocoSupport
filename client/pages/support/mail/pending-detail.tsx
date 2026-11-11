@@ -14,9 +14,10 @@ import {
   RefreshCwIcon,
   TicketPlusIcon,
 } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router';
+import { Fragment, type ReactNode, useRef, useState } from 'react';
+import { useOutletContext, useParams } from 'react-router';
 import { cn } from 'cn';
+import { RecordLink } from '#components/record-link';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -67,7 +68,11 @@ import { FullBodyNotice } from './full-body.js';
 // form's are at least as tall as a field (FORM_ROWS).
 const GRID =
   'grid grid-cols-1 items-baseline gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)]';
-const FORM_ROWS = 'sm:auto-rows-[minmax(2rem,auto)]';
+// The form's labels are as tall as a field and centre their words on it, from the top of the row: aligned by
+// baselines, a company's logo or a contact's mark in a picker set its label lower than the rest, and a label with no
+// baseline of its own (the contact's, over the choice) sat higher.
+const FORM_ROWS =
+  'sm:auto-rows-[minmax(2rem,auto)] sm:items-start sm:[&>label]:flex sm:[&>label]:min-h-8 sm:[&>label]:items-center sm:[&>span]:min-h-8';
 // The owner select's value for nobody.
 const NOBODY = '__nobody__';
 
@@ -80,6 +85,7 @@ type ClaimInput = {
   phone?: string;
   jobTitle?: string;
   thread?: 'join' | 'new';
+  ticketId?: string;
 };
 // Mail whose thread names a ticket it could not go into: claimed, it becomes a ticket of its own, unless the person
 // adds it to that ticket instead (`join`, for a sender not yet one of the ticket's contacts).
@@ -102,6 +108,27 @@ function MailPerson({
     </span>
   ) : (
     <span>{person.address}</span>
+  );
+}
+/**
+ * A ticket the mail names, as a task's linked tickets show theirs: the number quieter, then the title, opening the
+ * ticket among All tickets.
+ */
+function TicketReference({
+  ticket,
+}: {
+  readonly ticket: { id: string; number: number; title: string };
+}) {
+  return (
+    <RecordLink
+      className='break-words'
+      to={`/tickets/everything/${encodeURIComponent(ticket.id)}`}
+    >
+      <span className='font-normal text-muted-foreground tabular-nums'>
+        #{ticket.number}
+      </span>{' '}
+      {ticket.title}
+    </RecordLink>
   );
 }
 /** A contact as the picker lists it, with what the claim may add to it. */
@@ -284,11 +311,18 @@ function PendingBody({
   const submission = useSubmission();
   const outcome = usePendingOutcome<ClaimInput>(`claim-mail:${item.id}`);
   // The ticket a reply could not go into because its sender is not one of the ticket's contacts: it may join it.
-  const joinable =
-    item.reason === 'MAIL_THREAD_FORBIDDEN' && item.ticket ? item.ticket : null;
-  // Such mail is added to that ticket unless the person chooses a ticket of its own; only then does it need a title.
-  const [apart, setApart] = useState(false);
-  const joining = Boolean(joinable) && !apart;
+  // The tickets the mail may be added to: the one it replies to when its sender is not one of that ticket's contacts,
+  // or those its thread names when they disagree. It goes to the first unless the person chooses another, or a ticket
+  // of its own; only that needs a title.
+  const joinables =
+    item.reason === 'MAIL_THREAD_FORBIDDEN' && item.ticket
+      ? [item.ticket]
+      : item.reason === 'MAIL_THREAD_CONFLICT'
+        ? (item.tickets ?? [])
+        : [];
+  const [choice, setChoice] = useState(() => joinables[0]?.id ?? 'new');
+  const joinable = joinables.find((ticket) => ticket.id === choice) ?? null;
+  const joining = Boolean(joinable);
   async function claim(again?: ClaimInput, join = false) {
     setBusy(true);
     onBusy(true);
@@ -299,9 +333,9 @@ function PendingBody({
         ? ('new' as const)
         : undefined;
     try {
-      // Joining a ticket leaves its title and owner as they are.
+      // Joining a ticket names it and leaves its title and owner as they are.
       const ticket = join
-        ? {}
+        ? { ticketId: joinable!.id }
         : { title: title.trim(), ownerId: owner?.id ?? null };
       const input =
         again ??
@@ -554,18 +588,33 @@ function PendingBody({
             </dd>
           </>
         )}
+        {item.tickets?.length ? (
+          <>
+            {/* The tickets its thread names when they disagree, one a line, each with how it is named: the claim form
+                offers each. */}
+            <dt className='font-medium'>{t('mail.namedTickets')}</dt>
+            <dd className='flex min-w-0 flex-col gap-1'>
+              {item.tickets.map((ticket) => (
+                // Why it is named, in words, on one quieter line under it.
+                <span key={ticket.id} className='flex flex-col'>
+                  <TicketReference ticket={ticket} />
+                  <span className='text-xs leading-5 text-muted-foreground'>
+                    {ticket.via
+                      .map((via) => t(`mail.namedVia.${via}`))
+                      .join(t('mail.namedViaSeparator'))}
+                  </span>
+                </span>
+              ))}
+            </dd>
+          </>
+        ) : null}
         {item.ticket ? (
           <>
             <dt className='font-medium'>
               {t(processed ? 'mail.wentInto' : 'mail.repliesTo')}
             </dt>
-            <dd>
-              <Link
-                className='text-primary hover:text-primary/80'
-                to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
-              >
-                #{item.ticket.number} {item.ticket.title}
-              </Link>
+            <dd className='min-w-0'>
+              <TicketReference ticket={item.ticket} />
             </dd>
           </>
         ) : null}
@@ -580,9 +629,13 @@ function PendingBody({
         {message.cc?.length ? (
           <>
             <dt className='font-medium'>{t('mail.cc')}</dt>
-            <dd className='flex flex-col gap-1 break-all'>
-              {message.cc.map((person) => (
-                <MailPerson key={person.address} person={person} />
+            {/* One run of text, comma separated, wrapping only when the line is full. */}
+            <dd className='break-words'>
+              {message.cc.map((person, index) => (
+                <Fragment key={person.address}>
+                  {index ? t('mail.ccSeparator') : null}
+                  <MailPerson person={person} />
+                </Fragment>
               ))}
             </dd>
           </>
@@ -594,10 +647,12 @@ function PendingBody({
           </>
         ) : null}
       </dl>
-      <section className='flex flex-col gap-3'>
+      {/* Its heading on the facts' pitch: as tall a line as theirs, as close under the last as they are to each
+          other (the column's 12px less their 4px), so it does not stand further off than a row. */}
+      <section className='-mt-2 flex flex-col gap-3'>
         {/* Without its body: the provider's preview when it gave one (Gmail does; IMAP previews only a body it
             downloaded), called that; otherwise only that the body is not here yet. */}
-        <h2 className='font-semibold'>
+        <h2 className='text-sm leading-7 font-semibold'>
           {t(onlyPreview ? 'mail.messagePreview' : 'mail.messageBody')}
         </h2>
         {/* As the ticket will show it: the same text, through the same renderer as its timeline. */}
@@ -687,24 +742,25 @@ function PendingBody({
           </h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
           <div className={`${GRID} ${FORM_ROWS}`}>
-            {joinable ? (
+            {joinables.length ? (
               <>
                 <span className='flex items-center text-sm font-medium'>
                   {t('mail.claimAs')}
                 </span>
                 <ToggleGroup
-                  value={[apart ? 'new' : 'join']}
+                  value={[choice]}
                   aria-label={t('mail.claimAs')}
                   disabled={busy || outcome.unknown}
                   onValueChange={(value: string[]) => {
-                    if (value[0] === 'new' || value[0] === 'join')
-                      setApart(value[0] === 'new');
+                    if (value[0]) setChoice(value[0]);
                   }}
-                  className='justify-self-start'
+                  className='flex-wrap justify-self-start'
                 >
-                  <ToggleGroupItem value='join'>
-                    {t('mail.joinTicket', { number: joinable.number })}
-                  </ToggleGroupItem>
+                  {joinables.map((ticket) => (
+                    <ToggleGroupItem key={ticket.id} value={ticket.id}>
+                      {t('mail.joinTicket', { number: ticket.number })}
+                    </ToggleGroupItem>
+                  ))}
                   <ToggleGroupItem value='new'>
                     {t('mail.newTicket')}
                   </ToggleGroupItem>
@@ -803,23 +859,27 @@ function PendingBody({
               {t('mail.contact')}
               <RequiredMark />
             </span>
-            <ToggleGroup
-              value={[create ? 'new' : 'existing']}
-              aria-label={t('mail.contact')}
-              disabled={busy || outcome.unknown}
-              onValueChange={(value: string[]) => {
-                if (value[0] === 'new' || value[0] === 'existing')
-                  setCreate(value[0] === 'new');
-              }}
-              className='justify-self-start'
-            >
-              <ToggleGroupItem value='existing'>
-                {t('mail.existingContact')}
-              </ToggleGroupItem>
-              <ToggleGroupItem value='new'>
-                {t('mail.newContact')}
-              </ToggleGroupItem>
-            </ToggleGroup>
+            {/* A sender a contact already has is that contact: a new one would take the same address, and another would
+                not have it, so there is no choice to make. */}
+            {known ? null : (
+              <ToggleGroup
+                value={[create ? 'new' : 'existing']}
+                aria-label={t('mail.contact')}
+                disabled={busy || outcome.unknown}
+                onValueChange={(value: string[]) => {
+                  if (value[0] === 'new' || value[0] === 'existing')
+                    setCreate(value[0] === 'new');
+                }}
+                className='justify-self-start'
+              >
+                <ToggleGroupItem value='existing'>
+                  {t('mail.existingContact')}
+                </ToggleGroupItem>
+                <ToggleGroupItem value='new'>
+                  {t('mail.newContact')}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
             {create ? (
               <>
                 <FieldLabel htmlFor='mail-contact-name'>
@@ -909,8 +969,8 @@ function PendingBody({
                 <MailFailure error={error} />
               </div>
             ) : null}
-            {/* The claim's decisions on one row in the fields' column. */}
-            <div className='mt-3 flex flex-wrap gap-2 sm:col-start-2'>
+            {/* The claim's decisions on one row in the fields' column, a field's spacing under the last field. */}
+            <div className='flex flex-wrap gap-2 sm:col-start-2'>
               <Button
                 type='submit'
                 disabled={

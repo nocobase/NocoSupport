@@ -461,6 +461,10 @@ it('names the sender and whom the mail was copied to, and shows why it waits as 
   expect(within(dialog).getByText(enUS.mail.cc)).toBeInTheDocument();
   expect(within(dialog).getByText('Lin Xiao')).toBeInTheDocument();
   expect(within(dialog).getByText('ops@example.test')).toBeInTheDocument();
+  // One line, comma separated.
+  expect(
+    within(dialog).getByText(enUS.mail.cc).nextElementSibling,
+  ).toHaveTextContent('Lin Xiao lin@example.test, ops@example.test');
   expect(
     within(dialog)
       .getByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN)
@@ -596,6 +600,109 @@ it('offers to add a reply from someone not on its ticket to that ticket, or to m
     ]),
   );
   expect(claims[0]).not.toHaveProperty('title');
+  expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
+});
+it('lists the tickets a conflicting mail names, and adds it to the one chosen', async () => {
+  const claims: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path === 'pendingMail/pending-1/claim') {
+        claims.push(call.json);
+        return { data: { id: 'pending-1' } };
+      }
+      if (call.path === 'ticketOptions/contacts')
+        return {
+          data: [
+            {
+              id: 'contact-1',
+              name: 'Alex',
+              email: 'alex@example.test',
+              phone: null,
+              jobTitle: null,
+            },
+          ],
+        };
+      const response = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(response as { data: object }).data,
+              reason: 'MAIL_THREAD_CONFLICT',
+              ticket: null,
+              tickets: [
+                {
+                  id: 'ticket-1',
+                  number: 1,
+                  title: 'MES sync',
+                  via: ['subject'],
+                },
+                {
+                  id: 'ticket-7',
+                  number: 7,
+                  title: 'Garbled export',
+                  via: ['reply'],
+                },
+              ],
+            },
+          }
+        : response;
+    },
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  // Both tickets it names, each opening.
+  expect(
+    within(dialog).getByRole('link', { name: '#1 MES sync' }),
+  ).toHaveAttribute('href', '/tickets/everything/ticket-1');
+  expect(
+    within(dialog).getByRole('link', { name: '#7 Garbled export' }),
+  ).toHaveAttribute('href', '/tickets/everything/ticket-7');
+  // Each says how it is named.
+  expect(
+    within(dialog).getByRole('link', { name: '#7 Garbled export' })
+      .parentElement,
+  ).toHaveTextContent(enUS.mail.namedVia.reply);
+  expect(
+    within(dialog).getByRole('link', { name: '#1 MES sync' }).parentElement,
+  ).toHaveTextContent(enUS.mail.namedVia.subject);
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
+  );
+  await user.click(await screen.findByRole('option', { name: /Alex/ }));
+  // Each is offered, the first chosen to start, with a ticket of its own besides.
+  const choice = within(dialog).getByRole('group', {
+    name: enUS.mail.claimAs,
+  });
+  expect(
+    within(choice).getByRole('button', { name: 'Add to ticket #1' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    within(choice).getByRole('button', { name: enUS.mail.newTicket }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(choice).getByRole('button', { name: 'Add to ticket #7' }),
+  );
+  const submit = within(dialog)
+    .getAllByRole('button', { name: 'Add to ticket #7' })
+    .find((button) => !choice.contains(button))!;
+  await user.click(submit);
+  await waitFor(() =>
+    expect(claims).toEqual([
+      expect.objectContaining({
+        contactId: 'contact-1',
+        thread: 'join',
+        ticketId: 'ticket-7',
+      }),
+    ]),
+  );
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
 });
 it('lists processed mail with the ticket it went into: the row opens the mail, the ticket opens from its own link', async () => {

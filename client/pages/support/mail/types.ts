@@ -74,6 +74,14 @@ export interface PendingDetail extends PendingMail {
   fullBody: FullBody | null;
   /** The ticket it replies to but did not go into on its own: closed, or its sender not one of its contacts. */
   ticket: { id: string; number: number; title: string } | null;
+  /** Waiting mail whose thread names several tickets (its subject's number and the mail it replies to disagree). */
+  tickets?: {
+    id: string;
+    number: number;
+    title: string;
+    /** How it is named: the mail answers one of its messages, has one in its thread, or the subject has its number. */
+    via: ('reply' | 'thread' | 'subject')[];
+  }[];
   /** Processed mail: who made it a ticket by hand (nobody when it went in on its own), and when. */
   processedBy?: { id: string; name: string } | null;
   processedAt?: string | null;
