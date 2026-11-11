@@ -143,6 +143,12 @@ export abstract class ImChannelService {
   }
 
   /** What someone is told while their group is not bound yet. */
+  /**
+   * Whether tickets go under the contact each writer is (a group, where several customers talk), rather than under the
+   * one contact the conversation is bound to (a channel where one customer talks to you alone).
+   */
+  readonly byPerson: boolean = true;
+
   protected unboundCopy(locale: unknown): string {
     return imCopy(locale, 'unbound');
   }
@@ -398,6 +404,240 @@ export abstract class ImChannelService {
     }
   }
 
+  /**
+   * The contact someone in a group is, among its company's contacts: the one they were matched to before; else the one
+   * contact there with their name; else a contact made for them with it. Only when the channel cannot name them does the
+   * group's default contact stand in, or, without one, a contact made under a placeholder. `byName` says whether the
+   * contact is the writer themself, so their words need no signature.
+   */
+  /** Whether the channel is connected and on, for a contact's page to offer matching someone here to them. */
+  async isOn(): Promise<boolean> {
+    if (!this.byPerson) return false;
+    return Boolean((await this.app())?.enabled);
+  }
+
+  /**
+   * Who has written in the groups bound to a company, as candidates to match to one of its contacts by hand: the
+   * channel's id for them, the name it gives them, and the contact they are matched to now, if any. Our own colleagues
+   * in a customer's group are not among them.
+   */
+  async peopleOf(companyId: string): Promise<
+    {
+      senderId: string;
+      name: string | null;
+      contactId: string | null;
+      group: string | null;
+    }[]
+  > {
+    const app = await this.app();
+    if (!app) return [];
+    const senders = await this.root()
+      .query.selectFrom('supportImMessages as m')
+      .innerJoin('supportImGroups as g', (join) =>
+        join
+          .onRef('g.chatId', '=', 'm.chatId')
+          .onRef('g.provider', '=', 'm.provider'),
+      )
+      .select([
+        'm.senderId',
+        'm.chatId',
+        'm.fromOwnTenant',
+        'g.external',
+        'g.name',
+      ])
+      .where('m.provider', '=', this.provider)
+      .where('g.companyId', '=', companyId)
+      .where('m.senderId', 'is not', null)
+      .orderBy('m.createdAt', 'desc')
+      .limit(500)
+      .execute();
+    // Where each last wrote: their name is read there, and it tells apart two people of one name.
+    const seen = new Map<string, { chatId: string; group: string | null }>();
+    for (const row of senders) {
+      const senderId = str(row.senderId);
+      if (!senderId || seen.has(senderId)) continue;
+      if (row.external && row.fromOwnTenant) continue;
+      seen.set(senderId, {
+        chatId: str(row.chatId),
+        group: row.name ? str(row.name) : null,
+      });
+    }
+    const links = seen.size
+      ? await this.root()
+          .query.selectFrom('supportImPeople')
+          .select(['senderId', 'contactId', 'name'])
+          .where('provider', '=', this.provider)
+          .where('senderId', 'in', [...seen.keys()])
+          .execute()
+      : [];
+    const linked = new Map(links.map((row) => [str(row.senderId), row]));
+    const people = [];
+    for (const [senderId, { chatId, group }] of [...seen].slice(0, 100)) {
+      const link = linked.get(senderId);
+      people.push({
+        senderId,
+        name:
+          (await this.nameOf(app, chatId, senderId)) ??
+          (link?.name ? str(link.name) : null),
+        contactId: link ? str(link.contactId) : null,
+        group,
+      });
+    }
+    return people;
+  }
+
+  /** Matches someone in this channel to a contact by hand, in place of whoever they were matched to before. */
+  async linkPerson(
+    connection: DatabaseConnection,
+    input: { senderId: string; contactId: string; name: string | null },
+  ): Promise<{ id: string; createdAt: Date }> {
+    const id = randomUUID();
+    const createdAt = new Date();
+    await connection.query
+      .deleteFrom('supportImPeople')
+      .where('provider', '=', this.provider)
+      .where('senderId', '=', input.senderId)
+      .execute();
+    await connection.query
+      .insertInto('supportImPeople')
+      .values({
+        id,
+        provider: this.provider,
+        senderId: input.senderId,
+        contactId: input.contactId,
+        name: input.name,
+        createdAt,
+      })
+      .execute();
+    return { id, createdAt };
+  }
+
+  private async personContact(
+    connection: DatabaseConnection,
+    input: {
+      readonly companyId: string;
+      readonly senderId: string;
+      readonly name: string | null;
+      readonly locale: unknown;
+      readonly fallback: Row | null;
+      /** One of our own colleagues in a customer's group: asking for the customer, never a contact of theirs. */
+      readonly colleague?: boolean;
+    },
+  ): Promise<{ id: string; userId: string | null; byName: boolean }> {
+    const { companyId, senderId, locale } = input;
+    const name = input.name?.trim() || null;
+    const found = (row: Row, byName: boolean) => ({
+      id: str(row.id),
+      userId: row.userId ? str(row.userId) : null,
+      byName,
+    });
+    const employed = (filter: { id?: string; name?: string }) => {
+      let query = connection.query
+        .selectFrom('contacts')
+        .select(['id', 'userId'])
+        .where('companyId', '=', companyId)
+        .where('employed', '=', true);
+      if (filter.id) query = query.where('id', '=', filter.id);
+      if (filter.name) query = query.where('name', '=', filter.name);
+      return query.limit(50).execute();
+    };
+    const link = async (contactId: string) => {
+      if (!senderId || input.colleague) return;
+      await connection.query
+        .insertInto('supportImPeople')
+        .values({
+          id: randomUUID(),
+          provider: this.provider,
+          senderId,
+          contactId,
+          name,
+          createdAt: new Date(),
+        })
+        .execute();
+    };
+    if (input.colleague) {
+      if (input.fallback) return found(input.fallback, false);
+      const primary = await connection.query
+        .selectFrom('contacts')
+        .select(['id', 'userId'])
+        .where('companyId', '=', companyId)
+        .where('employed', '=', true)
+        .orderBy('primary', 'desc')
+        .orderBy('createdAt', 'asc')
+        .limit(1)
+        .executeTakeFirst();
+      if (primary) return found(primary, false);
+    }
+    if (senderId && !input.colleague) {
+      const known = await connection.query
+        .selectFrom('supportImPeople')
+        .select(['id', 'contactId'])
+        .where('provider', '=', this.provider)
+        .where('senderId', '=', senderId)
+        .executeTakeFirst();
+      if (known) {
+        const [contact] = await employed({ id: str(known.contactId) });
+        if (contact) return found(contact, true);
+        // Their contact left, or is another company's now: matched again below.
+        await connection.query
+          .deleteFrom('supportImPeople')
+          .where('id', '=', str(known.id))
+          .execute();
+      }
+    }
+    if (!name && input.fallback) return found(input.fallback, false);
+    if (name) {
+      // A contact already matched to someone else here is that person's: two people of one name are two contacts.
+      const matches = await employed({ name });
+      const taken = matches.length
+        ? new Set(
+            (
+              await connection.query
+                .selectFrom('supportImPeople')
+                .select('contactId')
+                .where('provider', '=', this.provider)
+                .where(
+                  'contactId',
+                  'in',
+                  matches.map((match) => str(match.id)),
+                )
+                .execute()
+            ).map((row) => str(row.contactId)),
+          )
+        : new Set<string>();
+      const free = matches.filter((match) => !taken.has(str(match.id)));
+      if (free.length === 1) {
+        await link(str(free[0].id));
+        return found(free[0], true);
+      }
+    }
+    const company = await connection.query
+      .selectFrom('companies')
+      .select('ownerId')
+      .where('id', '=', companyId)
+      .executeTakeFirstOrThrow();
+    const id = randomUUID();
+    const now = new Date();
+    await connection.query
+      .insertInto('contacts')
+      .values({
+        id,
+        name:
+          name ?? imCopy(locale, 'unnamedMember', { id: senderId.slice(-6) }),
+        companyId,
+        employed: true,
+        primary: false,
+        portalAccess: false,
+        ownerId: str(company.ownerId),
+        createdById: str(company.ownerId),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    await link(id);
+    return { id, userId: null, byName: Boolean(name) };
+  }
+
   private async handle(app: Row, row: Row): Promise<void> {
     const id = str(row.id);
     const chatId = str(row.chatId);
@@ -411,15 +651,17 @@ export abstract class ImChannelService {
           .where('id', '=', str(group.companyId))
           .executeTakeFirst()
       : undefined;
-    const contact = group.contactId
+    // The group's default contact, if it has one still employed: only for someone the channel cannot say who they are.
+    const fallback = group.contactId
       ? await this.root()
           .query.selectFrom('contacts')
-          .select(['id', 'userId', 'employed'])
+          .select(['id', 'userId', 'name'])
           .where('id', '=', str(group.contactId))
+          .where('employed', '=', true)
           .executeTakeFirst()
       : undefined;
     const locale = group.locale;
-    if (company?.status !== 'active' || !contact?.employed) {
+    if (company?.status !== 'active' || (!this.byPerson && !fallback)) {
       // Kept, not lost: binding the group picks it up. They are told once per message that it is waiting.
       await this.root().transaction(async (connection) => {
         await connection.query
@@ -453,6 +695,22 @@ export abstract class ImChannelService {
     const senderId = str(row.senderId);
     const name = senderId ? await this.nameOf(app, chatId, senderId) : null;
     const signed = name ? `${name}：${words}` : words;
+    // Whose words they are among the company's contacts: their ticket goes under them, and what they write is theirs.
+    const person = async (connection: DatabaseConnection) =>
+      this.byPerson
+        ? this.personContact(connection, {
+            companyId: str(group.companyId),
+            senderId,
+            name,
+            locale,
+            fallback: fallback ?? null,
+            colleague: staffInExternalGroup,
+          })
+        : {
+            id: str(fallback!.id),
+            userId: fallback!.userId ? str(fallback!.userId) : null,
+            byName: false,
+          };
     const actorId = str(app.serviceUserId);
     const runtime = this.runtime();
     const reopenDays = await reopenWithinDays(runtime, null);
@@ -465,12 +723,14 @@ export abstract class ImChannelService {
 
     if (!thread) {
       await this.root().transaction(async (connection) => {
+        const contact = await person(connection);
         const created = await createTicket(
           connection,
           runtime,
           {
             title: titleOf(words, chatId),
-            description: signed,
+            // The ticket is theirs: their name is its contact's, so the words need no signature.
+            description: contact.byName ? words : signed,
             companyId: str(group.companyId),
             contactId: str(contact.id),
             priority: 'normal',
@@ -479,6 +739,11 @@ export abstract class ImChannelService {
             source: provider,
           },
           actorId,
+          // The channel's service account creates it; the timeline names the customer who asked, as a mail's does. A
+          // colleague asking for them in the group stays the channel's.
+          staffInExternalGroup
+            ? {}
+            : { createdBy: { type: 'customer', id: contact.userId } },
         );
         await connection.query
           .insertInto('supportImThreads')
@@ -567,6 +832,7 @@ export abstract class ImChannelService {
           });
           entryId = str(entry.id);
         } else {
+          const contact = await person(connection);
           const recorded = await recordCustomerMessage(connection, runtime, {
             ticketId,
             reopenDays,

@@ -36,9 +36,15 @@ const LOCALES = ['zh-CN', 'en-US'] as const;
 /** A channel's `groups/:groupId/binding` route: the company and contact a group's tickets belong to. */
 export function ImBindingPage({
   base,
+  personal = false,
 }: {
   /** The channel's path under the API, such as `supportFeishu`. */
   readonly base: string;
+  /**
+   * A channel where one customer talks to you alone: the contact is that customer, so it is required. In a group each
+   * writer's tickets go under the contact they are, and the default contact only stands in for someone unnamed.
+   */
+  readonly personal?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const { groupId = '' } = useParams();
@@ -52,7 +58,11 @@ export function ImBindingPage({
       className='sm:max-w-md'
       footer={<Footer />}
     >
-      {group ? <BindingForm group={group} base={base} /> : <TableSkeleton />}
+      {group ? (
+        <BindingForm group={group} base={base} personal={personal} />
+      ) : (
+        <TableSkeleton />
+      )}
     </RouteDialog>
   );
 }
@@ -75,9 +85,11 @@ function Footer(): ReactElement {
 function BindingForm({
   group,
   base,
+  personal,
 }: {
   readonly group: ImGroup;
   readonly base: string;
+  readonly personal: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -97,7 +109,8 @@ function BindingForm({
   async function save(): Promise<void> {
     const next = {
       company: company ? undefined : t('imChannel.companyRequired'),
-      contact: contact ? undefined : t('imChannel.contactRequired'),
+      contact:
+        contact || !personal ? undefined : t('imChannel.contactRequired'),
     };
     if (next.company || next.contact) {
       setErrors(next);
@@ -109,7 +122,11 @@ function BindingForm({
       await api.request({
         path: `${base}/groups/${encodeURIComponent(group.id)}/binding`,
         method: 'PUT',
-        json: { companyId: company?.id, contactId: contact?.id, locale },
+        json: {
+          companyId: company?.id,
+          contactId: contact?.id ?? null,
+          locale,
+        },
       });
       toaster.show({ type: 'success', title: t('imChannel.saved') });
       reload();
@@ -143,7 +160,9 @@ function BindingForm({
       }}
     >
       <FieldGroup>
-        <FieldDescription>{t('imChannel.bindHint')}</FieldDescription>
+        <FieldDescription>
+          {t(personal ? 'imChannel.bindHintPerson' : 'imChannel.bindHint')}
+        </FieldDescription>
         <Field data-invalid={Boolean(errors.company)}>
           <FieldLabel htmlFor={`${FORM_ID}-company`}>
             {t('imChannel.company')}
@@ -170,7 +189,7 @@ function BindingForm({
         <Field data-invalid={Boolean(errors.contact)}>
           <FieldLabel htmlFor={`${FORM_ID}-contact`}>
             {t('imChannel.contact')}
-            <RequiredMark />
+            {personal ? <RequiredMark /> : null}
           </FieldLabel>
           <RemotePicker
             key={company?.id ?? 'none'}
@@ -187,6 +206,9 @@ function BindingForm({
             placeholder={t('imChannel.contactPlaceholder')}
             invalid={Boolean(errors.contact)}
           />
+          {personal ? null : (
+            <FieldDescription>{t('imChannel.contactHint')}</FieldDescription>
+          )}
           <FieldError
             errors={[errors.contact ? { message: errors.contact } : undefined]}
           />

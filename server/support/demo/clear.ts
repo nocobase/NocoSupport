@@ -341,6 +341,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       ])
         await deleteWhere(connection, table, 'ticketId', tickets);
     }
+    await deleteWhere(connection, 'supportImPeople', 'contactId', contacts);
     if (companies.length)
       await connection.query
         .updateTable('supportImGroups')

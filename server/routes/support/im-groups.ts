@@ -62,7 +62,8 @@ const GroupView = z
 const GroupParams = z.object({ groupId: Id });
 const BindInput = z.strictObject({
   companyId: Id,
-  contactId: Id,
+  // Only for someone the channel cannot name: everyone else's tickets go under the contact they are.
+  contactId: Id.nullable().optional(),
   locale: z.enum(['zh-CN', 'en-US']),
 });
 const ContactOptionsQuery = z.object({ companyId: Id, q: Search });
@@ -343,19 +344,30 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
           .select('status')
           .where('id', '=', input.companyId)
           .executeTakeFirst(),
-        root()
-          .query.selectFrom('contacts')
-          .select(['companyId', 'employed'])
-          .where('id', '=', input.contactId)
-          .executeTakeFirst(),
+        input.contactId
+          ? root()
+              .query.selectFrom('contacts')
+              .select(['companyId', 'employed'])
+              .where('id', '=', input.contactId)
+              .executeTakeFirst()
+          : null,
       ]);
       if (company?.status !== 'active')
         throw bindRefused('companyId', 'Choose an active company.');
-      if (contact?.companyId !== input.companyId || !contact.employed)
+      // A group names each writer's contact itself; a one-to-one conversation is its contact.
+      if (
+        (input.contactId || !deps.service().byPerson) &&
+        (contact?.companyId !== input.companyId || !contact.employed)
+      )
         throw bindRefused('contactId', 'Choose a contact of this company.');
       await root()
         .query.updateTable('supportImGroups')
-        .set({ ...input, updatedAt: new Date() })
+        .set({
+          companyId: input.companyId,
+          contactId: input.contactId ?? null,
+          locale: input.locale,
+          updatedAt: new Date(),
+        })
         .where('id', '=', groupId)
         .execute();
       await deps.service().requeueGroup(str(group.chatId));

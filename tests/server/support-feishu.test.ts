@@ -83,7 +83,11 @@ beforeAll(async () => {
         answer({
           code: 0,
           data: {
-            items: [{ member_id: 'ou_named', name: '张三' }],
+            items: [
+              { member_id: 'ou_named', name: '张三' },
+              // Another person of the same name.
+              { member_id: 'ou_namesake', name: '张三' },
+            ],
             has_more: false,
           },
         });
@@ -448,6 +452,178 @@ test('what is not about a ticket is not stored, and a message from before the bi
   expect(ack.body.content).toContain(`#${ticket.body.data.number as number}`);
 });
 
+test("each writer's tickets go under the contact they are: made when missing, found again, matched by name; the default is only for the unnamed", async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  await w.say('先开通', { mention: true, senderOpenId: 'ou_named' });
+  // Bound with no default contact: a group needs none.
+  const group = await w.groupOf();
+  const bound = await send(
+    w.lead,
+    'PUT',
+    `/supportFeishu/groups/${group.id as string}/binding`,
+    { companyId: w.company.id, contactId: null, locale: 'zh-CN' },
+  );
+  expect(bound.status).toBe(200);
+  await w.service.drain();
+  const contactOf = async (messageId: string) => {
+    const { ticketId } = await ticketOfMessage(connection, messageId);
+    return (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data
+      .contact as Body;
+  };
+  const people = () =>
+    connection.query
+      .selectFrom('supportImPeople')
+      .select(['senderId', 'contactId', 'name'])
+      .where('provider', '=', 'feishu')
+      .execute();
+
+  // No contact by their name: one is made, and they are remembered.
+  const first = await w.say('打印机坏了', {
+    mention: true,
+    senderOpenId: 'ou_named',
+  });
+  await w.service.drain();
+  const zhang = await contactOf(first);
+  expect(zhang).toMatchObject({ name: '张三' });
+  expect(zhang.id).not.toBe(w.contact.id);
+  expect(await people()).toEqual([
+    { senderId: 'ou_named', contactId: zhang.id, name: '张三' },
+  ]);
+  const { ticketId } = await ticketOfMessage(connection, first);
+  // The ticket is theirs: no signature on what they asked.
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.description,
+  ).toBe('打印机坏了');
+  // And the timeline says they created it, not the channel's service account.
+  expect(
+    await connection.query
+      .selectFrom('ticketEntries')
+      .select(['actorType'])
+      .where('ticketId', '=', ticketId)
+      .where('action', '=', 'created')
+      .execute(),
+  ).toEqual([{ actorType: 'customer' }]);
+
+  // Writing again, they are the same contact.
+  const second = await w.say('扫描仪也坏了', {
+    mention: true,
+    senderOpenId: 'ou_named',
+  });
+  await w.service.drain();
+  expect((await contactOf(second)).id).toBe(zhang.id);
+
+  // Another 张三 is another person: not the contact the first is, but one of their own.
+  const namesake = await w.say('我这边也登不上', {
+    mention: true,
+    senderOpenId: 'ou_namesake',
+  });
+  await w.service.drain();
+  const namesakeContact = await contactOf(namesake);
+  expect(namesakeContact).toMatchObject({ name: '张三' });
+  expect(namesakeContact.id).not.toBe(zhang.id);
+
+  // Someone Feishu cannot name, with no default contact: a contact under a placeholder, remembered too.
+  const unnamed = await w.say('网络断了', {
+    mention: true,
+    senderOpenId: 'ou_stranger123456',
+  });
+  await w.service.drain();
+  const stranger = await contactOf(unnamed);
+  expect(stranger.name).toBe('群成员 123456');
+
+  // The contact's page says who they are in the group, and lets the match go.
+  const detail = (await send(w.lead, 'GET', `/contacts/${zhang.id as string}`))
+    .body.data;
+  expect(detail.channelPeople).toEqual([
+    expect.objectContaining({ provider: 'feishu', name: '张三' }),
+  ]);
+  expect(
+    (
+      await send(
+        w.lead,
+        'DELETE',
+        `/contacts/${zhang.id as string}/channelPeople/${detail.channelPeople[0].id as string}`,
+      )
+    ).status,
+  ).toBe(204);
+  expect(
+    (await people()).filter((person) => person.senderId === 'ou_named'),
+  ).toEqual([]);
+
+  // Let go, they are found again by name: the one contact of the company called 张三.
+  const third = await w.say('还是坏的', {
+    mention: true,
+    senderOpenId: 'ou_named',
+  });
+  await w.service.drain();
+  expect((await contactOf(third)).id).toBe(zhang.id);
+  // Matched by hand: another contact's page offers who wrote in the company's groups, saying whom each is now, and
+  // takes one, letting their old match go.
+  const other = await send(
+    w.lead,
+    'GET',
+    `/contacts/${w.contact.id as string}`,
+  );
+  expect(other.body.data.channelsOn).toEqual(['feishu']);
+  const candidates = (
+    await send(
+      w.lead,
+      'GET',
+      `/contacts/${w.contact.id as string}/channelCandidates/feishu?q=张`,
+    )
+  ).body.data as Body[];
+  // Two of one name, told apart by the group each last wrote in.
+  const groupName = (await w.groupOf()).name;
+  expect(candidates).toEqual(
+    expect.arrayContaining([
+      {
+        id: 'ou_named',
+        name: '张三',
+        group: groupName,
+        contact: { id: zhang.id, name: '张三' },
+      },
+      {
+        id: 'ou_namesake',
+        name: '张三',
+        group: groupName,
+        contact: { id: namesakeContact.id, name: '张三' },
+      },
+    ]),
+  );
+  expect(candidates).toHaveLength(2);
+  const matched = await send(
+    w.lead,
+    'POST',
+    `/contacts/${w.contact.id as string}/channelPeople`,
+    { provider: 'feishu', senderId: 'ou_named' },
+  );
+  expect(matched.body.data).toMatchObject({ provider: 'feishu', name: '张三' });
+  expect(
+    (await people()).filter((person) => person.senderId === 'ou_named'),
+  ).toEqual([{ senderId: 'ou_named', contactId: w.contact.id, name: '张三' }]);
+  // Someone who never wrote in the company's groups cannot be matched.
+  expect(
+    (
+      await send(
+        w.lead,
+        'POST',
+        `/contacts/${w.contact.id as string}/channelPeople`,
+        { provider: 'feishu', senderId: 'ou_nobody' },
+      )
+    ).status,
+  ).toBe(404);
+  const fourth = await w.say('又坏了', {
+    mention: true,
+    senderOpenId: 'ou_named',
+  });
+  await w.service.drain();
+  expect((await contactOf(fourth)).id).toBe(w.contact.id);
+});
+
 test('a thread continues its ticket both ways, and a finished ticket says so', async ({
   app,
   testApp,
@@ -556,6 +732,27 @@ test('in an external group our own colleagues are not the customer', async ({
   const note = entries.find((entry) => entry.content === '张三：我们看一下')!;
   expect(note).toMatchObject({ type: 'note', customerVisible: false });
   expect(entries.some((entry) => entry.type === 'customerMessage')).toBe(false);
+
+  // A colleague asking in the group for the customer opens the ticket under the group's default contact, and is
+  // never made one of the customer's contacts.
+  const asked = await w.say('客户的打印机坏了', {
+    mention: true,
+    senderTenantKey: OWN_TENANT,
+    senderOpenId: 'ou_colleague',
+  });
+  await w.service.drain();
+  const opened = await ticketOfMessage(connection, asked);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${opened.ticketId}`)).body.data
+      .contact,
+  ).toMatchObject({ id: w.contact.id });
+  expect(
+    await connection.query
+      .selectFrom('supportImPeople')
+      .select('id')
+      .where('senderId', '=', 'ou_colleague')
+      .execute(),
+  ).toEqual([]);
 });
 
 test('a reply that cannot be sent is retried, then tells the owner and can be sent again', async ({

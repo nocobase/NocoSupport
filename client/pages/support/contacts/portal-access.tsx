@@ -1,5 +1,6 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { type ReactElement, useState } from 'react';
 
 import {
@@ -51,10 +52,13 @@ export function PortalAccessControl({
   editable,
   onSave,
   onIssued,
+  end = false,
 }: {
   readonly id: string;
   readonly contact: Contact;
   readonly editable: boolean;
+  /** The switch at the row's end rather than its start; what is said under it stays at the start. */
+  readonly end?: boolean;
   /** Saves `portalAccess` through the card's inline save; resolves once it settled. */
   readonly onSave: (value: boolean) => Promise<unknown>;
   readonly onIssued: (issued: IssuedPassword) => void;
@@ -77,7 +81,7 @@ export function PortalAccessControl({
 
   if (!editable)
     return (
-      <span id={id} className='block py-1'>
+      <span id={id} className={cn('block py-1', end && 'text-right')}>
         {on ? t('contacts.portal.on') : t('contacts.portal.off')}
       </span>
     );
@@ -143,7 +147,9 @@ export function PortalAccessControl({
 
   return (
     <div className='flex flex-col items-start gap-2 py-1'>
-      <div className='flex min-h-7 items-center'>
+      <div
+        className={cn('flex min-h-7 items-center', end && 'w-full justify-end')}
+      >
         {reason ? (
           <Tooltip>
             <TooltipTrigger render={<span tabIndex={0} />}>

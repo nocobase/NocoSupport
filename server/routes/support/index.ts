@@ -89,6 +89,12 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       '/',
       contactRoutes(database, authenticate, authorization, {
         accounts,
+        channels: () => [
+          app.container.resolve(supportFeishuToken),
+          app.container.resolve(supportSlackToken),
+          app.container.resolve(supportDiscordToken),
+          app.container.resolve(supportTeamsToken),
+        ],
         audit: (message, details) => logger.info(details, message),
         withoutRoles: async (connection, userId) => {
           await app.container

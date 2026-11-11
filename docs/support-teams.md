@@ -22,11 +22,11 @@ In a shared channel, Microsoft's permission for receiving every message does not
 3. Copy the messaging endpoint the page then shows into the Azure Bot's configuration. Microsoft has no outbound connection for Teams, so this address must be public, over HTTPS, and `APP_PUBLIC_ORIGIN` should name it.
 4. Download the app package from the same page and upload it to Teams, then add the app to a team. Its icons and names are plain; change them in the Teams Developer Portal if you like. The package's links point to this deployment's address, and Teams requires them to be HTTPS.
 
-Then mention the bot in a channel. The channel appears in settings; bind it to a company and a default contact. Messages from before the binding are kept and picked up then.
+Then mention the bot in a channel. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
 
 ## What to expect
 
-- **Contacts.** Every ticket from a channel goes under its default contact. A message is signed with its sender's name.
+- **Contacts.** A ticket goes under whoever asked. The first time someone writes, they are found by name among the bound company's employed contacts; with no single match, a contact is made for them under that name, and the channel's id for them is remembered (`supportImPeople`), so their later tickets go under the same contact. Only someone the channel cannot name falls back to the group's default contact, which is optional, or, without one, to a contact made under a placeholder. A contact's page shows every group channel that is on: who they are there, let go to make the next message match again, or someone who wrote in the company's groups matched to them by hand. What opens a ticket is unsigned, being its contact's own words; what is written in its thread is signed with the writer's name.
 - **Colleagues.** Someone from your tenant who is not a guest writing in a ticket's thread is recorded as an internal note, not as the customer. Teams says this when asked about the member; if it cannot say, the person counts as the customer. To try this alone, use a guest or an account in another tenant, because your own account's follow-ups become notes.
 - **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
 - **Long replies.** Teams takes about 80 KB in a message; a longer reply is cut there.

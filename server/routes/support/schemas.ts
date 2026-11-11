@@ -432,6 +432,17 @@ export const PortalPassword = z
 
 export const ContactDetail = Contact.extend({
   can: z.object({ edit: z.boolean(), delete: z.boolean() }),
+  // The group channels connected and on, each offered for matching someone there to this contact.
+  channelsOn: z.array(z.string()),
+  // Who this contact is in group channels: each is matched to them when they write there, and can be let go.
+  channelPeople: z.array(
+    z.object({
+      id: z.string(),
+      provider: z.string(),
+      name: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
 }).meta({ ref: 'SupportContactDetail' });
 
 export const UpdatedContact = z.object({

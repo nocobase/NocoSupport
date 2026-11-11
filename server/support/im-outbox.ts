@@ -14,6 +14,7 @@ const COPY = {
     ack: '已收到，工单 #{{number}} 已创建。我们会在这里回复你。',
     unbound: '已收到你的消息。这个群还没有开通工单，开通后我们会继续处理。',
     unboundPerson: '已收到你的消息，我们确认后会尽快回复你。',
+    unnamedMember: '群成员 {{id}}',
     fileOnly: '（发送了文件）',
     finished:
       '这张工单已经结束，这条消息没有记录。如需继续，请 @我 发起新的工单。',
@@ -27,6 +28,7 @@ const COPY = {
       'We received your message. This group is not set up for tickets yet; we will pick it up once it is.',
     unboundPerson:
       'We received your message and will get back to you once we have confirmed who you are.',
+    unnamedMember: 'Group member {{id}}',
     fileOnly: '(sent a file)',
     finished:
       'This ticket is finished, so this message was not recorded. Mention me to open a new ticket.',

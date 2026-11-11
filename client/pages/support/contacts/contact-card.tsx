@@ -1,6 +1,12 @@
-import { useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useCallback, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -9,13 +15,22 @@ import {
   PropertySelect,
   PropertyText,
 } from '#components/property-fields';
+import { Button } from '#components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
 
 import { EmptyValue } from '../empty-value.js';
+import { TicketChannelIcon } from '../tickets/channel.js';
+import type { TicketSource } from '../tickets/types.js';
 
 import { PersonName } from '../initial-avatar.js';
 import { withPersonMarks } from '../option-marks.js';
 import { RowError, RowLabel } from '../inline-fields.js';
-import type { Contact, ContactDetail, Named } from '../types.js';
+import type { ChannelPerson, Contact, ContactDetail, Named } from '../types.js';
+import { RemotePicker } from '../remote-picker.js';
 import { useAssigneeOptions, useCopyToast } from '../use-assignee-options.js';
 import { NameCounter } from '../name-input.js';
 import { nameLimit, nameMaxLength, RECORD_NAME_MAX } from '../name-width.js';
@@ -341,9 +356,10 @@ export function ContactCard({
           <RowError message={errors.ownerId} />
         </PropertyRow>
       </PropertyCard>
-      {/* The customer portal's own group under the particulars, as on the company page. */}
+      {/* How the contact reaches support, under the particulars: the customer portal, and who they are in group
+          channels. */}
       <PropertyCard
-        title={t('contacts.detail.portal')}
+        title={t('contacts.detail.channels')}
         variant='inline'
         framed={false}
         labels={labels}
@@ -352,7 +368,9 @@ export function ContactCard({
           htmlFor={`${ID}-portal`}
           label={
             <RowLabel saving={saving === 'portalAccess'}>
-              {t('contacts.detail.portalSignIn')}
+              <ChannelName source='portal'>
+                {t('contacts.detail.portal')}
+              </ChannelName>
             </RowLabel>
           }
         >
@@ -360,6 +378,8 @@ export function ContactCard({
             id={`${ID}-portal`}
             contact={contact}
             editable={editable}
+            // At the row's end, where a channel's action stands.
+            end
             onSave={(checked) => save('portalAccess', checked)}
             onIssued={setIssued}
           />
@@ -374,7 +394,199 @@ export function ContactCard({
             }}
           />
         </PropertyRow>
+        <ChannelPeople
+          contact={contact}
+          editable={editable}
+          onSaved={onSaved}
+        />
       </PropertyCard>
     </div>
+  );
+}
+
+/** Who the contact is in group channels, a row each, let go with a click when the match was wrong. */
+function ChannelPeople({
+  contact,
+  editable,
+  onSaved,
+}: {
+  readonly contact: ContactDetail;
+  readonly editable: boolean;
+  readonly onSaved: (contact: Contact) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const [busy, setBusy] = useState<string | null>(null);
+  async function letGo(personId: string): Promise<void> {
+    setBusy(personId);
+    try {
+      await api.request({
+        path: `contacts/${encodeURIComponent(contact.id)}/channelPeople/${encodeURIComponent(personId)}`,
+        method: 'DELETE',
+      });
+      toaster.show({ type: 'success', title: t('contacts.detail.letGoDone') });
+      // The page shows the record handed back over what it loaded: hand it back without the one let go.
+      onSaved({
+        ...contact,
+        channelPeople: contact.channelPeople?.filter(
+          (person) => person.id !== personId,
+        ),
+      } as ContactDetail);
+    } catch {
+      toaster.show({ type: 'error', title: t('contacts.detail.letGoFailed') });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const [adding, setAdding] = useState<string | null>(null);
+  async function match(provider: string, picked: Named): Promise<void> {
+    setBusy(provider);
+    try {
+      const { data } = await api.request<{ data: ChannelPerson }>({
+        path: `contacts/${encodeURIComponent(contact.id)}/channelPeople`,
+        method: 'POST',
+        json: { provider, senderId: picked.id },
+      });
+      toaster.show({ type: 'success', title: t('contacts.detail.matched') });
+      setAdding(null);
+      onSaved({
+        ...contact,
+        channelPeople: [...(contact.channelPeople ?? []), data],
+      } as ContactDetail);
+    } catch {
+      toaster.show({ type: 'error', title: t('contacts.detail.matchFailed') });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const matched = new Set(
+    (contact.channelPeople ?? []).map((person) => person.provider),
+  );
+  // Every channel that is on has a row, matched or not, so someone there can be matched to the contact by hand.
+  const unmatched = (contact.channelsOn ?? []).filter(
+    (provider) => !matched.has(provider),
+  );
+  const channelLabel = (provider: string) => (
+    <ChannelName source={provider as TicketSource}>
+      {t(`tickets.source.${provider}`, { defaultValue: provider })}
+    </ChannelName>
+  );
+  return (
+    <>
+      {unmatched.map((provider) => (
+        <PropertyRow
+          key={provider}
+          copyable={false}
+          label={channelLabel(provider)}
+        >
+          {/* The row keeps its shape: the search opens under the link, as a picker of its own. */}
+          <span className='flex items-center justify-end gap-3 py-1'>
+            <span className='text-muted-foreground'>
+              {t('contacts.detail.unmatched')}
+            </span>
+            {editable ? (
+              <Popover
+                open={adding === provider}
+                onOpenChange={(open) => setAdding(open ? provider : null)}
+              >
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='link'
+                      size='sm'
+                      className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+                      disabled={busy !== null}
+                    />
+                  }
+                >
+                  {t('contacts.detail.match')}
+                </PopoverTrigger>
+                <PopoverContent align='end' className='w-64'>
+                  <RemotePicker
+                    aria-label={t('contacts.detail.matchPick')}
+                    path={`contacts/${encodeURIComponent(contact.id)}/channelCandidates/${provider}`}
+                    value={null}
+                    disabled={busy !== null}
+                    placeholder={t('contacts.detail.matchPick')}
+                    toOption={(row: {
+                      id: string;
+                      name: string;
+                      group: string | null;
+                      contact: Named | null;
+                    }) => {
+                      // Two people of one name: the group each last wrote in tells them apart.
+                      const name = row.group
+                        ? t('contacts.detail.inGroup', {
+                            name: row.name,
+                            group: row.group,
+                          })
+                        : row.name;
+                      return {
+                        id: row.id,
+                        name: row.contact
+                          ? t('contacts.detail.matchedElsewhere', {
+                              name,
+                              contact: row.contact.name,
+                            })
+                          : name,
+                      };
+                    }}
+                    onChange={(picked) => {
+                      if (picked) void match(provider, picked);
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+            ) : null}
+          </span>
+        </PropertyRow>
+      ))}
+      {(contact.channelPeople ?? []).map((person) => (
+        <PropertyRow
+          key={person.id}
+          // A name to read, and an action beside it: nothing to copy.
+          copyable={false}
+          label={channelLabel(person.provider)}
+        >
+          {/* On the label's line, as tall as it: the label's own padding, and an action that is a link, not a box. */}
+          <span className='flex items-center justify-end gap-3 py-1'>
+            <span className='min-w-0 truncate'>{person.name ?? '—'}</span>
+            {editable ? (
+              <Button
+                type='button'
+                variant='link'
+                size='sm'
+                className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+                disabled={busy !== null}
+                onClick={() => void letGo(person.id)}
+              >
+                {t('contacts.detail.letGo')}
+              </Button>
+            ) : null}
+          </span>
+        </PropertyRow>
+      ))}
+    </>
+  );
+}
+
+/** A channel's name with its own mark before it, as the channels show themselves. */
+function ChannelName({
+  source,
+  children,
+}: {
+  readonly source: TicketSource;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <span className='inline-flex items-center gap-1.5 whitespace-nowrap'>
+      {/* In a ring, as at the top of a ticket. */}
+      <span className='inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[0.5px]'>
+        <TicketChannelIcon source={source} colored className='size-3' />
+      </span>
+      {children}
+    </span>
   );
 }

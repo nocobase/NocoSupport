@@ -130,7 +130,7 @@ async function findCard(): Promise<HTMLElement> {
     name: enUS.contacts.detail.card,
   });
   expect(
-    screen.getByRole('region', { name: enUS.contacts.detail.portal }),
+    screen.getByRole('region', { name: enUS.contacts.detail.channels }),
   ).toBeInTheDocument();
   return details.closest('aside')!;
 }

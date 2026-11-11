@@ -380,9 +380,12 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
     title: 'the printer is down',
     source: 'slack',
     company: { id: w.company.id },
-    contact: { id: w.contact.id },
+    // Under whoever asked, made a contact of the company by the name the channel gives them, not the group's default.
+    contact: { name: 'name-UCUSTOMER' },
   });
-  expect(ticket.description).toBe('name-UCUSTOMER：the printer is down');
+  expect(ticket.contact.id).not.toBe(w.contact.id);
+  // The ticket is theirs, so their words need no signature.
+  expect(ticket.description).toBe('the printer is down');
 });
 
 test('a thread continues its ticket both ways, in Markdown, and our own colleagues are not the customer', async ({

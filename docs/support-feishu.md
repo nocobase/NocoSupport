@@ -19,11 +19,11 @@ Customers open and follow tickets from a Feishu group, and support answers from 
 6. Publish the version.
 7. In Settings → Feishu (`/settings/feishu`), enter the App ID and App Secret. They are checked with Feishu before saving, and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
 
-Then add the bot to a group and mention it. The group appears in settings; bind it to a company and a default contact. Messages from before the binding are kept and picked up then.
+Then add the bot to a group and mention it. The group appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
 
 ## What to expect
 
-- **Contacts.** Every ticket from a group goes under its default contact, because Feishu gives no directory details for external people. A message is signed with its sender's name when Feishu's member list includes them.
+- **Contacts.** A ticket goes under whoever asked. The first time someone writes, they are found by name among the bound company's employed contacts; with no single match, a contact is made for them under that name, and the channel's id for them is remembered (`supportImPeople`), so their later tickets go under the same contact. Only someone the channel cannot name falls back to the group's default contact, which is optional, or, without one, to a contact made under a placeholder. A contact's page shows every group channel that is on: who they are there, let go to make the next message match again, or someone who wrote in the company's groups matched to them by hand. What opens a ticket is unsigned, being its contact's own words; what is written in its thread is signed with the writer's name.
 - **Colleagues in an external group.** Someone from your own organization writing in a ticket's thread is recorded as an internal note, not as the customer. In an internal group everyone counts as the customer, which also makes it a simple place to try this out.
 - **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
 - **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows in settings with a way to try again. A reply that cannot be sent is retried the same way, then tells the ticket's owner and can be sent again from the ticket.

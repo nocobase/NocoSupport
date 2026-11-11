@@ -143,7 +143,7 @@ it('shows a group’s waiting messages, and only a manager may change anything',
   expect(screen.queryByRole('button', { name: '客户群' })).toBeNull();
 });
 
-it('binds a group: the contact waits for the company, and both are required', async () => {
+it('binds a group: the company is required, the default contact is not', async () => {
   const user = userEvent.setup();
   const api = await setup(
     manager,
@@ -159,7 +159,13 @@ it('binds a group: the contact waits for the company, and both are required', as
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Choose an active company')).toBeTruthy();
-  expect(screen.getByText('Choose a contact of this company')).toBeTruthy();
+  // Each writer's tickets go under the contact they are: the default only stands in for the unnamed.
+  expect(screen.queryByText('Choose a contact of this company')).toBeNull();
+  expect(
+    within(dialog).getByText(
+      'Used only when the channel cannot say who wrote; may be left empty.',
+    ),
+  ).toBeTruthy();
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
 });
 

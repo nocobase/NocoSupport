@@ -17,14 +17,14 @@ Customers open and follow tickets from a Slack channel, Slack Connect channels s
 4. So that writing in a thread needs no mention, also add `channels:history` and `groups:history`, and subscribe to `message.channels` and `message.groups`. These let the app receive every message in its channels; this application stores only those belonging to a ticket.
 5. In Settings → Slack (`/settings/slack`), enter the bot token and the app-level token. They are checked with Slack before saving and encrypted with the application's master keys (`secrets`), which must be configured.
 
-Then invite the bot to a channel and mention it. The channel appears in settings; bind it to a company and a default contact. Messages from before the binding are kept and picked up then.
+Then invite the bot to a channel and mention it. The channel appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then.
 
 A self-hosted deployment needs no public address for this. Slack does not allow Socket Mode apps in its Marketplace, which this does not need.
 
 ## What to expect
 
 - **Slack Connect.** The app only has to be installed in your workspace to hear from people in a channel you share. Whether a channel is shared is read from Slack when the channel first appears.
-- **Contacts.** Every ticket from a channel goes under its default contact. A message is signed with its sender's name.
+- **Contacts.** A ticket goes under whoever asked. The first time someone writes, they are found by name among the bound company's employed contacts; with no single match, a contact is made for them under that name, and the channel's id for them is remembered (`supportImPeople`), so their later tickets go under the same contact. Only someone the channel cannot name falls back to the group's default contact, which is optional, or, without one, to a contact made under a placeholder. A contact's page shows every group channel that is on: who they are there, let go to make the next message match again, or someone who wrote in the company's groups matched to them by hand. What opens a ticket is unsigned, being its contact's own words; what is written in its thread is signed with the writer's name.
 - **Colleagues in a shared channel.** Someone from your own workspace writing in a ticket's thread is recorded as an internal note, not as the customer. In a channel that is not shared everyone counts as the customer, which also makes it a simple place to try this out.
 - **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
 - **Long replies.** Slack takes 12,000 characters of Markdown; a longer reply is cut there.

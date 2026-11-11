@@ -28,6 +28,9 @@ export abstract class PersonChannelService extends ImChannelService {
     super(database, lifecycle, logger);
   }
 
+  // The customer is the conversation: their tickets go under the contact it is bound to.
+  override readonly byPerson: boolean = false;
+
   protected override defaultLocale(app: Row): string {
     return str(app.locale) || 'en-US';
   }

@@ -6,6 +6,7 @@ import { type ReactElement, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +17,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -88,6 +88,11 @@ export function ImGroupsSection({
     }
   }
 
+  const openBinding = (group: ImGroup) =>
+    void navigate({
+      pathname: `groups/${group.id}/binding`,
+      search: location.search,
+    });
   const columns: ColumnDef<ImGroup>[] = [
     {
       id: 'name',
@@ -117,7 +122,10 @@ export function ImGroupsSection({
         row.original.company ? (
           row.original.company.name
         ) : (
-          <Badge variant='outline'>{t('imChannel.unbound')}</Badge>
+          // Its messages wait until it is bound: something to do, so in the warning tone.
+          <StatusBadge size='sm' tone='warning'>
+            {t('imChannel.unbound')}
+          </StatusBadge>
         ),
     },
     {
@@ -152,7 +160,11 @@ export function ImGroupsSection({
               <span className='sr-only'>{t('imChannel.fields.actions')}</span>
             ),
             cell: ({ row }) => (
-              <div className='flex justify-end'>
+              // The menu's own clicks, its items rendered elsewhere included, are not the row's.
+              <div
+                className='flex justify-end'
+                onClick={(event) => event.stopPropagation()}
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -168,12 +180,7 @@ export function ImGroupsSection({
                   <DropdownMenuContent align='end'>
                     <DropdownMenuGroup>
                       <DropdownMenuItem
-                        onClick={() =>
-                          void navigate({
-                            pathname: `groups/${row.original.id}/binding`,
-                            search: location.search,
-                          })
-                        }
+                        onClick={() => openBinding(row.original)}
                       >
                         {t(
                           row.original.company
@@ -221,6 +228,8 @@ export function ImGroupsSection({
           columns={columns}
           data={request.data?.data ?? []}
           pagination={false}
+          // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
+          onRowClick={editable ? (row) => openBinding(row.original) : undefined}
           emptyMessage={t('imChannel.noGroups')}
         />
       )}

@@ -172,7 +172,11 @@ const enUS = {
       'New messages here wait for a new binding. Its tickets stay, and replies still come back here.',
     bindTitle: 'Bind {{name}}',
     bindHint:
-      'Tickets from here belong to this company and go under the default contact; senders are not told apart as contacts.',
+      'Tickets from here belong to this company and go under whoever asks: the first time someone writes, they are found by name among the company’s contacts, or made a contact, and their tickets go under them from then on.',
+    bindHintPerson:
+      'Tickets from this customer belong to this company and go under the contact chosen.',
+    contactHint:
+      'Used only when the channel cannot say who wrote; may be left empty.',
     saved: 'Saved',
     company: 'Company',
     companyPlaceholder: 'Choose a company',
@@ -2286,7 +2290,17 @@ const enUS = {
       title: 'Contact',
       card: 'Details',
       portal: 'Customer portal',
-      portalSignIn: 'Can sign in',
+      channels: 'Channels',
+      letGo: 'Let go',
+      letGoDone: 'Let go',
+      letGoFailed: 'Not let go; try again',
+      unmatched: 'Not matched',
+      match: 'Match',
+      matchPick: 'Pick someone who wrote in the groups',
+      matchedElsewhere: '{{name}} (now {{contact}})',
+      inGroup: '{{name}} · {{group}}',
+      matched: 'Matched',
+      matchFailed: 'Not matched; try again',
     },
     primary: {
       set: 'Made "{{name}}" the primary contact',

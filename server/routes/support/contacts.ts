@@ -16,7 +16,8 @@ import type {
   RepositoryPolicy,
 } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
-import type { z } from 'zod';
+import { z } from 'zod';
+import type { ImChannelService } from '../../providers/support-im/service.js';
 
 import { normalizePhone } from '../../support/values.js';
 import {
@@ -209,15 +210,31 @@ export interface ContactAccounts {
     connection: DatabaseConnection,
     userId: string,
   ) => Promise<void>;
+  /** The group channels, whose people a contact's page matches to the contact by hand. */
+  readonly channels?: () => readonly ImChannelService[];
 }
 
 export function contactRoutes(
   database: DatabaseManager,
   authenticate: MiddlewareHandler,
   authorization: MiddlewareHandler,
-  { accounts, audit, withoutRoles }: ContactAccounts,
+  { accounts, audit, withoutRoles, channels }: ContactAccounts,
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
+  /** The group channels connected and on: a contact's page offers each, matched or not. */
+  const channelsOn = async () => {
+    const all = channels?.() ?? [];
+    const on = await Promise.all(all.map((service) => service.isOn()));
+    return all.filter((_, index) => on[index]);
+  };
+  const channelOf = async (provider: string) => {
+    const service = (await channelsOn()).find(
+      (candidate) => candidate.provider === provider,
+    );
+    if (!service)
+      throw notFound('CHANNEL_NOT_FOUND', 'That channel is not on.');
+    return service;
+  };
 
   routes.get(
     '/contacts',
@@ -351,12 +368,222 @@ export function contactRoutes(
               .exists({ filter: { id: contactId } })
           : false;
       };
-      const [view, edit, remove] = await Promise.all([
+      const on = await channelsOn();
+      const [view, edit, remove, people] = await Promise.all([
         contactView(database, row, policyOf(c, 'companies')),
         reach('edit'),
         reach('delete'),
+        database
+          .query()
+          .selectFrom('supportImPeople')
+          .select(['id', 'provider', 'name', 'createdAt'])
+          .where('contactId', '=', contactId)
+          .orderBy('createdAt', 'asc')
+          .execute(),
       ]);
-      return c.json({ data: { ...view, can: { edit, delete: remove } } });
+      return c.json({
+        data: {
+          ...view,
+          can: { edit, delete: remove },
+          channelsOn: on.map((service) => service.provider),
+          channelPeople: people.map((person) => ({
+            id: str(person.id),
+            provider: str(person.provider),
+            name: person.name ? str(person.name) : null,
+            createdAt: iso(person.createdAt),
+          })),
+        },
+      });
+    },
+  );
+
+  routes.get(
+    '/contacts/:contactId/channelCandidates/:provider',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'edit' }, [
+      'contacts',
+      'companies',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'List who in a group channel could be this contact',
+      operationId: 'listContactChannelCandidates',
+      description:
+        'Who has written in the groups bound to the contact’s company, with the contact each is matched to now; `q` narrows by name. Requires `support.contacts` `edit`.',
+      responses: {
+        '200': {
+          description: 'The candidates, one short page.',
+        },
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator(
+      'param',
+      ContactParams.extend({ provider: z.string().min(1).max(32) }),
+    ),
+    apiValidator('query', z.object({ q: z.string().max(100).optional() })),
+    async (c) => {
+      const { contactId, provider } = c.req.valid('param');
+      const q = (c.req.valid('query').q ?? '').trim().toLowerCase();
+      const row = await database
+        .repository('contacts')
+        .withPolicy(policyOf(c, 'contacts'))
+        .findOne({ filter: { id: contactId } });
+      if (!row) throw contactNotFound(contactId);
+      const people = await (
+        await channelOf(provider)
+      ).peopleOf(str(row.companyId));
+      const contactIds = [
+        ...new Set(people.flatMap((p) => (p.contactId ? [p.contactId] : []))),
+      ];
+      const names = contactIds.length
+        ? await database
+            .query()
+            .selectFrom('contacts')
+            .select(['id', 'name'])
+            .where('id', 'in', contactIds)
+            .execute()
+        : [];
+      const nameOf = new Map(names.map((n) => [str(n.id), str(n.name)]));
+      // Two people of one name are told apart by the group each last wrote in.
+      const counts = new Map<string, number>();
+      for (const person of people)
+        if (person.name)
+          counts.set(person.name, (counts.get(person.name) ?? 0) + 1);
+      return c.json({
+        data: people
+          .filter(
+            (person) =>
+              person.contactId !== contactId &&
+              (!q || (person.name ?? '').toLowerCase().includes(q)),
+          )
+          .slice(0, 20)
+          .map((person) => ({
+            id: person.senderId,
+            name: person.name ?? person.senderId,
+            group:
+              person.name && (counts.get(person.name) ?? 0) > 1
+                ? person.group
+                : null,
+            contact: person.contactId
+              ? {
+                  id: person.contactId,
+                  name: nameOf.get(person.contactId) ?? '',
+                }
+              : null,
+          })),
+      });
+    },
+  );
+
+  routes.post(
+    '/contacts/:contactId/channelPeople',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'edit' }, [
+      'contacts',
+      'companies',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Match someone in a group channel to this contact',
+      operationId: 'createContactChannelPerson',
+      description:
+        'One of those who wrote in the groups bound to the contact’s company; whoever they were matched to before lets them go. Their later tickets go under this contact. Requires `support.contacts` `edit`.',
+      responses: {
+        '200': { description: 'The match, as the contact’s page lists it.' },
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The contact does not exist, the channel is not on, or the person has not written in the company’s groups.',
+        ),
+      },
+    }),
+    apiValidator('param', ContactParams),
+    apiValidator(
+      'json',
+      z.strictObject({
+        provider: z.string().min(1).max(32),
+        senderId: z.string().min(1).max(255),
+      }),
+    ),
+    async (c) => {
+      const { contactId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const row = await database
+        .repository('contacts')
+        .withPolicy(policyOf(c, 'contacts'))
+        .findOne({ filter: { id: contactId } });
+      if (!row || !row.employed) throw contactNotFound(contactId);
+      const service = await channelOf(input.provider);
+      const person = (await service.peopleOf(str(row.companyId))).find(
+        (candidate) => candidate.senderId === input.senderId,
+      );
+      if (!person)
+        throw notFound(
+          'CHANNEL_PERSON_NOT_FOUND',
+          'They have not written in this company’s groups.',
+        );
+      const linked = await database.transaction((connection) =>
+        service.linkPerson(connection, {
+          senderId: input.senderId,
+          contactId,
+          name: person.name,
+        }),
+      );
+      return c.json({
+        data: {
+          id: linked.id,
+          provider: input.provider,
+          name: person.name,
+          createdAt: iso(linked.createdAt),
+        },
+      });
+    },
+  );
+
+  routes.delete(
+    '/contacts/:contactId/channelPeople/:personId',
+    authenticate,
+    authorization,
+    requireAction({ resource: RESOURCE, action: 'edit' }, [
+      'contacts',
+      'companies',
+    ]),
+    describeRoute({
+      tags,
+      summary: 'Let go of who a contact is in a group channel',
+      operationId: 'deleteContactChannelPerson',
+      description:
+        'Their next message in a group finds their contact again by name, or makes one. Requires `support.contacts` `edit`.',
+      responses: {
+        '204': { description: 'Let go.' },
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The contact does not exist (`CONTACT_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator(
+      'param',
+      ContactParams.extend({ personId: z.string().min(1).max(64) }),
+    ),
+    async (c) => {
+      const { contactId, personId } = c.req.valid('param');
+      const row = await database
+        .repository('contacts')
+        .withPolicy(policyOf(c, 'contacts'))
+        .findOne({ filter: { id: contactId } });
+      if (!row) throw contactNotFound(contactId);
+      await database
+        .query()
+        .deleteFrom('supportImPeople')
+        .where('id', '=', personId)
+        .where('contactId', '=', contactId)
+        .execute();
+      return c.body(null, 204);
     },
   );
 
@@ -796,6 +1023,11 @@ export function contactRoutes(
         await connection
           .repository('supportMailFollowers')
           .deleteMany({ filter: { contactId } });
+        // Whoever in a group channel they were stands unmatched: their next message finds or makes their contact.
+        await connection.query
+          .deleteFrom('supportImPeople')
+          .where('contactId', '=', contactId)
+          .execute();
         await contacts.deleteOne({ filter: { id: contactId } });
       });
       return c.body(null, 204);

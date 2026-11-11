@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useRef } from 'react';
 
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
@@ -141,15 +141,16 @@ export function TicketImPanel({
         >
           <span className='flex items-center gap-2'>
             {t('imChannel.panel.reply')}
-            <Badge
-              variant={delivery.state === 'failed' ? 'destructive' : 'outline'}
+            <StatusBadge
+              size='sm'
+              tone={delivery.state === 'failed' ? 'danger' : 'neutral'}
             >
               {t(
                 delivery.state === 'failed'
                   ? 'imChannel.panel.failed'
                   : 'imChannel.panel.pending',
               )}
-            </Badge>
+            </StatusBadge>
             {delivery.error ? (
               <span className='text-xs text-muted-foreground'>
                 {delivery.error === 'meta_131047'

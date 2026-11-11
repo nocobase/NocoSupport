@@ -291,7 +291,9 @@ export function TicketChannel({
   readonly large?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const Icon = CHANNEL_ICONS[source];
+  // At the top of a ticket it stands for itself, in its own colours; among rows the marks stay grey.
+  const mark = large ? COLORED_CHANNEL_ICONS[source] : undefined;
+  const Icon = mark ?? CHANNEL_ICONS[source];
   const name = t('tickets.sourceHint', {
     name: t(`tickets.source.${source}`),
   });
@@ -313,7 +315,11 @@ export function TicketChannel({
       >
         <Icon
           aria-hidden='true'
-          className={cn('shrink-0', large ? 'size-3.5' : 'size-3')}
+          className={cn(
+            'shrink-0',
+            large ? 'size-3.5' : 'size-3',
+            mark && 'text-foreground',
+          )}
         />
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>

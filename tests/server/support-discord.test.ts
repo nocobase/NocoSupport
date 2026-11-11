@@ -511,9 +511,12 @@ test('a mention waits for a binding, then opens a ticket and a thread on that me
     title: 'the printer is down',
     source: 'discord',
     company: { id: w.company.id },
-    contact: { id: w.contact.id },
+    // Under whoever asked, made a contact of the company by the name the channel gives them, not the group's default.
+    contact: { name: 'Sam Nick' },
   });
-  expect(ticket.description).toBe('Sam Nick：the printer is down');
+  expect(ticket.contact.id).not.toBe(w.contact.id);
+  // The ticket is theirs, so their words need no signature.
+  expect(ticket.description).toBe('the printer is down');
 
   // The answer opens a thread on the message, named for the ticket, and goes in it.
   expect(started.at(-1)).toEqual({

@@ -160,6 +160,19 @@ export interface Contact extends ContactSummary {
 
 export interface ContactDetail extends Contact {
   readonly can: RecordAbilities;
+  /** The group channels connected and on, each offered for matching someone there to this contact. */
+  readonly channelsOn?: readonly string[];
+  /** Who this contact is in group channels, each matched to them when they wrote there. */
+  readonly channelPeople?: readonly ChannelPerson[];
+}
+
+export interface ChannelPerson {
+  readonly id: string;
+  /** The channel, a ticket source such as `feishu`. */
+  readonly provider: string;
+  /** The name the channel gave them when they were matched. */
+  readonly name: string | null;
+  readonly createdAt: string;
 }
 
 export interface CompanyService {

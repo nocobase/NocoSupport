@@ -535,9 +535,12 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
     title: 'the printer is down',
     source: 'teams',
     company: { id: w.company.id },
-    contact: { id: w.contact.id },
+    // Under whoever asked, made a contact of the company by the name the channel gives them, not the group's default.
+    contact: { name: 'name-customer' },
   });
-  expect(ticket.description).toBe('name-customer：the printer is down');
+  expect(ticket.contact.id).not.toBe(w.contact.id);
+  // The ticket is theirs, so their words need no signature.
+  expect(ticket.description).toBe('the printer is down');
   expect(posted.at(-1)?.conversation).toBe(`${w.channel};messageid=${first}`);
   expect(posted.at(-1)?.text).toContain(`#${ticket.number as number}`);
 });
