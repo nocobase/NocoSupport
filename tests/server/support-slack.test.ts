@@ -413,8 +413,10 @@ test('a thread continues its ticket both ways, in Markdown, and our own colleagu
   const customer = (await entries()).find(
     (entry) => entry.type === 'customerMessage',
   )!;
+  // The ticket's own contact, so unsigned.
+  expect(customer.content.startsWith('see the log')).toBe(true);
   expect(customer.content).toContain(
-    'name-UCUSTOMER：see the log (https://example.test) & ask @name-UOTHER in #ops',
+    'see the log (https://example.test) & ask @name-UOTHER in #ops',
   );
   expect(customer.content).toContain('Attachment not synced');
 

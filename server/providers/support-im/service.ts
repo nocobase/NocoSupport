@@ -847,7 +847,7 @@ export abstract class ImChannelService {
     const ticketId = str(thread.ticketId);
     const ticket = await this.root()
       .query.selectFrom('tickets')
-      .select(['mergedIntoId'])
+      .select(['mergedIntoId', 'contactId'])
       .where('id', '=', ticketId)
       .executeTakeFirst();
     const refuse = async () => {
@@ -899,7 +899,11 @@ export abstract class ImChannelService {
             reopenDays,
             actorId,
             authorId: contact.userId ? str(contact.userId) : null,
-            content: signed,
+            // The ticket's own contact needs no signature; anyone else in its thread is named.
+            content:
+              contact.byName && contact.id === str(ticket.contactId)
+                ? words
+                : signed,
             requestKey: `${provider}:${messageId}`,
             refusal: (message) =>
               new ApiError({

@@ -11,6 +11,7 @@ import {
   ReplyIcon,
 } from 'lucide-react';
 import {
+  Fragment,
   type ReactElement,
   type ReactNode,
   useEffect,
@@ -61,7 +62,8 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
-import { ImAcknowledgementLines } from '../../im-channel/acknowledgement-lines.js';
+import { ImAcknowledgementRows } from '../../im-channel/acknowledgement-lines.js';
+import { useImAcknowledgements } from '../../im-channel/use-im-acknowledgements.js';
 import {
   FullBodyNotice,
   MissingBodyNotice,
@@ -72,15 +74,6 @@ import { MailEnvelopeLine } from '../../mail/envelope-line.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
-/** The channels whose bot confirms a new ticket where the customer asked. */
-const IM_SOURCES: ReadonlySet<string> = new Set([
-  'feishu',
-  'slack',
-  'whatsapp',
-  'discord',
-  'teams',
-  'wechat',
-]);
 const ENTRY_HASH = 'entry-';
 
 /** The ticket's timeline: its description, then every entry, oldest first (design §3.4). */
@@ -139,6 +132,10 @@ export function Timeline({
     return () => window.clearTimeout(timer);
   }, [marked]);
 
+  // The confirmations the customer was sent, read before anything returns early.
+  const mailAcknowledged = Boolean(useTicketMail()?.acknowledgements.length);
+  const imAcks = useImAcknowledgements(ticket.id, ticket.source);
+
   if (timeline.error)
     return <LoadError error={timeline.error} onRetry={timeline.retry} />;
   if (!entries)
@@ -193,6 +190,26 @@ export function Timeline({
   ).filter((entry) => !customerOnly || withCustomer(entry));
   // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
   const opening = opensWithDescription ? shown.filter(isCreated) : [];
+  // The confirmation the customer was sent answers what they asked: it follows their opening words, by mail or in
+  // their group, rather than the ticket's creation.
+  const acknowledgement =
+    mailAcknowledged || imAcks.length ? (
+      <li
+        key='acknowledgement'
+        data-activity=''
+        // On its own after a message: no line runs up into the message above.
+        className='flex flex-col gap-1.5 [&>:first-child_[data-activity-rail]]:hidden'
+      >
+        <AcknowledgementLines />
+        <ImAcknowledgementRows acks={imAcks} source={ticket.source} />
+      </li>
+    ) : null;
+  // Where it goes: after the description when the ticket opens with it, else after the customer's first message,
+  // else after the creation.
+  const acknowledgedAfter = opensWithDescription
+    ? null
+    : (shown.find((entry) => entry.type === 'customerMessage') ??
+      shown.find(isCreated));
   const entryItem = (entry: Entry) => (
     <li
       key={entry.id}
@@ -258,6 +275,7 @@ export function Timeline({
             </MessageCard>
           </li>
         ) : null}
+        {opensWithDescription ? acknowledgement : null}
         {withTriages(
           shown.filter((entry) => !opening.includes(entry)),
           customerOnly ? [] : triages,
@@ -286,6 +304,11 @@ export function Timeline({
                 }
               />
             </li>
+          ) : item === acknowledgedAfter ? (
+            <Fragment key={item.id}>
+              {entryItem(item)}
+              {acknowledgement}
+            </Fragment>
           ) : (
             entryItem(item)
           ),
@@ -389,10 +412,6 @@ function EntryItem({
       // The creation's line runs down to the acknowledgement's icon.
       <div className='flex flex-col gap-1.5 [&:has(>:nth-child(2))>:first-child_[data-activity-rail]]:bottom-0'>
         {row}
-        <AcknowledgementLines />
-        {IM_SOURCES.has(ticket.source) ? (
-          <ImAcknowledgementLines ticketId={ticket.id} source={ticket.source} />
-        ) : null}
       </div>
     ) : (
       row

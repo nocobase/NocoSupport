@@ -576,7 +576,8 @@ test('a thread continues its ticket both ways, and our own people who are not gu
   const customer = (await entries()).find(
     (entry) => entry.type === 'customerMessage',
   )!;
-  expect(customer.content).toContain('name-customer：see @Pat & this\ntoo');
+  // The ticket's own contact, so unsigned.
+  expect(customer.content).toMatch(/^see @Pat & this\ntoo/u);
   expect(customer.content).toContain('Attachment not synced');
 
   // A reply goes into the thread, in Markdown, mentioning nobody; a note stays here.

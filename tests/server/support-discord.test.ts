@@ -587,9 +587,9 @@ test('a thread continues its ticket both ways, safely, and a colleague by role i
   const customer = (await entries()).find(
     (entry) => entry.type === 'customerMessage',
   )!;
-  expect(customer.content).toContain(
-    'Sam Nick：ask @Pat Nick :wave: in #channel',
-  );
+  // The ticket's own contact, so unsigned.
+  expect(customer.content).toMatch(/^ask @Pat Nick :wave: in #channel/u);
+  expect(customer.content).toContain('ask @Pat Nick :wave: in #channel');
   expect(customer.content).toContain('Attachment not synced');
 
   // Words in the channel outside the thread are not the ticket's.

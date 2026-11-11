@@ -585,6 +585,15 @@ test("each writer's tickets go under the contact they are: made when missing, fo
       .execute(),
   ).toEqual([{ actorType: 'customer' }]);
 
+  // In their ticket's thread they write unsigned: they are its contact.
+  await w.say('型号 X100', { rootId: first, senderOpenId: 'ou_named' });
+  await w.service.drain();
+  const thread = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data as Body[];
+  expect(
+    thread.find((entry) => entry.type === 'customerMessage')?.content,
+  ).toBe('型号 X100');
+
   // Writing again, they are the same contact.
   const second = await w.say('扫描仪也坏了', {
     mention: true,
