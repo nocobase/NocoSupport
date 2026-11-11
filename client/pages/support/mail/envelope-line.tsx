@@ -1,16 +1,27 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MailAddress, MailEnvelope } from './types.js';
 
-const labelOf = (item: MailAddress): string =>
-  item.name && item.name !== item.address
-    ? `${item.name} <${item.address}>`
-    : item.address;
+/** The Cc addresses shown before the rest fold behind a button. */
+const CC_SHOWN = 3;
+
+/** An address as a person: the name in the text's colour and the address quieter, or the address alone. */
+function Person({ person }: { readonly person: MailAddress }): ReactElement {
+  const name = person.name?.trim();
+  return name && name !== person.address ? (
+    <>
+      <span className='text-foreground/80'>{name}</span> {person.address}
+    </>
+  ) : (
+    <span className='text-foreground/80'>{person.address}</span>
+  );
+}
 
 /**
  * Under a customer message that came by mail: the address it came from and whom it was copied to, as the mail had
- * them; the message's name says only which contact it is.
+ * them, labelled in a column of their own; the message's name says only which contact it is. A long Cc list shows its
+ * first few and folds the rest behind a count.
  */
 export function MailEnvelopeLine({
   envelope,
@@ -18,21 +29,46 @@ export function MailEnvelopeLine({
   readonly envelope: MailEnvelope;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const [allCc, setAllCc] = useState(false);
   if (!envelope.from && !envelope.cc.length) return null;
+  const folded = allCc ? 0 : Math.max(0, envelope.cc.length - CC_SHOWN);
+  const cc = folded ? envelope.cc.slice(0, CC_SHOWN) : envelope.cc;
   return (
-    <p className='flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground'>
+    <dl className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs leading-5 text-muted-foreground'>
       {envelope.from ? (
-        <span className='min-w-0 break-all'>
-          {t('mail.envelope.from', { address: envelope.from.address })}
-        </span>
+        <>
+          <dt>{t('mail.envelope.from')}</dt>
+          <dd className='min-w-0 text-foreground/80 wrap-anywhere'>
+            {envelope.from.address}
+          </dd>
+        </>
       ) : null}
       {envelope.cc.length ? (
-        <span className='min-w-0 break-words'>
-          {t('mail.envelope.cc', {
-            addresses: envelope.cc.map(labelOf).join(', '),
-          })}
-        </span>
+        <>
+          <dt>{t('mail.envelope.cc')}</dt>
+          {/* Each person wraps whole, its comma kept with it rather than starting the next line; only an address
+              longer than the line breaks inside. */}
+          <dd className='flex min-w-0 flex-wrap gap-x-1'>
+            {cc.map((person, index) => (
+              <span key={person.address} className='max-w-full wrap-anywhere'>
+                <Person person={person} />
+                {index < cc.length - 1 || folded
+                  ? t('mail.ccSeparator').trimEnd()
+                  : null}
+              </span>
+            ))}
+            {folded ? (
+              <button
+                type='button'
+                className='rounded-sm font-medium text-foreground/80 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                onClick={() => setAllCc(true)}
+              >
+                {t('mail.envelope.ccMore', { count: folded })}
+              </button>
+            ) : null}
+          </dd>
+        </>
       ) : null}
-    </p>
+    </dl>
   );
 }

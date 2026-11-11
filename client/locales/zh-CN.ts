@@ -1311,8 +1311,9 @@ const zhCN: AppResource = {
     sentByMail: '邮件',
     ackSent: '确认邮件{{status}}',
     envelope: {
-      from: '发件人 {{address}}',
-      cc: '抄送 {{addresses}}',
+      from: '发件人',
+      cc: '抄送',
+      ccMore: '还有 {{count}} 位',
     },
     sentCc_one: '抄送 {{count}} 位联系人',
     sentCc_other: '抄送 {{count}} 位联系人',

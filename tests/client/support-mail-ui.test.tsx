@@ -1229,20 +1229,15 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   expect(
     screen.getByText(enUS.mail.reasons.SMTP_RECIPIENTS_REJECTED),
   ).toBeInTheDocument();
-  // The customer's mail: the address it came from and whom it was copied to.
+  // The customer's mail: the address it came from and whom it was copied to, each under its label.
+  const from = screen.getByText(enUS.mail.envelope.from, { selector: 'dt' });
+  expect(from.nextElementSibling).toHaveTextContent('ada@example.test');
+  const cc = screen.getByText(enUS.mail.envelope.cc, { selector: 'dt' });
   expect(
-    screen.getByText(
-      enUS.mail.envelope.from.replace('{{address}}', 'ada@example.test'),
+    [...(cc.nextElementSibling?.children ?? [])].map(
+      (item) => item.textContent,
     ),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      enUS.mail.envelope.cc.replace(
-        '{{addresses}}',
-        'Bob <bob@example.test>, carol@example.test',
-      ),
-    ),
-  ).toBeInTheDocument();
+  ).toEqual(['Bob bob@example.test,', 'carol@example.test']);
   // The acknowledgement, where the ticket was created.
   expect(
     screen.getByText(
@@ -1261,6 +1256,40 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   expect(
     screen.queryByRole('button', { name: enUS.mail.retryDelivery }),
   ).not.toBeInTheDocument();
+});
+
+it('shows a long Cc list in part, with each name beside its address', async () => {
+  await renderSupport(
+    <MailEnvelopeLine
+      envelope={{
+        from: { address: 'pearl@example.test' },
+        cc: [
+          { address: 'cao3769@example.test', name: 'cao3769' },
+          { address: 'bob@example.test', name: 'Bob Lee' },
+          { address: 'carol@example.test' },
+          { address: 'dan@example.test' },
+          { address: 'erin@example.test' },
+        ],
+      }}
+    />,
+    { route: '/tickets/all/ticket-1', grants, api: () => ({ data: {} }) },
+  );
+  const cc = screen.getByText(enUS.mail.envelope.cc, { selector: 'dt' })
+    .nextElementSibling as HTMLElement;
+  const items = () => [...cc.children].map((item) => item.textContent);
+  expect(items()).toEqual([
+    'cao3769 cao3769@example.test,',
+    'Bob Lee bob@example.test,',
+    'carol@example.test,',
+    enUS.mail.envelope.ccMore.replace('{{count}}', '2'),
+  ]);
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: enUS.mail.envelope.ccMore.replace('{{count}}', '2'),
+    }),
+  );
+  expect(items().slice(3)).toEqual(['dan@example.test,', 'erin@example.test']);
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
 it('retries a failed incoming message and, processed, names its ticket and closes', async () => {

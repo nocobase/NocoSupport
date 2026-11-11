@@ -1391,8 +1391,9 @@ const enUS = {
     sentByMail: 'Email',
     ackSent: 'Acknowledgement · {{status}}',
     envelope: {
-      from: 'From {{address}}',
-      cc: 'Cc {{addresses}}',
+      from: 'From',
+      cc: 'Cc',
+      ccMore: '{{count}} more',
     },
     sentCc_one: 'copied to {{count}} contact',
     sentCc_other: 'copied to {{count}} contacts',
