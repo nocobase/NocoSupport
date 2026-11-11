@@ -111,10 +111,13 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   });
   await reply('First answer.');
   await vi.waitFor(() => expect(w.sent).toHaveLength(1));
-  expect(w.sent[0]!.to).toEqual([{ address: w.customerEmail }]);
+  // Each with the name it is known by.
+  expect(w.sent[0]!.to).toEqual([
+    { address: w.customerEmail, name: w.contact.name },
+  ]);
   expect(w.sent[0]!.cc).toEqual([
-    { address: colleague.email },
-    { address: stranger },
+    { address: colleague.email, name: 'Colleague' },
+    { address: stranger, name: 'Stranger' },
   ]);
   // The ticket shows whom that reply went to and was copied to, named as contacts where they are.
   const [delivery] = (
@@ -126,7 +129,30 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
     to: [{ address: w.customerEmail, name: w.contact.name }],
     cc: [
       { address: colleague.email, name: 'Colleague' },
-      { address: stranger },
+      { address: stranger, name: 'Stranger' },
+    ],
+  });
+  // A send recorded before names were kept is named from the ticket's mail.
+  await w.database.repository('supportMailDeliveries').updateOne({
+    filter: { id: String(delivery.id) },
+    values: {
+      compose: {
+        to: [{ address: w.customerEmail }],
+        cc: [{ address: colleague.email }, { address: stranger }],
+      },
+    },
+  });
+  expect(
+    (
+      await send(w.admin, 'GET', `/tickets/${ticketId}/mail`)
+    ).body.data.deliveries.find(
+      (item: { id: string }) => item.id === delivery.id,
+    ),
+  ).toMatchObject({
+    to: [{ address: w.customerEmail, name: w.contact.name }],
+    cc: [
+      { address: colleague.email, name: 'Colleague' },
+      { address: stranger, name: 'Stranger' },
     ],
   });
   // The mailbox's own copy of that reply, read back from its Sent folder, is no mail from the customer.
@@ -191,7 +217,7 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   await reply('Second answer.');
   await vi.waitFor(() => expect(w.sent).toHaveLength(2));
   expect(w.sent[1]!.cc).toEqual([
-    { address: stranger },
+    { address: stranger, name: 'Stranger' },
     { address: partner.toLowerCase() },
   ]);
 
@@ -214,7 +240,7 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   });
   await reply('Third answer.');
   await vi.waitFor(() => expect(w.sent).toHaveLength(3));
-  expect(w.sent[2]!.cc).toEqual([{ address: other.email }]);
+  expect(w.sent[2]!.cc).toEqual([{ address: other.email, name: 'Other' }]);
 
   // Taking everyone off leaves no Cc.
   expect(

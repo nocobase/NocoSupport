@@ -1798,7 +1798,7 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
   ).toBe(201);
   // Sent after the answer.
   await vi.waitFor(() => expect(w.sent).toHaveLength(1));
-  expect(w.sent[0]!.cc).toEqual([{ address: cc.email }]);
+  expect(w.sent[0]!.cc).toEqual([{ address: cc.email, name: 'Follower' }]);
   expect(w.sent[0]!.attachmentIds).toHaveLength(1);
   // The formatting as the reply box wrote it, and clean text beside it.
   expect(w.sent[0]!.html).toContain('<strong>try again</strong>');

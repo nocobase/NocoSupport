@@ -1813,18 +1813,18 @@ export class SupportMailService {
         const original = answered
           ? json<IncomingMail>(answered.snapshot).message
           : null;
-        const copied = original
-          ? (original.cc ?? []).map((c) => c.address)
-          : (await readMailRecipients(this.root(), str(row.ticketId))).cc.map(
-              (c) => c.address,
-            );
-        const cc = [
-          ...new Set(
-            copied
-              .map((email) => address(email))
-              .filter((email) => email && !excluded.has(email)),
-          ),
-        ];
+        // Each with the name it is known by, which the mail's Cc line shows and the ticket shows under the reply.
+        const copied: readonly { address: string; name?: string }[] = original
+          ? (original.cc ?? [])
+          : (await readMailRecipients(this.root(), str(row.ticketId))).cc;
+        const cc: { address: string; name?: string }[] = [];
+        for (const item of copied) {
+          const email = address(item.address);
+          if (!email || excluded.has(email)) continue;
+          if (cc.some((other) => other.address === email)) continue;
+          const name = item.name?.trim();
+          cc.push(name ? { address: email, name } : { address: email });
+        }
         const thread = await this.root()
           .repository('supportMailThreads')
           .findOne({
@@ -1869,8 +1869,12 @@ export class SupportMailService {
           accountId: str(mailbox.accountId),
           identityId: str(mailbox.identityId),
           signatureId: null,
-          to: [{ address: str(contact.email) }],
-          cc: cc.map((email) => ({ address: email })),
+          to: [
+            str(contact.name).trim()
+              ? { address: str(contact.email), name: str(contact.name).trim() }
+              : { address: str(contact.email) },
+          ],
+          cc,
           // The customer's subject keeps the conversation together; without one, the ticket's title, as edited.
           subject: mailSubject(
             Number(ticket.number),

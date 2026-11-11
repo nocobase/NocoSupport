@@ -214,7 +214,7 @@ export async function setMailCc(
   return readMailRecipients(connection, ticketId);
 }
 
-/** An address as sent, named as the contact who has it when exactly one does. */
+/** An address as sent, with the name it went out with or is known by. */
 export interface SentAddress {
   readonly address: string;
   readonly name?: string;
@@ -258,9 +258,40 @@ export async function sentRecipients(
       const address = normal(text(row.email));
       names.set(address, [...(names.get(address) ?? []), text(row.name)]);
     }
+  // The names the ticket's mail gave each address, as a send before names were kept had none.
+  const mailed = new Map<string, string>();
+  const ticketIds = [...new Set(rows.map((row) => text(row.ticketId)))].filter(
+    Boolean,
+  );
+  for (const ticketId of ticketIds)
+    for (const message of await connection
+      .repository('supportMailMessages')
+      .findMany({
+        filter: (f) =>
+          f.and([
+            f.string('ticketId').eq(ticketId),
+            f.string('entryId').notEmpty(),
+          ]),
+        select: (s) => s.fields('envelope'),
+      })) {
+      const envelope = parsed(message.envelope) as {
+        from?: unknown;
+        cc?: unknown;
+      } | null;
+      for (const item of [
+        ...addressList(envelope?.from ? [envelope.from] : []),
+        ...addressList(envelope?.cc),
+      ])
+        if (item.name && !mailed.has(item.address))
+          mailed.set(item.address, item.name);
+    }
+  // The name it was sent with; else the contact's who has it, when exactly one does; else the name the mail gave it.
   const named = (item: { address: string; name: string }): SentAddress => {
     const known = names.get(item.address);
-    const name = known?.length === 1 ? known[0] : item.name;
+    const name =
+      item.name ||
+      (known?.length === 1 ? known[0] : '') ||
+      mailed.get(item.address);
     return name ? { address: item.address, name } : { address: item.address };
   };
   return new Map(
