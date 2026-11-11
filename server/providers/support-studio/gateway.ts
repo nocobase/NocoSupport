@@ -205,7 +205,16 @@ export class StudioGateway implements ExternalGateway<StudioRef> {
     const session = (await this.request('/auth/get-session')) as Payload | null;
     const user = (session?.user ?? null) as Payload | null;
     if (!user) throw new StudioApiError(STUDIO_UNAUTHORIZED, 401);
-    return { login: str(user.email) || str(user.name) || str(user.id) };
+    // A service account's (an organization key's) address is made up on Studio's reserved domain: its name says who it is.
+    const email = str(user.email);
+    const service = email.endsWith('@service.invalid');
+    return {
+      login:
+        (service ? str(user.name) : email) ||
+        str(user.name) ||
+        email ||
+        str(user.id),
+    };
   }
 
   /** A project by its id: what the default project has to be. */

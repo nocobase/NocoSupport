@@ -17,6 +17,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 // tested: `x-api-key`, the session route for who the key is, projects, issues, and uploads.
 const KEY = 'studio-api-key';
 const OWNER = 'pm@nocobase.example';
+const SERVICE_KEY = 'studio-service-key';
 const PORT = 51000 + Math.floor(Math.random() * 9000);
 const SERVER = `http://127.0.0.1:${PORT}/main`;
 
@@ -84,6 +85,17 @@ beforeAll(async () => {
       const keyed = request.headers['x-api-key'] === KEY;
       // Better Auth answers a request with no session (a key it does not know) with `null`.
       if (path === '/auth/get-session') {
+        // An organization key is a service account's, whose address is made up on Studio's reserved domain.
+        if (request.headers['x-api-key'] === SERVICE_KEY) {
+          send(200, {
+            session: {},
+            user: {
+              email: `${randomUUID()}@service.invalid`,
+              name: 'NocoSupport bot',
+            },
+          });
+          return;
+        }
         send(200, keyed ? { session: {}, user: { email: OWNER } } : null);
         return;
       }
@@ -304,6 +316,16 @@ test('settings check the key and the project with Studio, and only supervisors r
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,
   ).toContainEqual({ platform: 'studio', defaultRepo: PROJECTS[0]!.id });
+  // A service account's key is named by the account, its made-up address being no one's (its projects are not
+  // played here, so none is asked for).
+  expect(
+    (
+      await send(lead, 'PUT', '/supportStudio', {
+        key: SERVICE_KEY,
+        defaultRepo: null,
+      })
+    ).body.data,
+  ).toMatchObject({ login: 'NocoSupport bot' });
 });
 
 test('a task follows a Studio issue, opens one with its files, and is done when the issue is done or cancelled', async ({
