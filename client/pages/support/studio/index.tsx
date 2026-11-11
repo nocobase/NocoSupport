@@ -386,7 +386,7 @@ function AppForm({
               {app.configured ? (
                 <Button
                   type='button'
-                  variant='outline'
+                  variant='ghost'
                   className='text-destructive hover:text-destructive'
                   disabled={busy}
                   onClick={() => setDisconnecting(true)}
