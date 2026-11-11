@@ -2673,13 +2673,11 @@ const zhCN: AppResource = {
         openTitle: '新建 Linear Issue',
         followHint:
           '标题、描述和状态以 Linear 为准；负责人、截止时间和关联工单保留在这里。',
-        openHint:
-          '标题、描述和附件会作为新 Issue 发送到 Linear，之后任务跟随这个 Issue。',
         openNoFiles:
           '新建 Linear Issue 不支持附件，请在 Issue 创建后到 Linear 上添加。',
         linkLabel: 'Issue 链接',
         linkPlaceholder: '粘贴 Linear Issue 链接或编号（如 {{example}}）',
-        createLabel: '团队',
+        createLabel: 'Linear 团队',
         createPlaceholder: '团队标识，如 ENG',
         repoInvalid: '团队请写团队标识，如 ENG。',
         repoNotFound: 'Linear 上找不到这个团队，或 API Key 访问不到它。',
@@ -2701,13 +2699,11 @@ const zhCN: AppResource = {
         openTitle: '新建 Jira 工作项',
         followHint:
           '标题、描述和状态以 Jira 为准；负责人、截止时间和关联工单保留在这里。',
-        openHint:
-          '标题和描述会作为新工作项发送到 Jira，之后任务跟随这个工作项。',
         openNoFiles:
           '新建 Jira 工作项不支持附件，请在工作项创建后到 Jira 上添加。',
         linkLabel: '工作项链接',
         linkPlaceholder: '粘贴 Jira 工作项链接或编号（如 {{example}}）',
-        createLabel: '项目',
+        createLabel: 'Jira 项目',
         createPlaceholder: '项目标识，如 SUP',
         repoInvalid: '项目请写项目标识，如 SUP。',
         repoNotFound: 'Jira 上找不到这个项目，或账号看不到它。',
@@ -2729,12 +2725,10 @@ const zhCN: AppResource = {
         openTitle: '新建 NocoStudio Issue',
         followHint:
           '标题、描述和状态以 NocoStudio 为准；负责人、截止时间和关联工单保留在这里。',
-        openHint:
-          '标题、描述和附件会作为新 Issue 发送到 NocoStudio，之后任务跟随这个 Issue。',
         openNoFiles: '新建 NocoStudio Issue 不支持附件。',
         linkLabel: 'Issue 链接',
         linkPlaceholder: '粘贴 NocoStudio Issue 链接或编号（如 PM-123）',
-        createLabel: '项目',
+        createLabel: 'NocoStudio 项目',
         createPlaceholder: '选择项目',
         repoInvalid: '请选择项目。',
         repoNotFound: 'NocoStudio 上找不到这个项目，或密钥看不到它。',
@@ -2754,7 +2748,7 @@ const zhCN: AppResource = {
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       linkLabel: 'Issue 或 PR 链接',
       linkPlaceholder: '粘贴 GitHub Issue 或 PR 链接或编号（如 owner/repo#12）',
-      createLabel: '仓库',
+      createLabel: 'GitHub 仓库',
       createPlaceholder: 'owner/repository',
       open: '在 GitHub 打开',
       settings: '负责人和截止时间',
@@ -2850,8 +2844,6 @@ const zhCN: AppResource = {
       ownerRequired: '请选择负责人',
       followTitle: '跟随 GitHub Issue 或 PR',
       openTitle: '新建 GitHub Issue',
-      openHint:
-        '标题和描述会作为新 Issue 发送到 GitHub，之后任务跟随这个 Issue。',
       openNoFiles:
         '新建 GitHub Issue 不支持附件，请在 Issue 创建后到 GitHub 上添加。',
       alreadyFollowed: '任务 {{number}} 已在跟随这个 Issue 或 PR。',
@@ -2861,8 +2853,6 @@ const zhCN: AppResource = {
       assignee: '{{platform}} 负责人',
       assigneeNone: '不指定',
       assigneeWaiting: '先选择上一栏，再选负责人',
-      assigneeHintStudio:
-        '不指定时，按任务负责人的邮箱在 NocoBase Studio 上找人，找不到则用默认负责人。',
       followHint:
         '标题、描述和状态以 GitHub 为准；负责人、截止时间和关联工单留在本系统。',
       linkedTicket: '关联工单',

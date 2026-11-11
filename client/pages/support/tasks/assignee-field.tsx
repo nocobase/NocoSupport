@@ -10,6 +10,7 @@ import {
   ComboboxList,
 } from '#components/ui/combobox';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 
 import { isContainer } from './platform-copy.js';
 
@@ -34,6 +35,8 @@ export function AssigneeField({
   value,
   onChange,
   disabled,
+  placeholder,
+  className,
 }: {
   readonly id: string;
   readonly platform: string;
@@ -42,6 +45,9 @@ export function AssigneeField({
   readonly value: ExternalAssignee | null;
   readonly onChange: (value: ExternalAssignee | null) => void;
   readonly disabled?: boolean;
+  /** Where the field has no label of its own (the list's quick line), the label stands in for "none". */
+  readonly placeholder?: string;
+  readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const [settled, setSettled] = useState(container.trim());
@@ -69,8 +75,8 @@ export function AssigneeField({
     >
       <ComboboxInput
         id={id}
-        className='w-full'
-        placeholder={t('tasks.form.assigneeNone')}
+        className={cn('w-full', className)}
+        placeholder={placeholder ?? t('tasks.form.assigneeNone')}
         disabled={disabled}
         showClear={value !== null && !disabled}
       />

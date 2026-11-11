@@ -2320,9 +2320,6 @@ describe("ticket's 任务 card", () => {
       new RegExp(enUS.tasks.external.createLabel, 'u'),
     );
     await waitFor(() => expect(repo).toHaveValue('noco/app'));
-    expect(
-      within(dialog).getByText(enUS.tasks.form.openHint),
-    ).toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByLabelText(/Title/u),
       'Export fails',

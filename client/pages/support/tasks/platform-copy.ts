@@ -16,7 +16,6 @@ export interface PlatformCopy {
   readonly followTitle: string;
   readonly openTitle: string;
   readonly followHint: string;
-  readonly openHint: string;
   readonly openNoFiles: string;
   readonly linkLabel: string;
   readonly linkPlaceholder: string;
@@ -41,7 +40,6 @@ const GITHUB_KEYS: Readonly<Record<keyof PlatformCopy, string>> = {
   followTitle: 'tasks.form.followTitle',
   openTitle: 'tasks.form.openTitle',
   followHint: 'tasks.form.followHint',
-  openHint: 'tasks.form.openHint',
   openNoFiles: 'tasks.form.openNoFiles',
   linkLabel: 'tasks.external.linkLabel',
   linkPlaceholder: 'tasks.external.linkPlaceholder',

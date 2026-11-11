@@ -827,11 +827,7 @@ function NewTaskForm({
                     recheck({ repo: value });
                   }}
                 />
-                {errors.repo ? (
-                  <FieldError>{errors.repo}</FieldError>
-                ) : (
-                  <FieldDescription>{copy.openHint}</FieldDescription>
-                )}
+                {errors.repo ? <FieldError>{errors.repo}</FieldError> : null}
               </Field>
             ) : null}
             {opening ? (
@@ -846,11 +842,6 @@ function NewTaskForm({
                   value={assignee}
                   onChange={setAssignee}
                 />
-                {platform === 'studio' ? (
-                  <FieldDescription>
-                    {t('tasks.form.assigneeHintStudio')}
-                  </FieldDescription>
-                ) : null}
               </Field>
             ) : null}
           </>

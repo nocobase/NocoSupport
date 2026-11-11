@@ -40,6 +40,7 @@ import { ticketOption } from './ticket-option.js';
 import type { TaskExternalPlatform, TicketOption } from './types.js';
 import { RepoField } from '../github/repo-field.js';
 import { type ExternalMode, FromIntegrationMenu } from './add-task-menu.js';
+import { AssigneeField, type ExternalAssignee } from './assignee-field.js';
 import {
   isContainer,
   platformTakesFiles,
@@ -57,6 +58,8 @@ interface NewTaskInput {
   readonly externalUrl?: string;
   readonly externalRepo?: string;
   readonly externalPlatform?: string;
+  /** The person on the platform a new issue is given to, by their id there. */
+  readonly externalAssignee?: string;
   readonly ownerId: string;
   readonly dueAt: string | null;
   readonly ticketIds?: readonly string[];
@@ -161,6 +164,8 @@ function QuickCreateForm({
   const copy = usePlatformCopy(platform, defaultRepo);
   const [repoTyped, setRepoTyped] = useState<string>();
   const repo = repoTyped ?? defaultRepo ?? '';
+  // Who the new issue is given to on its platform; a changed container lists other people.
+  const [assignee, setAssignee] = useState<ExternalAssignee | null>(null);
   // Everyone starts as the owner of what they create (design §3.3), until they pick another.
   const [picked, setPicked] = useState<{ readonly owner: Named | null }>();
   const me = session
@@ -243,6 +248,7 @@ function QuickCreateForm({
             description: description.trim() ? description : null,
             externalRepo: repo.trim(),
             externalPlatform: platform,
+            ...(assignee ? { externalAssignee: assignee.id } : {}),
             ...linked,
             ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
           }
@@ -407,9 +413,6 @@ function QuickCreateForm({
               onSubmit={() => void create()}
               onEscape={escape}
             />
-            {opening ? (
-              <p className='text-xs text-muted-foreground'>{copy.openHint}</p>
-            ) : null}
             {noFiles ? null : (
               <>
                 <AttachFilesField
@@ -437,7 +440,26 @@ function QuickCreateForm({
                 value={repo}
                 className='bg-background'
                 placeholder={copy.createPlaceholder}
-                onChange={setRepoTyped}
+                onChange={(value) => {
+                  setRepoTyped(value);
+                  if (value.trim() !== repo.trim()) setAssignee(null);
+                }}
+              />
+            </div>
+          ) : null}
+          {opening ? (
+            <div className='w-full sm:w-44'>
+              <label htmlFor={`${FORM_ID}-assignee`} className='sr-only'>
+                {t('tasks.form.assignee', { platform: copy.name })}
+              </label>
+              <AssigneeField
+                id={`${FORM_ID}-assignee`}
+                platform={platform}
+                container={repo}
+                value={assignee}
+                className='bg-background'
+                placeholder={t('tasks.form.assignee', { platform: copy.name })}
+                onChange={setAssignee}
               />
             </div>
           ) : null}

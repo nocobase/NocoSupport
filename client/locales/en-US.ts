@@ -2874,14 +2874,12 @@ const enUS = {
         openTitle: 'New Linear issue',
         followHint:
           'Its title, description and status come from Linear. The owner, due time and tickets stay here.',
-        openHint:
-          'The title, the description and its files go to Linear as a new issue; the task then follows it.',
         openNoFiles:
           'A new Linear issue takes no files: add them on Linear once it is open.',
         linkLabel: 'Issue link',
         linkPlaceholder:
           'Paste a Linear issue link or an ID such as {{example}}',
-        createLabel: 'Team',
+        createLabel: 'Linear team',
         createPlaceholder: 'Team key, such as ENG',
         repoInvalid: 'Write the team’s key, such as ENG.',
         repoNotFound:
@@ -2905,14 +2903,12 @@ const enUS = {
         openTitle: 'New Jira work item',
         followHint:
           'Its title, description and status come from Jira. The owner, due time and tickets stay here.',
-        openHint:
-          'The title and the description go to Jira as a new work item; the task then follows it.',
         openNoFiles:
           'A new Jira work item takes no files: add them on Jira once it is open.',
         linkLabel: 'Work item link',
         linkPlaceholder:
           'Paste a Jira work item link or a key such as {{example}}',
-        createLabel: 'Project',
+        createLabel: 'Jira project',
         createPlaceholder: 'Project key, such as SUP',
         repoInvalid: 'Write the project’s key, such as SUP.',
         repoNotFound: 'Jira has no such project, or the account cannot see it.',
@@ -2935,12 +2931,10 @@ const enUS = {
         openTitle: 'New NocoStudio issue',
         followHint:
           'The title, description and status come from NocoStudio; the owner, due time and linked tickets stay here.',
-        openHint:
-          'The title, description and files go to NocoStudio as a new issue, which the task then follows.',
         openNoFiles: 'A new NocoStudio issue takes no files.',
         linkLabel: 'Issue link',
         linkPlaceholder: 'Paste a NocoStudio issue link or ID (such as PM-123)',
-        createLabel: 'Project',
+        createLabel: 'NocoStudio project',
         createPlaceholder: 'Pick a project',
         repoInvalid: 'Pick a project.',
         repoNotFound:
@@ -2964,7 +2958,7 @@ const enUS = {
       linkLabel: 'Issue or pull request link',
       linkPlaceholder:
         'Paste a GitHub issue or pull request link, or an ID such as owner/repo#12',
-      createLabel: 'Repository',
+      createLabel: 'GitHub repository',
       createPlaceholder: 'owner/repository',
       open: 'Open on GitHub',
       settings: 'Owner and due time',
@@ -3066,8 +3060,6 @@ const enUS = {
       ownerRequired: 'Choose an owner',
       followTitle: 'Follow a GitHub issue or pull request',
       openTitle: 'New GitHub issue',
-      openHint:
-        'The title and the description go to GitHub as a new issue; the task then follows it.',
       openNoFiles:
         'A new GitHub issue takes no files: add them on GitHub once it is open.',
       alreadyFollowed: '{{number}} already follows this issue or pull request.',
@@ -3077,8 +3069,6 @@ const enUS = {
       assignee: '{{platform}} assignee',
       assigneeNone: 'Not set',
       assigneeWaiting: 'Choose where the issue goes first',
-      assigneeHintStudio:
-        'When not set, the person on NocoBase Studio with the task owner’s email, else the default owner.',
       followHint:
         'Its title, description and status come from GitHub. The owner, due time and tickets stay here.',
       linkedTicket: 'Linked ticket',
