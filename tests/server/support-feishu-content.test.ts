@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { FeishuGateway } from '../../server/providers/support-feishu/gateway.js';
-import { messageWords } from '../../server/providers/support-feishu/content.js';
+import {
+  messageFiles,
+  messageWords,
+} from '../../server/providers/support-feishu/content.js';
 import { titleOf } from '../../server/providers/support-im/title.js';
 
 const BOT = 'ou_bot';
@@ -65,6 +68,68 @@ describe('what a Feishu message says', () => {
         locale: 'zh-CN',
       }),
     ).toBe('');
+  });
+
+  it('names the images and files a message holds, and says only of those not kept', () => {
+    const post = JSON.stringify({
+      zh_cn: {
+        content: [
+          [{ tag: 'text', text: '看图' }],
+          [
+            { tag: 'img', image_key: 'img_a' },
+            { tag: 'media', file_key: 'file_v', image_key: 'img_cover' },
+          ],
+        ],
+      },
+    });
+    expect(messageFiles('post', post)).toEqual([
+      { key: 'img_a', type: 'image', name: null, kind: 'image' },
+      { key: 'file_v', type: 'file', name: null, kind: 'video' },
+    ]);
+    expect(
+      messageFiles(
+        'file',
+        JSON.stringify({ file_key: 'f', file_name: 'a.pdf' }),
+      ),
+    ).toEqual([{ key: 'f', type: 'file', name: 'a.pdf', kind: 'file' }]);
+    expect(
+      messageFiles('audio', JSON.stringify({ file_key: 'v', duration: 3000 })),
+    ).toEqual([{ key: 'v', type: 'file', name: null, kind: 'audio' }]);
+    // A sticker cannot be downloaded.
+    expect(messageFiles('sticker', JSON.stringify({ file_key: 's' }))).toEqual(
+      [],
+    );
+
+    const words = (
+      messageType: string,
+      content: string,
+      missed: ReadonlySet<string>,
+    ) =>
+      messageWords({
+        messageType,
+        content,
+        mentions: [],
+        botOpenId: BOT,
+        locale: 'zh-CN',
+        missed,
+      });
+    expect(words('post', post, new Set())).toBe('看图');
+    expect(words('post', post, new Set(['file_v']))).toBe(
+      '看图\n[附件未同步，请到群里查看]',
+    );
+    const image = JSON.stringify({ image_key: 'img_a' });
+    expect(words('image', image, new Set())).toBe('（发送了文件）');
+    expect(words('image', image, new Set(['img_a']))).toBe(
+      '[附件未同步，请到群里查看]',
+    );
+    // A post of an image alone that was kept still says something, so it is not dropped as empty.
+    expect(
+      words(
+        'post',
+        JSON.stringify({ content: [[{ tag: 'img', image_key: 'img_a' }]] }),
+        new Set(),
+      ),
+    ).toBe('（发送了文件）');
   });
 
   it('titles a ticket from its first line, briefly', () => {

@@ -123,7 +123,12 @@ export function TicketImPanel({
             : t('imChannel.panel.messagesUsed')}
         </p>
       ) : null}
-      <p className='text-muted-foreground'>{t('imChannel.panel.filesNote')}</p>
+      {/* Feishu sends a reply's files into the thread; the other channels send the words alone. */}
+      {source === 'feishu' ? null : (
+        <p className='text-muted-foreground'>
+          {t('imChannel.panel.filesNote')}
+        </p>
+      )}
       {source === 'whatsapp' && canHandle ? (
         <div>
           <TemplateDialog

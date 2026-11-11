@@ -78,7 +78,7 @@ export async function writeTicketEntry(
       ticketId,
       entryId: String(written.id),
       content: entry.content,
-      fileCount: entry.fileIds?.length ?? 0,
+      fileIds: entry.fileIds ?? [],
       payload: entry.payload,
     });
     await mail?.recordReply(

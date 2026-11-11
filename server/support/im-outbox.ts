@@ -9,6 +9,14 @@ export type ImProvider =
   'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
 export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
 
+/**
+ * The channels that send a reply's files into its thread, and the largest file each takes: a larger one stays behind,
+ * said in the reply. Any other channel sends the words alone, saying how many files did not come.
+ */
+const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
+  feishu: 30 * 1024 * 1024,
+};
+
 const COPY = {
   'zh-CN': {
     ack: '已收到，工单 #{{number}} 已创建。我们会在这里回复你。',
@@ -88,14 +96,17 @@ export async function queueImDelivery(
     .execute();
 }
 
-/** Queues a reply into the ticket's thread; a ticket with no such thread owes nothing. */
+/**
+ * Queues a reply into the ticket's thread; a ticket with no such thread owes nothing. Its files go too where the
+ * channel sends them (`payload.fileIds`, in the reply's order).
+ */
 export async function queueImReply(
   connection: DatabaseConnection,
   input: {
     readonly ticketId: string;
     readonly entryId: string;
     readonly content: string;
-    readonly fileCount: number;
+    readonly fileIds: readonly string[];
     readonly payload?: unknown;
   },
 ): Promise<void> {
@@ -115,9 +126,30 @@ export async function queueImReply(
     .where('provider', '=', provider)
     .where('chatId', '=', chatId)
     .executeTakeFirst();
-  const note = input.fileCount
-    ? imCopy(group?.locale, 'filesNotSent', { count: input.fileCount })
+  const limit = FILE_LIMITS[provider];
+  const sizes = new Map<string, number>();
+  if (limit && input.fileIds.length)
+    for (const row of await connection.query
+      .selectFrom('supportFiles')
+      .select(['id', 'size'])
+      .where('id', 'in', [...input.fileIds])
+      .execute())
+      sizes.set(String(row.id), Number(row.size));
+  const carried = limit
+    ? input.fileIds.filter((id) => (sizes.get(id) ?? Infinity) <= limit)
+    : [];
+  const left = input.fileIds.length - carried.length;
+  const note = left
+    ? imCopy(group?.locale, 'filesNotSent', { count: left })
     : '';
+  const payload = carried.length
+    ? {
+        ...(typeof input.payload === 'object' && input.payload !== null
+          ? input.payload
+          : {}),
+        fileIds: carried,
+      }
+    : input.payload;
   await queueImDelivery(connection, {
     provider,
     kind: 'reply',
@@ -126,6 +158,6 @@ export async function queueImReply(
     content: [input.content, note].filter(Boolean).join('\n\n'),
     ticketId: input.ticketId,
     entryId: input.entryId,
-    payload: input.payload,
+    payload,
   });
 }

@@ -1,16 +1,32 @@
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import {
+  FILES_COLLECTION,
+  fileContents,
+  PREVIEWABLE,
+  servedMimeType,
+} from '../../support/files.js';
+import { imCopy } from '../../support/im-outbox.js';
+import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
+import { storeImFiles } from '../support-im/files.js';
 import {
   ImChannelService,
   str,
   type ImLogger,
   type Row,
 } from '../support-im/service.js';
-import { messageWords, type FeishuMention } from './content.js';
 import {
+  messageFiles,
+  messageWords,
+  type FeishuFileRef,
+  type FeishuMention,
+} from './content.js';
+import {
+  FEISHU_UNREACHABLE,
   FeishuApiError,
   FeishuGateway,
   type FeishuCredentials,
@@ -23,6 +39,21 @@ import {
 export const FEISHU_SECRET_PURPOSE = 'support.feishu';
 export const FEISHU_APP_ID = 'default';
 const NAMES_FOR_MS = 10 * 60_000;
+/** The extension a file that came without a name is given, by the type Feishu served it as. */
+const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.entries(PREVIEWABLE).map(([ext, mime]) => [mime, ext]),
+  ),
+  'image/jpeg': 'jpg',
+  'video/mp4': 'mp4',
+  'audio/opus': 'opus',
+};
+const KIND_EXTENSIONS: Readonly<Record<FeishuFileRef['kind'], string>> = {
+  image: 'png',
+  video: 'mp4',
+  audio: 'opus',
+  file: 'bin',
+};
 
 export interface FeishuOptions {
   /** Where the API is, in place of Feishu's own: for tests. */
@@ -39,11 +70,14 @@ export class SupportFeishuService extends ImChannelService {
     string,
     { at: number; names: ReadonlyMap<string, string> }
   >();
+  /** The files a message's words were written with, downloaded then, until the message's change stores them. */
+  private readonly downloaded = new WeakMap<Row, readonly File[]>();
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     runtime: () => LifecycleRuntime,
+    private readonly files: ServerFileRepositoryManager,
     private readonly options: FeishuOptions,
     logger: ImLogger,
   ) {
@@ -168,11 +202,74 @@ export class SupportFeishuService extends ImChannelService {
     });
   }
 
-  protected send(
+  /**
+   * Sends a reply's words, then each of its files, into the thread, each its own message under its own `uuid`. A file
+   * Feishu refuses (the app lacks `im:resource`, say) is not tried again: the thread is told how many did not come.
+   * Not reaching Feishu throws, so the whole reply is tried again; what was sent within the hour is not sent twice.
+   */
+  protected async send(
     app: Row,
-    target: { messageId: string; text: string; uuid: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload: unknown;
+    },
   ): Promise<string> {
-    return this.gatewayOf(app).reply(target);
+    const gateway = this.gatewayOf(app);
+    const sent: string[] = [];
+    if (target.text.trim()) sent.push(await gateway.reply(target));
+    const fileIds = (target.payload as { fileIds?: unknown } | null)?.fileIds;
+    const ids = Array.isArray(fileIds) ? fileIds.map(str).filter(Boolean) : [];
+    if (!ids.length) return sent[0] ?? '';
+    const rows = await this.root()
+      .query.selectFrom(FILES_COLLECTION)
+      .selectAll()
+      .where('id', 'in', ids)
+      .execute();
+    const ordered = (rows as Row[]).sort(
+      (a, b) => ids.indexOf(str(a.id)) - ids.indexOf(str(b.id)),
+    );
+    let refused = ids.length - ordered.length;
+    for (const [index, file] of (await fileContents(ordered)).entries()) {
+      try {
+        sent.push(
+          await gateway.replyFile({
+            messageId: target.messageId,
+            file,
+            uuid: `${target.uuid}:${index + 1}`,
+          }),
+        );
+      } catch (error) {
+        if (
+          !(error instanceof FeishuApiError) ||
+          error.code === FEISHU_UNREACHABLE
+        )
+          throw error;
+        refused += 1;
+        this.logger.warn(
+          { code: error.code, error: error.message },
+          'Feishu refused a reply’s file.',
+        );
+      }
+    }
+    if (refused) {
+      const group = await this.root()
+        .query.selectFrom('supportImGroups')
+        .select('locale')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', target.chatId)
+        .executeTakeFirst();
+      sent.push(
+        await gateway.reply({
+          messageId: target.messageId,
+          text: imCopy(group?.locale, 'filesNotSent', { count: refused }),
+          uuid: `${target.uuid}:files`,
+        }),
+      );
+    }
+    return sent[0] ?? '';
   }
 
   protected groupDetails(app: Row, chatId: string) {
@@ -198,17 +295,91 @@ export class SupportFeishuService extends ImChannelService {
     }
   }
 
-  protected wordsOf(app: Row, message: Row, locale: unknown): Promise<string> {
+  /**
+   * What a message says, its files downloaded first: the words say where one could not be kept, which is any the upload
+   * policy refuses by count, size or type, and any Feishu does not hand over (an external group's, or without the
+   * `im:message:readonly` scope). Those stay in the group; the message goes on without them.
+   */
+  protected async wordsOf(
+    app: Row,
+    message: Row,
+    locale: unknown,
+  ): Promise<string> {
     const stored = parseJson<unknown>(message.mentions);
-    return Promise.resolve(
-      messageWords({
-        messageType: str(message.messageType),
-        content: str(message.content),
-        mentions: (Array.isArray(stored) ? stored : []) as FeishuMention[],
-        botOpenId: str(app.botOpenId) || null,
-        locale,
-      }),
-    );
+    const messageType = str(message.messageType);
+    const content = str(message.content);
+    const refs = messageFiles(messageType, content);
+    const missed = new Set<string>();
+    if (refs.length) {
+      const policy = (await readSetting(this.root(), 'uploads')).values;
+      const kept: File[] = [];
+      for (const [index, ref] of refs.entries()) {
+        if (kept.length >= policy.maxFiles) {
+          missed.add(ref.key);
+          continue;
+        }
+        try {
+          const { bytes, mimeType } = await this.gatewayOf(app).resource({
+            messageId: str(message.messageId),
+            key: ref.key,
+            type: ref.type,
+          });
+          const filename =
+            ref.name ??
+            `${ref.kind}-${str(message.messageId).slice(-8)}-${index + 1}.${MIME_EXTENSIONS[mimeType] ?? KIND_EXTENSIONS[ref.kind]}`;
+          const ext = /\.([^.]+)$/u.exec(filename)?.[1]?.toLowerCase() ?? '';
+          if (
+            bytes.length > policy.maxFileSizeMb * 1024 * 1024 ||
+            policy.blockedExtensions.includes(ext)
+          ) {
+            missed.add(ref.key);
+            continue;
+          }
+          kept.push(
+            new File([new Uint8Array(bytes)], filename, {
+              type:
+                mimeType === 'application/octet-stream'
+                  ? servedMimeType(ext)
+                  : mimeType,
+            }),
+          );
+        } catch (error) {
+          missed.add(ref.key);
+          this.logger.warn(
+            {
+              code: error instanceof FeishuApiError ? error.code : undefined,
+              error: error instanceof Error ? error.message : String(error),
+            },
+            'A Feishu message’s file could not be downloaded.',
+          );
+        }
+      }
+      this.downloaded.set(message, kept);
+    }
+    return messageWords({
+      messageType,
+      content,
+      mentions: (Array.isArray(stored) ? stored : []) as FeishuMention[],
+      botOpenId: str(app.botOpenId) || null,
+      locale,
+      missed,
+    });
+  }
+
+  protected override fetchFiles(
+    _app: Row,
+    message: Row,
+  ): Promise<readonly File[]> {
+    return Promise.resolve(this.downloaded.get(message) ?? []);
+  }
+
+  protected override storeFiles(
+    connection: DatabaseConnection,
+    app: Row,
+    files: readonly File[],
+    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
+  ): Promise<void> {
+    return storeImFiles(this.files, connection, app, files, owner, 'skip');
   }
 
   protected errorCode(error: unknown): string {

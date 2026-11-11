@@ -1,5 +1,6 @@
-// Turns what Feishu sends into the text a timeline keeps. Text and rich text come through as words; anything else, whose
-// bytes this channel does not transfer, is said to exist rather than dropped.
+// Turns what Feishu sends into the text a timeline keeps, and names the images and files it holds. Text and rich text
+// come through as words; an image or file the ticket keeps needs none, one it could not keep is said to exist rather than
+// dropped, and anything else (a sticker, a card) is said to exist too.
 
 import { imCopy } from '../../support/im-outbox.js';
 
@@ -11,6 +12,8 @@ export interface FeishuMention {
 
 interface PostNode {
   readonly tag?: unknown;
+  readonly image_key?: unknown;
+  readonly file_key?: unknown;
   readonly text?: unknown;
   readonly href?: unknown;
   readonly user_name?: unknown;
@@ -52,6 +55,7 @@ function postNode(
   node: PostNode,
   botOpenId: string | null,
   locale: unknown,
+  missed: ReadonlySet<string> | null,
 ): string {
   switch (node.tag) {
     case 'text':
@@ -67,20 +71,20 @@ function postNode(
         ? ''
         : `@${text(node.user_name)}`;
     case 'img':
-    case 'media':
-      return imCopy(locale, 'attachment');
+    case 'media': {
+      const key = text(node.tag === 'img' ? node.image_key : node.file_key);
+      return missed && key && !missed.has(key)
+        ? ''
+        : imCopy(locale, 'attachment');
+    }
     default:
       return text(node.text);
   }
 }
 
-/** A post arrives as `{ title, content }`, or wrapped per language when it was sent with languages. */
-function postWords(
-  parsed: Record<string, unknown>,
-  botOpenId: string | null,
-  locale: unknown,
-): string {
-  const post = Array.isArray(parsed.content)
+/** A post's body, which arrives as `{ title, content }`, or wrapped per language when it was sent with languages. */
+function postOf(parsed: Record<string, unknown>): Record<string, unknown> {
+  return Array.isArray(parsed.content)
     ? parsed
     : ((Object.values(parsed).find(
         (value) =>
@@ -88,36 +92,132 @@ function postWords(
           value !== null &&
           Array.isArray((value as Record<string, unknown>).content),
       ) as Record<string, unknown> | undefined) ?? {});
-  const lines = (Array.isArray(post.content) ? post.content : []) as unknown[];
+}
+
+function postLines(post: Record<string, unknown>): PostNode[][] {
+  return (Array.isArray(post.content) ? post.content : []).map((line) =>
+    Array.isArray(line) ? (line as PostNode[]) : [],
+  );
+}
+
+function postWords(
+  parsed: Record<string, unknown>,
+  botOpenId: string | null,
+  locale: unknown,
+  missed: ReadonlySet<string> | null,
+): string {
+  const post = postOf(parsed);
   return [
     text(post.title),
-    ...lines.map((line) =>
-      (Array.isArray(line) ? (line as PostNode[]) : [])
-        .map((node) => postNode(node, botOpenId, locale))
-        .join(''),
+    ...postLines(post).map((line) =>
+      line.map((node) => postNode(node, botOpenId, locale, missed)).join(''),
     ),
   ]
     .filter(Boolean)
     .join('\n');
 }
 
+/** An image or file a message holds: its key, how Feishu serves it, and the name it came with, if any. */
+export interface FeishuFileRef {
+  readonly key: string;
+  readonly type: 'image' | 'file';
+  readonly name: string | null;
+  /** What it is, for naming one that came without a name. */
+  readonly kind: 'image' | 'video' | 'audio' | 'file';
+}
+
+/** The images and files a message holds, in order. A sticker or a folder cannot be downloaded, so holds none. */
+export function messageFiles(
+  messageType: string,
+  content: string,
+): readonly FeishuFileRef[] {
+  const parsed = parse(content);
+  const name = text(parsed.file_name) || null;
+  const imageKey = text(parsed.image_key);
+  const fileKey = text(parsed.file_key);
+  switch (messageType) {
+    case 'image':
+      return imageKey
+        ? [{ key: imageKey, type: 'image', name: null, kind: 'image' }]
+        : [];
+    case 'file':
+    case 'media':
+    case 'audio':
+      return fileKey
+        ? [
+            {
+              key: fileKey,
+              type: 'file',
+              name,
+              kind:
+                messageType === 'media'
+                  ? 'video'
+                  : messageType === 'audio'
+                    ? 'audio'
+                    : 'file',
+            },
+          ]
+        : [];
+    case 'post':
+      return postLines(postOf(parsed)).flatMap((line) =>
+        line.flatMap((node): FeishuFileRef[] => {
+          if (node.tag === 'img' && text(node.image_key))
+            return [
+              {
+                key: text(node.image_key),
+                type: 'image',
+                name: null,
+                kind: 'image',
+              },
+            ];
+          if (node.tag === 'media' && text(node.file_key))
+            return [
+              {
+                key: text(node.file_key),
+                type: 'file',
+                name: null,
+                kind: 'video',
+              },
+            ];
+          return [];
+        }),
+      );
+    default:
+      return [];
+  }
+}
+
+/**
+ * What a message says, for its ticket. `missed` holds the keys of its files the ticket could not keep, each said to
+ * exist where it was; without it (null) no file is kept, so every one is. A message of files only that were all kept
+ * says that a file was sent.
+ */
 export function messageWords(input: {
   readonly messageType: string;
   readonly content: string;
   readonly mentions: readonly FeishuMention[];
   readonly botOpenId: string | null;
   readonly locale: unknown;
+  readonly missed?: ReadonlySet<string> | null;
 }): string {
   const { messageType, content, mentions, botOpenId, locale } = input;
+  const missed = input.missed ?? null;
   const parsed = parse(content);
   const words =
     messageType === 'text'
       ? withMentions(text(parsed.text), mentions, botOpenId)
       : messageType === 'post'
-        ? postWords(parsed, botOpenId, locale)
+        ? postWords(parsed, botOpenId, locale, missed)
         : '';
   const trimmed = words.trim();
   if (trimmed) return trimmed;
+  const files = messageFiles(messageType, content);
+  if (missed && files.length) {
+    // Words of their own only when one is not kept: a post's are said where they were, and are words already.
+    if (files.every((file) => !missed.has(file.key)))
+      return imCopy(locale, 'fileOnly');
+    return imCopy(locale, 'attachment');
+  }
   return messageType === 'text' || messageType === 'post'
     ? ''
     : imCopy(locale, 'nonText', { type: messageType });

@@ -29,6 +29,18 @@ interface Sent {
 const sent: Sent[] = [];
 let replyStatus = { code: 0, msg: 'ok' };
 let threadsSupported = true;
+/** What Feishu answers an upload with: refused, as it is without `im:resource`, when not zero. */
+let uploadStatus = { code: 0, msg: 'ok' };
+const uploads: { path: string; raw: string }[] = [];
+/** The images and files messages hold, by key, as Feishu hands them over. */
+const resources = new Map<
+  string,
+  { type: string; mimeType: string; bytes: Uint8Array }
+>();
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
+  0x52,
+]);
 const chats = new Map<string, { name: string; external: boolean }>();
 
 beforeAll(async () => {
@@ -61,6 +73,37 @@ beforeAll(async () => {
       }
       if (url.pathname === '/open-apis/bot/v3/info') {
         answer({ code: 0, bot: { open_id: BOT, app_name: 'Support Bot' } });
+        return;
+      }
+      if (
+        url.pathname === '/open-apis/im/v1/images' ||
+        url.pathname === '/open-apis/im/v1/files'
+      ) {
+        if (uploadStatus.code) {
+          answer(uploadStatus);
+          return;
+        }
+        uploads.push({ path: url.pathname, raw });
+        answer({
+          code: 0,
+          data: url.pathname.endsWith('/images')
+            ? { image_key: `img_up_${uploads.length}` }
+            : { file_key: `file_up_${uploads.length}` },
+        });
+        return;
+      }
+      const resource = /\/im\/v1\/messages\/[^/]+\/resources\/([^/]+)$/.exec(
+        url.pathname,
+      );
+      if (resource) {
+        const found = resources.get(decodeURIComponent(resource[1]));
+        if (!found || url.searchParams.get('type') !== found.type) {
+          response.statusCode = 400;
+          answer({ code: 234009, msg: 'external chat not supported' });
+          return;
+        }
+        response.setHeader('content-type', found.mimeType);
+        response.end(Buffer.from(found.bytes));
         return;
       }
       const reply = /\/im\/v1\/messages\/([^/]+)\/reply$/.exec(url.pathname);
@@ -116,6 +159,7 @@ afterAll(async () => {
 beforeEach(() => {
   replyStatus = { code: 0, msg: 'ok' };
   threadsSupported = true;
+  uploadStatus = { code: 0, msg: 'ok' };
 });
 
 const test = createAppTest({
@@ -160,6 +204,23 @@ async function send(
     status: response.status,
     body: (text ? JSON.parse(text) : undefined) as Body,
   };
+}
+
+async function upload(
+  session: Session,
+  name: string,
+  content: Uint8Array,
+  type: string,
+): Promise<string> {
+  const form = new FormData();
+  form.append('file', new File([content], name, { type }));
+  const response = await session.fetch('/supportFiles/uploadOne', {
+    method: 'POST',
+    headers: { origin: 'http://localhost' },
+    body: form,
+  });
+  expect(response.status).toBe(201);
+  return ((await response.json()) as Body).data.record.id as string;
 }
 
 async function person(
@@ -888,11 +949,12 @@ test('a group without threads is answered plainly, rich text and files read sens
     messageType: 'image',
     content: JSON.stringify({ image_key: 'img_2' }),
   });
+  // Neither image is handed over (as an external group's are not), so each is said to be in the group.
   const imageTicket = (await ticketOfMessage(connection, image)).ticketId;
   expect(
     (await send(w.lead, 'GET', `/tickets/${imageTicket}`)).body.data
       .description,
-  ).toContain('image');
+  ).toContain('附件未同步');
 
   // Only a mention says nothing: no ticket from it.
   const empty = await w.say('', { mention: true });
@@ -951,6 +1013,146 @@ test('a group without threads is answered plainly, rich text and files read sens
   ).toBe(204);
   const later = await w.say('解绑后', { mention: true });
   expect((await ticketOfMessage(connection, later)).state).toBe('waiting');
+});
+
+test('files cross both ways: what the thread posts is kept, a reply’s follow its words, and what cannot is said', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  resources.set('img_ok', { type: 'image', mimeType: 'image/png', bytes: PNG });
+  resources.set('file_ok', {
+    type: 'file',
+    mimeType: 'application/octet-stream',
+    bytes: new TextEncoder().encode('paper jam at 10:02'),
+  });
+
+  // An image, a named file, and a post whose image Feishu does not hand over.
+  const image = await w.say('', {
+    rootId: root,
+    messageType: 'image',
+    content: JSON.stringify({ image_key: 'img_ok' }),
+  });
+  const file = await w.say('', {
+    rootId: root,
+    messageType: 'file',
+    content: JSON.stringify({ file_key: 'file_ok', file_name: 'printer.log' }),
+  });
+  const post = await w.say('', {
+    rootId: root,
+    messageType: 'post',
+    content: JSON.stringify({
+      content: [
+        [{ tag: 'text', text: '截图' }],
+        [{ tag: 'img', image_key: 'img_gone' }],
+      ],
+    }),
+  });
+  const entryOf = async (messageId: string) =>
+    (
+      (await connection.query
+        .selectFrom('supportImMessages')
+        .select(['entryId', 'state'])
+        .where('messageId', '=', messageId)
+        .executeTakeFirstOrThrow()) as { entryId: string; state: string }
+    ).entryId;
+  const contentOf = async (messageId: string) =>
+    (
+      (await connection.query
+        .selectFrom('ticketEntries')
+        .select('content')
+        .where('id', '=', await entryOf(messageId))
+        .executeTakeFirstOrThrow()) as { content: string }
+    ).content;
+  const filesOf = async (messageId: string) =>
+    (await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename', 'mimeType'])
+      .where('ownerType', '=', 'ticketEntry')
+      .where('ownerId', '=', await entryOf(messageId))
+      .execute()) as { filename: string; mimeType: string }[];
+  expect(await contentOf(image)).toMatch(/（发送了文件）$/u);
+  expect(await filesOf(image)).toEqual([
+    {
+      filename: expect.stringMatching(/^image-.+\.png$/u),
+      mimeType: 'image/png',
+    },
+  ]);
+  expect(await contentOf(file)).toMatch(/（发送了文件）$/u);
+  expect(await filesOf(file)).toEqual([
+    { filename: 'printer.log', mimeType: 'text/plain' },
+  ]);
+  expect(await contentOf(post)).toMatch(/截图\n\[附件未同步，请到群里查看\]$/u);
+  expect(await filesOf(post)).toEqual([]);
+
+  // A reply's files follow its words into the thread, each its own message: the image as one, the rest as a file.
+  const shot = await upload(w.lead, 'shot.png', PNG, 'image/png');
+  const notes = await upload(
+    w.lead,
+    'notes.txt',
+    new TextEncoder().encode('steps'),
+    'text/plain',
+  );
+  const before = sent.length;
+  const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '请看附件',
+    fileIds: [shot, notes],
+  });
+  expect(replied.status).toBe(201);
+  await w.service.drain();
+  const out = sent.slice(before);
+  expect(out.map((message) => message.body.msg_type)).toEqual([
+    'post',
+    'image',
+    'file',
+  ]);
+  expect(
+    out.every(
+      (message) => message.messageId === root && message.body.reply_in_thread,
+    ),
+  ).toBe(true);
+  expect(new Set(out.map((message) => message.body.uuid)).size).toBe(3);
+  expect(JSON.parse(out[0].body.content as string)).toEqual({
+    zh_cn: { content: [[{ tag: 'md', text: '请看附件' }]] },
+  });
+  expect(JSON.parse(out[1].body.content as string)).toEqual({
+    image_key: expect.stringMatching(/^img_up_/u),
+  });
+  expect(JSON.parse(out[2].body.content as string)).toEqual({
+    file_key: expect.stringMatching(/^file_up_/u),
+  });
+  expect(uploads.at(-1)!.raw).toContain('notes.txt');
+  expect(uploads.at(-1)!.raw).toContain('stream');
+
+  // Refused uploads (no `im:resource`) are not tried again: the words go, then how many files did not.
+  uploadStatus = { code: 99991672, msg: 'Access denied' };
+  const more = await upload(w.lead, 'more.png', PNG, 'image/png');
+  const second = sent.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '再看这张',
+    fileIds: [more],
+  });
+  await w.service.drain();
+  const refused = sent.slice(second);
+  expect(refused.map((message) => message.body.msg_type)).toEqual([
+    'post',
+    'post',
+  ]);
+  expect(refused[1].body.content).toContain('1 个附件未随消息发送');
+  const delivery = (await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'content'])
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow()) as { state: string; content: string };
+  expect(delivery).toEqual({ state: 'sent', content: '再看这张' });
 });
 
 test('handled messages go after a month; what still needs a person stays', async ({

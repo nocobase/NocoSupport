@@ -12,6 +12,30 @@ export type FeishuDomain = keyof typeof FEISHU_DOMAINS;
 /** The group does not support replying in a thread. */
 const THREAD_UNSUPPORTED = 230071;
 
+/** The largest file Feishu takes as a message's file, and the largest it takes as an image. */
+export const FEISHU_FILE_MAX = 30 * 1024 * 1024;
+const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
+/** What Feishu shows as an image; anything else, or a larger image, goes as a file. */
+const IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/tiff',
+  'image/heic',
+]);
+/** Feishu's file types a file is uploaded as; an MP4 or OPUS would have to be sent as video or voice, so goes as `stream`. */
+const FILE_TYPES: Readonly<Record<string, string>> = {
+  pdf: 'pdf',
+  doc: 'doc',
+  docx: 'doc',
+  xls: 'xls',
+  xlsx: 'xls',
+  ppt: 'ppt',
+  pptx: 'ppt',
+};
+
 export const FEISHU_UNREACHABLE = 'UNREACHABLE';
 
 export class FeishuApiError extends Error {
@@ -60,9 +84,21 @@ interface ApiBody {
   readonly bot?: Record<string, unknown>;
 }
 
+/** A refused download's body arrives as bytes, not as the JSON it is. */
+function bodyOf(data: unknown): ApiBody | undefined {
+  if (!(data instanceof Uint8Array)) return data as ApiBody | undefined;
+  try {
+    return JSON.parse(Buffer.from(data).toString('utf8')) as ApiBody;
+  } catch {
+    return undefined;
+  }
+}
+
 function failure(error: unknown): FeishuApiError {
   if (error instanceof FeishuApiError) return error;
-  const body = (error as { response?: { data?: ApiBody } }).response?.data;
+  const body = bodyOf(
+    (error as { response?: { data?: unknown } }).response?.data,
+  );
   if (body?.code !== undefined)
     return new FeishuApiError(
       String(body.code),
@@ -98,6 +134,13 @@ function tokenCache(): lark.Cache {
   };
 }
 
+function keyOf(body: ApiBody, name: 'image_key' | 'file_key'): string {
+  const key = body.data?.[name];
+  if (typeof key !== 'string' || !key)
+    throw new FeishuApiError('UPLOAD_FAILED', 'Feishu kept no upload.');
+  return key;
+}
+
 export class FeishuGateway {
   private readonly client: lark.Client;
 
@@ -123,10 +166,18 @@ export class FeishuGateway {
     url: string,
     data?: unknown,
     params?: Record<string, string>,
+    // A multipart upload's header, or a download's bytes with their headers, passed on to the SDK's request.
+    extra?: Record<string, unknown>,
   ): Promise<ApiBody> {
     let body: ApiBody;
     try {
-      body = await this.client.request<ApiBody>({ method, url, data, params });
+      body = await this.client.request<ApiBody>({
+        method,
+        url,
+        data,
+        params,
+        ...extra,
+      });
     } catch (error) {
       throw failure(error);
     }
@@ -207,17 +258,105 @@ export class FeishuGateway {
     readonly text: string;
     readonly uuid: string;
   }): Promise<string> {
+    return this.replyWith(
+      input.messageId,
+      'post',
+      { zh_cn: { content: [[{ tag: 'md', text: input.text }]] } },
+      input.uuid,
+    );
+  }
+
+  /**
+   * Replies with a file, in its thread: an image Feishu can show as one, anything else as a file. The file is uploaded
+   * first, which needs the `im:resource` scope.
+   */
+  async replyFile(input: {
+    readonly messageId: string;
+    readonly file: {
+      readonly filename: string;
+      readonly mimeType: string;
+      readonly bytes: Uint8Array;
+    };
+    readonly uuid: string;
+  }): Promise<string> {
+    const { filename, mimeType, bytes } = input.file;
+    const data = Buffer.from(bytes);
+    if (IMAGE_TYPES.has(mimeType) && data.length <= FEISHU_IMAGE_MAX) {
+      const uploaded = await this.call(
+        'POST',
+        '/open-apis/im/v1/images',
+        { image_type: 'message', image: data },
+        undefined,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+      return this.replyWith(
+        input.messageId,
+        'image',
+        { image_key: keyOf(uploaded, 'image_key') },
+        input.uuid,
+      );
+    }
+    const ext = /\.([^.]+)$/u.exec(filename)?.[1]?.toLowerCase() ?? '';
+    const uploaded = await this.call(
+      'POST',
+      '/open-apis/im/v1/files',
+      {
+        file_type: FILE_TYPES[ext] ?? 'stream',
+        file_name: filename,
+        file: data,
+      },
+      undefined,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return this.replyWith(
+      input.messageId,
+      'file',
+      { file_key: keyOf(uploaded, 'file_key') },
+      input.uuid,
+    );
+  }
+
+  /**
+   * An image or file a message holds, with the type Feishu serves it as. Needs the `im:message:readonly` scope, and the
+   * bot in the message's group; Feishu does not hand over an external group's files.
+   */
+  async resource(input: {
+    readonly messageId: string;
+    readonly key: string;
+    readonly type: 'image' | 'file';
+  }): Promise<{ readonly bytes: Buffer; readonly mimeType: string }> {
+    const answer = (await this.call(
+      'GET',
+      `/open-apis/im/v1/messages/${encodeURIComponent(input.messageId)}/resources/${encodeURIComponent(input.key)}`,
+      undefined,
+      { type: input.type },
+      { responseType: 'arraybuffer', $return_headers: true },
+    )) as { data?: unknown; headers?: Record<string, unknown> };
+    const header = answer.headers?.['content-type'];
+    return {
+      bytes: Buffer.from(answer.data as ArrayBuffer),
+      mimeType:
+        typeof header === 'string'
+          ? header.split(';')[0].trim()
+          : 'application/octet-stream',
+    };
+  }
+
+  private async replyWith(
+    messageId: string,
+    msgType: 'post' | 'image' | 'file',
+    content: unknown,
+    uuid: string,
+  ): Promise<string> {
     const send = (replyInThread: boolean) =>
       this.call(
         'POST',
-        `/open-apis/im/v1/messages/${encodeURIComponent(input.messageId)}/reply`,
+        `/open-apis/im/v1/messages/${encodeURIComponent(messageId)}/reply`,
         {
-          msg_type: 'post',
-          content: JSON.stringify({
-            zh_cn: { content: [[{ tag: 'md', text: input.text }]] },
-          }),
+          msg_type: msgType,
+          content: JSON.stringify(content),
           reply_in_thread: replyInThread,
-          uuid: input.uuid.slice(0, 50),
+          uuid: uuid.slice(0, 50),
         },
       );
     let body: ApiBody;

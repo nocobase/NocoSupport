@@ -18,6 +18,8 @@ const enUS = {
         'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these three.',
       threadScope:
         'So that customers can carry on in a thread without mentioning the bot, add this one too. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.',
+      fileScopes:
+        'So that images and files pass between the group and its ticket, add these two: the first sends a reply’s attachments into the group, the second keeps the images and files posted there on the ticket. Without them only words pass, and each side is told a file stayed behind. Feishu does not hand over the files of an external group, so those stay in the group.',
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:

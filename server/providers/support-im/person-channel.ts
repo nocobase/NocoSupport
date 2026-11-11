@@ -3,15 +3,9 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
-import {
-  FILES_ACCESS_PATH,
-  FILES_COLLECTION,
-  FILES_DISK,
-  uploadRefusal,
-} from '../../support/files.js';
 import { imCopy } from '../../support/im-outbox.js';
-import { readSetting } from '../../support/settings.js';
 import { reopenWithinDays } from '../../support/tickets.js';
+import { storeImFiles } from './files.js';
 import { ImChannelService, str, type ImLogger, type Row } from './service.js';
 
 // A channel where one customer talks to you alone, with no group and no thread: the customer stands as the group. A message
@@ -71,40 +65,12 @@ export abstract class PersonChannelService extends ImChannelService {
     return Promise.resolve(null);
   }
 
-  protected override async storeFiles(
+  protected override storeFiles(
     connection: DatabaseConnection,
     app: Row,
     files: readonly File[],
     owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
   ): Promise<void> {
-    if (!files.length) return;
-    const policy = (await readSetting(connection, 'uploads')).values;
-    for (const file of files) {
-      const repository = this.files.repository(FILES_COLLECTION, {
-        transaction: connection,
-        disk: FILES_DISK,
-        accessPath: FILES_ACCESS_PATH,
-        policy: {
-          read: true,
-          create: {
-            scope: true,
-            defaults: { uploadedById: str(app.serviceUserId) },
-          },
-          update: false,
-          delete: false,
-        },
-      });
-      const { record } = await repository.uploadOne({ file });
-      const refusal = await uploadRefusal(record as unknown as Row, policy);
-      if (refusal) throw new Error(refusal.reason);
-      await connection.repository(FILES_COLLECTION).updateOne({
-        filter: { id: record.id },
-        values: {
-          ownerType: owner.type,
-          ownerId: owner.id,
-          attachedAt: new Date(),
-        },
-      });
-    }
+    return storeImFiles(this.files, connection, app, files, owner, 'throw');
   }
 }

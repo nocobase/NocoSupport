@@ -49,6 +49,7 @@ export function feishuSteps(
       ],
     },
     { key: 'threadScope', copy: ['im:message.group_msg'] },
+    { key: 'fileScopes', copy: ['im:resource', 'im:message:readonly'] },
     'credentials',
     { key: 'events', copy: ['im.message.receive_v1'] },
     'publish',
