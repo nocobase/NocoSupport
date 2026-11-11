@@ -623,7 +623,7 @@ it('lists processed mail with the ticket it went into: the row opens the mail, t
   });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+    await screen.findByRole('link', { name: enUS.mail.processedTab }),
   );
   const ticket = await screen.findByRole('link', { name: '#1679 Login help' });
   expect(ticket).toHaveAttribute('href', '/tickets/all/ticket-1');
@@ -680,7 +680,7 @@ it('says how processed mail went in: on its own or by whose hand', async () => {
   });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('tab', { name: enUS.mail.processedTab }),
+    await screen.findByRole('link', { name: enUS.mail.processedTab }),
   );
   expect(await screen.findByText(enUS.mail.autoCreated)).toBeInTheDocument();
   expect(screen.getByText(enUS.mail.autoAdded)).toBeInTheDocument();
@@ -713,24 +713,25 @@ it('filters the list by support mailbox and reason, in the address', async () =>
       return answers(call);
     },
   });
-  const user = userEvent.setup();
   await screen.findByRole('link', { name: pending.subject });
-  await user.click(
-    screen.getByRole('combobox', { name: enUS.mail.filterMailbox }),
+  // In the Filters menu, as on the other lists: each filter opens its values beside it.
+  const choose = async (filter: string, value: string) => {
+    // Picking a value leaves the menu open, so it is opened only when closed.
+    if (!screen.queryAllByRole('menu').length)
+      await userEvent.click(screen.getByRole('button', { name: /^Filters/u }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: filter }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: value }),
+    );
+  };
+  // A mailbox by its name, its address on a muted line under it.
+  await choose(
+    enUS.mail.filterMailbox,
+    `${mailbox.displayName}${mailbox.address}`,
   );
-  await user.click(
-    await screen.findByRole('option', {
-      name: `${mailbox.displayName} <${mailbox.address}>`,
-    }),
-  );
-  await user.click(
-    screen.getByRole('combobox', { name: enUS.mail.filterReason }),
-  );
-  await user.click(
-    await screen.findByRole('option', {
-      name: enUS.mail.reasons.MAIL_SENDER_UNKNOWN,
-    }),
-  );
+  await choose(enUS.mail.filterReason, enUS.mail.reasons.MAIL_SENDER_UNKNOWN);
   await waitFor(() =>
     expect(lists.at(-1)).toMatchObject({
       view: 'pending',
@@ -738,8 +739,8 @@ it('filters the list by support mailbox and reason, in the address', async () =>
       reason: 'MAIL_SENDER_UNKNOWN',
     }),
   );
-  await user.click(
-    screen.getByRole('button', { name: enUS.mail.clearFilters }),
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: enUS.support.filters.clear }),
   );
   await waitFor(() => expect(lists.at(-1)).not.toHaveProperty('reason'));
   expect(lists.at(-1)).not.toHaveProperty('mailboxId');
@@ -811,7 +812,7 @@ it('lists ignored mail apart and processes one again from its page', async () =>
   });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('tab', { name: enUS.mail.ignoredTab }),
+    await screen.findByRole('link', { name: enUS.mail.ignoredTab }),
   );
   // Why it was ignored: by a person, under a column saying so.
   expect(await screen.findByText(enUS.mail.ignoredByPerson)).toBeVisible();

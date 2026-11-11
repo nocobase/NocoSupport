@@ -2,10 +2,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { MailIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
-import { Outlet, useLocation, useSearchParams } from 'react-router';
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
+import { type FilterDimension, FilterMenu } from '#components/filter-menu';
 import { PageHeader } from '#components/page-header';
 import {
   Empty,
@@ -15,7 +16,6 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
@@ -30,8 +30,6 @@ import {
 } from './pending-rows.js';
 import type { PendingMail } from './types.js';
 import { useMailReason } from './use-mail-reason.js';
-import { FilterSelect } from '../tickets/filter-select.js';
-import { Button } from '#components/ui/button';
 
 // What each view can be filtered by besides the mailbox: why mail waits, why it was ignored, how it was handled.
 const REASON_OPTIONS: Record<'pending' | 'ignored' | 'processed', string[]> = {
@@ -148,68 +146,54 @@ export default function PendingMailPage(): ReactElement {
     onPaginationChange: setPagination,
   });
 
-  // The filters' row: which support mailbox, and the reason (or how it was handled) the view knows.
-  const filters = (
-    <div className='flex flex-wrap items-center gap-2'>
-      <FilterSelect
-        value={mailboxId}
-        allLabel={t('mail.allMailboxes')}
-        groups={[
-          {
-            options: (mailboxes.data?.data ?? []).map((m) => ({
-              value: m.id,
-              label: m.displayName
-                ? `${m.displayName} <${m.address}>`
-                : m.address,
-            })),
-          },
-        ]}
-        onChange={(value) => setFilter('mailbox', value)}
-        aria-label={t('mail.filterMailbox')}
-        className='w-full sm:w-64'
-      />
-      <FilterSelect
-        value={reason}
-        allLabel={t(
-          view === 'processed' ? 'mail.allHandling' : 'mail.allReasons',
-        )}
-        groups={[
-          {
-            options: reasonOptions.map((value) => ({
-              value,
-              label: reasonLabel(value),
-            })),
-          },
-        ]}
-        onChange={(value) => setFilter('reason', value)}
-        aria-label={t(
-          view === 'processed' ? 'mail.filterHandling' : 'mail.filterReason',
-        )}
-        className='w-full sm:w-56'
-      />
-      {filtered ? (
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          onClick={() => {
-            setPagination((p) => ({ ...p, pageIndex: 0 }));
-            setParams(
-              (old) => {
-                const result = new URLSearchParams(old);
-                result.delete('mailbox');
-                result.delete('reason');
-                return result;
-              },
-              { replace: true },
-            );
-          }}
-        >
-          {t('mail.clearFilters')}
-        </Button>
-      ) : null}
-    </div>
-  );
+  // The filters, in the Filters menu as on the other lists: which support mailbox, and the reason (or how it was
+  // handled) the view knows.
+  const filterDimensions: FilterDimension[] = [
+    {
+      key: 'mailbox',
+      label: t('mail.filterMailbox'),
+      // A mailbox by its name, its address muted under it; by its address alone when it has no name.
+      options: (mailboxes.data?.data ?? []).map((m) => ({
+        value: m.id,
+        label: m.displayName || m.address,
+        ...(m.displayName ? { description: m.address } : {}),
+      })),
+      value: mailboxId ?? null,
+      onChange: (value) => setFilter('mailbox', value),
+    },
+    {
+      key: 'reason',
+      label: t(
+        view === 'processed' ? 'mail.filterHandling' : 'mail.filterReason',
+      ),
+      options: reasonOptions.map((value) => ({
+        value,
+        label: reasonLabel(value),
+      })),
+      value: reason ?? null,
+      onChange: (value) => setFilter('reason', value),
+    },
+  ];
+  // A view's address: a reason belongs to its view; the mailbox holds across them.
+  const viewSearch = (tab: 'pending' | 'processed' | 'ignored') => {
+    const result = new URLSearchParams(params);
+    if (tab === 'pending') result.delete('view');
+    else result.set('view', tab);
+    result.delete('reason');
+    return result.toString();
+  };
+  const clearFilters = () => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+    setParams(
+      (old) => {
+        const result = new URLSearchParams(old);
+        result.delete('mailbox');
+        result.delete('reason');
+        return result;
+      },
+      { replace: true },
+    );
+  };
 
   let content: ReactElement;
   if (request.error) {
@@ -288,56 +272,42 @@ export default function PendingMailPage(): ReactElement {
         <PageHeader
           title={t('mail.pending')}
           description={t('mail.pendingHint')}
-          // Beside the page's name: which mail.
+          // Beside the page's name: the filters, then which mail.
           actions={
             <>
               {request.loading && rows !== undefined ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
-              {/* A segmented switch between the lists, as the views of a page. */}
-              <Tabs
-                value={view}
-                onValueChange={(chosen) => {
-                  const value = String(chosen);
-                  if (
-                    value !== 'pending' &&
-                    value !== 'ignored' &&
-                    value !== 'processed'
-                  )
-                    return;
-                  setPagination((p) => ({ ...p, pageIndex: 0 }));
-                  setParams(
-                    (old) => {
-                      const result = new URLSearchParams(old);
-                      if (value === 'pending') result.delete('view');
-                      else result.set('view', value);
-                      // A reason belongs to its view; the mailbox holds across them.
-                      result.delete('reason');
-                      return result;
-                    },
-                    { replace: true },
-                  );
-                }}
+              <FilterMenu
+                dimensions={filterDimensions}
+                onClear={clearFilters}
+              />
+              {/* The lists as the page's views, right of the filters: a framed switch on the page's own ground, so it
+                  stands out from the header's tint, the current view in the accent the sidebar marks its current
+                  page with. Links, in the address, so a mail opened from one returns to it. */}
+              <nav
+                aria-label={t('mail.pendingView')}
+                className='flex h-8 items-center gap-0.5 rounded-lg border bg-background p-0.5'
               >
-                <TabsList aria-label={t('mail.pendingView')}>
-                  <TabsTrigger value='pending'>
-                    {t('mail.pendingTab')}
-                  </TabsTrigger>
-                  <TabsTrigger value='processed'>
-                    {t('mail.processedTab')}
-                  </TabsTrigger>
-                  <TabsTrigger value='ignored'>
-                    {t('mail.ignoredTab')}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+                {(['pending', 'processed', 'ignored'] as const).map((tab) => (
+                  <Link
+                    key={tab}
+                    className='flex h-full items-center rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground'
+                    aria-current={view === tab ? 'page' : undefined}
+                    replace
+                    to={{ search: viewSearch(tab) }}
+                    onClick={() =>
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }
+                  >
+                    {t(`mail.${tab}Tab`)}
+                  </Link>
+                ))}
+              </nav>
             </>
           }
         />
-        <div className='flex flex-col gap-4'>
-          {filters}
-          {content}
-        </div>
+        <div className='flex flex-col gap-4'>{content}</div>
       </PageContainer>
       <Outlet
         context={{

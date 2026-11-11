@@ -34,6 +34,8 @@ export interface FilterDimension {
   readonly options: readonly {
     readonly value: string;
     readonly label: string;
+    /** A muted second line under the label in the menu (a mailbox's address); the applied chip shows the label alone. */
+    readonly description?: string;
     /** Marks the option where a mark of its own tells it apart faster than its name. */
     readonly icon?: ReactNode;
   }[];
@@ -232,7 +234,16 @@ export function FilterMenu({
                         value={option.value}
                       >
                         {option.icon}
-                        {option.label}
+                        {option.description ? (
+                          <span className='flex min-w-0 flex-col'>
+                            <span>{option.label}</span>
+                            <span className='text-xs break-all text-muted-foreground'>
+                              {option.description}
+                            </span>
+                          </span>
+                        ) : (
+                          option.label
+                        )}
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
