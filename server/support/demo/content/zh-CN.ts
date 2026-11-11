@@ -4723,8 +4723,8 @@ const content: DemoContent = {
       notes: [],
       jira: { number: 299, lost: true },
     },
-    // NocoBase's own engineering work, tracked on NocoBase Studio: one followed, one done, and one whose issue was
-    // deleted there.
+    // NocoBase's own engineering work, tracked on NocoBase Studio: one followed, one done, one whose issue was deleted
+    // there, and the administrator's own.
     {
       key: 'agentStuckStudio',
       title: 'Agent 任务卡在“执行中”时超时并说明原因',
@@ -4764,6 +4764,19 @@ const content: DemoContent = {
       dueHours: 48,
       notes: [],
       studio: { number: 1379, lost: true },
+    },
+    {
+      key: 'runnerLogStudio',
+      title: 'Agent 任务页能按时间筛选 Runner 日志并下载',
+      description:
+        '排查卡住的 Agent 任务时，要在几千行 Runner 日志里翻找断线前后的记录。在任务页按时间段筛选日志，并能下载筛选结果发给研发。',
+      owner: 'admin',
+      createdBy: 'agentB',
+      tickets: ['agentTaskStuck'],
+      createdHoursAgo: 4,
+      dueHours: 36,
+      notes: [],
+      studio: { number: 1388, assignee: '周岩' },
     },
     // The administrator's own work, beside the tickets that go to them: due soon, overdue, under way and done.
     {

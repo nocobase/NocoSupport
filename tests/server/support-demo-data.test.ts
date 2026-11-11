@@ -488,6 +488,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1386',
       syncStatus: 'synced',
     },
+    {
+      status: 'todo',
+      externalKey: 'nb-1388',
+      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1388',
+      syncStatus: 'synced',
+    },
   ]);
   expect((await send(lead, 'GET', '/supportStudio')).body.data).toMatchObject({
     configured: true,
