@@ -198,6 +198,39 @@ export class SupportMailService {
     readonly mail: MailService,
     readonly files: ServerFileRepositoryManager,
   ) {}
+
+  /**
+   * Puts an acknowledgement into the customer's language before it is sent: the agents' (`SupportAgentService`), set
+   * by their provider, since they depend on this service and not the other way round. Absent, or null, it goes as
+   * written.
+   */
+  private acknowledgementTranslator?: (input: {
+    readonly ticketId: string;
+    readonly text: string;
+  }) => Promise<string | null>;
+
+  translateAcknowledgementsWith(
+    translator: (input: {
+      readonly ticketId: string;
+      readonly text: string;
+    }) => Promise<string | null>,
+  ): void {
+    this.acknowledgementTranslator = translator;
+  }
+
+  /** The acknowledgement in the customer's language when it can be had, else as written; never a failure. */
+  private async acknowledgementText(
+    ticketId: string,
+    text: string,
+  ): Promise<string> {
+    if (!this.acknowledgementTranslator || !text.trim()) return text;
+    try {
+      return (await this.acknowledgementTranslator({ ticketId, text })) ?? text;
+    } catch {
+      return text;
+    }
+  }
+
   async drain(): Promise<void> {
     await Promise.allSettled([
       ...this.consuming.values(),
@@ -1854,10 +1887,11 @@ export class SupportMailService {
             attachmentIds.push(uploaded.id);
           }
         }
-        // A reply was written in the reply box, in Markdown; an acknowledgement is the mailbox's plain text.
+        // A reply was written in the reply box, in Markdown; an acknowledgement is the mailbox's plain text, put into the
+        // customer's language once, as the mail is put together, and kept so with it.
         const body = key.startsWith('ack:')
           ? quotingMail(
-              str(row.text),
+              await this.acknowledgementText(str(row.ticketId), str(row.text)),
               original && {
                 from: envelopeOf(original).from,
                 at: dateOf(original.receivedAt ?? original.sentAt),

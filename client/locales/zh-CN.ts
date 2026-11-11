@@ -963,6 +963,7 @@ const zhCN: AppResource = {
       nextStep: '下一步',
       translate: '翻译',
       translateReply: '回复翻译',
+      translateAck: '确认邮件翻译',
     },
     statuses: {
       queued: '排队中',
@@ -1249,7 +1250,7 @@ const zhCN: AppResource = {
       '每行一个：完整地址，如 alerts@vendor.com；或 @域名，如 @newsletter.com，表示该域名下的所有地址（不含子域名）。',
     ignoredSendersInvalid: '以下内容不是有效的地址或 @域名：{{lines}}',
     ackHint:
-      '可在建单后自动发送带工单编号的确认邮件，用什么语言写就以什么语言发送。',
+      '可在建单后自动发送带工单编号的确认邮件。开启“翻译客户消息”后，会翻译成客户来信的语言再发送；翻译不成时按这里的原文发送。',
     sendAck: '新工单自动发送确认邮件',
     ackOn: '建单后自动发送',
     ackOff: '不发送',

@@ -1011,6 +1011,7 @@ const enUS = {
       nextStep: 'Next step',
       translate: 'Translation',
       translateReply: 'Reply translation',
+      translateAck: 'Acknowledgement translation',
     },
     statuses: {
       queued: 'Queued',
@@ -1315,7 +1316,7 @@ const enUS = {
       'One per line: a full address such as alerts@vendor.com, or @domain such as @newsletter.com for every address at that domain (not its subdomains).',
     ignoredSendersInvalid: 'Not an address or @domain: {{lines}}',
     ackHint:
-      'Optionally confirm receipt with the new ticket number. It is sent as written, in whatever language you write it.',
+      'Optionally confirm receipt with the new ticket number. With customer messages translated, it is translated into the language the customer wrote in before it is sent, and sent as written when that cannot be done.',
     sendAck: 'Send an acknowledgement for new tickets',
     ackOn: 'Sent for new tickets',
     ackOff: 'Not sent',

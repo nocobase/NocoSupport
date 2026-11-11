@@ -923,6 +923,44 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
   );
 });
 
+test('an acknowledgement goes in the language the translator gives, and as written when it gives none or fails', async ({
+  testApp,
+}) => {
+  const w = await world(testApp, { ack: true });
+  const saved = await send(
+    w.admin,
+    'PUT',
+    `/supportMailboxes/${w.mailbox.id}`,
+    { ...w.config, ack: '您的编号 #{{number}}' },
+  );
+  expect(saved.status).toBe(200);
+  const asked: { ticketId: string; text: string }[] = [];
+  w.service.translateAcknowledgementsWith(async (input) => {
+    asked.push(input);
+    return input.text.replace('您的编号', 'Your ticket');
+  });
+  const first = w.message({ text: 'Hello, the export fails.' });
+  await w.poll();
+  const [link] = await w.rows('supportMailMessages', {
+    messageId: first.message.id,
+  });
+  const [ticket] = await w.rows('tickets', { id: String(link!.ticketId) });
+  expect(asked).toEqual([
+    { ticketId: String(ticket!.id), text: `您的编号 #${ticket!.number}` },
+  ]);
+  expect(w.sent[0]!.text).toMatch(
+    new RegExp(`^Your ticket #${ticket!.number}\\n`, 'u'),
+  );
+
+  // No translation, or a translator that throws: the acknowledgement as written.
+  w.service.translateAcknowledgementsWith(() =>
+    Promise.reject(new Error('down')),
+  );
+  w.message({ text: 'Another question.', subject: 'Another' });
+  await w.poll();
+  expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+});
+
 test('a reply joins its ticket with what it newly says, the earlier mail it quotes hidden; a forwarded mail opening one keeps it all', async ({
   testApp,
 }) => {

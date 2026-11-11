@@ -85,6 +85,8 @@ import {
 } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
+  acknowledgementRequest,
+  parseAcknowledgement,
   parseReplyTranslation,
   parseTranslation,
   repeatedTranslation,
@@ -107,6 +109,8 @@ type Row = Record<string, unknown>;
 const BATCH = 5;
 export const MOST_ATTEMPTS = 3;
 const MODEL_TIMEOUT_MS = 90_000;
+/** How long an acknowledgement waits for its translation before it goes as written. */
+const ACKNOWLEDGEMENT_TIMEOUT_MS = 15_000;
 /** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
 const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
@@ -463,6 +467,80 @@ export class SupportAgentService {
     }
   }
 
+  /**
+   * The mailbox's acknowledgement of a new ticket in the customer's language, while translating is on: the language the
+   * ticket knows, else the one found in what they wrote. A run on the word of whoever turned the agents on, carried out
+   * at once and briefly, since the mail waits for it. Null, never a failure, when it cannot be had in time: the
+   * acknowledgement then goes as written.
+   */
+  async translateAcknowledgement(input: {
+    readonly ticketId: string;
+    readonly text: string;
+  }): Promise<string | null> {
+    const setting = await readSetting(this.root(), 'agent');
+    const { values } = setting;
+    if (!values.enabled || values.translate === 'off' || !values.model)
+      return null;
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .select(['title', 'description', 'customerLanguage'])
+      .where('id', '=', input.ticketId)
+      .executeTakeFirst();
+    if (!ticket) return null;
+    const known = str(ticket.customerLanguage) || null;
+    const skill = await this.skill('reply-translation');
+    const now = new Date();
+    const id = sortableId();
+    await this.root()
+      .query.insertInto('supportAgentRuns')
+      .values({
+        id,
+        capability: 'translateAck',
+        ticketId: input.ticketId,
+        status: 'running' satisfies AgentRunStatus,
+        settingVersion: setting.version,
+        authorizedById: setting.updatedById,
+        attempts: 1,
+        nextAttemptAt: now,
+        startedAt: now,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        modelService: values.model.modelService,
+        model: values.model.model,
+        skillVersion: skill.version,
+        createdAt: now,
+      })
+      .execute();
+    try {
+      const { text } = await this.gateway().generate({
+        ...acknowledgementRequest(
+          skill.text,
+          input.text,
+          { title: str(ticket.title), text: str(ticket.description) },
+          known,
+        ),
+        model: values.model,
+        source: 'nocosupport.translateAck',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(ACKNOWLEDGEMENT_TIMEOUT_MS),
+      });
+      const result = parseAcknowledgement(text);
+      await this.finish(id, 'succeeded', null, result);
+      return result.text;
+    } catch (error) {
+      const code = failureCodeOf(error);
+      this.logger.warn(
+        {
+          runId: id,
+          code,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'An acknowledgement could not be translated; it goes as written.',
+      );
+      await this.finish(id, 'failed', code);
+      return null;
+    }
+  }
+
   /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
   private async prepare(
     run: Row,
@@ -479,8 +557,12 @@ export class SupportAgentService {
   } | null> {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
-    // Carried out while its colleague waited: one whose process was lost is not taken up again.
-    if (run.capability === 'translateReply') return null;
+    // Carried out while someone waited: one whose process was lost is not taken up again.
+    if (
+      run.capability === 'translateReply' ||
+      run.capability === 'translateAck'
+    )
+      return null;
     if (run.capability === 'translate') {
       const entryId = str(run.sourceEntryId) || null;
       const skill = await this.skill('message-translation');

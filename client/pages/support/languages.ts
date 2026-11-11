@@ -33,6 +33,8 @@ export function useLanguageName(): (tag: string) => string {
     names = null;
   }
   return (tag) => {
+    // A value from an older server, or none yet, reads as nothing rather than failing the page.
+    if (typeof tag !== 'string' || !tag) return '';
     const [primary = tag, ...rest] = tag.split('-');
     const traditional = rest.some((part) =>
       ['hant', 'tw', 'hk', 'mo'].includes(part.toLowerCase()),

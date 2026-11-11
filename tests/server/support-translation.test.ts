@@ -551,3 +551,87 @@ test('with translating off a reply is not translated', async ({ testApp }) => {
   expect(refused.status).toBe(400);
   expect(refused.body.error.reason).toBe('AGENT_OFF');
 });
+
+test('an acknowledgement goes in the customer’s language, and as written when it cannot be had', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn();
+  const ticketId = await newTicket(
+    'Cannot sign in',
+    'Hi, the sign-in page keeps spinning.',
+  );
+  const service = app.container.resolve(supportAgentsToken);
+  const runs = () =>
+    app.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.selectFrom('supportAgentRuns')
+      .select(['status', 'failureCode'])
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'translateAck')
+      .orderBy('id')
+      .execute();
+
+  // Its language not known yet: found in what the customer wrote.
+  model.requests.length = 0;
+  model.answer = {
+    text: JSON.stringify({
+      language: 'en',
+      text: 'Thank you. We have opened ticket #12.',
+    }),
+  };
+  expect(
+    await service.translateAcknowledgement({
+      ticketId,
+      text: '感谢来信，我们已创建工单 #12。',
+    }),
+  ).toBe('Thank you. We have opened ticket #12.');
+  expect(JSON.stringify(model.requests[0]?.messages)).toContain(
+    'the sign-in page keeps spinning',
+  );
+
+  // Once the ticket knows it, that language, and what the customer wrote is not asked again.
+  await send(agent, 'PUT', `/tickets/${ticketId}/customerLanguage`, {
+    language: 'ja',
+  });
+  model.requests.length = 0;
+  model.answer = {
+    text: JSON.stringify({
+      language: 'ja',
+      text: 'チケット #12 を作成しました。',
+    }),
+  };
+  expect(
+    await service.translateAcknowledgement({
+      ticketId,
+      text: '感谢来信，我们已创建工单 #12。',
+    }),
+  ).toBe('チケット #12 を作成しました。');
+  const asked = JSON.stringify(model.requests[0]?.messages);
+  expect(asked).toContain('Japanese');
+  expect(asked).not.toContain('the sign-in page keeps spinning');
+
+  // A model that answers nothing leaves it as written, the run saying why.
+  model.answer = { text: 'no json' };
+  expect(
+    await service.translateAcknowledgement({
+      ticketId,
+      text: '感谢来信，我们已创建工单 #12。',
+    }),
+  ).toBeNull();
+  expect(await runs()).toEqual([
+    { status: 'succeeded', failureCode: null },
+    { status: 'succeeded', failureCode: null },
+    { status: 'failed', failureCode: 'invalidOutput' },
+  ]);
+
+  // With translating off nothing is asked.
+  await turn({ translate: 'off' });
+  model.requests.length = 0;
+  expect(
+    await service.translateAcknowledgement({ ticketId, text: '感谢来信。' }),
+  ).toBeNull();
+  expect(model.requests).toEqual([]);
+});

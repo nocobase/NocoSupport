@@ -63,6 +63,8 @@ function settingsApi(
     grouping: 'suggest',
     review: 'off',
     insights: 'on',
+    translate: 'on',
+    workingLanguage: 'zh-CN',
     customerTrust: bar,
     ...given,
   };
@@ -141,6 +143,8 @@ it('saves the switch with the model and the version it read', async () => {
         grouping: 'suggest',
         review: 'off',
         insights: 'on',
+        translate: 'on',
+        workingLanguage: 'zh-CN',
         customerTrust: bar,
       },
     });
