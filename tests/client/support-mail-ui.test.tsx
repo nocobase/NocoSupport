@@ -27,6 +27,11 @@ import {
 } from '../../client/pages/support/mail/delivery-line.js';
 import { MailEnvelopeLine } from '../../client/pages/support/mail/envelope-line.js';
 import {
+  MailRecipientsContext,
+  useMailRecipientsState,
+} from '../../client/pages/support/mail/recipients.js';
+import { ReplyRecipients } from '../../client/pages/support/mail/recipients-view.js';
+import {
   TicketMailContext,
   useTicketMailState,
 } from '../../client/pages/support/mail/ticket-mail.js';
@@ -1290,6 +1295,132 @@ it('shows a long Cc list in part, with each name beside its address', async () =
   );
   expect(items().slice(3)).toEqual(['dan@example.test,', 'erin@example.test']);
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('says whom a reply by mail goes to, and changes its Cc in place to contacts or any address', async () => {
+  const to = {
+    contactId: 'contact-1',
+    name: 'Ada',
+    address: 'ada@example.test',
+  };
+  const bob = {
+    contactId: 'contact-2',
+    name: 'Bob',
+    address: 'bob@example.test',
+  };
+  const carol = {
+    contactId: null,
+    name: 'Carol',
+    address: 'carol@example.test',
+  };
+  let data = { to, cc: [bob], fromLatestMail: true, options: [carol] };
+  const saved: { cc: { address: string; name?: string }[] }[] = [];
+  function Recipients() {
+    const state = useMailRecipientsState('ticket-1', {
+      enabled: true,
+      canEdit: true,
+      revision: 0,
+    });
+    return (
+      <MailRecipientsContext value={state}>
+        <ReplyRecipients />
+      </MailRecipientsContext>
+    );
+  }
+  await renderSupport(<Recipients />, {
+    route: '/tickets/all/ticket-1',
+    grants,
+    api: (call) => {
+      if (call.method === 'PUT') {
+        const json = call.json as { cc: { address: string; name?: string }[] };
+        saved.push(json);
+        const known = [bob, carol];
+        data = {
+          to,
+          cc: json.cc.map(
+            (item) =>
+              known.find((person) => person.address === item.address) ?? {
+                contactId: null,
+                name: '',
+                address: item.address,
+              },
+          ),
+          fromLatestMail: false,
+          options: known.filter(
+            (person) =>
+              !json.cc.some((item) => item.address === person.address),
+          ),
+        };
+      }
+      return { data };
+    },
+  });
+  const ccLabel = await screen.findByText(enUS.mail.recipients.cc, {
+    selector: 'dt',
+  });
+  expect(
+    screen.getByText(enUS.mail.recipients.to, { selector: 'dt' })
+      .nextElementSibling,
+  ).toHaveTextContent('Ada ada@example.test');
+  expect(ccLabel.nextElementSibling).toHaveTextContent('Bob bob@example.test');
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: enUS.mail.recipients.edit }),
+  );
+  const field = screen.getByRole('combobox', { name: enUS.mail.recipients.cc });
+  // Choosing someone listed keeps whom the ticket already copies.
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Carol/ }));
+  await waitFor(() =>
+    expect(saved.at(-1)).toEqual({
+      cc: [
+        { address: 'bob@example.test', name: 'Bob' },
+        { address: 'carol@example.test', name: 'Carol' },
+      ],
+    }),
+  );
+  // Any address may be typed; text that is no address is not copied.
+  await user.type(field, 'not an address');
+  await user.click(
+    await screen.findByRole('option', {
+      name: enUS.mail.recipients.addAddress.replace('{name}', 'not an address'),
+    }),
+  );
+  expect(
+    await screen.findByText(enUS.mail.recipients.invalidAddress),
+  ).toBeInTheDocument();
+  expect(saved).toHaveLength(1);
+  await user.clear(field);
+  await user.type(field, 'Partner@Example.test');
+  await user.click(
+    await screen.findByRole('option', {
+      name: enUS.mail.recipients.addAddress.replace(
+        '{name}',
+        'Partner@Example.test',
+      ),
+    }),
+  );
+  await waitFor(() =>
+    expect(saved.at(-1)).toEqual({
+      cc: [
+        { address: 'bob@example.test', name: 'Bob' },
+        { address: 'carol@example.test', name: 'Carol' },
+        { address: 'partner@example.test' },
+      ],
+    }),
+  );
+  // Escape only leaves the options: the Cc stays as it is.
+  await user.keyboard('{Escape}{Escape}');
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.recipients.done }),
+  );
+  expect(saved).toHaveLength(2);
+  expect(
+    screen.getByText(enUS.mail.recipients.cc, { selector: 'dt' })
+      .nextElementSibling,
+  ).toHaveTextContent(
+    'Bob bob@example.test,Carol carol@example.test,partner@example.test',
+  );
 });
 
 it('retries a failed incoming message and, processed, names its ticket and closes', async () => {

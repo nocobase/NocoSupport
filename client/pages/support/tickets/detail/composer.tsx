@@ -49,6 +49,7 @@ import {
   usePendingFiles,
 } from '../../attachments/use-pending-files.js';
 import { reasonOf, statusOf, unattachableFiles } from '../../errors.js';
+import { ReplyRecipients } from '../../mail/recipients-view.js';
 import { UnknownOutcome } from '../../unknown-outcome.js';
 import {
   type OriginalAttempt,
@@ -578,6 +579,12 @@ export function Composer({
               </Button>
             )}
           </div>
+          {/* A reply by mail says whom it goes to and is copied to, under what it is. */}
+          {mode === 'reply' && ticket.hasMailThread ? (
+            <div className='-mt-2'>
+              <ReplyRecipients />
+            </div>
+          ) : null}
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) =>

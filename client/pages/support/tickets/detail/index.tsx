@@ -4,6 +4,10 @@ import {
   TicketMailContext,
   useTicketMailState,
 } from '../../mail/ticket-mail.js';
+import {
+  MailRecipientsContext,
+  useMailRecipientsState,
+} from '../../mail/recipients.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -408,6 +412,12 @@ function TicketPageContent({
     canHandle: ticket?.can.handle === true,
     revision: `${request.revision}:${ticket?.version ?? ''}`,
   });
+  // Whom replies by mail go to and are copied to: the composer says it above a reply, the customer card changes the Cc.
+  const mailRecipients = useMailRecipientsState(ticket?.id ?? ticketId, {
+    enabled: Boolean(ticket?.hasMailThread),
+    canEdit: ticket?.can.handle === true,
+    revision: `${request.revision}:${ticket?.version ?? ''}`,
+  });
   const mergeGrant = useCan({
     resource: { type: 'settings', id: 'support.mailOperations' },
     action: 'merge',
@@ -607,7 +617,7 @@ function TicketPageContent({
   } else {
     body = (
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
-      <>
+      <MailRecipientsContext value={mailRecipients}>
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
@@ -722,7 +732,7 @@ function TicketPageContent({
             <SlaCard ticket={ticket} />
           </div>
         </aside>
-      </>
+      </MailRecipientsContext>
     );
   }
 

@@ -31,6 +31,8 @@ import type { Named } from '../../types.js';
 import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
+import { useMailRecipients } from '../../mail/recipients.js';
+import { MailCcSelect } from '../../mail/recipients-view.js';
 import { PRIORITIES } from '../../values.js';
 import { useTicketFormat } from '../format.js';
 import {
@@ -366,6 +368,7 @@ export function CustomerCard({
     fieldMessage,
   });
   const handle = ticket.can.handle && !denied;
+  const mailRecipients = useMailRecipients();
 
   // The services this ticket can use: the company's active ones and the default (loaded while it may be changed).
   const [reloadCount, setReloadCount] = useState(0);
@@ -517,6 +520,19 @@ export function CustomerCard({
           ) : null}
         </span>
       </PropertyRow>
+      {/* Whom replies by mail are copied to, the same list the reply box changes. */}
+      {mailRecipients ? (
+        <PropertyRow
+          htmlFor={`${ID}-cc`}
+          label={
+            <RowLabel saving={mailRecipients.saving}>
+              {t('mail.recipients.cc')}
+            </RowLabel>
+          }
+        >
+          <MailCcSelect id={`${ID}-cc`} state={mailRecipients} />
+        </PropertyRow>
+      ) : null}
       <PropertyRow
         htmlFor={`${ID}-service`}
         label={

@@ -45,9 +45,6 @@ export function DeliveryStatus({
     >
       <MailIcon aria-hidden className='size-3.5' />
       <span aria-hidden>{status}</span>
-      {mail.followers > 0 ? (
-        <span aria-hidden>· {t('mail.sentCc', { count: mail.followers })}</span>
-      ) : null}
     </span>
   );
 }

@@ -731,7 +731,12 @@ export function PropertyMultiSelect({
       itemToStringLabel={labelOf}
       inputValue={input}
       onInputValueChange={setInput}
-      onValueChange={(next: string[]) => void change(next)}
+      // Escape with the options closed would clear every chosen value (Base UI's default); it only leaves the field
+      // here, so a stray key never empties it (application addition).
+      onValueChange={(next: string[], details) => {
+        if (details.reason === 'escape-key') return;
+        void change(next);
+      }}
       // Inline, the options open as editing starts, and closing them ends editing.
       defaultOpen={inline}
       onOpenChange={(open) => {

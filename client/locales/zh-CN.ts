@@ -1310,13 +1310,23 @@ const zhCN: AppResource = {
     retryDelivery: '重试发送',
     sentByMail: '邮件',
     ackSent: '确认邮件{{status}}',
+    recipients: {
+      to: '收件人',
+      cc: '抄送',
+      none: '无',
+      edit: '修改抄送',
+      hint: '默认抄送客户最后一封来信里抄送的人。修改后对之后的回复生效，直到客户再来信。可以直接输入任意邮箱地址，抄送不会把对方加为联系人。',
+      addAddress: '抄送 {name}',
+      invalidAddress: '这不是有效的邮箱地址',
+      done: '完成',
+      noOptions: '输入邮箱地址来抄送',
+      saveFailed: '抄送没有保存',
+    },
     envelope: {
       from: '发件人',
       cc: '抄送',
       ccMore: '还有 {{count}} 位',
     },
-    sentCc_one: '抄送 {{count}} 位联系人',
-    sentCc_other: '抄送 {{count}} 位联系人',
     merge: '合并工单',
     mergeHint:
       '将消息、附件和关注人移入同公司同联系人的另一工单。当前工单会关闭并保留目标链接。',
@@ -1336,6 +1346,7 @@ const zhCN: AppResource = {
       MAIL_SENDER_IGNORED: '按发件人过滤',
       MAIL_CONTACT_EMAIL_DIFFERS:
         '此联系人已使用其他邮箱，请选择其他联系人或新建联系人。',
+      MAIL_CC_INVALID: '不能抄送客服邮箱自己。',
       MAIL_CONTACT_EMAIL_TAKEN: '这家公司已有其他联系人使用发件人的邮箱。',
       MAIL_CONTENT_INCOMPLETE: '正文未能自动下载',
       MAIL_PROCESSING_FAILED: '处理出错，将自动重试',

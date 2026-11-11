@@ -25,6 +25,7 @@ import { inboxRoutes } from './inbox.js';
 import { presetRoutes } from './presets.js';
 import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
+import { mailRecipientRoutes } from './mail-recipients.js';
 import { contactRoutes } from './contacts.js';
 import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
@@ -103,6 +104,10 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     for (const routes of [companyServiceRoutes, serviceRoutes, assigneeRoutes])
       router.route('/', routes(database, authenticate, authorization));
+    router.route(
+      '/',
+      mailRecipientRoutes(database, authenticate, authorization, app.appName),
+    );
     // Resolved on first use: the runtime is a service of the lifecycle provider.
     const runtime = () => app.container.resolve(lifecycleRuntimeToken);
     const parameters = () => app.container.resolve(lifecycleParametersToken);

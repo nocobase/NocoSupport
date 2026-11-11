@@ -1,0 +1,190 @@
+import { randomUUID } from 'node:crypto';
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { expect, vi } from 'vitest';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import { send, world } from '../helpers/support-mail-world.js';
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+test('reading and changing whom mail replies go to needs a session and the ticket', async ({
+  testApp,
+  request,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const username = `ordinary${randomUUID().slice(0, 8)}`;
+  expect(
+    (
+      await send(admin, 'POST', '/users', {
+        username,
+        email: `${username}@example.test`,
+        name: 'Ordinary',
+        password: 'Support-test-123!',
+        roleScopes: { app: [] },
+      })
+    ).status,
+  ).toBe(201);
+  const ordinary = await signIn(testApp, {
+    username,
+    password: 'Support-test-123!',
+  });
+  for (const [method, path, body] of [
+    ['GET', '/tickets/missing/mailRecipients', undefined],
+    ['PUT', '/tickets/missing/mailRecipients/cc', { cc: [] }],
+  ] as const) {
+    expect((await request(path, { method })).status).toBe(401);
+    expect((await send(ordinary, method, path, body)).status).toBe(403);
+  }
+});
+
+test("a reply is copied to whom the customer's latest mail was, or whom a person chose since, until they write again", async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const colleague = (
+    await send(w.admin, 'POST', '/contacts', {
+      companyId: w.company.id,
+      name: 'Colleague',
+      email: `colleague-${w.num}@example.test`,
+      ownerId: w.admin.user.id,
+    })
+  ).body.data;
+  const other = (
+    await send(w.admin, 'POST', '/contacts', {
+      companyId: w.company.id,
+      name: 'Other',
+      email: `other-${w.num}@example.test`,
+      ownerId: w.admin.user.id,
+    })
+  ).body.data;
+  const stranger = `stranger-${w.num}@example.test`;
+  const first = w.message({
+    cc: [
+      { address: colleague.email },
+      { address: stranger.toUpperCase(), name: 'Stranger' },
+      { address: w.mailboxAddress },
+    ],
+  });
+  await w.poll();
+  const [link] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(link!.ticketId);
+  const path = `/tickets/${ticketId}/mailRecipients`;
+  const reply = async (content: string) => {
+    expect(
+      (
+        await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content,
+        })
+      ).status,
+    ).toBe(201);
+  };
+
+  // By default, as replying to all: whom the mail was copied to, a contact or not, never the mailbox.
+  const read = await send(w.admin, 'GET', path);
+  expect(read.status).toBe(200);
+  expect(read.body.data).toEqual({
+    to: {
+      contactId: w.contact.id,
+      name: w.contact.name,
+      address: w.customerEmail,
+    },
+    cc: [
+      { contactId: colleague.id, name: 'Colleague', address: colleague.email },
+      { contactId: null, name: 'Stranger', address: stranger },
+    ],
+    fromLatestMail: true,
+    options: [{ contactId: other.id, name: 'Other', address: other.email }],
+  });
+  await reply('First answer.');
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
+  expect(w.sent[0]!.to).toEqual([{ address: w.customerEmail }]);
+  expect(w.sent[0]!.cc).toEqual([
+    { address: colleague.email },
+    { address: stranger },
+  ]);
+
+  // A support mailbox is refused, and what is no address.
+  const refused = await send(w.admin, 'PUT', `${path}/cc`, {
+    cc: [{ address: w.mailboxAddress }],
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('MAIL_CC_INVALID');
+  expect(
+    (
+      await send(w.admin, 'PUT', `${path}/cc`, {
+        cc: [{ address: 'not an address' }],
+      })
+    ).status,
+  ).toBe(400);
+
+  // A person keeps the stranger and adds a partner no mail named: neither becomes a contact, and the ticket's contact,
+  // sent the reply anyway, is not copied besides.
+  const partner = `Partner-${w.num}@Example.test`;
+  const changed = await send(w.admin, 'PUT', `${path}/cc`, {
+    cc: [
+      { address: stranger, name: 'Stranger' },
+      { address: partner },
+      { address: w.customerEmail },
+    ],
+  });
+  expect(changed.status).toBe(200);
+  expect(changed.body.data).toMatchObject({
+    cc: [
+      { contactId: null, name: 'Stranger', address: stranger },
+      { contactId: null, name: '', address: partner.toLowerCase() },
+    ],
+    fromLatestMail: false,
+  });
+  expect(
+    changed.body.data.options.map((item: { address: string }) => item.address),
+  ).toEqual([colleague.email, other.email]);
+  expect(await w.rows('contacts', { email: stranger })).toEqual([]);
+  expect(await w.rows('contacts', { email: partner.toLowerCase() })).toEqual(
+    [],
+  );
+  await reply('Second answer.');
+  await vi.waitFor(() => expect(w.sent).toHaveLength(2));
+  expect(w.sent[1]!.cc).toEqual([
+    { address: stranger },
+    { address: partner.toLowerCase() },
+  ]);
+
+  // The customer writes again, copying someone else: the replies are copied as that mail was.
+  w.message({
+    inReplyTo: first.message.internetMessageId,
+    references: [first.message.internetMessageId!],
+    subject: 'Re: Help with login',
+    cc: [{ address: other.email }],
+    text: 'Still broken.',
+  });
+  await w.poll();
+  expect(
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id, ticketId }),
+  ).toHaveLength(2);
+  expect((await send(w.admin, 'GET', path)).body.data).toMatchObject({
+    cc: [{ contactId: other.id, name: 'Other', address: other.email }],
+    fromLatestMail: true,
+  });
+  await reply('Third answer.');
+  await vi.waitFor(() => expect(w.sent).toHaveLength(3));
+  expect(w.sent[2]!.cc).toEqual([{ address: other.email }]);
+
+  // Taking everyone off leaves no Cc.
+  expect(
+    (await send(w.admin, 'PUT', `${path}/cc`, { cc: [] })).body.data.cc,
+  ).toEqual([]);
+});

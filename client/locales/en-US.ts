@@ -1390,13 +1390,23 @@ const enUS = {
     retryDelivery: 'Retry email',
     sentByMail: 'Email',
     ackSent: 'Acknowledgement · {{status}}',
+    recipients: {
+      to: 'To',
+      cc: 'Cc',
+      none: 'None',
+      edit: 'Change Cc',
+      hint: "By default, replies are copied to whom the customer's latest mail was copied to. A change holds for later replies until the customer writes again. Type any email address; copying someone does not add them as a contact.",
+      addAddress: 'Copy {name}',
+      invalidAddress: 'That is not a valid email address',
+      done: 'Done',
+      noOptions: 'Type an email address to copy',
+      saveFailed: 'Cc was not saved',
+    },
     envelope: {
       from: 'From',
       cc: 'Cc',
       ccMore: '{{count}} more',
     },
-    sentCc_one: 'copied to {{count}} contact',
-    sentCc_other: 'copied to {{count}} contacts',
     merge: 'Merge ticket',
     mergeHint:
       'Move this conversation, attachments and followers to another ticket for the same company and contact. This ticket will close and point to the destination.',
@@ -1419,6 +1429,7 @@ const enUS = {
       MAIL_SENDER_IGNORED: 'Ignored sender',
       MAIL_CONTACT_EMAIL_DIFFERS:
         'This contact already uses another address. Choose another contact or create one.',
+      MAIL_CC_INVALID: 'A support mailbox cannot be copied.',
       MAIL_CONTACT_EMAIL_TAKEN:
         'Another contact of this company already uses the sender’s address.',
       MAIL_CONTENT_INCOMPLETE: 'Body could not be downloaded automatically',

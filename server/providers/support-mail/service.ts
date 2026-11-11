@@ -27,6 +27,7 @@ import {
   uploadRefusal,
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
+import { readMailRecipients } from '../../support/mail-recipients.js';
 import type { Priority } from '../../support/values.js';
 import { quotingMail, replyMail } from './mail-body.js';
 import {
@@ -1786,17 +1787,6 @@ export class SupportMailService {
           .repository('contacts')
           .findOne({ filter: { id: str(ticket.contactId), employed: true } });
         if (!contact?.email) throw mailError('MAIL_RECIPIENT_UNAVAILABLE');
-        const followers = await this.root()
-          .query.selectFrom('supportMailFollowers')
-          .innerJoin(
-            'contacts',
-            'contacts.id',
-            'supportMailFollowers.contactId',
-          )
-          .select(['contacts.email'])
-          .where('supportMailFollowers.ticketId', '=', str(row.ticketId))
-          .where('contacts.employed', '=', true)
-          .execute();
         const own = await this.root()
           .repository('supportMailboxes')
           .findMany({ select: (s) => s.fields('address') });
@@ -1805,8 +1795,8 @@ export class SupportMailService {
           ...own.map((m) => address(str(m.address))),
         ]);
         // An acknowledgement answers one mail: it goes to everyone that mail was copied to, as replying to all does,
-        // known contact or not, and quotes it. They read that mail already, so nothing new reaches a stranger; later
-        // replies, written by a person, go to known contacts alone.
+        // known contact or not, and quotes it. A reply goes to whom the ticket copies now: by default whom the
+        // customer's latest mail was copied to, or whom a person chose since (`readMailRecipients`).
         const key = str(row.operationKey);
         const answered =
           key.startsWith('ack:') && !key.startsWith('ack:form:')
@@ -1817,12 +1807,14 @@ export class SupportMailService {
         const original = answered
           ? json<IncomingMail>(answered.snapshot).message
           : null;
+        const copied = original
+          ? (original.cc ?? []).map((c) => c.address)
+          : (await readMailRecipients(this.root(), str(row.ticketId))).cc.map(
+              (c) => c.address,
+            );
         const cc = [
           ...new Set(
-            [
-              ...followers.map((f) => str(f.email)),
-              ...(original?.cc ?? []).map((c) => c.address),
-            ]
+            copied
               .map((email) => address(email))
               .filter((email) => email && !excluded.has(email)),
           ),
