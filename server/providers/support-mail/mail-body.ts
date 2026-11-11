@@ -58,13 +58,70 @@ export function replyMail(text: string): { html: string; text: string } {
   return { html, text: toText(html).trim() };
 }
 
-/** Text written as plain text, such as an acknowledgement: its lines and paragraphs kept, nothing read as markup. */
-export function plainMail(text: string): { html: string; text: string } {
-  const html = text
+const paragraphs = (text: string): string =>
+  text
     .replace(/\r\n?/gu, '\n')
     .trim()
     .split(/\n{2,}/u)
     .map((paragraph) => `<p>${escape(paragraph).replaceAll('\n', '<br>')}</p>`)
     .join('\n');
-  return { html, text };
+
+/** Text written as plain text, such as an acknowledgement: its lines and paragraphs kept, nothing read as markup. */
+export function plainMail(text: string): { html: string; text: string } {
+  return { html: paragraphs(text), text };
+}
+
+/** The mail a reply answers, quoted beneath it as mail programs quote: who wrote it and when, then its text. */
+export type QuotedMail = {
+  readonly from: { readonly address: string; readonly name?: string } | null;
+  readonly at: Date | null;
+  readonly text: string;
+};
+
+/**
+ * When the quoted mail was written, as the server's clock reads, its offset spelled out: the attribution line has no
+ * language of its own (a mailbox has none to write it in), so no "wrote" either, only who and when.
+ */
+const quotedAt = (at: Date): string => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const offset = -at.getTimezoneOffset();
+  const sign = offset < 0 ? '-' : '+';
+  return (
+    `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ` +
+    `${pad(at.getHours())}:${pad(at.getMinutes())} ` +
+    `(UTC${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)})`
+  );
+};
+
+/**
+ * An acknowledgement, plain text, with the mail it answers quoted beneath it, so whoever reads it without the
+ * conversation beside it (a mail program that does not group by thread, someone copied in) sees what it is about.
+ * Gmail's and Apple Mail's quote markers let both fold the quote away.
+ */
+export function quotingMail(
+  text: string,
+  quoted: QuotedMail | null,
+): { html: string; text: string } {
+  const body = quoted?.text.replace(/\r\n?/gu, '\n').trim() ?? '';
+  if (!quoted || !body) return plainMail(text);
+  const who = quoted.from
+    ? quoted.from.name
+      ? `${quoted.from.name} <${quoted.from.address}>`
+      : quoted.from.address
+    : '';
+  const attribution = [who, quoted.at ? quotedAt(quoted.at) : '']
+    .filter(Boolean)
+    .join(' · ');
+  const quotedLines = body
+    .split('\n')
+    .map((line) => (line ? `> ${line}` : '>'))
+    .join('\n');
+  return {
+    html:
+      `${paragraphs(text)}\n<div class="gmail_quote">` +
+      (attribution ? `<p>${escape(attribution)}</p>` : '') +
+      '<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">' +
+      `${paragraphs(body)}</blockquote></div>`,
+    text: `${text.trimEnd()}\n\n${attribution ? `${attribution}\n` : ''}${quotedLines}`,
+  };
 }

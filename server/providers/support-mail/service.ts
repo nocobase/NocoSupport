@@ -28,7 +28,7 @@ import {
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import type { Priority } from '../../support/values.js';
-import { plainMail, replyMail } from './mail-body.js';
+import { quotingMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
   shownMailBody,
@@ -55,6 +55,10 @@ const str = (value: unknown): string =>
         ? value.toISOString()
         : '';
 const address = (value: string) => value.trim().toLowerCase();
+const dateOf = (value: string | undefined): Date | null => {
+  const at = value ? new Date(value) : null;
+  return at && Number.isFinite(at.getTime()) ? at : null;
+};
 
 // A mailbox's check waits for the provider synchronization it started, so mail fetched now is taken in by this check
 // rather than the next one; a synchronization still going after this is left to finish on its own.
@@ -1688,10 +1692,26 @@ export class SupportMailService {
           address(str(contact.email)),
           ...own.map((m) => address(str(m.address))),
         ]);
+        // An acknowledgement answers one mail: it goes to everyone that mail was copied to, as replying to all does,
+        // known contact or not, and quotes it. They read that mail already, so nothing new reaches a stranger; later
+        // replies, written by a person, go to known contacts alone.
+        const key = str(row.operationKey);
+        const answered =
+          key.startsWith('ack:') && !key.startsWith('ack:form:')
+            ? await this.root()
+                .repository('supportMailMessages')
+                .findOne({ filter: { id: key.slice('ack:'.length) } })
+            : null;
+        const original = answered
+          ? json<IncomingMail>(answered.snapshot).message
+          : null;
         const cc = [
           ...new Set(
-            followers
-              .map((f) => address(str(f.email)))
+            [
+              ...followers.map((f) => str(f.email)),
+              ...(original?.cc ?? []).map((c) => c.address),
+            ]
+              .map((email) => address(email))
               .filter((email) => email && !excluded.has(email)),
           ),
         ];
@@ -1725,8 +1745,15 @@ export class SupportMailService {
           }
         }
         // A reply was written in the reply box, in Markdown; an acknowledgement is the mailbox's plain text.
-        const body = str(row.operationKey).startsWith('ack:')
-          ? plainMail(str(row.text))
+        const body = key.startsWith('ack:')
+          ? quotingMail(
+              str(row.text),
+              original && {
+                from: envelopeOf(original).from,
+                at: dateOf(original.receivedAt ?? original.sentAt),
+                text: shownMailBody(original).text.replace(/ {2}\n/g, '\n'),
+              },
+            )
           : replyMail(str(row.text));
         compose = {
           accountId: str(mailbox.accountId),

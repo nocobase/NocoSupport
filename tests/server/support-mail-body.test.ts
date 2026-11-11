@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   plainMail,
+  quotingMail,
   replyMail,
 } from '../../server/providers/support-mail/mail-body.js';
 
@@ -60,5 +61,30 @@ describe('plain text as mail', () => {
     expect(mail.html).toBe(
       '<p># Received<br>Ticket #12 is **open**.</p>\n<p>Thanks &lt;team&gt;</p>',
     );
+  });
+});
+
+describe('an acknowledgement quoting the mail it answers', () => {
+  it('quotes who wrote it, when, and its text, as text and as markup never run', () => {
+    const mail = quotingMail('Received: ticket #7.', {
+      from: { address: 'li@example.test', name: 'Li <Lei>' },
+      at: new Date('2026-11-11T06:02:00Z'),
+      text: 'Line one\r\n<b>two</b>\n\nThree',
+    });
+    expect(mail.text).toMatch(
+      /^Received: ticket #7\.\n\nLi <Lei> <li@example\.test> · 2026-11-1\d \d\d:\d\d \(UTC[+-]\d\d:\d\d\)\n> Line one\n> <b>two<\/b>\n>\n> Three$/u,
+    );
+    expect(mail.html).toContain('<p>Received: ticket #7.</p>');
+    expect(mail.html).toContain('<div class="gmail_quote">');
+    expect(mail.html).toContain('Li &lt;Lei&gt; &lt;li@example.test&gt;');
+    expect(mail.html).toContain('<p>Line one<br>&lt;b&gt;two&lt;/b&gt;</p>');
+    expect(mail.html).not.toContain('<b>');
+  });
+
+  it('is the acknowledgement alone when there is nothing to quote', () => {
+    expect(quotingMail('Received.', null)).toEqual(plainMail('Received.'));
+    expect(
+      quotingMail('Received.', { from: null, at: null, text: '  ' }),
+    ).toEqual(plainMail('Received.'));
   });
 });

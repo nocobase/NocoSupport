@@ -99,7 +99,17 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   testApp,
 }) => {
   const w = await world(testApp, { ack: true });
-  const mail = w.message();
+  const stranger = `colleague-${w.num}@example.test`;
+  const mail = w.message({
+    from: { address: w.customerEmail, name: 'Li Lei' },
+    // Copied to someone who is no contact, to the support mailbox itself, and to the sender again.
+    cc: [
+      { address: stranger.toUpperCase() },
+      { address: w.mailboxAddress },
+      { address: w.customerEmail },
+    ],
+    text: 'Please help\n\nI cannot sign in.',
+  });
   await w.poll();
   const messages = await w.rows('supportMailMessages', {
     mailboxId: w.mailbox.id,
@@ -128,7 +138,16 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
     ),
     inReplyToMessageId: mail.message.id,
     identityId: w.config.identityId,
+    // Replying to all the mail was copied to, known contact or not; never to support itself or the sender twice.
+    to: [{ address: w.customerEmail }],
+    cc: [{ address: stranger }],
   });
+  // The mail it answers is quoted beneath it: who wrote it, then its text.
+  expect(w.sent[0].text).toContain(`Li Lei <${w.customerEmail}> · `);
+  expect(w.sent[0].text).toMatch(/> Please help\n>\n> I cannot sign in\.$/u);
+  expect(w.sent[0].html).toContain('<blockquote type="cite"');
+  // The stranger stays a stranger: no contact, so later replies, going to known contacts alone, leave them out.
+  expect(await w.rows('contacts', { email: stranger })).toHaveLength(0);
   expect(w.mock.updateIdentity).toHaveBeenLastCalledWith(
     { actorId: w.serviceUser.id },
     expect.objectContaining({ displayName: 'Customer Support' }),
@@ -774,7 +793,13 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
   expect(entry!.content).toContain('Full content beyond preview.');
   expect(entry!.content).not.toMatch(/alert|<p>|color:red/);
   const [ticket] = await w.rows('tickets', { id: String(link!.ticketId) });
-  expect(w.sent[0]!.text).toBe(`您的编号 #${ticket!.number}`);
+  // The acknowledgement quotes the mail it answers, as the ticket holds its text.
+  expect(w.sent[0]!.text).toMatch(
+    new RegExp(
+      `^您的编号 #${ticket!.number}\\n\\n.+\\n> Hello & welcome\\n>\\n> Full content beyond preview\\.$`,
+      'u',
+    ),
+  );
 });
 
 test('thread headers and ticket numbers append; a stranger cannot inject into a ticket', async ({
