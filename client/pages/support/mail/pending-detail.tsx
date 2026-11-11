@@ -120,8 +120,9 @@ function TicketReference({
   readonly ticket: { id: string; number: number; title: string };
 }) {
   return (
+    // The title blue under the pointer rather than underlined; the number stays quiet.
     <RecordLink
-      className='break-words'
+      className='break-words transition-colors hover:text-primary hover:no-underline'
       to={`/tickets/everything/${encodeURIComponent(ticket.id)}`}
     >
       <span className='font-normal text-muted-foreground tabular-nums'>
@@ -311,16 +312,20 @@ function PendingBody({
   const submission = useSubmission();
   const outcome = usePendingOutcome<ClaimInput>(`claim-mail:${item.id}`);
   // The ticket a reply could not go into because its sender is not one of the ticket's contacts: it may join it.
-  // The tickets the mail may be added to: the one it replies to when its sender is not one of that ticket's contacts,
-  // or those its thread names when they disagree. It goes to the first unless the person chooses another, or a ticket
-  // of its own; only that needs a title.
+  // The tickets the mail may be added to: the one it replies to when its sender is not one of that ticket's contacts or
+  // that ticket is past its reopening period (joining reopens it), or those its thread names when they disagree. It
+  // goes to the first unless the person chooses another, or a ticket of its own (only that needs a title); a reply past
+  // the period starts on a ticket of its own, as the period means.
+  const reopening = item.reason === 'MAIL_TICKET_CLOSED';
   const joinables =
-    item.reason === 'MAIL_THREAD_FORBIDDEN' && item.ticket
+    (item.reason === 'MAIL_THREAD_FORBIDDEN' || reopening) && item.ticket
       ? [item.ticket]
       : item.reason === 'MAIL_THREAD_CONFLICT'
         ? (item.tickets ?? [])
         : [];
-  const [choice, setChoice] = useState(() => joinables[0]?.id ?? 'new');
+  const [choice, setChoice] = useState(() =>
+    reopening ? 'new' : (joinables[0]?.id ?? 'new'),
+  );
   const joinable = joinables.find((ticket) => ticket.id === choice) ?? null;
   const joining = Boolean(joinable);
   async function claim(again?: ClaimInput, join = false) {
@@ -747,24 +752,31 @@ function PendingBody({
                 <span className='flex items-center text-sm font-medium'>
                   {t('mail.claimAs')}
                 </span>
-                <ToggleGroup
-                  value={[choice]}
-                  aria-label={t('mail.claimAs')}
-                  disabled={busy || outcome.unknown}
-                  onValueChange={(value: string[]) => {
-                    if (value[0]) setChoice(value[0]);
-                  }}
-                  className='flex-wrap justify-self-start'
-                >
-                  {joinables.map((ticket) => (
-                    <ToggleGroupItem key={ticket.id} value={ticket.id}>
-                      {t('mail.joinTicket', { number: ticket.number })}
+                <div className='flex min-w-0 flex-col items-start gap-1.5'>
+                  <ToggleGroup
+                    value={[choice]}
+                    aria-label={t('mail.claimAs')}
+                    disabled={busy || outcome.unknown}
+                    onValueChange={(value: string[]) => {
+                      if (value[0]) setChoice(value[0]);
+                    }}
+                    className='flex-wrap'
+                  >
+                    {joinables.map((ticket) => (
+                      <ToggleGroupItem key={ticket.id} value={ticket.id}>
+                        {t('mail.joinTicket', { number: ticket.number })}
+                      </ToggleGroupItem>
+                    ))}
+                    <ToggleGroupItem value='new'>
+                      {t('mail.newTicket')}
                     </ToggleGroupItem>
-                  ))}
-                  <ToggleGroupItem value='new'>
-                    {t('mail.newTicket')}
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                  </ToggleGroup>
+                  {reopening && joinable ? (
+                    <p className='text-sm text-muted-foreground'>
+                      {t('mail.joinReopens', { number: joinable.number })}
+                    </p>
+                  ) : null}
+                </div>
               </>
             ) : null}
             {/* A title and an owner are the new ticket's; a ticket being joined keeps its own. */}

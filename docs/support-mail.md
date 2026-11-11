@@ -77,7 +77,7 @@ Known beta.21 limits:
 ## Ticket behavior
 
 - Known employed contacts on active companies create `source=email` tickets; unknown/ambiguous/inactive senders remain pending. Mailbox service/priority/tags provide defaults; assignment and SLA reuse the existing ticket domain.
-- Replies append one customer entry. Paused tickets resume; completed tickets reopen only within the existing configured window. Closed or expired-window tickets retain the message in pending mail for a person rather than silently discarding it.
+- Replies append one customer entry. Paused tickets resume; finished tickets, resolved or closed alike, reopen within the configured reopening period, as a reply in the portal or a chat does. Past it the message waits in pending mail for a person rather than being silently discarded; the person may still add it to that ticket (`claim` with `thread: 'join'`), which reopens it, since the period limits only the customer, or make a ticket of its own.
 - HTML-only bodies are converted to plain text with `html-to-text`; the complete visible body is retained instead of a short provider preview. Inbound attachments use the existing File Repository, upload limits and access rules; reply attachments use native Mail uploads.
 - Known Cc contacts become external followers and receive later public replies, excluding support addresses and duplicate recipients.
 - Acknowledgements are optional and use the configured English or Chinese template. Subjects use `[#number] original subject`, consistent with the current ticket formatter. The configured native sending identity supplies the mailbox display name; staff names are not substituted.

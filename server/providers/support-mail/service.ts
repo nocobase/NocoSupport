@@ -1078,6 +1078,9 @@ export class SupportMailService {
     title?: string,
     // Whom they gave the new ticket to; nobody yet when they did not say.
     ownerId: string | null = null,
+    // A person chose to add it to its finished ticket: reopened even past the reopening period, which limits only the
+    // customer's own reply, as a person may reopen any ticket.
+    reopenAnyway = false,
   ) {
     const company = await connection
       .repository('companies')
@@ -1094,10 +1097,9 @@ export class SupportMailService {
     const runtime = this.runtime();
     const body = shownMailBody(item.message);
     let ticket = existing;
+    // A reply to a finished ticket reopens it within the reopening period, closed (by itself after no reply, say) or
+    // resolved alike, as a reply in the portal or a chat does; past the period it waits for a person.
     if (ticket?.status === 'done') {
-      const substatus = await connection
-        .repository('ticketSubstatuses')
-        .findOne({ filter: { id: str(ticket.substatusId) } });
       const parameters = (await runtime.resolveParameters(TICKET_LIFECYCLE, {
         record: ticket as never,
         transactionHandle: connection,
@@ -1107,7 +1109,7 @@ export class SupportMailService {
         ticket.completedAt,
         parameters.reopenWithinDays,
       );
-      if (substatus?.key === 'closed' || !until || now > until) {
+      if (!reopenAnyway && (!until || now > until)) {
         await connection.repository('supportMailMessages').updateOne({
           filter: { id },
           values: {
@@ -1410,6 +1412,7 @@ export class SupportMailService {
       claimedById,
       input.title,
       input.ownerId ?? null,
+      input.thread === 'join',
     );
     const converted = await connection
       .repository('supportMailMessages')

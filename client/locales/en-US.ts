@@ -1221,6 +1221,8 @@ const enUS = {
     ignoredByPerson: 'Manual',
     filteredHint:
       'Mail from an automatic sender such as noreply or mailer-daemon, or whose subject is an automatic reply or a bounce, is set aside here.',
+    threadNotFoundHint:
+      'This mail is a reply, but the mail it replies to is not here (sent from someone’s own mailbox, say), or the ticket number in its subject does not exist. Turn it into a ticket or ignore it; once the original mail comes in here, it joins that ticket on its own.',
     threadConflictHint:
       'The ticket number in the subject and the mail it replies to point to different tickets, so which one it belongs to needs a person to decide.',
     processingFailedHint:
@@ -1290,6 +1292,8 @@ const enUS = {
     joinTicket: 'Add to ticket #{{number}}',
     newTicket: 'Create a new ticket',
     joined: 'Added to ticket #{{number}}',
+    joinReopens:
+      'Ticket #{{number}} is past its reopening period; adding the mail reopens it.',
     company: 'Company',
     chooseCompany: 'Choose a company',
     existingContact: 'Existing contact',
@@ -1366,11 +1370,10 @@ const enUS = {
       MAIL_CONTENT_INCOMPLETE: 'Body could not be downloaded automatically',
       MAIL_PROCESSING_FAILED: 'Error, will retry',
       MAIL_SYNC_FAILED: 'Could not check this mailbox. Check its connection.',
-      MAIL_THREAD_NOT_FOUND: 'Original ticket has not been found',
+      MAIL_THREAD_NOT_FOUND: 'Replied-to ticket not found',
       MAIL_THREAD_FORBIDDEN: 'Sender does not belong to this ticket',
       MAIL_THREAD_CONFLICT: 'Matches several tickets',
-      MAIL_TICKET_CLOSED:
-        'The ticket is closed or outside its reopening window',
+      MAIL_TICKET_CLOSED: 'Ticket is past its reopening period',
       MAILBOX_DISABLED: 'This support mailbox is disabled',
       MAIL_SUBMIT_UNCERTAIN:
         'The send result is uncertain. Retry uses the same send request.',

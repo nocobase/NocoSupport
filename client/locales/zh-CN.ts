@@ -1153,6 +1153,8 @@ const zhCN: AppResource = {
     ignoredByPerson: '手动忽略',
     filteredHint:
       '发件人是 noreply、mailer-daemon 等自动发信地址，或主题是自动回复、退信的邮件，会被自动归到这里。',
+    threadNotFoundHint:
+      '这是一封回复，但它回复的邮件不在系统里（比如客户回复的是从个人邮箱发出的邮件），或主题里的工单号不存在。可以转为新工单或忽略；原邮件之后进入系统时，它会自动归入对应的工单。',
     threadConflictHint:
       '主题里的工单号和邮件的回复关系指向了不同的工单，不确定该加到哪一张，需要人工判断。',
     processingFailedHint:
@@ -1217,6 +1219,7 @@ const zhCN: AppResource = {
     joinTicket: '加入工单 #{{number}}',
     newTicket: '另建新工单',
     joined: '已加入工单 #{{number}}',
+    joinReopens: '工单 #{{number}} 已过重开期限，加入后会重新打开。',
     company: '公司',
     chooseCompany: '选择公司',
     existingContact: '已有联系人',
@@ -1284,10 +1287,10 @@ const zhCN: AppResource = {
       MAIL_CONTENT_INCOMPLETE: '正文未能自动下载',
       MAIL_PROCESSING_FAILED: '处理出错，将自动重试',
       MAIL_SYNC_FAILED: '无法检查邮箱，请检查连接。',
-      MAIL_THREAD_NOT_FOUND: '未找到原工单',
+      MAIL_THREAD_NOT_FOUND: '找不到回复的工单',
       MAIL_THREAD_FORBIDDEN: '发件人不属于此工单',
       MAIL_THREAD_CONFLICT: '对应多张工单',
-      MAIL_TICKET_CLOSED: '原工单已关闭或超过重开期限',
+      MAIL_TICKET_CLOSED: '原工单已过重开期限',
       MAILBOX_DISABLED: '客服邮箱已停用',
       MAIL_SUBMIT_UNCERTAIN: '发送结果暂不明确，重试将复用原请求。',
       SMTP_RECIPIENTS_REJECTED:

@@ -1533,7 +1533,8 @@ const content: DemoContent = {
       tags: ['modeling'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 190,
+      // Closed (after no reply) over a week ago, past the reopening period: the late reply waits in pending mail.
+      createdHoursAgo: 300,
       // It came from an address not yet on the contact's record, and waited in pending mail until agentB matched it.
       claimedBy: 'agentB',
       steps: [

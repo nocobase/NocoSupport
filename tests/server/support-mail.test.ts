@@ -1856,7 +1856,7 @@ test('a lost send response retains the same compose key and files; unknown and p
   expect(w.mock.retrySubmission).toHaveBeenCalledOnce();
 });
 
-test('completed tickets reopen within their window; closed tickets retain mail for a person', async ({
+test('a finished ticket, resolved or closed, reopens on a reply within its period, and past it keeps the mail for a person', async ({
   testApp,
 }) => {
   const w = await world(testApp);
@@ -1886,12 +1886,47 @@ test('completed tickets reopen within their window; closed tickets retain mail f
       filter: { id: ticketId },
       values: { substatusId: String(closed!.id) },
     });
+  // Closed (as it closes by itself after no reply), a reply within the period reopens it all the same.
+  w.message({ inReplyTo: first.message.internetMessageId });
+  await w.poll();
+  expect((await w.rows('tickets', { id: ticketId }))[0]!.status).toBe('open');
+  // Past the period, the reply waits.
+  await runtime.fire('tickets', ticketId, 'complete', {
+    actor: { id: w.admin.user.id },
+    requestId: randomUUID(),
+  });
+  await w.database
+    .connection()
+    .repository('tickets')
+    .updateOne({
+      filter: { id: ticketId },
+      values: { completedAt: new Date(Date.now() - 365 * 24 * 3_600_000) },
+    });
   w.message({ inReplyTo: first.message.internetMessageId });
   await w.poll();
   expect((await w.rows('tickets', { id: ticketId }))[0]!.status).toBe('done');
+  const late = (
+    await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })
+  ).at(-1)!;
+  expect(late).toMatchObject({
+    state: 'pending',
+    reason: 'MAIL_TICKET_CLOSED',
+    ticketId,
+  });
+  // A person may still add it to that ticket, which reopens it: the period limits only the customer.
+  const ticket = (await w.rows('tickets', { id: ticketId }))[0]!;
   expect(
-    (await w.rows('supportMailMessages', { mailboxId: w.mailbox.id })).at(-1),
-  ).toMatchObject({ state: 'pending', reason: 'MAIL_TICKET_CLOSED' });
+    (
+      await send(w.admin, 'POST', `/pendingMail/${String(late.id)}/claim`, {
+        contactId: String(ticket.contactId),
+        thread: 'join',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await w.rows('tickets', { id: ticketId }))[0]!.status).toBe('open');
+  expect(
+    (await w.rows('supportMailMessages', { id: late.id }))[0],
+  ).toMatchObject({ state: 'processed', outcome: 'added', ticketId });
 });
 
 test('merging moves messages and routes later mail to the target, while preserving a closed source', async ({

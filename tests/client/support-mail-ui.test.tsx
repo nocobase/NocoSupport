@@ -602,6 +602,80 @@ it('offers to add a reply from someone not on its ticket to that ticket, or to m
   expect(claims[0]).not.toHaveProperty('title');
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
 });
+it("offers to add a reply past its ticket's reopening period to that ticket, reopening it, starting on a ticket of its own", async () => {
+  const claims: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      if (call.path === 'pendingMail/pending-1/claim') {
+        claims.push(call.json);
+        return { data: { id: 'pending-1' } };
+      }
+      if (call.path === 'ticketOptions/contacts')
+        return {
+          data: [
+            {
+              id: 'contact-1',
+              name: 'Alex',
+              email: 'alex@example.test',
+              phone: null,
+              jobTitle: null,
+            },
+          ],
+        };
+      const response = answers(call);
+      return call.path === 'pendingMail/pending-1'
+        ? {
+            data: {
+              ...(response as { data: object }).data,
+              reason: 'MAIL_TICKET_CLOSED',
+              ticket: { id: 'ticket-15', number: 15, title: 'Bulk import' },
+            },
+          }
+        : response;
+    },
+  });
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog', { name: pending.subject });
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: enUS.mail.company }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: enUS.mail.contact }),
+  );
+  await user.click(await screen.findByRole('option', { name: /Alex/ }));
+  const choice = within(dialog).getByRole('group', {
+    name: enUS.mail.claimAs,
+  });
+  // A ticket of its own to start, as the period means.
+  expect(
+    within(choice).getByRole('button', { name: enUS.mail.newTicket }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await user.click(
+    within(choice).getByRole('button', { name: 'Add to ticket #15' }),
+  );
+  // Joining says it reopens the ticket.
+  expect(
+    within(dialog).getByText(enUS.mail.joinReopens.replace('{{number}}', '15')),
+  ).toBeInTheDocument();
+  const submit = within(dialog)
+    .getAllByRole('button', { name: 'Add to ticket #15' })
+    .find((button) => !choice.contains(button))!;
+  await user.click(submit);
+  await waitFor(() =>
+    expect(claims).toEqual([
+      expect.objectContaining({
+        contactId: 'contact-1',
+        thread: 'join',
+        ticketId: 'ticket-15',
+      }),
+    ]),
+  );
+});
 it('lists the tickets a conflicting mail names, and adds it to the one chosen', async () => {
   const claims: unknown[] = [];
   await renderSupport(<Pages />, {

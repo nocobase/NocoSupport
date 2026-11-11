@@ -14,7 +14,7 @@ import { ignoredReason, useMailReason } from './use-mail-reason.js';
 
 /**
  * Why a mail is in its list, as a tag: why it waits, or why it was ignored. The automatic filter's and the ignored
- * senders' short tags say on hover what set the mail aside; a failure's, what is tried next and what to do; a conflict's, which tickets disagree.
+ * senders' short tags say on hover what set the mail aside; a failure's, what is tried next and what to do; a conflict's, which tickets disagree; a lost thread's, what it replies to that is not here.
  */
 export function MailReasonBadge({
   mail,
@@ -36,7 +36,9 @@ export function MailReasonBadge({
           ? t('mail.processingFailedHint')
           : mail.reason === 'MAIL_THREAD_CONFLICT'
             ? t('mail.threadConflictHint')
-            : null;
+            : mail.reason === 'MAIL_THREAD_NOT_FOUND'
+              ? t('mail.threadNotFoundHint')
+              : null;
   if (!hint)
     return (
       <StatusBadge
