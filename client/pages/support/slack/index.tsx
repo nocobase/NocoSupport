@@ -8,6 +8,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Field,
   FieldDescription,
@@ -47,6 +48,8 @@ export default function SlackPage(): ReactElement {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='slack' />}
           title={t('slack.title')}
           description={t('slack.description')}
         />

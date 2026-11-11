@@ -16,6 +16,7 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Select,
   SelectContent,
@@ -54,6 +55,8 @@ export default function FeishuPage(): ReactElement {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='feishu' />}
           title={t('feishu.title')}
           description={t('feishu.description')}
         />

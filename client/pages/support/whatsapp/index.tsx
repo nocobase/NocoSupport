@@ -18,6 +18,7 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Select,
   SelectContent,
@@ -74,6 +75,8 @@ export default function WhatsappPage(): ReactElement {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='whatsapp' />}
           title={t('whatsapp.title')}
           description={t('whatsapp.description')}
         />

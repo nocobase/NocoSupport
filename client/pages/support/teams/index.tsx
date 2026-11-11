@@ -9,6 +9,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Field,
   FieldDescription,
@@ -52,6 +53,8 @@ export default function TeamsPage(): ReactElement {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='teams' />}
           title={t('teams.title')}
           description={t('teams.description')}
         />

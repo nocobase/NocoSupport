@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -243,6 +244,8 @@ export default function ApiClientsPage(): ReactElement {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='api' />}
           title={t('apiClients.title')}
           description={t('apiClients.description')}
           actions={

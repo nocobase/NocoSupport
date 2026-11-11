@@ -12,6 +12,7 @@ import { DataTable } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import { StatusBadge } from '#components/status-badge';
 import { useListData } from '#hooks/use-list-data';
+import { ChannelTile } from '../channels/channel-tile.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { Mailbox } from './types.js';
@@ -95,6 +96,8 @@ export default function MailboxesPage() {
     <>
       <PageContainer>
         <PageHeader
+          compact
+          media={<ChannelTile source='email' />}
           title={t('mail.mailboxes')}
           description={t('mail.description')}
           actions={

@@ -1,17 +1,19 @@
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import { cn } from 'cn';
 
 /**
- * An integration's mark in its tile: on its card on Integrations, and, smaller, before its settings page's title, where
- * it is as tall as the title's line.
+ * An integration's or a channel's mark in its tile: on its card, and, smaller, before its settings page's title, where
+ * it is as tall as the title's line. The mark is a component to draw at the tile's size, or `children` drawn as given.
  */
 export function IntegrationTile({
   icon: Icon,
   size = 'default',
+  children,
 }: {
-  readonly icon: ComponentType<{ className?: string }>;
+  readonly icon?: ComponentType<{ className?: string }>;
   readonly size?: 'default' | 'sm';
+  readonly children?: ReactNode;
 }): ReactElement {
   return (
     <span
@@ -22,7 +24,8 @@ export function IntegrationTile({
         size === 'sm' ? 'mt-1 size-8' : 'size-10',
       )}
     >
-      <Icon className={size === 'sm' ? 'size-4' : 'size-5'} />
+      {Icon ? <Icon className={size === 'sm' ? 'size-4' : 'size-5'} /> : null}
+      {children}
     </span>
   );
 }

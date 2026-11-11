@@ -14,6 +14,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
+import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Select,
   SelectContent,
@@ -62,6 +63,8 @@ export default function WebFormPage(): ReactElement {
   return (
     <PageContainer>
       <PageHeader
+        compact
+        media={<ChannelTile source='form' />}
         title={t('webForm.title')}
         description={t('webForm.description')}
       />
