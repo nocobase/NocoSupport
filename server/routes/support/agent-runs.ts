@@ -14,7 +14,11 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
-import { agentRunResult } from '../../providers/support-agents/service.js';
+import {
+  agentRunResult,
+  ReplyTranslationFailed,
+} from '../../providers/support-agents/service.js';
+import { foundCustomerLanguage } from '../../providers/support-agents/translate.js';
 import {
   NEXT_STEP_KINDS,
   type NextStepKind,
@@ -1786,6 +1790,133 @@ export function agentRunRoutes(
   const handleTickets = requireAction(
     { resource: TICKETS_RESOURCE, action: 'handle' },
     ['tickets'],
+  );
+
+  routes.put(
+    '/tickets/:ticketId/customerLanguage',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Choose the language to answer a ticket’s customer in',
+      operationId: 'setTicketCustomerLanguage',
+      description:
+        'A person’s choice stands over what is found in what the customer writes, until it is cleared with `null`, when the language is found again. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(
+          z.object({
+            customerLanguage: z.string().nullable(),
+            customerLanguageSource: z
+              .enum(['detected', 'requested', 'person'])
+              .nullable(),
+          }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator(
+      'json',
+      z.strictObject({
+        language: z
+          .string()
+          .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
+          .max(16)
+          .nullable(),
+      }),
+    ),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { language } = c.req.valid('json');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const values = language
+        ? {
+            customerLanguage: language,
+            customerLanguageSource: 'person' as const,
+          }
+        : await foundCustomerLanguage(root(), ticketId);
+      await root()
+        .query.updateTable('tickets')
+        .set(values)
+        .where('id', '=', ticketId)
+        .execute();
+      return c.json({ data: values });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/replyTranslation',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Translate a reply into the customer’s language',
+      operationId: 'translateTicketReply',
+      description:
+        'Translates what the caller wrote into `language` while they wait, for them to check before they send it; nothing is sent. Recorded as an agent run on their word. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ runId: z.string(), text: z.string() })),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The agents or translating are off (`AGENT_OFF`), or no model is chosen (`AGENT_MODEL_REQUIRED`).',
+        ),
+        '404': NotFound,
+        '503': apiErrorResponse(
+          503,
+          'The model did not translate it (`TRANSLATION_FAILED`); asking again may do.',
+        ),
+      },
+    }),
+    apiValidator('param', TicketParams),
+    apiValidator(
+      'json',
+      z.strictObject({
+        text: z.string().trim().min(1).max(30000),
+        language: z
+          .string()
+          .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
+          .max(16),
+      }),
+    ),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      const { text, language } = c.req.valid('json');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      try {
+        return c.json({
+          data: await service().translateReply({
+            ticketId,
+            authorizedById: userIdOf(c),
+            text,
+            target: language,
+          }),
+        });
+      } catch (error) {
+        if (!(error instanceof ReplyTranslationFailed)) throw error;
+        if (error.code === 'agentDisabled' || error.code === 'config')
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason:
+              error.code === 'config' ? 'AGENT_MODEL_REQUIRED' : 'AGENT_OFF',
+            domain: SUPPORT_DOMAIN,
+            message: 'Translating is not available.',
+          });
+        throw new ApiError({
+          status: 'UNAVAILABLE',
+          reason: 'TRANSLATION_FAILED',
+          domain: SUPPORT_DOMAIN,
+          message: 'The reply could not be translated.',
+        });
+      }
+    },
   );
 
   routes.post(

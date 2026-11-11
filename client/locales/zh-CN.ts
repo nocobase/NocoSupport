@@ -962,6 +962,7 @@ const zhCN: AppResource = {
       insight: '每周洞察',
       nextStep: '下一步',
       translate: '翻译',
+      translateReply: '回复翻译',
     },
     statuses: {
       queued: '排队中',
@@ -2607,6 +2608,28 @@ const zhCN: AppResource = {
       statusUnavailable: '暂时无法修改状态。',
       statusForbidden: '你没有修改状态的权限。',
       noServices: '没有可选的服务',
+    },
+    replyLanguage: {
+      label: '回复语言',
+      unknown: '未识别',
+      found: '按客户消息自动识别',
+      sources: {
+        detected: '按客户消息识别',
+        requested: '客户要求',
+        person: '手动指定',
+      },
+      translate: '翻译成{{language}}',
+      translated: '已翻译成{{language}}，发送前请检查译文。',
+      restore: '恢复原文',
+      failed: '没能翻译这条回复，请稍后再试',
+      off: '翻译没有开启，请在 Agent 设置里开启',
+      saveFailed: '没能保存回复语言',
+    },
+    original: {
+      label: '原文 · {{language}}',
+      hint: '发送前由机器翻译，客户只看到上面的译文',
+      hide: '收起原文',
+      show: '显示原文',
     },
     translation: {
       label: '机器翻译',

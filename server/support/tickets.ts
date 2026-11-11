@@ -1309,6 +1309,13 @@ export async function entryViews(
       editedAt: iso(row.editedAt),
       viaAgent: Boolean(row.agentRunId),
       files: files.get(str(row.id)) ?? [],
+      original:
+        typeof row.originalContent === 'string' && row.originalContent
+          ? {
+              content: row.originalContent,
+              language: str(row.originalLanguage),
+            }
+          : null,
     };
   });
   return {

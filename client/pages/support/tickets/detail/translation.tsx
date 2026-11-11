@@ -81,3 +81,48 @@ export function TranslationBlock({
     </div>
   );
 }
+
+/**
+ * Under a reply translated before it was sent: what the colleague wrote, in the team's language, for the team to read;
+ * the customer was sent only the translation above it.
+ */
+export function OriginalBlock({
+  original,
+  files,
+}: {
+  readonly original: { readonly content: string; readonly language: string };
+  readonly files?: readonly AttachedFile[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  const [open, setOpen] = useState(true);
+  return (
+    <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
+      <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+        <LanguagesIcon aria-hidden='true' className='size-3.5 shrink-0' />
+        <span className='min-w-0 truncate' title={t('tickets.original.hint')}>
+          {t('tickets.original.label', {
+            language: languageName(original.language),
+          })}
+        </span>
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? t('tickets.original.hide') : t('tickets.original.show')}
+        </Button>
+      </div>
+      {open ? (
+        <div className='min-w-0'>
+          <LongText lines={5}>
+            <EntryMarkdown files={files}>{original.content}</EntryMarkdown>
+          </LongText>
+        </div>
+      ) : null}
+    </div>
+  );
+}

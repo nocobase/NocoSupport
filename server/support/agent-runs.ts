@@ -24,6 +24,7 @@ export const AGENT_CAPABILITIES = [
   'insight',
   'nextStep',
   'translate',
+  'translateReply',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 

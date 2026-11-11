@@ -36,6 +36,7 @@ export const SHIPPED_SKILLS = [
   'ticket-assistant',
   'next-step',
   'message-translation',
+  'reply-translation',
 ] as const;
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 

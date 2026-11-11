@@ -47,7 +47,7 @@ import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketDetail } from '../types.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
-import { TranslationBlock } from './translation.js';
+import { OriginalBlock, TranslationBlock } from './translation.js';
 import {
   OPENING,
   type Translation,
@@ -502,7 +502,16 @@ function EntryItem({
             />
           ) : undefined
         }
-        footer={delivery ? <DeliveryProblem delivery={delivery} /> : undefined}
+        footer={
+          delivery || entry.original ? (
+            <>
+              {delivery ? <DeliveryProblem delivery={delivery} /> : null}
+              {entry.original ? (
+                <OriginalBlock original={entry.original} files={entry.files} />
+              ) : null}
+            </>
+          ) : undefined
+        }
       >
         {entry.content ?? ''}
       </MessageCard>

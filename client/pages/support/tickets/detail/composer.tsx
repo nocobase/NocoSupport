@@ -36,6 +36,7 @@ import {
 } from '#components/ui/tooltip';
 
 import { AgentDraft } from './agent-draft.js';
+import { ReplyLanguage } from './reply-language.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -122,6 +123,8 @@ interface EntryInput {
   readonly fileIds?: readonly string[];
   /** The agent's draft this reply was written from. */
   readonly agentDraftRunId?: string;
+  /** A reply translated before sending: what was written, in the team's language, kept for the team. */
+  readonly original?: { readonly content: string; readonly language: string };
   readonly then?:
     | { readonly transition: 'pause'; readonly substatusId: string }
     | { readonly transition: 'complete'; readonly substatusId?: string };
@@ -210,6 +213,12 @@ export function Composer({
   });
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
+  // The reply was put into the customer's language: what was written before, and into which language it went.
+  const [original, setOriginal] = useState<{
+    readonly content: string;
+    readonly language: string;
+    readonly translatedTo: string;
+  } | null>(null);
   const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
     readReplyAction(userId),
   );
@@ -338,6 +347,14 @@ export function Composer({
       ...(mode === 'reply' && draftRunId
         ? { agentDraftRunId: draftRunId }
         : {}),
+      ...(mode === 'reply' && original
+        ? {
+            original: {
+              content: original.content,
+              language: original.language,
+            },
+          }
+        : {}),
       ...(replyAction === 'wait' && pausedDefault
         ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
         : replyAction === 'done'
@@ -363,6 +380,7 @@ export function Composer({
       if (!result) return;
       setChecking(false);
       setDraftRunId(undefined);
+      setOriginal(null);
       // Sent again after an unknown result: text edited meanwhile stays for its own send.
       if (!again || text.trim() === json.content) {
         setText('');
@@ -620,6 +638,28 @@ export function Composer({
                 setDraftRunId(runId);
                 // Beside what is already written, never over it.
                 changeText(text.trim() ? `${text}\n\n${words}` : words);
+              }}
+            />
+          ) : null}
+          {mode === 'reply' ? (
+            <ReplyLanguage
+              ticketId={ticket.id}
+              text={text}
+              translated={original?.translatedTo ?? null}
+              disabled={sending}
+              onTranslated={(translation, written, language) => {
+                // Translating a translation again keeps what was first written.
+                setOriginal((current) => ({
+                  ...(current ?? written),
+                  translatedTo: language,
+                }));
+                changeText(translation);
+                requestAnimationFrame(() => focusBox());
+              }}
+              onRestore={() => {
+                if (original) changeText(original.content);
+                setOriginal(null);
+                requestAnimationFrame(() => focusBox());
               }}
             />
           ) : null}

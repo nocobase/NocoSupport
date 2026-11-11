@@ -1355,6 +1355,16 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               now,
             );
             if (!entry) throw recordChanged(null);
+            // What the colleague wrote before it was translated, for the team only.
+            if (input.type === 'reply' && input.original && !template)
+              await transaction.query
+                .updateTable('ticketEntries')
+                .set({
+                  originalContent: input.original.content,
+                  originalLanguage: input.original.language,
+                })
+                .where('id', '=', str(entry.id))
+                .execute();
             if (input.then)
               await runtime.fire(
                 TICKET_LIFECYCLE,

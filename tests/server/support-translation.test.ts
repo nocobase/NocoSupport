@@ -429,3 +429,125 @@ test('a message repeating the description, as a mail’s ticket has, takes its t
     ['ready', '页面一直转圈。'],
   ]);
 });
+
+test('a reply is translated into the customer’s language for its writer to check, and keeps what they wrote for the team', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { agent, nobody, newTicket, turn } = await world(testApp);
+  await turn();
+  const ticketId = await newTicket(
+    'Cannot sign in',
+    'The page keeps spinning.',
+  );
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: '无法登录',
+    text: '页面一直转圈。',
+  });
+  const service = app.container.resolve(supportAgentsToken);
+  await service.drain(later(1));
+
+  // A colleague chooses Japanese over what was found, and a message after that does not change it.
+  const languagePath = `/tickets/${ticketId}/customerLanguage`;
+  expect((await request(languagePath, { method: 'PUT' })).status).toBe(401);
+  expect(
+    (await send(nobody, 'PUT', languagePath, { language: 'ja' })).status,
+  ).toBe(403);
+  const chosen = await send(agent, 'PUT', languagePath, { language: 'ja' });
+  expect(chosen.status).toBe(200);
+  expect(chosen.body.data).toEqual({
+    customerLanguage: 'ja',
+    customerLanguageSource: 'person',
+  });
+  await message(app, ticketId, 'Still spinning.');
+  model.answer = answer({ language: 'en', requested: null, text: '还在转。' });
+  await service.drain(later(1));
+  const meta = async () =>
+    (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body.meta;
+  expect(await meta()).toMatchObject({
+    customerLanguage: 'ja',
+    customerLanguageSource: 'person',
+  });
+
+  // The reply, translated while they wait, on their word.
+  const translatePath = `/tickets/${ticketId}/replyTranslation`;
+  expect(
+    (
+      await send(nobody, 'POST', translatePath, {
+        text: '已经修复了。',
+        language: 'ja',
+      })
+    ).status,
+  ).toBe(403);
+  model.requests.length = 0;
+  model.answer = { text: JSON.stringify({ text: '修正しました。' }) };
+  const translated = await send(agent, 'POST', translatePath, {
+    text: '已经修复了。',
+    language: 'ja',
+  });
+  expect(translated.status).toBe(200);
+  expect(translated.body.data.text).toBe('修正しました。');
+  expect(JSON.stringify(model.requests[0]?.messages)).toContain('Japanese');
+  const run = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportAgentRuns')
+    .selectAll()
+    .where('id', '=', translated.body.data.runId)
+    .executeTakeFirst();
+  expect(run).toMatchObject({
+    capability: 'translateReply',
+    status: 'succeeded',
+    authorizedById: agent.user.id,
+  });
+
+  // Sent with what was written, which the team sees and the timeline keeps.
+  const sent = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '修正しました。',
+    original: { content: '已经修复了。', language: 'zh-CN' },
+  });
+  expect(sent.status).toBe(201);
+  const entries = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data as Body[];
+  expect(entries.find((entry) => entry.type === 'reply')).toMatchObject({
+    content: '修正しました。',
+    original: { content: '已经修复了。', language: 'zh-CN' },
+  });
+
+  // Cleared, the language is what the customer's messages say again.
+  const cleared = await send(agent, 'PUT', languagePath, { language: null });
+  expect(cleared.body.data).toEqual({
+    customerLanguage: 'en',
+    customerLanguageSource: 'detected',
+  });
+
+  // A model that answers nothing is a failure the writer is told of, recorded on the run.
+  model.answer = { text: 'no json here' };
+  const failed = await send(agent, 'POST', translatePath, {
+    text: '再试一次。',
+    language: 'ja',
+  });
+  expect(failed.status).toBe(503);
+  expect(failed.body.error.reason).toBe('TRANSLATION_FAILED');
+});
+
+test('with translating off a reply is not translated', async ({ testApp }) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn({ translate: 'off' });
+  const ticketId = await newTicket(
+    'Cannot sign in',
+    'The page keeps spinning.',
+  );
+  const refused = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/replyTranslation`,
+    { text: '已经修复了。', language: 'en' },
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('AGENT_OFF');
+});

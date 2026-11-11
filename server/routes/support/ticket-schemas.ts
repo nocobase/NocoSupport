@@ -556,6 +556,13 @@ export const Entry = z
       description:
         'Sent with the entry. Editing a note changes its text, never its files.',
     }),
+    original: z
+      .object({ content: z.string(), language: z.string() })
+      .nullable()
+      .meta({
+        description:
+          'A reply translated before sending: what the colleague wrote, and in which language. Only the team sees it.',
+      }),
   })
   .meta({ ref: 'SupportTicketEntry' });
 
@@ -603,6 +610,19 @@ export const CreateEntryInput = z
       description:
         'The agent’s draft this reply was written from; a reply records whether it went out as drafted or changed.',
     }),
+    original: z
+      .strictObject({
+        content: z.string().trim().min(1).max(30000),
+        language: z
+          .string()
+          .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
+          .max(16),
+      })
+      .optional()
+      .meta({
+        description:
+          'With a reply translated into the customer’s language before sending: what the colleague wrote, in that language. Kept for the team beside what was sent; the customer never sees it.',
+      }),
     whatsappTemplate: z
       .strictObject({
         templateId: Id,

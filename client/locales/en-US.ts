@@ -1010,6 +1010,7 @@ const enUS = {
       insight: 'Weekly insight',
       nextStep: 'Next step',
       translate: 'Translation',
+      translateReply: 'Reply translation',
     },
     statuses: {
       queued: 'Queued',
@@ -2803,6 +2804,29 @@ const enUS = {
       statusUnavailable: "The status can't be changed right now.",
       statusForbidden: "You don't have permission to change the status.",
       noServices: 'No services to choose from',
+    },
+    replyLanguage: {
+      label: 'Reply language',
+      unknown: 'Not known yet',
+      found: 'As the customer’s messages say',
+      sources: {
+        detected: 'From the customer’s messages',
+        requested: 'Asked for by the customer',
+        person: 'Chosen by a colleague',
+      },
+      translate: 'Translate into {{language}}',
+      translated:
+        'Translated into {{language}}. Check the translation before you send it.',
+      restore: 'Restore what you wrote',
+      failed: 'This reply could not be translated. Try again shortly.',
+      off: 'Translating is off. Turn it on in the Agent settings.',
+      saveFailed: 'The reply language could not be saved',
+    },
+    original: {
+      label: 'Original · {{language}}',
+      hint: 'Machine-translated before sending; the customer sees only the translation above',
+      hide: 'Hide original',
+      show: 'Show original',
     },
     translation: {
       label: 'Machine translation',

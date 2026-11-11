@@ -85,8 +85,10 @@ import {
 } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
+  parseReplyTranslation,
   parseTranslation,
   repeatedTranslation,
+  replyTranslationRequest,
   translationRequest,
   translationSubject,
   writeTranslation,
@@ -127,6 +129,20 @@ const FOR_THE_TEAM = new Set([
   'insight',
   'review',
 ]);
+
+/** What an agent writes to the customer: in the customer's language, once the ticket knows it. */
+const FOR_THE_CUSTOMER = new Set(['draft', 'reply', 'followUp']);
+
+const inCustomerLanguage = (customer: string): string =>
+  `The customer's language is ${languageName(customer)} (\`${customer}\`). Write what is addressed to the customer in ${languageName(customer)}, whatever language the ticket, the instructions above or the examples are in.`;
+
+/** A reply could not be translated, with the failure's code. */
+export class ReplyTranslationFailed extends Error {
+  constructor(readonly code: string) {
+    super(`The reply could not be translated (${code}).`);
+    this.name = 'ReplyTranslationFailed';
+  }
+}
 
 /** Said after a skill and its rules, so that it holds whatever language they or the ticket are in. */
 const inTeamLanguage = (team: string): string =>
@@ -321,11 +337,16 @@ export class SupportAgentService {
         await this.root().transaction((tx) => answered(tx));
         return;
       }
+      const customer = FOR_THE_CUSTOMER.has(str(run.capability))
+        ? await this.customerLanguage(str(run.ticketId))
+        : null;
       const { text } = await this.gateway().generate({
         system:
           work.system && FOR_THE_TEAM.has(str(run.capability))
             ? `${work.system}\n\n${inTeamLanguage(workingLanguage)}`
-            : work.system,
+            : work.system && customer
+              ? `${work.system}\n\n${inCustomerLanguage(customer)}`
+              : work.system,
         prompt: work.prompt,
         model,
         source: `nocosupport.${str(run.capability)}`,
@@ -367,6 +388,81 @@ export class SupportAgentService {
     }
   }
 
+  /** The language the ticket's customer is answered in, when it is known. */
+  private async customerLanguage(ticketId: string): Promise<string | null> {
+    if (!ticketId) return null;
+    const row = await this.root()
+      .query.selectFrom('tickets')
+      .select('customerLanguage')
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    return str(row?.customerLanguage) || null;
+  }
+
+  /**
+   * Translates what a colleague wrote to a customer into `target` while they wait, for them to check before sending: a
+   * run of its own, recorded as any other on the word of whoever asked, but carried out at once rather than queued.
+   * Sends nothing. A failure ends the run and is thrown with its code.
+   */
+  async translateReply(input: {
+    readonly ticketId: string;
+    readonly authorizedById: string;
+    readonly text: string;
+    readonly target: string;
+  }): Promise<{ readonly runId: string; readonly text: string }> {
+    const setting = await readSetting(this.root(), 'agent');
+    const { values } = setting;
+    if (!values.enabled || values.translate === 'off')
+      throw new ReplyTranslationFailed('agentDisabled');
+    if (!values.model) throw new ReplyTranslationFailed('config');
+    const skill = await this.skill('reply-translation');
+    const now = new Date();
+    const id = sortableId();
+    await this.root()
+      .query.insertInto('supportAgentRuns')
+      .values({
+        id,
+        capability: 'translateReply',
+        ticketId: input.ticketId,
+        status: 'running' satisfies AgentRunStatus,
+        settingVersion: setting.version,
+        authorizedById: input.authorizedById,
+        attempts: 1,
+        nextAttemptAt: now,
+        startedAt: now,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        modelService: values.model.modelService,
+        model: values.model.model,
+        skillVersion: skill.version,
+        createdAt: now,
+      })
+      .execute();
+    try {
+      const { text } = await this.gateway().generate({
+        ...replyTranslationRequest(skill.text, input.text, input.target),
+        model: values.model,
+        source: 'nocosupport.translateReply',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const translated = parseReplyTranslation(text);
+      await this.finish(id, 'succeeded', null, { text: translated });
+      return { runId: id, text: translated };
+    } catch (error) {
+      const code = failureCodeOf(error);
+      this.logger.warn(
+        {
+          runId: id,
+          code,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'A reply could not be translated.',
+      );
+      await this.finish(id, 'failed', code);
+      throw new ReplyTranslationFailed(code);
+    }
+  }
+
   /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
   private async prepare(
     run: Row,
@@ -383,6 +479,8 @@ export class SupportAgentService {
   } | null> {
     const id = str(run.id);
     const ticketId = str(run.ticketId);
+    // Carried out while its colleague waited: one whose process was lost is not taken up again.
+    if (run.capability === 'translateReply') return null;
     if (run.capability === 'translate') {
       const entryId = str(run.sourceEntryId) || null;
       const skill = await this.skill('message-translation');

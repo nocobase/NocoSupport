@@ -246,6 +246,11 @@ export interface Entry {
   readonly viaAgent?: boolean;
   /** Sent with the entry; entries are append-only, so are their files (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
+  /** A reply translated before it was sent: what the colleague wrote, in the team's language. */
+  readonly original?: {
+    readonly content: string;
+    readonly language: string;
+  } | null;
 }
 
 export interface EntryRefs {
