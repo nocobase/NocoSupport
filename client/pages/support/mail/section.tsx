@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
 // A part of a form in a drawer: a heading over its fields, set apart from the part before by a rule rather than a card
-// of its own, since the drawer is the frame.
+// of its own, since the drawer is the frame. Only parts after the first part are ruled: a note above the first (a demo
+// mailbox's) is no part.
 
 export function Section({
   children,
@@ -9,7 +10,7 @@ export function Section({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <section className='flex flex-col gap-4 not-first:border-t not-first:pt-6'>
+    <section className='flex flex-col gap-4 not-first-of-type:border-t not-first-of-type:pt-6'>
       {children}
     </section>
   );

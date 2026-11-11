@@ -1302,11 +1302,11 @@ const enUS = {
     ignoreHint:
       'It moves to Ignored and repeated syncs will not create a ticket from it. It can be processed again at any time.',
     ignored: 'Mail ignored',
-    ignoreLater: 'Mail from this sender later',
-    ignoreOnlyThis: 'Only ignore this mail',
-    ignoreAddress: 'Also ignore {{address}} from now on',
-    ignoreDomain: 'Also ignore everything from {{domain}} from now on',
-    ignoredWithSender: 'Mail ignored, and {{rule}} from now on',
+    ignoreLater: 'Ignore',
+    ignoreOnlyThis: 'Only this mail',
+    ignoreAddress: 'All mail from {{address}}',
+    ignoreDomain: 'All mail from {{domain}}',
+    ignoredWithSender: 'All mail from {{rule}} ignored',
     ignoredOthers_one:
       '{{count}} other waiting mail from this sender was ignored too.',
     ignoredOthers_other:

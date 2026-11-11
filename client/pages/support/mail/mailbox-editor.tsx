@@ -463,8 +463,11 @@ function MailboxForm({
               />
               <Field>
                 <FieldLabel>{t('mail.address')}</FieldLabel>
-                <div className='flex items-center gap-3'>
-                  <p>{initial.address || connectedAddress}</p>
+                {/* An input's height, so the address reads on the line of the display name beside it. */}
+                <div className='flex min-h-8 items-center gap-3'>
+                  <p className='min-w-0 break-all'>
+                    {initial.address || connectedAddress}
+                  </p>
                   {initial.id ? null : (
                     <Button
                       type='button'
