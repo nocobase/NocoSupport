@@ -5466,7 +5466,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
   ],
   mailbox: {
     address: 'support@nocobase.demo.example',
-    displayName: 'NocoBase 技术支持',
+    displayName: 'NocoBase Support',
     // A marketer a colleague set aside once, and its whole domain with it.
     ignoredSenders: ['@growth-seo.example'],
     ack: '您好，\n\n感谢您联系 NocoBase 技术支持。我们已收到您的邮件，并为它创建了工单 #{{number}}。\n\n我们会尽快处理并通过邮件回复您。如需补充信息或附件，直接回复这封邮件即可，内容会自动加到同一张工单里。\n\n这是一封自动确认邮件。',
