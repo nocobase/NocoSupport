@@ -85,13 +85,10 @@ it('says when the reads are failing, and when following is off', async () => {
   ).toBeInTheDocument();
 });
 
-it('lists the planned integrations as coming soon, with nothing to open', async () => {
+it('lists the planned integration as coming soon, with nothing to open', async () => {
   await setup(reader);
   await card();
-  for (const name of [
-    copy.nocoStudio.name,
-    copy.feishuProject.name,
-  ]) {
+  for (const name of [copy.nocoStudio.name]) {
     const item = screen.getByText(name).closest('li') as HTMLElement;
     expect(within(item).getByText(copy.comingSoon)).toBeInTheDocument();
     expect(within(item).queryByRole('button')).toBeNull();

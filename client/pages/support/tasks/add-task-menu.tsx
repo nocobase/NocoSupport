@@ -16,12 +16,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
-import {
-  FeishuProjectMark,
-  JiraMark,
-  LinearMark,
-  NocoStudioMark,
-} from '../integrations/marks.js';
+import { JiraMark, LinearMark, NocoStudioMark } from '../integrations/marks.js';
 import {
   TASK_PLATFORMS,
   type TaskPlatform,
@@ -56,10 +51,7 @@ const MARKS: Readonly<
 const PLANNED: readonly {
   readonly key: string;
   readonly mark: ComponentType<{ className?: string }>;
-}[] = [
-  { key: 'feishuProject', mark: FeishuProjectMark },
-  { key: 'nocoStudio', mark: NocoStudioMark },
-];
+}[] = [{ key: 'nocoStudio', mark: NocoStudioMark }];
 
 /** Which platforms are connected, for whoever may create a task: until it is known, none is offered. */
 function useConnectedPlatforms(active: boolean): ReadonlySet<string> {

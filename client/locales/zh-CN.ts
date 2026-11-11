@@ -1340,10 +1340,6 @@ const zhCN: AppResource = {
       description: '任务可以跟随 Jira 上的工作项，它完成后任务即完成。',
       summary: '账号 {{name}}。',
     },
-    feishuProject: {
-      name: '飞书项目',
-      description: '任务可以跟随飞书项目上的工作项，它完成后任务即完成。',
-    },
     github: {
       description: '任务可以跟随 GitHub 上的 Issue 或 PR，它关闭后任务即完成。',
       summary: '账号 {{name}}。',

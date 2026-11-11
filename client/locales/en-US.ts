@@ -1461,11 +1461,6 @@ const enUS = {
         'A task can follow a Jira work item, and is done when it is done there.',
       summary: 'Signed in as {{name}}.',
     },
-    feishuProject: {
-      name: 'Feishu Project',
-      description:
-        'A task can follow a Feishu Project work item, and is done when it is done there.',
-    },
     github: {
       description:
         'A task can follow a GitHub issue or pull request, and is done when it closes.',

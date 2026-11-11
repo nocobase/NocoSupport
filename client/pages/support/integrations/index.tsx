@@ -13,12 +13,7 @@ import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
-import {
-  FeishuProjectMark,
-  JiraMark,
-  LinearMark,
-  NocoStudioMark,
-} from './marks.js';
+import { JiraMark, LinearMark, NocoStudioMark } from './marks.js';
 
 /** Whether an integration is in use, beside its name; nothing until that is known. */
 type IntegrationStatus = 'connected' | 'off' | 'error' | 'notConfigured';
@@ -315,12 +310,8 @@ export default function IntegrationsPage(): ReactElement {
         {github.can ? <GithubIntegration /> : null}
         {linear.can ? <LinearIntegration /> : null}
         {jira.can ? <JiraIntegration /> : null}
-        {/* Planned (decided 2026-11-08): each becomes a card like GitHub's once it is built. */}
-        <ComingSoonCard
-          icon={FeishuProjectMark}
-          name={t('integrations.feishuProject.name')}
-          description={t('integrations.feishuProject.description')}
-        />
+        {/* Planned: becomes a card like GitHub's once it is built. Feishu Project is set aside (2026-11-11): connecting
+            it takes a published plugin installed in each space. */}
         <ComingSoonCard
           icon={NocoStudioMark}
           name={t('integrations.nocoStudio.name')}

@@ -6,8 +6,6 @@ import {
   BRAND_MARK_VIEW_BOX,
 } from '#components/brand-mark-geometry';
 
-import { TicketChannelIcon } from '../tickets/channel.js';
-
 interface MarkProps {
   readonly className?: string;
 }
@@ -44,11 +42,6 @@ export function JiraMark({ className }: MarkProps): ReactElement {
       />
     </svg>
   );
-}
-
-/** Feishu Project is Feishu's: its bird, in Feishu's colours as on Channels. */
-export function FeishuProjectMark({ className }: MarkProps): ReactElement {
-  return <TicketChannelIcon source='feishu' colored className={className} />;
 }
 
 /** NocoStudio is NocoBase's: the NocoBase mark this application's logo is drawn from. */

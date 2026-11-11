@@ -2096,7 +2096,6 @@ describe("ticket's 任务 card", () => {
     for (const name of [
       enUS.integrations.linear.name,
       enUS.integrations.jira.name,
-      enUS.integrations.feishuProject.name,
       enUS.integrations.nocoStudio.name,
     ])
       expect(
