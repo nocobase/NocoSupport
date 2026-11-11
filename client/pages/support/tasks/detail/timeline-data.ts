@@ -3,6 +3,7 @@ import {
   useEntryTimeline,
 } from '../../tickets/detail/timeline-data.js';
 import type { TicketFormat } from '../../tickets/format.js';
+import { dueText } from '../due.js';
 import { platformCopyKey } from '../platform-copy.js';
 import type { TaskEntry, TaskEntryRefs } from '../types.js';
 
@@ -78,7 +79,7 @@ export function taskActivitySentence(
       return typeof due?.to === 'string'
         ? t('tasks.activity.dueChanged', {
             actor,
-            to: format.dateTime(due.to),
+            to: dueText(format, due.to),
           })
         : t('tasks.activity.dueCleared', { actor });
     }

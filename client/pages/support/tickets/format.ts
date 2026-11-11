@@ -2,6 +2,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useMemo } from 'react';
 
 import type { SubstatusRef, TicketState } from './types.js';
+import { clockHour } from '../../inbox/when.js';
 
 export interface TicketFormat {
   /** A sub-status's own name, or the translated built-in label of its key. */
@@ -18,6 +19,8 @@ export interface TicketFormat {
   readonly dateTime: (iso: string) => string;
   /** The full date and time, for a `title`. */
   readonly fullDateTime: (iso: string) => string;
+  /** The full date of an instant without its time, for a `title`. */
+  readonly fullDate: (iso: string) => string;
   /** A calendar date `YYYY-MM-DD` (or an instant), in the current language; without the year when it is this year. */
   readonly date: (value: string) => string;
   /** Business minutes as "2h 15m", "3d 4h" or "45m". */
@@ -47,13 +50,14 @@ export function useTicketFormat(): TicketFormat {
     const shortThisYear = new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
-      hour: 'numeric',
+      hour: clockHour(locale),
       minute: '2-digit',
     });
     const full = new Intl.DateTimeFormat(locale, {
       dateStyle: 'full',
       timeStyle: 'medium',
     });
+    const fullDay = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
     const dayThisYear = new Intl.DateTimeFormat(locale, {
       month: 'short',
@@ -96,6 +100,7 @@ export function useTicketFormat(): TicketFormat {
         return (thisYear(date) ? shortThisYear : short).format(date);
       },
       fullDateTime: (iso) => full.format(new Date(iso)),
+      fullDate: (iso) => fullDay.format(new Date(iso)),
       date: (value) => {
         // A calendar date is a local day; an instant is formatted where the viewer is.
         if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return dayOf(new Date(value));

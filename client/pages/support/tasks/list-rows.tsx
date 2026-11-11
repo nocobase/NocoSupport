@@ -38,6 +38,7 @@ import { externalCheckbox } from './task-checkbox.js';
 import { TASK_CHECKBOX } from './task-mark.js';
 import { ExternalStatusText, TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
+import { dueText, dueTitle } from './due.js';
 
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
 // left; what it is for, as chips, and who has it are on the right.
@@ -217,12 +218,12 @@ export function TaskRow({
               overdue && 'text-destructive',
             )}
           >
-            <time dateTime={task.dueAt} title={format.fullDateTime(task.dueAt)}>
+            <time dateTime={task.dueAt} title={dueTitle(format, task.dueAt)}>
               {overdue ? (
                 <span className='sr-only'>{t('tasks.due.overdue')}</span>
               ) : null}
               <span className='sr-only'>{t('tasks.fields.dueAt')}</span>
-              {format.dateTime(task.dueAt)}
+              {dueText(format, task.dueAt)}
             </time>
           </span>
         ) : null}

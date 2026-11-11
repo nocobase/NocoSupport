@@ -28,6 +28,7 @@ import { DetailSkeleton } from '../../support/skeletons.js';
 import { Result, Section } from '../../support/approvals/detail/parts.js';
 import type { ApprovalDetail } from '../../support/approvals/types.js';
 import type { TaskDetail } from '../../support/tasks/types.js';
+import { dueText, dueTitle } from '../../support/tasks/due.js';
 import { withFileNames } from '../../support/attachments/inline-files.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
 import { activitySentences } from '../../support/tickets/detail/timeline-data.js';
@@ -302,9 +303,9 @@ export function TaskBody({
           {detail.dueAt ? (
             <time
               dateTime={detail.dueAt}
-              title={ticketFormat.fullDateTime(detail.dueAt)}
+              title={dueTitle(ticketFormat, detail.dueAt)}
             >
-              {ticketFormat.dateTime(detail.dueAt)}
+              {dueText(ticketFormat, detail.dueAt)}
             </time>
           ) : (
             <EmptyValue />

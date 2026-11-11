@@ -23,7 +23,13 @@ import enUS from '../../client/locales/en-US.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import CompanyTasksTab from '../../client/pages/support/companies/detail/tasks.js';
 import TaskPage from '../../client/pages/support/tasks/detail/index.js';
-import { readDue } from '../../client/pages/support/tasks/due.js';
+import {
+  dueText,
+  dueValueOf,
+  isDateOnlyDue,
+  readDue,
+} from '../../client/pages/support/tasks/due.js';
+import { DueInput } from '../../client/pages/support/tasks/due-input.js';
 import TasksPage from '../../client/pages/support/tasks/index.js';
 import TaskListPage from '../../client/pages/support/tasks/list.js';
 import MyTasksTab from '../../client/pages/support/tasks/my-tasks.js';
@@ -1537,17 +1543,63 @@ describe('new task', () => {
 
 describe('due time rules', () => {
   const t = (key: string) => key;
-  it('reads nothing as no due time, a time alone as a missing date, a date alone as a missing time', () => {
+  it('reads nothing as no due time, a time alone as a missing date, a date alone as due by its end', () => {
     expect(readDue({ date: undefined, time: '' }, t)).toEqual({ iso: null });
     expect(readDue({ date: undefined, time: '10:00' }, t)).toEqual({
       errors: { date: 'tasks.dueInput.dateRequired' },
     });
+    const endOfDay = new Date(2026, 9, 30, 23, 59, 59, 999).toISOString();
     expect(readDue({ date: new Date(2026, 9, 30), time: '' }, t)).toEqual({
-      errors: { time: 'tasks.dueInput.timeRequired' },
+      iso: endOfDay,
     });
+    // Read back as the date alone, and shown without a time; a time picked as 23:59 stays a time.
+    expect(isDateOnlyDue(endOfDay)).toBe(true);
+    expect(dueValueOf(endOfDay)).toEqual({
+      date: new Date(2026, 9, 30),
+      time: '',
+    });
+    const lateTime = new Date(2026, 9, 30, 23, 59).toISOString();
+    expect(isDateOnlyDue(lateTime)).toBe(false);
+    expect(dueValueOf(lateTime).time).toBe('23:59');
+    const format = {
+      date: () => 'the date',
+      dateTime: () => 'the date and time',
+    };
+    expect(dueText(format, endOfDay)).toBe('the date');
+    expect(dueText(format, lateTime)).toBe('the date and time');
     expect(readDue({ date: new Date(2026, 9, 30), time: '18:00' }, t)).toEqual({
       iso: new Date(2026, 9, 30, 18, 0).toISOString(),
     });
+  });
+});
+
+describe('due time warning', () => {
+  it('warns of a past moment only for a task still to do, which alone shows as overdue', async () => {
+    const value = { date: new Date(2020, 0, 1), time: '09:00' };
+    const input = (done: boolean) => (
+      <DueInput
+        idPrefix='due'
+        value={value}
+        onChange={() => undefined}
+        errors={{}}
+        now={Date.now()}
+        done={done}
+      />
+    );
+    await renderSupport(input(false), {
+      route: '/',
+      grants: handler,
+      api: () => ({ data: null }),
+    });
+    expect(screen.getByText(enUS.tasks.dueInput.past)).toBeInTheDocument();
+    cleanup();
+    await renderSupport(input(true), {
+      route: '/',
+      grants: handler,
+      api: () => ({ data: null }),
+    });
+    expect(screen.getByLabelText(enUS.tasks.dueInput.time)).toBeInTheDocument();
+    expect(screen.queryByText(enUS.tasks.dueInput.past)).toBeNull();
   });
 });
 

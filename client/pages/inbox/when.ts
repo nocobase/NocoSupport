@@ -14,6 +14,17 @@ export function isToday(iso: string): boolean {
   return sameDay(new Date(iso), new Date());
 }
 
+/**
+ * Hours as the locale's own short time writes them: two digits on a 24-hour clock (00:12, as "today at 00:12" and the
+ * long form write it, not 0:12), the plain number on a 12-hour one (2:02 PM).
+ */
+export function clockHour(locale: string): '2-digit' | 'numeric' {
+  const cycle = new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+  }).resolvedOptions().hourCycle;
+  return cycle === 'h23' || cycle === 'h24' ? '2-digit' : 'numeric';
+}
+
 /** The time of day of a moment, in the viewer's language ("2:02 PM", "14:02"). */
 export function useClock(): (iso: string) => string {
   const { i18n } = useTranslation();
@@ -21,7 +32,7 @@ export function useClock(): (iso: string) => string {
   return useCallback(
     (iso: string) =>
       new Intl.DateTimeFormat(language, {
-        hour: 'numeric',
+        hour: clockHour(language),
         minute: '2-digit',
       }).format(new Date(iso)),
     [language],
@@ -33,28 +44,39 @@ export function useClock(): (iso: string) => string {
  * 14:30", tomorrow, another day this year, or with the year (inbox design §6.1). A relative time would go stale while
  * an item waits in the inbox.
  */
-export function useWhen(): (iso: string) => string {
+export function useWhen(): (
+  iso: string,
+  options?: { readonly dateOnly?: boolean },
+) => string {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   return useCallback(
-    (iso: string) => {
+    (iso: string, options?: { readonly dateOnly?: boolean }) => {
       const at = new Date(iso);
       const now = new Date();
+      const dateOnly = options?.dateOnly === true;
       const tomorrow = new Date(now);
       tomorrow.setDate(now.getDate() + 1);
       const time = new Intl.DateTimeFormat(language, {
-        hour: 'numeric',
+        hour: clockHour(language),
         minute: '2-digit',
       }).format(at);
-      if (sameDay(at, now)) return t('supportInbox.when.today', { time });
+      if (sameDay(at, now))
+        return dateOnly
+          ? t('supportInbox.when.todayDate')
+          : t('supportInbox.when.today', { time });
       if (sameDay(at, tomorrow))
-        return t('supportInbox.when.tomorrow', { time });
+        return dateOnly
+          ? t('supportInbox.when.tomorrowDate')
+          : t('supportInbox.when.tomorrow', { time });
       const date = new Intl.DateTimeFormat(language, {
         month: 'short',
         day: 'numeric',
         ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
       }).format(at);
-      return t('supportInbox.when.date', { date, time });
+      return dateOnly
+        ? t('supportInbox.when.day', { date })
+        : t('supportInbox.when.date', { date, time });
     },
     [language, t],
   );

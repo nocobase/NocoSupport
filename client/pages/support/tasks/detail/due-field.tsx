@@ -17,7 +17,6 @@ import { cn } from 'cn';
 
 import { EmptyValue } from '../../empty-value.js';
 
-import { OverdueBadge } from '../../badges.js';
 import { changedRecord, statusOf, violatedFields } from '../../errors.js';
 import { useNow } from '../../tickets/columns.js';
 import { useTicketFormat } from '../../tickets/format.js';
@@ -25,6 +24,8 @@ import {
   type DueErrors,
   type DueValue,
   dueErrorsOf,
+  dueText,
+  dueTitle,
   dueValueOf,
   readDue,
 } from '../due.js';
@@ -34,7 +35,7 @@ import { isOverdue, type TaskDetail } from '../types.js';
 const ID = 'task-card-due';
 
 /**
- * The Due time row (design §3.11): the due time as text with Overdue, edited in a popover anchored to it — a temporary
+ * The Due time row (design §3.11): the due time as text, red once overdue, edited in a popover anchored to it — a temporary
  * panel, out of the URL — opened by a double-click, Enter or F2 like the card's other values (T2.5).
  */
 export function TaskDueField({
@@ -148,13 +149,19 @@ export function TaskDueField({
     }
   }
 
+  // Overdue shows in the time's colour alone, with the word for screen readers, as on a task's row.
+  const overdue = isOverdue(task, now);
   const text = task.dueAt ? (
-    <span className='inline-flex flex-wrap items-center gap-2'>
-      <time dateTime={task.dueAt} title={format.fullDateTime(task.dueAt)}>
-        {format.dateTime(task.dueAt)}
-      </time>
-      {isOverdue(task, now) ? <OverdueBadge size='sm' /> : null}
-    </span>
+    <time
+      dateTime={task.dueAt}
+      title={dueTitle(format, task.dueAt)}
+      className={cn(overdue && 'text-destructive')}
+    >
+      {dueText(format, task.dueAt)}
+      {overdue ? (
+        <span className='sr-only'> {t('tasks.due.overdue')}</span>
+      ) : null}
+    </time>
   ) : (
     <EmptyValue />
   );
@@ -250,6 +257,8 @@ export function TaskDueField({
                   now={now}
                   inlineCalendar
                   showClear={false}
+                  // Only a task still to do shows as overdue (`isOverdue`).
+                  done={task.status !== 'todo'}
                   onChange={(next) => {
                     setValue(next);
                     if (checking) setErrors(dueErrorsOf(next, t));
@@ -266,7 +275,8 @@ export function TaskDueField({
                     type='button'
                     variant='ghost'
                     size='sm'
-                    className='mr-auto'
+                    // Its words on the content's left edge, as the fields above: the padding hangs outside it.
+                    className='mr-auto -ml-2.5'
                     disabled={saving || (!value.date && !value.time)}
                     onClick={() => {
                       const next = { date: undefined, time: '' };

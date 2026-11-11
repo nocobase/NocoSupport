@@ -11,6 +11,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import { TruncatedLink, TruncatedText } from '../truncated.js';
 import { taskLinkProps } from './task-link.js';
 import { isOverdue, type TaskSummary } from './types.js';
+import { dueText, dueTitle } from './due.js';
 
 export type TaskColumn =
   | 'number'
@@ -106,9 +107,9 @@ export function useTaskColumns({
               {isOverdue(row.original, now) ? <OverdueBadge /> : null}
               <time
                 dateTime={row.original.dueAt}
-                title={format.fullDateTime(row.original.dueAt)}
+                title={dueTitle(format, row.original.dueAt)}
               >
-                {format.dateTime(row.original.dueAt)}
+                {dueText(format, row.original.dueAt)}
               </time>
             </span>
           ) : (

@@ -44,6 +44,7 @@ import {
   NOTICE_SOURCE,
   type NoticeType,
 } from './data.js';
+import { isDateOnlyDue } from '../../support/tasks/due.js';
 
 type Translate = (
   key: string,
@@ -53,7 +54,8 @@ type Translate = (
 interface Wording {
   readonly t: Translate;
   readonly someone: string;
-  readonly when: (iso: string) => string;
+  /** `dateOnly` leaves the time out: a day, as for a task due by the end of a date. */
+  readonly when: (iso: string, options?: { dateOnly?: boolean }) => string;
   readonly date: (day: string) => string;
   readonly approval: ReturnType<typeof useApprovalFormat>;
 }
@@ -288,7 +290,7 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       return {
         title,
         sentence: t('supportInbox.types.taskDueSoon.sentence', {
-          when: when(dueAt),
+          when: when(dueAt, { dateOnly: isDateOnlyDue(dueAt) }),
         }),
       };
     },

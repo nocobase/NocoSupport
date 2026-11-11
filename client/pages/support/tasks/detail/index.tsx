@@ -63,12 +63,12 @@ import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
 import { PlatformMark } from '../task-source.js';
 import { usePlatformCopy } from '../platform-copy.js';
-import { OverdueBadge } from '../../badges.js';
 import { TASK_CHECKBOX, TaskMark } from '../task-mark.js';
 import { useToggleTask } from '../use-toggle-task.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
+import { OverdueClock } from '../overdue-clock.js';
 import { useNow } from '../../tickets/columns.js';
 import { useTicketLifecycle } from '../../tickets/options.js';
 import {
@@ -436,8 +436,14 @@ function TaskPageContent({
       </span>
     </span>
   ) : undefined;
+  // A red clock after the title, saying since when on hover, rather than a badge out at the header's edge.
   const overdue =
-    task && isOverdue(task, now) ? <OverdueBadge size='sm' /> : undefined;
+    task?.dueAt && isOverdue(task, now) ? (
+      <OverdueClock
+        dueAt={task.dueAt}
+        className='inline-flex size-[1.2em] items-center justify-center align-[-0.15em] [&_svg]:size-[0.8em]'
+      />
+    ) : undefined;
   const description = mark ? (
     <span className='flex flex-wrap items-center gap-2'>
       {mark}
@@ -570,6 +576,9 @@ function TaskPageContent({
       <span className='sr-only'>
         {t('tasks.numberLabel', { number: task.number })}{' '}
         {t(`tasks.status.${task.status}`)}
+        {task.dueAt && isOverdue(task, now)
+          ? ` ${t('tasks.due.overdue')}`
+          : null}
       </span>
     </span>
   ) : undefined;
@@ -591,6 +600,12 @@ function TaskPageContent({
         onSaved={onSaved}
         onNotFound={onNotFound}
       />
+      {/* Left out of the heading's name: the mark before it says overdue to screen readers, with the status. */}
+      {editingTitle ? null : overdue ? (
+        <span aria-hidden='true' className='ml-1.5'>
+          {overdue}
+        </span>
+      ) : null}
       {/* At the end of the title's last line, not out at the header's edge. */}
       {editable && !editingTitle ? (
         <TaskTitlePencil onEdit={() => setEditingTitle(true)} />
@@ -599,7 +614,6 @@ function TaskPageContent({
   ) : (
     pageTitle
   );
-  const titleBadge = overdue;
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
@@ -607,7 +621,6 @@ function TaskPageContent({
       compact
       media={headerMark}
       title={headerTitle}
-      titleBadge={titleBadge}
       titleActions={pageActions}
     />
   );
@@ -699,13 +712,13 @@ function TaskPageContent({
                     />
                   ) : null}
                   {pageTitle}
+                  {overdue ? <span className='ml-1.5'>{overdue}</span> : null}
                 </span>
               </span>
             ) : (
               pageTitle
             )
           }
-          description={overdue}
           footer={
             task?.external ? (
               // One row inside the footer: its buttons are then not the footer's own, which styles.css sizes as a

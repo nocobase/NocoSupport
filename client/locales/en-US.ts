@@ -3007,6 +3007,7 @@ const enUS = {
       datePlaceholder: 'No due time',
       dateRequired: 'Choose a date',
       timeRequired: 'Enter a time',
+      clearTime: 'No time: due by the end of the day',
       past: 'This time has passed; the task will show as overdue.',
       clear: 'Clear',
       done: 'Done',
@@ -3814,6 +3815,9 @@ const enUS = {
       today: 'today at {{time}}',
       tomorrow: 'tomorrow at {{time}}',
       date: 'on {{date}} at {{time}}',
+      todayDate: 'today',
+      tomorrowDate: 'tomorrow',
+      day: 'on {{date}}',
     },
     types: {
       knowledgeSyncFailed: {

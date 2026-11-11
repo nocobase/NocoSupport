@@ -2793,6 +2793,7 @@ const zhCN: AppResource = {
       datePlaceholder: '不设截止时间',
       dateRequired: '请选择日期',
       timeRequired: '请输入时间',
+      clearTime: '不设时间，当天结束前到期',
       past: '这个时间已经过了，保存后任务会显示为已逾期。',
       clear: '清除',
       done: '完成',
@@ -3564,6 +3565,9 @@ const zhCN: AppResource = {
       today: '今天 {{time}}',
       tomorrow: '明天 {{time}}',
       date: '{{date}} {{time}}',
+      todayDate: '今天',
+      tomorrowDate: '明天',
+      day: '{{date}}',
     },
     types: {
       knowledgeSyncFailed: {
