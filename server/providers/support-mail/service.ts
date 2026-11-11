@@ -59,6 +59,27 @@ export type IncomingFiles = {
   readonly refused: readonly RefusedFile[];
 };
 const NO_FILES: IncomingFiles = { files: [], refused: [] };
+// How many of a mail's attachments are fetched at once: each opens its own connection to the provider.
+const ATTACHMENT_FETCHES = 3;
+/** `items` mapped by `run`, at most `limit` at a time, in their order. */
+async function mapLimited<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  return results;
+}
 const extensionOf = (name: string): string => {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
@@ -1054,47 +1075,46 @@ export class SupportMailService {
   ): Promise<IncomingFiles> {
     const policy = (await readSetting(this.root(), 'uploads')).values;
     const cap = policy.maxFileSizeMb * 1024 * 1024;
-    const files: File[] = [];
-    const refused: RefusedFile[] = [];
     const planned = refusedByPolicy(message.attachments, policy);
-    for (const attachment of message.attachments) {
-      const name = str(attachment.fileName) || str(attachment.id);
-      const reason = planned.get(attachment.id);
-      if (reason) {
-        refused.push({ name, reason });
-        continue;
-      }
-      const content = await this.mail.getAttachment(
-        { actorId: str(mailbox.serviceUserId) },
-        str(mailbox.accountId),
-        message.id,
-        attachment.id,
-      );
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      const reader = content.stream.getReader();
-      try {
-        while (true) {
-          const part = await reader.read();
-          if (part.done) break;
-          size += part.value.byteLength;
-          if (size > cap) break;
-          chunks.push(part.value);
+    // Each attachment is a connection of its own to the provider, seconds apart from the server: a few at a time.
+    const fetched = await mapLimited(
+      message.attachments,
+      ATTACHMENT_FETCHES,
+      async (attachment): Promise<File | RefusedFile> => {
+        const name = str(attachment.fileName) || str(attachment.id);
+        const reason = planned.get(attachment.id);
+        if (reason) return { name, reason };
+        const content = await this.mail.getAttachment(
+          { actorId: str(mailbox.serviceUserId) },
+          str(mailbox.accountId),
+          message.id,
+          attachment.id,
+        );
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        const reader = content.stream.getReader();
+        try {
+          while (true) {
+            const part = await reader.read();
+            if (part.done) break;
+            size += part.value.byteLength;
+            if (size > cap) break;
+            chunks.push(part.value);
+          }
+        } finally {
+          await reader.cancel();
+          reader.releaseLock();
         }
-      } finally {
-        await reader.cancel();
-        reader.releaseLock();
-      }
-      if (size > cap) {
-        refused.push({ name, reason: 'FILE_TOO_LARGE' });
-        continue;
-      }
-      files.push(
-        new File([Buffer.concat(chunks)], content.fileName, {
+        if (size > cap) return { name, reason: 'FILE_TOO_LARGE' };
+        return new File([Buffer.concat(chunks)], content.fileName, {
           type: content.contentType,
-        }),
-      );
-    }
+        });
+      },
+    );
+    const files = fetched.filter((item): item is File => item instanceof File);
+    const refused = fetched.filter(
+      (item): item is RefusedFile => !(item instanceof File),
+    );
     return { files, refused };
   }
   private async incomingFiles(

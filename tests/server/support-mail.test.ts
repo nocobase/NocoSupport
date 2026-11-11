@@ -304,6 +304,44 @@ test('a pending mail lists its attachments and serves each one as a download', a
   expect(other.status).toBe(404);
 });
 
+test('a claim answers once the ticket is made, its acknowledgement going out after', async ({
+  testApp,
+}) => {
+  const w = await world(testApp, { ack: true });
+  const sender = `later-${w.num}@example.test`;
+  w.message({ from: { address: sender } });
+  await w.poll();
+  const [pending] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  // The provider takes its time to accept the acknowledgement.
+  let accept!: () => void;
+  const accepted = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  const original = vi.mocked(w.mock.sendMessage).getMockImplementation()!;
+  vi.mocked(w.mock.sendMessage).mockImplementation(async (ctx, input) => {
+    await accepted;
+    return original(ctx, input);
+  });
+  const claimed = await send(
+    w.admin,
+    'POST',
+    `/pendingMail/${pending!.id}/claim`,
+    { companyId: w.company.id, name: 'Later' },
+    key(),
+  );
+  expect(claimed.status).toBe(200);
+  const [processed] = await w.rows('supportMailMessages', {
+    id: String(pending!.id),
+  });
+  expect(processed!.ticketId).toBeTruthy();
+  // Answered while the acknowledgement still waits on the provider.
+  expect(w.sent).toHaveLength(0);
+  accept();
+  await vi.waitFor(() => expect(w.sent).toHaveLength(1));
+});
+
 test('claiming for an existing contact adds what it lacks and never replaces its address', async ({
   testApp,
 }) => {

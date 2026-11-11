@@ -1554,8 +1554,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           const row = await root()
             .repository('supportMailMessages')
             .findOne({ filter: { id } });
+          // The acknowledgement goes out after the answer, as a reply's does: a provider can take seconds to accept it,
+          // while the ticket is already made. What is not sent stays queued, and every mailbox poll sends it again.
           if (action === 'claim' && row?.ticketId)
-            await service().submitTicket(str(row.ticketId));
+            void service()
+              .submitTicket(str(row.ticketId))
+              .catch(() => undefined);
           return c.json({ data: result.data });
         },
       );
