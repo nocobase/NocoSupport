@@ -1479,7 +1479,6 @@ const zhCN: AppResource = {
       none: '无',
       edit: '修改抄送',
       addCc: '添加抄送',
-      hint: '之后的回复也会抄送这些人，直到客户再来信。',
       addAddress: '抄送 {name}',
       invalidAddress: '这不是有效的邮箱地址',
       done: '完成',

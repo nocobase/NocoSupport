@@ -157,16 +157,14 @@ function CcRow({
         {t('mail.recipients.cc')}
       </dt>
       {editing ? (
-        <dd className='flex min-w-0 flex-col gap-1'>
-          <div className='flex min-w-0 items-start gap-2 text-sm'>
-            <div className='min-w-0 flex-1'>
-              <MailCcSelect id='reply-cc' state={state} plain={false} />
-            </div>
-            <Button variant='ghost' size='sm' className='h-7' onClick={onDone}>
-              {t('mail.recipients.done')}
-            </Button>
+        // No hint: the reply box shows whom it copies every time it opens.
+        <dd className='flex min-w-0 items-start gap-2 text-sm'>
+          <div className='min-w-0 flex-1'>
+            <MailCcSelect id='reply-cc' state={state} plain={false} />
           </div>
-          <p>{t('mail.recipients.hint')}</p>
+          <Button variant='ghost' size='sm' className='h-7' onClick={onDone}>
+            {t('mail.recipients.done')}
+          </Button>
         </dd>
       ) : (
         <dd className='flex min-w-0 flex-wrap items-baseline gap-x-1'>

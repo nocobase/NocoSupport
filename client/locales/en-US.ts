@@ -1572,7 +1572,6 @@ const enUS = {
       none: 'None',
       edit: 'Change Cc',
       addCc: 'Add Cc',
-      hint: 'Later replies copy them too, until the customer writes again.',
       addAddress: 'Copy {name}',
       invalidAddress: 'That is not a valid email address',
       done: 'Done',
