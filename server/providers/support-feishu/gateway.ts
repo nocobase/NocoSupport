@@ -73,6 +73,8 @@ export interface FeishuMessageEvent {
 
 export interface FeishuConnectionCallbacks {
   readonly onMessage: (event: FeishuMessageEvent) => Promise<void>;
+  /** A group was disbanded; only arrives where the app subscribed to it. */
+  readonly onDisbanded: (chatId: string) => Promise<void>;
   readonly onReady: () => void;
   readonly onError: (error: Error) => void;
 }
@@ -405,6 +407,9 @@ export class FeishuGateway {
             name: mention.name,
           })),
         });
+      },
+      'im.chat.disbanded_v1': async (data) => {
+        if (data.chat_id) await callbacks.onDisbanded(data.chat_id);
       },
     });
     void socket

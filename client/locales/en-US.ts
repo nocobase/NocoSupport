@@ -15,15 +15,11 @@ const enUS = {
         'Open the developer console and choose Create custom app, with a name and an icon.',
       bot: 'In the app, under Features → Add features, find Bot and add it.',
       scopes:
-        'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these three.',
-      threadScope:
-        'Add this one too: without it Feishu sends only messages that mention the bot, so a customer replying in a ticket’s thread is not heard unless they mention it. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.',
-      fileScopes:
-        'So that images and files pass between the group and its ticket, add these two: the first sends a reply’s attachments into the group, the second keeps the images and files posted there on the ticket. Without them only words pass, and each side is told a file stayed behind. Feishu does not hand over the files of an external group, so those stay in the group.',
+        'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these six. im:message.group_msg is a sensitive scope that lets customers reply in a ticket’s thread without mentioning the bot: the app receives every message in its groups, and this application stores only those belonging to a ticket. The last two let images and files pass between the group and its ticket; Feishu does not hand over an external group’s files, so those stay in the group.',
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save, then add the event for receiving messages. The mode saves only once the previous step has connected.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save, then add the events for receiving messages and for a group being disbanded, which takes a disbanded group off the list below. The mode saves only once the previous step has connected.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       group:
@@ -179,6 +175,10 @@ const enUS = {
     unbindTitle: 'Unbind {{name}}?',
     unbindDescription:
       'New messages here wait for a new binding. Its tickets stay, and replies still come back here.',
+    remove: 'Remove',
+    removeTitle: 'Remove {{name}}?',
+    removeDescription:
+      'For one that is gone, such as a disbanded group. What waits or failed here and replies not yet sent are dropped, and its tickets no longer reply here; the tickets and their timelines stay. If a message arrives from here again, it comes back unbound.',
     bindTitle: 'Bind {{name}}',
     bindHint:
       'Tickets from here belong to this company and go under whoever asks: the first time someone writes, they are found by name among the company’s contacts, or made a contact, and their tickets go under them from then on.',

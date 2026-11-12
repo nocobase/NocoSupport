@@ -54,18 +54,27 @@ export function ImGroupsSection({
   const toaster = useToaster();
   const location = useLocation();
   const navigate = useNavigate();
-  const [unbinding, setUnbinding] = useState<ImGroup | null>(null);
+  // Unbinding and removing ask first, in the same dialog.
+  const [confirming, setConfirming] = useState<{
+    readonly group: ImGroup;
+    readonly action: 'unbind' | 'remove';
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const nameOf = (group: ImGroup) => group.name ?? t('imChannel.unnamed');
 
-  async function unbind(group: ImGroup): Promise<void> {
+  async function confirm(
+    group: ImGroup,
+    action: 'unbind' | 'remove',
+  ): Promise<void> {
     setBusy(true);
     try {
       await api.request({
-        path: `${base}/groups/${encodeURIComponent(group.id)}/binding`,
+        path: `${base}/groups/${encodeURIComponent(group.id)}${
+          action === 'unbind' ? '/binding' : ''
+        }`,
         method: 'DELETE',
       });
-      setUnbinding(null);
+      setConfirming(null);
     } catch {
       toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
     } finally {
@@ -198,11 +207,27 @@ export function ImGroupsSection({
                       {row.original.company ? (
                         <DropdownMenuItem
                           variant='destructive'
-                          onClick={() => setUnbinding(row.original)}
+                          onClick={() =>
+                            setConfirming({
+                              group: row.original,
+                              action: 'unbind',
+                            })
+                          }
                         >
                           {t('imChannel.unbind')}
                         </DropdownMenuItem>
                       ) : null}
+                      <DropdownMenuItem
+                        variant='destructive'
+                        onClick={() =>
+                          setConfirming({
+                            group: row.original,
+                            action: 'remove',
+                          })
+                        }
+                      >
+                        {t('imChannel.remove')}
+                      </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -234,20 +259,24 @@ export function ImGroupsSection({
         />
       )}
       <AlertDialog
-        open={unbinding !== null}
+        open={confirming !== null}
         onOpenChange={(open) => {
-          if (!open && !busy) setUnbinding(null);
+          if (!open && !busy) setConfirming(null);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {unbinding
-                ? t('imChannel.unbindTitle', { name: nameOf(unbinding) })
+              {confirming
+                ? t(`imChannel.${confirming.action}Title`, {
+                    name: nameOf(confirming.group),
+                  })
                 : null}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('imChannel.unbindDescription')}
+              {confirming
+                ? t(`imChannel.${confirming.action}Description`)
+                : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -259,10 +288,11 @@ export function ImGroupsSection({
               variant='destructive'
               onClick={(event) => {
                 event.preventDefault();
-                if (unbinding) void unbind(unbinding);
+                if (confirming)
+                  void confirm(confirming.group, confirming.action);
               }}
             >
-              {t('imChannel.unbind')}
+              {confirming ? t(`imChannel.${confirming.action}`) : null}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

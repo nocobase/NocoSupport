@@ -1064,6 +1064,38 @@ export abstract class ImChannelService {
     return result.updatedCount ?? 0;
   }
 
+  /**
+   * Forgets a group that is gone, by hand or because the service says it was disbanded: what waits or failed in it, the
+   * replies not yet sent there, and which tickets had a thread in it, so replies on them stay on the ticket. The tickets,
+   * their timelines and the replies already sent stay. Mentioned again, the group comes back unbound.
+   */
+  async removeGroup(chatId: string): Promise<boolean> {
+    return this.root().transaction(async (connection) => {
+      const removed = await connection.query
+        .deleteFrom('supportImGroups')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', chatId)
+        .execute();
+      await connection.query
+        .deleteFrom('supportImMessages')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', chatId)
+        .execute();
+      await connection.query
+        .deleteFrom('supportImDeliveries')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', chatId)
+        .where('state', '!=', 'sent')
+        .execute();
+      await connection.query
+        .deleteFrom('supportImThreads')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', chatId)
+        .execute();
+      return Number(removed.deletedCount ?? 0) > 0;
+    });
+  }
+
   /** Handled messages and sent replies are kept for a month; what still needs a person is kept until it is dealt with. */
   async prune(now = new Date()): Promise<void> {
     const before = new Date(now.getTime() - RETENTION_DAYS * DAY_MS);

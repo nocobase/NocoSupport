@@ -151,6 +151,7 @@ export class SupportFeishuService extends ImChannelService {
     this.connection = { state: 'connecting', error: null };
     this.closeConnection = gateway.connect({
       onMessage: (event) => this.receive(event),
+      onDisbanded: (chatId) => this.disbanded(chatId),
       onReady: () => {
         this.connection = { state: 'connected', error: null };
       },
@@ -171,6 +172,13 @@ export class SupportFeishuService extends ImChannelService {
     this.closeConnection?.();
     this.closeConnection = null;
     this.connection = { state: 'off', error: null };
+  }
+
+  /** A disbanded group is removed as by hand, so it leaves the list and its tickets stop replying into it. */
+  async disbanded(chatId: string): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    await this.removeGroup(chatId);
   }
 
   /**

@@ -1169,6 +1169,79 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   expect(delivery).toEqual({ state: 'sent', content: '再看这张' });
 });
 
+test('a group that is gone is removed by hand or when Feishu says it was disbanded; its tickets stay and stop replying there', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  const group = await w.groupOf();
+  const path = `/supportFeishu/groups/${group.id as string}`;
+
+  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
+  expect((await send(w.agent, 'DELETE', path)).status).toBe(403);
+  expect(
+    (await send(w.lead, 'DELETE', '/supportFeishu/groups/missing')).status,
+  ).toBe(404);
+
+  // A reply that has not gone yet is dropped with the group.
+  await connection.query
+    .insertInto('supportImDeliveries')
+    .values({
+      id: randomUUID(),
+      provider: 'feishu',
+      ticketId,
+      entryId: null,
+      kind: 'reply',
+      chatId: w.chatId,
+      targetMessageId: root,
+      content: '未发出',
+      state: 'failed',
+      attempts: 4,
+      createdAt: new Date(),
+    })
+    .execute();
+  expect((await send(w.lead, 'DELETE', path)).status).toBe(204);
+  expect(await w.groupOf()).toBeUndefined();
+  const left = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select('state')
+    .where('chatId', '=', w.chatId)
+    .execute();
+  expect(left.map(({ state }: { state: string }) => state)).not.toContain(
+    'failed',
+  );
+
+  // The ticket stays; a reply on it stays on the ticket, and the old thread no longer reaches it.
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  const before = sent.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '还在吗',
+  });
+  await w.service.drain();
+  expect(sent.length).toBe(before);
+  await w.say('补充', { rootId: root });
+  const entries = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data as Body[];
+  expect(entries.some((entry) => entry.content === '补充')).toBe(false);
+
+  // Mentioned again, it comes back unbound.
+  await w.say('又来了', { mention: true });
+  expect(await w.groupOf()).toMatchObject({ company: null, waiting: 1 });
+
+  // Feishu saying it was disbanded removes it the same way; another group stays.
+  const other = 'oc_still_here';
+  chats.set(other, { name: '另一个群', external: false });
+  await w.say('在吗', { mention: true, chat: other });
+  await w.service.disbanded(w.chatId);
+  expect(await w.groupOf()).toBeUndefined();
+  expect(await w.groupOf(other)).toBeDefined();
+});
+
 test('handled messages go after a month; what still needs a person stays', async ({
   app,
   testApp,

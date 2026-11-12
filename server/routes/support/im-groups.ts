@@ -376,6 +376,31 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   );
 
   routes.delete(
+    `/${base}/groups/:groupId`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Remove a group',
+      operationId: `remove${operation}Group`,
+      description: `For a group that is gone. What waits or failed in it and replies not yet sent there are dropped, and its tickets no longer reply into it; the tickets, their timelines and the replies already sent stay. Mentioned again, the group comes back unbound. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '204': emptyResponse('The group is removed.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', GroupParams),
+    async (c) => {
+      const { groupId } = c.req.valid('param');
+      const group = await readGroup(groupId);
+      await deps.service().removeGroup(str(group.chatId));
+      return c.body(null, 204);
+    },
+  );
+
+  routes.delete(
     `/${base}/groups/:groupId/binding`,
     authenticate,
     authorization,
