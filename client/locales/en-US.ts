@@ -25,15 +25,20 @@ const enUS = {
         sendFiles: 'Send a reply’s attachments into the group',
         keepFiles:
           'Keep the group’s images and files on the ticket (not for external groups)',
+        receive: 'Receive messages',
+        disbanded: 'Take a disbanded group off the list below',
       },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save, then add the events for receiving messages and for a group being disbanded, which takes a disbanded group off the list below. The mode saves only once the previous step has connected.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these two events.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
+      topicGroup:
+        'Create the customer’s group as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake.',
       group:
-        'Create the customer’s group as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake. Then add the app under the group’s bots in its settings and mention it there. The group appears in the list below: bind it to a company, and optionally a default contact.',
+        'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app. Then mention it in the group once.',
+      bind: 'The group appears in the list below: bind it to a company, and optionally a default contact.',
     },
     slack: {
       create:

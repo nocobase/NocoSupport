@@ -63,9 +63,17 @@ export function feishuSteps(
       ],
     },
     'credentials',
-    { key: 'events', copy: ['im.message.receive_v1', 'im.chat.disbanded_v1'] },
+    {
+      key: 'events',
+      copy: [
+        { value: 'im.message.receive_v1', note: 'receive' },
+        { value: 'im.chat.disbanded_v1', note: 'disbanded' },
+      ],
+    },
     'publish',
+    'topicGroup',
     'group',
+    'bind',
   ]);
 }
 
