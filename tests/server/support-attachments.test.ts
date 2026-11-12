@@ -390,8 +390,9 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
     unattachedRetentionHours: 24,
   });
   expect(policy.blockedExtensions).toEqual(
-    expect.arrayContaining(['exe', 'svg', 'html']),
+    expect.arrayContaining(['exe', 'svg']),
   );
+  expect(policy.blockedExtensions).not.toContain('html');
   const record = (await send(lead, 'GET', '/supportSettings/uploads')).body
     .data;
   expect(
@@ -455,6 +456,17 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
       'application/zip',
     );
     expect(archive.record).toMatchObject({
+      mimeType: 'application/octet-stream',
+      inline: false,
+    });
+    // A web page is accepted, and only ever downloaded.
+    const page = await upload(
+      agent,
+      'report.html',
+      bytes('<html><script>alert(1)</script></html>'),
+      'text/html',
+    );
+    expect(page.record).toMatchObject({
       mimeType: 'application/octet-stream',
       inline: false,
     });

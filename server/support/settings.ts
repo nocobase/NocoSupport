@@ -129,7 +129,10 @@ export const WebFormSettings = z.strictObject({
 });
 export type WebFormSettings = z.infer<typeof WebFormSettings>;
 
-/** Never accepted by default: programs, scripts and active web content. */
+/**
+ * Never accepted by default: programs, scripts and active web content. A web page (`.html`) is accepted, as customers
+ * send saved pages and exported reports: it is only ever downloaded, never shown in the page.
+ */
 export const DEFAULT_BLOCKED_EXTENSIONS = [
   'exe',
   'msi',
@@ -149,9 +152,6 @@ export const DEFAULT_BLOCKED_EXTENSIONS = [
   'dmg',
   'pkg',
   'apk',
-  'html',
-  'htm',
-  'xhtml',
   'svg',
   'svgz',
   'php',
