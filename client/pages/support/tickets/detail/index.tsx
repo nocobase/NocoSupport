@@ -456,17 +456,23 @@ function TicketPageContent({
       description={
         ticket && translatedTitle ? (
           // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
-          // "Translated from English:", so it is not read as a subtitle the customer wrote.
-          <span className='-mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 sm:-mt-1.5'>
+          // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
+          // message's translation has. The label and the title are one string, so each language spaces its own colon:
+          // Chinese runs on after a full-width one, English leaves a space.
+          <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
             <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
-            <span className='shrink-0'>
+            <span className='min-w-0 break-words'>
               {titleFrom
                 ? t('tickets.translation.titleFrom', {
                     language: languageName(titleFrom),
+                    title: translatedTitle,
+                    interpolation: { escapeValue: false },
                   })
-                : t('tickets.translation.titleLabel')}
+                : t('tickets.translation.titleLabel', {
+                    title: translatedTitle,
+                    interpolation: { escapeValue: false },
+                  })}
             </span>
-            <span className='min-w-0 break-words'>{translatedTitle}</span>
           </span>
         ) : undefined
       }
