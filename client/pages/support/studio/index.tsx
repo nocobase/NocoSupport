@@ -262,10 +262,7 @@ function AppForm({
           {app.demo ? (
             <FieldDescription>{t('studio.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide
-            steps={studioSteps(t)}
-            defaultOpen={!app.configured || app.demo}
-          />
+          <SetupGuide steps={studioSteps(t)} />
           <Field data-invalid={Boolean(errors.server)}>
             <FieldLabel htmlFor={`${FORM_ID}-server`}>
               {t('studio.server')}

@@ -183,10 +183,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide
-            steps={feishuSteps(t, domain)}
-            defaultOpen={!app.configured}
-          />
+          <SetupGuide steps={feishuSteps(t, domain)} />
           <Field data-invalid={Boolean(errors.appId)}>
             <FieldLabel htmlFor={`${FORM_ID}-id`}>
               {t('feishu.appId')}

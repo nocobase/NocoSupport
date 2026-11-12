@@ -22,23 +22,18 @@ export interface SetupStep {
 }
 
 /**
- * How to get what a channel's or an integration's form asks for, step by step, on the platform it connects to: open
- * until it is connected, then folded away under its heading.
+ * How to get what a channel's or an integration's form asks for, step by step, on the platform it connects to: folded
+ * under its heading until opened, so the form comes first.
  */
 export function SetupGuide({
   steps,
-  defaultOpen,
 }: {
   readonly steps: readonly SetupStep[];
-  readonly defaultOpen: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const copied = useCopyToast();
   return (
-    <Collapsible
-      defaultOpen={defaultOpen}
-      className='rounded-lg border bg-muted/30'
-    >
+    <Collapsible className='rounded-lg border bg-muted/30'>
       <CollapsibleTrigger className='group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium'>
         <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
         {t('setupGuide.title')}

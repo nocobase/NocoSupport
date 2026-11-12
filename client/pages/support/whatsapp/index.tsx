@@ -222,7 +222,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide steps={whatsappSteps(t)} defaultOpen={!app.configured} />
+          <SetupGuide steps={whatsappSteps(t)} />
           <Field data-invalid={Boolean(errors.phoneNumberId)}>
             <FieldLabel htmlFor={`${FORM_ID}-phone`}>
               {t('whatsapp.phoneNumberId')}

@@ -197,7 +197,13 @@ it("says the demo's connection is the demo's, and how to make it real", async ()
   });
   expect(await screen.findByText(copy.demo)).toBeInTheDocument();
   expect(screen.getByText(copy.demoHint)).toBeInTheDocument();
-  // How to make it real: the steps for a token of one's own, open.
+  // How to make it real: the steps for a token of one's own, folded until opened.
+  expect(
+    screen.queryByText(enUS.setupGuide.github.token),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: enUS.setupGuide.title }),
+  );
   expect(screen.getByText(enUS.setupGuide.github.token)).toBeVisible();
 });
 

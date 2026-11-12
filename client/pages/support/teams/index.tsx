@@ -177,7 +177,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide steps={teamsSteps(t)} defaultOpen={!app.configured} />
+          <SetupGuide steps={teamsSteps(t)} />
           <Field data-invalid={Boolean(errors.appId)}>
             <FieldLabel htmlFor={`${FORM_ID}-app-id`}>
               {t('teams.appId')}

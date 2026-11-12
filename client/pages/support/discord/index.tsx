@@ -182,7 +182,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide steps={discordSteps(t)} defaultOpen={!app.configured} />
+          <SetupGuide steps={discordSteps(t)} />
           <Field data-invalid={Boolean(errors.botToken)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('discord.token')}

@@ -228,10 +228,7 @@ function AppForm({
           {app.demo ? (
             <FieldDescription>{t('jira.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide
-            steps={jiraSteps(t)}
-            defaultOpen={!app.configured || app.demo}
-          />
+          <SetupGuide steps={jiraSteps(t)} />
           <Field data-invalid={Boolean(errors.site)}>
             <FieldLabel htmlFor={`${FORM_ID}-site`}>
               {t('jira.site')}

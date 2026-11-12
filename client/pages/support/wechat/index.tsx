@@ -190,7 +190,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide steps={wechatSteps(t)} defaultOpen={!app.configured} />
+          <SetupGuide steps={wechatSteps(t)} />
           <Field data-invalid={Boolean(errors.corpId)}>
             <FieldLabel htmlFor={`${FORM_ID}-corp`}>
               {t('wechat.corpId')}

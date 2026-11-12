@@ -208,10 +208,7 @@ function AppForm({
           {app.demo ? (
             <FieldDescription>{t('linear.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide
-            steps={linearSteps(t)}
-            defaultOpen={!app.configured || app.demo}
-          />
+          <SetupGuide steps={linearSteps(t)} />
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('linear.token')}

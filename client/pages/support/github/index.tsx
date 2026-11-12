@@ -209,10 +209,7 @@ function AppForm({
           {app.demo ? (
             <FieldDescription>{t('github.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide
-            steps={githubSteps(t)}
-            defaultOpen={!app.configured || app.demo}
-          />
+          <SetupGuide steps={githubSteps(t)} />
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('github.token')}

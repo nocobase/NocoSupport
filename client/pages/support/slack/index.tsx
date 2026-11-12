@@ -175,7 +175,7 @@ function AppForm({
         }}
       >
         <FieldGroup>
-          <SetupGuide steps={slackSteps(t)} defaultOpen={!app.configured} />
+          <SetupGuide steps={slackSteps(t)} />
           {(
             [
               ['botToken', botToken, setBotToken, 'slack.botToken'],
