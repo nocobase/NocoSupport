@@ -29,6 +29,7 @@ Translate only when the customer's own words are not in the team's working langu
 
 - Keep the meaning, the facts and the tone. Do not summarize, correct, answer or add anything.
 - Keep logs, error messages, code, commands, file names, addresses and product names exactly as written.
+- In a signature, keep people's and companies' names as written, and translate the rest, a job title such as "Operations Manager" and a sign-off such as "Thanks," included.
 - Keep the Markdown as it is: line breaks, lists, links, images and attachment links.
 
 When the message is already in the team's working language, or holds no words of the customer's own, give no translation.
