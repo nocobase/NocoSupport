@@ -43,7 +43,8 @@ export function TranslationBlock({
         {t('tickets.translation.failed')}
       </p>
     );
-  if (!translation.text && !translation.title) return null;
+  // The title's translation is under the ticket's title, not here: the message shows only what was written.
+  if (!translation.text) return null;
   const from = translation.language
     ? t('tickets.translation.from', {
         language: languageName(translation.language),
@@ -67,16 +68,9 @@ export function TranslationBlock({
         </Button>
       </div>
       {open ? (
-        <div className='flex min-w-0 flex-col gap-1'>
-          {translation.title ? (
-            <p className='font-medium'>{translation.title}</p>
-          ) : null}
-          {translation.text ? (
-            <LongText lines={5}>
-              <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
-            </LongText>
-          ) : null}
-        </div>
+        <LongText lines={5}>
+          <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
+        </LongText>
       ) : null}
     </div>
   );
