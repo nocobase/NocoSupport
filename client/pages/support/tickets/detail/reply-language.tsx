@@ -19,6 +19,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
@@ -95,8 +96,8 @@ export function ReplyLanguageControls({
           'h-7 w-auto gap-1 border-transparent bg-transparent text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent',
           full
             ? 'px-1.5'
-            : // The arrow of the translate button, in its colour.
-              'rounded-l-none bg-primary/10 px-1 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/15 dark:hover:bg-primary/20 [&_svg]:text-primary',
+            : // The arrow of the translate button, in its colour, on the tint they share.
+              'rounded-none px-1.5 text-primary hover:bg-primary/15 hover:text-primary data-[size=sm]:rounded-none dark:hover:bg-primary/20 [&_svg]:text-primary',
         )}
       >
         {full ? (
@@ -107,18 +108,32 @@ export function ReplyLanguageControls({
           </span>
         )}
       </SelectTrigger>
-      <SelectContent>
+      {/* As wide as its longest choice, not the trigger: the arrow alone is narrow. */}
+      <SelectContent
+        className='w-max'
+        // Above the button, opening upward: the box sits low on the page, where a list laid over the trigger is cut off.
+        side='top'
+        align='end'
+        alignItemWithTrigger={false}
+      >
+        {state.source === 'person' ? (
+          // First: handing the choice back to the agent, which reads it from the customer's messages.
+          <>
+            <SelectGroup>
+              <SelectItem value={FOUND}>
+                <SparklesIcon className='text-muted-foreground' />
+                {t('tickets.replyLanguage.found')}
+              </SelectItem>
+            </SelectGroup>
+            <SelectSeparator />
+          </>
+        ) : null}
         <SelectGroup>
           {state.languages.map((tag) => (
             <SelectItem key={tag} value={tag}>
               {languageName(tag)}
             </SelectItem>
           ))}
-          {state.source === 'person' ? (
-            <SelectItem value={FOUND}>
-              {t('tickets.replyLanguage.found')}
-            </SelectItem>
-          ) : null}
         </SelectGroup>
       </SelectContent>
     </Select>
@@ -143,14 +158,15 @@ export function ReplyLanguageControls({
   if (!(state.differs && state.customer && !translated))
     return hinted(picker(true));
   return (
-    <span className='inline-flex items-center rounded-md'>
+    // One tinted shape, the two parts parted by a thin rule, in the primary colour while the reply still waits to be
+    // translated: the step that is due.
+    <span className='inline-flex h-7 items-center overflow-hidden rounded-md bg-primary/10 dark:bg-primary/15'>
       {hinted(
         <Button
           type='button'
           variant='ghost'
           size='sm'
-          // In the primary colour, on a tint of it, while the reply still waits to be translated: the step that is due.
-          className='h-7 gap-1 rounded-r-none bg-primary/10 px-1.5 text-xs text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/15 dark:hover:bg-primary/20'
+          className='h-7 gap-1 rounded-none px-2 text-xs text-primary hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/20'
           disabled={disabled || state.translating || !canTranslate}
           onClick={onTranslate}
         >
@@ -164,6 +180,7 @@ export function ReplyLanguageControls({
           })}
         </Button>,
       )}
+      <span aria-hidden className='h-4 w-px bg-primary/25' />
       {picker(false)}
     </span>
   );
