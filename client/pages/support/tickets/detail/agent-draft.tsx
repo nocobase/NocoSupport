@@ -179,7 +179,7 @@ export function AgentDraft({
                   href={citation.url}
                   target='_blank'
                   rel='noreferrer'
-                  className='hover:text-foreground underline-offset-2 hover:underline'
+                  className='hover:text-primary'
                 >
                   {citation.title}
                 </a>

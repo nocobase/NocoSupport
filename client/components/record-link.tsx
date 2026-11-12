@@ -12,7 +12,7 @@ export function RecordLink({
       {...props}
       data-slot='record-link'
       className={cn(
-        'cursor-pointer font-medium text-foreground no-underline decoration-1 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'cursor-pointer font-medium text-foreground focus-visible:rounded-sm focus-visible:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:text-primary',
         className,
       )}
     />

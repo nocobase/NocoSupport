@@ -272,7 +272,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
             href={row.original.url}
             target='_blank'
             rel='noreferrer'
-            className='text-muted-foreground max-w-80 truncate text-xs hover:underline'
+            className='text-muted-foreground max-w-80 truncate text-xs hover:text-primary'
           >
             {row.original.url}
           </a>
@@ -308,7 +308,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
           {row.original.failedCount ? (
             <button
               type='button'
-              className='text-destructive text-xs hover:underline'
+              className='text-destructive text-xs hover:text-destructive/80'
               onClick={(event) => {
                 event.stopPropagation();
                 setFailures(row.original);
@@ -761,7 +761,7 @@ function PagesDialog({
                       href={chosen.url}
                       target='_blank'
                       rel='noreferrer'
-                      className='text-muted-foreground truncate text-xs hover:underline'
+                      className='text-muted-foreground truncate text-xs hover:text-primary'
                     >
                       {chosen.url}
                     </a>

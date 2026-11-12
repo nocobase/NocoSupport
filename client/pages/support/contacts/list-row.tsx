@@ -15,6 +15,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
 import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
+import { CompanyLogo } from '../companies/company-logo.js';
 import { ContactReach } from '../contact-reach.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import {
@@ -63,7 +64,7 @@ export function ContactListRow({
                 search: location.search,
               }}
               className={cn(
-                'truncate text-base leading-snug font-medium outline-none after:absolute after:inset-0 focus-visible:underline',
+                'truncate text-base leading-snug font-medium outline-none after:absolute after:inset-0 focus-visible:text-primary',
                 !left && 'text-foreground',
               )}
             >
@@ -86,21 +87,45 @@ export function ContactListRow({
       </div>
       <div className={cn(COMPANY_COLUMN, 'min-w-0 md:shrink-0')}>
         {contact.company ? (
-          companyLink ? (
-            <Link
-              to={{
-                pathname: `companies/${encodeURIComponent(contact.company.id)}`,
-                search: location.search,
-              }}
-              className='relative z-10 block truncate text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
-            >
-              {contact.company.shortName ?? contact.company.name}
-            </Link>
-          ) : (
-            <span className='block truncate text-muted-foreground'>
-              {contact.company.shortName ?? contact.company.name}
-            </span>
-          )
+          // The logo, the short name and the full name under it, as the company list shows a company.
+          <div className='flex min-w-0 items-center gap-2'>
+            <CompanyLogo
+              company={contact.company}
+              size='sm'
+              // As large as the contact's avatar, for the two lines beside it.
+              className={cn(
+                'size-8 rounded-md [&_svg]:size-4',
+                left && 'opacity-60',
+              )}
+            />
+            <div className='flex min-w-0 flex-col'>
+              {companyLink ? (
+                <Link
+                  to={{
+                    pathname: `companies/${encodeURIComponent(contact.company.id)}`,
+                    search: location.search,
+                  }}
+                  className={cn(
+                    'relative z-10 block truncate hover:text-primary',
+                    !left && 'text-foreground',
+                  )}
+                >
+                  {contact.company.shortName ?? contact.company.name}
+                </Link>
+              ) : (
+                <span
+                  className={cn('block truncate', !left && 'text-foreground')}
+                >
+                  {contact.company.shortName ?? contact.company.name}
+                </span>
+              )}
+              {contact.company.shortName ? (
+                <span className='truncate text-xs text-muted-foreground'>
+                  {contact.company.name}
+                </span>
+              ) : null}
+            </div>
+          </div>
         ) : null}
       </div>
       <div className={cn(PHONE_COLUMN, 'relative z-10 min-w-0 md:shrink-0')}>

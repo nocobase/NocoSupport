@@ -76,7 +76,7 @@ export function MailEnvelopeLine({
             {folded ? (
               <button
                 type='button'
-                className='rounded-sm font-medium text-foreground/80 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                className='rounded-sm font-medium text-foreground/80 outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-primary'
                 onClick={() => setAllCc(true)}
               >
                 {t('mail.envelope.ccMore', { count: folded })}

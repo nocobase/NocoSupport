@@ -36,7 +36,7 @@ export function AppSidebarFooter(): ReactElement {
 
   const brandLink = (
     <a
-      className='rounded-sm text-sidebar-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sidebar-ring'
+      className='rounded-sm text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring hover:text-primary'
       href='https://www.nocobase.com'
       rel='noopener noreferrer'
       target='_blank'

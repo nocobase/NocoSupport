@@ -183,6 +183,23 @@ test('a company logo: set, read, replaced and removed with the company’s permi
     city: 'Hangzhou',
   });
   expect(patched.body.data.logo).toMatchObject({ fileId: first.id });
+  // A contact of the company carries its logo, in the contact list and on the contact.
+  const contact = await send(lead, 'POST', '/contacts', {
+    name: 'Logo Contact',
+    companyId: company.id,
+  });
+  expect(contact.status).toBe(201);
+  const contacts = (
+    await send(lead, 'GET', `/contacts?companyId=${company.id}`)
+  ).body.data as Body[];
+  expect(contacts[0]?.company).toMatchObject({
+    id: company.id,
+    logo: { fileId: first.id, contentUrl: logoUrl },
+  });
+  const shownContact = (
+    await send(lead, 'GET', `/contacts/${contact.body.data.id}`)
+  ).body.data;
+  expect(shownContact.company.logo).toMatchObject({ fileId: first.id });
 
   // Read with the company's view; nobody else gets the bytes.
   const read = await download(testApp, logoUrl, viewer);

@@ -82,7 +82,7 @@ export default function HomePage(): ReactElement {
           {canBrowseCapabilities ? (
             <Link
               to={CAPABILITY_GUIDE_PATH}
-              className='inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline'
+              className='inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-primary/80'
             >
               {format(content.home.viewAll, { count: catalog.entries.length })}
               <ArrowRightIcon className='size-4' aria-hidden />

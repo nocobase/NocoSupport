@@ -191,7 +191,7 @@ function ItemCard({
           <span className='flex min-w-0 items-baseline gap-1.5'>
             <span
               className={cn(
-                'min-w-0 truncate text-sm group-has-focus-visible:underline',
+                'min-w-0 truncate text-sm group-has-focus-visible:text-primary',
                 unread ? 'font-semibold' : 'font-medium',
               )}
             >

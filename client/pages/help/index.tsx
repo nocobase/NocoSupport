@@ -72,7 +72,7 @@ export default function HelpCenterPage(): ReactElement {
                   {items.map((article) => (
                     <li key={article.id} className='py-3'>
                       <Link
-                        className='font-medium hover:underline'
+                        className='font-medium hover:text-primary'
                         to={`/help/${article.id}`}
                       >
                         {article.title}

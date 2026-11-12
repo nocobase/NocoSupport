@@ -130,7 +130,7 @@ const components: Components = {
         {...props}
         target='_blank'
         rel='noreferrer'
-        className='font-medium text-foreground underline underline-offset-4'
+        className='font-medium text-foreground hover:text-primary'
       />
     ),
   p: ({ node: _node, ...props }) => <p {...props} className='break-words' />,

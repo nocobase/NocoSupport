@@ -126,10 +126,7 @@ export function ApprovalsFeedList({
       </ul>
       {total > items.length || total > DECISIONS_CAP ? (
         <p className='pt-1 text-xs text-muted-foreground'>
-          <Link
-            to='/approvals/approver'
-            className='underline-offset-4 hover:underline'
-          >
+          <Link to='/approvals/approver' className='hover:text-primary'>
             {t('supportInbox.decisions.cap', { count: DECISIONS_CAP })}
           </Link>
         </p>
@@ -199,7 +196,7 @@ function FeedCard({
       >
         <span className='flex min-w-0 items-baseline gap-1.5'>
           <span
-            className='min-w-0 truncate text-sm font-semibold group-has-focus-visible:underline'
+            className='min-w-0 truncate text-sm font-semibold group-has-focus-visible:text-primary'
             title={title}
           >
             {title}

@@ -11,7 +11,6 @@ import {
   useState,
 } from 'react';
 import {
-  Link,
   matchPath,
   Navigate,
   NavLink,
@@ -298,25 +297,8 @@ function ContactPageContent({
         : `/companies/${encodeURIComponent(shown.company.id)}`
       : undefined;
 
-  // The company and the job title, under the name.
-  const description: ReactNode = shown ? (
-    <>
-      {shown.company ? (
-        companyTo ? (
-          <Link
-            to={companyTo}
-            className='underline-offset-4 hover:text-foreground hover:underline'
-          >
-            {shown.company.name}
-          </Link>
-        ) : (
-          shown.company.name
-        )
-      ) : null}
-      {shown.company && shown.jobTitle ? ' · ' : null}
-      {shown.jobTitle}
-    </>
-  ) : undefined;
+  // The job title under the name; the company is the first row of the contact's card beside it.
+  const description: ReactNode = shown?.jobTitle || undefined;
 
   const header = (
     <PageHeader

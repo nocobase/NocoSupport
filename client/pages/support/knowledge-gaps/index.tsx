@@ -70,7 +70,7 @@ export default function KnowledgeGapsPage(): ReactElement {
         const { ticket } = row.original;
         if (!ticket) return '—';
         return (
-          <Link className='hover:underline' to={`/tickets/all/${ticket.id}`}>
+          <Link className='hover:text-primary' to={`/tickets/all/${ticket.id}`}>
             {format.number(ticket.number)}
           </Link>
         );

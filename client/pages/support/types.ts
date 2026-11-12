@@ -124,8 +124,10 @@ export interface ContactSummary {
   readonly companyId: string;
   readonly company:
     | (Named & {
-        /** What the contact list shows, the full name when there is none. */
+        /** What the contact list shows first, the full name under it; the full name alone when there is none. */
         readonly shortName: string | null;
+        /** Null, or absent from an older answer, when the company has no logo. */
+        readonly logo?: CompanyLogo | null;
       })
     | null;
   readonly phone: string | null;

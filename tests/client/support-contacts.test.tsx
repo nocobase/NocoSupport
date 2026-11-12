@@ -183,8 +183,9 @@ describe('contacts list, as the address book', () => {
     expect(
       within(departed).getByText(enUS.contacts.badge.left),
     ).toBeInTheDocument();
+    // The short name, and the full name under it.
     expect(within(departed).getByText('Acme')).toBeInTheDocument();
-    expect(within(departed).queryByText(acme.name)).not.toBeInTheDocument();
+    expect(within(departed).getByText(acme.name)).toBeInTheDocument();
     const other = screen.getByRole('link', { name: 'Li Lei' }).closest('li')!;
     // Without a short name, the full name.
     expect(within(other).getByText(acme.name)).toBeInTheDocument();
@@ -405,9 +406,9 @@ describe('contact page', () => {
       ),
     );
 
-    // The company's name, under the contact's and in the side column, opens the company over the tab.
+    // The company's name, in the side column only (not under the contact's), opens the company over the tab.
     const links = screen.getAllByRole('link', { name: acme.name });
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(1);
     await userEvent.click(links[0]);
     expect(
       await screen.findByRole('dialog', { name: acme.name }),

@@ -59,7 +59,7 @@ export function EntryMarkdown({
         return (
           <button
             type='button'
-            className='font-medium text-foreground underline underline-offset-4'
+            className='font-medium text-foreground hover:text-primary'
             onClick={() => (file.inline ? open(file) : void download(file))}
           >
             {children}

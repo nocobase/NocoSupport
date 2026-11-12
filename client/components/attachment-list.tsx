@@ -278,7 +278,7 @@ export function AttachmentList({
               {onPreview ? (
                 <button
                   type='button'
-                  className='min-w-0 truncate text-left hover:underline focus-visible:underline focus-visible:outline-none'
+                  className='min-w-0 truncate text-left focus-visible:text-primary focus-visible:outline-none hover:text-primary'
                   aria-label={fill(labels.preview, { name: file.name })}
                   onClick={() => open(file)}
                 >
@@ -288,7 +288,7 @@ export function AttachmentList({
                 <a
                   href={file.downloadUrl}
                   download={file.name}
-                  className='min-w-0 truncate hover:underline'
+                  className='min-w-0 truncate hover:text-primary'
                 >
                   {file.name}
                 </a>

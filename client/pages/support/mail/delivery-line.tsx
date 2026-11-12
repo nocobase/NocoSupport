@@ -207,7 +207,7 @@ export function TicketMailNotice(): ReactElement | null {
         <p className='rounded-md bg-muted px-3 py-2 text-sm'>
           {t('mail.mergedHint')}{' '}
           <Link
-            className='text-primary underline'
+            className='text-primary hover:text-primary/80'
             to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
           >
             {t('mail.openTarget')}

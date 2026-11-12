@@ -22,7 +22,7 @@ export default function HelpArticlePage(): ReactElement {
   return (
     <main className='mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-6 bg-background px-4 py-10'>
       <Link
-        className='text-sm text-muted-foreground hover:underline'
+        className='text-sm text-muted-foreground hover:text-primary'
         to='/help'
       >
         {t('helpCenter.back')}

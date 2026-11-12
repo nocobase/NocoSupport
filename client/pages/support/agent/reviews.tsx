@@ -96,7 +96,7 @@ export default function ReplyReviewsPage(): ReactElement {
           );
         return (
           <Link
-            className='font-medium hover:underline'
+            className='font-medium hover:text-primary'
             to={`/tickets/all/${ticket.id}`}
           >
             {format.number(ticket.number)} {ticket.title}

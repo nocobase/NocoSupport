@@ -79,7 +79,7 @@ export function TriageActivity({
         ) : null}
         {triage.reason ? (
           <details className='group mt-0.5'>
-            <summary className='w-fit cursor-pointer select-none underline-offset-2 hover:text-foreground hover:underline'>
+            <summary className='w-fit cursor-pointer select-none hover:text-primary'>
               {t('ticketAgent.triage.reason')}
             </summary>
             <p className='mt-1 break-words whitespace-pre-wrap'>

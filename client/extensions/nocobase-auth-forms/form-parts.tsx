@@ -36,7 +36,7 @@ export function AuthField({
       <div className='flex items-center gap-2'>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {labelAside ? (
-          <span className='ml-auto text-sm [&_a]:underline-offset-4 [&_a:hover]:underline'>
+          <span className='ml-auto text-sm [&_a:hover]:text-primary'>
             {labelAside}
           </span>
         ) : null}
@@ -44,7 +44,7 @@ export function AuthField({
       {children}
       {error ? <FieldError id={errorId(id)}>{error}</FieldError> : null}
       {below ? (
-        <div className='flex justify-end text-sm text-muted-foreground [&_a]:underline-offset-4 [&_a:hover]:text-foreground [&_a:hover]:underline'>
+        <div className='flex justify-end text-sm text-muted-foreground [&_a:hover]:text-primary'>
           {below}
         </div>
       ) : null}

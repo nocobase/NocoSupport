@@ -371,7 +371,12 @@ export const ContactSummary = z
     id: z.string(),
     name: z.string(),
     companyId: z.string(),
-    company: Named.extend({ shortName: z.string().nullable() }).nullable(),
+    company: Named.extend({
+      shortName: z.string().nullable(),
+      logo: CompanyLogo.nullable().meta({
+        description: 'Null when the company has no logo.',
+      }),
+    }).nullable(),
     phone: z.string().nullable(),
     email: z.string().nullable(),
     jobTitle: z.string().nullable(),

@@ -131,7 +131,7 @@ function Week({ week }: { readonly week: WeekInsight }): ReactElement {
                   {theme.tickets.map((ticket) => (
                     <Link
                       key={ticket.id}
-                      className='hover:underline'
+                      className='hover:text-primary'
                       to={`/tickets/all/${ticket.id}`}
                       title={ticket.title}
                     >
@@ -158,7 +158,7 @@ function Week({ week }: { readonly week: WeekInsight }): ReactElement {
               <li key={spike.company?.id ?? `gone:${spike.tickets}`}>
                 {spike.company ? (
                   <Link
-                    className='font-medium hover:underline'
+                    className='font-medium hover:text-primary'
                     to={`/companies/${spike.company.id}`}
                   >
                     {spike.company.name}

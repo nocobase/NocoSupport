@@ -480,7 +480,7 @@ export function CustomerCard({
               {ticket.company && drawers && companiesView.can ? (
                 <Link
                   to={`companies/${encodeURIComponent(ticket.company.id)}`}
-                  className='underline-offset-4 hover:underline'
+                  className='hover:text-primary'
                 >
                   {ticket.company.shortName || ticket.company.name}
                 </Link>
@@ -504,7 +504,7 @@ export function CustomerCard({
               {drawers && contactsView.can ? (
                 <Link
                   to={`contacts/${encodeURIComponent(ticket.contact.id)}`}
-                  className='underline-offset-4 hover:underline'
+                  className='hover:text-primary'
                 >
                   {ticket.contact.name}
                 </Link>

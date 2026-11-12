@@ -22,6 +22,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 
+import { CompanyLogo } from '../companies/company-logo.js';
 import { EmptyValue } from '../empty-value.js';
 import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
@@ -170,19 +171,35 @@ export function ContactCard({
         framed={false}
         labels={labels}
       >
+        {/* Fixed once created (design §2). Shown as a ticket's customer card shows it: the logo and the short name on
+            one line, the full name under them when they differ. */}
         <PropertyRow label={t('contacts.fields.company')}>
-          {/* Fixed once created (design §2). */}
-          <span className='block py-1 break-words'>
-            {contact.company && companyTo ? (
-              <Link
-                to={companyTo}
-                className='underline-offset-4 hover:underline'
-              >
+          <span className='flex flex-col gap-1 py-1 break-words'>
+            <span className='flex items-start gap-1.5'>
+              {/* As tall as a line of the name, so it sits level with the first line however the name wraps. */}
+              {contact.company ? (
+                <CompanyLogo
+                  company={contact.company}
+                  size='sm'
+                  className='size-5 [&_svg]:size-3'
+                />
+              ) : null}
+              <span className='min-w-0'>
+                {contact.company && companyTo ? (
+                  <Link to={companyTo} className='hover:text-primary'>
+                    {contact.company.shortName || contact.company.name}
+                  </Link>
+                ) : (
+                  contact.company?.shortName ||
+                  contact.company?.name || <EmptyValue />
+                )}
+              </span>
+            </span>
+            {contact.company?.shortName ? (
+              <span className='text-xs text-muted-foreground'>
                 {contact.company.name}
-              </Link>
-            ) : (
-              (contact.company?.name ?? <EmptyValue />)
-            )}
+              </span>
+            ) : null}
           </span>
         </PropertyRow>
         <PropertyRow

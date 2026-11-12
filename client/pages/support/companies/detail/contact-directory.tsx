@@ -180,7 +180,7 @@ export function ContactRow({
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           <Link
             to={open}
-            className='truncate font-medium text-foreground underline-offset-4 after:absolute after:inset-0 focus-visible:underline'
+            className='truncate font-medium text-foreground after:absolute after:inset-0 focus-visible:text-primary'
           >
             {contact.name}
           </Link>
@@ -205,7 +205,7 @@ export function ContactRow({
                   pathname: `companies/${encodeURIComponent(contact.company.id)}`,
                   search: location.search,
                 }}
-                className='relative z-10 truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+                className='relative z-10 truncate text-sm text-muted-foreground hover:text-primary'
               >
                 {contact.company.name}
               </Link>

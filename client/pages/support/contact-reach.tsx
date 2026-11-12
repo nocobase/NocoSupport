@@ -50,7 +50,7 @@ export function ContactReach({
       <a
         href={href}
         className={cn(
-          'truncate text-foreground underline-offset-4 hover:underline',
+          'truncate text-foreground hover:text-primary',
           kind === 'phone' && 'tabular-nums',
         )}
         aria-label={`${t(`contacts.fields.${kind}`)} ${value}`}

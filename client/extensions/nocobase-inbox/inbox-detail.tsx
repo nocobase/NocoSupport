@@ -311,7 +311,7 @@ export function InboxDetailHeader({
               to={href}
               title={openLabel}
               data-slot='inbox-detail-link'
-              className='rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
+              className='rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 hover:text-primary'
               onClick={(event) => {
                 if (
                   !onOpen ||

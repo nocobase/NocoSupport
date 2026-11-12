@@ -34,7 +34,7 @@ export default function FormRequestsPage(): ReactElement {
       header: t('formRequests.subject'),
       cell: ({ row }) => (
         <Link
-          className='font-medium hover:underline'
+          className='font-medium hover:text-primary'
           to={{ pathname: row.original.id, search: location.search }}
         >
           {row.original.title}

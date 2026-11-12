@@ -104,7 +104,7 @@ export function TaskExternalCard({
           href={external.url}
           target='_blank'
           rel='noreferrer noopener'
-          className='group flex min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline'
+          className='group flex min-w-0 items-center gap-2 text-sm font-medium hover:text-primary'
         >
           <PlatformMark platform={platform} className='size-4 shrink-0' />
           <span className='truncate'>{external.key}</span>

@@ -47,7 +47,9 @@ Draw a row of view tabs that are links (a list's views, a record page's tabs) wi
 
 Use `RowActions` from `#components/row-actions` for every table row's actions: one icon-only "⋮" menu at the end of the row, the same on every page and in every record state, destructive items last after a separator, and nothing when the viewer has no action. A single action stays in the menu too. Show an action beside the menu (`exposed`) only when the user or a confirmed page design asks for it, never because it is frequent; the actions column shows no header text (`sr-only`) and is not pinned to the right. `DataTable` hands the same cell to the phone card.
 
-Use `RecordLink` from `#components/record-link` for clickable record names and identifiers in lists and tables. It uses foreground text with medium weight, an underline on hover, and an underline plus focus outline for keyboard navigation. Preserve the native link semantics and route query context. Do not give record fields a permanent underline, primary-blue text, or a button-shaped surface. Keep action buttons and menu items on their own components; do not globally restyle every link in the application.
+Use `RecordLink` from `#components/record-link` for clickable record names and identifiers in lists and tables. It uses foreground text with medium weight that turns the primary colour on hover, and the primary colour plus a focus outline for keyboard navigation. Preserve the native link semantics and route query context. Do not give record fields primary-blue text at rest or a button-shaped surface. Keep action buttons and menu items on their own components.
+
+No link in the application is underlined, at rest, on hover or on focus: a text link answers the pointer by turning the primary colour (`hover:text-primary`), and one already in the primary colour by lightening it (`hover:text-primary/80`). A dotted underline under text that only opens a hover card is not a link and keeps its underline. The shadcn `link` variants of `Button` and `Badge` are left as generated.
 
 ### Application changes to UI Library items
 

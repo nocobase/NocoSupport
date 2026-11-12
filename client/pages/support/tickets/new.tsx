@@ -447,7 +447,7 @@ function NewTicketForm({
               {t('tickets.form.noService')}{' '}
               <Link
                 to='/settings/services'
-                className='font-medium underline underline-offset-4'
+                className='font-medium hover:text-primary'
               >
                 {t('tickets.form.noServiceOpenCatalog')}
               </Link>

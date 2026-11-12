@@ -46,7 +46,7 @@ export default function WorkflowDefinitionsPage(): ReactElement {
     activity: (
       <span className='flex flex-col items-end'>
         <Link
-          className='underline-offset-4 hover:underline'
+          className='hover:text-primary'
           to={`../executions`}
           relative='path'
         >

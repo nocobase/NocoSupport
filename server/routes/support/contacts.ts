@@ -19,6 +19,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ImChannelService } from '../../providers/support-im/service.js';
 
+import { companyLogos, type CompanyLogoView } from '../../support/files.js';
 import { normalizePhone } from '../../support/values.js';
 import {
   Contact as ContactSchema,
@@ -86,9 +87,29 @@ async function lastSignIns(
   );
 }
 
+/**
+ * The logos of the companies given. The contact grants read a company's name only, so the logo's file is read here, as
+ * a ticket reads its company's; the image itself is still served only to whoever may view the company.
+ */
+async function logosOf(
+  database: DatabaseManager,
+  companies: Map<string, Row>,
+): Promise<Map<string, CompanyLogoView>> {
+  const ids = [...companies.keys()];
+  if (!ids.length) return new Map();
+  const rows = await database
+    .query()
+    .selectFrom('companies')
+    .select(['id', 'logoFileId'])
+    .where('id', 'in', ids)
+    .execute();
+  return companyLogos(database.connection(), rows);
+}
+
 function contactSummaryView(
   row: Row,
   companies: Map<string, Row>,
+  logos: Map<string, CompanyLogoView>,
   signIns: Map<string, string> = new Map(),
 ): ContactSummaryView {
   const companyId = str(row.companyId);
@@ -102,6 +123,7 @@ function contactSummaryView(
           id: companyId,
           name: str(company.name),
           shortName: text(company.shortName),
+          logo: logos.get(companyId) ?? null,
         }
       : null,
     phone: text(row.phone),
@@ -140,8 +162,9 @@ async function contactView(
       : undefined,
   ]);
   const ownerId = str(row.ownerId);
+  const logos = await logosOf(database, companies);
   return {
-    ...contactSummaryView(row, companies),
+    ...contactSummaryView(row, companies, logos),
     gender: str(row.gender) as ContactView['gender'],
     ownerId,
     owner: owners.get(ownerId) ?? null,
@@ -317,8 +340,12 @@ export function contactRoutes(
           rows.filter((row) => row.portalAccess).map((row) => row.userId),
         ),
       ]);
+      // The company column shows each company's logo beside its name.
+      const logos = await logosOf(database, companies);
       return c.json({
-        data: rows.map((row) => contactSummaryView(row, companies, signIns)),
+        data: rows.map((row) =>
+          contactSummaryView(row, companies, logos, signIns),
+        ),
         meta: { page, pageSize, total },
       });
     },

@@ -416,7 +416,7 @@ export function CompanyCard({
               <Link
                 to={contactsTo}
                 className={cn(
-                  'underline-offset-4 hover:underline',
+                  'hover:text-primary',
                   company.portalContactCount === 0 && 'text-muted-foreground',
                 )}
               >
