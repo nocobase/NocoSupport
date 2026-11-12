@@ -4,7 +4,7 @@ Customers open and follow tickets from a Feishu group, and support answers from 
 
 ## How it works
 
-- Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number.
+- Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number. In a bound topic group a customer's new topic opens one without a mention; our own colleagues' new topics in an external group do not. A group switched to topics is noticed within ten minutes.
 - Whatever is written in that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket, reopens a finished one within the reopen period, and is refused with a note after it.
 - A support reply on the ticket goes back into the thread. Internal notes do not.
 - Other conversation in the group is dropped on arrival and never stored.
@@ -12,13 +12,13 @@ Customers open and follow tickets from a Feishu group, and support answers from 
 ## Setting it up
 
 1. On the Feishu Open Platform, create a custom app and enable the bot capability.
-2. Grant `im:message.group_at_msg:readonly` to receive mentions, `im:message:send_as_bot` to reply, and `im:chat:readonly` to read the group's name. Grant `im:message.group_msg` as well: without it Feishu sends only messages that mention the bot, so a customer replying in a ticket's thread is heard only when they mention it. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket. Grant `im:resource` and `im:message:readonly` so that files pass: the first uploads a reply's attachments into the thread, the second downloads what the group posts.
+2. Grant `im:message.group_at_msg:readonly` to receive mentions, `im:message:send_as_bot` to reply, and `im:chat:readonly` to read the group's name. Grant `im:message.group_msg` as well: without it Feishu sends only messages that mention the bot, so a customer replying in a ticket's thread, or starting a topic in a topic group, is heard only when they mention it. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket. Grant `im:resource` and `im:message:readonly` so that files pass: the first uploads a reply's attachments into the thread, the second downloads what the group posts.
 3. Under event subscription, choose the long connection and subscribe to `im.message.receive_v1`, and to `im.chat.disbanded_v1` so that a disbanded group is removed by itself. Feishu saves this only while a connection is live, so save the app in Settings → Feishu first.
 4. To join a customer's external group, turn on external sharing in the version's details. This is for custom apps of a certified organization, and the person adding the bot must belong to your organization.
 5. Publish the version.
 6. In Settings → Feishu (`/settings/feishu`), enter the App ID and App Secret. They are checked with Feishu before saving, and the secret is encrypted with the application's master keys (`secrets`), which must be configured.
 
-Create the customer's group as a topic group, or change an existing group's mode in its settings: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, as they can in an ordinary group by writing without replying in the thread. Then add the bot to the group and mention it. The group appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
+Create the customer's group as a topic group, or change an existing group's mode in its settings: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, as they can in an ordinary group by writing without replying in the thread, and a new topic opens a ticket without a mention. Then add the bot to the group and mention it. The group appears in settings; bind it to a company, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from the channel's card.
 
 ## What to expect
 

@@ -206,9 +206,10 @@ export class FeishuGateway {
     };
   }
 
+  /** A group's name, whether it is external, and whether it is a topic group, where everything said is in a topic. */
   async chat(
     chatId: string,
-  ): Promise<{ name: string | null; external: boolean }> {
+  ): Promise<{ name: string | null; external: boolean; topic: boolean }> {
     const body = await this.call(
       'GET',
       `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}`,
@@ -216,6 +217,10 @@ export class FeishuGateway {
     return {
       name: typeof body.data?.name === 'string' ? body.data.name : null,
       external: body.data?.external === true,
+      // The older topic groups say so by their mode, groups switched to topics by their message type.
+      topic:
+        body.data?.chat_mode === 'topic' ||
+        body.data?.group_message_type === 'thread',
     };
   }
 

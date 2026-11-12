@@ -70,6 +70,8 @@ export class SupportFeishuService extends ImChannelService {
     string,
     { at: number; names: ReadonlyMap<string, string> }
   >();
+  /** Which groups are topic groups, asked of Feishu once in a while rather than for every message said in them. */
+  private readonly topics = new Map<string, { at: number; topic: boolean }>();
   /** The files a message's words were written with, downloaded then, until the message's change stores them. */
   private readonly downloaded = new WeakMap<Row, readonly File[]>();
 
@@ -182,8 +184,9 @@ export class SupportFeishuService extends ImChannelService {
   }
 
   /**
-   * What the connection hands over. Answers fast and writes only what concerns a ticket: a mention of the bot, or a
-   * message in a thread that is a ticket. Anything else said in the group is dropped here, unread and unstored.
+   * What the connection hands over. Answers fast and writes only what concerns a ticket: a mention of the bot, a message
+   * in a thread that is a ticket, or a customer's new topic in a bound topic group. Anything else said in the group is
+   * dropped here, unread and unstored.
    */
   async receive(event: FeishuMessageEvent): Promise<void> {
     if (event.senderType !== 'user' || event.chatType !== 'group') return;
@@ -195,19 +198,55 @@ export class SupportFeishuService extends ImChannelService {
     );
     const inTicket =
       event.rootId !== null && (await this.isTicketThread(event.rootId));
-    if (!mentionsBot && !inTicket) return;
+    const fromOwnTenant =
+      Boolean(event.tenantKey) && event.senderTenantKey === event.tenantKey;
+    if (
+      !mentionsBot &&
+      !inTicket &&
+      (event.rootId !== null ||
+        !(await this.opensTopic(app, event.chatId, fromOwnTenant)))
+    )
+      return;
     await this.store({
       messageId: event.messageId,
       chatId: event.chatId,
       rootMessageId: event.rootId ?? event.messageId,
       senderId: event.senderOpenId,
-      fromOwnTenant:
-        Boolean(event.tenantKey) && event.senderTenantKey === event.tenantKey,
+      fromOwnTenant,
       mentionsBot,
       messageType: event.messageType,
       content: event.content,
       mentions: event.mentions,
     });
+  }
+
+  /**
+   * Whether a new topic opens a ticket without a mention: in a topic group a new topic is how a customer asks, so there
+   * it does, once the group is bound. Our own colleagues' topics in an external group are not a customer asking.
+   */
+  private async opensTopic(
+    app: Row,
+    chatId: string,
+    fromOwnTenant: boolean,
+  ): Promise<boolean> {
+    const group = await this.root()
+      .query.selectFrom('supportImGroups')
+      .select(['companyId', 'external'])
+      .where('provider', '=', this.provider)
+      .where('chatId', '=', chatId)
+      .executeTakeFirst();
+    if (!group?.companyId || (group.external && fromOwnTenant)) return false;
+    const cached = this.topics.get(chatId);
+    if (cached && Date.now() - cached.at < NAMES_FOR_MS) return cached.topic;
+    let topic: boolean;
+    try {
+      topic = (await this.gatewayOf(app).chat(chatId)).topic;
+    } catch {
+      // Not known now: a mention still opens a ticket, and the next message asks again.
+      return false;
+    }
+    this.topics.set(chatId, { at: Date.now(), topic });
+    return topic;
   }
 
   /**

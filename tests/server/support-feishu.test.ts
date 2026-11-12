@@ -41,7 +41,10 @@ const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
   0x52,
 ]);
-const chats = new Map<string, { name: string; external: boolean }>();
+const chats = new Map<
+  string,
+  { name: string; external: boolean; topic?: boolean }
+>();
 
 beforeAll(async () => {
   feishu = createServer((request, response) => {
@@ -141,7 +144,11 @@ beforeAll(async () => {
         const found = chats.get(decodeURIComponent(chat[1]));
         answer({
           code: 0,
-          data: { name: found?.name, external: found?.external ?? false },
+          data: {
+            name: found?.name,
+            external: found?.external ?? false,
+            chat_mode: found?.topic ? 'topic' : 'group',
+          },
         });
         return;
       }
@@ -1167,6 +1174,50 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     .limit(1)
     .executeTakeFirstOrThrow()) as { state: string; content: string };
   expect(delivery).toEqual({ state: 'sent', content: '再看这张' });
+});
+
+test('in a bound topic group a customer’s new topic opens a ticket without a mention; elsewhere a mention is still needed', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  chats.set(w.chatId, { name: '话题群', external: true, topic: true });
+  const ticketsOf = async (ids: string[]) =>
+    Promise.all(
+      ids.map(async (id) =>
+        connection.query
+          .selectFrom('supportImMessages')
+          .select('ticketId')
+          .where('messageId', '=', id)
+          .executeTakeFirst(),
+      ),
+    );
+
+  // Before the binding a new topic without a mention is not kept.
+  const early = await w.say('绑定前的话题');
+  expect(await ticketsOf([early])).toEqual([undefined]);
+  await w.say('先开通', { mention: true });
+  await w.bind();
+
+  const topic = await w.say('新话题：打印机坏了');
+  const [opened] = await ticketsOf([topic]);
+  expect(opened?.ticketId).toBeTruthy();
+  // A reply in its thread joins it, still without a mention.
+  const reply = await w.say('型号 X100', { rootId: topic });
+  expect((await ticketsOf([reply]))[0]?.ticketId).toBe(opened?.ticketId);
+
+  // Our own colleague's new topic in an external group is not a customer asking.
+  const ours = await w.say('公告', { senderTenantKey: OWN_TENANT });
+  expect(await ticketsOf([ours])).toEqual([undefined]);
+
+  // An ordinary group still needs a mention.
+  const plain = 'oc_plain_group';
+  chats.set(plain, { name: '普通群', external: false });
+  await w.say('先开通', { mention: true, chat: plain });
+  await w.bind(plain);
+  const chatter = await w.say('闲聊', { chat: plain });
+  expect(await ticketsOf([chatter])).toEqual([undefined]);
 });
 
 test('a group that is gone is removed by hand or when Feishu says it was disbanded; its tickets stay and stop replying there', async ({
