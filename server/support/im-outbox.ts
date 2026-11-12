@@ -83,6 +83,22 @@ export async function queueImDelivery(
     .execute();
 }
 
+/** The name of the colleague who wrote a reply; null for one an agent or the system wrote, or a nameless one. */
+async function writerOf(
+  connection: DatabaseConnection,
+  entryId: string,
+): Promise<string | null> {
+  const row = await connection.query
+    .selectFrom('ticketEntries as e')
+    .innerJoin('user as u', 'u.id', 'e.actorId')
+    .select('u.name')
+    .where('e.id', '=', entryId)
+    .where('e.actorType', '=', 'person')
+    .executeTakeFirst();
+  const name = typeof row?.name === 'string' ? row.name.trim() : '';
+  return name || null;
+}
+
 /**
  * Queues a reply into the ticket's thread; a ticket with no such thread owes nothing. Its files go too where the
  * channel sends them (`payload.fileIds`, in the reply's order).
@@ -131,14 +147,20 @@ export async function queueImReply(
         { count: left },
       )
     : '';
-  const payload = carried.length
-    ? {
-        ...(typeof input.payload === 'object' && input.payload !== null
-          ? input.payload
-          : {}),
-        fileIds: carried,
-      }
-    : input.payload;
+  // On Feishu, whose bot posts every reply, the colleague who wrote it heads it (`payload.signedBy`), so the customer
+  // sees a person answered; a reply an agent sent goes unsigned.
+  const signedBy =
+    provider === 'feishu' ? await writerOf(connection, input.entryId) : null;
+  const payload =
+    carried.length || signedBy
+      ? {
+          ...(typeof input.payload === 'object' && input.payload !== null
+            ? input.payload
+            : {}),
+          ...(carried.length ? { fileIds: carried } : {}),
+          ...(signedBy ? { signedBy } : {}),
+        }
+      : input.payload;
   await queueImDelivery(connection, {
     provider,
     kind: 'reply',
