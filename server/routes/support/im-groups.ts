@@ -101,6 +101,9 @@ const RetryParams = z.object({ ticketId: Id, deliveryId: Id });
 const DeliveryView = z.object({
   id: z.string(),
   kind: z.string(),
+  entryId: z.string().nullable().meta({
+    description: 'The reply it sends; null for an acknowledgement.',
+  }),
   state: z.enum(['pending', 'processing', 'sent', 'failed']),
   attempts: z.number().int(),
   error: z.string().nullable(),
@@ -125,6 +128,23 @@ const TicketThread = z
       description: 'Whether that time is still ahead. Null elsewhere.',
     }),
     deliveries: z.array(DeliveryView),
+    colleagues: z
+      .array(z.object({ entryId: z.string(), name: z.string().nullable() }))
+      .meta({
+        description:
+          'Replies a colleague wrote in the customer’s group rather than here, with the name the channel gives them.',
+      }),
+    refusedFiles: z
+      .array(
+        z.object({
+          entryId: z.string().nullable(),
+          files: z.array(z.object({ name: z.string(), reason: z.string() })),
+        }),
+      )
+      .meta({
+        description:
+          'Files a message brought that the ticket did not take, and why; `entryId` null for the message that opened the ticket.',
+      }),
   })
   .meta({ ref: 'SupportTicketImThread' });
 
@@ -555,6 +575,26 @@ const REPLY_WINDOW_HOURS: Readonly<Record<string, number>> = {
   wechat: 48,
 };
 
+/** Files a message kept as left out, as stored: a JSON list, read as one whatever the dialect gives back. */
+function refusedFilesOf(value: unknown): { name: string; reason: string }[] {
+  let list: unknown = value;
+  if (typeof value === 'string') {
+    try {
+      list = JSON.parse(value) as unknown;
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(list)
+    ? list.flatMap((item: unknown) => {
+        const file = item as { name?: unknown; reason?: unknown } | null;
+        return typeof file?.name === 'string' && typeof file.reason === 'string'
+          ? [{ name: file.name, reason: file.reason }]
+          : [];
+      })
+    : [];
+}
+
 export interface ImTicketRouteDeps {
   database: DatabaseManager;
   authenticate: MiddlewareHandler;
@@ -623,6 +663,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
           .select([
             'id',
             'kind',
+            'entryId',
             'state',
             'attempts',
             'lastError',
@@ -636,6 +677,23 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
           .limit(20)
           .execute(),
       ]);
+      // Who wrote what in the group, for the messages that say more than their words: a colleague's reply, and files left
+      // out.
+      const said = await root()
+        .query.selectFrom('supportImMessages as m')
+        .leftJoin('ticketEntries as e', 'e.id', 'm.entryId')
+        .select(['m.entryId', 'm.senderName', 'm.refusedFiles', 'e.type'])
+        .where('m.ticketId', '=', ticketId)
+        .where('m.state', '=', 'processed')
+        .where((w) =>
+          w.or([
+            w('e.type', '=', 'reply'),
+            w('m.refusedFiles', 'is not', null),
+          ]),
+        )
+        .orderBy('m.createdAt', 'asc')
+        .limit(200)
+        .execute();
       // These let a business answer freely only for a while after the customer's last message.
       const windowHours = REPLY_WINDOW_HOURS[str(thread?.provider)] ?? null;
       const lastInbound =
@@ -667,6 +725,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
           deliveries: deliveries.map((row) => ({
             id: str(row.id),
             kind: str(row.kind),
+            entryId: row.entryId ? str(row.entryId) : null,
             state: str(row.state) as
               'pending' | 'processing' | 'sent' | 'failed',
             attempts: Number(row.attempts),
@@ -674,6 +733,18 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             createdAt: iso(row.createdAt) ?? '',
             sentAt: iso(row.sentAt),
           })),
+          colleagues: said
+            .filter((row) => row.type === 'reply' && row.entryId)
+            .map((row) => ({
+              entryId: str(row.entryId),
+              name: row.senderName ? str(row.senderName) : null,
+            })),
+          refusedFiles: said.flatMap((row) => {
+            const files = refusedFilesOf(row.refusedFiles);
+            return files.length
+              ? [{ entryId: row.entryId ? str(row.entryId) : null, files }]
+              : [];
+          }),
         },
       });
     },

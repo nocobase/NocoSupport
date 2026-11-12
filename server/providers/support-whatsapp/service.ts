@@ -259,9 +259,8 @@ export class SupportWhatsappService extends PersonChannelService {
     const { type, text, caption, media } = this.contentOf(message);
     const words = (text ?? caption ?? '').trim();
     if (words) return Promise.resolve(words);
-    return Promise.resolve(
-      media ? imCopy(locale, 'fileOnly') : imCopy(locale, 'nonText', { type }),
-    );
+    // A file alone is kept with the message, so no words stand in for it.
+    return Promise.resolve(media ? '' : imCopy(locale, 'nonText', { type }));
   }
 
   private connectionOf(app: Row) {

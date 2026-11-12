@@ -24,13 +24,11 @@ const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
 const COPY = {
   'zh-CN': {
     unnamedMember: '群成员 {{id}}',
-    fileOnly: '（发送了文件）',
     nonText: '[{{type}} 消息，内容未同步，请到群里查看]',
     attachment: '[附件未同步，请到群里查看]',
   },
   'en-US': {
     unnamedMember: 'Group member {{id}}',
-    fileOnly: '(sent a file)',
     nonText: '[A {{type}} message whose content was not synced; see the group]',
     attachment: '[Attachment not synced; see the group]',
   },

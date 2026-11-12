@@ -71,12 +71,10 @@ function postNode(
         ? ''
         : `@${text(node.user_name)}`;
     case 'img':
-    case 'media': {
-      const key = text(node.tag === 'img' ? node.image_key : node.file_key);
-      return missed && key && !missed.has(key)
-        ? ''
-        : imCopy(locale, 'attachment');
-    }
+    case 'media':
+      // Downloaded, a file is kept with the message, and one that was not is listed under it with why; only words
+      // read without downloading say where one stood.
+      return missed ? '' : imCopy(locale, 'attachment');
     default:
       return text(node.text);
   }
@@ -212,12 +210,8 @@ export function messageWords(input: {
   const trimmed = words.trim();
   if (trimmed) return trimmed;
   const files = messageFiles(messageType, content);
-  if (missed && files.length) {
-    // Words of their own only when one is not kept: a post's are said where they were, and are words already.
-    if (files.every((file) => !missed.has(file.key)))
-      return imCopy(locale, 'fileOnly');
-    return imCopy(locale, 'attachment');
-  }
+  // Only files: kept with the message, or listed under it with why, so no words stand in for them.
+  if (missed && files.length) return '';
   return messageType === 'text' || messageType === 'post'
     ? ''
     : imCopy(locale, 'nonText', { type: messageType });

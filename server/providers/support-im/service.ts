@@ -26,6 +26,7 @@ import {
 } from '../../support/im-auto-replies.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
+import type { RefusedImFile } from './files.js';
 import { titleOf } from './title.js';
 import {
   activeUsers,
@@ -196,14 +197,22 @@ export abstract class ImChannelService {
     return Promise.resolve([]);
   }
 
-  /** Stores fetched files on what they belong to, in the transaction of the change. */
+  /** The files a message brought that could not be fetched or were refused before it, each with why. */
+  protected refusedOf(_message: Row): readonly RefusedImFile[] {
+    return [];
+  }
+
+  /**
+   * Stores fetched files on what they belong to, in the transaction of the change, and answers those the upload policy
+   * refused, each with why.
+   */
   protected storeFiles(
     _connection: DatabaseConnection,
     _app: Row,
     _files: readonly File[],
     _owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<void> {
-    return Promise.resolve();
+  ): Promise<readonly RefusedImFile[]> {
+    return Promise.resolve([]);
   }
 
   /** A message the service took for sending and later could not deliver: a person's to deal with. */
@@ -781,14 +790,22 @@ export abstract class ImChannelService {
     }
     const rootMessageId = await this.rootOf(app, row);
     const words = await this.wordsOf(app, row, locale);
-    if (!words) {
+    const files = await this.fetchFiles(app, row);
+    const notFetched = this.refusedOf(row);
+    if (!words && !files.length && !notFetched.length) {
       // Only a mention, nothing said: nothing to open a ticket about.
       await this.setMessage(id, { state: 'processed', reason: 'EMPTY' });
       return;
     }
     const senderId = str(row.senderId);
     const name = senderId ? await this.nameOf(app, chatId, senderId) : null;
-    const signed = name ? `${name}：${words}` : words;
+    // Files alone carry no words to sign: who sent them is the message's contact, or its sender's name on the side.
+    const signed = name && words ? `${name}：${words}` : words;
+    // What the message brought that its ticket does not hold, for the ticket to list under it, and who sent it.
+    const recorded = (refused: readonly RefusedImFile[]) => ({
+      senderName: name,
+      refusedFiles: refused.length ? JSON.stringify(refused) : null,
+    });
     // Whose words they are among the company's contacts: their ticket goes under them, and what they write is theirs.
     const person = async (connection: DatabaseConnection) =>
       this.byPerson
@@ -811,7 +828,6 @@ export abstract class ImChannelService {
     const thread = await this.scoped('supportImThreads')
       .where('rootMessageId', '=', rootMessageId)
       .executeTakeFirst();
-    const files = await this.fetchFiles(app, row);
     const staffInExternalGroup =
       Boolean(group.external) && Boolean(row.fromOwnTenant);
 
@@ -822,7 +838,15 @@ export abstract class ImChannelService {
           connection,
           runtime,
           {
-            title: titleOf(words, chatId),
+            // Files alone are named for them.
+            title: titleOf(
+              words ||
+                [
+                  ...files.map((file) => file.name),
+                  ...notFetched.map((file) => file.name),
+                ].join(', '),
+              chatId,
+            ),
             // The ticket is theirs: their name is its contact's, so the words need no signature.
             description: contact.byName ? words : signed,
             companyId: str(group.companyId),
@@ -850,10 +874,13 @@ export abstract class ImChannelService {
             createdAt: new Date(),
           })
           .execute();
-        await this.storeFiles(connection, app, files, {
-          type: 'ticket',
-          id: created.id,
-        });
+        const refused = [
+          ...notFetched,
+          ...(await this.storeFiles(connection, app, files, {
+            type: 'ticket',
+            id: created.id,
+          })),
+        ];
         // Recorded in English, and put in the customer's language as it is sent (`sendClaimed`).
         if ((await readImAutoReplies(connection, provider)).ackEnabled)
           await queueImDelivery(connection, {
@@ -874,6 +901,7 @@ export abstract class ImChannelService {
             ticketId: created.id,
             claimedUntil: null,
             nextAttemptAt: null,
+            ...recorded(refused),
           })
           .where('id', '=', id)
           .execute();
@@ -925,7 +953,8 @@ export abstract class ImChannelService {
         let entryId: string;
         if (staffInExternalGroup) {
           // A colleague answering in the customer's group: the customer read it, so it is the reply it is, its
-          // response timers met as any reply's, named for who said it; it is in the group already, so not sent there.
+          // response timers met as any reply's; it is in the group already, so not sent there. Who said it is the
+          // message's sender name, shown as the reply's author, so the words stand as they were written.
           const row = await connection
             .repository('tickets')
             .findOne({ filter: { id: ticketId } });
@@ -937,7 +966,7 @@ export abstract class ImChannelService {
               type: 'reply',
               actorType: 'person',
               actorId,
-              content: signed,
+              content: words,
               inChannel: true,
             },
             undefined,
@@ -976,10 +1005,13 @@ export abstract class ImChannelService {
           });
           entryId = recorded.entryId;
         }
-        await this.storeFiles(connection, app, files, {
-          type: 'ticketEntry',
-          id: entryId,
-        });
+        const refused = [
+          ...notFetched,
+          ...(await this.storeFiles(connection, app, files, {
+            type: 'ticketEntry',
+            id: entryId,
+          })),
+        ];
         await connection.query
           .updateTable('supportImMessages')
           .set({
@@ -989,6 +1021,7 @@ export abstract class ImChannelService {
             entryId,
             claimedUntil: null,
             nextAttemptAt: null,
+            ...recorded(refused),
           })
           .where('id', '=', id)
           .execute();

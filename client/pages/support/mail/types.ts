@@ -146,7 +146,10 @@ export interface RefusedFile {
     | 'FILE_TYPE_BLOCKED'
     | 'FILE_TOO_LARGE'
     | 'FILE_TYPE_MISMATCH'
-    | 'MAIL_TOO_MANY_ATTACHMENTS';
+    | 'MAIL_TOO_MANY_ATTACHMENTS'
+    // A group's message: more files than one message holds, or one the channel did not hand over.
+    | 'FILES_TOO_MANY'
+    | 'FILE_NOT_FETCHED';
 }
 export interface MailAddress {
   address: string;

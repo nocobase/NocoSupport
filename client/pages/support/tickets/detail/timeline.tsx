@@ -64,7 +64,11 @@ import {
   DeliveryStatus,
 } from '../../mail/delivery-line.js';
 import { ImAcknowledgementRows } from '../../im-channel/acknowledgement-lines.js';
-import { useImAcknowledgements } from '../../im-channel/use-im-acknowledgements.js';
+import { ImRepliedThereMark, ImSentMark } from '../../im-channel/reply-mark.js';
+import {
+  type ImThreadFacts,
+  useImThread,
+} from '../../im-channel/use-im-acknowledgements.js';
 import {
   FullBodyNotice,
   MissingBodyNotice,
@@ -138,7 +142,8 @@ export function Timeline({
 
   // The confirmations the customer was sent, read before anything returns early.
   const mailAcknowledged = Boolean(useTicketMail()?.acknowledgements.length);
-  const imAcks = useImAcknowledgements(ticket.id, ticket.source);
+  const im = useImThread(ticket.id, ticket.source, ticket.version);
+  const imAcks = im.acks;
 
   if (timeline.error)
     return <LoadError error={timeline.error} onRetry={timeline.retry} />;
@@ -232,6 +237,7 @@ export function Timeline({
         ticket={ticket}
         contactName={contactName}
         format={format}
+        im={im}
         translation={translations.get(entry.id)}
         onRetranslate={
           canRetranslate ? () => void retryTranslation(entry.id) : undefined
@@ -272,15 +278,20 @@ export function Timeline({
               }}
               files={ticket.descriptionFiles}
               footer={
-                <TranslationBlock
-                  translation={translations.get(OPENING)}
-                  files={ticket.descriptionFiles}
-                  onRetry={
-                    canRetranslate
-                      ? () => void retryTranslation(OPENING)
-                      : undefined
-                  }
-                />
+                <>
+                  {im.refusedFiles.get(OPENING)?.length ? (
+                    <RefusedFilesNotice files={im.refusedFiles.get(OPENING)!} />
+                  ) : null}
+                  <TranslationBlock
+                    translation={translations.get(OPENING)}
+                    files={ticket.descriptionFiles}
+                    onRetry={
+                      canRetranslate
+                        ? () => void retryTranslation(OPENING)
+                        : undefined
+                    }
+                  />
+                </>
               }
             >
               {ticket.description ?? ''}
@@ -336,6 +347,7 @@ function EntryItem({
   ticket,
   contactName,
   format,
+  im,
   translation,
   onRetranslate,
   onEntryEdited,
@@ -345,6 +357,8 @@ function EntryItem({
   readonly ticket: TicketDetail;
   readonly contactName: string;
   readonly format: TicketFormat;
+  /** What the ticket's group says of its messages: how replies went there, who answered there, files left out. */
+  readonly im: ImThreadFacts;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
   /** Translates the customer's message again, for who may. */
@@ -361,8 +375,13 @@ function EntryItem({
   const bodyMissing = ticketMail?.missingBodies.has(entry.id) ?? false;
   // A customer's mail: whom it came from and was copied to.
   const envelope = ticketMail?.envelopes.get(entry.id);
-  // Its mail's attachments the upload policy left out.
-  const refusedFiles = ticketMail?.refusedFiles.get(entry.id);
+  // Its mail's or its group message's attachments the upload policy left out.
+  const refusedFiles =
+    ticketMail?.refusedFiles.get(entry.id) ?? im.refusedFiles.get(entry.id);
+  // How this reply went into the customer's group or chat, when it went there.
+  const imDelivery = im.replies.get(entry.id);
+  // A reply a colleague wrote in the customer's group itself, named as the channel names them.
+  const repliedThere = im.colleagues.has(entry.id);
   // A reply shown without the earlier mail it quoted: where its whole mail is read.
   const quoteHiddenUrl = ticketMail?.quoteHidden.get(entry.id);
   const name =
@@ -510,9 +529,21 @@ function EntryItem({
         at={entry.at}
         format={format}
         entryId={entry.id}
-        speaker={{ side: 'staff', id: entry.actorId ?? entry.id, name }}
+        speaker={{
+          side: 'staff',
+          id: entry.actorId ?? entry.id,
+          name: (repliedThere ? im.colleagues.get(entry.id) : null) ?? name,
+        }}
         files={entry.files}
-        status={delivery ? <DeliveryStatus delivery={delivery} /> : undefined}
+        status={
+          delivery ? (
+            <DeliveryStatus delivery={delivery} />
+          ) : imDelivery ? (
+            <ImSentMark source={ticket.source} delivery={imDelivery} />
+          ) : repliedThere ? (
+            <ImRepliedThereMark source={ticket.source} />
+          ) : undefined
+        }
         // Whom the mail went to and was copied to, as it was sent.
         byline={
           delivery?.to?.length ? (
@@ -522,9 +553,12 @@ function EntryItem({
           ) : undefined
         }
         footer={
-          delivery || entry.original ? (
+          delivery || entry.original || refusedFiles?.length ? (
             <>
               {delivery ? <DeliveryProblem delivery={delivery} /> : null}
+              {refusedFiles?.length ? (
+                <RefusedFilesNotice files={refusedFiles} />
+              ) : null}
               {entry.original ? (
                 <OriginalBlock original={entry.original} files={entry.files} />
               ) : null}

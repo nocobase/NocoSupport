@@ -1155,6 +1155,101 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says beside a group ticket’s replies where each was written or sent, and lists files left out', async () => {
+    detailAnswer = () => ({ data: { ...detail, source: 'feishu' } });
+    const reply = (id: string, content: string) => ({
+      id,
+      ticketId: 't-1',
+      at: '2026-10-29T09:30:00.000Z',
+      type: 'reply',
+      actorType: 'person',
+      actorId: 'u-feishu',
+      actor: { id: 'u-feishu', name: 'Feishu' },
+      content,
+      action: null,
+      changes: null,
+      customerVisible: true,
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        reply('e-there', 'Looking at it now'),
+        reply('e-here', 'Please restart the printer'),
+        {
+          id: 'e-files',
+          ticketId: 't-1',
+          at: '2026-10-29T09:40:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: null,
+          content: 'Here is the log',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'tickets/t-1/imThread'
+        ? {
+            data: {
+              group: { name: 'Acme support' },
+              replyWindowUntil: null,
+              replyWindowOpen: null,
+              replyWindowHours: null,
+              replyMessagesLeft: null,
+              deliveries: [
+                {
+                  id: 'd-1',
+                  kind: 'reply',
+                  entryId: 'e-here',
+                  state: 'sent',
+                  attempts: 1,
+                  error: null,
+                  createdAt: '2026-10-29T09:30:00.000Z',
+                  sentAt: '2026-10-29T09:30:01.000Z',
+                  text: null,
+                },
+              ],
+              colleagues: [{ entryId: 'e-there', name: 'Zhang San' }],
+              refusedFiles: [
+                {
+                  entryId: 'e-files',
+                  files: [{ name: 'setup.exe', reason: 'FILE_TYPE_BLOCKED' }],
+                },
+              ],
+            },
+          }
+        : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+
+    // Written in the group: by the colleague the channel names, said to be from there.
+    const there = (await screen.findByText('Looking at it now')).closest(
+      'article',
+    )!;
+    expect(await within(there).findByText('Zhang San')).toBeVisible();
+    expect(within(there).getByText('Replied in Feishu')).toBeVisible();
+    // Sent from here: that it went to the group, as the bot.
+    const here = (
+      await screen.findByText('Please restart the printer')
+    ).closest('article')!;
+    expect(
+      await within(here).findByLabelText(
+        `${enUS.imChannel.replyMark.sentBot.replace('{{channel}}', 'Feishu')} · ${enUS.imChannel.ackStatus.sent}`,
+      ),
+    ).toBeVisible();
+    // A file the ticket did not take is named under its message, with why.
+    const files = (await screen.findByText('Here is the log')).closest(
+      'article',
+    )!;
+    expect(
+      await within(files).findByText(/setup\.exe \(file type not allowed\)/u),
+    ).toBeVisible();
+  });
+
   it("shows a ticket made from a mail once, as the contact's message with its files", async () => {
     const body = 'Login fails since this morning.';
     detailAnswer = () => ({

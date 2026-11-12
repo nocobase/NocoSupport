@@ -748,6 +748,20 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
   expect(sent.length).toBe(before + 1);
   const reply = sent.at(-1)!;
   expect(reply.messageId).toBe(root);
+  // The ticket says beside the reply that it went into the group.
+  const replyEntry = (replied.body.data.entries as Body[]).find(
+    (entry) => entry.type === 'reply',
+  )!;
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .deliveries,
+  ).toContainEqual(
+    expect.objectContaining({
+      kind: 'reply',
+      entryId: replyEntry.id,
+      state: 'sent',
+    }),
+  );
   expect(reply.body.reply_in_thread).toBe(true);
   expect(reply.body.msg_type).toBe('post');
   expect(JSON.parse(reply.body.content as string)).toEqual({
@@ -824,9 +838,13 @@ test('in an external group our own colleagues are not the customer', async ({
   await w.service.drain();
   const entries = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
     .body.data as Body[];
-  const note = entries.find((entry) => entry.content === '张三：我们看一下')!;
+  const note = entries.find((entry) => entry.content === '我们看一下')!;
   // The customer read it in their group: the reply it is, not sent there again.
   expect(note).toMatchObject({ type: 'reply', customerVisible: true });
+  // Its words as written; who said it is the name Feishu gives them, which the ticket shows as its author.
+  const thread = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`))
+    .body.data;
+  expect(thread.colleagues).toEqual([{ entryId: note.id, name: '张三' }]);
   expect(entries.some((entry) => entry.type === 'customerMessage')).toBe(false);
   // Nothing is posted back: it is in the group already.
   expect(sent.length).toBe(sentBefore);
@@ -962,20 +980,38 @@ test('a group without threads is answered plainly, rich text and files read sens
   const posted = (await send(w.lead, 'GET', `/tickets/${postTicket}`)).body
     .data;
   expect(posted.title).toBe('标题');
-  expect(posted.description).toContain('正文');
-  expect(posted.description).toContain('附件未同步');
+  expect(posted.description).toBe('标题\n正文');
+  // The image Feishu did not hand over is listed under the message with why, not said in its words.
+  const refusedOf = async (ticketId: string) =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .refusedFiles;
+  expect(await refusedOf(postTicket)).toEqual([
+    {
+      entryId: null,
+      files: [
+        {
+          name: expect.stringMatching(/^image-.+-1$/u),
+          reason: 'FILE_NOT_FETCHED',
+        },
+      ],
+    },
+  ]);
 
   const image = await w.say('', {
     mention: true,
     messageType: 'image',
     content: JSON.stringify({ image_key: 'img_2' }),
   });
-  // Neither image is handed over (as an external group's are not), so each is said to be in the group.
+  // Neither image is handed over (as an external group's are not): a ticket of only an image opens named for it, with
+  // no words, and lists it as left out.
   const imageTicket = (await ticketOfMessage(connection, image)).ticketId;
-  expect(
-    (await send(w.lead, 'GET', `/tickets/${imageTicket}`)).body.data
-      .description,
-  ).toContain('附件未同步');
+  const imaged = (await send(w.lead, 'GET', `/tickets/${imageTicket}`)).body
+    .data;
+  expect(imaged.description).toBe('');
+  expect(imaged.title).toMatch(/^image-.+-1$/u);
+  expect(await refusedOf(imageTicket)).toMatchObject([
+    { entryId: null, files: [{ reason: 'FILE_NOT_FETCHED' }] },
+  ]);
 
   // Only a mention says nothing: no ticket from it.
   const empty = await w.say('', { mention: true });
@@ -1049,8 +1085,13 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     mimeType: 'application/octet-stream',
     bytes: new TextEncoder().encode('paper jam at 10:02'),
   });
+  resources.set('file_exe', {
+    type: 'file',
+    mimeType: 'application/octet-stream',
+    bytes: new TextEncoder().encode('MZ'),
+  });
 
-  // An image, a named file, and a post whose image Feishu does not hand over.
+  // An image, a named file, a program, and a post whose image Feishu does not hand over.
   const image = await w.say('', {
     rootId: root,
     messageType: 'image',
@@ -1060,6 +1101,11 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     rootId: root,
     messageType: 'file',
     content: JSON.stringify({ file_key: 'file_ok', file_name: 'printer.log' }),
+  });
+  const program = await w.say('', {
+    rootId: root,
+    messageType: 'file',
+    content: JSON.stringify({ file_key: 'file_exe', file_name: 'setup.exe' }),
   });
   const post = await w.say('', {
     rootId: root,
@@ -1094,19 +1140,37 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
       .where('ownerType', '=', 'ticketEntry')
       .where('ownerId', '=', await entryOf(messageId))
       .execute()) as { filename: string; mimeType: string }[];
-  expect(await contentOf(image)).toMatch(/（发送了文件）$/u);
+  // Files alone carry no words standing in for them.
+  expect(await contentOf(image)).toBe('');
   expect(await filesOf(image)).toEqual([
     {
       filename: expect.stringMatching(/^image-.+\.png$/u),
       mimeType: 'image/png',
     },
   ]);
-  expect(await contentOf(file)).toMatch(/（发送了文件）$/u);
+  expect(await contentOf(file)).toBe('');
   expect(await filesOf(file)).toEqual([
     { filename: 'printer.log', mimeType: 'text/plain' },
   ]);
-  expect(await contentOf(post)).toMatch(/截图\n\[附件未同步，请到群里查看\]$/u);
+  expect(await contentOf(post)).toMatch(/截图$/u);
   expect(await filesOf(post)).toEqual([]);
+  const left = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`))
+    .body.data.refusedFiles;
+  expect(left).toEqual([
+    {
+      entryId: await entryOf(program),
+      files: [{ name: 'setup.exe', reason: 'FILE_TYPE_BLOCKED' }],
+    },
+    {
+      entryId: await entryOf(post),
+      files: [
+        {
+          name: expect.stringMatching(/^image-.+-1$/u),
+          reason: 'FILE_NOT_FETCHED',
+        },
+      ],
+    },
+  ]);
 
   // A reply's files follow its words into the thread, each its own message: the image as one, the rest as a file.
   const shot = await upload(w.lead, 'shot.png', PNG, 'image/png');

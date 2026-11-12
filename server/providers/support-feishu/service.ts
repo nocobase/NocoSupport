@@ -12,7 +12,7 @@ import {
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import { storeImFiles } from '../support-im/files.js';
+import { type RefusedImFile, storeImFiles } from '../support-im/files.js';
 import {
   ImChannelService,
   str,
@@ -74,6 +74,8 @@ export class SupportFeishuService extends ImChannelService {
   private readonly topics = new Map<string, { at: number; topic: boolean }>();
   /** The files a message's words were written with, downloaded then, until the message's change stores them. */
   private readonly downloaded = new WeakMap<Row, readonly File[]>();
+  /** The files a message brought that were not downloaded, and why, until the message's change records them. */
+  private readonly notDownloaded = new WeakMap<Row, readonly RefusedImFile[]>();
 
   constructor(
     database: DatabaseManager,
@@ -347,9 +349,10 @@ export class SupportFeishuService extends ImChannelService {
   }
 
   /**
-   * What a message says, its files downloaded first: the words say where one could not be kept, which is any the upload
-   * policy refuses by count, size or type, and any Feishu does not hand over (an external group's, or without the
-   * `im:message:readonly` scope). Those stay in the group; the message goes on without them.
+   * What a message says, its files downloaded first. One that could not be kept is left out of the words and listed with
+   * why (`refusedOf`): any the upload policy refuses by count, size or type, and any Feishu does not hand over (an
+   * external group's, or without the `im:message:readonly` scope). Those stay in the group; the message goes on
+   * without them.
    */
   protected async wordsOf(
     app: Row,
@@ -361,12 +364,21 @@ export class SupportFeishuService extends ImChannelService {
     const content = str(message.content);
     const refs = messageFiles(messageType, content);
     const missed = new Set<string>();
+    const refused: RefusedImFile[] = [];
+    const refuse = (key: string, name: string, reason: string): void => {
+      missed.add(key);
+      refused.push({ name, reason });
+    };
     if (refs.length) {
       const policy = (await readSetting(this.root(), 'uploads')).values;
       const kept: File[] = [];
       for (const [index, ref] of refs.entries()) {
+        // One that came without a name is named as a downloaded one would be, without the type only its bytes tell.
+        const named =
+          ref.name ??
+          `${ref.kind}-${str(message.messageId).slice(-8)}-${index + 1}`;
         if (kept.length >= policy.maxFiles) {
-          missed.add(ref.key);
+          refuse(ref.key, named, 'FILES_TOO_MANY');
           continue;
         }
         try {
@@ -379,11 +391,12 @@ export class SupportFeishuService extends ImChannelService {
             ref.name ??
             `${ref.kind}-${str(message.messageId).slice(-8)}-${index + 1}.${MIME_EXTENSIONS[mimeType] ?? KIND_EXTENSIONS[ref.kind]}`;
           const ext = /\.([^.]+)$/u.exec(filename)?.[1]?.toLowerCase() ?? '';
-          if (
-            bytes.length > policy.maxFileSizeMb * 1024 * 1024 ||
-            policy.blockedExtensions.includes(ext)
-          ) {
-            missed.add(ref.key);
+          if (bytes.length > policy.maxFileSizeMb * 1024 * 1024) {
+            refuse(ref.key, filename, 'FILE_TOO_LARGE');
+            continue;
+          }
+          if (policy.blockedExtensions.includes(ext)) {
+            refuse(ref.key, filename, 'FILE_TYPE_BLOCKED');
             continue;
           }
           kept.push(
@@ -395,7 +408,7 @@ export class SupportFeishuService extends ImChannelService {
             }),
           );
         } catch (error) {
-          missed.add(ref.key);
+          refuse(ref.key, named, 'FILE_NOT_FETCHED');
           this.logger.warn(
             {
               code: error instanceof FeishuApiError ? error.code : undefined,
@@ -406,6 +419,7 @@ export class SupportFeishuService extends ImChannelService {
         }
       }
       this.downloaded.set(message, kept);
+      this.notDownloaded.set(message, refused);
     }
     return messageWords({
       messageType,
@@ -424,13 +438,17 @@ export class SupportFeishuService extends ImChannelService {
     return Promise.resolve(this.downloaded.get(message) ?? []);
   }
 
+  protected override refusedOf(message: Row): readonly RefusedImFile[] {
+    return this.notDownloaded.get(message) ?? [];
+  }
+
   protected override storeFiles(
     connection: DatabaseConnection,
     app: Row,
     files: readonly File[],
     owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<void> {
-    return storeImFiles(this.files, connection, app, files, owner, 'skip');
+  ): Promise<RefusedImFile[]> {
+    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected errorCode(error: unknown): string {

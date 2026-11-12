@@ -11,10 +11,16 @@ import {
 import { readSetting } from '../../support/settings.js';
 import { str, type Row } from './service.js';
 
+/** A file a message brought that its ticket did not take, and why, in the upload policy's reasons where it is one of them. */
+export interface RefusedImFile {
+  readonly name: string;
+  readonly reason: string;
+}
+
 /**
  * Stores the files a channel's message brought on what they belong to, in the transaction of the change, uploaded by
- * the channel's service account. A file the upload policy refuses either fails the whole change (`throw`), or is left
- * out (`skip`), its stored copy removed: what a group channel does, whose words already said which were not kept.
+ * the channel's service account. A file the upload policy refuses is left out, its stored copy removed, and answered
+ * with why, for the ticket to say under the message.
  */
 export async function storeImFiles(
   manager: ServerFileRepositoryManager,
@@ -22,9 +28,9 @@ export async function storeImFiles(
   app: Row,
   files: readonly File[],
   owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  refused: 'throw' | 'skip',
-): Promise<void> {
-  if (!files.length) return;
+): Promise<RefusedImFile[]> {
+  const refused: RefusedImFile[] = [];
+  if (!files.length) return refused;
   const policy = (await readSetting(connection, 'uploads')).values;
   for (const file of files) {
     const repository = manager.repository(FILES_COLLECTION, {
@@ -44,7 +50,7 @@ export async function storeImFiles(
     const { record } = await repository.uploadOne({ file });
     const refusal = await uploadRefusal(record as unknown as Row, policy);
     if (refusal) {
-      if (refused === 'throw') throw new Error(refusal.reason);
+      refused.push({ name: file.name, reason: refusal.reason });
       await connection.query
         .deleteFrom(FILES_COLLECTION)
         .where('id', '=', str(record.id))
@@ -64,4 +70,5 @@ export async function storeImFiles(
       },
     });
   }
+  return refused;
 }

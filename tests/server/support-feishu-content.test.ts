@@ -113,23 +113,29 @@ describe('what a Feishu message says', () => {
         locale: 'zh-CN',
         missed,
       });
+    // Downloaded, a file is kept with the message or listed under it with why: the words say nothing of it.
     expect(words('post', post, new Set())).toBe('看图');
-    expect(words('post', post, new Set(['file_v']))).toBe(
-      '看图\n[附件未同步，请到群里查看]',
-    );
+    expect(words('post', post, new Set(['file_v']))).toBe('看图');
     const image = JSON.stringify({ image_key: 'img_a' });
-    expect(words('image', image, new Set())).toBe('（发送了文件）');
-    expect(words('image', image, new Set(['img_a']))).toBe(
-      '[附件未同步，请到群里查看]',
-    );
-    // A post of an image alone that was kept still says something, so it is not dropped as empty.
+    expect(words('image', image, new Set())).toBe('');
+    expect(words('image', image, new Set(['img_a']))).toBe('');
     expect(
       words(
         'post',
         JSON.stringify({ content: [[{ tag: 'img', image_key: 'img_a' }]] }),
         new Set(),
       ),
-    ).toBe('（发送了文件）');
+    ).toBe('');
+    // Read without downloading, the words still say where a file stood.
+    expect(
+      messageWords({
+        messageType: 'post',
+        content: post,
+        mentions: [],
+        botOpenId: BOT,
+        locale: 'zh-CN',
+      }),
+    ).toMatch(/^看图\n\[附件未同步，请到群里查看\]/u);
   });
 
   it('titles a ticket from its first line, briefly', () => {

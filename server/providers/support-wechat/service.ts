@@ -368,11 +368,8 @@ export class SupportWechatService extends PersonChannelService {
     const { type, text, mediaId } = this.contentOf(message);
     const words = (text ?? '').trim();
     if (words) return Promise.resolve(words);
-    return Promise.resolve(
-      mediaId
-        ? imCopy(locale, 'fileOnly')
-        : imCopy(locale, 'nonText', { type }),
-    );
+    // A file alone is kept with the message, so no words stand in for it.
+    return Promise.resolve(mediaId ? '' : imCopy(locale, 'nonText', { type }));
   }
 
   /** The customer's last message, from which the window and the count run. */
