@@ -95,7 +95,7 @@ export abstract class ImChannelService {
 
   constructor(
     protected readonly database: DatabaseManager,
-    private readonly runtime: () => LifecycleRuntime,
+    protected readonly runtime: () => LifecycleRuntime,
     protected readonly logger: ImLogger,
   ) {}
 
@@ -118,6 +118,9 @@ export abstract class ImChannelService {
       text: string;
       uuid: string;
       payload: unknown;
+      /** The ticket it is about, for a reply or an acknowledgement; none for a notice. */
+      ticketId?: string | null;
+      kind?: string;
     },
   ): Promise<string>;
   /** What the service says about a group; a channel that can tell who it is names its company and contact too. */
@@ -1057,6 +1060,8 @@ export abstract class ImChannelService {
         text,
         uuid: id,
         payload: parseJson<unknown>(row.payload),
+        ticketId: row.ticketId ? str(row.ticketId) : null,
+        kind: str(row.kind),
       });
       await finish({
         state: 'sent',
@@ -1205,6 +1210,27 @@ export abstract class ImChannelService {
       .where('state', 'in', ['waiting', 'failed'])
       .execute();
     return result.updatedCount ?? 0;
+  }
+
+  /**
+   * Asks the service for a group's name now and then, for a channel that can say it, so a renamed group reads as
+   * renamed even where its events do not say so. Nothing by default.
+   */
+  async refreshGroup(_chatId: string): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Takes a group's new name, as the service says it now, where the group is known and its name changed. */
+  async renameGroup(chatId: string, name: string | null): Promise<void> {
+    const named = name?.trim();
+    if (!named) return;
+    await this.root()
+      .query.updateTable('supportImGroups')
+      .set({ name: named, updatedAt: new Date() })
+      .where('provider', '=', this.provider)
+      .where('chatId', '=', chatId)
+      .where((w) => w.or([w('name', 'is', null), w('name', '!=', named)]))
+      .execute();
   }
 
   /**

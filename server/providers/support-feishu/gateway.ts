@@ -77,8 +77,60 @@ export interface FeishuConnectionCallbacks {
   readonly onBotAdded: (chatId: string) => Promise<void>;
   /** A group was disbanded; only arrives where the app subscribed to it. */
   readonly onDisbanded: (chatId: string) => Promise<void>;
+  /**
+   * A group's settings changed, its name among them, which is given when it is the name that changed; only arrives
+   * where the app subscribed to it.
+   */
+  readonly onChatUpdated: (
+    chatId: string,
+    name: string | null,
+  ) => Promise<void>;
+  /**
+   * Someone pressed a button on a card the bot sent; only arrives where the app takes card callbacks over the long
+   * connection. What it answers is Feishu's reply to the press: a toast, and the card as it should now read.
+   */
+  readonly onCardAction: (event: FeishuCardAction) => Promise<unknown>;
   readonly onReady: () => void;
   readonly onError: (error: Error) => void;
+}
+
+/** A press of a card's button: who pressed it, where, and the value the button carries. */
+export interface FeishuCardAction {
+  readonly openId: string | null;
+  readonly tenantKey: string | null;
+  readonly chatId: string | null;
+  readonly messageId: string | null;
+  readonly value: unknown;
+}
+
+/** A card with words above one button, which carries `value` back when pressed (card JSON 2.0). */
+export function buttonCard(input: {
+  readonly text: string;
+  readonly button: string;
+  readonly value: Readonly<Record<string, string>>;
+}): Record<string, unknown> {
+  return {
+    schema: '2.0',
+    body: {
+      elements: [
+        { tag: 'markdown', content: input.text },
+        {
+          tag: 'button',
+          text: { tag: 'plain_text', content: input.button },
+          type: 'primary',
+          behaviors: [{ type: 'callback', value: input.value }],
+        },
+      ],
+    },
+  };
+}
+
+/** A card of words alone, such as a button's card once it was pressed. */
+export function textCard(text: string): Record<string, unknown> {
+  return {
+    schema: '2.0',
+    body: { elements: [{ tag: 'markdown', content: text }] },
+  };
 }
 
 interface ApiBody {
@@ -358,9 +410,23 @@ export class FeishuGateway {
     };
   }
 
+  /** Replies with a card, in its thread. */
+  async replyCard(input: {
+    readonly messageId: string;
+    readonly card: Record<string, unknown>;
+    readonly uuid: string;
+  }): Promise<string> {
+    return this.replyWith(
+      input.messageId,
+      'interactive',
+      input.card,
+      input.uuid,
+    );
+  }
+
   private async replyWith(
     messageId: string,
-    msgType: 'post' | 'image' | 'file',
+    msgType: 'post' | 'image' | 'file' | 'interactive',
     content: unknown,
     uuid: string,
   ): Promise<string> {
@@ -427,6 +493,33 @@ export class FeishuGateway {
       },
       'im.chat.disbanded_v1': async (data) => {
         if (data.chat_id) await callbacks.onDisbanded(data.chat_id);
+      },
+      'im.chat.updated_v1': async (data) => {
+        const name = data.after_change?.name;
+        if (data.chat_id)
+          await callbacks.onChatUpdated(
+            data.chat_id,
+            typeof name === 'string' ? name : null,
+          );
+      },
+      // A button pressed on a card the bot sent: its answer goes back to Feishu as the press's reply.
+      'card.action.trigger': async (data: unknown) => {
+        const event = (data ?? {}) as {
+          operator?: { open_id?: string; tenant_key?: string };
+          context?: { open_chat_id?: string; open_message_id?: string };
+          open_chat_id?: string;
+          open_message_id?: string;
+          tenant_key?: string;
+          action?: { value?: unknown };
+        };
+        return callbacks.onCardAction({
+          openId: event.operator?.open_id ?? null,
+          tenantKey: event.operator?.tenant_key ?? event.tenant_key ?? null,
+          chatId: event.context?.open_chat_id ?? event.open_chat_id ?? null,
+          messageId:
+            event.context?.open_message_id ?? event.open_message_id ?? null,
+          value: event.action?.value,
+        });
       },
     });
     void socket

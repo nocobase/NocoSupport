@@ -100,6 +100,20 @@ async function writerOf(
 }
 
 /**
+ * A reply's words as a chat shows them. Files written into the text (`![name](attachment://id)`) are ours alone, which no
+ * chat can load: an image is left out, as it follows the words as its own message where the channel sends files and is
+ * counted in the note where it does not; any other file is named.
+ */
+export function chatText(text: string): string {
+  return text
+    .replace(/!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, '')
+    .replace(/\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu, '$1')
+    .replace(/[ \t]+\n/gu, '\n')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trim();
+}
+
+/**
  * Queues a reply into the ticket's thread; a ticket with no such thread owes nothing. Its files go too where the
  * channel sends them (`payload.fileIds`, in the reply's order).
  */
@@ -166,7 +180,7 @@ export async function queueImReply(
     kind: 'reply',
     chatId,
     targetMessageId: String(thread.rootMessageId),
-    content: [input.content, note].filter(Boolean).join('\n\n'),
+    content: [chatText(input.content), note].filter(Boolean).join('\n\n'),
     ticketId: input.ticketId,
     entryId: input.entryId,
     payload,

@@ -679,6 +679,13 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
         .select(['provider', 'chatId'])
         .where('ticketId', '=', ticketId)
         .executeTakeFirst();
+      // The group's name as the channel says it now, read now and then: a renamed group reads as renamed here even
+      // where its events do not say so. Not reaching the channel leaves the name it had.
+      if (thread)
+        await deps
+          .services()
+          [str(thread.provider)]?.refreshGroup(str(thread.chatId))
+          .catch(() => undefined);
       const [group, deliveries] = await Promise.all([
         thread
           ? root()

@@ -1,7 +1,12 @@
 import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import { LifecycleError, type LifecycleRuntime } from '@nocobase/lifecycle';
+
+import {
+  TICKET_LIFECYCLE,
+  WAITING_CUSTOMER_SUBSTATUS,
+} from '../../lifecycles/tickets.js';
 
 import {
   FILES_COLLECTION,
@@ -9,7 +14,12 @@ import {
   PREVIEWABLE,
   servedMimeType,
 } from '../../support/files.js';
-import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import {
+  imReply,
+  scriptLanguage,
+  ticketLanguage,
+} from '../../support/im-auto-replies.js';
+import { ackLanguageOf } from '../../support/acknowledgements.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { type RefusedImFile, storeImFiles } from '../support-im/files.js';
@@ -26,9 +36,12 @@ import {
   type FeishuMention,
 } from './content.js';
 import {
+  buttonCard,
   FEISHU_UNREACHABLE,
   FeishuApiError,
   FeishuGateway,
+  textCard,
+  type FeishuCardAction,
   type FeishuCredentials,
   type FeishuDomain,
   type FeishuMessageEvent,
@@ -157,6 +170,8 @@ export class SupportFeishuService extends ImChannelService {
       onMessage: (event) => this.receive(event),
       onBotAdded: (chatId) => this.addGroup(chatId),
       onDisbanded: (chatId) => this.disbanded(chatId),
+      onChatUpdated: (chatId, name) => this.chatUpdated(chatId, name),
+      onCardAction: (event) => this.cardAction(event),
       onReady: () => {
         this.connection = { state: 'connected', error: null };
       },
@@ -184,6 +199,45 @@ export class SupportFeishuService extends ImChannelService {
     const app = await this.app();
     if (!app?.enabled) return;
     await this.removeGroup(chatId);
+  }
+
+  /**
+   * A group's settings changed: its new name is taken, read from Feishu where the event did not say it (the name was not
+   * what changed, then, or the event left it out).
+   */
+  async chatUpdated(chatId: string, name: string | null): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    if (name !== null) {
+      await this.renameGroup(chatId, name);
+      return;
+    }
+    await this.chatInfo(app, chatId, true).catch(() => undefined);
+  }
+
+  /** The group's name as Feishu says it, read at most every ten minutes; as a ticket of it is opened, say. */
+  override async refreshGroup(chatId: string): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    await this.chatInfo(app, chatId);
+  }
+
+  /**
+   * What Feishu says of a group now, read at most every ten minutes unless `fresh`: whether it is a topic group, and its
+   * name, which the group takes when it changed, so a renamed group reads as renamed within minutes of anyone writing.
+   */
+  private async chatInfo(
+    app: Row,
+    chatId: string,
+    fresh = false,
+  ): Promise<{ topic: boolean }> {
+    const cached = this.topics.get(chatId);
+    if (!fresh && cached && Date.now() - cached.at < NAMES_FOR_MS)
+      return cached;
+    const chat = await this.gatewayOf(app).chat(chatId);
+    this.topics.set(chatId, { at: Date.now(), topic: chat.topic });
+    await this.renameGroup(chatId, chat.name);
+    return { topic: chat.topic };
   }
 
   /**
@@ -221,6 +275,8 @@ export class SupportFeishuService extends ImChannelService {
       content: event.content,
       mentions: event.mentions,
     });
+    // Someone wrote in a group the bot keeps: its name follows Feishu's, read now and then, never holding this up.
+    void this.chatInfo(app, event.chatId).catch(() => undefined);
   }
 
   /**
@@ -240,17 +296,12 @@ export class SupportFeishuService extends ImChannelService {
       .where('chatId', '=', chatId)
       .executeTakeFirst();
     if (!group || (group.external && fromOwnTenant)) return false;
-    const cached = this.topics.get(chatId);
-    if (cached && Date.now() - cached.at < NAMES_FOR_MS) return cached.topic;
-    let topic: boolean;
     try {
-      topic = (await this.gatewayOf(app).chat(chatId)).topic;
+      return (await this.chatInfo(app, chatId)).topic;
     } catch {
       // Not known now: a mention still opens a ticket, and the next message asks again.
       return false;
     }
-    this.topics.set(chatId, { at: Date.now(), topic });
-    return topic;
   }
 
   /**
@@ -258,7 +309,7 @@ export class SupportFeishuService extends ImChannelService {
    * Feishu refuses (the app lacks `im:resource`, say) is not tried again: the thread is told how many did not come.
    * Not reaching Feishu throws, so the whole reply is tried again; what was sent within the hour is not sent twice.
    */
-  protected async send(
+  private async sendWords(
     app: Row,
     target: {
       chatId: string;
@@ -337,6 +388,163 @@ export class SupportFeishuService extends ImChannelService {
       );
     }
     return sent[0] ?? '';
+  }
+
+  /** A reply, its files, and then, when its ticket now waits for the customer, the card asking whether it is solved. */
+  protected async send(
+    app: Row,
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload: unknown;
+      ticketId?: string | null;
+      kind?: string;
+    },
+  ): Promise<string> {
+    const sent = await this.sendWords(app, target);
+    if (target.kind === 'reply' && target.ticketId)
+      await this.askResolved(app, {
+        ticketId: target.ticketId,
+        messageId: target.messageId,
+        text: target.text,
+        uuid: target.uuid,
+      });
+    return sent;
+  }
+
+  /**
+   * After a reply on a ticket waiting for the customer, a card in the thread asks in their language whether the issue is
+   * solved, with a button that resolves it as theirs. The reply went already: a card that does not go is only logged.
+   */
+  private async askResolved(
+    app: Row,
+    target: {
+      readonly ticketId: string;
+      readonly messageId: string;
+      readonly text: string;
+      readonly uuid: string;
+    },
+  ): Promise<void> {
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .innerJoin(
+        'ticketSubstatuses',
+        'ticketSubstatuses.id',
+        'tickets.substatusId',
+      )
+      .select(['tickets.status', 'ticketSubstatuses.key'])
+      .where('tickets.id', '=', target.ticketId)
+      .executeTakeFirst();
+    if (
+      ticket?.status !== 'paused' ||
+      ticket.key !== WAITING_CUSTOMER_SUBSTATUS
+    )
+      return;
+    const language =
+      (await ticketLanguage(this.root(), target.ticketId)) ??
+      scriptLanguage(target.text);
+    const say = (text: 'resolvePrompt' | 'resolveButton') =>
+      imReply(this.root(), this.provider, text, language);
+    try {
+      await this.gatewayOf(app).replyCard({
+        messageId: target.messageId,
+        card: buttonCard({
+          text: await say('resolvePrompt'),
+          button: await say('resolveButton'),
+          // The card's language travels with it, for what it says once pressed.
+          value: {
+            action: 'resolve',
+            ticketId: target.ticketId,
+            language: language ?? '',
+          },
+        }),
+        uuid: `${target.uuid}:resolve`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'The card asking whether a ticket is solved did not go.',
+      );
+    }
+  }
+
+  /**
+   * A press of the card's button: the ticket is resolved as the customer's, recorded as the account of the contact who
+   * pressed it where they have one, else as the channel's. Only a press in the ticket's own group counts. The answer is
+   * Feishu's reply to the press: the card then says it is resolved, as it does for a ticket finished meanwhile.
+   */
+  async cardAction(event: FeishuCardAction): Promise<unknown> {
+    const value: { action?: unknown; ticketId?: unknown; language?: unknown } =
+      typeof event.value === 'object' && event.value !== null
+        ? event.value
+        : {};
+    if (value.action !== 'resolve' || typeof value.ticketId !== 'string')
+      return {};
+    const app = await this.app();
+    if (!app?.enabled) return {};
+    const ticketId = value.ticketId;
+    const thread = await this.root()
+      .query.selectFrom('supportImThreads')
+      .select('chatId')
+      .where('provider', '=', this.provider)
+      .where('ticketId', '=', ticketId)
+      .executeTakeFirst();
+    if (!thread || str(thread.chatId) !== event.chatId) return {};
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .select(['number', 'status', 'mergedIntoId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    if (!ticket || ticket.mergedIntoId) return {};
+    const done = async () => {
+      const words = await imReply(
+        this.root(),
+        this.provider,
+        'resolved',
+        (await ticketLanguage(this.root(), ticketId)) ??
+          ackLanguageOf(
+            typeof value.language === 'string' ? value.language : null,
+          ),
+        { number: Number(ticket.number) },
+      );
+      return {
+        toast: { type: 'success', content: words },
+        card: { type: 'raw', data: textCard(words) },
+      };
+    };
+    if (ticket.status === 'done') return done();
+    const person = event.openId
+      ? await this.root()
+          .query.selectFrom('supportImPeople')
+          .innerJoin('contacts', 'contacts.id', 'supportImPeople.contactId')
+          .select('contacts.userId')
+          .where('supportImPeople.provider', '=', this.provider)
+          .where('supportImPeople.senderId', '=', event.openId)
+          .executeTakeFirst()
+      : undefined;
+    try {
+      await this.runtime().fire(
+        TICKET_LIFECYCLE,
+        ticketId,
+        'customerResolved',
+        {
+          actor: {
+            id: person?.userId ? str(person.userId) : str(app.serviceUserId),
+          },
+          requestId: `customerResolved:feishu:${event.messageId ?? ticketId}`,
+        },
+      );
+    } catch (error) {
+      // Finished meanwhile, by someone else: it is resolved all the same.
+      if (
+        !(error instanceof LifecycleError) ||
+        (error.code !== 'INVALID_STATE' && error.code !== 'CONFLICT')
+      )
+        throw error;
+    }
+    return done();
   }
 
   protected groupDetails(app: Row, chatId: string) {

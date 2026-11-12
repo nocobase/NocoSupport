@@ -31,11 +31,17 @@ const enUS = {
         receive: 'Receive messages',
         botAdded: 'Show a group in Feishu groups as soon as the bot is added',
         disbanded: 'Take a disbanded group off Feishu groups',
+        chatUpdated:
+          'Group settings changed: a renamed group shows its new name here',
+        cardAction:
+          'Card action: closes the ticket when the customer presses “It is solved”',
       },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these three events.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these four events.',
+      callbacks:
+        'Then open “Events & Callbacks → Callback configuration”, choose “Receive callbacks through persistent connection” and save, click “Add callback”, and add the callback below.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       createGroup:
@@ -245,6 +251,15 @@ const enUS = {
       filesNotSent: 'Attachments not sent',
       filesNotSentHint:
         'Added under a reply whose attachments could not go. {{count}} becomes how many.',
+      resolvePrompt: 'Ask the customer to confirm',
+      resolvePromptHint:
+        'When a ticket starts waiting for the customer, the bot follows the reply with a card asking whether the issue is solved, with a button.',
+      resolveButton: 'Confirm button',
+      resolveButtonHint:
+        'The button on the card. When the customer presses it, the ticket is resolved as confirmed by the customer.',
+      resolved: 'Confirmed',
+      resolvedHint:
+        'What the card says once the customer pressed the button. {{number}} becomes the ticket number.',
     },
     saved: 'Saved',
     company: 'Company',

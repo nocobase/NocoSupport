@@ -70,7 +70,12 @@ export function feishuSteps(
         { value: 'im.message.receive_v1', note: 'receive' },
         { value: 'im.chat.member.bot.added_v1', note: 'botAdded' },
         { value: 'im.chat.disbanded_v1', note: 'disbanded' },
+        { value: 'im.chat.updated_v1', note: 'chatUpdated' },
       ],
+    },
+    {
+      key: 'callbacks',
+      copy: [{ value: 'card.action.trigger', note: 'cardAction' }],
     },
     'publish',
   ]);
