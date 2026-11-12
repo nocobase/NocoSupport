@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 
+import { copyFormatted } from '#components/copy-formatted';
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
 import {
@@ -654,23 +655,24 @@ export function OlderEntriesButton({
 function MessageMenu({
   entryId,
   onEdit,
-  textOf,
+  onCopy,
 }: {
   readonly entryId?: string;
   readonly onEdit?: () => void;
-  /** Its words as they read; none when it is only files. */
-  readonly textOf?: () => string;
+  /** Copies its words, formatted; none when it is only files. */
+  readonly onCopy?: () => Promise<boolean>;
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
-  const copy = (value: string): void => {
-    void copyText(value).then((copied) =>
-      toaster.show(
-        copied
-          ? { type: 'success', title: t('support.copied') }
-          : { type: 'error', title: t('support.copyFailed') },
-      ),
+  const told = (copied: boolean): void => {
+    toaster.show(
+      copied
+        ? { type: 'success', title: t('support.copied') }
+        : { type: 'error', title: t('support.copyFailed') },
     );
+  };
+  const copy = (value: string): void => {
+    void copyText(value).then(told);
   };
   return (
     <DropdownMenu>
@@ -701,8 +703,8 @@ function MessageMenu({
             <LinkIcon />
             {t('tickets.timeline.copyLink')}
           </DropdownMenuItem>
-          {textOf ? (
-            <DropdownMenuItem onClick={() => copy(textOf())}>
+          {onCopy ? (
+            <DropdownMenuItem onClick={() => void onCopy().then(told)}>
               <CopyIcon />
               {t('tickets.timeline.copyMessage')}
             </DropdownMenuItem>
@@ -845,9 +847,12 @@ export function MessageCard({
             <MessageMenu
               entryId={entryId}
               onEdit={onEdit}
-              textOf={
+              onCopy={
                 children.trim()
-                  ? () => textRef.current?.innerText ?? children
+                  ? () =>
+                      textRef.current
+                        ? copyFormatted(textRef.current, children)
+                        : copyText(children)
                   : undefined
               }
             />
