@@ -78,7 +78,7 @@ it('asks for the number and both tokens before saving, and sends what was typed'
   const api = await setup(manager, unset, [], (call) =>
     call.method === 'PUT' ? { data: connected } : undefined,
   );
-  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  await user.click(await screen.findByRole('button', { name: 'Save and connect' }));
   expect(await screen.findByText('Enter the phone number ID')).toBeTruthy();
   expect(screen.getByText('Enter the access token')).toBeTruthy();
   expect(screen.getByText('Enter the app secret')).toBeTruthy();
@@ -87,7 +87,7 @@ it('asks for the number and both tokens before saving, and sends what was typed'
   await user.type(screen.getByLabelText(/Phone number ID/), '1000');
   await user.type(screen.getByLabelText(/Access token/), 'token');
   await user.type(screen.getByLabelText(/App secret/), 'secret');
-  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(screen.getByRole('button', { name: 'Save and connect' }));
   await waitFor(() =>
     expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(true),
   );
@@ -114,7 +114,7 @@ it('shows what to paste into Meta’s dashboard, and says when Meta refuses', as
   expect(await screen.findByDisplayValue('vt-1')).toBeTruthy();
   expect(screen.getByDisplayValue(/\/main\/webhooks\/whatsapp$/)).toBeTruthy();
   expect(screen.getByText('No delivery received yet')).toBeTruthy();
-  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  await user.click(await screen.findByRole('button', { name: 'Save and connect' }));
   expect(
     await screen.findByText(/Meta refused this number or token \(http_401\)/),
   ).toBeTruthy();
@@ -129,7 +129,7 @@ it('lists customers with what waits, and shows nothing to someone who may only r
   expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
   // Internal and external mean nothing for one person's number.
   expect(screen.queryByText('Internal')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
   expect(screen.queryByText('Webhook')).toBeNull();
   expect(
     api.mock.calls.some(

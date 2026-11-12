@@ -202,7 +202,10 @@ it("says the demo's connection is the demo's, and how to make it real", async ()
     screen.queryByText(enUS.setupGuide.github.token),
   ).not.toBeInTheDocument();
   await userEvent.click(
-    screen.getByRole('button', { name: enUS.setupGuide.title }),
+    // Its own card on the page, named by its title and the hint beside it.
+    screen.getByRole('button', {
+      name: new RegExp(`^${enUS.setupGuide.title}`),
+    }),
   );
   expect(screen.getByText(enUS.setupGuide.github.token)).toBeVisible();
 });

@@ -10,4 +10,4 @@ export const settingsCard =
  * switch, an error or the buttons, takes a row of its own.
  */
 export const twoColumnFields =
-  'grid gap-x-6 sm:grid-cols-2 sm:[&>*:not([data-slot=field])]:col-span-2 sm:[&>[data-orientation=horizontal]]:col-span-2';
+  'grid gap-x-6 gap-y-5 sm:grid-cols-2 sm:[&>*:not([data-slot=field])]:col-span-2 sm:[&>[data-orientation=horizontal]]:col-span-2';

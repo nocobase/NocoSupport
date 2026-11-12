@@ -29,6 +29,7 @@ import { RepoField } from '../github/repo-field.js';
 import { JiraColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { jiraSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -60,15 +61,19 @@ export default function JiraPage(): ReactElement {
   const app = useListData<{ data: JiraApp }>('supportJira');
   return (
     <PageContainer>
-      {/* As wide as the form below, so the description wraps where the fields end. */}
-      <div className='max-w-4xl'>
-        <PageHeader
-          compact
-          media={<IntegrationTile icon={JiraColorMark} size='sm' />}
-          title={t('jira.title')}
-          description={t('jira.description')}
+      <PageHeader
+        compact
+        media={<IntegrationTile icon={JiraColorMark} size='sm' />}
+        title={t('jira.title')}
+        description={t('jira.description')}
+      />
+      {app.data ? (
+        <SetupGuide
+          standalone
+          defaultOpen={!app.data.data.configured}
+          steps={jiraSteps(t)}
         />
-      </div>
+      ) : null}
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (
@@ -182,7 +187,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('jira.connection')}</h2>
         {/* The same badge as the integration's card on Integrations. */}
@@ -218,17 +223,15 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
+        <FieldGroup className={twoColumnFields}>
           {app.demo ? (
             <FieldDescription>{t('jira.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide steps={jiraSteps(t)} />
           <Field data-invalid={Boolean(errors.site)}>
             <FieldLabel htmlFor={`${FORM_ID}-site`}>
               {t('jira.site')}
@@ -318,31 +321,36 @@ function AppForm({
               ]}
             />
           ) : null}
-          {app.lastSyncAt ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('jira.lastSync', { time: format.dateTime(app.lastSyncAt) })}
-            </p>
-          ) : null}
-          {editable ? (
-            <div className='flex flex-wrap gap-2'>
-              <Button type='submit' disabled={busy}>
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('jira.save')}
-              </Button>
-              {/* Rather than a switch that pauses it: disconnecting deletes the token, and connecting asks for it again. */}
-              {app.configured ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  className='text-destructive hover:text-destructive'
-                  disabled={busy}
-                  onClick={() => setDisconnecting(true)}
-                >
-                  {t('jira.disconnect')}
+          {/* The buttons, and close under them what syncing does. */}
+          <div className='flex flex-col gap-3'>
+            {editable ? (
+              <div className='flex flex-wrap gap-2'>
+                <Button type='submit' disabled={busy}>
+                  {busy ? <Spinner data-icon='inline-start' /> : null}
+                  {t('jira.save')}
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
+                {/* Rather than a switch that pauses it: disconnecting deletes the token, and connecting asks for it again. */}
+                {app.configured ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    className='text-destructive hover:text-destructive'
+                    disabled={busy}
+                    onClick={() => setDisconnecting(true)}
+                  >
+                    {t('jira.disconnect')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {app.lastSyncAt ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('jira.lastSync', {
+                  time: format.dateTime(app.lastSyncAt),
+                })}
+              </p>
+            ) : null}
+          </div>
         </FieldGroup>
       </form>
       <DeleteDialog
@@ -434,22 +442,24 @@ function WebhookSetup({
   const setup = request.data?.data;
   if (!setup) return null;
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
-      <div>
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
         <h2 className='text-base font-medium'>{t('jira.webhook')}</h2>
         <p className='text-sm text-muted-foreground'>{t('jira.webhookHint')}</p>
       </div>
-      <Field>
-        <FieldLabel>{t('jira.webhookUrl')}</FieldLabel>
-        <SecretField
-          value={`${window.location.origin}${setup.path}`}
-          label={t('jira.webhookUrl')}
-        />
-      </Field>
-      <Field>
-        <FieldLabel>{t('jira.webhookSecret')}</FieldLabel>
-        <SecretField value={setup.secret} label={t('jira.webhookSecret')} />
-      </Field>
+      <div className={twoColumnFields}>
+        <Field>
+          <FieldLabel>{t('jira.webhookUrl')}</FieldLabel>
+          <SecretField
+            value={`${window.location.origin}${setup.path}`}
+            label={t('jira.webhookUrl')}
+          />
+        </Field>
+        <Field>
+          <FieldLabel>{t('jira.webhookSecret')}</FieldLabel>
+          <SecretField value={setup.secret} label={t('jira.webhookSecret')} />
+        </Field>
+      </div>
       <p className='text-sm text-muted-foreground'>
         {lastWebhookAt
           ? t('jira.lastWebhook', { time: format.dateTime(lastWebhookAt) })

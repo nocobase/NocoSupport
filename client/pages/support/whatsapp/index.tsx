@@ -342,20 +342,22 @@ function WebhookSetup({
           {t('whatsapp.webhookHint')}
         </p>
       </div>
-      <Field>
-        <FieldLabel>{t('whatsapp.webhookUrl')}</FieldLabel>
-        <SecretField
-          value={`${window.location.origin}${setup.path}`}
-          label={t('whatsapp.webhookUrl')}
-        />
-      </Field>
-      <Field>
-        <FieldLabel>{t('whatsapp.verifyToken')}</FieldLabel>
-        <SecretField
-          value={setup.verifyToken}
-          label={t('whatsapp.verifyToken')}
-        />
-      </Field>
+      <div className={twoColumnFields}>
+        <Field>
+          <FieldLabel>{t('whatsapp.webhookUrl')}</FieldLabel>
+          <SecretField
+            value={`${window.location.origin}${setup.path}`}
+            label={t('whatsapp.webhookUrl')}
+          />
+        </Field>
+        <Field>
+          <FieldLabel>{t('whatsapp.verifyToken')}</FieldLabel>
+          <SecretField
+            value={setup.verifyToken}
+            label={t('whatsapp.verifyToken')}
+          />
+        </Field>
+      </div>
       <p className='text-sm text-muted-foreground'>
         {lastWebhookAt
           ? t('whatsapp.lastWebhook', { time: format.dateTime(lastWebhookAt) })

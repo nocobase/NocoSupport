@@ -296,7 +296,7 @@ const zhCN: AppResource = {
     accessTokenRequired: '请填写访问令牌',
     appSecretRequired: '请填写 App Secret',
     enabled: '开启',
-    save: '保存',
+    save: '保存并连接',
     saved: '已保存',
     refused: 'Meta 拒绝了这个号码或令牌（{{code}}），请检查后重试。',
     unreachable: '这台服务器连不上 Meta，请检查网络。',
@@ -338,7 +338,7 @@ const zhCN: AppResource = {
     disconnectDescription:
       '将删除已保存的令牌和 Webhook 密钥。跟随 Issue 或 PR 的任务保留最后读到的内容，重新连接前不再更新；重新连接后，仓库上的 Webhook 要换成新的密钥。',
     disconnected: '已断开 GitHub 连接',
-    save: '保存',
+    save: '保存并连接',
     saved: 'GitHub 已保存',
     account: '账号 {{name}}',
     demo: '演示',
@@ -375,7 +375,7 @@ const zhCN: AppResource = {
     disconnectDescription:
       '将删除已保存的 API Key 和 Webhook 签名密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
     disconnected: '已断开 Linear 连接',
-    save: '保存',
+    save: '保存并连接',
     saved: 'Linear 已保存',
     account: '账号 {{name}}',
     demo: '演示',
@@ -420,7 +420,7 @@ const zhCN: AppResource = {
     disconnectDescription:
       '将删除已保存的 API Token 和 Webhook 密钥。跟随工作项的任务保留最后读到的内容，重新连接前不再更新；重新连接后，Jira 上的 Webhook 要换成新的密钥。',
     disconnected: '已断开 Jira 连接',
-    save: '保存',
+    save: '保存并连接',
     saved: 'Jira 已保存',
     account: '账号 {{name}}',
     demo: '演示',
@@ -457,7 +457,7 @@ const zhCN: AppResource = {
     defaultRepoPlaceholder: '选择项目',
     defaultOwner: '新 Issue 的默认负责人',
     defaultOwnerHint:
-      '新建 Issue 时，负责人是 NocoStudio 上与任务负责人邮箱相同的人；找不到时用这里选的人。用服务账号密钥时必须有负责人。',
+      '任务负责人在 NocoStudio 没有同邮箱账号时，Issue 交给这个人。不设置的话，Issue 交给密钥的主人；用组织密钥时必须设置。',
     defaultOwnerNone: '不指定',
     ownerNotFound: 'NocoStudio 上找不到这个人。',
     disconnect: '断开连接',
@@ -465,7 +465,7 @@ const zhCN: AppResource = {
     disconnectDescription:
       '将删除已保存的 API 密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
     disconnected: '已断开 NocoStudio 连接',
-    save: '保存',
+    save: '保存并连接',
     saved: 'NocoStudio 已保存',
     account: '账号 {{name}}',
     serviceAccount: '服务账号',

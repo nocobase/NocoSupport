@@ -315,7 +315,7 @@ const enUS = {
     accessTokenRequired: 'Enter the access token',
     appSecretRequired: 'Enter the app secret',
     enabled: 'On',
-    save: 'Save',
+    save: 'Save and connect',
     saved: 'Saved',
     refused:
       'Meta refused this number or token ({{code}}). Check them and try again.',
@@ -361,7 +361,7 @@ const enUS = {
     disconnectDescription:
       'The saved token and the webhook’s secret are deleted. Tasks following an issue or a pull request keep what they last read and stop updating until GitHub is connected again; a webhook on a repository then needs the new secret.',
     disconnected: 'GitHub disconnected',
-    save: 'Save',
+    save: 'Save and connect',
     saved: 'GitHub saved',
     account: 'as {{name}}',
     demo: 'Demo',
@@ -399,7 +399,7 @@ const enUS = {
     disconnectDescription:
       'The saved API key and the webhook’s signing secret are deleted. Tasks following an issue keep what they last read and stop updating until Linear is connected again.',
     disconnected: 'Linear disconnected',
-    save: 'Save',
+    save: 'Save and connect',
     saved: 'Linear saved',
     account: 'as {{name}}',
     demo: 'Demo',
@@ -446,7 +446,7 @@ const enUS = {
     disconnectDescription:
       'The saved API token and the webhook’s secret are deleted. Tasks following a work item keep what they last read and stop updating until Jira is connected again; a webhook on Jira then needs the new secret.',
     disconnected: 'Jira disconnected',
-    save: 'Save',
+    save: 'Save and connect',
     saved: 'Jira saved',
     account: 'as {{name}}',
     demo: 'Demo',
@@ -484,7 +484,7 @@ const enUS = {
     defaultRepoPlaceholder: 'Pick a project',
     defaultOwner: 'Default owner of new issues',
     defaultOwnerHint:
-      'A new issue is owned by the NocoStudio person with the task owner’s email, or by the person picked here when there is none. A service account’s key needs an owner.',
+      'Gets the issue when the task owner has no NocoStudio account with the same email. Left unset, the key’s owner gets it; an organization key needs one set.',
     defaultOwnerNone: 'Nobody',
     ownerNotFound: 'NocoStudio has no such person.',
     disconnect: 'Disconnect',
@@ -492,7 +492,7 @@ const enUS = {
     disconnectDescription:
       'The saved API key is deleted. Tasks following an issue keep what they last read and stop updating until NocoStudio is connected again.',
     disconnected: 'NocoStudio disconnected',
-    save: 'Save',
+    save: 'Save and connect',
     saved: 'NocoStudio saved',
     account: 'Account {{name}}',
     serviceAccount: 'Service account',

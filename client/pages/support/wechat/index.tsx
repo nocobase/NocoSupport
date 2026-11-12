@@ -282,18 +282,20 @@ function CallbackSetup({
           {t('wechat.callbackHint')}
         </p>
       </div>
-      {(
-        [
-          ['wechat.callbackUrl', `${window.location.origin}${setup.path}`],
-          ['wechat.token', setup.token],
-          ['wechat.encodingAesKey', setup.encodingAesKey],
-        ] as const
-      ).map(([label, value]) => (
-        <Field key={label}>
-          <FieldLabel>{t(label)}</FieldLabel>
-          <SecretField value={value} label={t(label)} />
-        </Field>
-      ))}
+      <div className={twoColumnFields}>
+        {(
+          [
+            ['wechat.callbackUrl', `${window.location.origin}${setup.path}`],
+            ['wechat.token', setup.token],
+            ['wechat.encodingAesKey', setup.encodingAesKey],
+          ] as const
+        ).map(([label, value]) => (
+          <Field key={label}>
+            <FieldLabel>{t(label)}</FieldLabel>
+            <SecretField value={value} label={t(label)} />
+          </Field>
+        ))}
+      </div>
       <p className='text-sm text-muted-foreground'>
         {lastCallbackAt
           ? t('wechat.lastCallback', { time: format.dateTime(lastCallbackAt) })

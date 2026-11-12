@@ -33,6 +33,7 @@ import { RepoField } from '../github/repo-field.js';
 import { NocoStudioMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { studioSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -67,15 +68,19 @@ export default function StudioPage(): ReactElement {
   const app = useListData<{ data: StudioApp }>('supportStudio');
   return (
     <PageContainer>
-      {/* As wide as the form below, so the description wraps where the fields end. */}
-      <div className='max-w-4xl'>
-        <PageHeader
-          compact
-          media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
-          title={t('studio.title')}
-          description={t('studio.description')}
+      <PageHeader
+        compact
+        media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
+        title={t('studio.title')}
+        description={t('studio.description')}
+      />
+      {app.data ? (
+        <SetupGuide
+          standalone
+          defaultOpen={!app.data.data.configured}
+          steps={studioSteps(t)}
         />
-      </div>
+      ) : null}
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (
@@ -213,7 +218,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('studio.connection')}</h2>
         {/* The same badge as the integration's card on Integrations. */}
@@ -252,17 +257,15 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
+        <FieldGroup className={twoColumnFields}>
           {app.demo ? (
             <FieldDescription>{t('studio.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide steps={studioSteps(t)} />
           <Field data-invalid={Boolean(errors.server)}>
             <FieldLabel htmlFor={`${FORM_ID}-server`}>
               {t('studio.server')}
@@ -369,36 +372,39 @@ function AppForm({
               ]}
             />
           ) : null}
-          {app.configured ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('studio.syncHint')}
-              {app.lastSyncAt
-                ? ` ${t('studio.lastSync', {
-                    time: format.dateTime(app.lastSyncAt),
-                  })}`
-                : null}
-            </p>
-          ) : null}
-          {editable ? (
-            <div className='flex flex-wrap gap-2'>
-              <Button type='submit' disabled={busy}>
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('studio.save')}
-              </Button>
-              {/* Rather than a switch that pauses it: disconnecting deletes the key, and connecting asks for it again. */}
-              {app.configured ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  className='text-destructive hover:text-destructive'
-                  disabled={busy}
-                  onClick={() => setDisconnecting(true)}
-                >
-                  {t('studio.disconnect')}
+          {/* The buttons, and close under them what syncing does. */}
+          <div className='flex flex-col gap-3'>
+            {editable ? (
+              <div className='flex flex-wrap gap-2'>
+                <Button type='submit' disabled={busy}>
+                  {busy ? <Spinner data-icon='inline-start' /> : null}
+                  {t('studio.save')}
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
+                {/* Rather than a switch that pauses it: disconnecting deletes the key, and connecting asks for it again. */}
+                {app.configured ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    className='text-destructive hover:text-destructive'
+                    disabled={busy}
+                    onClick={() => setDisconnecting(true)}
+                  >
+                    {t('studio.disconnect')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {app.configured ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('studio.syncHint')}
+                {app.lastSyncAt
+                  ? ` ${t('studio.lastSync', {
+                      time: format.dateTime(app.lastSyncAt),
+                    })}`
+                  : null}
+              </p>
+            ) : null}
+          </div>
         </FieldGroup>
       </form>
       <DeleteDialog

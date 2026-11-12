@@ -29,6 +29,7 @@ import { RepoField } from '../github/repo-field.js';
 import { LinearMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { linearSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -61,15 +62,19 @@ export default function LinearPage(): ReactElement {
   const app = useListData<{ data: LinearApp }>('supportLinear');
   return (
     <PageContainer>
-      {/* As wide as the form below, so the description wraps where the fields end. */}
-      <div className='max-w-4xl'>
-        <PageHeader
-          compact
-          media={<IntegrationTile icon={LinearMark} size='sm' />}
-          title={t('linear.title')}
-          description={t('linear.description')}
+      <PageHeader
+        compact
+        media={<IntegrationTile icon={LinearMark} size='sm' />}
+        title={t('linear.title')}
+        description={t('linear.description')}
+      />
+      {app.data ? (
+        <SetupGuide
+          standalone
+          defaultOpen={!app.data.data.configured}
+          steps={linearSteps(t)}
         />
-      </div>
+      ) : null}
       {app.error ? (
         <LoadError error={app.error} onRetry={app.reload} />
       ) : app.data ? (
@@ -162,7 +167,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('linear.connection')}</h2>
         {/* The same badge as the integration's card on Integrations. */}
@@ -198,17 +203,15 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
+        <FieldGroup className={twoColumnFields}>
           {app.demo ? (
             <FieldDescription>{t('linear.demoHint')}</FieldDescription>
           ) : null}
-          <SetupGuide steps={linearSteps(t)} />
           <Field data-invalid={Boolean(errors.token)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('linear.token')}
@@ -262,31 +265,36 @@ function AppForm({
               ]}
             />
           ) : null}
-          {app.lastSyncAt ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('linear.lastSync', { time: format.dateTime(app.lastSyncAt) })}
-            </p>
-          ) : null}
-          {editable ? (
-            <div className='flex flex-wrap gap-2'>
-              <Button type='submit' disabled={busy}>
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('linear.save')}
-              </Button>
-              {/* Rather than a switch that pauses it: disconnecting deletes the token, and connecting asks for it again. */}
-              {app.configured ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  className='text-destructive hover:text-destructive'
-                  disabled={busy}
-                  onClick={() => setDisconnecting(true)}
-                >
-                  {t('linear.disconnect')}
+          {/* The buttons, and close under them what syncing does. */}
+          <div className='flex flex-col gap-3'>
+            {editable ? (
+              <div className='flex flex-wrap gap-2'>
+                <Button type='submit' disabled={busy}>
+                  {busy ? <Spinner data-icon='inline-start' /> : null}
+                  {t('linear.save')}
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
+                {/* Rather than a switch that pauses it: disconnecting deletes the token, and connecting asks for it again. */}
+                {app.configured ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    className='text-destructive hover:text-destructive'
+                    disabled={busy}
+                    onClick={() => setDisconnecting(true)}
+                  >
+                    {t('linear.disconnect')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {app.lastSyncAt ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('linear.lastSync', {
+                  time: format.dateTime(app.lastSyncAt),
+                })}
+              </p>
+            ) : null}
+          </div>
         </FieldGroup>
       </form>
       <DeleteDialog
@@ -408,8 +416,8 @@ function WebhookSetup({
   }
 
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
-      <div>
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
         <h2 className='text-base font-medium'>{t('linear.webhook')}</h2>
         <p className='text-sm text-muted-foreground'>
           {t('linear.webhookHint')}
