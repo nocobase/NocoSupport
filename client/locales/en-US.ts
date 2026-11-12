@@ -2874,8 +2874,7 @@ const enUS = {
         person: 'Chosen by a colleague',
       },
       translate: 'Translate into {{language}}',
-      translated:
-        'Translated into {{language}}. Check the translation before you send it.',
+      translated: 'Check it before sending',
       restore: 'Restore what you wrote',
       failed: 'This reply could not be translated. Try again shortly.',
       off: 'Translating is off. Turn it on in the Agent settings.',

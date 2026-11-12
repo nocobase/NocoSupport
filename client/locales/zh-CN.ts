@@ -2671,7 +2671,7 @@ const zhCN: AppResource = {
         person: '客服选择',
       },
       translate: '翻译成{{language}}',
-      translated: '已翻译成{{language}}，发送前请检查译文。',
+      translated: '发送前请检查',
       restore: '恢复原文',
       failed: '没能翻译这条回复，请稍后再试',
       off: '翻译没有开启，请在 Agent 设置里开启',
