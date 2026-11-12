@@ -708,6 +708,13 @@ it('offers to add a reply from someone not on its ticket to that ticket, or to m
   );
   expect(claims[0]).not.toHaveProperty('title');
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
+  // What was chosen became the ticket: the drawer closes without asking to discard it.
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: pending.subject }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 it("offers to add a reply past its ticket's reopening period to that ticket, reopening it, starting on a ticket of its own", async () => {
   const claims: unknown[] = [];

@@ -17,6 +17,7 @@ import {
 import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { cn } from 'cn';
+import { FeedbackForm } from '#components/feedback-form';
 import { RecordLink } from '#components/record-link';
 import { RouteDrawer } from '#components/route-drawer';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -379,7 +380,8 @@ function PendingBody({
               : t('mail.claimed'),
         });
         onBusy(false);
-        void close();
+        // Within the save, so leaving does not ask to discard what was just made into a ticket.
+        await close();
       }
     } catch (e) {
       setError(e);
@@ -739,11 +741,13 @@ function PendingBody({
           </div>
         ) : null
       ) : canClaim.can ? (
-        <form
+        // A FeedbackForm, so the drawer knows the claim is saving: the close after it does not ask to discard.
+        <FeedbackForm
           className='mt-3 flex flex-col gap-3 border-t pt-6'
-          onSubmit={(e) => {
+          submitting={busy}
+          onSubmit={async (e) => {
             e.preventDefault();
-            void claim(undefined, joining);
+            await claim(undefined, joining);
           }}
         >
           <UnknownOutcome
@@ -1033,7 +1037,7 @@ function PendingBody({
               </Button>
             </div>
           </div>
-        </form>
+        </FeedbackForm>
       ) : (
         <>
           <MailFailure error={error} />
