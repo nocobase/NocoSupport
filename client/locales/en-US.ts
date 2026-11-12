@@ -1058,7 +1058,7 @@ const enUS = {
     ackContent: 'Message',
     ackRequired: 'Write the acknowledgement',
     defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
+      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     address: 'Address of the form',
     addressHint:
       'Link to this from your website or a help page. It takes no attachments.',
@@ -1331,7 +1331,7 @@ const enUS = {
     ackContent: 'Message',
     numberHint: 'Use {{number}} for the ticket number.',
     defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     connect: 'Connect mailbox',
     connectHint:
       'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',
