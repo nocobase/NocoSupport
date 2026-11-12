@@ -110,10 +110,7 @@ export function AckEditor({
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {/* Which language's text is shown, named beside it. */}
         <div className='flex items-center gap-2'>
-          <Label
-            htmlFor={`${id}-language`}
-            className='font-normal text-muted-foreground'
-          >
+          <Label htmlFor={`${id}-language`}>
             {t('acknowledgements.language')}
           </Label>
           <Select
