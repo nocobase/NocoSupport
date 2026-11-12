@@ -451,15 +451,14 @@ function TicketPageContent({
       compact
       description={
         ticket && translatedTitle ? (
-          // A quiet line, a size below the description's: the agents' mark, as a machine translation, and the words.
-          <span
-            className='-mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 sm:-mt-1.5'
-            title={t('tickets.translation.label')}
-          >
-            <SparklesIcon
-              aria-label={t('tickets.translation.label')}
-              className='mt-1 size-3 shrink-0'
-            />
+          // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
+          // "Machine translation", so it is not read as a subtitle the customer wrote.
+          <span className='-mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 sm:-mt-1.5'>
+            <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
+            <span className='shrink-0'>{t('tickets.translation.label')}</span>
+            <span aria-hidden className='shrink-0'>
+              ·
+            </span>
             <span className='min-w-0 break-words'>{translatedTitle}</span>
           </span>
         ) : undefined
