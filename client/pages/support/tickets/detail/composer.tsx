@@ -37,6 +37,7 @@ import {
 
 import { AgentDraft } from './agent-draft.js';
 import {
+  OriginalInBox,
   ReplyLanguageControls,
   TranslatedNotice,
   UntranslatedReplyQuestion,
@@ -692,9 +693,7 @@ export function Composer({
           ) : null}
           {mode === 'reply' && original ? (
             <TranslatedNotice
-              state={replyLanguage}
               translatedTo={original.translatedTo}
-              original={original.content}
               onRestore={() => {
                 changeText(original.content);
                 setOriginal(null);
@@ -731,6 +730,12 @@ export function Composer({
                     <span className='text-sm text-muted-foreground'>
                       {blockedReason}
                     </span>
+                  ) : null}
+                  {mode === 'reply' && original ? (
+                    <OriginalInBox
+                      state={replyLanguage}
+                      original={original.content}
+                    />
                   ) : null}
                   {mode === 'reply' ? (
                     <ReplyLanguageControls

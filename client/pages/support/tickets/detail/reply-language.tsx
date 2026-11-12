@@ -29,6 +29,8 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { cn } from 'cn';
+
 import { useLanguageName } from '../../languages.js';
 import { FOUND, type ReplyLanguageState } from './reply-language-data.js';
 
@@ -63,93 +65,127 @@ export function ReplyLanguageControls({
         : state.source === 'detected'
           ? t('tickets.replyLanguage.sources.detected')
           : null;
-  // The customer's language, which a colleague may change: under the pointer it says it is the customer's, and why.
-  const language = (
+  const customerHint = sourceHint
+    ? `${t('tickets.replyLanguage.customerLanguage')} · ${sourceHint}`
+    : t('tickets.replyLanguage.customerLanguage');
+  // The customer's language, which a colleague may change: named (`full`), or as the arrow at the end of the translate
+  // button, whose words name it already.
+  const picker = (full: boolean) => (
+    <Select
+      value={state.shown}
+      disabled={disabled || state.saving}
+      items={{
+        ...Object.fromEntries(
+          state.languages.map((tag) => [tag, languageName(tag)]),
+        ),
+        [FOUND]: t('tickets.replyLanguage.found'),
+      }}
+      onValueChange={(value) => {
+        if (value) void state.choose(value);
+      }}
+    >
+      <SelectTrigger
+        size='sm'
+        aria-label={t('tickets.replyLanguage.customerLanguage')}
+        className={cn(
+          'h-7 w-auto gap-1 border-transparent bg-transparent text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent',
+          full ? 'px-1.5' : 'rounded-l-none px-1',
+        )}
+      >
+        {full ? (
+          <SelectValue placeholder={t('tickets.replyLanguage.unknown')} />
+        ) : (
+          <span className='sr-only'>
+            <SelectValue />
+          </span>
+        )}
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {state.languages.map((tag) => (
+            <SelectItem key={tag} value={tag}>
+              {languageName(tag)}
+            </SelectItem>
+          ))}
+          {state.source === 'person' ? (
+            <SelectItem value={FOUND}>
+              {t('tickets.replyLanguage.found')}
+            </SelectItem>
+          ) : null}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+  // Under the pointer, whichever part: that the language is the customer's, and why.
+  const hinted = (child: ReactElement) => (
     <Tooltip>
       <TooltipTrigger render={<span className='inline-flex' />}>
-        <Select
-          value={state.shown}
-          disabled={disabled || state.saving}
-          items={{
-            ...Object.fromEntries(
-              state.languages.map((tag) => [tag, languageName(tag)]),
-            ),
-            [FOUND]: t('tickets.replyLanguage.found'),
-          }}
-          onValueChange={(value) => {
-            if (value) void state.choose(value);
-          }}
-        >
-          <SelectTrigger
-            size='sm'
-            aria-label={t('tickets.replyLanguage.customerLanguage')}
-            className='h-7 w-auto gap-1 border-transparent bg-transparent px-1.5 text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent'
-          >
-            <SelectValue placeholder={t('tickets.replyLanguage.unknown')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {state.languages.map((tag) => (
-                <SelectItem key={tag} value={tag}>
-                  {languageName(tag)}
-                </SelectItem>
-              ))}
-              {state.source === 'person' ? (
-                <SelectItem value={FOUND}>
-                  {t('tickets.replyLanguage.found')}
-                </SelectItem>
-              ) : null}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+        {child}
       </TooltipTrigger>
-      <TooltipContent>
-        {sourceHint
-          ? `${t('tickets.replyLanguage.customerLanguage')} · ${sourceHint}`
-          : t('tickets.replyLanguage.customerLanguage')}
-      </TooltipContent>
+      <TooltipContent>{customerHint}</TooltipContent>
     </Tooltip>
   );
-  // Read as one phrase, "translate into English", while the box holds what is to be translated; once it holds a
-  // translation, or the customer reads the team's language, the language alone.
-  return state.differs && state.customer && !translated ? (
-    <span className='inline-flex items-center'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='sm'
-        className='h-7 gap-1 pr-0.5 pl-1.5 text-xs text-muted-foreground hover:text-foreground'
-        // Read aloud as the whole phrase, the language beside it being a control of its own.
-        aria-label={t('tickets.replyLanguage.translate', {
-          language: languageName(state.customer),
-        })}
-        disabled={disabled || state.translating || !canTranslate}
-        onClick={onTranslate}
-      >
-        {state.translating ? (
-          <Spinner data-icon='inline-start' />
-        ) : (
-          <SparklesIcon data-icon='inline-start' />
-        )}
-        {t('tickets.replyLanguage.translateShort')}
-      </Button>
-      {language}
+  // One button, as the send button is: "translate into English", and its arrow to choose another language; once the box
+  // holds a translation, or the customer reads the team's language, the language alone.
+  if (!(state.differs && state.customer && !translated))
+    return hinted(picker(true));
+  return (
+    <span className='inline-flex items-center rounded-md'>
+      {hinted(
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          className='h-7 gap-1 rounded-r-none px-1.5 text-xs text-muted-foreground hover:text-foreground'
+          disabled={disabled || state.translating || !canTranslate}
+          onClick={onTranslate}
+        >
+          {state.translating ? (
+            <Spinner data-icon='inline-start' />
+          ) : (
+            <SparklesIcon data-icon='inline-start' />
+          )}
+          {t('tickets.replyLanguage.translate', {
+            language: languageName(state.customer),
+          })}
+        </Button>,
+      )}
+      {picker(false)}
     </span>
-  ) : (
-    language
   );
 }
 
-/** Above the box once it holds a translation: that it does, the way back, and what was written, to check it against. */
-export function TranslatedNotice({
+/** Inside the box, under the translation, once it holds one: what was written, to check the translation against. */
+export function OriginalInBox({
   state,
-  translatedTo,
   original,
-  onRestore,
 }: {
   readonly state: ReplyLanguageState;
-  readonly translatedTo: string;
   readonly original: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  return (
+    // A line of its own in the box's foot, above its buttons.
+    <div className='order-first flex basis-full flex-col gap-1 border-t border-dashed px-1 pt-2 pb-1 text-sm'>
+      <span className='text-xs text-muted-foreground'>
+        {t('tickets.original.label', { language: languageName(state.team) })}
+      </span>
+      <LongText lines={3}>
+        <p className='break-words whitespace-pre-wrap text-muted-foreground'>
+          {original}
+        </p>
+      </LongText>
+    </div>
+  );
+}
+
+/** Above the box once it holds a translation: that it does, and the way back to what was written. */
+export function TranslatedNotice({
+  translatedTo,
+  onRestore,
+}: {
+  readonly translatedTo: string;
   readonly onRestore: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -170,18 +206,6 @@ export function TranslatedNotice({
           {t('tickets.replyLanguage.restore')}
         </Button>
       </p>
-      <div className='flex flex-col gap-1 rounded-md bg-muted/60 px-3 py-2 text-sm'>
-        <span className='text-xs text-muted-foreground'>
-          {t('tickets.original.label', {
-            language: languageName(state.team),
-          })}
-        </span>
-        <LongText lines={3}>
-          <p className='break-words whitespace-pre-wrap text-muted-foreground'>
-            {original}
-          </p>
-        </LongText>
-      </div>
     </div>
   );
 }
