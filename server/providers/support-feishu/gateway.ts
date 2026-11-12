@@ -318,18 +318,11 @@ export class FeishuGateway {
     readonly messageId: string;
     readonly text: string;
     readonly uuid: string;
-    /** The post's title, over its words: the colleague who wrote it, say. */
-    readonly title?: string;
   }): Promise<string> {
     return this.replyWith(
       input.messageId,
       'post',
-      {
-        zh_cn: {
-          ...(input.title ? { title: input.title } : {}),
-          content: [[{ tag: 'md', text: input.text }]],
-        },
-      },
+      { zh_cn: { content: [[{ tag: 'md', text: input.text }]] } },
       input.uuid,
     );
   }

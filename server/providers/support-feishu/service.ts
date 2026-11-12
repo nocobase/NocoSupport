@@ -327,19 +327,12 @@ export class SupportFeishuService extends ImChannelService {
   ): Promise<string> {
     const gateway = this.gatewayOf(app);
     const sent: string[] = [];
-    // Headed by who wrote it, as "Name:", when the outbox signed it: the bot posts it, the customer sees a person
-    // answered. The colon is the reply's: full width in Chinese and Japanese.
-    const colon = /^(zh|ja)/u.test(scriptLanguage(target.text) ?? '')
-      ? '：'
-      : ':';
-    const signedBy = (target.payload as { signedBy?: unknown } | null)
-      ?.signedBy;
     if (target.text.trim())
       sent.push(
         await gateway.reply({
-          ...target,
-          title:
-            typeof signedBy === 'string' ? `${signedBy}${colon}` : undefined,
+          messageId: target.messageId,
+          text: target.text,
+          uuid: target.uuid,
         }),
       );
     const fileIds = (target.payload as { fileIds?: unknown } | null)?.fileIds;
