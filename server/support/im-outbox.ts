@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
+
 export type ImProvider =
   'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
 export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
@@ -17,31 +19,18 @@ const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   feishu: 30 * 1024 * 1024,
 };
 
+// What lands on a ticket from a channel where the channel has no words of its own, in the team's language. What the bot
+// says to customers is each channel's automatic replies (`im-auto-replies.ts`).
 const COPY = {
   'zh-CN': {
-    ack: '已收到，工单 #{{number}} 已创建。我们会在这里回复你。',
-    unbound: '已收到你的消息。这个群还没有开通工单，开通后我们会继续处理。',
-    unboundPerson: '已收到你的消息，我们确认后会尽快回复你。',
     unnamedMember: '群成员 {{id}}',
     fileOnly: '（发送了文件）',
-    finished:
-      '这张工单已经结束，这条消息没有记录。如需继续，请 @我 发起新的工单。',
-    filesNotSent: '（另有 {{count}} 个附件未随消息发送，请联系客服获取。）',
     nonText: '[{{type}} 消息，内容未同步，请到群里查看]',
     attachment: '[附件未同步，请到群里查看]',
   },
   'en-US': {
-    ack: 'Received. Ticket #{{number}} is open, and we will reply here.',
-    unbound:
-      'We received your message. This group is not set up for tickets yet; we will pick it up once it is.',
-    unboundPerson:
-      'We received your message and will get back to you once we have confirmed who you are.',
     unnamedMember: 'Group member {{id}}',
     fileOnly: '(sent a file)',
-    finished:
-      'This ticket is finished, so this message was not recorded. Mention me to open a new ticket.',
-    filesNotSent:
-      '({{count}} attachment(s) were not sent with this message; ask support for them.)',
     nonText: '[A {{type}} message whose content was not synced; see the group]',
     attachment: '[Attachment not synced; see the group]',
   },
@@ -120,12 +109,6 @@ export async function queueImReply(
   if (!thread) return;
   const chatId = String(thread.chatId);
   const provider = String(thread.provider) as ImProvider;
-  const group = await connection.query
-    .selectFrom('supportImGroups')
-    .select('locale')
-    .where('provider', '=', provider)
-    .where('chatId', '=', chatId)
-    .executeTakeFirst();
   const limit = FILE_LIMITS[provider];
   const sizes = new Map<string, number>();
   if (limit && input.fileIds.length)
@@ -139,8 +122,16 @@ export async function queueImReply(
     ? input.fileIds.filter((id) => (sizes.get(id) ?? Infinity) <= limit)
     : [];
   const left = input.fileIds.length - carried.length;
+  // In the customer's language: the ticket's, else the one the reply is plainly written in.
   const note = left
-    ? imCopy(group?.locale, 'filesNotSent', { count: left })
+    ? await imReply(
+        connection,
+        provider,
+        'filesNotSent',
+        (await ticketLanguage(connection, input.ticketId)) ??
+          scriptLanguage(input.content),
+        { count: left },
+      )
     : '';
   const payload = carried.length
     ? {

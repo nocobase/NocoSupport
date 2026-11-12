@@ -528,7 +528,7 @@ test('an unknown number waits for a person, is told so, and is picked up when bo
     w.lead,
     'PUT',
     `/supportWhatsapp/groups/${group.id as string}/binding`,
-    { companyId: w.company.id, contactId: w.contact.id, locale: 'en-US' },
+    { companyId: w.company.id, contactId: w.contact.id },
   );
   expect(bound.status).toBe(200);
   await w.service.drain();

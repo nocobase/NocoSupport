@@ -15,6 +15,7 @@ import {
   configureAssistant,
 } from './support-agents/assistant.js';
 import { supportMailToken } from './support-mail.js';
+import { ImChannelService } from './support-im/service.js';
 import { SupportAgentService } from './support-agents/service.js';
 import { provisionSkills } from './support-agents/skills.js';
 
@@ -64,6 +65,10 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       .languageAcknowledgementsWith((ticketId) =>
         container.resolve(supportAgentsToken).acknowledgementLanguage(ticketId),
       );
+    // So does a group channel's, as it is sent.
+    ImChannelService.languageAcknowledgementsWith((ticketId) =>
+      container.resolve(supportAgentsToken).acknowledgementLanguage(ticketId),
+    );
     return Promise.resolve();
   }
 

@@ -17,6 +17,14 @@ import {
   ticketLabel,
 } from '../../support/inbox.js';
 import { myTicketPath } from '../../support/inbox-senders.js';
+import { ackLanguageOf } from '../../support/acknowledgements.js';
+import {
+  imReply,
+  readImAutoReplies,
+  scriptLanguage,
+  ticketLanguage,
+} from '../../support/im-auto-replies.js';
+import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { titleOf } from './title.js';
 import {
@@ -138,21 +146,40 @@ export abstract class ImChannelService {
       .where('provider', '=', this.provider);
   }
 
-  /** The language the bot speaks in a group seen for the first time. */
+  /** Kept on a group for its column; what the bot says goes in the customer's language instead. */
   protected defaultLocale(_app: Row): string {
     return 'zh-CN';
   }
 
-  /** What someone is told while their group is not bound yet. */
+  /** Finds the language of a new ticket's customer, a model asked where the ticket does not know; set by the agents. */
+  private static ackLanguage:
+    ((ticketId: string) => Promise<string | null>) | null = null;
+
+  /** How a new ticket's acknowledgement finds the customer's language (the channels depend on nothing there). */
+  static languageAcknowledgementsWith(
+    find: (ticketId: string) => Promise<string | null>,
+  ): void {
+    ImChannelService.ackLanguage = find;
+  }
+
+  /**
+   * The language what lands on a ticket from here is written in where the channel has no words of its own, such as a
+   * placeholder for a nameless member or a file left in the group: the team's, which is who reads the ticket.
+   */
+  private async teamLocale(): Promise<string> {
+    try {
+      const { values } = await readSetting(this.root(), 'agent');
+      return values.workingLanguage.startsWith('zh') ? 'zh-CN' : 'en-US';
+    } catch {
+      return 'zh-CN';
+    }
+  }
+
   /**
    * Whether tickets go under the contact each writer is (a group, where several customers talk), rather than under the
    * one contact the conversation is bound to (a channel where one customer talks to you alone).
    */
   readonly byPerson: boolean = true;
-
-  protected unboundCopy(locale: unknown): string {
-    return imCopy(locale, 'unbound');
-  }
 
   /** The message a message hangs off, when it is decided only as it is handled; by default as it arrived. */
   protected rootOf(_app: Row, message: Row): Promise<string> {
@@ -716,7 +743,7 @@ export abstract class ImChannelService {
           .where('employed', '=', true)
           .executeTakeFirst()
       : undefined;
-    const locale = group.locale;
+    const locale = await this.teamLocale();
     if (company?.status !== 'active' || (!this.byPerson && !fallback)) {
       // Kept, not lost: binding the group picks it up. A customer writing alone is told once per message that it
       // waits; a group's customers are told nothing, and whoever may bind the group is told once that it waits.
@@ -737,7 +764,13 @@ export abstract class ImChannelService {
             kind: 'notice',
             chatId,
             targetMessageId: messageId,
-            content: this.unboundCopy(locale),
+            // Someone not yet known: their language only as plain as the script they wrote in.
+            content: await imReply(
+              connection,
+              provider,
+              'unbound',
+              scriptLanguage(str(row.content)),
+            ),
           });
         if (this.byPerson)
           await noticeSafely(connection, 'channelGroupUnbound', (savepoint) =>
@@ -821,14 +854,18 @@ export abstract class ImChannelService {
           type: 'ticket',
           id: created.id,
         });
-        await queueImDelivery(connection, {
-          provider,
-          kind: 'ack',
-          chatId,
-          targetMessageId: rootMessageId,
-          content: imCopy(locale, 'ack', { number: created.number }),
-          ticketId: created.id,
-        });
+        // Recorded in English, and put in the customer's language as it is sent (`sendClaimed`).
+        if ((await readImAutoReplies(connection, provider)).ackEnabled)
+          await queueImDelivery(connection, {
+            provider,
+            kind: 'ack',
+            chatId,
+            targetMessageId: rootMessageId,
+            content: await imReply(connection, provider, 'ack', null, {
+              number: created.number,
+            }),
+            ticketId: created.id,
+          });
         await connection.query
           .updateTable('supportImMessages')
           .set({
@@ -868,7 +905,13 @@ export abstract class ImChannelService {
           kind: 'notice',
           chatId,
           targetMessageId: messageId,
-          content: imCopy(locale, 'finished'),
+          content: await imReply(
+            connection,
+            provider,
+            'finished',
+            (await ticketLanguage(connection, ticketId)) ??
+              scriptLanguage(words),
+          ),
           ticketId,
         });
       });
@@ -967,10 +1010,11 @@ export abstract class ImChannelService {
         .where('id', '=', id)
         .execute();
     try {
+      const text = await this.acknowledgementIn(row);
       const sentMessageId = await this.send(app, {
         chatId: str(row.chatId),
         messageId: str(row.targetMessageId),
-        text: str(row.content),
+        text,
         uuid: id,
         payload: parseJson<unknown>(row.payload),
       });
@@ -995,6 +1039,49 @@ export abstract class ImChannelService {
       });
       if (wait === undefined && row.kind === 'reply') await this.tellOwner(row);
     }
+  }
+
+  /**
+   * A new ticket's acknowledgement in the customer's language, as the channel keeps it for that language, found once as
+   * it is first sent and kept on the delivery so a retry does not ask again: the ticket's, else a model's reading of it,
+   * else the script it is plainly written in; the English text it was recorded with when none says, or the language is
+   * none of the twelve. Anything else goes as recorded.
+   */
+  private async acknowledgementIn(row: Row): Promise<string> {
+    const recorded = str(row.content);
+    const payload = parseJson<Record<string, unknown>>(row.payload) ?? {};
+    if (row.kind !== 'ack' || !row.ticketId || payload.languageChosen)
+      return recorded;
+    const ticketId = str(row.ticketId);
+    let language = await ticketLanguage(this.root(), ticketId);
+    if (!language && ImChannelService.ackLanguage)
+      language = ackLanguageOf(
+        await ImChannelService.ackLanguage(ticketId).catch(() => null),
+      );
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .select(['number', 'title', 'description'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    // Without a model, words plainly in one script still say whose language it is.
+    language ??= scriptLanguage(
+      `${str(ticket?.title)}\n${str(ticket?.description)}`,
+    );
+    const text =
+      language && ticket
+        ? await imReply(this.root(), this.provider, 'ack', language, {
+            number: str(ticket.number),
+          })
+        : recorded;
+    await this.root()
+      .query.updateTable('supportImDeliveries')
+      .set({
+        content: text,
+        payload: JSON.stringify({ ...payload, languageChosen: true }),
+      })
+      .where('id', '=', str(row.id))
+      .execute();
+    return text;
   }
 
   /** A reply the customer never got is a person's to deal with. */

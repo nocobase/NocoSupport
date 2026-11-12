@@ -9,7 +9,7 @@ import {
   PREVIEWABLE,
   servedMimeType,
 } from '../../support/files.js';
-import { imCopy } from '../../support/im-outbox.js';
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { storeImFiles } from '../support-im/files.js';
@@ -304,16 +304,18 @@ export class SupportFeishuService extends ImChannelService {
       }
     }
     if (refused) {
-      const group = await this.root()
-        .query.selectFrom('supportImGroups')
-        .select('locale')
-        .where('provider', '=', this.provider)
-        .where('chatId', '=', target.chatId)
-        .executeTakeFirst();
+      // In the language the reply is plainly written in, which is the customer's.
+      const note = await imReply(
+        this.root(),
+        this.provider,
+        'filesNotSent',
+        scriptLanguage(target.text),
+        { count: refused },
+      );
       sent.push(
         await gateway.reply({
           messageId: target.messageId,
-          text: imCopy(group?.locale, 'filesNotSent', { count: refused }),
+          text: note,
           uuid: `${target.uuid}:files`,
         }),
       );

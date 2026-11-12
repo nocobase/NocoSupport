@@ -30,14 +30,22 @@ export type AckTexts = Readonly<Record<string, string>>;
  */
 export function AckEditor({
   kind,
+  channel,
   label,
+  hint,
+  rows = 9,
   texts,
   disabled,
   onChange,
 }: {
-  /** A mailbox's, answering mail, or the web form's. */
-  readonly kind: 'mail' | 'webForm';
+  /** A mailbox's, answering mail, the web form's, or one of a group channel's automatic replies. */
+  readonly kind: 'mail' | 'webForm' | 'channel';
+  /** Whose automatic reply, for `channel`. */
+  readonly channel?: string;
   readonly label: string;
+  /** What the text may hold, in place of the ticket number's placeholder. */
+  readonly hint?: string;
+  readonly rows?: number;
   /** Every language's text; one not loaded yet reads empty. */
   readonly texts: AckTexts;
   readonly disabled: boolean;
@@ -69,7 +77,12 @@ export function AckEditor({
       }>({
         path: 'supportAcknowledgements/translate',
         method: 'POST',
-        json: { kind, language, text: texts[language] ?? '' },
+        json: {
+          kind,
+          ...(channel ? { channel } : {}),
+          language,
+          text: texts[language] ?? '',
+        },
       });
       onChange({ ...texts, ...data.texts });
       setEdited(new Set());
@@ -137,7 +150,7 @@ export function AckEditor({
       </div>
       <Textarea
         id={id}
-        rows={9}
+        rows={rows}
         maxLength={10000}
         lang={language}
         value={texts[language] ?? ''}
@@ -149,7 +162,7 @@ export function AckEditor({
       />
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <FieldDescription>
-          {t('mail.numberHint', { number: '{{number}}' })}
+          {hint ?? t('mail.numberHint', { number: '{{number}}' })}
         </FieldDescription>
         {/* Only from a language changed here: the others are replaced in the form, and saved with it. */}
         <Button

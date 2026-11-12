@@ -3,7 +3,6 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
-import { imCopy } from '../../support/im-outbox.js';
 import { reopenWithinDays } from '../../support/tickets.js';
 import { storeImFiles } from './files.js';
 import { ImChannelService, str, type ImLogger, type Row } from './service.js';
@@ -27,10 +26,6 @@ export abstract class PersonChannelService extends ImChannelService {
 
   protected override defaultLocale(app: Row): string {
     return str(app.locale) || 'en-US';
-  }
-
-  protected override unboundCopy(locale: unknown): string {
-    return imCopy(locale, 'unboundPerson');
   }
 
   /** The customer's current ticket, when there is one to continue; otherwise this message starts a new one. */

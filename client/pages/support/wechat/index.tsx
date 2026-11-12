@@ -15,14 +15,6 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { ChannelTile } from '../channels/channel-tile.js';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
@@ -32,6 +24,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { wechatSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -40,7 +33,6 @@ import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
 const FORM_ID = 'wechat-app-form';
-const LOCALES = ['zh-CN', 'en-US'] as const;
 
 interface WechatApp {
   readonly configured: boolean;
@@ -100,6 +92,12 @@ export default function WechatPage(): ReactElement {
           hint={t('wechat.groupsHint')}
           showKind={false}
         />
+        <ImAutoRepliesSection
+          base='supportWechat'
+          channel='wechat'
+          personal
+          editable={can.can}
+        />
       </PageContainer>
       <Outlet context={context} />
     </>
@@ -120,7 +118,6 @@ function AppForm({
   const toaster = useToaster();
   const [corpId, setCorpId] = useState(app.corpId ?? '');
   const [appSecret, setAppSecret] = useState('');
-  const [locale, setLocale] = useState(app.locale);
   const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
   const [errors, setErrors] = useState<{
     corpId?: string;
@@ -148,7 +145,6 @@ function AppForm({
         json: {
           corpId: corpId.trim(),
           ...(appSecret ? { appSecret } : {}),
-          locale,
           enabled,
         },
       });
@@ -227,35 +223,6 @@ function AppForm({
                 errors.appSecret ? { message: errors.appSecret } : undefined,
               ]}
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${FORM_ID}-locale`}>
-              {t('wechat.locale')}
-            </FieldLabel>
-            <Select
-              value={locale}
-              disabled={!editable}
-              items={Object.fromEntries(
-                LOCALES.map((value) => [
-                  value,
-                  t(`imChannel.locales.${value}`),
-                ]),
-              )}
-              onValueChange={(value) => setLocale(value as typeof locale)}
-            >
-              <SelectTrigger id={`${FORM_ID}-locale`} className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {LOCALES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(`imChannel.locales.${value}`)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
           </Field>
           <Field orientation='horizontal'>
             <Switch

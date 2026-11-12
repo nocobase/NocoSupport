@@ -7,7 +7,6 @@ export interface ImGroup {
   readonly external: boolean;
   readonly company: { readonly id: string; readonly name: string } | null;
   readonly contact: { readonly id: string; readonly name: string } | null;
-  readonly locale: 'zh-CN' | 'en-US';
   readonly waiting: number;
   readonly failed: number;
   readonly createdAt: string;

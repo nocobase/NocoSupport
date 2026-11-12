@@ -250,7 +250,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       lead,
       'PUT',
       `/supportSlack/groups/${found.id as string}/binding`,
-      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+      { companyId: company.id, contactId: contact.id },
     );
     expect(bound.status).toBe(200);
     await service.drain();
@@ -418,7 +418,8 @@ test('a thread continues its ticket both ways, in Markdown, and our own colleagu
   expect(customer.content).toContain(
     'see the log (https://example.test) & ask @name-UOTHER in #ops',
   );
-  expect(customer.content).toContain('Attachment not synced');
+  // Written for the team, in its working language (Chinese unless set otherwise).
+  expect(customer.content).toContain('附件未同步');
 
   // A reply goes back into the thread, in Markdown; a note stays here.
   const before = posted.length;
@@ -553,7 +554,7 @@ test('a reply Slack refuses is retried, tells the owner, and shows on the ticket
         w.lead,
         'PUT',
         `/supportFeishu/groups/${group.id as string}/binding`,
-        { companyId: w.company.id, contactId: w.contact.id, locale: 'zh-CN' },
+        { companyId: w.company.id, contactId: w.contact.id },
       )
     ).status,
   ).toBe(404);

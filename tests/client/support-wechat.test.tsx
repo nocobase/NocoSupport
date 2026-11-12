@@ -95,7 +95,6 @@ it('asks for the ID and secret, and shows nothing of WeCom’s side until connec
   expect(putOf(api)).toEqual({
     corpId: 'wwcorp',
     appSecret: 'secret-1',
-    locale: 'zh-CN',
     enabled: true,
   });
 });
@@ -130,7 +129,6 @@ it('hands over what to paste, gets an account’s link, and says what to do abou
   // The saved secret stays when none is typed.
   expect(putOf(api)).toEqual({
     corpId: 'wwcorp',
-    locale: 'zh-CN',
     enabled: true,
   });
 });

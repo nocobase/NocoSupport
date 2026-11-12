@@ -312,7 +312,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       lead,
       'PUT',
       `/supportTeams/groups/${found.id as string}/binding`,
-      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+      { companyId: company.id, contactId: contact.id },
     );
     expect(bound.status).toBe(200);
     await service().drain();
@@ -578,7 +578,8 @@ test('a thread continues its ticket both ways, and our own people who are not gu
   )!;
   // The ticket's own contact, so unsigned.
   expect(customer.content).toMatch(/^see @Pat & this\ntoo/u);
-  expect(customer.content).toContain('Attachment not synced');
+  // Written for the team, in its working language (Chinese unless set otherwise).
+  expect(customer.content).toContain('附件未同步');
 
   // A reply goes into the thread, in Markdown, mentioning nobody; a note stays here.
   const before = posted.length;

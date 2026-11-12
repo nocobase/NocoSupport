@@ -25,6 +25,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { discordSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -76,6 +77,11 @@ export default function DiscordPage(): ReactElement {
           title={t('discord.groups')}
           hint={t('discord.groupsHint')}
           showKind={false}
+        />
+        <ImAutoRepliesSection
+          base='supportDiscord'
+          channel='discord'
+          editable={can.can}
         />
       </PageContainer>
       <Outlet context={context} />

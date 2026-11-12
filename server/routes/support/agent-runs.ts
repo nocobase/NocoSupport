@@ -1930,7 +1930,7 @@ export function agentRunRoutes(
       tags,
       summary: 'Translate an acknowledgement into the other languages',
       operationId: 'translateSupportAcknowledgement',
-      description: `A new ticket's acknowledgement as a person changed it in \`language\`, translated into each of the other languages it is kept in, for them to check before they save it; nothing is saved. A language the model did not translate is listed in \`failed\`. Requires \`${MAILBOX_SETTINGS}\` \`update\` for a mailbox's (\`kind\` \`mail\`), \`${WEB_FORM_SETTINGS}\` \`update\` for the web form's.`,
+      description: `A new ticket's acknowledgement as a person changed it in \`language\`, translated into each of the other languages it is kept in, for them to check before they save it; nothing is saved. A language the model did not translate is listed in \`failed\`. Requires \`${MAILBOX_SETTINGS}\` \`update\` for a mailbox's (\`kind\` \`mail\`), \`${WEB_FORM_SETTINGS}\` \`update\` for the web form's, and the channel's settings \`update\` (\`support.<channel>\`) for a group channel's automatic replies (\`kind\` \`channel\`, with \`channel\`).`,
       responses: {
         '200': dataResponse(
           z.object({
@@ -1948,17 +1948,40 @@ export function agentRunRoutes(
     apiValidator(
       'json',
       z.strictObject({
-        kind: z.enum(['mail', 'webForm']),
+        kind: z.enum(['mail', 'webForm', 'channel']),
+        // Whose automatic replies, for `channel`.
+        channel: z
+          .enum(['feishu', 'slack', 'discord', 'teams', 'whatsapp', 'wechat'])
+          .optional(),
         language: z.enum(ACK_LANGUAGES),
         text: z.string().trim().min(1).max(10000),
       }),
     ),
     async (c) => {
-      const { kind, language, text } = c.req.valid('json');
+      const { kind, channel, language, text } = c.req.valid('json');
+      if (kind === 'channel' && !channel)
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'CHANNEL_REQUIRED',
+          domain: SUPPORT_DOMAIN,
+          message: 'Name the channel whose automatic reply this is.',
+          fieldViolations: [
+            {
+              field: 'channel',
+              reason: 'CHANNEL_REQUIRED',
+              description: 'Required with kind channel.',
+            },
+          ],
+        });
       await c.get('authz').require({
         resource: {
           type: 'settings',
-          id: kind === 'mail' ? MAILBOX_SETTINGS : WEB_FORM_SETTINGS,
+          id:
+            kind === 'mail'
+              ? MAILBOX_SETTINGS
+              : kind === 'webForm'
+                ? WEB_FORM_SETTINGS
+                : `support.${channel}`,
         },
         action: 'update',
       });

@@ -92,7 +92,8 @@ const AppInput = z.strictObject({
     description:
       'The secret of the self-built app that manages the accounts. Required the first time; left out, the saved one stays.',
   }),
-  locale: z.enum(['zh-CN', 'en-US']),
+  // No longer asked: the automatic replies go in the customer's language. Kept for older clients.
+  locale: z.enum(['zh-CN', 'en-US']).optional(),
   enabled: z.boolean(),
 });
 const AppView = z
@@ -264,7 +265,7 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       const values = {
         corpId: input.corpId,
         appSecret: service.seal(appSecret),
-        locale: input.locale,
+        ...(input.locale ? { locale: input.locale } : {}),
         enabled: input.enabled,
         updatedAt: now,
       };

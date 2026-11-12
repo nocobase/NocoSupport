@@ -23,6 +23,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { slackSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -72,6 +73,11 @@ export default function SlackPage(): ReactElement {
           base='supportSlack'
           title={t('slack.groups')}
           hint={t('slack.groupsHint')}
+        />
+        <ImAutoRepliesSection
+          base='supportSlack'
+          channel='slack'
+          editable={can.can}
         />
       </PageContainer>
       <Outlet context={context} />

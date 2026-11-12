@@ -33,6 +33,7 @@ import { TableSkeleton } from '../skeletons.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { feishuSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import type { FeishuApp } from './types.js';
@@ -79,6 +80,11 @@ export default function FeishuPage(): ReactElement {
           base='supportFeishu'
           title={t('feishu.groups')}
           hint={t('feishu.groupsHint')}
+        />
+        <ImAutoRepliesSection
+          base='supportFeishu'
+          channel='feishu'
+          editable={can.can}
         />
       </PageContainer>
       <Outlet context={context} />

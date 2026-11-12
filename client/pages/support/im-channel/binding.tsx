@@ -13,13 +13,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 
@@ -32,7 +25,6 @@ import type { Named } from '../types.js';
 import type { ImGroup, ImOutletContext } from './types.js';
 
 const FORM_ID = 'im-binding-form';
-const LOCALES = ['zh-CN', 'en-US'] as const;
 
 /** A channel's `groups/:groupId/binding` route: the company and contact a group's tickets belong to. */
 export function ImBindingPage({
@@ -99,7 +91,6 @@ function BindingForm({
   const { reload } = useOutletContext<ImOutletContext>();
   const [company, setCompany] = useState<Named | null>(group.company);
   const [contact, setContact] = useState<Named | null>(group.contact);
-  const [locale, setLocale] = useState(group.locale);
   const [errors, setErrors] = useState<{
     company?: string;
     contact?: string;
@@ -126,7 +117,6 @@ function BindingForm({
         json: {
           companyId: company?.id,
           contactId: contact?.id ?? null,
-          locale,
         },
       });
       toaster.show({ type: 'success', title: t('imChannel.saved') });
@@ -162,12 +152,10 @@ function BindingForm({
       values={() => ({
         companyId: company?.id,
         contactId: contact?.id,
-        locale,
       })}
       savedValues={{
         companyId: group.company?.id,
         contactId: group.contact?.id,
-        locale: group.locale,
       }}
       onSubmit={async (event) => {
         event.preventDefault();
@@ -228,29 +216,6 @@ function BindingForm({
           <FieldError
             errors={[errors.contact ? { message: errors.contact } : undefined]}
           />
-        </Field>
-        <Field>
-          <FieldLabel>{t('imChannel.locale')}</FieldLabel>
-          <Select
-            value={locale}
-            items={Object.fromEntries(
-              LOCALES.map((value) => [value, t(`imChannel.locales.${value}`)]),
-            )}
-            onValueChange={(value) => {
-              if (value === 'zh-CN' || value === 'en-US') setLocale(value);
-            }}
-          >
-            <SelectTrigger aria-label={t('imChannel.locale')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {LOCALES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`imChannel.locales.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </Field>
         {errors.root ? (
           <FieldError errors={[{ message: errors.root }]} />

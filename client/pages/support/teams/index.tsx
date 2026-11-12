@@ -27,6 +27,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { teamsSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -82,6 +83,11 @@ export default function TeamsPage(): ReactElement {
           title={t('teams.groups')}
           hint={t('teams.groupsHint')}
           showKind={false}
+        />
+        <ImAutoRepliesSection
+          base='supportTeams'
+          channel='teams'
+          editable={can.can}
         />
       </PageContainer>
       <Outlet context={context} />

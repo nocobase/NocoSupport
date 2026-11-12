@@ -86,7 +86,8 @@ const AppInput = z.strictObject({
   appSecret: z.string().trim().min(1).max(1024).optional().meta({
     description: 'Required the first time; left out, the saved one stays.',
   }),
-  locale: z.enum(['zh-CN', 'en-US']),
+  // No longer asked: the automatic replies go in the customer's language. Kept for older clients.
+  locale: z.enum(['zh-CN', 'en-US']).optional(),
   enabled: z.boolean(),
 });
 const AppView = z
@@ -285,7 +286,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
         accessToken: service.seal(accessToken),
         appSecret: service.seal(appSecret),
         enabled: input.enabled,
-        locale: input.locale,
+        ...(input.locale ? { locale: input.locale } : {}),
         displayPhone: standing.displayPhone ?? null,
         displayName: standing.displayName ?? null,
         updatedAt: now,

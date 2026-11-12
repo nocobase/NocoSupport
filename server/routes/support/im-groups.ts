@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   ApiError,
@@ -11,6 +13,13 @@ import {
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { companyLogos } from '../../support/files.js';
 import { CompanySummary } from './schemas.js';
+import { ACK_LANGUAGES } from '../../support/acknowledgements.js';
+import {
+  IM_REPLY_TEXTS,
+  ImReplyTexts,
+  ownImReplies,
+  readImAutoReplies,
+} from '../../support/im-auto-replies.js';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -49,7 +58,6 @@ const GroupView = z
     external: z.boolean(),
     company: z.object({ id: z.string(), name: z.string() }).nullable(),
     contact: z.object({ id: z.string(), name: z.string() }).nullable(),
-    locale: z.enum(['zh-CN', 'en-US']),
     waiting: z.number().int().meta({
       description: 'Messages kept until the group is bound.',
     }),
@@ -64,7 +72,26 @@ const BindInput = z.strictObject({
   companyId: Id,
   // Only for someone the channel cannot name: everyone else's tickets go under the contact they are.
   contactId: Id.nullable().optional(),
-  locale: z.enum(['zh-CN', 'en-US']),
+});
+const AutoRepliesView = z
+  .strictObject({
+    ackEnabled: z.boolean().meta({
+      description: 'Whether a new ticket is acknowledged in its thread.',
+    }),
+    texts: z
+      .record(
+        z.enum(IM_REPLY_TEXTS),
+        z.record(z.enum(ACK_LANGUAGES), z.string()),
+      )
+      .meta({
+        description:
+          'Each automatic text in each of the twelve languages: `ack` (`{{number}}` the ticket’s number), `finished`, `unbound` (only on WhatsApp and WeChat) and `filesNotSent` (`{{count}}`). The customer is sent the one in their language, English when theirs is not known.',
+      }),
+  })
+  .meta({ ref: 'SupportImAutoReplies' });
+const AutoRepliesInput = z.strictObject({
+  ackEnabled: z.boolean(),
+  texts: ImReplyTexts,
 });
 const ContactOptionsQuery = z.object({ companyId: Id, q: Search });
 const TicketParams = z.object({ ticketId: Id });
@@ -190,7 +217,6 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       external: Boolean(row.external),
       company: named(company),
       contact: named(contact),
-      locale: row.locale === 'en-US' ? 'en-US' : 'zh-CN',
       waiting: counts.filter(({ state }) => state === 'waiting').length,
       failed: counts.filter(({ state }) => state === 'failed').length,
       createdAt: iso(row.createdAt) ?? '',
@@ -365,13 +391,75 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
         .set({
           companyId: input.companyId,
           contactId: input.contactId ?? null,
-          locale: input.locale,
           updatedAt: new Date(),
         })
         .where('id', '=', groupId)
         .execute();
       await deps.service().requeueGroup(str(group.chatId));
       return c.json({ data: await groupView(await readGroup(groupId)) });
+    },
+  );
+
+  routes.get(
+    `/${base}/autoReplies`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'read'),
+    describeRoute({
+      tags,
+      summary: 'Read what the bot says by itself',
+      operationId: `get${operation}AutoReplies`,
+      description: `Requires \`${settings}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(AutoRepliesView),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => c.json({ data: await readImAutoReplies(root(), provider()) }),
+  );
+
+  routes.put(
+    `/${base}/autoReplies`,
+    authenticate,
+    authorization,
+    requireSettings(settings, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Change what the bot says by itself',
+      operationId: `update${operation}AutoReplies`,
+      description: `A text left out, emptied or as shipped follows NocoSupport's. Requires \`${settings}\` \`update\`.`,
+      responses: {
+        '200': dataResponse(AutoRepliesView),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', AutoRepliesInput),
+    async (c) => {
+      const input = c.req.valid('json');
+      const now = new Date();
+      const values = {
+        ackEnabled: input.ackEnabled,
+        texts: JSON.stringify(ownImReplies(input.texts)),
+        updatedAt: now,
+      };
+      await root().transaction(async (connection) => {
+        const updated = await connection.query
+          .updateTable('supportImAutoReplies')
+          .set(values)
+          .where('provider', '=', provider())
+          .execute();
+        if (!Number(updated.updatedCount ?? 0))
+          await connection.query
+            .insertInto('supportImAutoReplies')
+            .values({
+              id: randomUUID(),
+              provider: provider(),
+              createdAt: now,
+              ...values,
+            })
+            .execute();
+      });
+      return c.json({ data: await readImAutoReplies(root(), provider()) });
     },
   );
 

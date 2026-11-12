@@ -205,6 +205,23 @@ const enUS = {
       'Tickets from this customer belong to this company and go under the contact chosen.',
     contactHint:
       'Used only when the channel cannot say who wrote; may be left empty.',
+    autoReplies: {
+      title: 'Automatic replies',
+      hint: 'What the bot says to customers by itself. Each text is kept in twelve languages, and the customer gets the one in their language, English when it cannot be told.',
+      ackEnabled: 'Confirm a new ticket in its thread',
+      ack: 'New ticket confirmation',
+      ackHint:
+        'Sent when a ticket is opened. {{number}} becomes the ticket number.',
+      finished: 'Ticket finished',
+      finishedHint:
+        'Sent when someone writes in a finished ticket; their message is not recorded.',
+      unbound: 'Not yet recognised',
+      unboundHint:
+        'Sent to someone writing in for the first time, until they are bound to a company.',
+      filesNotSent: 'Attachments not sent',
+      filesNotSentHint:
+        'Added under a reply whose attachments could not go. {{count}} becomes how many.',
+    },
     saved: 'Saved',
     company: 'Company',
     companyPlaceholder: 'Choose a company',
@@ -212,8 +229,6 @@ const enUS = {
     contact: 'Default contact',
     contactPlaceholder: 'Choose a contact',
     contactRequired: 'Choose a contact of this company',
-    locale: 'The bot’s language',
-    locales: { 'zh-CN': '中文', 'en-US': 'English' },
     panel: {
       group: 'From: {{name}}',
       windowOpen: 'Replies reach them until {{time}}.',
@@ -298,7 +313,6 @@ const enUS = {
     phoneNumberIdRequired: 'Enter the phone number ID',
     accessTokenRequired: 'Enter the access token',
     appSecretRequired: 'Enter the app secret',
-    locale: 'Language of automatic replies',
     enabled: 'On',
     save: 'Save',
     saved: 'Saved',
@@ -1163,7 +1177,6 @@ const enUS = {
     secretSaved: 'Saved; leave empty to keep it',
     corpIdRequired: 'Enter the Corp ID',
     secretRequired: 'Enter the app secret',
-    locale: 'Language of automatic replies',
     enabled: 'On',
     save: 'Save and connect',
     saved: 'Saved',

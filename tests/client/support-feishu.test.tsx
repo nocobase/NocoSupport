@@ -40,7 +40,6 @@ const waitingGroup = {
   external: true,
   company: null,
   contact: null,
-  locale: 'zh-CN',
   waiting: 2,
   failed: 0,
   createdAt: '2026-11-06T10:00:00.000Z',
@@ -184,20 +183,83 @@ it('closes after saving a changed binding without asking to discard it', async (
     (call) =>
       call.method === 'PUT' &&
       call.path === 'supportFeishu/groups/group-1/binding'
-        ? { data: { ...bound, locale: 'en-US' } }
+        ? { data: { ...bound, contact: { id: 'contact-1', name: 'Fay' } } }
         : undefined,
     '/settings/feishu/groups/group-1/binding',
   );
   const dialog = await screen.findByRole('dialog');
   await user.click(
-    within(dialog).getByRole('combobox', { name: 'The bot’s language' }),
+    within(dialog).getByRole('combobox', { name: 'Default contact' }),
   );
-  await user.click(await screen.findByRole('option', { name: 'English' }));
+  await user.click(await screen.findByRole('option', { name: 'Fay' }));
   await user.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.queryByRole('alertdialog')).toBeNull();
   const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
-  expect(put.json).toMatchObject({ companyId: 'company-1', locale: 'en-US' });
+  expect(put.json).toEqual({ companyId: 'company-1', contactId: 'contact-1' });
+});
+
+it('sets what the bot says by itself, each text in the language picked, and turns the acknowledgement off', async () => {
+  const user = userEvent.setup();
+  const langs = [
+    'zh-CN',
+    'en-US',
+    'zh-TW',
+    'ja-JP',
+    'es-ES',
+    'pt-BR',
+    'fr-FR',
+    'de-DE',
+    'vi-VN',
+    'id-ID',
+    'ko-KR',
+    'ru-RU',
+  ];
+  const all = (text: string) =>
+    Object.fromEntries(
+      langs.map((language) => [language, `${text} ${language}`]),
+    );
+  const replies = {
+    ackEnabled: true,
+    texts: {
+      ack: all('ack'),
+      finished: all('finished'),
+      unbound: all('unbound'),
+      filesNotSent: all('files'),
+    },
+  };
+  const api = await setup(manager, connected, [], (call) =>
+    call.path === 'supportFeishu/autoReplies'
+      ? {
+          data:
+            call.method === 'PUT'
+              ? { ...replies, ...(call.json as object) }
+              : replies,
+        }
+      : undefined,
+  );
+  expect(await screen.findByText('Automatic replies')).toBeTruthy();
+  // A group's bot never tells anyone they are not yet recognised.
+  expect(screen.queryByText('Not yet recognised')).toBeNull();
+  expect(screen.getByText('Ticket finished')).toBeTruthy();
+  await user.click(
+    screen.getByRole('switch', { name: 'Confirm a new ticket in its thread' }),
+  );
+  await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'PUT' && call.path === 'supportFeishu/autoReplies',
+      ),
+    ).toBe(true),
+  );
+  const put = api.mock.calls.find(
+    ([call]) =>
+      call.method === 'PUT' && call.path === 'supportFeishu/autoReplies',
+  )![0];
+  expect(put.json).toMatchObject({ ackEnabled: false });
+  expect((put.json as any).texts.ack['ja-JP']).toBe('ack ja-JP');
 });
 
 it('unbinds after confirming', async () => {

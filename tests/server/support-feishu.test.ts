@@ -332,7 +332,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       lead,
       'PUT',
       `/supportFeishu/groups/${group.id as string}/binding`,
-      { companyId: company.id, contactId: contact.id, locale: 'zh-CN' },
+      { companyId: company.id, contactId: contact.id },
     );
     expect(bound.status).toBe(200);
     await service.drain();
@@ -549,7 +549,7 @@ test("each writer's tickets go under the contact they are: made when missing, fo
     w.lead,
     'PUT',
     `/supportFeishu/groups/${group.id as string}/binding`,
-    { companyId: w.company.id, contactId: null, locale: 'zh-CN' },
+    { companyId: w.company.id, contactId: null },
   );
   expect(bound.status).toBe(200);
   await w.service.drain();
@@ -999,7 +999,6 @@ test('a group without threads is answered plainly, rich text and files read sens
     {
       companyId: otherCompany.id,
       contactId: w.contact.id,
-      locale: 'zh-CN',
     },
   );
   expect(wrong.status).toBe(400);
@@ -1245,6 +1244,56 @@ test('a group the bot is added to appears at once, and as a topic group needs no
     .where('messageId', '=', topic)
     .executeTakeFirst();
   expect(row?.ticketId).toBeTruthy();
+});
+
+test('what the bot says by itself is set per channel, in the customer’s language, and the acknowledgement can be turned off', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, app);
+  expect((await request('/supportFeishu/autoReplies')).status).toBe(401);
+  expect(
+    (await send(w.agent, 'GET', '/supportFeishu/autoReplies')).status,
+  ).toBe(403);
+  expect(
+    (
+      await send(w.agent, 'PUT', '/supportFeishu/autoReplies', {
+        ackEnabled: false,
+        texts: {},
+      })
+    ).status,
+  ).toBe(403);
+  const shipped = (await send(w.lead, 'GET', '/supportFeishu/autoReplies')).body
+    .data as Body;
+  expect(shipped.ackEnabled).toBe(true);
+  expect((shipped.texts as any).ack['ja-JP']).toContain('#{{number}}');
+
+  // Changed in one language; the others stay as shipped.
+  const saved = await send(w.lead, 'PUT', '/supportFeishu/autoReplies', {
+    ackEnabled: true,
+    texts: { ack: { 'zh-CN': '收到啦，单号 #{{number}}' } },
+  });
+  expect(saved.status).toBe(200);
+  expect((saved.body.data as any).texts.ack['zh-CN']).toBe(
+    '收到啦，单号 #{{number}}',
+  );
+  expect((saved.body.data as any).texts.ack['en-US']).toContain('Received');
+
+  // A Chinese question is acknowledged in Chinese, as changed; an English one in English.
+  await w.open('打印机坏了');
+  expect(JSON.stringify(sent.at(-1)!.body)).toContain('收到啦，单号 #');
+  await w.say('The printer is broken', { mention: true });
+  expect(JSON.stringify(sent.at(-1)!.body)).toContain('Received. Ticket #');
+
+  // Turned off, a new ticket is not acknowledged.
+  await send(w.lead, 'PUT', '/supportFeishu/autoReplies', {
+    ackEnabled: false,
+    texts: {},
+  });
+  const before = sent.length;
+  await w.say('又坏了', { mention: true });
+  expect(sent.length).toBe(before);
 });
 
 test('a group that is gone is removed by hand or when Feishu says it was disbanded; its tickets stay and stop replying there', async ({

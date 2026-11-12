@@ -304,7 +304,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       lead,
       'PUT',
       `/supportWechat/groups/${found.id as string}/binding`,
-      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+      { companyId: company.id, contactId: contact.id },
     );
     expect(bound.status).toBe(200);
     await service.drain();

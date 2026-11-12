@@ -351,7 +351,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       lead,
       'PUT',
       `/supportDiscord/groups/${found.id as string}/binding`,
-      { companyId: company.id, contactId: contact.id, locale: 'en-US' },
+      { companyId: company.id, contactId: contact.id },
     );
     expect(bound.status).toBe(200);
     await service.drain();
@@ -590,7 +590,8 @@ test('a thread continues its ticket both ways, safely, and a colleague by role i
   // The ticket's own contact, so unsigned.
   expect(customer.content).toMatch(/^ask @Pat Nick :wave: in #channel/u);
   expect(customer.content).toContain('ask @Pat Nick :wave: in #channel');
-  expect(customer.content).toContain('Attachment not synced');
+  // Written for the team, in its working language (Chinese unless set otherwise).
+  expect(customer.content).toContain('附件未同步');
 
   // Words in the channel outside the thread are not the ticket's.
   const count = (await entries()).length;

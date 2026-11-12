@@ -19,13 +19,6 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { ChannelTile } from '../channels/channel-tile.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
@@ -35,6 +28,7 @@ import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { whatsappSteps } from '../setup-guides.js';
+import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -43,7 +37,6 @@ import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
 const FORM_ID = 'whatsapp-app-form';
-const LOCALES = ['en-US', 'zh-CN'] as const;
 
 interface WhatsappApp {
   readonly configured: boolean;
@@ -113,6 +106,12 @@ export default function WhatsappPage(): ReactElement {
           hint={t('whatsapp.groupsHint')}
           showKind={false}
         />
+        <ImAutoRepliesSection
+          base='supportWhatsapp'
+          channel='whatsapp'
+          personal
+          editable={can.can}
+        />
       </PageContainer>
       <Outlet context={context} />
     </>
@@ -135,7 +134,6 @@ function AppForm({
   const [wabaId, setWabaId] = useState(app.wabaId ?? '');
   const [accessToken, setAccessToken] = useState('');
   const [appSecret, setAppSecret] = useState('');
-  const [locale, setLocale] = useState(app.locale);
   const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
   const [errors, setErrors] = useState<{
     phoneNumberId?: string;
@@ -174,7 +172,6 @@ function AppForm({
           wabaId: wabaId.trim(),
           ...(accessToken ? { accessToken } : {}),
           ...(appSecret ? { appSecret } : {}),
-          locale,
           enabled,
         },
       });
@@ -290,33 +287,6 @@ function AppForm({
               />
             </Field>
           ))}
-          <Field>
-            <FieldLabel>{t('whatsapp.locale')}</FieldLabel>
-            <Select
-              value={locale}
-              disabled={!editable}
-              items={Object.fromEntries(
-                LOCALES.map((value) => [
-                  value,
-                  t(`imChannel.locales.${value}`),
-                ]),
-              )}
-              onValueChange={(value) => {
-                if (value === 'zh-CN' || value === 'en-US') setLocale(value);
-              }}
-            >
-              <SelectTrigger aria-label={t('whatsapp.locale')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LOCALES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(`imChannel.locales.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
           <Field orientation='horizontal'>
             <Switch
               id={`${FORM_ID}-enabled`}

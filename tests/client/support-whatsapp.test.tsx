@@ -98,7 +98,6 @@ it('asks for the number and both tokens before saving, and sends what was typed'
     wabaId: '',
     accessToken: 'token',
     appSecret: 'secret',
-    locale: 'en-US',
     enabled: true,
   });
 });
