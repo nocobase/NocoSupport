@@ -2689,8 +2689,10 @@ const zhCN: AppResource = {
       show: '显示原文',
     },
     translation: {
-      label: '机器翻译',
-      from: '译自{{language}} · 机器翻译',
+      label: '译文',
+      from: '译自{{language}}',
+      titleLabel: '译文：',
+      titleFrom: '译自{{language}}：',
       pending: '正在翻译…',
       failed: '没能翻译这条消息',
       hide: '收起译文',

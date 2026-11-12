@@ -109,6 +109,7 @@ import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
 import { OPENING, useTicketTranslations } from './translation-data.js';
+import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
@@ -201,9 +202,12 @@ function TicketPageContent({
   const { reloadNewest, append } = timeline;
   // The title in the team's language when the customer wrote it in another, under the title as they wrote it; read
   // again with the timeline, as its translations are.
-  const translatedTitle = useTicketTranslations(ticketId, timeline.entries).get(
+  const opening = useTicketTranslations(ticketId, timeline.entries).get(
     OPENING,
-  )?.title;
+  );
+  const translatedTitle = opening?.title;
+  const titleFrom = opening?.language ?? null;
+  const languageName = useLanguageName();
   const shownOwnerRevisionRef = useRef(ownerRevision);
   useEffect(() => {
     if (shownOwnerRevisionRef.current === ownerRevision) return;
@@ -452,12 +456,15 @@ function TicketPageContent({
       description={
         ticket && translatedTitle ? (
           // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
-          // "Machine translation", so it is not read as a subtitle the customer wrote.
+          // "Translated from English:", so it is not read as a subtitle the customer wrote.
           <span className='-mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 sm:-mt-1.5'>
             <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
-            <span className='shrink-0'>{t('tickets.translation.label')}</span>
-            <span aria-hidden className='shrink-0'>
-              ·
+            <span className='shrink-0'>
+              {titleFrom
+                ? t('tickets.translation.titleFrom', {
+                    language: languageName(titleFrom),
+                  })
+                : t('tickets.translation.titleLabel')}
             </span>
             <span className='min-w-0 break-words'>{translatedTitle}</span>
           </span>

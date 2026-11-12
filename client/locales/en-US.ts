@@ -2893,8 +2893,10 @@ const enUS = {
       show: 'Show original',
     },
     translation: {
-      label: 'Machine translation',
-      from: 'Translated from {{language}} · machine translation',
+      label: 'Translation',
+      from: 'Translated from {{language}}',
+      titleLabel: 'Translation:',
+      titleFrom: 'Translated from {{language}}:',
       pending: 'Translating…',
       failed: 'This message could not be translated',
       hide: 'Hide translation',
