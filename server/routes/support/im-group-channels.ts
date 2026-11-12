@@ -11,9 +11,9 @@ import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { requireSettings, str, type SupportEnv } from './shared.js';
 
 // Which group channels have groups to manage, for the sidebar: each has its own entry under Service > Channels, shown
-// only for a channel that is connected or already has a group, with a count of the messages its page asks someone to
-// deal with. Answers no settings, so a holder of the group chats item
-// learns nothing of a connection beyond whether it is on.
+// only for a channel that is connected or already has a group, with a count of the groups its page asks someone to deal
+// with: a group not yet bound to a company, or one whose messages wait or failed. Answers no settings, so a holder of
+// the group chats item learns nothing of a connection beyond whether it is on.
 
 const GROUP_CHANNELS = [
   { provider: 'feishu', table: 'supportFeishuApps' },
@@ -28,7 +28,7 @@ const ChannelView = z.object({
   groups: z.number().int().nonnegative(),
   pending: z.number().int().nonnegative().meta({
     description:
-      'Messages waiting for their group to be bound, or that failed: what its page asks someone to deal with.',
+      'Groups that need someone: not yet bound to a company, or with messages waiting or failed. A group counts once.',
   }),
 });
 
@@ -48,7 +48,7 @@ export function imGroupChannelRoutes(deps: {
       summary:
         'List the group channels, whether each has groups to manage, and what waits',
       operationId: 'listSupportImGroupChannels',
-      description: `Each of Feishu, Slack, Discord and Teams: whether it is connected, how many groups it has, and how many messages wait for a binding or failed. Requires \`${IM_GROUPS_SETTINGS}\` \`read\`.`,
+      description: `Each of Feishu, Slack, Discord and Teams: whether it is connected, how many groups it has, and how many groups need someone: unbound, or with messages waiting or failed. Requires \`${IM_GROUPS_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(z.array(ChannelView)),
         ...apiErrorResponses,
@@ -59,13 +59,19 @@ export function imGroupChannelRoutes(deps: {
       // A bounded configuration list, as each channel's own group list is.
       const groups = await query
         .selectFrom('supportImGroups')
-        .select('provider')
+        .select(['provider', 'chatId', 'companyId'])
         .execute();
       const pending = await query
         .selectFrom('supportImMessages')
-        .select('provider')
+        .select(['provider', 'chatId'])
         .where('state', 'in', ['waiting', 'failed'])
         .execute();
+      // The groups to deal with, each once: unbound, or holding messages that wait or failed.
+      const needing = new Set(
+        [...groups.filter((row) => !row.companyId), ...pending].map(
+          (row) => `${str(row.provider)}:${str(row.chatId)}`,
+        ),
+      );
       const data = await Promise.all(
         GROUP_CHANNELS.map(async ({ provider, table }) => {
           const app = await query
@@ -77,8 +83,9 @@ export function imGroupChannelRoutes(deps: {
             connected: Boolean(app?.enabled),
             groups: groups.filter((row) => str(row.provider) === provider)
               .length,
-            pending: pending.filter((row) => str(row.provider) === provider)
-              .length,
+            pending: [...needing].filter((key) =>
+              key.startsWith(`${provider}:`),
+            ).length,
           };
         }),
       );

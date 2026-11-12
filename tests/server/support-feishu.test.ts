@@ -1647,6 +1647,8 @@ test('the group chats item manages the groups, without the connection or a perso
   expect((await send(keeper, 'GET', '/supportWhatsapp/groups')).status).toBe(
     403,
   );
+  const after = (await send(keeper, 'GET', '/supportFeishu/groups')).body
+    .data as Body[];
   // The sidebar's entries: which group channels are in use, for whoever may read the groups.
   expect((await send(w.agent, 'GET', '/supportImGroups/channels')).status).toBe(
     403,
@@ -1662,7 +1664,13 @@ test('the group chats item manages the groups, without the connection or a perso
     ),
   ).toMatchObject({
     connected: true,
-    groups: expect.any(Number),
-    pending: expect.any(Number),
+    groups: after.length,
+    // A group counts once when it needs someone: unbound (as the one just unbound is), or with messages waiting or
+    // failed.
+    pending: after.filter(
+      (row) =>
+        !row.company || Number(row.waiting) > 0 || Number(row.failed) > 0,
+    ).length,
   });
+  expect(after.find(({ id }) => id === group.id)?.company).toBeNull();
 });

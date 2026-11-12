@@ -10,7 +10,7 @@ export interface GroupChannel {
   readonly provider: ImGroupProvider;
   readonly connected: boolean;
   readonly groups: number;
-  /** Messages waiting for their group to be bound, or that failed. */
+  /** Groups that need someone: not yet bound to a company, or with messages waiting or failed. */
   readonly pending: number;
 }
 
