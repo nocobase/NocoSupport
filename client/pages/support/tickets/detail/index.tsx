@@ -11,6 +11,7 @@ import {
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  LanguagesIcon,
   MergeIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
@@ -106,6 +107,7 @@ import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { useTimeline } from './timeline-data.js';
+import { OPENING, useTicketTranslations } from './translation-data.js';
 import { useTicketsChanged } from '../../live.js';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
@@ -196,6 +198,11 @@ function TicketPageContent({
   const ticket = notFound ? undefined : request.data?.data;
   const timeline = useTimeline(ticketId);
   const { reloadNewest, append } = timeline;
+  // The title in the team's language when the customer wrote it in another, under the title as they wrote it; read
+  // again with the timeline, as its translations are.
+  const translatedTitle = useTicketTranslations(ticketId, timeline.entries).get(
+    OPENING,
+  )?.title;
   const shownOwnerRevisionRef = useRef(ownerRevision);
   useEffect(() => {
     if (shownOwnerRevisionRef.current === ownerRevision) return;
@@ -438,6 +445,20 @@ function TicketPageContent({
         </span>
       }
       compact
+      description={
+        ticket && translatedTitle ? (
+          <span
+            className='inline-flex min-w-0 items-center gap-1.5'
+            title={t('tickets.translation.label')}
+          >
+            <LanguagesIcon
+              aria-label={t('tickets.translation.label')}
+              className='size-3.5 shrink-0'
+            />
+            <span className='min-w-0 break-words'>{translatedTitle}</span>
+          </span>
+        ) : undefined
+      }
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
       // SLA alone beside them, as the ticket's status and priority are at the top of its side column.
       overline={
