@@ -451,6 +451,84 @@ test('a message repeating the description, as a mail’s ticket has, takes its t
   ]);
 });
 
+test('a colleague has a message translated again, its earlier translation standing meanwhile and a repeat of the description translated afresh', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { agent, nobody, newTicket, turn } = await world(testApp);
+  await turn();
+  const body = 'The page keeps spinning.';
+  const ticketId = await newTicket('Cannot sign in', body);
+  await message(app, ticketId, body);
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: '无法登录',
+    text: '页面一直转圈。',
+  });
+  const service = app.container.resolve(supportAgentsToken);
+  await service.drain(later(1));
+  const list = async () =>
+    (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body
+      .data as Body[];
+  const entryId = String(
+    (await list()).find((item) => item.sourceKey !== 'ticket')?.sourceKey,
+  );
+  const path = `/tickets/${ticketId}/translations/${entryId}/retry`;
+
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+  expect((await send(nobody, 'POST', path)).status).toBe(403);
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${ticketId}/translations/${randomUUID()}/retry`,
+      )
+    ).body.error.reason,
+  ).toBe('MESSAGE_NOT_FOUND');
+
+  // The route sets the run going at once: the model's next answer is ready before it is asked.
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: null,
+    text: '页面一直在加载。',
+  });
+  const asked = await send(agent, 'POST', path);
+  expect(asked.status).toBe(200);
+  expect(asked.body.data).toEqual({ sourceKey: entryId, state: 'pending' });
+  await service.drain(later(2));
+  // Its own translation this time, not the opening's again: one more question to the model.
+  await expect.poll(() => model.requests.length).toBe(2);
+  await expect
+    .poll(async () =>
+      (await list()).map((item) => [item.sourceKey, item.state, item.text]),
+    )
+    .toEqual(
+      expect.arrayContaining([
+        ['ticket', 'ready', '页面一直转圈。'],
+        [entryId, 'ready', '页面一直在加载。'],
+      ]),
+    );
+
+  // The opening too; and nothing while translating is off.
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${ticketId}/translations/ticket/retry`,
+      )
+    ).status,
+  ).toBe(200);
+  await turn({ translate: 'off' });
+  const off = await send(agent, 'POST', path);
+  expect(off.status).toBe(400);
+  expect(off.body.error.reason).toBe('AGENT_OFF');
+});
+
 test('a reply is translated into the customer’s language for its writer to check, and keeps what they wrote for the team', async ({
   app,
   testApp,

@@ -222,6 +222,33 @@ async function queueTranslation(
 }
 
 /**
+ * Translates what a customer wrote once more, at a colleague's asking (a translation that failed or reads poorly): queued
+ * as the first one was, unless one is already on its way. False when translating is off.
+ */
+export async function queueTranslationAgain(
+  connection: DatabaseConnection,
+  ticketId: string,
+  entryId: string | null,
+  now: Date,
+): Promise<boolean> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.translate === 'off')
+    return false;
+  let waiting = connection.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'translate')
+    .where('status', 'in', ['queued', 'running'] satisfies AgentRunStatus[]);
+  waiting = entryId
+    ? waiting.where('sourceEntryId', '=', entryId)
+    : waiting.where('sourceEntryId', 'is', null);
+  if ((await waiting.limit(1).execute()).length) return true;
+  await queueTranslation(connection, ticketId, entryId, now);
+  return true;
+}
+
+/**
  * The customer wrote again: what was proposed was proposed without it, so it no longer stands, and triage reads the
  * ticket afresh. Only a ticket with something undecided is read again, so an ordinary conversation costs nothing.
  */

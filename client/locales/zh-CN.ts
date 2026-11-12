@@ -2697,6 +2697,8 @@ const zhCN: AppResource = {
       failed: '没能翻译这条消息',
       hide: '收起译文',
       show: '显示译文',
+      retry: '重新翻译',
+      retryFailed: '没能重新翻译，请稍后再试',
     },
     timeline: {
       label: '时间线',

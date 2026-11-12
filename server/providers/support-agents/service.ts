@@ -621,8 +621,18 @@ export class SupportAgentService {
         await this.finish(id, 'succeeded', null, result, tx);
         await writeTranslation(tx, { id }, subject, team, result, new Date());
       };
-      // The description again, as a mail's ticket has it: its translation stands.
-      const repeated = await repeatedTranslation(this.root(), subject, team);
+      // The description again, as a mail's ticket has it: its translation stands. Not when this message was translated
+      // before: a colleague asked for it again, and gets a translation of its own.
+      const before = await this.root()
+        .query.selectFrom('supportTranslations')
+        .select('id')
+        .where('ticketId', '=', ticketId)
+        .where('sourceKey', '=', subject.sourceKey)
+        .where('targetLanguage', '=', team)
+        .executeTakeFirst();
+      const repeated = before
+        ? null
+        : await repeatedTranslation(this.root(), subject, team);
       if (repeated)
         return {
           prompt: '',

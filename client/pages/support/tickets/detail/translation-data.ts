@@ -1,5 +1,8 @@
-import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useState } from 'react';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useCallback, useEffect, useState } from 'react';
+
+import { reasonOf } from '../../errors.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
@@ -24,6 +27,20 @@ export function useTicketTranslations(
   ticketId: string,
   revision: unknown,
 ): ReadonlyMap<string, Translation> {
+  return useTicketTranslationState(ticketId, revision).items;
+}
+
+/** The ticket's translations, and asking for one again (`POST …/translations/:sourceKey/retry`). */
+export function useTicketTranslationState(
+  ticketId: string,
+  revision: unknown,
+): {
+  readonly items: ReadonlyMap<string, Translation>;
+  /** Translates the piece again; its earlier translation shows meanwhile. */
+  readonly retry: (sourceKey: string) => Promise<void>;
+} {
+  const { t } = useTranslation();
+  const toaster = useToaster();
   const api = useApiClient();
   const [state, setState] = useState<{
     readonly items: ReadonlyMap<string, Translation>;
@@ -63,5 +80,40 @@ export function useTicketTranslations(
     return () => window.clearTimeout(timer);
   }, [pending, state.items]);
 
-  return state.items;
+  const retry = useCallback(
+    async (sourceKey: string) => {
+      // On its way at once, the earlier translation kept: the poll above then reads it until it is done.
+      setState((current) => {
+        const items = new Map(current.items);
+        items.set(sourceKey, {
+          ...(items.get(sourceKey) ?? {
+            sourceKey,
+            language: null,
+            title: null,
+            text: null,
+          }),
+          state: 'pending',
+        });
+        return { ...current, items };
+      });
+      try {
+        await api.request({
+          path: `tickets/${encodeURIComponent(ticketId)}/translations/${encodeURIComponent(sourceKey)}/retry`,
+          method: 'POST',
+        });
+      } catch (error: unknown) {
+        toaster.show({
+          type: 'error',
+          title:
+            reasonOf(error) === 'AGENT_OFF'
+              ? t('tickets.replyLanguage.off')
+              : t('tickets.translation.retryFailed'),
+        });
+      }
+      setState((current) => ({ ...current, reads: current.reads + 1 }));
+    },
+    [api, ticketId, toaster, t],
+  );
+
+  return { items: state.items, retry };
 }

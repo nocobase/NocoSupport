@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon, SparklesIcon } from 'lucide-react';
+import { LanguagesIcon, RotateCwIcon, SparklesIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -13,21 +13,29 @@ import type { Translation } from './translation-data.js';
 
 /**
  * Under what a customer wrote: its translation into the team's language, marked as one and from which language, which
- * the reader can fold away; the original above it stays as it was. Nothing when it needed none.
+ * the reader can fold away, or have translated again; the original above it stays as it was. Nothing when it needed none.
  */
 export function TranslationBlock({
   translation,
   files,
+  onRetry,
 }: {
   readonly translation: Translation | undefined;
   /** The message's files, which links in the translation may show. */
   readonly files?: readonly AttachedFile[];
+  /** Translates it again; without it, for who may not, it is not offered. */
+  readonly onRetry?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   const [open, setOpen] = useState(true);
   if (!translation) return null;
-  if (translation.state === 'pending')
+  const pending = translation.state === 'pending';
+  // A quiet link, as folding it away is.
+  const quiet =
+    'h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline';
+  // On its way with nothing yet to show, the first time.
+  if (pending && !translation.text)
     return (
       <p
         role='status'
@@ -39,8 +47,20 @@ export function TranslationBlock({
     );
   if (translation.state === 'failed')
     return (
-      <p className='text-xs text-muted-foreground'>
+      <p className='flex items-center gap-2 text-xs text-muted-foreground'>
         {t('tickets.translation.failed')}
+        {onRetry ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='xs'
+            className='h-6 gap-1 text-xs'
+            onClick={onRetry}
+          >
+            <RotateCwIcon data-icon='inline-start' className='size-3' />
+            {t('tickets.translation.retry')}
+          </Button>
+        ) : null}
       </p>
     );
   // The title's translation is under the ticket's title, not here: the message shows only what was written.
@@ -54,23 +74,50 @@ export function TranslationBlock({
     // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <SparklesIcon aria-hidden='true' className='size-3.5 shrink-0' />
-        <span className='min-w-0 truncate'>{from}</span>
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+        {pending ? (
+          <Spinner className='size-3.5 shrink-0' />
+        ) : (
+          <SparklesIcon aria-hidden='true' className='size-3.5 shrink-0' />
+        )}
+        <span
+          className='min-w-0 truncate'
+          role={pending ? 'status' : undefined}
         >
-          {open ? t('tickets.translation.hide') : t('tickets.translation.show')}
-        </Button>
+          {pending ? t('tickets.translation.pending') : from}
+        </span>
+        <span className='ml-auto flex shrink-0 items-center gap-3'>
+          {onRetry && !pending ? (
+            <Button
+              type='button'
+              variant='link'
+              size='sm'
+              className={quiet}
+              onClick={onRetry}
+            >
+              {t('tickets.translation.retry')}
+            </Button>
+          ) : null}
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className={quiet}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open
+              ? t('tickets.translation.hide')
+              : t('tickets.translation.show')}
+          </Button>
+        </span>
       </div>
       {open ? (
-        <LongText lines={5}>
-          <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
-        </LongText>
+        // The earlier translation, dimmed while the new one is on its way.
+        <div className={pending ? 'opacity-60' : undefined}>
+          <LongText lines={5}>
+            <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
+          </LongText>
+        </div>
       ) : null}
     </div>
   );

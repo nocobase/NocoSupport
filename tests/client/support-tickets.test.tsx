@@ -1083,6 +1083,78 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it('translates a customer message again on asking, keeping the earlier translation in view meanwhile', async () => {
+    let state: 'ready' | 'pending' = 'ready';
+    translationsAnswer = () => ({
+      data: [
+        {
+          sourceKey: 'e-9',
+          state,
+          language: 'en',
+          title: null,
+          text: '还是坏的。',
+        },
+      ],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const retried = vi.fn(() => {
+      state = 'pending';
+      return { data: { sourceKey: 'e-9', state: 'pending' } };
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' &&
+      call.path === 'tickets/t-1/translations/e-9/retry'
+        ? retried()
+        : answer?.(call),
+    );
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-9',
+          ticketId: 't-1',
+          at: '2026-10-29T09:30:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: 'p-1',
+          actor: { id: 'p-1', name: 'Li Lei' },
+          content: 'Still broken.',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const message = (await screen.findByText('Still broken.')).closest(
+      'article',
+    )!;
+    await within(message).findByText('还是坏的。');
+    await userEvent.click(
+      within(message).getByRole('button', {
+        name: enUS.tickets.translation.retry,
+      }),
+    );
+    expect(retried).toHaveBeenCalledTimes(1);
+    // On its way: said so, the earlier translation still there, and not offered twice.
+    expect(
+      await within(message).findByText(enUS.tickets.translation.pending),
+    ).toBeInTheDocument();
+    expect(within(message).getByText('还是坏的。')).toBeInTheDocument();
+    expect(
+      within(message).queryByRole('button', {
+        name: enUS.tickets.translation.retry,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a ticket made from a mail once, as the contact's message with its files", async () => {
     const body = 'Login fails since this morning.';
     detailAnswer = () => ({

@@ -39,6 +39,7 @@ import {
   APPROVAL_REQUESTS,
   HELD_REASONS,
   POOR_REVIEW_SCORE,
+  queueTranslationAgain,
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
   type AgentAction,
@@ -1919,6 +1920,77 @@ export function agentRunRoutes(
           message: 'The reply could not be translated.',
         });
       }
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/translations/:sourceKey/retry',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Translate what the customer wrote again',
+      operationId: 'retryTicketTranslation',
+      description:
+        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) once more, as when it failed or reads poorly; while it is on its way the earlier translation stays. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(
+          z.object({
+            sourceKey: z.string(),
+            state: z.literal('pending'),
+          }),
+        ),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The agents or translating are off (`AGENT_OFF`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket does not exist (`TICKET_NOT_FOUND`), or the message is not one of its customer’s (`MESSAGE_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator(
+      'param',
+      TicketParams.extend({
+        sourceKey: z.union([z.literal('ticket'), Id]),
+      }),
+    ),
+    async (c) => {
+      const { ticketId, sourceKey } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const entryId = sourceKey === 'ticket' ? null : sourceKey;
+      if (entryId) {
+        const entry = await root()
+          .query.selectFrom('ticketEntries')
+          .select('type')
+          .where('id', '=', entryId)
+          .where('ticketId', '=', ticketId)
+          .executeTakeFirst();
+        if (entry?.type !== 'customerMessage')
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'MESSAGE_NOT_FOUND',
+            domain: SUPPORT_DOMAIN,
+            message: 'The customer message does not exist on this ticket.',
+          });
+      }
+      const queued = await database.transaction((tx) =>
+        queueTranslationAgain(tx, ticketId, entryId, new Date()),
+      );
+      if (!queued)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'Translating is off.',
+        });
+      service().kick();
+      return c.json({ data: { sourceKey, state: 'pending' as const } });
     },
   );
 

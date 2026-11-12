@@ -2901,6 +2901,8 @@ const enUS = {
       failed: 'This message could not be translated',
       hide: 'Hide translation',
       show: 'Show translation',
+      retry: 'Translate again',
+      retryFailed: 'Could not translate it again. Try again later.',
     },
     timeline: {
       label: 'Timeline',

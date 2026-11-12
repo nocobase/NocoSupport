@@ -51,7 +51,7 @@ import { OriginalBlock, TranslationBlock } from './translation.js';
 import {
   OPENING,
   type Translation,
-  useTicketTranslations,
+  useTicketTranslationState,
 } from './translation-data.js';
 import { TriageActivity } from './agent-triage.js';
 import { NoteEditor } from './note-editor.js';
@@ -98,7 +98,10 @@ export function Timeline({
   // Read again with the timeline: a write, a refresh or a new message moves `entries`.
   const triages = useTriages(ticket.id, entries);
   // What the customer wrote in another language than the team's, translated; read again with the timeline too.
-  const translations = useTicketTranslations(ticket.id, entries);
+  const { items: translations, retry: retryTranslation } =
+    useTicketTranslationState(ticket.id, entries);
+  // Asking for a translation again is a colleague's who handles the ticket, as translating a reply is.
+  const canRetranslate = ticket.can.handle === true;
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -229,6 +232,9 @@ export function Timeline({
         contactName={contactName}
         format={format}
         translation={translations.get(entry.id)}
+        onRetranslate={
+          canRetranslate ? () => void retryTranslation(entry.id) : undefined
+        }
         onEntryEdited={timeline.replaceEntry}
       />
     </li>
@@ -268,6 +274,11 @@ export function Timeline({
                 <TranslationBlock
                   translation={translations.get(OPENING)}
                   files={ticket.descriptionFiles}
+                  onRetry={
+                    canRetranslate
+                      ? () => void retryTranslation(OPENING)
+                      : undefined
+                  }
                 />
               }
             >
@@ -325,6 +336,7 @@ function EntryItem({
   contactName,
   format,
   translation,
+  onRetranslate,
   onEntryEdited,
 }: {
   readonly entry: Entry;
@@ -334,6 +346,8 @@ function EntryItem({
   readonly format: TicketFormat;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
+  /** Translates the customer's message again, for who may. */
+  readonly onRetranslate?: () => void;
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -461,7 +475,11 @@ function EntryItem({
               {refusedFiles?.length ? (
                 <RefusedFilesNotice files={refusedFiles} />
               ) : null}
-              <TranslationBlock translation={translation} files={entry.files} />
+              <TranslationBlock
+                translation={translation}
+                files={entry.files}
+                onRetry={onRetranslate}
+              />
             </>
           ) : undefined
         }
