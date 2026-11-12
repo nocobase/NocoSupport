@@ -426,7 +426,12 @@ export function RichTextEditor({
       ref={frameRef}
       className={cn(
         'relative rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
-        disabled && 'opacity-60',
+        // Dimmed while disabled; in full screen only its text and toolbar, as the frame covers the page and dimming it
+        // would show the page through it.
+        disabled &&
+          (fullscreen
+            ? '[&_.ProseMirror]:opacity-60 [&_[role=toolbar]]:opacity-60'
+            : 'opacity-60'),
         !fullscreen && className,
         // Over the whole window (over a dialog's box, where the dialog is moved into place), the text in a readable
         // column that scrolls; the class the caller gave is for its place in the page, which this is not.
