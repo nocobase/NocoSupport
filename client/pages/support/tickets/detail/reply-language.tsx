@@ -89,7 +89,10 @@ export function ReplyLanguageControls({
         aria-label={t('tickets.replyLanguage.customerLanguage')}
         className={cn(
           'h-7 w-auto gap-1 border-transparent bg-transparent text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent',
-          full ? 'px-1.5' : 'rounded-l-none px-1',
+          full
+            ? 'px-1.5'
+            : // The arrow of the translate button, in its colour.
+              'rounded-l-none px-1 text-primary hover:bg-primary/10 hover:text-primary',
         )}
       >
         {full ? (
@@ -136,7 +139,8 @@ export function ReplyLanguageControls({
           type='button'
           variant='ghost'
           size='sm'
-          className='h-7 gap-1 rounded-r-none px-1.5 text-xs text-muted-foreground hover:text-foreground'
+          // In the primary colour while the reply still waits to be translated: the step that is due.
+          className='h-7 gap-1 rounded-r-none px-1.5 text-xs text-primary hover:bg-primary/10 hover:text-primary'
           disabled={disabled || state.translating || !canTranslate}
           onClick={onTranslate}
         >
