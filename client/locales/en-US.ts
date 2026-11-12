@@ -2877,6 +2877,8 @@ const enUS = {
       unsentDescription:
         'The customer reads {{language}}, and this reply is still in the language it was written in. Translate it to check before sending, or send it as it is if it is already in {{language}}.',
       sendAnyway: 'Send as it is',
+      translateShort: 'Translate into',
+      customerLanguage: 'Customer’s language',
     },
     original: {
       label: 'Original · {{language}}',

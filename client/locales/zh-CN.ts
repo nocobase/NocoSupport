@@ -2671,6 +2671,8 @@ const zhCN: AppResource = {
       unsentDescription:
         '客户使用{{language}}，这条回复还是原来的语言。可以先翻译，检查后再发送；如果已经用{{language}}写好，直接发送即可。',
       sendAnyway: '直接发送',
+      translateShort: '翻译成',
+      customerLanguage: '客户语言',
     },
     original: {
       label: '原文 · {{language}}',

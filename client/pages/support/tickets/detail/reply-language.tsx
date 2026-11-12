@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon, SparklesIcon } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -63,73 +63,80 @@ export function ReplyLanguageControls({
         : state.source === 'detected'
           ? t('tickets.replyLanguage.sources.detected')
           : null;
-  return (
-    <>
-      <Tooltip>
-        <TooltipTrigger render={<span className='inline-flex' />}>
-          <Select
-            value={state.shown}
-            disabled={disabled || state.saving}
-            items={{
-              ...Object.fromEntries(
-                state.languages.map((tag) => [tag, languageName(tag)]),
-              ),
-              [FOUND]: t('tickets.replyLanguage.found'),
-            }}
-            onValueChange={(value) => {
-              if (value) void state.choose(value);
-            }}
-          >
-            <SelectTrigger
-              size='sm'
-              aria-label={t('tickets.replyLanguage.label')}
-              className='h-7 w-auto gap-1.5 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:bg-muted'
-            >
-              <LanguagesIcon aria-hidden='true' className='size-3.5' />
-              <SelectValue placeholder={t('tickets.replyLanguage.unknown')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {state.languages.map((tag) => (
-                  <SelectItem key={tag} value={tag}>
-                    {languageName(tag)}
-                  </SelectItem>
-                ))}
-                {state.source === 'person' ? (
-                  <SelectItem value={FOUND}>
-                    {t('tickets.replyLanguage.found')}
-                  </SelectItem>
-                ) : null}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </TooltipTrigger>
-        <TooltipContent>
-          {sourceHint
-            ? `${t('tickets.replyLanguage.label')} · ${sourceHint}`
-            : t('tickets.replyLanguage.label')}
-        </TooltipContent>
-      </Tooltip>
-      {/* Once it holds a translation, what is left is to check it or put back what was written. */}
-      {state.differs && state.customer && !translated ? (
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          disabled={disabled || state.translating || !canTranslate}
-          onClick={onTranslate}
+  // The customer's language, which a colleague may change: under the pointer it says it is the customer's, and why.
+  const language = (
+    <Tooltip>
+      <TooltipTrigger render={<span className='inline-flex' />}>
+        <Select
+          value={state.shown}
+          disabled={disabled || state.saving}
+          items={{
+            ...Object.fromEntries(
+              state.languages.map((tag) => [tag, languageName(tag)]),
+            ),
+            [FOUND]: t('tickets.replyLanguage.found'),
+          }}
+          onValueChange={(value) => {
+            if (value) void state.choose(value);
+          }}
         >
-          {state.translating ? (
-            <Spinner data-icon='inline-start' />
-          ) : (
-            <SparklesIcon data-icon='inline-start' />
-          )}
-          {t('tickets.replyLanguage.translate', {
-            language: languageName(state.customer),
-          })}
-        </Button>
-      ) : null}
-    </>
+          <SelectTrigger
+            size='sm'
+            aria-label={t('tickets.replyLanguage.customerLanguage')}
+            className='h-7 w-auto gap-1 border-transparent bg-transparent px-1.5 text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent'
+          >
+            <SelectValue placeholder={t('tickets.replyLanguage.unknown')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {state.languages.map((tag) => (
+                <SelectItem key={tag} value={tag}>
+                  {languageName(tag)}
+                </SelectItem>
+              ))}
+              {state.source === 'person' ? (
+                <SelectItem value={FOUND}>
+                  {t('tickets.replyLanguage.found')}
+                </SelectItem>
+              ) : null}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </TooltipTrigger>
+      <TooltipContent>
+        {sourceHint
+          ? `${t('tickets.replyLanguage.customerLanguage')} · ${sourceHint}`
+          : t('tickets.replyLanguage.customerLanguage')}
+      </TooltipContent>
+    </Tooltip>
+  );
+  // Read as one phrase, "translate into English", while the box holds what is to be translated; once it holds a
+  // translation, or the customer reads the team's language, the language alone.
+  return state.differs && state.customer && !translated ? (
+    <span className='inline-flex items-center'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        className='h-7 gap-1 pr-0.5 pl-1.5 text-xs text-muted-foreground hover:text-foreground'
+        // Read aloud as the whole phrase, the language beside it being a control of its own.
+        aria-label={t('tickets.replyLanguage.translate', {
+          language: languageName(state.customer),
+        })}
+        disabled={disabled || state.translating || !canTranslate}
+        onClick={onTranslate}
+      >
+        {state.translating ? (
+          <Spinner data-icon='inline-start' />
+        ) : (
+          <SparklesIcon data-icon='inline-start' />
+        )}
+        {t('tickets.replyLanguage.translateShort')}
+      </Button>
+      {language}
+    </span>
+  ) : (
+    language
   );
 }
 
