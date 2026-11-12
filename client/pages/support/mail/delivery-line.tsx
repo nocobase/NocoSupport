@@ -77,7 +77,8 @@ export function DeliveryStatus({
         <Button
           size='xs'
           variant='ghost'
-          className='h-5 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground'
+          // In the primary colour, as the step that is due, whether the send failed or is still waiting.
+          className='h-5 gap-1 px-1.5 text-xs text-primary hover:bg-primary/10 hover:text-primary'
           disabled={mail.busy}
           onClick={() => void mail.retry(delivery.id)}
         >
