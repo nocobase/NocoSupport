@@ -32,7 +32,11 @@ import {
 import { cn } from 'cn';
 
 import { useLanguageName } from '../../languages.js';
-import { FOUND, type ReplyLanguageState } from './reply-language-data.js';
+import {
+  FOUND,
+  sameLanguage,
+  type ReplyLanguageState,
+} from './reply-language-data.js';
 
 /**
  * Beside the reply's send button, while translating is on: which language the customer is answered in, which a
@@ -42,15 +46,15 @@ import { FOUND, type ReplyLanguageState } from './reply-language-data.js';
 export function ReplyLanguageControls({
   state,
   canTranslate,
-  translated,
+  translatedTo,
   disabled,
   onTranslate,
 }: {
   readonly state: ReplyLanguageState;
   /** Something is written to translate. */
   readonly canTranslate: boolean;
-  /** The box holds a translation. */
-  readonly translated: boolean;
+  /** The language the box holds a translation in, or null while it holds what was written. */
+  readonly translatedTo: string | null;
   readonly disabled?: boolean;
   readonly onTranslate: () => void;
 }): ReactElement | null {
@@ -129,7 +133,13 @@ export function ReplyLanguageControls({
     </Tooltip>
   );
   // One button, as the send button is: "translate into English", and its arrow to choose another language; once the box
-  // holds a translation, or the customer reads the team's language, the language alone.
+  // holds a translation in the customer's language, or they read the team's, the language alone. Choosing another
+  // language after translating brings the button back, to translate what was written into that one.
+  const translated = Boolean(
+    translatedTo &&
+    state.customer &&
+    sameLanguage(translatedTo, state.customer),
+  );
   if (!(state.differs && state.customer && !translated))
     return hinted(picker(true));
   return (
@@ -159,47 +169,33 @@ export function ReplyLanguageControls({
   );
 }
 
-/** Inside the box, under the translation, once it holds one: what was written, to check the translation against. */
+/**
+ * Inside the box, under the translation, once it holds one: that it does and to check it, the way back to what was
+ * written, and what was written, to check the translation against.
+ */
 export function OriginalInBox({
   state,
   original,
-}: {
-  readonly state: ReplyLanguageState;
-  readonly original: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const languageName = useLanguageName();
-  return (
-    // A line of its own in the box's foot, above its buttons.
-    <div className='order-first flex basis-full flex-col gap-1 border-t border-dashed px-1 pt-2 pb-1 text-sm'>
-      <span className='text-xs text-muted-foreground'>
-        {t('tickets.original.label', { language: languageName(state.team) })}
-      </span>
-      <LongText lines={3}>
-        <p className='break-words whitespace-pre-wrap text-muted-foreground'>
-          {original}
-        </p>
-      </LongText>
-    </div>
-  );
-}
-
-/** Above the box once it holds a translation: that it does, and the way back to what was written. */
-export function TranslatedNotice({
   translatedTo,
   onRestore,
 }: {
+  readonly state: ReplyLanguageState;
+  readonly original: string;
   readonly translatedTo: string;
   readonly onRestore: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   return (
-    <div className='flex flex-col gap-1.5'>
-      <p className='text-xs text-muted-foreground'>
-        {t('tickets.replyLanguage.translated', {
-          language: languageName(translatedTo),
-        })}{' '}
+    // A line of its own in the box's foot, above its buttons.
+    <div className='order-first flex basis-full flex-col gap-1 border-t border-dashed px-1 pt-2 pb-1 text-sm'>
+      <p className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
+        <SparklesIcon aria-hidden className='size-3.5' />
+        <span>
+          {t('tickets.replyLanguage.translated', {
+            language: languageName(translatedTo),
+          })}
+        </span>
         <Button
           type='button'
           variant='link'
@@ -210,6 +206,14 @@ export function TranslatedNotice({
           {t('tickets.replyLanguage.restore')}
         </Button>
       </p>
+      <span className='text-xs text-muted-foreground'>
+        {t('tickets.original.label', { language: languageName(state.team) })}
+      </span>
+      <LongText lines={3}>
+        <p className='break-words whitespace-pre-wrap text-muted-foreground'>
+          {original}
+        </p>
+      </LongText>
     </div>
   );
 }

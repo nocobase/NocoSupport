@@ -3118,6 +3118,88 @@ describe('ticket page', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  it('translates what was written again, into the language a colleague changes the customer’s to', async () => {
+    let customerLanguage = 'ja';
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage,
+        customerLanguageSource:
+          customerLanguage === 'ja' ? 'detected' : 'person',
+      },
+    });
+    const putLanguage = vi.fn((call: ApiCall) => {
+      customerLanguage = (call.json as { language: string }).language;
+      return { data: {} };
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'PUT' && call.path === 'tickets/t-1/customerLanguage'
+        ? putLanguage(call)
+        : answer?.(call),
+    );
+    replyTranslation = vi.fn((call: ApiCall) => ({
+      data: {
+        runId: 'run-1',
+        text:
+          (call.json as { language: string }).language === 'ja'
+            ? '修正しました。'
+            : 'Fixed it.',
+      },
+    }));
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
+    const box = within(composer).getByRole('textbox');
+    await userEvent.click(box);
+    await userEvent.type(box, '已修复');
+    await userEvent.click(
+      await within(composer).findByRole('button', { name: /Japanese/u }),
+    );
+    await waitFor(() =>
+      expect(within(composer).getByRole('textbox')).toHaveTextContent(
+        '修正しました。',
+      ),
+    );
+    // Inside the box: that it holds a translation, and the way back.
+    expect(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.replyLanguage.restore,
+      }),
+    ).toBeInTheDocument();
+    // The customer's language changed to English: the button is back, and translates what was written.
+    await userEvent.click(
+      within(composer).getByRole('combobox', {
+        name: enUS.tickets.replyLanguage.customerLanguage,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /English/u }),
+    );
+    expect(putLanguage).toHaveBeenCalled();
+    await userEvent.click(
+      await within(composer).findByRole('button', { name: /English/u }),
+    );
+    await waitFor(() =>
+      expect(within(composer).getByRole('textbox')).toHaveTextContent(
+        'Fixed it.',
+      ),
+    );
+    expect(replyTranslation).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        json: { text: '已修复', language: 'en-US' },
+      }),
+    );
+    expect(within(composer).getByText('已修复')).toBeInTheDocument();
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.replyLanguage.restore,
+      }),
+    );
+    await userEvent.clear(within(composer).getByRole('textbox'));
+  });
+
   it('keeps the send button grey while nothing is written, and sends nothing', async () => {
     await render('/tickets/all/t-1');
     const composer = await openComposer();

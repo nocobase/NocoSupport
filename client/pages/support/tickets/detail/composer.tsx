@@ -39,10 +39,9 @@ import { AgentDraft } from './agent-draft.js';
 import {
   OriginalInBox,
   ReplyLanguageControls,
-  TranslatedNotice,
   UntranslatedReplyQuestion,
 } from './reply-language.js';
-import { useReplyLanguage } from './reply-language-data.js';
+import { sameLanguage, useReplyLanguage } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -232,6 +231,12 @@ export function Composer({
     readonly translatedTo: string;
   } | null>(null);
   const replyLanguage = useReplyLanguage(ticket.id);
+  // The box holds the reply in the customer's language, not in one they read before a colleague changed it.
+  const translatedForCustomer = Boolean(
+    original &&
+    replyLanguage.customer &&
+    sameLanguage(original.translatedTo, replyLanguage.customer),
+  );
   // A reply about to go untranslated, held for the question that asks whether it should.
   const [untranslated, setUntranslated] = useState<ReplyAction | null>(null);
   const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
@@ -335,11 +340,12 @@ export function Composer({
   /** `again` repeats an attempt whose result is unknown, exactly as it was sent (same operation key). */
   /** Puts what is written into the customer's language, keeping it to send beside the translation. */
   async function translateReply(): Promise<void> {
-    const written = text.trim();
+    // Into another language once the customer's changed: from what was first written, not from the translation.
+    const written = original?.content ?? text.trim();
     const translation = await replyLanguage.translate(written);
     if (translation === null || !replyLanguage.customer) return;
     const translatedTo = replyLanguage.customer;
-    // Translating a translation again keeps what was first written.
+    // Translating again keeps what was first written.
     setOriginal((current) => ({
       content: current?.content ?? written,
       language: current?.language ?? replyLanguage.team,
@@ -364,7 +370,7 @@ export function Composer({
       !confirmed &&
       mode === 'reply' &&
       replyLanguage.differs &&
-      original === null
+      !translatedForCustomer
     ) {
       setUntranslated(replyAction);
       return;
@@ -691,16 +697,6 @@ export function Composer({
               }}
             />
           ) : null}
-          {mode === 'reply' && original ? (
-            <TranslatedNotice
-              translatedTo={original.translatedTo}
-              onRestore={() => {
-                changeText(original.content);
-                setOriginal(null);
-                requestAnimationFrame(() => focusBox());
-              }}
-            />
-          ) : null}
           <Field data-invalid={shownError ? true : undefined}>
             <DescriptionEditor
               ref={editorRef}
@@ -735,13 +731,19 @@ export function Composer({
                     <OriginalInBox
                       state={replyLanguage}
                       original={original.content}
+                      translatedTo={original.translatedTo}
+                      onRestore={() => {
+                        changeText(original.content);
+                        setOriginal(null);
+                        requestAnimationFrame(() => focusBox());
+                      }}
                     />
                   ) : null}
                   {mode === 'reply' ? (
                     <ReplyLanguageControls
                       state={replyLanguage}
                       canTranslate={!empty}
-                      translated={original !== null}
+                      translatedTo={original?.translatedTo ?? null}
                       disabled={sending}
                       onTranslate={() => void translateReply()}
                     />
