@@ -1319,7 +1319,7 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     .execute()) as { id: string }[];
   expect(await contentOf(between)).toMatch(
     new RegExp(
-      `^报错如下\\n!\\[image-[^\\]]+\\.png\\]\\(attachment://${placed!.id}\\)\\n图片看得到吗？$`,
+      `^报错如下\\n\\n!\\[image-[^\\]]+\\.png\\]\\(attachment://${placed!.id}\\)\\n\\n图片看得到吗？$`,
       'u',
     ),
   );

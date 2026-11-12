@@ -40,11 +40,15 @@ export function placeFiles(
     stored.flatMap(({ file, id, mimeType }) => {
       const key = keyOf.get(file);
       const name = file.name.replace(/[[\]]/gu, '');
+      // An image is a paragraph of its own, whatever line it was put on, so the words never run around it; any other
+      // file is a link within the line.
       return key
         ? [
             [
               key,
-              `${mimeType.startsWith('image/') ? '!' : ''}[${name}](attachment://${id})`,
+              mimeType.startsWith('image/')
+                ? `\n\n![${name}](attachment://${id})\n\n`
+                : `[${name}](attachment://${id})`,
             ] as const,
           ]
         : [];
@@ -52,6 +56,7 @@ export function placeFiles(
   );
   return words
     .replace(MARKER, (_, key: string) => placed.get(key) ?? '')
+    .replace(/[ \t]*\n[ \t]*/gu, '\n')
     .replace(/\n{3,}/gu, '\n\n')
     .trim();
 }

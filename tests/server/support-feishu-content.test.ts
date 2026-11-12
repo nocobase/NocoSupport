@@ -144,7 +144,15 @@ describe('what a Feishu message says', () => {
         [{ file: shot, id: 'f-1', mimeType: 'image/png' }],
         new Map([[shot, 'img_a']]),
       ),
-    ).toBe('看图\n![shot.png](attachment://f-1)\n后面的话');
+    ).toBe('看图\n\n![shot.png](attachment://f-1)\n\n后面的话');
+    // An image written within a line is a paragraph of its own, the words before and after it their own too.
+    expect(
+      placeFiles(
+        `先说一句 ${fileMarker('img_a')} 再说一句`,
+        [{ file: shot, id: 'f-1', mimeType: 'image/png' }],
+        new Map([[shot, 'img_a']]),
+      ),
+    ).toBe('先说一句\n\n![shot.png](attachment://f-1)\n\n再说一句');
     expect(withoutFileMarkers(`看图${fileMarker('img_a')}`)).toBe('看图');
     // Read without downloading, the words still say where a file stood.
     expect(
