@@ -15,8 +15,18 @@ interface LanguageMeta {
   readonly customerLanguageSource: 'detected' | 'requested' | 'person' | null;
 }
 
+/** What a tag is read as: its primary subtag, and for Chinese its script, Traditional and Simplified being apart. */
+function writtenAs(tag: string): string {
+  const parts = tag.toLowerCase().split('-');
+  if (parts[0] !== 'zh') return parts[0] ?? '';
+  return parts.some((part) => ['hant', 'tw', 'hk', 'mo'].includes(part))
+    ? 'zh-hant'
+    : 'zh-hans';
+}
+
+/** Whether a reply in one needs no translation for a reader of the other, as the server judges it. */
 export const sameLanguage = (a: string, b: string): boolean =>
-  a.split('-')[0].toLowerCase() === b.split('-')[0].toLowerCase();
+  writtenAs(a) === writtenAs(b);
 
 /** The choice that gives the language back to what the customer's messages say. */
 export const FOUND = 'found';

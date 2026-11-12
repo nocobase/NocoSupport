@@ -14,7 +14,11 @@ import {
   type TranslationSubject,
 } from '../../server/providers/support-agents/translate.js';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { customerLanguageOf } from '../../server/support/languages.js';
+import {
+  customerLanguageOf,
+  languageName,
+  sameLanguage,
+} from '../../server/support/languages.js';
 import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -216,6 +220,23 @@ describe('the language to answer a customer in', () => {
         { language: 'zh-CN', requested: null },
       ]),
     ).toEqual({ language: 'en', source: 'requested' });
+  });
+});
+
+describe('two languages being the same', () => {
+  it('ignores the region, but tells Traditional Chinese from Simplified', () => {
+    expect(sameLanguage('en-GB', 'en-US')).toBe(true);
+    expect(sameLanguage('zh', 'zh-CN')).toBe(true);
+    expect(sameLanguage('zh-TW', 'zh-Hant')).toBe(true);
+    expect(sameLanguage('zh-HK', 'zh-TW')).toBe(true);
+    expect(sameLanguage('zh-TW', 'zh-CN')).toBe(false);
+    expect(sameLanguage('zh-Hant', 'zh')).toBe(false);
+  });
+
+  it('names Chinese to a model by its script', () => {
+    expect(languageName('zh-TW')).toBe('Traditional Chinese');
+    expect(languageName('zh-CN')).toBe('Simplified Chinese');
+    expect(languageName('ja-JP')).toBe('Japanese (Japan)');
   });
 });
 

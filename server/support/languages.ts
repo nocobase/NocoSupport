@@ -1,5 +1,6 @@
 // Languages a customer writes in and the team works in, as BCP 47 tags. Two tags name the same language when their
-// primary subtags agree: a customer writing `en-GB` needs no translation for a team working in `en`.
+// primary subtags agree: a customer writing `en-GB` needs no translation for a team working in `en`. Chinese is the
+// exception: Traditional and Simplified are written differently, so they are told apart by script.
 
 const TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u;
 
@@ -11,13 +12,30 @@ export function languageTag(value: unknown): string | null {
   return TAG.test(tag) && tag.length <= 16 ? tag : null;
 }
 
-export const sameLanguage = (a: string, b: string): boolean =>
-  a.split('-')[0].toLowerCase() === b.split('-')[0].toLowerCase();
+/** Chinese by its script: Traditional for `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant`, else Simplified. */
+const TRADITIONAL = ['hant', 'tw', 'hk', 'mo'];
 
-/** The language's English name, for a prompt: a model reads "Chinese" more surely than `zh-CN`. */
+/** What a tag is read as: its primary subtag, and for Chinese its script as well. */
+function writtenAs(tag: string): string {
+  const parts = tag.toLowerCase().split('-');
+  if (parts[0] !== 'zh') return parts[0] ?? '';
+  return parts.some((part) => TRADITIONAL.includes(part))
+    ? 'zh-hant'
+    : 'zh-hans';
+}
+
+export const sameLanguage = (a: string, b: string): boolean =>
+  writtenAs(a) === writtenAs(b);
+
+/**
+ * The language's English name, for a prompt: a model reads "Chinese" more surely than `zh-CN`, and Chinese by its script,
+ * "Traditional Chinese" rather than "Chinese (Taiwan)".
+ */
 export function languageName(tag: string): string {
+  const written = writtenAs(tag);
+  const named = written.startsWith('zh-') ? written : tag;
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(named) ?? tag;
   } catch {
     return tag;
   }
