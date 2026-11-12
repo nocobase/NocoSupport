@@ -255,7 +255,6 @@ export function ImGroupsSection({
           pagination={false}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
           onRowClick={editable ? (row) => openBinding(row.original) : undefined}
-          emptyMessage={t('imChannel.noGroups')}
         />
       )}
       <AlertDialog

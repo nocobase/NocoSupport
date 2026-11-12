@@ -171,7 +171,6 @@ const enUS = {
     external: 'External',
     internal: 'Internal',
     unbound: 'Not bound',
-    noGroups: 'None yet.',
     fields: {
       name: 'Name',
       kind: 'Type',

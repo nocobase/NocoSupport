@@ -162,7 +162,6 @@ const zhCN: AppResource = {
     external: '外部',
     internal: '内部',
     unbound: '未绑定',
-    noGroups: '还没有。',
     fields: {
       name: '名称',
       kind: '类型',
