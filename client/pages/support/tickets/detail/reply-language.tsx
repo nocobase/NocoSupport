@@ -215,7 +215,7 @@ export function OriginalInBox({
         'flex flex-col text-sm',
         wide
           ? 'gap-3 bg-muted/30 px-4 py-6 md:min-h-full md:px-8'
-          : 'gap-1 border-t border-dashed px-1 pt-2 pb-1',
+          : 'gap-1.5 border-t border-dashed px-1 pt-2 pb-1',
       )}
     >
       {/* One line: what follows is the original, and, at its end, that the box holds a translation and the way back. */}
@@ -223,7 +223,7 @@ export function OriginalInBox({
         <span>
           {t('tickets.original.label', { language: languageName(state.team) })}
         </span>
-        <span className='ml-auto inline-flex flex-wrap items-center gap-x-2'>
+        <span className='ml-auto inline-flex flex-wrap items-center gap-x-1'>
           <SparklesIcon aria-hidden className='size-3.5' />
           <span>
             {t('tickets.replyLanguage.translated', {
