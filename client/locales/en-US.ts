@@ -2418,6 +2418,7 @@ const enUS = {
       neverSignedIn: 'Never signed in',
       needsEmail: 'Add an email first',
       signInWithEmail: 'They sign in with the contact’s email',
+      signsInWithEmail: 'Signs in with their email',
       notEmployed: 'The contact has left; access cannot be turned on',
       companyInactive: 'The company is inactive; access cannot be turned on',
       emailTaken: 'This email is used by another account',

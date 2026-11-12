@@ -41,6 +41,7 @@ import {
   type IssuedPassword,
   IssuedPasswordDialog,
   PortalAccessControl,
+  PortalAccessNote,
 } from './portal-access.js';
 import { GENDERS } from '../values.js';
 
@@ -395,8 +396,6 @@ export function ContactCard({
             id={`${ID}-portal`}
             contact={contact}
             editable={editable}
-            // At the row's end, where a channel's action stands.
-            end
             onSave={(checked) => save('portalAccess', checked)}
             onIssued={setIssued}
           />
@@ -411,6 +410,7 @@ export function ContactCard({
             }}
           />
         </PropertyRow>
+        <PortalAccessNote contact={contact} />
         <ChannelPeople
           contact={contact}
           editable={editable}

@@ -73,7 +73,14 @@ export function PageHeader({
     </h1>
   );
   const describedBy = description ? (
-    <p className='mt-1 line-clamp-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2 sm:line-clamp-none'>
+    <p
+      className={cn(
+        'line-clamp-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:line-clamp-none',
+        // Beside a record's avatar or logo the description is the record's subtitle, set close under its name
+        // (application change); a page's description keeps its distance.
+        media && !compact ? 'mt-0.5' : 'mt-1 sm:mt-2',
+      )}
+    >
       {description}
     </p>
   ) : null;

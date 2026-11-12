@@ -2242,6 +2242,7 @@ const zhCN: AppResource = {
       neverSignedIn: '还没有登录过',
       needsEmail: '请先填写邮箱',
       signInWithEmail: '登录账号就是联系人的邮箱',
+      signsInWithEmail: '用邮箱登录',
       notEmployed: '联系人已离职，不能开通',
       companyInactive: '公司已停用，不能开通',
       emailTaken: '这个邮箱已被其他账号使用',

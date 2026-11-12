@@ -1,6 +1,5 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
 import { type ReactElement, useState } from 'react';
 
 import {
@@ -42,9 +41,11 @@ export interface IssuedPassword {
 }
 
 /**
- * The Can sign in to the customer portal row (portal design §3.7): the switch turns the contact's portal account on (the server answers
- * the initial password once) or off after a confirmation; Reset password asks first and answers a new password. The switch
- * is disabled, with the reason, when the contact has no email or has left; other refusals come back under the row.
+ * The customer portal's row in a contact's Channels (portal design §3.7), at the row's end as a channel's action stands:
+ * Reset password, a text action as the other channels' are, then the switch. The switch turns the contact's portal
+ * account on (the server answers the initial password once) or off after a confirmation; Reset password asks first and
+ * answers a new password. The switch is disabled, with the reason, when the contact has no email or has left; other
+ * refusals come back under the row. How the contact signs in is `PortalAccessNote`, under the whole row.
  */
 export function PortalAccessControl({
   id,
@@ -52,20 +53,16 @@ export function PortalAccessControl({
   editable,
   onSave,
   onIssued,
-  end = false,
 }: {
   readonly id: string;
   readonly contact: Contact;
   readonly editable: boolean;
-  /** The switch at the row's end rather than its start; what is said under it stays at the start. */
-  readonly end?: boolean;
   /** Saves `portalAccess` through the card's inline save; resolves once it settled. */
   readonly onSave: (value: boolean) => Promise<unknown>;
   readonly onIssued: (issued: IssuedPassword) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const format = useTicketFormat();
   const [pending, setPending] = useState<boolean | null>(null);
   const [confirm, setConfirm] = useState<'off' | 'reset' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,7 +78,7 @@ export function PortalAccessControl({
 
   if (!editable)
     return (
-      <span id={id} className={cn('block py-1', end && 'text-right')}>
+      <span id={id} className='block py-1 text-right'>
         {on ? t('contacts.portal.on') : t('contacts.portal.off')}
       </span>
     );
@@ -146,49 +143,32 @@ export function PortalAccessControl({
   );
 
   return (
-    <div className='flex flex-col items-start gap-2 py-1'>
-      <div
-        className={cn('flex min-h-7 items-center', end && 'w-full justify-end')}
-      >
-        {reason ? (
-          <Tooltip>
-            <TooltipTrigger render={<span tabIndex={0} />}>
-              {control}
-            </TooltipTrigger>
-            <TooltipContent>{reason}</TooltipContent>
-          </Tooltip>
-        ) : (
-          control
-        )}
-      </div>
-      {/* Why the switch is off limits is its tooltip, so it is not repeated under it. */}
-      {!reason && contact.email ? (
-        // The account signs in with the contact's own email, so changing that changes how they sign in.
-        <p className='text-xs text-muted-foreground'>
-          {t('contacts.portal.signInWithEmail')}
-        </p>
-      ) : null}
+    // On the label's line, as tall as it, as the other channels' rows are.
+    <div className='flex min-h-7 items-center justify-end gap-3'>
       {on ? (
-        <>
-          <p className='text-xs text-muted-foreground'>
-            {contact.portal?.lastSignInAt
-              ? t('contacts.portal.lastSignIn', {
-                  time: format.dateTime(contact.portal.lastSignInAt),
-                })
-              : t('contacts.portal.neverSignedIn')}
-          </p>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              setConfirmError(undefined);
-              setConfirm('reset');
-            }}
-          >
-            {t('contacts.portal.resetAction')}
-          </Button>
-        </>
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+          onClick={() => {
+            setConfirmError(undefined);
+            setConfirm('reset');
+          }}
+        >
+          {t('contacts.portal.resetAction')}
+        </Button>
       ) : null}
+      {reason ? (
+        <Tooltip>
+          <TooltipTrigger render={<span tabIndex={0} className='flex' />}>
+            {control}
+          </TooltipTrigger>
+          <TooltipContent>{reason}</TooltipContent>
+        </Tooltip>
+      ) : (
+        control
+      )}
       <AlertDialog
         open={confirm !== null}
         onOpenChange={(open) => {
@@ -234,6 +214,33 @@ export function PortalAccessControl({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/**
+ * Under the customer portal's row, across the card from the channel's name: how the contact signs in (the account is
+ * their own email, so changing that changes how they sign in) and when they last did. Nothing while access is off.
+ */
+export function PortalAccessNote({
+  contact,
+}: {
+  readonly contact: Contact;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  if (!contact.portalAccess) return null;
+  return (
+    // In from the edge by the channel's mark and its gap, so it starts under the channel's name; drawn up against the
+    // row, as a second line of it.
+    <p className='-mt-1.5 pb-1 pl-6.5 text-xs text-muted-foreground'>
+      {t('contacts.portal.signsInWithEmail')}
+      {' · '}
+      {contact.portal?.lastSignInAt
+        ? t('contacts.portal.lastSignIn', {
+            time: format.dateTime(contact.portal.lastSignInAt),
+          })
+        : t('contacts.portal.neverSignedIn')}
+    </p>
   );
 }
 

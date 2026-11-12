@@ -519,8 +519,11 @@ describe('contact page', () => {
         name: enUS.contacts.portal.resetAction,
       }),
     ).toBeInTheDocument();
+    // Under the row: how the contact signs in, and that they have not yet.
     expect(
-      within(card).getByText(enUS.contacts.portal.neverSignedIn),
+      within(card).getByText(
+        `${enUS.contacts.portal.signsInWithEmail} · ${enUS.contacts.portal.neverSignedIn}`,
+      ),
     ).toBeInTheDocument();
   });
 
