@@ -1239,7 +1239,7 @@ describe('ticket page', () => {
     ).closest('article')!;
     expect(
       await within(here).findByText(
-        `Support Bot · ${enUS.imChannel.ackStatus.sent}`,
+        `Bot Support Bot · ${enUS.imChannel.ackStatus.sent}`,
       ),
     ).toBeVisible();
     // A file the ticket did not take is named under its message, with why.

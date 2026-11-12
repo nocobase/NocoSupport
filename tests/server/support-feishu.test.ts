@@ -717,7 +717,7 @@ test("each writer's tickets go under the contact they are: made when missing, fo
   expect((await contactOf(fourth)).id).toBe(w.contact.id);
 });
 
-test('a thread continues its ticket both ways, and a finished ticket says so', async ({
+test('a thread continues its ticket both ways, and a finished ticket reopens whenever it is written in', async ({
   app,
   testApp,
   connection,
@@ -745,30 +745,9 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
   });
   expect(replied.status).toBe(201);
   await w.service.drain();
-  // The reply, and since the ticket now waits for the customer, the card asking whether it is solved.
-  expect(sent.length).toBe(before + 2);
-  const reply = sent.at(-2)!;
+  expect(sent.length).toBe(before + 1);
+  const reply = sent.at(-1)!;
   expect(reply.messageId).toBe(root);
-  const card = sent.at(-1)!;
-  expect(card.messageId).toBe(root);
-  expect(card.body.msg_type).toBe('interactive');
-  expect(card.body.reply_in_thread).toBe(true);
-  const elements = JSON.parse(card.body.content as string).body
-    .elements as Body[];
-  expect(elements[0]).toEqual({
-    tag: 'markdown',
-    content: '问题解决了吗？如果已经解决，点下面的按钮结束这张工单。',
-  });
-  expect(elements[1]).toMatchObject({
-    tag: 'button',
-    text: { content: '问题已解决' },
-    behaviors: [
-      {
-        type: 'callback',
-        value: { action: 'resolve', ticketId, language: 'zh-CN' },
-      },
-    ],
-  });
   // The ticket says beside the reply that it went into the group, and from which bot.
   const replyEntry = (replied.body.data.entries as Body[]).find(
     (entry) => entry.type === 'reply',
@@ -797,7 +776,7 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
     content: '内部',
   });
   await w.service.drain();
-  expect(sent.length).toBe(before + 2);
+  expect(sent.length).toBe(before + 1);
 
   // The customer's answer resumes it.
   await w.say('好的', { rootId: root });
@@ -820,7 +799,8 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
   state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(state.status).toBe('open');
 
-  // Past the period it stays finished: refused, told, and the message kept.
+  // Long past the period, a chat thread still cannot be closed: what is written there reopens the ticket, as it is, with
+  // nothing said back.
   state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   await send(w.lead, 'POST', `/lifecycles/tickets/${ticketId}/fire`, {
     transition: 'complete',
@@ -832,101 +812,16 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
     .set({ completedAt: new Date(Date.now() - 365 * 86_400_000) })
     .where('id', '=', ticketId)
     .execute();
+  const quiet = sent.length;
   const late = await w.say('一年后', { rootId: root });
   expect(await ticketOfMessage(connection, late)).toMatchObject({
-    state: 'rejected',
-    reason: 'TICKET_FINISHED',
+    state: 'processed',
+    ticketId,
   });
-  expect(sent.at(-1)!.messageId).toBe(late);
-  expect(sent.at(-1)!.body.content).toContain('已经结束');
-});
-
-test('the customer closes a waiting ticket with the card’s button, in its own group only', async ({
-  app,
-  testApp,
-  connection,
-}) => {
-  const w = await world(testApp, app);
-  const root = await w.open();
-  const { ticketId } = await ticketOfMessage(connection, root);
-  // Answered and waiting for the customer: the card follows the reply. An open ticket's reply has none.
-  const before = sent.length;
-  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: '还需要看一下',
-  });
+  state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(state.status).toBe('open');
   await w.service.drain();
-  expect(sent.length).toBe(before + 1);
-  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: '已修复，请确认',
-    then: { transition: 'pause' },
-  });
-  await w.service.drain();
-  expect(sent.at(-1)!.body.msg_type).toBe('interactive');
-  // In the language the card was written in.
-  const value = { action: 'resolve', ticketId, language: 'zh-CN' };
-
-  // A press in another group, or of another button, changes nothing.
-  expect(
-    await w.service.cardAction({
-      openId: 'ou_customer',
-      tenantKey: null,
-      chatId: 'oc_elsewhere',
-      messageId: 'om_card',
-      value,
-    }),
-  ).toEqual({});
-  expect(
-    await w.service.cardAction({
-      openId: 'ou_customer',
-      tenantKey: null,
-      chatId: w.chatId,
-      messageId: 'om_card',
-      value: { action: 'other', ticketId },
-    }),
-  ).toEqual({});
-  expect(
-    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.status,
-  ).toBe('paused');
-
-  // The press in the ticket's group resolves it, and the card says so.
-  const number = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data
-    .number as number;
-  const answer = {
-    toast: { type: 'success', content: `已确认解决，工单 #${number} 已结束。` },
-    card: {
-      type: 'raw',
-      data: {
-        schema: '2.0',
-        body: {
-          elements: [
-            {
-              tag: 'markdown',
-              content: `已确认解决，工单 #${number} 已结束。`,
-            },
-          ],
-        },
-      },
-    },
-  };
-  const press = {
-    openId: 'ou_customer',
-    tenantKey: null,
-    chatId: w.chatId,
-    messageId: 'om_card',
-    value,
-  };
-  expect(await w.service.cardAction(press)).toEqual(answer);
-  const resolved = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body
-    .data;
-  expect(resolved.status).toBe('done');
-  expect(resolved.substatus.key).toBe('resolved');
-  // Pressed again, it is resolved already: the same answer, nothing more.
-  expect(await w.service.cardAction(press)).toEqual(answer);
-  expect(
-    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.version,
-  ).toBe(resolved.version);
+  expect(sent.length).toBe(quiet);
 });
 
 test('a renamed group takes its new name, from the event or as its ticket is opened', async ({

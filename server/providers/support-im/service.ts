@@ -34,11 +34,7 @@ import {
   withoutFileMarkers,
 } from './files.js';
 import { titleOf } from './title.js';
-import {
-  activeUsers,
-  createTicket,
-  reopenWithinDays,
-} from '../../support/tickets.js';
+import { activeUsers, createTicket } from '../../support/tickets.js';
 
 // A customer group as a channel, whichever service the group is on. Mentioning the bot opens a ticket, and writing in that
 // ticket's thread continues it. What matters is stored the moment it arrives, because these services send it again unless
@@ -70,6 +66,8 @@ export interface ImInbound {
 }
 
 const BACKOFF_MINUTES = [1, 5, 15, 60] as const;
+/** A chat thread's ticket reopens whenever it is written in: a hundred years stands for always. */
+const ALWAYS_REOPEN_DAYS = 36_500;
 const CLAIM_MS = 2 * 60_000;
 const BATCH = 20;
 const RETENTION_DAYS = 30;
@@ -365,6 +363,14 @@ export abstract class ImChannelService {
       .where('attempts', '=', Number(row.attempts))
       .execute();
     return result.updatedCount === 1;
+  }
+
+  private ticketRow(ticketId: string) {
+    return this.root()
+      .query.selectFrom('tickets')
+      .select(['mergedIntoId', 'contactId'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
   }
 
   private async setMessage(id: string, values: Row): Promise<void> {
@@ -844,7 +850,6 @@ export abstract class ImChannelService {
           };
     const actorId = str(app.serviceUserId);
     const runtime = this.runtime();
-    const reopenDays = await reopenWithinDays(runtime, null);
     const thread = await this.scoped('supportImThreads')
       .where('rootMessageId', '=', rootMessageId)
       .executeTakeFirst();
@@ -941,41 +946,19 @@ export abstract class ImChannelService {
       return;
     }
 
-    const ticketId = str(thread.ticketId);
-    const ticket = await this.root()
-      .query.selectFrom('tickets')
-      .select(['mergedIntoId', 'contactId'])
-      .where('id', '=', ticketId)
-      .executeTakeFirst();
-    const refuse = async () => {
-      await this.root().transaction(async (connection) => {
-        await connection.query
-          .updateTable('supportImMessages')
-          .set({
-            state: 'rejected',
-            reason: 'TICKET_FINISHED',
-            ticketId,
-            claimedUntil: null,
-            nextAttemptAt: null,
-          })
-          .where('id', '=', id)
-          .execute();
-        await queueImDelivery(connection, {
-          provider,
-          kind: 'notice',
-          chatId,
-          targetMessageId: messageId,
-          content: await imReply(
-            connection,
-            provider,
-            'finished',
-            (await ticketLanguage(connection, ticketId)) ??
-              scriptLanguage(words),
-          ),
-          ticketId,
-        });
+    // The thread's ticket, or the one it was merged into: what is said in the thread goes on there.
+    let ticketId = str(thread.ticketId);
+    let ticket = await this.ticketRow(ticketId);
+    for (let hops = 0; ticket?.mergedIntoId && hops < 5; hops += 1) {
+      ticketId = str(ticket.mergedIntoId);
+      ticket = await this.ticketRow(ticketId);
+    }
+    // Only a ticket that is gone leaves a message nowhere to go; it stays in the group, recorded as refused.
+    const refuse = () =>
+      this.setMessage(id, {
+        state: 'rejected',
+        reason: 'TICKET_FINISHED',
       });
-    };
     if (!ticket || ticket.mergedIntoId) {
       await refuse();
       return;
@@ -1011,7 +994,9 @@ export abstract class ImChannelService {
           const contact = await person(connection);
           const recorded = await recordCustomerMessage(connection, runtime, {
             ticketId,
-            reopenDays,
+            // A chat thread cannot be closed, so whatever is written in it is heard: a finished ticket reopens however
+            // long ago it finished.
+            reopenDays: ALWAYS_REOPEN_DAYS,
             actorId,
             authorId: contact.userId ? str(contact.userId) : null,
             // The ticket's own contact needs no signature; anyone else in its thread is named.

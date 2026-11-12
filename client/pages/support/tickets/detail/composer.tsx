@@ -45,6 +45,8 @@ import {
 import { sameLanguage, useReplyLanguage } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
+import type { PendingFile } from '../../attachments/use-pending-files.js';
+import { THUMBNAIL_TYPES } from '../../attachments/types.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
   DescriptionEditor,
@@ -871,6 +873,17 @@ export function Composer({
             </p>
           ) : null}
           <AttachFilesField pending={pending} hideButton hideDone />
+          {/* On Feishu a reply's words and images go as one rich text, but any other file can only follow it as a
+              message of its own: said only when a reply holds such a file beside words or images, the one case where
+              the customer sees it split. */}
+          {mode === 'reply' &&
+          ticket.source === 'feishu' &&
+          pending.items.some((item) => !postsWithWords(item)) &&
+          (pending.items.some(postsWithWords) || hasWords(text)) ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('tickets.composer.feishuFilesApart')}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
@@ -970,5 +983,19 @@ export function Composer({
         />
       ) : null}
     </section>
+  );
+}
+
+/** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows the reply on its own. */
+const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
+function postsWithWords(item: PendingFile): boolean {
+  const type = item.record?.mimeType ?? item.file?.type ?? '';
+  return THUMBNAIL_TYPES.has(type) && item.size <= FEISHU_IMAGE_MAX;
+}
+
+/** Whether a reply says anything besides the files written into it. */
+function hasWords(text: string): boolean {
+  return (
+    text.replace(/!?\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, '').trim() !== ''
   );
 }

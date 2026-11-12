@@ -31,8 +31,14 @@ export function ImSentMark({
   const { t } = useTranslation();
   const channel = t(`imChannel.replyMark.channels.${source}`);
   const state = t(`imChannel.ackStatus.${delivery.state}`);
+  // Who the customer sees it from, said as what it is: the channel's bot, or WhatsApp's business account.
   const status = bot
-    ? t('imChannel.replyMark.byBot', { bot, status: state })
+    ? t(
+        ACCOUNT_CHANNELS.has(source)
+          ? 'imChannel.replyMark.byAccount'
+          : 'imChannel.replyMark.byBot',
+        { bot, status: state },
+      )
     : state;
   const hint = t(
     ACCOUNT_CHANNELS.has(source)

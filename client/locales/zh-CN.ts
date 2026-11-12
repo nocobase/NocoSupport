@@ -27,14 +27,11 @@ const zhCN: AppResource = {
         botAdded: '机器人进群：拉进群后群马上出现在飞书群聊里',
         disbanded: '解散群：群解散后自动从飞书群聊里移除',
         chatUpdated: '群配置修改：群改名后，这里的群名跟着更新',
-        cardAction: '卡片回传交互：客户点“问题已解决”按钮时结束工单',
       },
       credentials:
         '在“凭证与基础信息 → 应用凭证”里复制 App ID 和 App Secret，填到下面，选好版本（飞书或 Lark），点“保存并连接”。',
       events:
         '回到开放平台，在“事件与回调 → 事件配置”里把订阅方式改为“使用长连接接收事件”并保存（要等上一步连接成功后才能保存）。再点“添加事件”，添加下面四个事件。',
-      callbacks:
-        '再切到“事件与回调 → 回调配置”，订阅方式同样选“使用长连接接收回调”并保存，点“添加回调”，添加下面这个回调。',
       publish:
         '在“应用发布 → 版本管理与发布”里点“创建版本”：可用范围要包含会拉机器人进群的同事；要进客户的外部群，在“对外共享”里勾选“允许机器人被添加到外部群中使用”（企业需已认证，否则是灰的）。保存后点“申请线上发布”，由管理员审核通过。权限、事件和机器人的改动都要发布新版本后才生效。',
       createGroup:
@@ -172,7 +169,8 @@ const zhCN: AppResource = {
     },
     groupRemoved: '群已移除',
     replyMark: {
-      byBot: '{{bot}} · {{status}}',
+      byBot: '机器人 {{bot}} · {{status}}',
+      byAccount: '企业账号 {{bot}} · {{status}}',
       channels: {
         feishu: '飞书',
         slack: 'Slack',
@@ -226,23 +224,11 @@ const zhCN: AppResource = {
       ackEnabled: '新工单建好后在话题里确认',
       ack: '建单确认',
       ackHint: '新工单建好后发送。{{number}} 会替换成工单编号。',
-      finished: '工单已结束',
-      finishedHint:
-        '客户在已结束、过了重新打开期限的工单里说话时发送，这句话不会进工单。',
       unbound: '尚未确认身份',
       unboundHint: '第一次来信、还没绑定公司的人会收到。',
       filesNotSent: '附件未发出',
       filesNotSentHint:
         '回复里有附件发不出去时，附在回复下面。{{count}} 会替换成附件数量。',
-      resolvePrompt: '请客户确认解决',
-      resolvePromptHint:
-        '工单改为等待客户时，机器人在回复后面发一张带按钮的卡片，问客户问题是否已解决。',
-      resolveButton: '确认解决按钮',
-      resolveButtonHint:
-        '卡片上按钮的文字。客户点了，工单就算客户确认解决，结束。',
-      resolved: '已确认解决',
-      resolvedHint:
-        '客户点按钮后，卡片换成这句话。{{number}} 会替换成工单编号。',
     },
     saved: '已保存',
     company: '公司',
@@ -2808,6 +2794,8 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
+      feishuFilesApart:
+        '飞书话题里，图片和文字发在同一条消息；其他文件放不进去，会在回复后面单独发送。',
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',
       groupRemoved:
         '这张工单来自的{{channel}}群已移除，回复无法送达客户。请用备注记录；机器人重新进群并绑定后，新消息会开新工单。',

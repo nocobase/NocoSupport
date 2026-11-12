@@ -162,12 +162,8 @@ it('sets what the bot says by itself, each text in the language picked, and turn
     ackEnabled: true,
     texts: {
       ack: all('ack'),
-      finished: all('finished'),
       unbound: all('unbound'),
       filesNotSent: all('files'),
-      resolvePrompt: all('prompt'),
-      resolveButton: all('button'),
-      resolved: all('resolved'),
     },
   };
   const api = await setup(manager, connected, [], (call) =>
@@ -183,10 +179,7 @@ it('sets what the bot says by itself, each text in the language picked, and turn
   expect(await screen.findByText('Automatic replies')).toBeTruthy();
   // A group's bot never tells anyone they are not yet recognised.
   expect(screen.queryByText('Not yet recognised')).toBeNull();
-  expect(screen.getByText('Ticket finished')).toBeTruthy();
-  // Feishu's bot asks with a button whether a waiting ticket is solved: what it says is set here too.
-  expect(screen.getByText('Ask the customer to confirm')).toBeTruthy();
-  expect(screen.getByText('Confirm button')).toBeTruthy();
+  expect(screen.getByText('Attachments not sent')).toBeTruthy();
   await user.click(
     screen.getByRole('switch', { name: 'Confirm a new ticket in its thread' }),
   );

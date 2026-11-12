@@ -19,14 +19,7 @@ import { LoadError } from '../load-error.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
-type ReplyText =
-  | 'ack'
-  | 'finished'
-  | 'unbound'
-  | 'filesNotSent'
-  | 'resolvePrompt'
-  | 'resolveButton'
-  | 'resolved';
+type ReplyText = 'ack' | 'unbound' | 'filesNotSent';
 
 interface AutoReplies {
   readonly ackEnabled: boolean;
@@ -106,13 +99,8 @@ function AutoRepliesForm({
   const [busy, setBusy] = useState(false);
   const shown: readonly ReplyText[] = [
     'ack',
-    'finished',
     ...(personal ? (['unbound'] as const) : []),
     'filesNotSent',
-    // Only Feishu's bot asks with a button whether a ticket waiting for the customer is solved.
-    ...(channel === 'feishu'
-      ? (['resolvePrompt', 'resolveButton', 'resolved'] as const)
-      : []),
   ];
 
   async function save(): Promise<void> {
@@ -167,7 +155,7 @@ function AutoRepliesForm({
               number: '{{number}}',
               count: '{{count}}',
             })}
-            rows={text === 'resolveButton' ? 1 : 3}
+            rows={3}
             texts={texts[text]}
             disabled={!editable || (text === 'ack' && !ackEnabled)}
             onChange={(next) =>

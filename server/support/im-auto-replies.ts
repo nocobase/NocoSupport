@@ -14,20 +14,10 @@ import {
 } from './acknowledgements.js';
 
 /**
- * The texts: a new ticket's acknowledgement (`{{number}}`), the word that a finished ticket recorded nothing, what someone
- * writing alone is told until they are recognised, the note under a reply whose files did not go (`{{count}}`), and on
- * Feishu the card asking whether a ticket waiting for the customer is solved: its question, its button, and what it
- * says once someone pressed it (`{{number}}`).
+ * The texts: a new ticket's acknowledgement (`{{number}}`), what someone writing alone is told until they are recognised,
+ * and the note under a reply whose files did not go (`{{count}}`).
  */
-export const IM_REPLY_TEXTS = [
-  'ack',
-  'finished',
-  'unbound',
-  'filesNotSent',
-  'resolvePrompt',
-  'resolveButton',
-  'resolved',
-] as const;
+export const IM_REPLY_TEXTS = ['ack', 'unbound', 'filesNotSent'] as const;
 export type ImReplyText = (typeof IM_REPLY_TEXTS)[number];
 
 /** Texts as given to be kept: any of the four, each in any of the twelve languages. */
@@ -54,32 +44,6 @@ const SHIPPED: Record<ImReplyText, Acks> = {
     'ko-KR':
       '접수되었습니다. 티켓 #{{number}}이(가) 생성되었으며 여기에서 답변드리겠습니다.',
     'ru-RU': 'Получено. Заявка #{{number}} создана, мы ответим здесь.',
-  },
-  finished: {
-    'zh-CN':
-      '这张工单已经结束，这条消息没有记录。如需继续，请 @我 发起新的工单。',
-    'en-US':
-      'This ticket is finished, so this message was not recorded. Mention me to open a new ticket.',
-    'zh-TW':
-      '這張工單已經結束，這則訊息沒有記錄。如需繼續，請 @我 建立新的工單。',
-    'ja-JP':
-      'このチケットはすでに終了しているため、このメッセージは記録されていません。続ける場合は、私をメンションして新しいチケットを作成してください。',
-    'es-ES':
-      'Este ticket ya está cerrado, así que este mensaje no se ha registrado. Mencióname para abrir un ticket nuevo.',
-    'pt-BR':
-      'Este chamado já foi encerrado, então esta mensagem não foi registrada. Mencione-me para abrir um novo chamado.',
-    'fr-FR':
-      'Ce ticket est terminé, ce message n’a donc pas été enregistré. Mentionnez-moi pour ouvrir un nouveau ticket.',
-    'de-DE':
-      'Dieses Ticket ist abgeschlossen, daher wurde diese Nachricht nicht erfasst. Erwähnen Sie mich, um ein neues Ticket zu eröffnen.',
-    'vi-VN':
-      'Phiếu hỗ trợ này đã kết thúc nên tin nhắn này không được ghi nhận. Hãy nhắc đến tôi để tạo phiếu mới.',
-    'id-ID':
-      'Tiket ini sudah selesai, jadi pesan ini tidak dicatat. Sebut saya untuk membuat tiket baru.',
-    'ko-KR':
-      '이 티켓은 이미 종료되어 이 메시지는 기록되지 않았습니다. 새 티켓을 만들려면 저를 멘션해 주세요.',
-    'ru-RU':
-      'Эта заявка уже закрыта, поэтому сообщение не сохранено. Упомяните меня, чтобы создать новую заявку.',
   },
   unbound: {
     'zh-CN': '已收到你的消息，我们确认后会尽快回复你。',
@@ -127,58 +91,6 @@ const SHIPPED: Record<ImReplyText, Acks> = {
     'ru-RU':
       '(Вложений, не отправленных с этим сообщением: {{count}}. Запросите их у поддержки.)',
   },
-  resolvePrompt: {
-    'zh-CN': '问题解决了吗？如果已经解决，点下面的按钮结束这张工单。',
-    'en-US':
-      'Is your issue solved? If it is, press the button below to close this ticket.',
-    'zh-TW': '問題解決了嗎？如果已經解決，點下面的按鈕結束這張工單。',
-    'ja-JP':
-      '問題は解決しましたか？解決していれば、下のボタンを押してこのチケットを終了してください。',
-    'es-ES':
-      '¿Se ha resuelto tu problema? Si es así, pulsa el botón de abajo para cerrar este ticket.',
-    'pt-BR':
-      'Seu problema foi resolvido? Se sim, toque no botão abaixo para encerrar este chamado.',
-    'fr-FR':
-      'Votre problème est-il résolu ? Si oui, appuyez sur le bouton ci-dessous pour clore ce ticket.',
-    'de-DE':
-      'Ist Ihr Problem gelöst? Wenn ja, schließen Sie dieses Ticket mit der Schaltfläche unten.',
-    'vi-VN':
-      'Vấn đề của bạn đã được giải quyết chưa? Nếu rồi, hãy nhấn nút bên dưới để đóng phiếu này.',
-    'id-ID':
-      'Apakah masalah Anda sudah selesai? Jika ya, tekan tombol di bawah untuk menutup tiket ini.',
-    'ko-KR':
-      '문제가 해결되었나요? 해결되었다면 아래 버튼을 눌러 이 티켓을 종료해 주세요.',
-    'ru-RU':
-      'Ваш вопрос решён? Если да, нажмите кнопку ниже, чтобы закрыть заявку.',
-  },
-  resolveButton: {
-    'zh-CN': '问题已解决',
-    'en-US': 'It is solved',
-    'zh-TW': '問題已解決',
-    'ja-JP': '解決しました',
-    'es-ES': 'Está resuelto',
-    'pt-BR': 'Foi resolvido',
-    'fr-FR': 'C’est résolu',
-    'de-DE': 'Ist gelöst',
-    'vi-VN': 'Đã giải quyết',
-    'id-ID': 'Sudah selesai',
-    'ko-KR': '해결되었습니다',
-    'ru-RU': 'Решено',
-  },
-  resolved: {
-    'zh-CN': '已确认解决，工单 #{{number}} 已结束。',
-    'en-US': 'Confirmed solved. Ticket #{{number}} is closed.',
-    'zh-TW': '已確認解決，工單 #{{number}} 已結束。',
-    'ja-JP': '解決を確認しました。チケット #{{number}} は終了しました。',
-    'es-ES': 'Resuelto. El ticket #{{number}} está cerrado.',
-    'pt-BR': 'Resolvido. O chamado #{{number}} foi encerrado.',
-    'fr-FR': 'Résolu. Le ticket #{{number}} est clos.',
-    'de-DE': 'Als gelöst bestätigt. Ticket #{{number}} ist geschlossen.',
-    'vi-VN': 'Đã xác nhận giải quyết. Phiếu #{{number}} đã đóng.',
-    'id-ID': 'Dikonfirmasi selesai. Tiket #{{number}} sudah ditutup.',
-    'ko-KR': '해결이 확인되었습니다. 티켓 #{{number}}이(가) 종료되었습니다.',
-    'ru-RU': 'Решение подтверждено. Заявка #{{number}} закрыта.',
-  },
 };
 
 /** The text NocoSupport ships for an automatic reply in a language. */
@@ -204,9 +116,21 @@ const parse = (value: unknown): unknown => {
   }
 };
 
-/** The kept texts, each one left out or emptied read as shipped. */
+/**
+ * The kept texts, each one left out or emptied read as shipped. Texts no longer sent, kept before they were dropped,
+ * are passed over.
+ */
 export function completeImReplies(stored: unknown): Record<ImReplyText, Acks> {
-  const own = ImReplyTexts.safeParse(parse(stored) ?? {});
+  const raw = parse(stored);
+  const known =
+    typeof raw === 'object' && raw !== null
+      ? Object.fromEntries(
+          Object.entries(raw).filter(([text]) =>
+            (IM_REPLY_TEXTS as readonly string[]).includes(text),
+          ),
+        )
+      : {};
+  const own = ImReplyTexts.safeParse(known);
   const kept = own.success ? own.data : {};
   return Object.fromEntries(
     IM_REPLY_TEXTS.map((text) => [

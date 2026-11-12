@@ -73,6 +73,7 @@ const pausable = {
 async function renderComposer(
   files?: ReturnType<typeof fakeFileRepositories>,
   withPause = false,
+  shown: TicketDetail = ticket,
 ) {
   const view = await renderSupport(
     <Routes>
@@ -80,7 +81,7 @@ async function renderComposer(
         path='/tickets/all/t-1'
         element={
           <Composer
-            ticket={withPause ? pausable : ticket}
+            ticket={withPause ? pausable : shown}
             pausedDefault={withPause ? waitingCustomer : undefined}
             onPosted={() => undefined}
             onStale={() => undefined}
@@ -157,6 +158,43 @@ beforeEach(() => {
 });
 
 describe('composer files', () => {
+  it('says on a Feishu ticket, only when a reply mixes them, that a file other than an image follows it on its own', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'feishu',
+    } as TicketDetail);
+    const hint = () =>
+      screen.queryByText(enUS.tickets.composer.feishuFilesApart);
+    // A file alone goes as one message: nothing to say.
+    await user.upload(input(), file('log.txt'));
+    await textHolds('log.txt');
+    expect(hint()).not.toBeInTheDocument();
+    // With an image beside it, the image goes in the rich text and the file after it.
+    await user.upload(input(), file('screen.png', 10, 'image/png'));
+    await textHolds('screen.png');
+    expect(hint()).toBeVisible();
+    // A note stays here, so it says nothing of Feishu.
+    await user.click(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
+    );
+    expect(hint()).not.toBeInTheDocument();
+  });
+
+  it('says it too when a file goes beside words', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'feishu',
+    } as TicketDetail);
+    await user.type(screen.getByRole('textbox'), '日志在这里');
+    await user.upload(input(), file('log.txt'));
+    await textHolds('log.txt');
+    expect(
+      screen.getByText(enUS.tickets.composer.feishuFilesApart),
+    ).toBeVisible();
+  });
+
   it('uploads a file into the text, says who sees it, and sends it with the note even without words', async () => {
     const user = userEvent.setup();
     await renderComposer();

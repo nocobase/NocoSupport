@@ -33,15 +33,11 @@ const enUS = {
         disbanded: 'Take a disbanded group off Feishu groups',
         chatUpdated:
           'Group settings changed: a renamed group shows its new name here',
-        cardAction:
-          'Card action: closes the ticket when the customer presses “It is solved”',
       },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
         'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these four events.',
-      callbacks:
-        'Then open “Events & Callbacks → Callback configuration”, choose “Receive callbacks through persistent connection” and save, click “Add callback”, and add the callback below.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       createGroup:
@@ -184,7 +180,8 @@ const enUS = {
     },
     groupRemoved: 'Group removed',
     replyMark: {
-      byBot: '{{bot}} · {{status}}',
+      byBot: 'Bot {{bot}} · {{status}}',
+      byAccount: 'Business account {{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -242,24 +239,12 @@ const enUS = {
       ack: 'New ticket confirmation',
       ackHint:
         'Sent when a ticket is opened. {{number}} becomes the ticket number.',
-      finished: 'Ticket finished',
-      finishedHint:
-        'Sent when a customer writes on a ticket finished past its reopen period; what they wrote does not reach the ticket.',
       unbound: 'Not yet recognised',
       unboundHint:
         'Sent to someone writing in for the first time, until they are bound to a company.',
       filesNotSent: 'Attachments not sent',
       filesNotSentHint:
         'Added under a reply whose attachments could not go. {{count}} becomes how many.',
-      resolvePrompt: 'Ask the customer to confirm',
-      resolvePromptHint:
-        'When a ticket starts waiting for the customer, the bot follows the reply with a card asking whether the issue is solved, with a button.',
-      resolveButton: 'Confirm button',
-      resolveButtonHint:
-        'The button on the card. When the customer presses it, the ticket is resolved as confirmed by the customer.',
-      resolved: 'Confirmed',
-      resolvedHint:
-        'What the card says once the customer pressed the button. {{number}} becomes the ticket number.',
     },
     saved: 'Saved',
     company: 'Company',
@@ -3017,6 +3002,8 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
+      feishuFilesApart:
+        'In the Feishu topic, images go in the same message as the words; other files cannot, so they follow the reply as messages of their own.',
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
       groupRemoved:

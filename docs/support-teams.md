@@ -5,7 +5,7 @@ Customers open and follow tickets from a Teams channel, and support answers from
 ## How it works
 
 - Someone in a bound channel mentions the bot: that opens a ticket, and the bot answers in the thread with its number.
-- Whatever reaches the bot from that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket, reopens a finished one within the reopen period, and is refused with a note after it.
+- Whatever reaches the bot from that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket and reopens a finished one, however long ago it finished: a thread cannot be closed, so what is written there is always heard. A ticket merged into another goes on there.
 - A support reply on the ticket goes back into the thread, in Markdown. Internal notes do not.
 - Other conversation in the channel is dropped on arrival and never stored.
 
@@ -31,6 +31,6 @@ Then mention the bot in a channel. The channel appears under Service > Channels 
 - **Attachments.** Files do not cross in either direction. A customer's file is noted in the message; a reply's attachments are mentioned by count.
 - **Long replies.** Teams takes about 80 KB in a message; a longer reply is cut there.
 - **Mentions.** A reply pings nobody, whatever its words say.
-- **Automatic replies.** What the bot says by itself is set under Automatic replies on this page: a new ticket's confirmation, which can be turned off, the note that a finished ticket recorded nothing, and the note under a reply whose attachments did not go. Each is kept in twelve languages, as a mailbox's acknowledgement is, and the customer gets the one in their language: the ticket's, else the agents' reading of it while translating is on, else the script it is plainly written in; English when none of these says. What the channel itself writes onto a ticket, such as "(sent a file)", is in the team's working language.
+- **Automatic replies.** What the bot says by itself is set under Automatic replies on this page: a new ticket's confirmation, which can be turned off, and the note under a reply whose attachments did not go. Each is kept in twelve languages, as a mailbox's acknowledgement is, and the customer gets the one in their language: the ticket's, else the agents' reading of it while translating is on, else the script it is plainly written in; English when none of these says. What the channel itself writes onto a ticket, such as "(sent a file)", is in the team's working language.
 - **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows in Teams channels with a way to try again. A reply that cannot be sent is retried the same way when Microsoft asks for that (statuses 412, 429, 502, 503, 504), and otherwise tells the ticket's owner at once; it can be sent again from the ticket. Teams has no way to mark a send as a repeat, so if its answer is lost a reply can appear twice.
 - **Downtime.** Microsoft does not keep what it could not deliver for long. What is written while the application is down may need writing again.

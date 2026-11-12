@@ -73,10 +73,6 @@ export function feishuSteps(
         { value: 'im.chat.updated_v1', note: 'chatUpdated' },
       ],
     },
-    {
-      key: 'callbacks',
-      copy: [{ value: 'card.action.trigger', note: 'cardAction' }],
-    },
     'publish',
   ]);
   return [
