@@ -116,19 +116,18 @@ export function ReplyLanguageControls({
         align='end'
         alignItemWithTrigger={false}
       >
-        {state.source === 'person' ? (
-          // First: handing the choice back to the agent, which reads it from the customer's messages.
-          <>
-            <SelectGroup>
+        {/* One group, the rule within it: the same air above and below every choice, the first one too. */}
+        <SelectGroup>
+          {state.source === 'person' ? (
+            // First: handing the choice back to the agent, which reads it from the customer's messages.
+            <>
               <SelectItem value={FOUND}>
                 <SparklesIcon className='text-muted-foreground' />
                 {t('tickets.replyLanguage.found')}
               </SelectItem>
-            </SelectGroup>
-            <SelectSeparator />
-          </>
-        ) : null}
-        <SelectGroup>
+              <SelectSeparator />
+            </>
+          ) : null}
           {state.languages.map((tag) => (
             <SelectItem key={tag} value={tag}>
               {languageName(tag)}
