@@ -209,7 +209,10 @@ interface MentionListState {
 const CONTENT_CLASS = cn(
   'min-h-16 px-3 py-2 text-sm leading-6 wrap-anywhere outline-none',
   '[&_p:not(:first-child)]:mt-2 [&_:is(h1,h2,h3):not(:first-child)]:mt-3 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold',
-  '[&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_ul[data-type=taskList]]:ml-0 [&_ul[data-type=taskList]]:list-none',
+  // Lists as `MarkdownView` draws them: bullets and numbers in the primary colour, numbers aligned.
+  '[&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_ul_ul]:list-[circle] [&_:is(ul,ol):not(:first-child)]:mt-2 [&_li]:pl-1',
+  '[&_ul]:marker:text-primary [&_ol]:marker:font-medium [&_ol]:marker:text-primary [&_ol]:marker:tabular-nums',
+  '[&_ul[data-type=taskList]]:ml-0 [&_ul[data-type=taskList]]:list-none',
   '[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground',
   '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs',
   '[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0',

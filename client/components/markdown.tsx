@@ -103,10 +103,17 @@ const components: Components = {
     ),
   p: ({ node: _node, ...props }) => <p {...props} className='break-words' />,
   ul: ({ node: _node, ...props }) => (
-    <ul {...props} className='list-disc pl-5' />
+    // Bullets and numbers in the primary colour, numbers aligned: as the editor draws them.
+    <ul
+      {...props}
+      className='list-disc pl-5 marker:text-primary [&_ul]:list-[circle] [&>li]:pl-1'
+    />
   ),
   ol: ({ node: _node, ...props }) => (
-    <ol {...props} className='list-decimal pl-5' />
+    <ol
+      {...props}
+      className='list-decimal pl-5 marker:font-medium marker:text-primary marker:tabular-nums [&>li]:pl-1'
+    />
   ),
   blockquote: ({ node: _node, ...props }) => (
     <blockquote
