@@ -767,7 +767,7 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
   // Headed by the colleague who wrote it: the bot posts it, the customer sees a person answered.
   expect(JSON.parse(reply.body.content as string)).toEqual({
     zh_cn: {
-      title: w.lead.user.name,
+      title: `${w.lead.user.name}:`,
       content: [[{ tag: 'md', text: '**请确认**' }]],
     },
   });
@@ -1206,7 +1206,7 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   expect(new Set(out.map((message) => message.body.uuid)).size).toBe(3);
   expect(JSON.parse(out[0].body.content as string)).toEqual({
     zh_cn: {
-      title: expect.stringMatching(/\S/u),
+      title: expect.stringMatching(/\S:$/u),
       content: [[{ tag: 'md', text: '请看附件' }]],
     },
   });

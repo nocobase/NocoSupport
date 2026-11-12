@@ -270,14 +270,15 @@ export class SupportFeishuService extends ImChannelService {
   ): Promise<string> {
     const gateway = this.gatewayOf(app);
     const sent: string[] = [];
-    // Headed by who wrote it, when the outbox signed it: the bot posts it, the customer sees a person answered.
+    // Headed by who wrote it, as "Name:", when the outbox signed it: the bot posts it, the customer sees a person
+    // answered.
     const signedBy = (target.payload as { signedBy?: unknown } | null)
       ?.signedBy;
     if (target.text.trim())
       sent.push(
         await gateway.reply({
           ...target,
-          title: typeof signedBy === 'string' ? signedBy : undefined,
+          title: typeof signedBy === 'string' ? `${signedBy}:` : undefined,
         }),
       );
     const fileIds = (target.payload as { fileIds?: unknown } | null)?.fileIds;
