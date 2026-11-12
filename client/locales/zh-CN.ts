@@ -288,7 +288,7 @@ const zhCN: AppResource = {
   github: {
     title: 'GitHub',
     description:
-      '任务可以跟随 GitHub 上的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。',
+      '任务可以在 GitHub 上新建 Issue，或跟随已有的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。',
     connection: '连接',
     token: '令牌',
     tokenRequired: '请输入令牌。',
@@ -329,7 +329,7 @@ const zhCN: AppResource = {
   linear: {
     title: 'Linear',
     description:
-      '任务可以跟随 Linear 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
+      '任务可以在 Linear 上新建 Issue，或跟随已有的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
     connection: '连接',
     token: 'API Key',
     tokenRequired: '请输入 API Key。',
@@ -369,7 +369,7 @@ const zhCN: AppResource = {
   jira: {
     title: 'Jira',
     description:
-      '任务可以跟随 Jira 上的工作项：标题、描述和状态以它为准，它进入“完成”类的状态后会通知关联工单的负责人。',
+      '任务可以在 Jira 上新建工作项，或跟随已有的工作项：标题、描述和状态以它为准，它进入“完成”类的状态后会通知关联工单的负责人。',
     connection: '连接',
     site: '站点地址',
     sitePlaceholder: 'acme.atlassian.net',
@@ -411,7 +411,7 @@ const zhCN: AppResource = {
   studio: {
     title: 'NocoStudio',
     description:
-      '任务可以跟随 NocoStudio 上的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
+      '任务可以在 NocoStudio 上新建 Issue，或跟随已有的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
     connection: '连接',
     server: '服务器地址',
     serverPlaceholder: 'studio.example.com/main',
@@ -1520,7 +1520,8 @@ const zhCN: AppResource = {
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
   integrations: {
-    description: '让任务跟随其他系统里的事项：那边完成了，任务也随之完成。',
+    description:
+      '让任务在其他系统里新建或跟随事项：那边完成了，任务也随之完成。',
     status: {
       connected: '已连接',
       off: '已关闭',
@@ -1534,21 +1535,22 @@ const zhCN: AppResource = {
     studio: {
       name: 'NocoStudio',
       description:
-        '任务可以跟随 NocoStudio 上的 Issue，它完成或取消后任务即完成。',
+        '任务可以在 NocoStudio 上新建或跟随 Issue，它完成或取消后任务即完成。',
       summary: '账号 {{name}}。',
     },
     linear: {
       name: 'Linear',
-      description: '任务可以跟随 Linear 上的 Issue，它完成后任务即完成。',
+      description: '任务可以在 Linear 上新建或跟随 Issue，它完成后任务即完成。',
       summary: '账号 {{name}}。',
     },
     jira: {
       name: 'Jira',
-      description: '任务可以跟随 Jira 上的工作项，它完成后任务即完成。',
+      description: '任务可以在 Jira 上新建或跟随工作项，它完成后任务即完成。',
       summary: '账号 {{name}}。',
     },
     github: {
-      description: '任务可以跟随 GitHub 上的 Issue 或 PR，它关闭后任务即完成。',
+      description:
+        '任务可以在 GitHub 上新建 Issue，或跟随 Issue 或 PR，它关闭后任务即完成。',
       summary: '账号 {{name}}。',
     },
   },
@@ -1682,7 +1684,7 @@ const zhCN: AppResource = {
       workflows: '工单、任务和审批的工作流，以及每次运行记录。',
       attachments: '允许上传哪些文件，以及已上传的所有文件。',
       channels: '工单从哪里进来：邮箱、聊天应用、网页表单和 API。',
-      integrations: '任务跟随的外部系统，例如 GitHub issue。',
+      integrations: '任务新建或跟随事项的外部系统，例如 GitHub issue。',
       helpCenter: '把公开知识空间开放为任何人可读的帮助中心，以及它的地址。',
       agent: '哪些 Agent 处理工单、使用哪个模型、可以做什么。',
       models: 'Agent 调用的 AI 模型服务及其密钥。',

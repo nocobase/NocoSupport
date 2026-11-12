@@ -305,7 +305,7 @@ const enUS = {
   github: {
     title: 'GitHub',
     description:
-      'A task can follow an issue or a pull request on GitHub: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes.',
+      'A task can open a new issue on GitHub, or follow an existing issue or pull request: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes.',
     connection: 'Connection',
     token: 'Token',
     tokenRequired: 'Enter the token.',
@@ -347,7 +347,7 @@ const enUS = {
   linear: {
     title: 'Linear',
     description:
-      'A task can follow an issue on Linear: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it is completed or canceled.',
+      'A task can open a new issue on Linear, or follow an existing one: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it is completed or canceled.',
     connection: 'Connection',
     token: 'API key',
     tokenRequired: 'Enter the API key.',
@@ -389,7 +389,7 @@ const enUS = {
   jira: {
     title: 'Jira',
     description:
-      'A task can follow a work item on Jira: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it reaches a status in the Done category.',
+      'A task can open a new work item on Jira, or follow an existing one: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it reaches a status in the Done category.',
     connection: 'Connection',
     site: 'Site',
     sitePlaceholder: 'acme.atlassian.net',
@@ -432,7 +432,7 @@ const enUS = {
   studio: {
     title: 'NocoStudio',
     description:
-      'A task can follow a NocoStudio issue: its title, description and status come from there, and the owners of its linked tickets are told when it is done or cancelled.',
+      'A task can open a new issue on NocoStudio, or follow an existing one: its title, description and status come from there, and the owners of its linked tickets are told when it is done or cancelled.',
     connection: 'Connection',
     server: 'Server address',
     serverPlaceholder: 'studio.example.com/main',
@@ -1643,7 +1643,7 @@ const enUS = {
   // written here replaces the system group of the same name rather than merging with it.
   integrations: {
     description:
-      'Let a task follow an item in another system: when it is done there, the task is done too.',
+      'Let a task open or follow an item in another system: when it is done there, the task is done too.',
     status: {
       connected: 'Connected',
       off: 'Off',
@@ -1657,24 +1657,24 @@ const enUS = {
     studio: {
       name: 'NocoStudio',
       description:
-        'A task can follow a NocoStudio issue, and is done when it is done or cancelled.',
+        'A task can open or follow a NocoStudio issue, and is done when it is done or cancelled.',
       summary: 'Account {{name}}.',
     },
     linear: {
       name: 'Linear',
       description:
-        'A task can follow a Linear issue, and is done when it is completed.',
+        'A task can open or follow a Linear issue, and is done when it is completed.',
       summary: 'Signed in as {{name}}.',
     },
     jira: {
       name: 'Jira',
       description:
-        'A task can follow a Jira work item, and is done when it is done there.',
+        'A task can open or follow a Jira work item, and is done when it is done there.',
       summary: 'Signed in as {{name}}.',
     },
     github: {
       description:
-        'A task can follow a GitHub issue or pull request, and is done when it closes.',
+        'A task can open a GitHub issue, or follow an issue or pull request, and is done when it closes.',
       summary: 'Signed in as {{name}}.',
     },
   },
@@ -1821,7 +1821,8 @@ const enUS = {
       attachments: 'What files may be attached, and every file that has been.',
       channels:
         'Where tickets come in: mailboxes, chat apps, the web form and the API.',
-      integrations: 'Other systems tasks follow, such as GitHub issues.',
+      integrations:
+        'Other systems tasks open or follow items in, such as GitHub issues.',
       helpCenter:
         'Open the Public knowledge space as a help center anyone can read, and its address.',
       agent:
