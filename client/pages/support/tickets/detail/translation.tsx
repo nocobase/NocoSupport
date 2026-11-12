@@ -5,6 +5,7 @@ import { type ReactElement, useState } from 'react';
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+import { cn } from 'cn';
 
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import type { AttachedFile } from '../../attachments/types.js';
@@ -85,8 +86,12 @@ export function TranslationBlock({
         >
           {pending ? t('tickets.translation.pending') : from}
         </span>
-        <span className='ml-auto flex shrink-0 items-center gap-3'>
-          {onRetry && !pending ? (
+        {onRetry && !pending ? (
+          // Beside where it came from, as something done to the translation; folding it away stays at the far end.
+          <>
+            <span aria-hidden className='shrink-0'>
+              ·
+            </span>
             <Button
               type='button'
               variant='link'
@@ -96,20 +101,18 @@ export function TranslationBlock({
             >
               {t('tickets.translation.retry')}
             </Button>
-          ) : null}
-          <Button
-            type='button'
-            variant='link'
-            size='sm'
-            className={quiet}
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
-            {open
-              ? t('tickets.translation.hide')
-              : t('tickets.translation.show')}
-          </Button>
-        </span>
+          </>
+        ) : null}
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className={cn(quiet, 'ml-auto')}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? t('tickets.translation.hide') : t('tickets.translation.show')}
+        </Button>
       </div>
       {open ? (
         // The earlier translation, dimmed while the new one is on its way.
