@@ -2794,6 +2794,10 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
+      chatTakesNoFiles:
+        '附件不会发到{{channel}}：客户只会看到文字，和一句“另有几个附件未随消息发送”。需要给客户文件的话，请换用链接或其他方式。',
+      feishuFileTooLarge:
+        '超过 30 MB 的文件发不到飞书：客户只会看到一句“另有几个附件未随消息发送”。',
       feishuFilesApart:
         '飞书话题里，图片和文字发在同一条消息；其他文件放不进去，会在回复后面单独发送。',
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',

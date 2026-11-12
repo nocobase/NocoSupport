@@ -3002,6 +3002,10 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
+      chatTakesNoFiles:
+        'Attachments do not go to {{channel}}: the customer sees the words and a note that some attachments were not sent. To give them a file, use a link or another way.',
+      feishuFileTooLarge:
+        'Files over 30 MB do not go to Feishu: the customer sees a note that some attachments were not sent.',
       feishuFilesApart:
         'In the Feishu topic, images go in the same message as the words; other files cannot, so they follow the reply as messages of their own.',
       replyUnavailable:

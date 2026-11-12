@@ -181,6 +181,27 @@ describe('composer files', () => {
     expect(hint()).not.toBeInTheDocument();
   });
 
+  it('warns before a reply sends files to a chat that takes none', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'slack',
+    } as TicketDetail);
+    const warning = () =>
+      screen.queryByText(
+        enUS.tickets.composer.chatTakesNoFiles.replace('{{channel}}', 'Slack'),
+      );
+    expect(warning()).not.toBeInTheDocument();
+    await user.upload(input(), file('log.txt'));
+    await textHolds('log.txt');
+    expect(warning()).toBeVisible();
+    // A note stays here: nothing to warn of.
+    await user.click(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
+    );
+    expect(warning()).not.toBeInTheDocument();
+  });
+
   it('says it too when a file goes beside words', async () => {
     const user = userEvent.setup();
     await renderComposer(undefined, false, {

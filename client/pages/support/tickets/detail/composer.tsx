@@ -884,6 +884,22 @@ export function Composer({
               {t('tickets.composer.feishuFilesApart')}
             </p>
           ) : null}
+          {/* Said before sending, rather than told the customer afterwards: a chat that takes no files from us gets the
+              words alone and a count of what did not come, and Feishu takes none over 30 MB. */}
+          {mode === 'reply' && pending.items.length > 0 ? (
+            WORDS_ONLY_CHATS.has(ticket.source) ? (
+              <p className='text-sm text-(--status-warning)'>
+                {t('tickets.composer.chatTakesNoFiles', {
+                  channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+                })}
+              </p>
+            ) : ticket.source === 'feishu' &&
+              pending.items.some((item) => item.size > FEISHU_FILE_MAX) ? (
+              <p className='text-sm text-(--status-warning)'>
+                {t('tickets.composer.feishuFileTooLarge')}
+              </p>
+            ) : null
+          ) : null}
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
@@ -988,6 +1004,16 @@ export function Composer({
 
 /** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows the reply on its own. */
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
+/** The largest file Feishu takes into a thread. */
+const FEISHU_FILE_MAX = 30 * 1024 * 1024;
+/** The chats a reply reaches as words alone: their files stay here, and the customer is told how many. */
+const WORDS_ONLY_CHATS: ReadonlySet<string> = new Set([
+  'slack',
+  'discord',
+  'teams',
+  'whatsapp',
+  'wechat',
+]);
 function postsWithWords(item: PendingFile): boolean {
   const type = item.record?.mimeType ?? item.file?.type ?? '';
   return THUMBNAIL_TYPES.has(type) && item.size <= FEISHU_IMAGE_MAX;
