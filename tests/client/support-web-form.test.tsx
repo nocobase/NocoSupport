@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import enUS from '../../client/locales/en-US.js';
 import FormRequestDetailPage from '../../client/pages/support/form-requests/detail.js';
 import FormRequestsPage from '../../client/pages/support/form-requests/index.js';
 import WebFormPage from '../../client/pages/support/web-form/index.js';
@@ -132,7 +133,9 @@ it('will not open the form without a mailbox, and sends the version it read', as
           }
         : undefined,
   );
-  await user.click(await screen.findByRole('switch'));
+  await user.click(
+    await screen.findByRole('switch', { name: enUS.webForm.enabled }),
+  );
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(
     await screen.findByText('Choose a mailbox before opening the form'),
@@ -157,7 +160,16 @@ it('will not open the form without a mailbox, and sends the version it read', as
   expect(
     api.mock.calls.find(([call]) => (call as ApiCall).method === 'PUT')?.[0]
       .json,
-  ).toEqual({ version: 2, values: { enabled: true, mailboxId: 'm1' } });
+  ).toEqual({
+    version: 2,
+    values: {
+      enabled: true,
+      mailboxId: 'm1',
+      // Never written yet: off, with the suggested words to start from.
+      acknowledge: false,
+      ack: enUS.webForm.defaultAck,
+    },
+  });
 });
 
 it('says what to do when there is no mailbox yet', async () => {

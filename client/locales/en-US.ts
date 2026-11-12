@@ -1051,6 +1051,14 @@ const enUS = {
     noMailbox:
       'There is no enabled mailbox yet. Set one up under Support mailboxes first.',
     mailboxRequired: 'Choose a mailbox before opening the form',
+    acknowledge: 'Acknowledgement',
+    ackHint:
+      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. With customer messages translated, it is translated into their language before it is sent, and sent as written when that cannot be done.',
+    sendAck: 'Send an acknowledgement once the ticket is made',
+    ackContent: 'Message',
+    ackRequired: 'Write the acknowledgement',
+    defaultAck:
+      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
     address: 'Address of the form',
     addressHint:
       'Link to this from your website or a help page. It takes no attachments.',
@@ -1316,7 +1324,7 @@ const enUS = {
       'One per line: a full address such as alerts@vendor.com, or @domain such as @newsletter.com for every address at that domain (not its subdomains).',
     ignoredSendersInvalid: 'Not an address or @domain: {{lines}}',
     ackHint:
-      'Optionally confirm receipt with the new ticket number. With customer messages translated, it is translated into the language the customer wrote in before it is sent, and sent as written when that cannot be done.',
+      'Optionally confirm receipt of a new mail with its ticket’s number; the web form’s acknowledgement is set with the web form. With customer messages translated, it is translated into the language the customer wrote in before it is sent, and sent as written when that cannot be done.',
     sendAck: 'Send an acknowledgement for new tickets',
     ackOn: 'Sent for new tickets',
     ackOff: 'Not sent',

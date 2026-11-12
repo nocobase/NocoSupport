@@ -115,6 +115,13 @@ export type HelpCenterSettings = z.infer<typeof HelpCenterSettings>;
 export const WebFormSettings = z.strictObject({
   enabled: z.boolean(),
   mailboxId: z.string().min(1).max(36).nullable(),
+  /**
+   * Whether a ticket made from the form sends whoever filled it in an acknowledgement with its number, from the form's
+   * mailbox: the form's own, apart from the mailbox's for mail, which answers people who wrote rather than filled in.
+   */
+  acknowledge: z.boolean().default(false),
+  /** Its text, `{{number}}` the ticket's number; empty sends nothing. */
+  ack: z.string().max(10000).default(''),
 });
 export type WebFormSettings = z.infer<typeof WebFormSettings>;
 
@@ -213,7 +220,12 @@ export const SETTINGS = {
   },
   webForm: {
     schema: WebFormSettings,
-    defaults: { enabled: false, mailboxId: null } satisfies WebFormSettings,
+    defaults: {
+      enabled: false,
+      mailboxId: null,
+      acknowledge: false,
+      ack: '',
+    } satisfies WebFormSettings,
   },
   uploads: {
     schema: UploadSettings,

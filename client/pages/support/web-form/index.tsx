@@ -25,6 +25,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
+import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
@@ -37,6 +38,8 @@ interface Setting {
   readonly values: {
     readonly enabled: boolean;
     readonly mailboxId: string | null;
+    readonly acknowledge?: boolean;
+    readonly ack?: string;
   };
 }
 interface Mailbox {
@@ -108,6 +111,14 @@ function Form({
   const href = useHref('/support-request');
   const [enabled, setEnabled] = useState(setting.values.enabled);
   const [mailboxId, setMailboxId] = useState(setting.values.mailboxId);
+  const [acknowledge, setAcknowledge] = useState(
+    setting.values.acknowledge ?? false,
+  );
+  // Never written yet: the suggested words, in the reader's language, to start from.
+  const [ack, setAck] = useState(
+    () =>
+      setting.values.ack || t('webForm.defaultAck', { number: '{{number}}' }),
+  );
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -116,13 +127,20 @@ function Form({
       setError(t('webForm.mailboxRequired'));
       return;
     }
+    if (acknowledge && !ack.trim()) {
+      setError(t('webForm.ackRequired'));
+      return;
+    }
     setError(undefined);
     setBusy(true);
     try {
       await api.request({
         path: 'supportSettings/webForm',
         method: 'PUT',
-        json: { version: setting.version, values: { enabled, mailboxId } },
+        json: {
+          version: setting.version,
+          values: { enabled, mailboxId, acknowledge, ack },
+        },
       });
       toaster.show({ type: 'success', title: t('webForm.saved') });
       onSaved();
@@ -192,6 +210,35 @@ function Form({
           <FieldLabel htmlFor='web-form-enabled'>
             {t('webForm.enabled')}
           </FieldLabel>
+        </Field>
+        <Field>
+          <FieldLabel>{t('webForm.acknowledge')}</FieldLabel>
+          <FieldDescription>{t('webForm.ackHint')}</FieldDescription>
+        </Field>
+        <Field orientation='horizontal'>
+          <Switch
+            id='web-form-ack'
+            disabled={!editable}
+            checked={acknowledge}
+            onCheckedChange={setAcknowledge}
+          />
+          <FieldLabel htmlFor='web-form-ack'>{t('webForm.sendAck')}</FieldLabel>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='web-form-ack-text'>
+            {t('webForm.ackContent')}
+          </FieldLabel>
+          <Textarea
+            id='web-form-ack-text'
+            rows={6}
+            maxLength={10000}
+            value={ack}
+            disabled={!editable}
+            onChange={(event) => setAck(event.target.value)}
+          />
+          <FieldDescription>
+            {t('mail.numberHint', { number: '{{number}}' })}
+          </FieldDescription>
         </Field>
         {error ? <FieldError errors={[{ message: error }]} /> : null}
         {editable ? (

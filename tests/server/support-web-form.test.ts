@@ -48,11 +48,15 @@ const asking = (email: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-async function openForm(admin: Session, mailboxId: string) {
+async function openForm(
+  admin: Session,
+  mailboxId: string,
+  more: Record<string, unknown> = {},
+) {
   const current = await send(admin, 'GET', '/supportSettings/webForm');
   const saved = await send(admin, 'PUT', '/supportSettings/webForm', {
     version: current.body.data.version,
-    values: { enabled: true, mailboxId },
+    values: { enabled: true, mailboxId, ...more },
   });
   expect(saved.status).toBe(200);
 }
@@ -249,8 +253,12 @@ test('a person makes a ticket of it, answered by email, and the customer’s ans
   request,
   connection,
 }) => {
+  // The mailbox acknowledges mail; the form has an acknowledgement of its own.
   const w = await world(testApp, { ack: true });
-  await openForm(w.admin, w.mailbox.id as string);
+  await openForm(w.admin, w.mailbox.id as string, {
+    acknowledge: true,
+    ack: 'Form ticket #{{number}}',
+  });
   const body = asking(w.customerEmail);
   await submit(request as Request, body);
   const { id } = (await pending(w.admin)).find(
@@ -302,9 +310,12 @@ test('a person makes a ticket of it, answered by email, and the customer’s ans
     hasMailThread: true,
     contact: { id: w.contact.id },
   });
-  // The acknowledgement is the first mail anyone gets.
+  // The acknowledgement is the first mail anyone gets: the form's, not the mailbox's.
   expect(w.sent.length).toBe(sentBefore + 1);
   expect(w.sent.at(-1)?.subject).toBe(mailSubject(ticket.number, body.title));
+  expect(w.sent.at(-1)?.text).toMatch(
+    new RegExp(`^Form ticket #${ticket.number}`, 'u'),
+  );
 
   const entries = async () =>
     (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`)).body
@@ -356,6 +367,28 @@ test('a person makes a ticket of it, answered by email, and the customer’s ans
   );
   expect(again.status).toBe(404);
   expect(again.body.error.reason).toBe('FORM_REQUEST_NOT_FOUND');
+});
+
+test('with the form’s acknowledgement off nobody is sent one, whatever the mailbox sends for mail', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, { ack: true });
+  await openForm(w.admin, w.mailbox.id as string, { acknowledge: false });
+  const body = asking(w.customerEmail);
+  await submit(request as Request, body);
+  const { id } = (await pending(w.admin)).find(
+    ({ title }) => title === body.title,
+  )!;
+  const sentBefore = w.sent.length;
+  const done = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id as string}/convert`,
+    { contactId: w.contact.id },
+  );
+  expect(done.status).toBe(200);
+  expect(w.sent.length).toBe(sentBefore);
 });
 
 test('a new contact can be made for an unknown address, or the request set aside with nobody told', async ({

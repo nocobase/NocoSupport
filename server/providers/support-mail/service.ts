@@ -1714,11 +1714,13 @@ export class SupportMailService {
         replyMessageId: '',
       },
     });
-    if (mailbox.acknowledge) {
+    // The form's own acknowledgement, set with the form rather than the mailbox, which only sends it.
+    const form = (await readSetting(connection, 'webForm')).values;
+    if (form.acknowledge && form.ack.trim()) {
       const { number } = (await connection
         .repository('tickets')
         .findOne({ filter: { id: ticketId } }))!;
-      const template = str(mailbox.ack);
+      const template = form.ack;
       await this.recordDelivery(
         connection,
         ticketId,
