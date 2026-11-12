@@ -29,6 +29,7 @@ import {
   detectMailServer,
   systemDns,
 } from '../../providers/support-mail/detect.js';
+import { unquotedText } from '../../providers/support-mail/mail-body.js';
 import {
   mailError,
   refusedByPolicy,
@@ -245,7 +246,10 @@ const permission =
       .require({ resource: { type: 'settings', id }, action });
     return next();
   };
-/** What an acknowledgement said as it went: the composed mail's text, translated if it was, else what it was made from. */
+/**
+ * What an acknowledgement said as it went: the composed mail's text, translated if it was, else what it was made from;
+ * without the customer's mail it quoted beneath, which the timeline shows already.
+ */
 const acknowledgementText = (r: Record<string, unknown>): string | null => {
   let compose: unknown = r.compose;
   if (typeof compose === 'string')
@@ -258,10 +262,10 @@ const acknowledgementText = (r: Record<string, unknown>): string | null => {
     compose && typeof compose === 'object'
       ? (compose as { text?: unknown }).text
       : undefined;
-  return (
+  const sent =
     (typeof composed === 'string' && composed.trim() ? composed : null) ??
-    (str(r.text).trim() ? str(r.text) : null)
-  );
+    (str(r.text).trim() ? str(r.text) : null);
+  return sent === null ? null : unquotedText(sent);
 };
 
 const readDelivery = (r: Record<string, unknown>) =>

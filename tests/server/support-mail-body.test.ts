@@ -4,6 +4,7 @@ import {
   plainMail,
   quotingMail,
   replyMail,
+  unquotedText,
 } from '../../server/providers/support-mail/mail-body.js';
 
 describe('a reply as mail', () => {
@@ -86,5 +87,26 @@ describe('an acknowledgement quoting the mail it answers', () => {
     expect(
       quotingMail('Received.', { from: null, at: null, text: '  ' }),
     ).toEqual(plainMail('Received.'));
+  });
+});
+
+describe('an acknowledgement without the mail it quoted', () => {
+  it('keeps what was written above the quote, its signature included', () => {
+    const ack = 'Hello,\n\nReceived: ticket #7.\n\nBest regards,\nSupport Team';
+    const quoted = quotingMail(ack, {
+      from: { address: 'jane@example.test', name: 'Jane' },
+      at: new Date('2026-11-12T06:19:00Z'),
+      text: 'Hi,\n\nThe export fails.',
+    });
+    expect(unquotedText(quoted.text)).toBe(ack);
+    // Quoted without anyone to name.
+    expect(
+      unquotedText(
+        quotingMail(ack, { from: null, at: null, text: 'The export fails.' })
+          .text,
+      ),
+    ).toBe(ack);
+    // Nothing quoted: as it is.
+    expect(unquotedText(ack)).toBe(ack);
   });
 });

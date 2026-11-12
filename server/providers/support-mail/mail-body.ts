@@ -125,3 +125,17 @@ export function quotingMail(
     text: `${text.trimEnd()}\n\n${attribution ? `${attribution}\n` : ''}${quotedLines}`,
   };
 }
+
+/**
+ * The text `quotingMail` wrote, without the mail it quoted beneath: the lines quoted (`>`) at its end, and the line
+ * naming who wrote them and when, if there is one. A text that quoted nothing is given back as it is.
+ */
+export function unquotedText(text: string): string {
+  const lines = text.replace(/\r\n?/gu, '\n').split('\n');
+  let end = lines.length;
+  while (end > 0 && lines[end - 1]!.startsWith('>')) end -= 1;
+  if (end === lines.length) return text;
+  // The attribution stands on the line above the quote, after a blank line.
+  if (end > 1 && lines[end - 1]!.trim() && !lines[end - 2]!.trim()) end -= 1;
+  return lines.slice(0, end).join('\n').trimEnd();
+}
