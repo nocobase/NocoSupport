@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
+import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
 import {
   Select,
@@ -41,6 +42,7 @@ export function ReplyLanguage({
   ticketId,
   text,
   translated,
+  original,
   disabled,
   onTranslated,
   onRestore,
@@ -49,6 +51,8 @@ export function ReplyLanguage({
   readonly text: string;
   /** The language the box now holds a translation into, until it is put back. */
   readonly translated: string | null;
+  /** What was written before it was translated, shown beside the translation to check it against. */
+  readonly original: string | null;
   readonly disabled?: boolean;
   readonly onTranslated: (
     translation: string,
@@ -217,6 +221,20 @@ export function ReplyLanguage({
             {t('tickets.replyLanguage.restore')}
           </Button>
         </p>
+      ) : null}
+      {translated && original ? (
+        <div className='flex flex-col gap-1 rounded-md bg-muted/60 px-3 py-2 text-sm'>
+          <span className='text-xs text-muted-foreground'>
+            {t('tickets.original.label', {
+              language: languageName(team),
+            })}
+          </span>
+          <LongText lines={3}>
+            <p className='break-words whitespace-pre-wrap text-muted-foreground'>
+              {original}
+            </p>
+          </LongText>
+        </div>
       ) : null}
     </div>
   );

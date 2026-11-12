@@ -659,6 +659,7 @@ export function Composer({
               ticketId={ticket.id}
               text={text}
               translated={original?.translatedTo ?? null}
+              original={original?.content ?? null}
               disabled={sending}
               onTranslated={(translation, written, language) => {
                 // Translating a translation again keeps what was first written.
