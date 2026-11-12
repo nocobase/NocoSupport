@@ -2823,6 +2823,7 @@ const enUS = {
     },
     detail: {
       title: 'Ticket',
+      editTitle: 'Edit title',
       copyLink: 'Copy link',
       linkCopied: 'Link copied',
       readOnly:
@@ -2835,7 +2836,12 @@ const enUS = {
       taken: 'This ticket just changed; showing the latest',
       failed: 'The ticket wasn’t claimed. Try again.',
     },
-    edit: { title: 'Edit ticket', saved: 'Saved ticket {{number}}' },
+    edit: {
+      title: 'Edit ticket',
+      saved: 'Saved ticket {{number}}',
+      descriptionFromCustomer:
+        'The description is what the customer wrote and can’t be changed. Add anything further in a note.',
+    },
     cards: { properties: 'Details', customer: 'Customer' },
     queue: {
       view: 'Choose a view',

@@ -5,7 +5,6 @@ import { type ReactElement, type Ref, useId, useRef, useState } from 'react';
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import { cn } from 'cn';
 
 import {
   DescriptionEditor,
@@ -14,12 +13,13 @@ import {
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
+import { InlineTitlePencil, InlineTitleText } from '../../inline-title.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import type { TaskDetail } from '../types.js';
 
 // A task's title and description edited where they are shown, as its properties are: a double-click (or the pencil)
 // opens the editor in place, Enter or ⌘/Ctrl Enter saves, Escape puts it back. One PATCH with the version read
-// (`useInlineSave`).
+// (`useInlineSave`). The title's editor is shared with a ticket's (`inline-title.tsx`).
 
 function useTaskSave(
   task: TaskDetail,
@@ -66,106 +66,24 @@ export function TaskTitleText({
     onSaved,
     onNotFound,
   );
-  const [value, setValue] = useState(task.title);
-  const [empty, setEmpty] = useState(false);
-  // Escape closes it without saving, even if the box's blur follows.
-  const cancelledRef = useRef(false);
-  // Opening it starts from the title as it is now.
-  const [wasEditing, setWasEditing] = useState(editing);
-  if (editing !== wasEditing) {
-    setWasEditing(editing);
-    if (editing) {
-      setValue(task.title);
-      setEmpty(false);
-    }
-  }
-
-  async function commit(): Promise<void> {
-    if (cancelledRef.current) return;
-    const next = value.trim();
-    if (!next) {
-      setEmpty(true);
-      return;
-    }
-    if (next === task.title) {
-      onEditingChange(false);
-      return;
-    }
-    if (await save('title', next)) onEditingChange(false);
-  }
-  function cancel(): void {
-    cancelledRef.current = true;
-    setEmpty(false);
-    clearError('title');
-    onEditingChange(false);
-  }
-
-  if (editing) {
-    const error = empty ? t('tasks.detail.titleRequired') : errors.title;
-    return (
-      // A box that grows with its text, so a long title wraps as the heading does; Enter saves rather than breaks.
-      <textarea
-        autoFocus
-        rows={1}
-        value={value}
-        maxLength={255}
-        aria-label={t('tasks.fields.title')}
-        aria-invalid={error ? true : undefined}
-        title={error}
-        disabled={saving === 'title'}
-        className={cn(
-          // The heading's own size and weight, so the line does not move when it opens.
-          '-mx-1 block w-full min-w-0 resize-none rounded-md bg-transparent px-1 font-[inherit] leading-[inherit] [field-sizing:content] outline-none',
-          'ring-1 ring-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-          error && 'ring-destructive focus-visible:ring-destructive/40',
-        )}
-        onChange={(event) => {
-          setValue(event.target.value);
-          if (event.target.value.trim()) setEmpty(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            void commit();
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            cancel();
-          }
-        }}
-        onFocus={() => {
-          cancelledRef.current = false;
-        }}
-        onBlur={() => void commit()}
-      />
-    );
-  }
   return (
-    <span
+    <InlineTitleText
       ref={ref}
-      tabIndex={-1}
-      className={cn('break-words outline-none', editable && 'cursor-text')}
-      onDoubleClick={
-        editable
-          ? () => {
-              // The double-click also selected a word; left alone, it would stay selected over the input.
-              window.getSelection()?.removeAllRanges();
-              onEditingChange(true);
-            }
-          : undefined
-      }
-    >
-      {task.title}
-    </span>
+      title={task.title}
+      label={t('tasks.fields.title')}
+      requiredMessage={t('tasks.detail.titleRequired')}
+      editable={editable}
+      editing={editing}
+      onEditingChange={onEditingChange}
+      save={(title) => save('title', title)}
+      saving={saving === 'title'}
+      error={errors.title}
+      clearError={() => clearError('title')}
+    />
   );
 }
 
-/**
- * The pencil at the end of the title's last line, shown while the pointer is over the header. Inside the heading, so it
- * is left out of its name and of the tab order: it is the pointer's way in, beside the double-click, and the More
- * menu's Edit is everyone's.
- */
+/** The pencil after the title, shown while the pointer is over the header. */
 export function TaskTitlePencil({
   onEdit,
 }: {
@@ -173,16 +91,7 @@ export function TaskTitlePencil({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <button
-      type='button'
-      aria-hidden='true'
-      tabIndex={-1}
-      title={t('tasks.detail.editTitle')}
-      className='mt-1 ml-1.5 inline-flex size-6 items-center justify-center rounded-md align-top text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
-      onClick={onEdit}
-    >
-      <PencilIcon />
-    </button>
+    <InlineTitlePencil label={t('tasks.detail.editTitle')} onEdit={onEdit} />
   );
 }
 

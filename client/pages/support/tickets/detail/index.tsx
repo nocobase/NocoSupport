@@ -106,6 +106,7 @@ import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
+import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
 import { OPENING, useTicketTranslations } from './translation-data.js';
 import { useTicketsChanged } from '../../live.js';
@@ -322,6 +323,7 @@ function TicketPageContent({
     reloadNewest();
   });
 
+  const [editingTitle, setEditingTitle] = useState(false);
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
   );
@@ -407,6 +409,8 @@ function TicketPageContent({
   );
 
   const canDelete = ticket?.can.delete === true;
+  // Only a ticket entered by hand has a description of the team's; any other's title is changed in place.
+  const canEdit = ticket?.can.handle === true && ticket.source === 'manual';
   // A ticket with mail shows how each reply's mail went beside the reply, and may be merged into another (mail design).
   const hasMail = Boolean(
     ticket &&
@@ -477,20 +481,36 @@ function TicketPageContent({
         ) : undefined
       }
       title={
-        <span
-          ref={setTitleElement}
-          tabIndex={-1}
-          className='break-words outline-none'
-        >
-          {ticket ? (
-            ticket.title
-          ) : notFound || request.error ? (
-            t('tickets.detail.title')
-          ) : (
-            // While the ticket loads its title is a skeleton, not a placeholder word (S1).
-            <Skeleton className='inline-block h-8 w-64 align-middle' />
-          )}
-        </span>
+        ticket ? (
+          // Edited in place, as a task's title is: a double-click, or the pencil after it.
+          <span className={editingTitle ? 'flex items-start' : undefined}>
+            <TicketTitleText
+              ref={setTitleElement}
+              ticket={ticket}
+              editable={ticket.can.handle}
+              editing={editingTitle}
+              onEditingChange={setEditingTitle}
+              onSaved={onSaved}
+              onNotFound={onNotFound}
+            />
+            {ticket.can.handle && !editingTitle ? (
+              <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
+            ) : null}
+          </span>
+        ) : (
+          <span
+            ref={setTitleElement}
+            tabIndex={-1}
+            className='break-words outline-none'
+          >
+            {notFound || request.error ? (
+              t('tickets.detail.title')
+            ) : (
+              // While the ticket loads its title is a skeleton, not a placeholder word (S1).
+              <Skeleton className='inline-block h-8 w-64 align-middle' />
+            )}
+          </span>
+        )
       }
       // Beside the title, as on a company's page: refreshing the ticket, and its own menu.
       titleActions={
@@ -517,8 +537,8 @@ function TicketPageContent({
                   : t('tickets.timeline.customerOnly')}
               </TooltipContent>
             </Tooltip>
-            {/* What it holds, and it is not there for whoever can do neither. */}
-            {ticket.can.handle || canDelete ? (
+            {/* What it holds, and it is not there when it would hold nothing. */}
+            {canEdit || canMerge || canDelete ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -533,7 +553,9 @@ function TicketPageContent({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-auto min-w-40'>
                   <DropdownMenuGroup>
-                    {ticket.can.handle ? (
+                    {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
+                        changed in place, by a double-click or the pencil after it. */}
+                    {canEdit ? (
                       <DropdownMenuItem
                         onClick={() =>
                           void navigate({

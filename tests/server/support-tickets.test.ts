@@ -1124,6 +1124,79 @@ test('an unrestricted administrator deletes a ticket entered by hand', async ({
   expect((await send(admin, 'DELETE', `/tickets/${id}`)).status).toBe(204);
 });
 
+test('a ticket the customer opened keeps their description; its title may still change', async ({
+  connection,
+  testApp,
+}) => {
+  const { agent, company, contact } = await world(testApp);
+  const create = async (title: string) =>
+    (
+      await send(agent, 'POST', '/tickets', {
+        title,
+        description: '客户写的',
+        companyId: company.id,
+        contactId: contact.id,
+        ownerId: agent.user.id,
+      })
+    ).body.data.id as string;
+  const versionOf = async (id: string) =>
+    (await send(agent, 'GET', `/tickets/${id}`)).body.data.version as number;
+
+  // Entered by hand: the description is the team's own.
+  const manual = await create('手工录入');
+  const changed = await send(agent, 'PATCH', `/tickets/${manual}`, {
+    version: await versionOf(manual),
+    description: '补充过的',
+  });
+  expect(changed.status).toBe(200);
+  expect(changed.body.data.description).toBe('补充过的');
+
+  // Opened by the customer: their words stay, while the title is the team's to rename.
+  const fromMail = await create('来自邮件');
+  await connection.query
+    .updateTable('tickets')
+    .set({ source: 'email' })
+    .where('id', '=', fromMail)
+    .execute();
+  const refused = await send(agent, 'PATCH', `/tickets/${fromMail}`, {
+    version: await versionOf(fromMail),
+    description: '改掉客户的话',
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('DESCRIPTION_FROM_CUSTOMER');
+  // The customer's title was translated; a colleague's new one is the team's own words, so its translation goes.
+  await connection.query
+    .insertInto('supportTranslations')
+    .values({
+      id: randomUUID(),
+      ticketId: fromMail,
+      sourceKey: 'ticket',
+      targetLanguage: 'zh-CN',
+      language: 'en-US',
+      requested: null,
+      title: '邮件标题的译文',
+      text: '客户来信的译文',
+      runId: null,
+      createdAt: new Date(),
+    })
+    .execute();
+  const renamed = await send(agent, 'PATCH', `/tickets/${fromMail}`, {
+    version: await versionOf(fromMail),
+    title: '导出失败',
+    description: '客户写的',
+  });
+  expect(renamed.status).toBe(200);
+  expect(renamed.body.data.title).toBe('导出失败');
+  expect(renamed.body.data.description).toBe('客户写的');
+  expect(
+    await connection.query
+      .selectFrom('supportTranslations')
+      .select(['title', 'text'])
+      .where('ticketId', '=', fromMail)
+      .execute(),
+  ).toEqual([{ title: null, text: '客户来信的译文' }]);
+});
+
 test('tags are a settings dictionary', async ({ testApp }) => {
   const { agent, lead, company, contact } = await world(testApp);
   expect((await send(agent, 'GET', '/tags')).status).toBe(403);

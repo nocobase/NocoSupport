@@ -2621,6 +2621,7 @@ const zhCN: AppResource = {
     },
     detail: {
       title: '工单详情',
+      editTitle: '编辑标题',
       copyLink: '复制链接',
       linkCopied: '已复制链接',
       readOnly: '你不是这张工单的负责人或参与人，只能查看。',
@@ -2632,7 +2633,12 @@ const zhCN: AppResource = {
       taken: '这张工单刚被处理过，已显示最新内容',
       failed: '没有认领成功，请重试',
     },
-    edit: { title: '编辑工单', saved: '已保存工单 {{number}}' },
+    edit: {
+      title: '编辑工单',
+      saved: '已保存工单 {{number}}',
+      descriptionFromCustomer:
+        '描述是客户的原话，不能修改。需要补充的信息请写在备注里。',
+    },
     cards: { properties: '属性', customer: '客户' },
     queue: {
       view: '切换视图',

@@ -1,3 +1,4 @@
+import { OPENING } from '../../providers/support-agents/translate.js';
 import type { SupportMailService } from '../../providers/support-mail/service.js';
 import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { randomUUID } from 'node:crypto';
@@ -775,13 +776,13 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       summary: 'Update a ticket',
       operationId: 'updateTicket',
       description:
-        'Requires `support.tickets` `handle` on this ticket for its title, description, priority, tags, participants and service, and `assign` for its owner. Send the fields that change with the ticket `version` that was read; each changed field is written to the timeline. Changing the priority or the service takes their SLA targets again.',
+        'Requires `support.tickets` `handle` on this ticket for its title, description, priority, tags, participants and service, and `assign` for its owner. Send the fields that change with the ticket `version` that was read; each changed field is written to the timeline. Changing the priority or the service takes their SLA targets again. Only a ticket created by a colleague (`source` `manual`) may have its description changed; any other ticket’s is what the customer wrote.',
       responses: {
         '200': dataResponse(TicketDetailSchema, 'The updated ticket.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `TAG_INVALID`, `PARTICIPANT_INVALID`, `SERVICE_INVALID`).',
+          'A field is invalid (`OWNER_INVALID`, `TAG_INVALID`, `PARTICIPANT_INVALID`, `SERVICE_INVALID`), or the description of a ticket the customer opened was sent changed (`DESCRIPTION_FROM_CUSTOMER`).',
         ),
         '404': apiErrorResponse(
           404,
@@ -852,6 +853,13 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
 
         if (input.title !== undefined && input.title !== str(row.title)) {
           values.title = input.title;
+          // A renamed title is the team's own words: the translation of the customer's no longer belongs under it.
+          await connection.query
+            .updateTable('supportTranslations')
+            .set({ title: null })
+            .where('ticketId', '=', ticketId)
+            .where('sourceKey', '=', OPENING)
+            .execute();
           activities.push({
             action: 'titleChanged',
             changes: [
@@ -864,6 +872,16 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           description !== undefined &&
           description !== (row.description ?? null)
         ) {
+          // Only a ticket a colleague wrote down has a description of the team's: any other's is what the customer
+          // wrote, kept as they wrote it. What the team adds goes in a note.
+          if ((row.source ?? 'manual') !== 'manual')
+            throw new ApiError({
+              status: 'FAILED_PRECONDITION',
+              domain: 'support',
+              reason: 'DESCRIPTION_FROM_CUSTOMER',
+              message:
+                'This ticket’s description is what the customer wrote: it cannot be changed.',
+            });
           values.description = description;
           activities.push({
             action: 'descriptionChanged',

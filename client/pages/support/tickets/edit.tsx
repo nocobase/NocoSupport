@@ -8,6 +8,7 @@ import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -30,8 +31,8 @@ import type { TicketDetail, TicketPageOutletContext } from './types.js';
 const FORM_ID = 'ticket-edit-form';
 
 /**
- * Route `edit` under the ticket page (design I-9): its title and description, from the ticket as it is now
- * (guideline T3.8). A ticket changed meanwhile keeps what was typed and offers the latest values.
+ * Route `edit` under the ticket page (design I-9): its title, and the description of a ticket a colleague wrote down,
+ * from the ticket as it is now (guideline T3.8). A ticket changed meanwhile keeps what was typed and offers the latest values.
  */
 export default function EditTicketPage(): ReactElement {
   const { t } = useTranslation();
@@ -339,29 +340,37 @@ function EditForm({
           />
           {errors.title ? <FieldError>{errors.title}</FieldError> : null}
         </Field>
-        <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-description`}>
-            {t('tickets.fields.description')}
-          </FieldLabel>
-          <DescriptionEditor
-            id={`${FORM_ID}-description`}
-            label={t('tickets.fields.description')}
-            value={description}
-            files={base?.descriptionFiles}
-            invalid={Boolean(errors.description)}
-            onChange={(next) => {
-              setDescription(next);
-              if (checking)
-                setErrors((e) => ({
-                  ...e,
-                  description: descriptionError(next),
-                }));
-            }}
-          />
-          {errors.description ? (
-            <FieldError>{errors.description}</FieldError>
-          ) : null}
-        </Field>
+        {/* Only a ticket a colleague wrote down has a description of the team's to change: any other's is what the
+            customer wrote, and what the team adds goes in a note. */}
+        {base.source !== 'manual' ? (
+          <FieldDescription>
+            {t('tickets.edit.descriptionFromCustomer')}
+          </FieldDescription>
+        ) : (
+          <Field data-invalid={errors.description ? true : undefined}>
+            <FieldLabel htmlFor={`${FORM_ID}-description`}>
+              {t('tickets.fields.description')}
+            </FieldLabel>
+            <DescriptionEditor
+              id={`${FORM_ID}-description`}
+              label={t('tickets.fields.description')}
+              value={description}
+              files={base?.descriptionFiles}
+              invalid={Boolean(errors.description)}
+              onChange={(next) => {
+                setDescription(next);
+                if (checking)
+                  setErrors((e) => ({
+                    ...e,
+                    description: descriptionError(next),
+                  }));
+              }}
+            />
+            {errors.description ? (
+              <FieldError>{errors.description}</FieldError>
+            ) : null}
+          </Field>
+        )}
       </FieldGroup>
     </form>
   );
