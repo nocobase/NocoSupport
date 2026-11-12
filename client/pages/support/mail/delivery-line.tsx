@@ -6,7 +6,9 @@ import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
+import { RelativeTime } from '../relative-time.js';
 import { SentTextHover } from '../tickets/detail/sent-text-hover.js';
+import { useTicketFormat } from '../tickets/format.js';
 import { MailFailure } from './shared.js';
 import { useTicketMail } from './ticket-mail.js';
 import type { Delivery } from './types.js';
@@ -132,6 +134,7 @@ function AcknowledgementLine({
   readonly delivery: Delivery;
 }): ReactElement {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const status = useDeliveryStatus(delivery);
   return (
     <div className='flex flex-col gap-1 text-xs'>
@@ -145,6 +148,12 @@ function AcknowledgementLine({
         <SentTextHover text={delivery.text}>
           {t('mail.ackSent', { status })}
         </SentTextHover>
+        {/* When it was made, after the words, as an activity's time is. */}
+        <RelativeTime
+          at={delivery.createdAt}
+          full={format.fullDateTime(delivery.createdAt)}
+          className='ml-2.5 whitespace-nowrap'
+        />
       </span>
       <DeliveryProblem delivery={delivery} />
     </div>

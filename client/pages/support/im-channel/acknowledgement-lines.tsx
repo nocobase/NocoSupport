@@ -2,7 +2,9 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { TicketChannelIcon } from '../tickets/channel.js';
+import { RelativeTime } from '../relative-time.js';
 import { SentTextHover } from '../tickets/detail/sent-text-hover.js';
+import { useTicketFormat } from '../tickets/format.js';
 import type { TicketSource } from '../tickets/types.js';
 
 export interface AckDelivery {
@@ -11,6 +13,9 @@ export interface AckDelivery {
   readonly state: 'pending' | 'processing' | 'sent' | 'failed';
   /** What it said in the chat. */
   readonly text?: string | null;
+  readonly createdAt?: string;
+  /** When the chat took it; null while it has not. */
+  readonly sentAt?: string | null;
 }
 
 /**
@@ -62,9 +67,27 @@ export function ImAcknowledgementRows({
                 })}
               </SentTextHover>
             </span>
+            <AckTime at={delivery.sentAt || delivery.createdAt} />
           </div>
         </div>
       ))}
     </>
+  );
+}
+
+/** When it went, or was made while it has not, after the words, as an activity's time is. */
+function AckTime({
+  at,
+}: {
+  readonly at: string | undefined;
+}): ReactElement | null {
+  const format = useTicketFormat();
+  if (!at) return null;
+  return (
+    <RelativeTime
+      at={at}
+      full={format.fullDateTime(at)}
+      className='ml-2.5 whitespace-nowrap text-muted-foreground'
+    />
   );
 }
