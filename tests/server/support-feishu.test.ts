@@ -1220,6 +1220,31 @@ test('in a bound topic group a customer’s new topic opens a ticket without a m
   expect(await ticketsOf([chatter])).toEqual([undefined]);
 });
 
+test('a group the bot is added to appears at once, and as a topic group needs no mention from first to last', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  chats.set(w.chatId, { name: '新话题群', external: true, topic: true });
+  await w.service.addGroup(w.chatId);
+  await w.service.addGroup(w.chatId);
+  const groups = (await send(w.lead, 'GET', '/supportFeishu/groups')).body
+    .data as Body[];
+  expect(groups.filter(({ chatId }) => chatId === w.chatId)).toEqual([
+    expect.objectContaining({ name: '新话题群', company: null, waiting: 0 }),
+  ]);
+
+  await w.bind();
+  const topic = await w.say('一上来就是一大段问题描述');
+  const row = await connection.query
+    .selectFrom('supportImMessages')
+    .select('ticketId')
+    .where('messageId', '=', topic)
+    .executeTakeFirst();
+  expect(row?.ticketId).toBeTruthy();
+});
+
 test('a group that is gone is removed by hand or when Feishu says it was disbanded; its tickets stay and stop replying there', async ({
   app,
   testApp,

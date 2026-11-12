@@ -73,6 +73,8 @@ export interface FeishuMessageEvent {
 
 export interface FeishuConnectionCallbacks {
   readonly onMessage: (event: FeishuMessageEvent) => Promise<void>;
+  /** The bot was added to a group; only arrives where the app subscribed to it. */
+  readonly onBotAdded: (chatId: string) => Promise<void>;
   /** A group was disbanded; only arrives where the app subscribed to it. */
   readonly onDisbanded: (chatId: string) => Promise<void>;
   readonly onReady: () => void;
@@ -412,6 +414,9 @@ export class FeishuGateway {
             name: mention.name,
           })),
         });
+      },
+      'im.chat.member.bot.added_v1': async (data) => {
+        if (data.chat_id) await callbacks.onBotAdded(data.chat_id);
       },
       'im.chat.disbanded_v1': async (data) => {
         if (data.chat_id) await callbacks.onDisbanded(data.chat_id);

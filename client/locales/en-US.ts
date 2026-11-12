@@ -21,23 +21,24 @@ const enUS = {
         reply: 'Reply in the group as the bot',
         groupName: 'Read the group’s name',
         threads:
-          'Hear replies in a ticket’s thread, and new topics in a topic group, without a mention (sensitive; only a ticket’s messages are kept)',
+          'Hear replies in a ticket’s thread, and new topics in a topic group, without a mention. A sensitive permission: Feishu sends every message in the group, and only those about a ticket are kept.',
         sendFiles: 'Send a reply’s attachments into the group',
         keepFiles:
           'Keep the group’s images and files on the ticket (not for external groups)',
         receive: 'Receive messages',
+        botAdded: 'Show a group in the list below as soon as the bot is added',
         disbanded: 'Take a disbanded group off the list below',
       },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these two events.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these three events.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       topicGroup:
         'Create the customer’s group as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
-        'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app. Then mention it in the group once.',
+        'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
       bind: 'The group appears in the list below: bind it to a company, and optionally a default contact.',
     },
     slack: {
@@ -156,7 +157,7 @@ const enUS = {
     bot: 'Bot: {{name}}',
     groups: 'Groups',
     groupsHint:
-      'Add the bot to a group and mention it there: the group then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+      'Add the bot to a group and the group appears here; without the event for the bot joining, mention it in the group once. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
   imChannel: {

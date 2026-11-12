@@ -153,6 +153,7 @@ export class SupportFeishuService extends ImChannelService {
     this.connection = { state: 'connecting', error: null };
     this.closeConnection = gateway.connect({
       onMessage: (event) => this.receive(event),
+      onBotAdded: (chatId) => this.addGroup(chatId),
       onDisbanded: (chatId) => this.disbanded(chatId),
       onReady: () => {
         this.connection = { state: 'connected', error: null };

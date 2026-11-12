@@ -1047,6 +1047,22 @@ export abstract class ImChannelService {
     return result.updatedCount === 1;
   }
 
+  /**
+   * Registers a group the bot was just added to, where the service says so, so it can be bound before anyone mentions
+   * the bot there; whoever may bind it is told it waits, as for a group first seen by a message.
+   */
+  async addGroup(chatId: string): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    const group = await this.groupOf(app, chatId, {});
+    if (group.companyId || !this.byPerson) return;
+    await this.root().transaction((connection) =>
+      noticeSafely(connection, 'channelGroupUnbound', (savepoint) =>
+        this.tellUnbound(savepoint, chatId, str(group.name)),
+      ),
+    );
+  }
+
   /** What waited for this group, or failed in it, is tried again. */
   async requeueGroup(chatId: string): Promise<number> {
     const result = await this.root()
