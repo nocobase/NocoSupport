@@ -1008,7 +1008,7 @@ const zhCN: AppResource = {
     ackContent: '邮件内容',
     ackRequired: '请填写确认邮件的内容',
     defaultAck:
-      '您好：\n\n我们已收到您通过网页表单提交的请求，并为您创建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会归入同一工单。\n\n此邮件为自动发送的确认。',
+      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
     address: '表单地址',
     addressHint: '可以从官网或帮助页面链接到这里。表单不支持上传附件。',
     save: '保存',
@@ -1265,7 +1265,7 @@ const zhCN: AppResource = {
     ackContent: '邮件内容',
     numberHint: '使用 {{number}} 插入工单编号。',
     defaultAck:
-      '您好：\n\n我们已收到您的邮件，并为您创建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会归入同一工单。\n\n此邮件为自动发送的确认。',
+      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
     connect: '连接邮箱',
     connectHint: '先连接邮箱，再设置发件人名称、新工单默认值和确认邮件。',
     authorizeFailed: '登录授权没有完成，邮箱还没有连接，请重试。',
