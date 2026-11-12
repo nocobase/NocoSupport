@@ -11,11 +11,11 @@ import {
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  LanguagesIcon,
   MergeIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  SparklesIcon,
   Trash2Icon,
 } from 'lucide-react';
 import {
@@ -447,13 +447,14 @@ function TicketPageContent({
       compact
       description={
         ticket && translatedTitle ? (
+          // A quiet line, a size below the description's: the agents' mark, as a machine translation, and the words.
           <span
-            className='inline-flex min-w-0 items-center gap-1.5'
+            className='-mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 sm:-mt-1.5'
             title={t('tickets.translation.label')}
           >
-            <LanguagesIcon
+            <SparklesIcon
               aria-label={t('tickets.translation.label')}
-              className='size-3.5 shrink-0'
+              className='mt-1 size-3 shrink-0'
             />
             <span className='min-w-0 break-words'>{translatedTitle}</span>
           </span>

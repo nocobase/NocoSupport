@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon } from 'lucide-react';
+import { LanguagesIcon, SparklesIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -53,7 +53,7 @@ export function TranslationBlock({
     // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <LanguagesIcon aria-hidden='true' className='size-3.5 shrink-0' />
+        <SparklesIcon aria-hidden='true' className='size-3.5 shrink-0' />
         <span className='min-w-0 truncate'>{from}</span>
         <Button
           type='button'

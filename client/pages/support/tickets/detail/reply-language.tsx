@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -194,7 +194,7 @@ export function ReplyLanguage({
             {busy ? (
               <Spinner data-icon='inline-start' />
             ) : (
-              <LanguagesIcon data-icon='inline-start' />
+              <SparklesIcon data-icon='inline-start' />
             )}
             {t('tickets.replyLanguage.translate', {
               language: languageName(customer),
