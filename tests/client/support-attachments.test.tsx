@@ -158,22 +158,26 @@ beforeEach(() => {
 });
 
 describe('composer files', () => {
-  it('says on a Feishu ticket, only when a reply mixes them, that a file other than an image follows it on its own', async () => {
+  it('holds a Feishu reply that puts a file other than an image beside words or images, and says why', async () => {
     const user = userEvent.setup();
     await renderComposer(undefined, false, {
       ...ticket,
       source: 'feishu',
     } as TicketDetail);
     const hint = () =>
-      screen.queryByText(enUS.tickets.composer.feishuFilesApart);
-    // A file alone goes as one message: nothing to say.
+      screen.queryByText(enUS.tickets.composer.feishuFilesAlone);
+    const sendButton = () =>
+      screen.getByRole('button', { name: enUS.tickets.composer.send.reply });
+    // A file alone goes as a message of its own: it may go.
     await user.upload(input(), file('log.txt'));
     await textHolds('log.txt');
     expect(hint()).not.toBeInTheDocument();
-    // With an image beside it, the image goes in the rich text and the file after it.
+    expect(sendButton()).toBeEnabled();
+    // With an image beside it, the customer would see the reply in pieces: it is held until they are sent apart.
     await user.upload(input(), file('screen.png', 10, 'image/png'));
     await textHolds('screen.png');
     expect(hint()).toBeVisible();
+    expect(sendButton()).toHaveAttribute('aria-disabled', 'true');
     // A note stays here, so it says nothing of Feishu.
     await user.click(
       screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
@@ -202,7 +206,7 @@ describe('composer files', () => {
     expect(warning()).not.toBeInTheDocument();
   });
 
-  it('says it too when a file goes beside words', async () => {
+  it('holds it too when a file goes beside words', async () => {
     const user = userEvent.setup();
     await renderComposer(undefined, false, {
       ...ticket,
@@ -212,7 +216,7 @@ describe('composer files', () => {
     await user.upload(input(), file('log.txt'));
     await textHolds('log.txt');
     expect(
-      screen.getByText(enUS.tickets.composer.feishuFilesApart),
+      screen.getByText(enUS.tickets.composer.feishuFilesAlone),
     ).toBeVisible();
   });
 

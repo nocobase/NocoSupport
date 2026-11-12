@@ -116,16 +116,19 @@ export async function imThreadClosed(
 
 /**
  * A reply's words as a chat shows them. Files written into the text (`![name](attachment://id)`) are ours alone, which no
- * chat can load: an image is kept for a channel that puts images into the reply where they stood (`keepImages`, as
- * Feishu does), and otherwise left out, as it follows the words as its own message where the channel sends files and is
- * counted in the note where it does not; any other file is named.
+ * chat can load. Where the channel sends files itself (`sendsFiles`, as Feishu does), an image is kept to stand in the
+ * reply where it was written and any other file is left out, as it goes as a message of its own; elsewhere an image is
+ * left out and any other file named, both counted in the note that they did not come.
  */
-export function chatText(text: string, keepImages = false): string {
+export function chatText(text: string, sendsFiles = false): string {
   return text
     .replace(/!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, (image) =>
-      keepImages ? `\n\n${image}\n\n` : '',
+      sendsFiles ? `\n\n${image}\n\n` : '',
     )
-    .replace(/(?<!!)\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu, '$1')
+    .replace(
+      /(?<!!)\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu,
+      (_, name: string) => (sendsFiles ? '' : name),
+    )
     .replace(/[ \t]+\n/gu, '\n')
     .replace(/\n{3,}/gu, '\n\n')
     .trim();

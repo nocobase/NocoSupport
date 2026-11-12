@@ -1290,7 +1290,8 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     },
   ]);
 
-  // A reply's files follow its words into the thread, each its own message: the image as one, the rest as a file.
+  // Words and images go as one rich text, the image where it was written; a file other than an image only as a message
+  // of its own, so a reply holding one beside words or images is refused rather than shown to the customer in pieces.
   const shot = await upload(w.lead, 'shot.png', PNG, 'image/png');
   const notes = await upload(
     w.lead,
@@ -1298,31 +1299,41 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     new TextEncoder().encode('steps'),
     'text/plain',
   );
-  const before = sent.length;
-  const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+  const mixed = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
-    // The image written into the words, and the log named there: ours alone, which Feishu cannot load.
     content: `请看附件\n\n![shot.png](attachment://${shot})\n\n日志见 [notes.txt](attachment://${notes})`,
     fileIds: [shot, notes],
   });
+  expect(mixed.status).toBe(400);
+  expect(mixed.body.error.reason).toBe('FEISHU_FILE_NOT_ALONE');
+  const before = sent.length;
+  const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    // The image written into the words: ours alone, which Feishu cannot load, so it goes into the rich text.
+    content: `请看附件\n\n![shot.png](attachment://${shot})\n\n日志稍后发`,
+    fileIds: [shot],
+  });
   expect(replied.status).toBe(201);
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: `[notes.txt](attachment://${notes})`,
+    fileIds: [notes],
+  });
   await w.service.drain();
   const out = sent.slice(before);
-  // One rich text of the words with the image where it was written, then the log as a file of its own.
+  // One rich text of the words with the image where it was written, then the log on its own.
   expect(out.map((message) => message.body.msg_type)).toEqual(['post', 'file']);
   expect(
     out.every(
       (message) => message.messageId === root && message.body.reply_in_thread,
     ),
   ).toBe(true);
-  expect(new Set(out.map((message) => message.body.uuid)).size).toBe(2);
   expect(JSON.parse(out[0].body.content as string)).toEqual({
     zh_cn: {
       content: [
         [{ tag: 'md', text: '请看附件' }],
         [{ tag: 'img', image_key: expect.stringMatching(/^img_up_/u) }],
-        // The file is named where it was written, and follows as its own message.
-        [{ tag: 'md', text: '日志见 notes.txt' }],
+        [{ tag: 'md', text: '日志稍后发' }],
       ],
     },
   });

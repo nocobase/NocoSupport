@@ -93,6 +93,52 @@ async function replyChatGone(
   return (await portalAudienceOf(connection, row)) === null ? gone : null;
 }
 
+/** The images Feishu holds in a rich text, as its gateway sends them (`IMAGE_TYPES`, up to 10 MB); any other file goes on its own. */
+const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
+const FEISHU_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/tiff',
+  'image/heic',
+]);
+
+/**
+ * Whether a reply into a Feishu topic holds a file that must go on its own beside words or images: Feishu would show
+ * the customer one answer in pieces, so it is not sent.
+ */
+async function feishuFileWithOthers(
+  connection: DatabaseConnection,
+  row: Row,
+  entry: { readonly content: string; readonly fileIds?: readonly string[] },
+): Promise<boolean> {
+  const ids = entry.fileIds ?? [];
+  if (String(row.source) !== 'feishu' || !ids.length) return false;
+  const thread = await connection.query
+    .selectFrom('supportImThreads')
+    .select('id')
+    .where('ticketId', '=', String(row.id))
+    .where('provider', '=', 'feishu')
+    .executeTakeFirst();
+  if (!thread) return false;
+  const files = await connection.query
+    .selectFrom('supportFiles')
+    .select(['mimeType', 'size'])
+    .where('id', 'in', [...ids])
+    .execute();
+  const inPost = (file: Row): boolean =>
+    FEISHU_IMAGE_TYPES.has(String(file.mimeType)) &&
+    Number(file.size) <= FEISHU_IMAGE_MAX;
+  const alone = files.filter((file) => !inPost(file));
+  if (!alone.length) return false;
+  const words = entry.content
+    .replace(/!?\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, '')
+    .trim();
+  return Boolean(words) || files.some(inPost);
+}
+
 const CHAT_GONE_MESSAGES = {
   IM_GROUP_REMOVED:
     'The group or chat this ticket came from was removed: a reply has nowhere to go.',
@@ -146,6 +192,18 @@ export async function writeTicketEntry(
       domain: 'support',
       reason: chatGone,
       message: CHAT_GONE_MESSAGES[chatGone],
+    });
+  if (
+    entry.type === 'reply' &&
+    !entry.inChannel &&
+    (await feishuFileWithOthers(connection, row, entry))
+  )
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      domain: 'support',
+      reason: 'FEISHU_FILE_NOT_ALONE',
+      message:
+        'In a Feishu topic a file other than an image goes as a message of its own: send it alone, then the words and images.',
     });
   const written = await appendEntry(connection, {
     ticketId,

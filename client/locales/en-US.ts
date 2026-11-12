@@ -2999,8 +2999,8 @@ const enUS = {
         'Files over 30 MB do not go to Feishu: the customer sees a note that some attachments were not sent.',
       topicClosed:
         'The {{channel}} topic of this ticket is closed, so a reply cannot reach the customer. Record it in a note; once the topic is opened again in {{channel}} and the customer writes there, you can reply again.',
-      feishuFilesApart:
-        'In the Feishu topic, images go in the same message as the words; other files cannot, so they follow the reply as messages of their own.',
+      feishuFilesAlone:
+        'In a Feishu topic a file cannot go in one reply with anything else. Send the file on its own.',
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
       groupRemoved:

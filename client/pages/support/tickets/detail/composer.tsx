@@ -46,7 +46,6 @@ import { sameLanguage, useReplyLanguage } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
-import { THUMBNAIL_TYPES } from '../../attachments/types.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
   DescriptionEditor,
@@ -386,7 +385,8 @@ export function Composer({
     const andThen = replyAction !== 'reply';
     if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
-    if (!again && (pending.blocking || text.trim() === '')) return;
+    if (!again && (pending.blocking || text.trim() === '' || feishuMixed))
+      return;
     // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
     if (
       !again &&
@@ -570,6 +570,17 @@ export function Composer({
     return found ? 'found' : 'notFound';
   }
 
+  // On Feishu a reply's words and images go as one rich text, and any other file only as a message of its own: a reply
+  // holding such a file beside words or images is not sent, so the customer never sees one answer in pieces.
+  const written = inlineFileIds(text);
+  const sentItems = pending.items.filter(
+    (item) => item.record !== undefined && written.has(item.record.id),
+  );
+  const feishuMixed =
+    mode === 'reply' &&
+    ticket.source === 'feishu' &&
+    sentItems.some((item) => !postsWithWords(item)) &&
+    (sentItems.some(postsWithWords) || hasWords(text));
   const blockedReason = sendBlockedReason(pending, t);
   // Nothing written (a file is written into the text): the button stays grey and ⌘/Ctrl Enter does nothing.
   const empty = text.trim() === '';
@@ -798,6 +809,7 @@ export function Composer({
                         sending ||
                         empty ||
                         blockedReason !== null ||
+                        feishuMixed ||
                         replyLanguage.translating
                       }
                       focusableWhenDisabled
@@ -893,15 +905,10 @@ export function Composer({
             </p>
           ) : null}
           <AttachFilesField pending={pending} hideButton hideDone />
-          {/* On Feishu a reply's words and images go as one rich text, but any other file can only follow it as a
-              message of its own: said only when a reply holds such a file beside words or images, the one case where
-              the customer sees it split. */}
-          {mode === 'reply' &&
-          ticket.source === 'feishu' &&
-          pending.items.some((item) => !postsWithWords(item)) &&
-          (pending.items.some(postsWithWords) || hasWords(text)) ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('tickets.composer.feishuFilesApart')}
+          {/* Why such a reply is held: send the file on its own, then the words and images. */}
+          {feishuMixed ? (
+            <p className='text-sm text-destructive'>
+              {t('tickets.composer.feishuFilesAlone')}
             </p>
           ) : null}
           {/* Said before sending, rather than told the customer afterwards: a chat that takes no files from us gets the
@@ -1028,9 +1035,18 @@ const WORDS_ONLY_CHATS: ReadonlySet<string> = new Set([
   'whatsapp',
   'wechat',
 ]);
+const FEISHU_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/tiff',
+  'image/heic',
+]);
 function postsWithWords(item: PendingFile): boolean {
   const type = item.record?.mimeType ?? item.file?.type ?? '';
-  return THUMBNAIL_TYPES.has(type) && item.size <= FEISHU_IMAGE_MAX;
+  return FEISHU_IMAGE_TYPES.has(type) && item.size <= FEISHU_IMAGE_MAX;
 }
 
 /** Whether a reply says anything besides the files written into it. */
