@@ -1478,6 +1478,7 @@ const zhCN: AppResource = {
       cc: '抄送',
       none: '无',
       edit: '修改抄送',
+      addCc: '添加抄送',
       hint: '默认抄送客户最后一封来信里抄送的人。修改后对之后的回复生效，直到客户再来信。可以直接输入任意邮箱地址，抄送不会把对方加为联系人。',
       addAddress: '抄送 {name}',
       invalidAddress: '这不是有效的邮箱地址',

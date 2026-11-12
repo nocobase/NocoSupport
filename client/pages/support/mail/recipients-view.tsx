@@ -108,27 +108,61 @@ export function ReplyRecipients(): ReactElement | null {
   const [editing, setEditing] = useState(false);
   if (!state?.data.to) return null;
   const { to, cc } = state.data;
+  // Nobody copied: no Cc row, only a way to add one after whom it goes to.
+  const folded = !editing && cc.length === 0;
   return (
     <dl className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-0.5 text-xs leading-5 text-muted-foreground'>
       <dt>{t('mail.recipients.to')}</dt>
-      <dd className='min-w-0 text-foreground/80'>
+      <dd className='flex min-w-0 flex-wrap items-baseline gap-x-2 text-foreground/80'>
         <RecipientName recipient={to} />
+        {folded && state.canEdit ? (
+          <Button
+            variant='link'
+            size='sm'
+            className='h-auto p-0 text-xs text-muted-foreground hover:text-foreground'
+            onClick={() => setEditing(true)}
+          >
+            {t('mail.recipients.addCc')}
+          </Button>
+        ) : null}
       </dd>
+      {folded ? null : (
+        <CcRow
+          editing={editing && state.canEdit}
+          onEdit={() => setEditing(true)}
+          onDone={() => setEditing(false)}
+        />
+      )}
+    </dl>
+  );
+}
+
+/** The Cc row: whom the reply is copied to, or its field while it is changed. */
+function CcRow({
+  editing,
+  onEdit,
+  onDone,
+}: {
+  readonly editing: boolean;
+  readonly onEdit: () => void;
+  readonly onDone: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const state = useMailRecipients();
+  if (!state) return null;
+  const { cc } = state.data;
+  return (
+    <>
       <dt className={editing ? 'self-start pt-1' : undefined}>
         {t('mail.recipients.cc')}
       </dt>
-      {editing && state.canEdit ? (
+      {editing ? (
         <dd className='flex min-w-0 flex-col gap-1'>
           <div className='flex min-w-0 items-start gap-2 text-sm'>
             <div className='min-w-0 flex-1'>
               <MailCcSelect id='reply-cc' state={state} plain={false} />
             </div>
-            <Button
-              variant='ghost'
-              size='sm'
-              className='h-7'
-              onClick={() => setEditing(false)}
-            >
+            <Button variant='ghost' size='sm' className='h-7' onClick={onDone}>
               {t('mail.recipients.done')}
             </Button>
           </div>
@@ -156,13 +190,13 @@ export function ReplyRecipients(): ReactElement | null {
               className='size-5 self-center text-muted-foreground'
               aria-label={t('mail.recipients.edit')}
               title={t('mail.recipients.edit')}
-              onClick={() => setEditing(true)}
+              onClick={onEdit}
             >
               <PencilIcon className='size-3' />
             </Button>
           ) : null}
         </dd>
       )}
-    </dl>
+    </>
   );
 }

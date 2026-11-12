@@ -1571,6 +1571,7 @@ const enUS = {
       cc: 'Cc',
       none: 'None',
       edit: 'Change Cc',
+      addCc: 'Add Cc',
       hint: "By default, replies are copied to whom the customer's latest mail was copied to. A change holds for later replies until the customer writes again. Type any email address; copying someone does not add them as a contact.",
       addAddress: 'Copy {name}',
       invalidAddress: 'That is not a valid email address',
