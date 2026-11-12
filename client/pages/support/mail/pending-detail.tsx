@@ -19,7 +19,6 @@ import { useOutletContext, useParams } from 'react-router';
 import { cn } from 'cn';
 import { RecordLink } from '#components/record-link';
 import { RouteDrawer } from '#components/route-drawer';
-import { StatusBadge } from '#components/status-badge';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
@@ -511,24 +510,26 @@ function PendingBody({
       >
         {/* Where the mail stands, first: the list it is in. */}
         <dt className='font-medium'>{t('mail.mailState')}</dt>
-        <dd>
-          <StatusBadge
-            tone={
+        {/* As words after a dot in its colour, not a tag: the state's tag over the reason's read as two buttons. */}
+        <dd className='flex items-center gap-2'>
+          <span
+            aria-hidden='true'
+            className={cn(
+              'size-2 shrink-0 rounded-full',
               ignored
-                ? 'neutral'
+                ? 'bg-muted-foreground/50'
                 : item.state === 'processed'
-                  ? 'success'
-                  : 'info'
-            }
-          >
-            {t(
-              ignored
-                ? 'mail.ignoredTab'
-                : item.state === 'processed'
-                  ? 'mail.processedTab'
-                  : 'mail.pendingTab',
+                  ? 'bg-(--status-success)'
+                  : 'bg-primary',
             )}
-          </StatusBadge>
+          />
+          {t(
+            ignored
+              ? 'mail.ignoredTab'
+              : item.state === 'processed'
+                ? 'mail.processedTab'
+                : 'mail.pendingTab',
+          )}
         </dd>
         {/* Then why it is where it is, and what answers that; then the ticket it went into or replies to. */}
         {processed ? (

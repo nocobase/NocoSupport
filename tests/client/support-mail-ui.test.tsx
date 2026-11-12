@@ -533,11 +533,15 @@ it('names the sender and whom the mail was copied to, and shows why it waits as 
   expect(
     within(dialog).getByText(enUS.mail.cc).nextElementSibling,
   ).toHaveTextContent('Lin Xiao lin@example.test, ops@example.test');
+  // Why it waits, as the list's tag; the state before it as words, not a second tag.
   expect(
     within(dialog)
       .getByText(enUS.mail.reasons.MAIL_SENDER_UNKNOWN)
       .closest('[data-slot=badge]'),
   ).not.toBeNull();
+  expect(
+    within(dialog).getByText(enUS.mail.pendingTab).closest('[data-slot=badge]'),
+  ).toBeNull();
 });
 it('starts the claim form on the contact who sent the mail and their company', async () => {
   await renderSupport(<Pages />, {
