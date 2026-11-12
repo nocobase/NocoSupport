@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
 import {
@@ -130,7 +131,8 @@ function BindingForm({
       });
       toaster.show({ type: 'success', title: t('imChannel.saved') });
       reload();
-      void close();
+      // Within the save, so leaving does not ask to discard the binding just saved.
+      await close();
     } catch (failure: unknown) {
       if (reasonOf(failure) === 'IM_BINDING_INVALID') {
         setErrors(
@@ -151,12 +153,25 @@ function BindingForm({
   }
 
   return (
-    <form
+    // A FeedbackForm, so the dialog knows what is unsaved and that a save is under way: the close after it does not ask
+    // to discard, and leaving untouched does not either.
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
+      submitting={busy}
+      values={() => ({
+        companyId: company?.id,
+        contactId: contact?.id,
+        locale,
+      })}
+      savedValues={{
+        companyId: group.company?.id,
+        contactId: group.contact?.id,
+        locale: group.locale,
+      }}
+      onSubmit={async (event) => {
         event.preventDefault();
-        if (!busy) void save();
+        if (!busy) await save();
       }}
     >
       <FieldGroup>
@@ -241,6 +256,6 @@ function BindingForm({
         ) : null}
         {busy ? <Spinner /> : null}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

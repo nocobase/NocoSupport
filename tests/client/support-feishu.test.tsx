@@ -169,6 +169,37 @@ it('binds a group: the company is required, the default contact is not', async (
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
 });
 
+it('closes after saving a changed binding without asking to discard it', async () => {
+  const user = userEvent.setup();
+  const bound = {
+    ...waitingGroup,
+    company: { id: 'company-1', name: 'Acme' },
+    contact: null,
+    waiting: 0,
+  };
+  const api = await setup(
+    manager,
+    connected,
+    [bound],
+    (call) =>
+      call.method === 'PUT' &&
+      call.path === 'supportFeishu/groups/group-1/binding'
+        ? { data: { ...bound, locale: 'en-US' } }
+        : undefined,
+    '/settings/feishu/groups/group-1/binding',
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    within(dialog).getByRole('combobox', { name: 'The bot’s language' }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'English' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
+  expect(put.json).toMatchObject({ companyId: 'company-1', locale: 'en-US' });
+});
+
 it('unbinds after confirming', async () => {
   const user = userEvent.setup();
   const bound = {
