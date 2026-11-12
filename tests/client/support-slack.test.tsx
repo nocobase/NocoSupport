@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketImChannel } from '../../client/pages/support/im-channel/group-name.js';
-import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
+import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
 import SlackPage from '../../client/pages/support/slack/index.js';
 import {
   apiError,
@@ -133,7 +133,7 @@ it('only a manager may change the connection; the channels are on the group chat
   expect(screen.queryByRole('button', { name: 'acme-support' })).toBeNull();
 });
 
-it('names the channel on a ticket’s panel, and its group at the ticket’s top', async () => {
+it('names a ticket’s channel at its top, without a window above its reply box', async () => {
   const api = vi.fn((call: ApiCall) =>
     call.path === 'tickets/ticket-1/imThread'
       ? { data: { group: { name: 'acme-support' }, deliveries: [] } }
@@ -142,16 +142,12 @@ it('names the channel on a ticket’s panel, and its group at the ticket’s top
   await renderSupport(
     <>
       <TicketImChannel ticketId='ticket-1' source='slack' />
-      <TicketImPanel
-        ticketId='ticket-1'
-        source='slack'
-        canHandle
-        revision={0}
-      />
+      <ImReplyWindow ticketId='ticket-1' source='slack' revision={0} />
     </>,
     { api, grants: {}, route: '/' },
   );
   expect(await screen.findByText('acme-support')).toBeTruthy();
-  // Slack sends a reply's words alone, which the panel says.
-  expect(screen.getByRole('heading', { name: 'Slack' })).toBeTruthy();
+  // Slack answers any time: nothing to say above the reply box.
+  expect(screen.queryByText(/reach them/u)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
 });

@@ -165,7 +165,7 @@ const zhCN: AppResource = {
       pending: '发送中',
       processing: '发送中',
       sent: '已发出',
-      failed: '发送失败，可在右侧重发',
+      failed: '发送失败',
     },
     groupRemoved: '群已移除',
     replyMark: {
@@ -237,23 +237,14 @@ const zhCN: AppResource = {
     contactPlaceholder: '选择联系人',
     contactRequired: '请选择这家公司的联系人',
     panel: {
-      topicClosed:
-        '飞书话题已关闭，回复发不过去。在飞书里重新打开话题，客户再说话后就能继续回复。',
       windowOpen: '窗口开放到 {{time}}。',
       messagesLeft: '客户再次发消息前，还能发 {{count}} 条。',
       messagesUsed: '客户再次发消息前最多发 5 条，这条发不出去。',
       windowClosed:
         '已超过 {{hours}} 小时窗口，回复不会送达。客户再发消息后才能回复。',
       templateUnavailable: '模板当前不可用，请到设置里同步后重试。',
-      failed: '发送失败',
-      pending: '发送中',
-      sent: '已发送',
-      reply: '回复',
-      ack: '确认消息',
-      retry: '重发',
+      retry: '重试发送',
       queued: '已重新排队',
-      none: '还没有回复发出去。',
-      filesNote: '附件不会发过去，客户只会看到附件数量的提示。',
     },
     state: {
       off: '未连接',

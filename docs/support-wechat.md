@@ -11,7 +11,7 @@ A customer writes to your customer service account (微信客服) from WeChat, w
 
 ## WeChat's limits on replies
 
-A reply can reach the customer **within 48 hours of their last message, and five messages at most, until they write again**. The ticket's panel shows both. A reply outside these fails at once and tells the ticket's owner. WeChat cuts a message at 2,048 bytes, about 680 Chinese characters, so a longer reply goes as several and uses up that many of the five.
+A reply can reach the customer **within 48 hours of their last message, and five messages at most, until they write again**. Both show above the ticket's reply box, and a reply refused for either says why beside it. A reply outside these fails at once and tells the ticket's owner. WeChat cuts a message at 2,048 bytes, about 680 Chinese characters, so a longer reply goes as several and uses up that many of the five.
 
 ## Setting it up
 

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
+import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
 import WechatBindingPage from '../../client/pages/support/wechat/binding.js';
 import WechatPage from '../../client/pages/support/wechat/index.js';
 import {
@@ -162,7 +162,7 @@ async function panel(data: unknown) {
       : new Response(null, { status: 404 }),
   );
   await renderSupport(
-    <TicketImPanel ticketId='t1' source='wechat' canHandle revision={1} />,
+    <ImReplyWindow ticketId='t1' source='wechat' revision={1} />,
     { api, grants: {}, route: '/tickets/all/t1' },
   );
 }
@@ -194,6 +194,7 @@ it('says when the five are used, and names the 48-hour window when it is past', 
       },
     ],
   });
+  // Past the window, what is left does not matter: why the last reply failed is said beside it.
   expect(await screen.findByText(/Past the 48-hour window/)).toBeTruthy();
-  expect(screen.getByText(/takes five messages/)).toBeTruthy();
+  expect(screen.queryByText(/takes five messages/)).toBeNull();
 });

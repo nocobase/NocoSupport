@@ -210,7 +210,11 @@ export function Timeline({
         className='flex flex-col gap-1.5 [&>:first-child_[data-activity-rail]]:hidden'
       >
         <AcknowledgementLines />
-        <ImAcknowledgementRows acks={imAcks} source={ticket.source} />
+        <ImAcknowledgementRows
+          acks={imAcks}
+          source={ticket.source}
+          onRetry={ticket.can.handle ? (id) => void im.retry(id) : undefined}
+        />
       </li>
     ) : null;
   // Where it goes: after the description when the ticket opens with it, else after the customer's first message,
@@ -543,6 +547,11 @@ function EntryItem({
               source={ticket.source}
               delivery={imDelivery}
               bot={im.bot}
+              onRetry={
+                ticket.can.handle
+                  ? () => void im.retry(imDelivery.id)
+                  : undefined
+              }
             />
           ) : repliedThere ? (
             <ImRepliedThereMark source={ticket.source} />

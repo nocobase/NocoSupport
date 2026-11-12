@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
+import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
 import WhatsappPage from '../../client/pages/support/whatsapp/index.js';
 import {
   apiError,
@@ -78,7 +78,9 @@ it('asks for the number and both tokens before saving, and sends what was typed'
   const api = await setup(manager, unset, [], (call) =>
     call.method === 'PUT' ? { data: connected } : undefined,
   );
-  await user.click(await screen.findByRole('button', { name: 'Save and connect' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Save and connect' }),
+  );
   expect(await screen.findByText('Enter the phone number ID')).toBeTruthy();
   expect(screen.getByText('Enter the access token')).toBeTruthy();
   expect(screen.getByText('Enter the app secret')).toBeTruthy();
@@ -114,7 +116,9 @@ it('shows what to paste into Meta’s dashboard, and says when Meta refuses', as
   expect(await screen.findByDisplayValue('vt-1')).toBeTruthy();
   expect(screen.getByDisplayValue(/\/main\/webhooks\/whatsapp$/)).toBeTruthy();
   expect(screen.getByText('No delivery received yet')).toBeTruthy();
-  await user.click(await screen.findByRole('button', { name: 'Save and connect' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Save and connect' }),
+  );
   expect(
     await screen.findByText(/Meta refused this number or token \(http_401\)/),
   ).toBeTruthy();
@@ -154,24 +158,14 @@ it('says on a ticket whether a reply can still reach the customer', async () => 
       : new Response(null, { status: 404 }),
   );
   await renderSupport(
-    <TicketImPanel
-      ticketId='ticket-1'
-      source='whatsapp'
-      canHandle
-      revision={0}
-    />,
+    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
     { api, grants: {}, route: '/' },
   );
   expect(await screen.findByText(/Replies reach them until/)).toBeTruthy();
   cleanup();
   open = false;
   await renderSupport(
-    <TicketImPanel
-      ticketId='ticket-1'
-      source='whatsapp'
-      canHandle
-      revision={0}
-    />,
+    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
     { api, grants: {}, route: '/' },
   );
   expect(await screen.findByText(/Past the 24-hour window/)).toBeTruthy();
@@ -201,10 +195,9 @@ async function panel(respond: (call: ApiCall) => unknown, onPosted = vi.fn()) {
     return respond(call) ?? new Response(null, { status: 404 });
   });
   await renderSupport(
-    <TicketImPanel
+    <ImReplyWindow
       ticketId='ticket-1'
       source='whatsapp'
-      canHandle
       revision={0}
       onPosted={onPosted}
     />,
@@ -268,7 +261,7 @@ it('says plainly when no template can be used', async () => {
   expect(await screen.findByText(/No template is usable/)).toBeTruthy();
 });
 
-it('shows only who may handle a WhatsApp ticket the way to send a template', async () => {
+it('offers a template above a WhatsApp ticket’s reply box, and nothing above another chat’s', async () => {
   const api = vi.fn(() => ({
     data: {
       group: null,
@@ -278,23 +271,19 @@ it('shows only who may handle a WhatsApp ticket the way to send a template', asy
     },
   }));
   await renderSupport(
-    <TicketImPanel
-      ticketId='ticket-1'
-      source='whatsapp'
-      canHandle={false}
-      revision={0}
-    />,
+    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText(/Attachments are not sent/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
+  expect(
+    await screen.findByRole('button', { name: 'Send a template' }),
+  ).toBeTruthy();
   cleanup();
   await renderSupport(
-    <TicketImPanel ticketId='ticket-1' source='slack' canHandle revision={0} />,
+    <ImReplyWindow ticketId='ticket-1' source='slack' revision={0} />,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText(/Attachments are not sent/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
+  expect(screen.queryByText(/reach them/u)).toBeNull();
 });
 
 it('lists templates with why one cannot be sent, and syncs on request', async () => {

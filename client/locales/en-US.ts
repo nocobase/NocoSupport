@@ -176,7 +176,7 @@ const enUS = {
       pending: 'being sent',
       processing: 'being sent',
       sent: 'sent',
-      failed: 'not sent; send it again on the right',
+      failed: 'not sent',
     },
     groupRemoved: 'Group removed',
     replyMark: {
@@ -252,8 +252,6 @@ const enUS = {
     contactPlaceholder: 'Choose a contact',
     contactRequired: 'Choose a contact of this company',
     panel: {
-      topicClosed:
-        'The Feishu topic is closed, so the reply cannot go. Once it is opened again in Feishu and the customer writes there, replies go again.',
       windowOpen: 'Replies reach them until {{time}}.',
       messagesLeft:
         '{{count}} more messages can reach them before they write again.',
@@ -263,16 +261,8 @@ const enUS = {
         'Past the {{hours}}-hour window: a reply will not arrive until the customer writes again.',
       templateUnavailable:
         'The template is not available now. Sync in settings and try again.',
-      failed: 'Failed',
-      pending: 'Sending',
-      sent: 'Sent',
-      reply: 'Reply',
-      ack: 'Confirmation',
-      retry: 'Send again',
+      retry: 'Retry',
       queued: 'Queued again',
-      none: 'No reply has been sent yet.',
-      filesNote:
-        'Attachments are not sent; the customer only sees a note saying how many there were.',
     },
     state: {
       off: 'Not connected',

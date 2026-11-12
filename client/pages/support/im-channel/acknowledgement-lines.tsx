@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { TicketChannelIcon } from '../tickets/channel.js';
+import { RetryButton } from './reply-mark.js';
 import { RelativeTime } from '../relative-time.js';
 import { SentTextHover } from '../tickets/detail/sent-text-hover.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -22,14 +23,17 @@ export interface AckDelivery {
 
 /**
  * The confirmation the bot posted where the customer asked, and how it went, after what they asked, as a mail's
- * acknowledgement shows. A failed one is sent again from the channel's card.
+ * acknowledgement shows. A failed one is sent again from beside it.
  */
 export function ImAcknowledgementRows({
   acks,
   source,
+  onRetry,
 }: {
   readonly acks: readonly AckDelivery[];
   readonly source: TicketSource;
+  /** Sends a failed one again, for who may handle the ticket. */
+  readonly onRetry?: (deliveryId: string) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!acks.length) return null;
@@ -70,6 +74,10 @@ export function ImAcknowledgementRows({
               </SentTextHover>
             </span>
             <AckTime at={delivery.sentAt || delivery.createdAt} />
+            <RetryButton
+              delivery={delivery}
+              onRetry={onRetry ? () => onRetry(delivery.id) : undefined}
+            />
           </div>
         </div>
       ))}

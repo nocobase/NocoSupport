@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import FeishuPage from '../../client/pages/support/feishu/index.js';
-import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
+import { ImSentMark } from '../../client/pages/support/im-channel/reply-mark.js';
 import {
   apiError,
   renderSupport,
@@ -200,72 +200,44 @@ it('sets what the bot says by itself, each text in the language picked, and turn
   expect((put.json as any).texts.ack['ja-JP']).toBe('ack ja-JP');
 });
 
-it('shows a reply that did not get through, and sends it again only for who may handle the ticket', async () => {
+it('says beside a reply that did not get through why, and sends it again only for who may and where it can help', async () => {
   const user = userEvent.setup();
-  const answer = {
-    group: { name: '客户群' },
-    deliveries: [
-      {
-        id: 'delivery-1',
-        kind: 'reply',
-        state: 'failed',
-        attempts: 5,
-        error: '230002',
-        createdAt: '2026-11-06T10:00:00.000Z',
-        sentAt: null,
-      },
-      {
-        id: 'delivery-2',
-        kind: 'reply',
-        state: 'sent',
-        attempts: 1,
-        error: null,
-        createdAt: '2026-11-06T09:00:00.000Z',
-        sentAt: '2026-11-06T09:00:01.000Z',
-      },
-    ],
-  };
-  const api = vi.fn((call: ApiCall) =>
-    call.method === 'GET' && call.path === 'tickets/ticket-1/imThread'
-      ? { data: answer }
-      : call.path === 'tickets/ticket-1/imThread/deliveries/delivery-1/retry'
-        ? new Response(null, { status: 204 })
-        : new Response(null, { status: 404 }),
-  );
+  const failed = {
+    id: 'delivery-1',
+    kind: 'reply',
+    state: 'failed',
+    error: '230002',
+  } as const;
+  const onRetry = vi.fn();
   await renderSupport(
-    <TicketImPanel
-      ticketId='ticket-1'
+    <ImSentMark
       source='feishu'
-      canHandle
-      revision={0}
+      delivery={failed}
+      bot='Support Bot'
+      onRetry={onRetry}
     />,
-    { api, grants: {}, route: '/' },
+    { grants: {}, route: '/' },
   );
-  // The group is named at the ticket's top; here only the send that needs another try.
-  expect(await screen.findByText('Failed')).toBeTruthy();
-  expect(screen.queryByText(/客户群/u)).toBeNull();
-  // A sent reply needs no line of its own.
-  expect(screen.queryByText('Sent')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Send again' }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.method === 'POST' &&
-          call.path === 'tickets/ticket-1/imThread/deliveries/delivery-1/retry',
-      ),
-    ).toBe(true),
-  );
+  expect(screen.getByText('Bot Support Bot · not sent')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(onRetry).toHaveBeenCalledOnce();
   cleanup();
+  // Who may not handle the ticket is not offered it.
+  await renderSupport(<ImSentMark source='feishu' delivery={failed} />, {
+    grants: {},
+    route: '/',
+  });
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  cleanup();
+  // A topic closed in Feishu is said as such, and no retry helps.
   await renderSupport(
-    <TicketImPanel
-      ticketId='ticket-1'
+    <ImSentMark
       source='feishu'
-      canHandle={false}
-      revision={0}
+      delivery={{ ...failed, error: 'TOPIC_CLOSED' }}
+      onRetry={onRetry}
     />,
-    { api, grants: {}, route: '/' },
+    { grants: {}, route: '/' },
   );
-  expect(await screen.findByText('Failed')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  expect(screen.getByText('not sent: the topic is closed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

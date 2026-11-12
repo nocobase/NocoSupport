@@ -1,6 +1,6 @@
 import { TicketImChannel } from '../../im-channel/group-name.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
-import { TicketImPanel } from '../../im-channel/ticket-panel.js';
+import { ImReplyWindow } from '../../im-channel/reply-window.js';
 import { TicketMailNotice } from '../../mail/delivery-line.js';
 import {
   TicketMailContext,
@@ -700,6 +700,14 @@ function TicketPageContent({
             </TicketMailContext>
             <div className={cn(COMPOSER_FOOT, edges)}>
               {ticket.can.handle ? (
+                <ImReplyWindow
+                  ticketId={ticket.id}
+                  source={ticket.source}
+                  onPosted={onPosted}
+                  revision={`${request.revision}:${ticket.version}`}
+                />
+              ) : null}
+              {ticket.can.handle ? (
                 <Composer
                   ticket={ticket}
                   pausedDefault={pausedDefault}
@@ -758,20 +766,6 @@ function TicketPageContent({
               optionsError={Boolean(ticketOptions.error)}
               onRetryOptions={ticketOptions.reload}
             />
-            {ticket.source === 'feishu' ||
-            ticket.source === 'slack' ||
-            ticket.source === 'whatsapp' ||
-            ticket.source === 'discord' ||
-            ticket.source === 'teams' ||
-            ticket.source === 'wechat' ? (
-              <TicketImPanel
-                ticketId={ticket.id}
-                source={ticket.source}
-                onPosted={onPosted}
-                canHandle={ticket.can.handle}
-                revision={`${request.revision}:${ticket.version}`}
-              />
-            ) : null}
             <CustomerCard
               ticket={ticket}
               onSaved={onSaved}

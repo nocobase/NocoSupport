@@ -1251,6 +1251,69 @@ describe('ticket page', () => {
     ).toBeVisible();
   });
 
+  it('sends a group reply that failed again from beside it', async () => {
+    detailAnswer = () => ({ data: { ...detail, source: 'feishu' } });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-failed',
+          ticketId: 't-1',
+          at: '2026-10-29T09:30:00.000Z',
+          type: 'reply',
+          actorType: 'person',
+          actorId: agent.id,
+          content: 'Try this',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    const retried = vi.fn(() => new Response(null, { status: 204 }));
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'tickets/t-1/imThread'
+        ? {
+            data: {
+              group: { name: 'Acme support' },
+              closed: false,
+              replyWindowUntil: null,
+              replyWindowOpen: null,
+              deliveries: [
+                {
+                  id: 'd-9',
+                  kind: 'reply',
+                  entryId: 'e-failed',
+                  state: 'failed',
+                  attempts: 5,
+                  error: '230002',
+                  createdAt: '2026-10-29T09:30:00.000Z',
+                  sentAt: null,
+                  text: null,
+                },
+              ],
+              bot: null,
+              colleagues: [],
+              refusedFiles: [],
+            },
+          }
+        : call.method === 'POST' &&
+            call.path === 'tickets/t-1/imThread/deliveries/d-9/retry'
+          ? retried()
+          : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+    const reply = (await screen.findByText('Try this')).closest('article')!;
+    await userEvent.click(
+      await within(reply).findByRole('button', {
+        name: enUS.imChannel.panel.retry,
+      }),
+    );
+    await waitFor(() => expect(retried).toHaveBeenCalledOnce());
+  });
+
   it('takes no reply while the ticket’s Feishu topic is closed, and says why a reply did not go', async () => {
     detailAnswer = () => ({
       data: { ...detail, source: 'feishu', portalVisible: false },

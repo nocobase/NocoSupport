@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
@@ -46,9 +48,11 @@ export interface ImThreadFacts {
   readonly colleagues: ReadonlyMap<string, string | null>;
   /** Files a message brought that the ticket did not take, by entry; the opening message's under `OPENING`. */
   readonly refusedFiles: ReadonlyMap<string, readonly RefusedFile[]>;
+  /** Sends a failed reply or confirmation again, saying how that went. */
+  readonly retry: (deliveryId: string) => Promise<void>;
 }
 
-const NONE: ImThreadFacts = {
+const NONE: Omit<ImThreadFacts, 'retry'> = {
   acks: [],
   bot: null,
   replies: new Map(),
@@ -65,12 +69,29 @@ export function useImThread(
   source: TicketSource,
   revision: number | string,
 ): ImThreadFacts {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
   const active = IM_SOURCES.has(source);
-  const request = useListData<{ data: ImThreadData }>(
-    `tickets/${encodeURIComponent(ticketId)}/imThread`,
-    { active },
-  );
+  const path = `tickets/${encodeURIComponent(ticketId)}/imThread`;
+  const request = useListData<{ data: ImThreadData }>(path, { active });
   const { reload } = request;
+  const retry = useCallback(
+    async (deliveryId: string): Promise<void> => {
+      try {
+        await api.request({
+          path: `${path}/deliveries/${encodeURIComponent(deliveryId)}/retry`,
+          method: 'POST',
+        });
+        toaster.show({ type: 'success', title: t('imChannel.panel.queued') });
+      } catch {
+        toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
+      } finally {
+        reload();
+      }
+    },
+    [api, path, reload, t, toaster],
+  );
   const seenRef = useRef(revision);
   useEffect(() => {
     if (seenRef.current === revision) return;
@@ -87,8 +108,9 @@ export function useImThread(
     return () => window.clearTimeout(timer);
   }, [sending, reload, request.revision]);
   return useMemo(() => {
-    if (!data) return NONE;
+    if (!data) return { ...NONE, retry };
     return {
+      retry,
       acks: data.deliveries.filter((delivery) => delivery.kind === 'ack'),
       bot: data.bot ?? null,
       replies: new Map(
@@ -108,5 +130,5 @@ export function useImThread(
         ]),
       ),
     };
-  }, [data]);
+  }, [data, retry]);
 }

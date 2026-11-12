@@ -17,7 +17,7 @@ A customer appears in Settings → WhatsApp when they first write. When exactly 
 
 Meta lets a business reply freely only within 24 hours of the customer's last message. Past that, an ordinary reply fails at once, the ticket's owner is told, and the ticket says so. A message template is the only way to reach the customer then, and their answer opens the window again.
 
-Templates are created and reviewed in Meta's dashboard. With the business account ID entered, they are read from Meta on saving, hourly and on request, and listed in Settings → WhatsApp. On a ticket, Send a template offers those that can be used; the variables are filled in there, and what the customer will read joins the timeline like any reply.
+Templates are created and reviewed in Meta's dashboard. With the business account ID entered, they are read from Meta on saving, hourly and on request, and listed in Settings → WhatsApp. Above a ticket's reply box, beside until when a reply reaches the customer, Send a template offers those that can be used; the variables are filled in there, and what the customer will read joins the timeline like any reply.
 
 Only some templates can be sent from a ticket:
 
