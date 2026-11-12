@@ -85,13 +85,16 @@ export async function queueImDelivery(
 
 /**
  * A reply's words as a chat shows them. Files written into the text (`![name](attachment://id)`) are ours alone, which no
- * chat can load: an image is left out, as it follows the words as its own message where the channel sends files and is
+ * chat can load: an image is kept for a channel that puts images into the reply where they stood (`keepImages`, as
+ * Feishu does), and otherwise left out, as it follows the words as its own message where the channel sends files and is
  * counted in the note where it does not; any other file is named.
  */
-export function chatText(text: string): string {
+export function chatText(text: string, keepImages = false): string {
   return text
-    .replace(/!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, '')
-    .replace(/\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu, '$1')
+    .replace(/!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, (image) =>
+      keepImages ? `\n\n${image}\n\n` : '',
+    )
+    .replace(/(?<!!)\[([^\]]*)\]\(attachment:\/\/[^)\s]+\)/gu, '$1')
     .replace(/[ \t]+\n/gu, '\n')
     .replace(/\n{3,}/gu, '\n\n')
     .trim();
@@ -159,7 +162,9 @@ export async function queueImReply(
     kind: 'reply',
     chatId,
     targetMessageId: String(thread.rootMessageId),
-    content: [chatText(input.content), note].filter(Boolean).join('\n\n'),
+    content: [chatText(input.content, provider === 'feishu'), note]
+      .filter(Boolean)
+      .join('\n\n'),
     ticketId: input.ticketId,
     entryId: input.entryId,
     payload,

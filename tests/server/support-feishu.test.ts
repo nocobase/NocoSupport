@@ -1355,31 +1355,49 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   expect(replied.status).toBe(201);
   await w.service.drain();
   const out = sent.slice(before);
-  expect(out.map((message) => message.body.msg_type)).toEqual([
-    'post',
-    'image',
-    'file',
-  ]);
+  // One rich text of the words with the image where it was written, then the log as a file of its own.
+  expect(out.map((message) => message.body.msg_type)).toEqual(['post', 'file']);
   expect(
     out.every(
       (message) => message.messageId === root && message.body.reply_in_thread,
     ),
   ).toBe(true);
-  expect(new Set(out.map((message) => message.body.uuid)).size).toBe(3);
+  expect(new Set(out.map((message) => message.body.uuid)).size).toBe(2);
   expect(JSON.parse(out[0].body.content as string)).toEqual({
     zh_cn: {
-      // The image follows as its own message; the file is named, and follows too.
-      content: [[{ tag: 'md', text: '请看附件\n\n日志见 notes.txt' }]],
+      content: [
+        [{ tag: 'md', text: '请看附件' }],
+        [{ tag: 'img', image_key: expect.stringMatching(/^img_up_/u) }],
+        // The file is named where it was written, and follows as its own message.
+        [{ tag: 'md', text: '日志见 notes.txt' }],
+      ],
     },
   });
   expect(JSON.parse(out[1].body.content as string)).toEqual({
-    image_key: expect.stringMatching(/^img_up_/u),
-  });
-  expect(JSON.parse(out[2].body.content as string)).toEqual({
     file_key: expect.stringMatching(/^file_up_/u),
   });
   expect(uploads.at(-1)!.raw).toContain('notes.txt');
   expect(uploads.at(-1)!.raw).toContain('stream');
+
+  // An image attached rather than written in comes after the words, in the same rich text.
+  const attached = await upload(w.lead, 'after.png', PNG, 'image/png');
+  const third = sent.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '截图在下面',
+    fileIds: [attached],
+  });
+  await w.service.drain();
+  const together = sent.slice(third);
+  expect(together.map((message) => message.body.msg_type)).toEqual(['post']);
+  expect(JSON.parse(together[0].body.content as string)).toEqual({
+    zh_cn: {
+      content: [
+        [{ tag: 'md', text: '截图在下面' }],
+        [{ tag: 'img', image_key: expect.stringMatching(/^img_up_/u) }],
+      ],
+    },
+  });
 
   // Refused uploads (no `im:resource`) are not tried again: the words go, then how many files did not.
   uploadStatus = { code: 99991672, msg: 'Access denied' };

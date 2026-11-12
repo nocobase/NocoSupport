@@ -311,9 +311,11 @@ export class SupportFeishuService extends ImChannelService {
   }
 
   /**
-   * Sends a reply's words, then each of its files, into the thread, each its own message under its own `uuid`. A file
-   * Feishu refuses (the app lacks `im:resource`, say) is not tried again: the thread is told how many did not come.
-   * Not reaching Feishu throws, so the whole reply is tried again; what was sent within the hour is not sent twice.
+   * Sends a reply as one rich text: its words, and its images, each a paragraph of its own, where it was written into the
+   * words or after them; then each of its other files, and any image too large for rich text, as a message of its own
+   * under its own `uuid`. A file Feishu refuses (the app lacks `im:resource`, say) is not tried again: the thread is told
+   * how many did not come. Not reaching Feishu throws, so the whole reply is tried again; what was sent within the hour
+   * is not sent twice.
    */
   private async sendWords(
     app: Row,
@@ -326,28 +328,80 @@ export class SupportFeishuService extends ImChannelService {
     },
   ): Promise<string> {
     const gateway = this.gatewayOf(app);
-    const sent: string[] = [];
-    if (target.text.trim())
-      sent.push(
-        await gateway.reply({
-          messageId: target.messageId,
-          text: target.text,
-          uuid: target.uuid,
-        }),
-      );
     const fileIds = (target.payload as { fileIds?: unknown } | null)?.fileIds;
     const ids = Array.isArray(fileIds) ? fileIds.map(str).filter(Boolean) : [];
-    if (!ids.length) return sent[0] ?? '';
-    const rows = await this.root()
-      .query.selectFrom(FILES_COLLECTION)
-      .selectAll()
-      .where('id', 'in', ids)
-      .execute();
-    const ordered = (rows as Row[]).sort(
+    const rows: Row[] = ids.length
+      ? await this.root()
+          .query.selectFrom(FILES_COLLECTION)
+          .selectAll()
+          .where('id', 'in', ids)
+          .execute()
+      : [];
+    const ordered = rows.sort(
       (a, b) => ids.indexOf(str(a.id)) - ids.indexOf(str(b.id)),
     );
     let refused = ids.length - ordered.length;
-    for (const [index, file] of (await fileContents(ordered)).entries()) {
+    const refusedBy = (error: unknown): void => {
+      if (
+        !(error instanceof FeishuApiError) ||
+        error.code === FEISHU_UNREACHABLE
+      )
+        throw error;
+      refused += 1;
+      this.logger.warn(
+        { code: error.code, error: error.message },
+        'Feishu refused a reply’s file.',
+      );
+    };
+    const contents = await fileContents(ordered);
+    // The images that go into the rich text, uploaded first: by the file's id, their Feishu key.
+    const imageKeys = new Map<string, string>();
+    const others: (typeof contents)[number][] = [];
+    for (const file of contents) {
+      if (
+        !FeishuGateway.fitsPost({
+          mimeType: file.mimeType,
+          size: file.bytes.length,
+        })
+      ) {
+        others.push(file);
+        continue;
+      }
+      try {
+        imageKeys.set(file.id, await gateway.uploadImage(file.bytes));
+      } catch (error) {
+        refusedBy(error);
+      }
+    }
+    // The words, broken where an image was written into them, and the images not written in after them.
+    const blocks: ({ words: string } | { imageKey: string })[] = [];
+    const placed = new Set<string>();
+    const pieces = target.text.split(
+      /!\[[^\]]*\]\(attachment:\/\/([^)\s]+)\)/u,
+    );
+    for (const [index, piece] of pieces.entries()) {
+      if (index % 2 === 0) {
+        if (piece.trim()) blocks.push({ words: piece.trim() });
+        continue;
+      }
+      const key = imageKeys.get(piece);
+      if (key && !placed.has(piece)) {
+        blocks.push({ imageKey: key });
+        placed.add(piece);
+      }
+    }
+    for (const [id, key] of imageKeys)
+      if (!placed.has(id)) blocks.push({ imageKey: key });
+    const sent: string[] = [];
+    if (blocks.length)
+      sent.push(
+        await gateway.replyPost({
+          messageId: target.messageId,
+          blocks,
+          uuid: target.uuid,
+        }),
+      );
+    for (const [index, file] of others.entries()) {
       try {
         sent.push(
           await gateway.replyFile({
@@ -357,16 +411,7 @@ export class SupportFeishuService extends ImChannelService {
           }),
         );
       } catch (error) {
-        if (
-          !(error instanceof FeishuApiError) ||
-          error.code === FEISHU_UNREACHABLE
-        )
-          throw error;
-        refused += 1;
-        this.logger.warn(
-          { code: error.code, error: error.message },
-          'Feishu refused a reply’s file.',
-        );
+        refusedBy(error);
       }
     }
     if (refused) {

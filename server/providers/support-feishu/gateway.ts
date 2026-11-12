@@ -331,6 +331,50 @@ export class FeishuGateway {
    * Replies with a file, in its thread: an image Feishu can show as one, anything else as a file. The file is uploaded
    * first, which needs the `im:resource` scope.
    */
+  /** Whether a file goes into a rich-text reply as an image: a type Feishu shows, small enough for it. */
+  static fitsPost(file: {
+    readonly mimeType: string;
+    readonly size: number;
+  }): boolean {
+    return IMAGE_TYPES.has(file.mimeType) && file.size <= FEISHU_IMAGE_MAX;
+  }
+
+  /** Uploads an image for a message, and answers its key. */
+  async uploadImage(bytes: Uint8Array): Promise<string> {
+    const uploaded = await this.call(
+      'POST',
+      '/open-apis/im/v1/images',
+      { image_type: 'message', image: Buffer.from(bytes) },
+      undefined,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return keyOf(uploaded, 'image_key');
+  }
+
+  /** Replies with rich text of words and uploaded images, each a paragraph of its own, in its thread. */
+  async replyPost(input: {
+    readonly messageId: string;
+    readonly blocks: readonly (
+      { readonly words: string } | { readonly imageKey: string }
+    )[];
+    readonly uuid: string;
+  }): Promise<string> {
+    return this.replyWith(
+      input.messageId,
+      'post',
+      {
+        zh_cn: {
+          content: input.blocks.map((block) =>
+            'words' in block
+              ? [{ tag: 'md', text: block.words }]
+              : [{ tag: 'img', image_key: block.imageKey }],
+          ),
+        },
+      },
+      input.uuid,
+    );
+  }
+
   async replyFile(input: {
     readonly messageId: string;
     readonly file: {
