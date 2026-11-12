@@ -15,13 +15,18 @@ import ReactMarkdown, {
 } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { cn } from 'cn';
 
 /**
  * A code block: its lines as written, scrolled across when long, with a switch to wrap them instead while they are
  * longer than the block or wrapped. `scrollbar-color: auto`: the page's scrolling area sets a colour, which is inherited
- * and would make Chromium draw this block's bar as a grey bar on a white track; without it, the application's thin bar
- * shown while scrolling.
+ * and would make Chromium draw this block's bar as a grey bar on a white track; without it, the application's thin bar,
+ * here always shown.
  */
 function CodeBlock(props: ComponentProps<'pre'>): ReactElement {
   const { t } = useTranslation();
@@ -45,23 +50,33 @@ function CodeBlock(props: ComponentProps<'pre'>): ReactElement {
         ref={ref}
         className={cn(
           'overflow-x-auto rounded-md bg-foreground/[0.06] p-3 font-mono text-xs [scrollbar-color:auto] [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]',
+          // Its bar always shown while it scrolls across, so that there being more to the right is not hidden.
+          !wrapped && 'scroll-shown',
           wrapped && 'whitespace-pre-wrap [overflow-wrap:anywhere]',
         )}
       />
       {long || wrapped ? (
-        <button
-          type='button'
-          aria-pressed={wrapped}
-          aria-label={t('codeBlock.wrap')}
-          title={t('codeBlock.wrap')}
-          onClick={() => setWrapped((value) => !value)}
-          className={cn(
-            'absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
-            wrapped && 'text-foreground opacity-100',
-          )}
-        >
-          <WrapTextIcon aria-hidden='true' className='size-3.5' />
-        </button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type='button'
+                aria-pressed={wrapped}
+                aria-label={t('codeBlock.wrap')}
+                onClick={() => setWrapped((value) => !value)}
+                className={cn(
+                  'absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+                  wrapped && 'text-foreground opacity-100',
+                )}
+              />
+            }
+          >
+            <WrapTextIcon aria-hidden='true' className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>
+            {wrapped ? t('codeBlock.noWrap') : t('codeBlock.wrap')}
+          </TooltipContent>
+        </Tooltip>
       ) : null}
     </div>
   );

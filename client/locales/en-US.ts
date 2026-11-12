@@ -584,7 +584,7 @@ const enUS = {
       'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
     bind: 'Bind',
   },
-  codeBlock: { wrap: 'Wrap lines' },
+  codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
   supportAgents: { assistantSource: 'Ticket assistant' },
   knowledge: {
     space: 'Space',
