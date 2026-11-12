@@ -27,17 +27,27 @@ export interface SetupStep {
   readonly copy?: readonly SetupCopy[];
 }
 
+/** Steps that belong together under a heading of their own, numbered from one again. */
+export interface SetupGroup {
+  readonly title: string;
+  readonly steps: readonly SetupStep[];
+}
+
 /**
  * How to get what a channel's or an integration's form asks for, step by step, on the platform it connects to: folded
- * under its heading until opened, so the form comes first.
+ * under its heading until opened, so the form comes first. A long guide comes in groups.
  */
 export function SetupGuide({
   steps,
 }: {
-  readonly steps: readonly SetupStep[];
+  readonly steps: readonly SetupStep[] | readonly SetupGroup[];
 }): ReactElement {
   const { t } = useTranslation();
-  const copied = useCopyToast();
+  const groups: readonly SetupGroup[] = steps.every(
+    (item): item is SetupGroup => 'steps' in item,
+  )
+    ? steps
+    : [{ title: '', steps }];
   return (
     <Collapsible className='rounded-lg border bg-muted/30'>
       <CollapsibleTrigger className='group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium'>
@@ -45,67 +55,86 @@ export function SetupGuide({
         {t('setupGuide.title')}
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ol className='flex flex-col gap-3 px-4 pb-4 text-sm'>
-          {steps.map((step, index) => (
-            <li key={step.text} className='flex gap-3'>
-              <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-xs font-medium text-muted-foreground tabular-nums ring-1 ring-border'>
-                {index + 1}
-              </span>
-              <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                <p className='leading-5 break-words'>{step.text}</p>
-                {step.link ? (
-                  <a
-                    className='inline-flex w-fit items-center gap-1 text-primary hover:text-primary/80'
-                    href={step.link}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                  >
-                    {step.link.replace(/^https:\/\//u, '').replace(/\/$/u, '')}
-                    <ExternalLinkIcon className='size-3.5' aria-hidden />
-                  </a>
-                ) : null}
-                {step.copy?.length ? (
-                  // Names with a note each take a line, the note beside the name; bare names flow on together.
-                  <ul
-                    className={
-                      step.copy.some(({ note }) => note)
-                        ? 'flex flex-col gap-1.5'
-                        : 'flex flex-wrap gap-1.5'
-                    }
-                  >
-                    {step.copy.map(({ value, note }) => (
-                      <li
-                        key={value}
-                        className='flex flex-wrap items-center gap-x-2 gap-y-1'
-                      >
-                        <button
-                          type='button'
-                          className='inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 font-mono text-xs hover:bg-accent'
-                          aria-label={t('setupGuide.copy', { value })}
-                          onClick={() =>
-                            void copyText(value).then(copied, () =>
-                              copied(false),
-                            )
-                          }
-                        >
-                          {value}
-                          <CopyIcon
-                            className='size-3 text-muted-foreground'
-                            aria-hidden
-                          />
-                        </button>
-                        {note ? (
-                          <span className='text-muted-foreground'>{note}</span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            </li>
+        <div className='flex flex-col gap-5 px-4 pb-4'>
+          {groups.map((group) => (
+            <section key={group.title} className='flex flex-col gap-3'>
+              {group.title ? (
+                <h3 className='text-sm font-medium'>{group.title}</h3>
+              ) : null}
+              <StepList steps={group.steps} />
+            </section>
           ))}
-        </ol>
+        </div>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function StepList({
+  steps,
+}: {
+  readonly steps: readonly SetupStep[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const copied = useCopyToast();
+  return (
+    <ol className='flex flex-col gap-3 text-sm'>
+      {steps.map((step, index) => (
+        <li key={step.text} className='flex gap-3'>
+          <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-xs font-medium text-muted-foreground tabular-nums ring-1 ring-border'>
+            {index + 1}
+          </span>
+          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+            <p className='leading-5 break-words'>{step.text}</p>
+            {step.link ? (
+              <a
+                className='inline-flex w-fit items-center gap-1 text-primary hover:text-primary/80'
+                href={step.link}
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                {step.link.replace(/^https:\/\//u, '').replace(/\/$/u, '')}
+                <ExternalLinkIcon className='size-3.5' aria-hidden />
+              </a>
+            ) : null}
+            {step.copy?.length ? (
+              // Names with a note each take a line, the note beside the name; bare names flow on together.
+              <ul
+                className={
+                  step.copy.some(({ note }) => note)
+                    ? 'flex flex-col gap-1.5'
+                    : 'flex flex-wrap gap-1.5'
+                }
+              >
+                {step.copy.map(({ value, note }) => (
+                  <li
+                    key={value}
+                    className='flex flex-wrap items-center gap-x-2 gap-y-1'
+                  >
+                    <button
+                      type='button'
+                      className='inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 font-mono text-xs hover:bg-accent'
+                      aria-label={t('setupGuide.copy', { value })}
+                      onClick={() =>
+                        void copyText(value).then(copied, () => copied(false))
+                      }
+                    >
+                      {value}
+                      <CopyIcon
+                        className='size-3 text-muted-foreground'
+                        aria-hidden
+                      />
+                    </button>
+                    {note ? (
+                      <span className='text-muted-foreground'>{note}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

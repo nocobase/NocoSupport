@@ -215,7 +215,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-2xl'
+        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -359,7 +359,7 @@ function WebhookSetup({
   const setup = request.data?.data;
   if (!setup) return null;
   return (
-    <section className='mb-8 flex max-w-2xl flex-col gap-3'>
+    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
       <div>
         <h2 className='text-base font-medium'>{t('whatsapp.webhook')}</h2>
         <p className='text-sm text-muted-foreground'>

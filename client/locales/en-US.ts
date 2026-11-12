@@ -11,6 +11,8 @@ const enUS = {
     title: 'Setup steps',
     copy: 'Copy {{value}}',
     feishu: {
+      appTitle: 'Set up the app',
+      groupTitle: 'Connect a customer’s group',
       create:
         'Open the developer console and choose Create custom app, with a name and an icon.',
       bot: 'In the app, under Features → Add features, find Bot and add it.',
@@ -21,7 +23,7 @@ const enUS = {
         reply: 'Reply in the group as the bot',
         groupName: 'Read the group’s name',
         threads:
-          'Hear replies in a ticket’s thread, and new topics in a topic group, without a mention. A sensitive permission: Feishu sends every message in the group, and only those about a ticket are kept.',
+          'Receive every message in the group, so customers need not mention the bot; only those about a ticket are kept',
         sendFiles: 'Send a reply’s attachments into the group',
         keepFiles:
           'Keep the group’s images and files on the ticket (not for external groups)',
@@ -36,10 +38,12 @@ const enUS = {
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       topicGroup:
-        'Create the customer’s group as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
+        'Create the customer’s group with only your own colleagues in it for now, as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
         'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
       bind: 'The group appears in the list below: bind it to a company, and optionally a default contact.',
+      invite:
+        'Once it is bound, invite the customer to the group: what they write from the start opens tickets.',
     },
     slack: {
       create:

@@ -1,4 +1,4 @@
-import type { SetupCopy, SetupStep } from './setup-guide.js';
+import type { SetupCopy, SetupGroup, SetupStep } from './setup-guide.js';
 
 // The steps each channel and integration takes on the platform it connects to, in the order they are done there: the
 // words in the locale files (`setupGuide.<name>.<step>`), the console's address and the names to enter verbatim here. A
@@ -38,11 +38,12 @@ const steps = (
     };
   });
 
+/** The app on the Feishu Open Platform, then each customer's group. */
 export function feishuSteps(
   t: Translate,
   domain: 'feishu' | 'lark',
-): SetupStep[] {
-  return steps(t, 'feishu', [
+): SetupGroup[] {
+  const app = steps(t, 'feishu', [
     {
       key: 'create',
       link:
@@ -72,10 +73,12 @@ export function feishuSteps(
       ],
     },
     'publish',
-    'topicGroup',
-    'group',
-    'bind',
   ]);
+  const group = steps(t, 'feishu', ['topicGroup', 'group', 'bind', 'invite']);
+  return [
+    { title: t('setupGuide.feishu.appTitle'), steps: app },
+    { title: t('setupGuide.feishu.groupTitle'), steps: group },
+  ];
 }
 
 export function slackSteps(t: Translate): SetupStep[] {

@@ -183,7 +183,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-2xl'
+        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -302,7 +302,7 @@ function CallbackSetup({
   const setup = request.data?.data;
   if (!setup) return null;
   return (
-    <section className='mb-8 flex max-w-2xl flex-col gap-3'>
+    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
       <div className='flex flex-col gap-1'>
         <h2 className='text-base font-medium'>{t('wechat.callback')}</h2>
         <p className='text-sm text-muted-foreground'>
@@ -353,7 +353,7 @@ function Accounts({ editable }: { readonly editable: boolean }): ReactElement {
 
   const accounts = request.data?.data;
   return (
-    <section className='mb-8 flex max-w-2xl flex-col gap-3'>
+    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
       <div className='flex flex-col gap-1'>
         <h2 className='text-base font-medium'>{t('wechat.accounts')}</h2>
         <p className='text-sm text-muted-foreground'>

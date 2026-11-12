@@ -68,7 +68,7 @@ export default function StudioPage(): ReactElement {
   return (
     <PageContainer>
       {/* As wide as the form below, so the description wraps where the fields end. */}
-      <div className='max-w-2xl'>
+      <div className='max-w-4xl'>
         <PageHeader
           compact
           media={<IntegrationTile icon={NocoStudioMark} size='sm' />}
@@ -252,7 +252,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-2xl'
+        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();

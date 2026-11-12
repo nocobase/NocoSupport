@@ -175,7 +175,7 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-2xl'
+        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -250,7 +250,7 @@ function AppForm({
         </FieldGroup>
       </form>
       {app.inviteUrl ? (
-        <Field className='max-w-2xl'>
+        <Field className='max-w-4xl'>
           <FieldLabel>{t('discord.invite')}</FieldLabel>
           <SecretField value={app.inviteUrl} label={t('discord.invite')} />
           <FieldDescription>{t('discord.inviteHint')}</FieldDescription>
