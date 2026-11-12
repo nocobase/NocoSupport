@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { MailIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { MailIcon, RotateCwIcon } from 'lucide-react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '#components/ui/button';
@@ -19,9 +19,34 @@ function useDeliveryStatus(delivery: Delivery): string {
   });
 }
 
+/** How long a send may wait to be handed to the mail provider, as it usually is within seconds, before a retry is offered. */
+const RETRY_AFTER_MS = 60_000;
+
 /**
- * Beside a reply's time, when it went by mail: an envelope and how far it got, and whom it was copied to. Red when it
- * failed; why, and the retry, are under the reply (`DeliveryProblem`).
+ * Whether to offer sending again: once it failed, or when it is still not handed over a minute after it was made, rather
+ * than in the moment after every send while it is on its way.
+ */
+function useRetryOffered(delivery: Delivery): boolean {
+  const mail = useTicketMail();
+  const allowed = Boolean(mail?.canRetry && delivery.canRetry);
+  const made = new Date(delivery.createdAt).getTime();
+  const [now, setNow] = useState(() => Date.now());
+  const waiting =
+    allowed && delivery.status !== 'failed' && now - made < RETRY_AFTER_MS;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, made + RETRY_AFTER_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [waiting, made]);
+  return allowed && !waiting;
+}
+
+/**
+ * Beside a reply's time, when it went by mail: an envelope and how far it got, then sending it again when that is
+ * offered. Red when it failed; why is under the reply (`DeliveryProblem`).
  */
 export function DeliveryStatus({
   delivery,
@@ -31,25 +56,40 @@ export function DeliveryStatus({
   const { t } = useTranslation();
   const mail = useTicketMail();
   const status = useDeliveryStatus(delivery);
+  const retry = useRetryOffered(delivery);
   if (!mail) return null;
   const failed = delivery.status === 'failed';
   const label = `${t('mail.sentByMail')} · ${status}`;
   return (
-    <span
-      title={label}
-      aria-label={label}
-      className={cn(
-        'inline-flex items-center gap-1 text-xs',
-        failed ? 'text-destructive' : 'text-muted-foreground',
-      )}
-    >
-      <MailIcon aria-hidden className='size-3.5' />
-      <span aria-hidden>{status}</span>
+    <span className='inline-flex items-center gap-1.5'>
+      <span
+        title={label}
+        aria-label={label}
+        className={cn(
+          'inline-flex items-center gap-1 text-xs',
+          failed ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        <MailIcon aria-hidden className='size-3.5' />
+        <span aria-hidden>{status}</span>
+      </span>
+      {retry ? (
+        <Button
+          size='xs'
+          variant='ghost'
+          className='h-5 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground'
+          disabled={mail.busy}
+          onClick={() => void mail.retry(delivery.id)}
+        >
+          <RotateCwIcon data-icon='inline-start' className='size-3' />
+          {t('mail.retryDelivery')}
+        </Button>
+      ) : null}
     </span>
   );
 }
 
-/** Under a send that went wrong: why, whom the provider refused, and a retry for whoever may. Nothing otherwise. */
+/** Under a send that went wrong: why, and whom the provider refused; the retry is beside its status. Nothing otherwise. */
 export function DeliveryProblem({
   delivery,
 }: {
@@ -60,13 +100,7 @@ export function DeliveryProblem({
   const mail = useTicketMail();
   if (!mail) return null;
   const rejected = delivery.deliveryError?.rejectedRecipients ?? [];
-  const retry = mail.canRetry && delivery.canRetry;
-  if (
-    !delivery.error &&
-    !rejected.length &&
-    !delivery.refreshUnavailable &&
-    !retry
-  )
+  if (!delivery.error && !rejected.length && !delivery.refreshUnavailable)
     return null;
   return (
     <div className='flex flex-col items-start gap-1 text-xs'>
@@ -84,16 +118,6 @@ export function DeliveryProblem({
         <span className='text-muted-foreground'>
           {t('mail.refreshUnavailable')}
         </span>
-      ) : null}
-      {retry ? (
-        <Button
-          size='xs'
-          variant='outline'
-          disabled={mail.busy}
-          onClick={() => void mail.retry(delivery.id)}
-        >
-          {t('mail.retryDelivery')}
-        </Button>
       ) : null}
     </div>
   );
