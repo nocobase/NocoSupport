@@ -11,6 +11,8 @@ export interface AckDelivery {
   readonly id: string;
   readonly kind: string;
   readonly state: 'pending' | 'processing' | 'sent' | 'failed';
+  /** Why it did not go, as the channel said it; `TOPIC_CLOSED` for a thread closed in the chat. */
+  readonly error?: string | null;
   /** What it said in the chat. */
   readonly text?: string | null;
   readonly createdAt?: string;

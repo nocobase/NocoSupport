@@ -10,6 +10,7 @@ import {
   servedMimeType,
 } from '../../support/files.js';
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import { IM_TOPIC_CLOSED } from '../../support/im-outbox.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import {
@@ -43,6 +44,8 @@ import {
 export const FEISHU_SECRET_PURPOSE = 'support.feishu';
 export const FEISHU_APP_ID = 'default';
 const NAMES_FOR_MS = 10 * 60_000;
+/** What Feishu answers a reply into a topic closed in Feishu (seen in November 2026; its documentation does not list it). */
+const TOPIC_CLOSED_CODE = '230019';
 /** The extension a file that came without a name is given, by the type Feishu served it as. */
 const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
@@ -552,7 +555,13 @@ export class SupportFeishuService extends ImChannelService {
     return storeImFiles(this.files, connection, app, files, owner);
   }
 
+  /** A topic closed in Feishu takes no reply however often it is tried. */
+  protected override isPermanent(error: unknown): boolean {
+    return error instanceof FeishuApiError && error.code === TOPIC_CLOSED_CODE;
+  }
+
   protected errorCode(error: unknown): string {
-    return error instanceof FeishuApiError ? error.code : 'SEND_FAILED';
+    if (!(error instanceof FeishuApiError)) return 'SEND_FAILED';
+    return error.code === TOPIC_CLOSED_CODE ? IM_TOPIC_CLOSED : error.code;
   }
 }

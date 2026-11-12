@@ -169,6 +169,7 @@ const zhCN: AppResource = {
     },
     groupRemoved: '群已移除',
     replyMark: {
+      topicClosed: '话题已关闭，没有发出',
       byBot: '机器人 {{bot}} · {{status}}',
       byAccount: '企业账号 {{bot}} · {{status}}',
       channels: {
@@ -181,8 +182,6 @@ const zhCN: AppResource = {
       },
       inChannel: '在{{channel}}回复',
       inChannelHint: '这条是在{{channel}}里直接回复的，不是在这里',
-      sentBot: '已发到{{channel}}，客户看到的是机器人发的',
-      sentAccount: '已发到{{channel}}，客户看到的是你们的企业账号发的',
     },
     unnamed: '未命名',
     external: '外部',
@@ -238,6 +237,8 @@ const zhCN: AppResource = {
     contactPlaceholder: '选择联系人',
     contactRequired: '请选择这家公司的联系人',
     panel: {
+      topicClosed:
+        '飞书话题已关闭，回复发不过去。在飞书里重新打开话题，客户再说话后就能继续回复。',
       windowOpen: '窗口开放到 {{time}}。',
       messagesLeft: '客户再次发消息前，还能发 {{count}} 条。',
       messagesUsed: '客户再次发消息前最多发 5 条，这条发不出去。',
@@ -2798,6 +2799,8 @@ const zhCN: AppResource = {
         '附件不会发到{{channel}}：客户只会看到文字，和一句“另有几个附件未随消息发送”。需要给客户文件的话，请换用链接或其他方式。',
       feishuFileTooLarge:
         '超过 30 MB 的文件发不到飞书：客户只会看到一句“另有几个附件未随消息发送”。',
+      topicClosed:
+        '这张工单的{{channel}}话题已关闭，回复发不过去。请用备注记录；在{{channel}}里重新打开话题、客户再说话后，就能继续回复。',
       feishuFilesApart:
         '飞书话题里，图片和文字发在同一条消息；其他文件放不进去，会在回复后面单独发送。',
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',

@@ -5,7 +5,7 @@
 import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { queueImReply } from './im-outbox.js';
+import { imThreadClosed, queueImReply } from './im-outbox.js';
 import { recordEndedNextResponse } from './next-responses.js';
 import { slaOnReply } from './sla.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from './ticket-rows.js';
@@ -69,24 +69,36 @@ const IM_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a reply has nowhere to reach the customer because the group or chat it came from was removed (which forgets
- * its threads), and no mail thread or portal reaches them instead.
+ * Why a reply has nowhere to reach the customer, if it has not: the group or chat it came from was removed (which forgets
+ * its threads), or its thread was closed in the chat; and no mail thread or portal reaches them instead.
  */
-async function replyGroupRemoved(
+async function replyChatGone(
   connection: DatabaseConnection,
   row: Row,
-): Promise<boolean> {
+): Promise<'IM_GROUP_REMOVED' | 'IM_THREAD_CLOSED' | null> {
   const ticketId = String(row.id);
-  if (!IM_SOURCES.has(String(row.source))) return false;
+  if (!IM_SOURCES.has(String(row.source))) return null;
   const thread = await connection.query
     .selectFrom('supportImThreads')
     .select('id')
     .where('ticketId', '=', ticketId)
     .executeTakeFirst();
-  if (thread) return false;
-  if (await hasMailThread(connection, ticketId)) return false;
-  return (await portalAudienceOf(connection, row)) === null;
+  const gone = !thread
+    ? 'IM_GROUP_REMOVED'
+    : (await imThreadClosed(connection, ticketId))
+      ? 'IM_THREAD_CLOSED'
+      : null;
+  if (!gone) return null;
+  if (await hasMailThread(connection, ticketId)) return null;
+  return (await portalAudienceOf(connection, row)) === null ? gone : null;
 }
+
+const CHAT_GONE_MESSAGES = {
+  IM_GROUP_REMOVED:
+    'The group or chat this ticket came from was removed: a reply has nowhere to go.',
+  IM_THREAD_CLOSED:
+    'The thread this ticket is answered in was closed in the chat: a reply has nowhere to go until it is opened again.',
+} as const;
 
 /**
  * Writes a reply or a note on `row`, the ticket as read in this transaction, and answers the entry, or null when the
@@ -124,17 +136,16 @@ export async function writeTicketEntry(
       reason: 'MAILBOX_DISABLED',
       message: 'The ticket’s support mailbox is turned off: it takes no reply.',
     });
-  if (
-    entry.type === 'reply' &&
-    !entry.inChannel &&
-    (await replyGroupRemoved(connection, row))
-  )
+  const chatGone =
+    entry.type === 'reply' && !entry.inChannel
+      ? await replyChatGone(connection, row)
+      : null;
+  if (chatGone)
     throw new ApiError({
       status: 'FAILED_PRECONDITION',
       domain: 'support',
-      reason: 'IM_GROUP_REMOVED',
-      message:
-        'The group or chat this ticket came from was removed: a reply has nowhere to go.',
+      reason: chatGone,
+      message: CHAT_GONE_MESSAGES[chatGone],
     });
   const written = await appendEntry(connection, {
     ticketId,

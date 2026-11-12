@@ -160,23 +160,28 @@ export function TicketImPanel({
             </StatusBadge>
             {delivery.error ? (
               <span className='text-xs text-muted-foreground'>
-                {delivery.error === 'meta_131047'
-                  ? t('imChannel.panel.windowClosed', { hours: 24 })
-                  : delivery.error === 'WINDOW_CLOSED' ||
-                      delivery.error === 'wechat_fail_4'
-                    ? t('imChannel.panel.windowClosed', { hours: 48 })
-                    : delivery.error === 'TOO_MANY_MESSAGES' ||
-                        delivery.error === 'wechat_fail_6'
-                      ? t('imChannel.panel.messagesUsed')
-                      : delivery.error === 'meta_132001' ||
-                          delivery.error === 'meta_132015' ||
-                          delivery.error === 'meta_132016'
-                        ? t('imChannel.panel.templateUnavailable')
-                        : delivery.error}
+                {delivery.error === 'TOPIC_CLOSED'
+                  ? t('imChannel.panel.topicClosed')
+                  : delivery.error === 'meta_131047'
+                    ? t('imChannel.panel.windowClosed', { hours: 24 })
+                    : delivery.error === 'WINDOW_CLOSED' ||
+                        delivery.error === 'wechat_fail_4'
+                      ? t('imChannel.panel.windowClosed', { hours: 48 })
+                      : delivery.error === 'TOO_MANY_MESSAGES' ||
+                          delivery.error === 'wechat_fail_6'
+                        ? t('imChannel.panel.messagesUsed')
+                        : delivery.error === 'meta_132001' ||
+                            delivery.error === 'meta_132015' ||
+                            delivery.error === 'meta_132016'
+                          ? t('imChannel.panel.templateUnavailable')
+                          : delivery.error}
               </span>
             ) : null}
           </span>
-          {delivery.state === 'failed' && canHandle ? (
+          {/* A thread closed in the chat refuses it however often it is sent. */}
+          {delivery.state === 'failed' &&
+          delivery.error !== 'TOPIC_CLOSED' &&
+          canHandle ? (
             <Button
               variant='outline'
               size='sm'

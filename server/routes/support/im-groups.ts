@@ -28,6 +28,7 @@ import type { SupportWechatService } from '../../providers/support-wechat/servic
 import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { toDate } from '../../support/ticket-rows.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
+import { imThreadClosed } from '../../support/im-outbox.js';
 import {
   requireAnySettings,
   requireSettings,
@@ -134,6 +135,10 @@ const TicketThread = z
       description: 'Whether that time is still ahead. Null elsewhere.',
     }),
     deliveries: z.array(DeliveryView),
+    closed: z.boolean().meta({
+      description:
+        'Whether the thread was closed in the chat (a Feishu topic), so a reply has nowhere to go until it opens again.',
+    }),
     bot: z.string().nullable().meta({
       description:
         'The name the customer sees replies from: the channel’s bot, or WhatsApp’s business account. Null where the channel keeps none.',
@@ -764,6 +769,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
         data: {
           replyWindowUntil: windowUntil?.toISOString() ?? null,
           bot: typeof botName === 'string' && botName.trim() ? botName : null,
+          closed: thread ? await imThreadClosed(root(), ticketId) : false,
           replyWindowOpen: windowUntil ? windowUntil > new Date() : null,
           replyWindowHours: windowUntil ? windowHours : null,
           replyMessagesLeft:

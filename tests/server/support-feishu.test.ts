@@ -855,6 +855,64 @@ test('a renamed group takes its new name, from the event or as its ticket is ope
   expect((await w.groupOf()).name).toBe('第三个名字');
 });
 
+test('a topic closed in Feishu takes no reply until the customer writes there again', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  const thread = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data;
+  expect((await thread()).closed).toBe(false);
+
+  // Closed in Feishu: the reply is refused there, once, and not tried again.
+  replyStatus = { code: 230019, msg: 'topic closed' };
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '还在吗',
+  });
+  await w.service.drain();
+  const refusedThere = await thread();
+  expect(refusedThere.closed).toBe(true);
+  expect(refusedThere.deliveries[0]).toMatchObject({
+    kind: 'reply',
+    state: 'failed',
+    attempts: 1,
+    error: 'TOPIC_CLOSED',
+  });
+
+  // Meanwhile a reply has nowhere to go and is refused here; a note is not.
+  const refused = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '再试一次',
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('IM_THREAD_CLOSED');
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'note',
+        content: '话题被关了',
+      })
+    ).status,
+  ).toBe(201);
+
+  // Opened again in Feishu, the customer writes there: replies go again.
+  replyStatus = { code: 0, msg: 'ok' };
+  await w.say('我又来了', { rootId: root });
+  expect((await thread()).closed).toBe(false);
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: '收到',
+      })
+    ).status,
+  ).toBe(201);
+});
+
 test('in an external group our own colleagues are not the customer', async ({
   app,
   testApp,

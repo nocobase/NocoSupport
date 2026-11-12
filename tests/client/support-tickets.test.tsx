@@ -1251,6 +1251,76 @@ describe('ticket page', () => {
     ).toBeVisible();
   });
 
+  it('takes no reply while the ticket’s Feishu topic is closed, and says why a reply did not go', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, source: 'feishu', portalVisible: false },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-closed',
+          ticketId: 't-1',
+          at: '2026-10-29T09:30:00.000Z',
+          type: 'reply',
+          actorType: 'person',
+          actorId: agent.id,
+          content: 'Still there?',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'tickets/t-1/imThread'
+        ? {
+            data: {
+              group: { name: 'Acme support' },
+              closed: true,
+              replyWindowUntil: null,
+              replyWindowOpen: null,
+              replyWindowHours: null,
+              replyMessagesLeft: null,
+              deliveries: [
+                {
+                  id: 'd-1',
+                  kind: 'reply',
+                  entryId: 'e-closed',
+                  state: 'failed',
+                  attempts: 1,
+                  error: 'TOPIC_CLOSED',
+                  createdAt: '2026-10-29T09:30:00.000Z',
+                  sentAt: null,
+                  text: null,
+                },
+              ],
+              bot: null,
+              colleagues: [],
+              refusedFiles: [],
+            },
+          }
+        : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+    const reply = (await screen.findByText('Still there?')).closest('article')!;
+    expect(
+      await within(reply).findByText(enUS.imChannel.replyMark.topicClosed),
+    ).toBeVisible();
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    await waitFor(() =>
+      expect(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toBeDisabled(),
+    );
+  });
+
   it('takes no reply on a ticket whose group was removed, and says why', async () => {
     detailAnswer = () => ({
       data: { ...detail, source: 'feishu', portalVisible: false },

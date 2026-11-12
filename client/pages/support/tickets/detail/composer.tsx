@@ -184,21 +184,35 @@ export function Composer({
     ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
   // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
   const imSource = IM_SOURCES.has(ticket.source);
-  const imThread = useListData<{ data: { group: unknown } }>(
-    `tickets/${encodeURIComponent(ticket.id)}/imThread`,
-    { active: imSource },
-  );
+  const imThread = useListData<{
+    data: { group: unknown; closed?: boolean };
+  }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
+    active: imSource,
+  });
   const groupRemoved =
     imSource &&
     imThread.data !== undefined &&
     imThread.data.data.group === null;
+  // Its thread closed in the chat (a Feishu topic): a reply would be refused there until it is opened again.
+  const threadClosed =
+    imSource && !groupRemoved && imThread.data?.data.closed === true;
+  // Why the chat cannot take a reply, said where Reply is unavailable and where a send is refused.
+  const chatGone = groupRemoved
+    ? t('tickets.composer.groupRemoved', {
+        channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+      })
+    : threadClosed
+      ? t('tickets.composer.topicClosed', {
+          channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+        })
+      : null;
   // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
   const canReply =
     !mailboxOff &&
     (ticket.portalVisible ||
       ticket.hasMailThread ||
       ticket.source === 'api' ||
-      (imSource && !groupRemoved)) &&
+      (imSource && !chatGone)) &&
     !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();
@@ -488,12 +502,18 @@ export function Composer({
             max: pending.policy?.maxFiles ?? pending.items.length,
           }),
         );
-      } else if (reasonOf(error) === 'IM_GROUP_REMOVED') {
-        // Removed since the page read it: nothing was written and the text stays, for a note.
+      } else if (
+        reasonOf(error) === 'IM_GROUP_REMOVED' ||
+        reasonOf(error) === 'IM_THREAD_CLOSED'
+      ) {
+        // Removed or closed since the page read it: nothing was written and the text stays, for a note.
         setFieldError(
-          t('tickets.composer.groupRemoved', {
-            channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-          }),
+          t(
+            reasonOf(error) === 'IM_GROUP_REMOVED'
+              ? 'tickets.composer.groupRemoved'
+              : 'tickets.composer.topicClosed',
+            { channel: t(`imChannel.replyMark.channels.${ticket.source}`) },
+          ),
         );
       } else if (reasonOf(error) === 'MAILBOX_DISABLED') {
         // Turned off since the page read it: nothing was written and the text stays, for a note.
@@ -954,13 +974,7 @@ export function Composer({
                     ? t('tickets.composer.mailboxDisabled', {
                         name: replyMailbox?.name ?? '',
                       })
-                    : groupRemoved
-                      ? t('tickets.composer.groupRemoved', {
-                          channel: t(
-                            `imChannel.replyMark.channels.${ticket.source}`,
-                          ),
-                        })
-                      : t('tickets.composer.replyUnavailable')}
+                    : (chatGone ?? t('tickets.composer.replyUnavailable'))}
                 </TooltipContent>
               </Tooltip>
             ) : (

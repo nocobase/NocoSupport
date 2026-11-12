@@ -83,6 +83,37 @@ export async function queueImDelivery(
     .execute();
 }
 
+/** Why a reply did not go: its thread was closed in the chat, as a Feishu topic can be, so no retry helps. */
+export const IM_TOPIC_CLOSED = 'TOPIC_CLOSED';
+
+/**
+ * Whether a ticket's thread was closed in the chat: its latest reply was refused for that, and the customer has not
+ * written there since, which they could only do once it was opened again.
+ */
+export async function imThreadClosed(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  const reply = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'lastError', 'createdAt'])
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  if (reply?.state !== 'failed' || reply.lastError !== IM_TOPIC_CLOSED)
+    return false;
+  const since = await connection.query
+    .selectFrom('supportImMessages')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('createdAt', '>', reply.createdAt as Date)
+    .limit(1)
+    .executeTakeFirst();
+  return !since;
+}
+
 /**
  * A reply's words as a chat shows them. Files written into the text (`![name](attachment://id)`) are ours alone, which no
  * chat can load: an image is kept for a channel that puts images into the reply where they stood (`keepImages`, as

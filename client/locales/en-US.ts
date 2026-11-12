@@ -180,6 +180,7 @@ const enUS = {
     },
     groupRemoved: 'Group removed',
     replyMark: {
+      topicClosed: 'not sent: the topic is closed',
       byBot: 'Bot {{bot}} · {{status}}',
       byAccount: 'Business account {{bot}} · {{status}}',
       channels: {
@@ -192,9 +193,6 @@ const enUS = {
       },
       inChannel: 'Replied in {{channel}}',
       inChannelHint: 'Written in the {{channel}} chat itself, not here',
-      sentBot: 'Sent to {{channel}}: the customer sees it from the bot',
-      sentAccount:
-        'Sent to {{channel}}: the customer sees it from your business account',
     },
     unnamed: 'Unnamed',
     external: 'External',
@@ -254,6 +252,8 @@ const enUS = {
     contactPlaceholder: 'Choose a contact',
     contactRequired: 'Choose a contact of this company',
     panel: {
+      topicClosed:
+        'The Feishu topic is closed, so the reply cannot go. Once it is opened again in Feishu and the customer writes there, replies go again.',
       windowOpen: 'Replies reach them until {{time}}.',
       messagesLeft:
         '{{count}} more messages can reach them before they write again.',
@@ -3006,6 +3006,8 @@ const enUS = {
         'Attachments do not go to {{channel}}: the customer sees the words and a note that some attachments were not sent. To give them a file, use a link or another way.',
       feishuFileTooLarge:
         'Files over 30 MB do not go to Feishu: the customer sees a note that some attachments were not sent.',
+      topicClosed:
+        'The {{channel}} topic of this ticket is closed, so a reply cannot reach the customer. Record it in a note; once the topic is opened again in {{channel}} and the customer writes there, you can reply again.',
       feishuFilesApart:
         'In the Feishu topic, images go in the same message as the words; other files cannot, so they follow the reply as messages of their own.',
       replyUnavailable:

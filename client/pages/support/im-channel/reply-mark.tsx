@@ -15,8 +15,7 @@ const ACCOUNT_CHANNELS: ReadonlySet<TicketSource> = new Set([
 
 /**
  * Beside a reply's time, where it went as a mail's goes: the channel's mark, the bot that posted it, and how its send
- * fared, saying on hover that the customer sees it from the bot. A failed one is sent again from the channel's card on
- * the right.
+ * fared. A failed one is sent again from the channel's card on the right, unless its thread was closed in the chat.
  */
 export function ImSentMark({
   source,
@@ -29,8 +28,11 @@ export function ImSentMark({
   readonly bot?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
-  const channel = t(`imChannel.replyMark.channels.${source}`);
-  const state = t(`imChannel.ackStatus.${delivery.state}`);
+  // A thread closed in the chat is said as such: trying again cannot help.
+  const state =
+    delivery.state === 'failed' && delivery.error === 'TOPIC_CLOSED'
+      ? t('imChannel.replyMark.topicClosed')
+      : t(`imChannel.ackStatus.${delivery.state}`);
   // Who the customer sees it from, said as what it is: the channel's bot, or WhatsApp's business account.
   const status = bot
     ? t(
@@ -40,16 +42,8 @@ export function ImSentMark({
         { bot, status: state },
       )
     : state;
-  const hint = t(
-    ACCOUNT_CHANNELS.has(source)
-      ? 'imChannel.replyMark.sentAccount'
-      : 'imChannel.replyMark.sentBot',
-    { channel },
-  );
   return (
     <span
-      title={hint}
-      aria-label={`${hint} · ${status}`}
       className={cn(
         'inline-flex items-center gap-1 text-xs',
         delivery.state === 'failed'
@@ -58,7 +52,7 @@ export function ImSentMark({
       )}
     >
       <TicketChannelIcon source={source} colored className='size-3.5' />
-      <span aria-hidden>{status}</span>
+      {status}
     </span>
   );
 }
