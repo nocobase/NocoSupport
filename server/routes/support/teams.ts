@@ -301,6 +301,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
     imGroupRoutes({
       ...deps,
       base: 'supportTeams',
+      groupChats: true,
       operation: 'SupportTeams',
       settings: TEAMS_SETTINGS,
       service: teams,

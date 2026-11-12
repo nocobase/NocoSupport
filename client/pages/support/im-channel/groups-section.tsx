@@ -36,7 +36,11 @@ import type { ImGroup } from './types.js';
 
 const GROUPS_READ_EVERY_MS = 10_000;
 
-/** The groups a channel's bot was mentioned in, and which company each is. A channel gives its own words for what it calls them. */
+/**
+ * The groups a channel's bot was mentioned in, and which company each is. A channel gives its own words for what it
+ * calls them. On a person channel's settings page it is a card under its title; on a group channel's groups page under
+ * Service > Channels it is the page's table (`bare`).
+ */
 export function ImGroupsSection({
   request,
   editable,
@@ -44,15 +48,18 @@ export function ImGroupsSection({
   title,
   hint,
   showKind = true,
+  bare = false,
 }: {
   readonly request: ReturnType<typeof useListData<{ data: ImGroup[] }>>;
   readonly editable: boolean;
   /** The channel's path under the API, such as `supportFeishu`. */
   readonly base: string;
-  readonly title: string;
-  readonly hint: string;
+  readonly title?: string;
+  readonly hint?: string;
   /** Whether internal and external mean anything here. */
   readonly showKind?: boolean;
+  /** The table alone, without the card and its heading: the page's own content. */
+  readonly bare?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -263,12 +270,8 @@ export function ImGroupsSection({
       : []),
   ];
 
-  return (
-    <section className={settingsCard}>
-      <div className='flex flex-col gap-1.5'>
-        <h2 className='text-base font-medium'>{title}</h2>
-        <p className='text-sm text-muted-foreground'>{hint}</p>
-      </div>
+  const content = (
+    <>
       {request.error ? (
         <LoadError error={request.error} onRetry={request.reload} />
       ) : request.loading && !request.data ? (
@@ -321,6 +324,17 @@ export function ImGroupsSection({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+  return bare ? (
+    content
+  ) : (
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
+        <h2 className='text-base font-medium'>{title}</h2>
+        <p className='text-sm text-muted-foreground'>{hint}</p>
+      </div>
+      {content}
     </section>
   );
 }

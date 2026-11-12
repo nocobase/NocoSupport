@@ -110,6 +110,26 @@ export function requireSettings(
   };
 }
 
+/** Admits a caller holding the action on any of the settings items: work two items' holders share. */
+export function requireAnySettings(
+  ids: readonly string[],
+  action: 'read' | 'update',
+): MiddlewareHandler<SupportEnv> {
+  return async (c, next) => {
+    const authz = c.get('authz');
+    let denial: Awaited<ReturnType<typeof authz.authorize>> | undefined;
+    for (const id of ids) {
+      const decision = await authz.authorize({
+        resource: { type: 'settings', id },
+        action,
+      });
+      if (decision.effect !== 'deny') return next();
+      denial ??= decision;
+    }
+    throw new AuthorizationDeniedError(denial!);
+  };
+}
+
 /**
  * Admits a caller holding any of the business actions or the settings item's permission: for a read that a form and
  * a settings page both need, such as the approval items. Sets no policies; the route reads unscoped data.

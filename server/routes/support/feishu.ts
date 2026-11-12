@@ -233,6 +233,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
     imGroupRoutes({
       ...deps,
       base: 'supportFeishu',
+      groupChats: true,
       operation: 'SupportFeishu',
       settings: FEISHU_SETTINGS,
       service: feishu,

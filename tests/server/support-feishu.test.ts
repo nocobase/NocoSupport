@@ -496,7 +496,7 @@ test('what is not about a ticket is not stored, and a message from before the bi
       .where('type', '=', 'channelGroupUnbound')
       .where('userId', '=', w.lead.user.id)
       .execute(),
-  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/feishu' }]);
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/feishu' }]);
   expect(sent.length).toBe(sentBefore);
   const group = await w.groupOf();
   expect(group).toMatchObject({
@@ -1474,4 +1474,63 @@ test('handled messages go after a month; what still needs a person stays', async
       .where('messageId', '=', waiting)
       .execute(),
   ).toEqual([]);
+});
+
+test('the group chats item manages the groups, without the connection or a person channel’s conversations', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  await w.open();
+  const group = await w.groupOf();
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(admin, 'POST', '/authorization/permissionSets', {
+    key: 'group-keeper',
+    title: 'Group keeper',
+    grants: [
+      {
+        resource: { type: 'settings', id: 'support.imGroups' },
+        actions: [{ action: 'read' }, { action: 'update' }],
+      },
+    ],
+  });
+  expect(created.status).toBe(201);
+  const keeper = await person(testApp, admin, 'fskeeper', ['group-keeper']);
+  expect((await send(keeper, 'GET', '/supportFeishu')).status).toBe(403);
+  expect((await send(keeper, 'GET', '/supportFeishu/autoReplies')).status).toBe(
+    403,
+  );
+  const list = await send(keeper, 'GET', '/supportFeishu/groups');
+  expect(list.status).toBe(200);
+  expect((list.body.data as Body[]).map(({ id }) => id)).toContain(group.id);
+  expect(
+    (
+      await send(
+        keeper,
+        'DELETE',
+        `/supportFeishu/groups/${group.id as string}/binding`,
+      )
+    ).status,
+  ).toBe(204);
+  expect((await send(keeper, 'GET', '/supportWhatsapp/groups')).status).toBe(
+    403,
+  );
+  // The sidebar's entries: which group channels are in use, for whoever may read the groups.
+  expect((await send(w.agent, 'GET', '/supportImGroups/channels')).status).toBe(
+    403,
+  );
+  const channels = await send(keeper, 'GET', '/supportImGroups/channels');
+  expect(channels.status).toBe(200);
+  expect(
+    (channels.body.data as Body[]).map(({ provider }) => provider),
+  ).toEqual(['feishu', 'slack', 'discord', 'teams']);
+  expect(
+    (channels.body.data as Body[]).find(
+      ({ provider }) => provider === 'feishu',
+    ),
+  ).toMatchObject({
+    connected: true,
+    groups: expect.any(Number),
+    pending: expect.any(Number),
+  });
 });

@@ -362,7 +362,7 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
       .where('type', '=', 'channelGroupUnbound')
       .where('userId', '=', w.lead.user.id)
       .execute(),
-  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/slack' }]);
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/slack' }]);
   expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
     name: `support-${w.channel.slice(1)}`,

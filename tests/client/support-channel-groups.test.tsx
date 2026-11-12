@@ -1,0 +1,259 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import ChannelGroupBindingPage from '../../client/pages/support/channel-groups/binding.js';
+import FeishuGroupsPage from '../../client/pages/support/channel-groups/feishu.js';
+import SlackGroupsPage from '../../client/pages/support/channel-groups/slack.js';
+import DiscordGroupsPage from '../../client/pages/support/channel-groups/discord.js';
+import FeishuPage from '../../client/pages/support/feishu/index.js';
+import { renderSupport, type Grants } from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const manager: Grants = { 'settings:support.imGroups': ['read', 'update'] };
+const reader: Grants = { 'settings:support.imGroups': ['read'] };
+const feishuGroup = {
+  id: 'group-1',
+  chatId: 'oc_1',
+  name: '客户群',
+  external: true,
+  company: null,
+  contact: null,
+  waiting: 2,
+  failed: 0,
+  createdAt: '2026-11-06T10:00:00.000Z',
+};
+const slackChannel = {
+  id: 'group-2',
+  chatId: 'C1',
+  name: 'acme-support',
+  external: true,
+  company: { id: 'company-1', name: 'Acme', logo: null },
+  contact: null,
+  waiting: 0,
+  failed: 1,
+  createdAt: '2026-11-07T10:00:00.000Z',
+};
+const discordChannel = {
+  id: 'group-3',
+  chatId: 'D1',
+  name: 'Acme #support',
+  external: false,
+  company: null,
+  contact: null,
+  waiting: 0,
+  failed: 0,
+  createdAt: '2026-11-05T10:00:00.000Z',
+};
+
+function Pages() {
+  const binding = (
+    <Route
+      path='groups/:groupId/binding'
+      element={<ChannelGroupBindingPage />}
+    />
+  );
+  return (
+    <Routes>
+      <Route path='/channel-groups/feishu' element={<FeishuGroupsPage />}>
+        {binding}
+      </Route>
+      <Route path='/channel-groups/slack' element={<SlackGroupsPage />}>
+        {binding}
+      </Route>
+      <Route path='/channel-groups/discord' element={<DiscordGroupsPage />}>
+        {binding}
+      </Route>
+    </Routes>
+  );
+}
+
+async function setup(
+  grants: Grants,
+  groups: Partial<Record<string, unknown[]>>,
+  route: string,
+  respond?: (call: ApiCall) => unknown,
+) {
+  const api = vi.fn((call: ApiCall) => {
+    const answer = respond?.(call);
+    if (answer !== undefined) return answer;
+    const list = /^support(Feishu|Slack|Discord|Teams)\/groups$/.exec(
+      call.path,
+    );
+    if (call.method === 'GET' && list) {
+      const rows = groups[list[1]!.toLowerCase()] ?? [];
+      return { data: rows, meta: { total: rows.length } };
+    }
+    if (call.path.endsWith('/companyOptions'))
+      return { data: [{ id: 'company-1', name: 'Acme' }], meta: { total: 1 } };
+    if (call.path.endsWith('/contactOptions'))
+      return { data: [{ id: 'contact-1', name: 'Fay' }], meta: { total: 1 } };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(<Pages />, { api, grants, route });
+  return api;
+}
+
+it('lists one channel’s groups under its own name, with what waits; reading is not binding', async () => {
+  const api = await setup(
+    reader,
+    { feishu: [feishuGroup], slack: [slackChannel] },
+    '/channel-groups/feishu',
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'Feishu groups' }),
+  ).toBeTruthy();
+  expect(await screen.findByText('客户群')).toBeTruthy();
+  expect(screen.queryByText('acme-support')).toBeNull();
+  expect(screen.getByText('External')).toBeTruthy();
+  expect(screen.getByText('Not bound')).toBeTruthy();
+  expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '客户群' })).toBeNull();
+  expect(
+    api.mock.calls.some(([call]) => call.path === 'supportSlack/groups'),
+  ).toBe(false);
+});
+
+it('shows how a Feishu group is set up, open until there is one, and links to the settings for who may read them', async () => {
+  await setup(
+    { ...reader, 'settings:support.feishu': ['read'] },
+    { feishu: [] },
+    '/channel-groups/feishu',
+  );
+  const guide = await screen.findByRole('button', {
+    name: /Connect a customer’s group/,
+  });
+  expect(guide.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    (await screen.findByRole('button', { name: 'Settings' }))
+      .closest('a')
+      ?.getAttribute('href'),
+  ).toContain('/settings/feishu');
+});
+
+it('offers no settings link to someone who may not read them', async () => {
+  await setup(reader, { feishu: [feishuGroup] }, '/channel-groups/feishu');
+  expect(await screen.findByText('客户群')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+});
+
+it('leaves internal and external out where the channel has neither', async () => {
+  await setup(reader, { discord: [discordChannel] }, '/channel-groups/discord');
+  expect(await screen.findByText('Acme #support')).toBeTruthy();
+  expect(screen.queryByText(/ternal/)).toBeNull();
+});
+
+it('binds a Feishu group through Feishu’s own endpoint, and closes once saved', async () => {
+  const user = userEvent.setup();
+  const bound = {
+    ...feishuGroup,
+    company: { id: 'company-1', name: 'Acme', logo: null },
+    waiting: 0,
+  };
+  const api = await setup(
+    manager,
+    { feishu: [bound] },
+    '/channel-groups/feishu/groups/group-1/binding',
+    (call) =>
+      call.method === 'PUT' &&
+      call.path === 'supportFeishu/groups/group-1/binding'
+        ? { data: { ...bound, contact: { id: 'contact-1', name: 'Fay' } } }
+        : undefined,
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    within(dialog).getByRole('combobox', { name: 'Default contact' }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Fay' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
+  expect(put.path).toBe('supportFeishu/groups/group-1/binding');
+  expect(put.json).toEqual({ companyId: 'company-1', contactId: 'contact-1' });
+});
+
+it('asks for a company before binding a Slack channel through Slack’s endpoints', async () => {
+  const user = userEvent.setup();
+  const api = await setup(
+    manager,
+    { slack: [{ ...slackChannel, company: null }] },
+    '/channel-groups/slack/groups/group-2/binding',
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Choose an active company')).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+  await user.click(within(dialog).getByRole('combobox', { name: /Company/ }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) => call.path === 'supportSlack/companyOptions',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('unbinds a Slack channel through Slack’s endpoint after confirming', async () => {
+  const user = userEvent.setup();
+  const api = await setup(
+    manager,
+    { slack: [slackChannel] },
+    '/channel-groups/slack',
+    (call) =>
+      call.method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : undefined,
+  );
+  await user.click(await screen.findByRole('button', { name: 'acme-support' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Unbind' }));
+  const confirm = await screen.findByRole('alertdialog');
+  await user.click(within(confirm).getByRole('button', { name: 'Unbind' }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'DELETE' &&
+          call.path === 'supportSlack/groups/group-2/binding',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('leaves a channel’s settings with its connection, and says where its groups are', async () => {
+  const api = vi.fn((call: ApiCall) =>
+    call.method === 'GET' && call.path === 'supportFeishu'
+      ? {
+          data: {
+            configured: true,
+            appId: 'cli_1',
+            domain: 'feishu',
+            enabled: true,
+            botName: 'Support Bot',
+            connection: { state: 'connected', error: null },
+          },
+        }
+      : new Response(null, { status: 404 }),
+  );
+  await renderSupport(
+    <Routes>
+      <Route path='/settings/feishu' element={<FeishuPage />} />
+    </Routes>,
+    {
+      api,
+      grants: { 'settings:support.feishu': ['read', 'update'] },
+      route: '/settings/feishu',
+    },
+  );
+  const link = await screen.findByRole('button', {
+    name: 'Open Feishu groups',
+  });
+  expect(link.closest('a')?.getAttribute('href')).toContain(
+    '/channel-groups/feishu',
+  );
+  expect(api.mock.calls.some(([call]) => call.path.endsWith('/groups'))).toBe(
+    false,
+  );
+});

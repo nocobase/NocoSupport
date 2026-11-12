@@ -24,8 +24,8 @@ const zhCN: AppResource = {
         sendFiles: '把回复的附件发到群里',
         keepFiles: '把群里的图片和文件存进工单（外部群不支持）',
         receive: '接收消息',
-        botAdded: '机器人进群：拉进群后群马上出现在下面的列表里',
-        disbanded: '解散群：群解散后自动从下面的列表移除',
+        botAdded: '机器人进群：拉进群后群马上出现在飞书群聊里',
+        disbanded: '解散群：群解散后自动从飞书群聊里移除',
       },
       credentials:
         '在“凭证与基础信息 → 应用凭证”里复制 App ID 和 App Secret，填到下面，选好版本（飞书或 Lark），点“保存并连接”。',
@@ -37,7 +37,7 @@ const zhCN: AppResource = {
         '先建客户群，暂时只拉你们自己的同事。创建群组时**群模式**选**话题**：群里的发言都在话题里，客户不会把补充内容误发到工单话题之外，客户发新话题也不用 @机器人 就会开工单。',
       group:
         '把机器人拉进群：在群设置的“群机器人”里点“添加机器人”，选这个应用。',
-      bind: '群会出现在下面的列表里，给它绑定公司，默认联系人可选。',
+      bind: '群会出现在“服务 > 渠道 > 飞书群聊”里，给它绑定公司，默认联系人可选。',
       invite: '绑定好以后，再邀请客户进群：客户一开口就能开工单。',
     },
     slack: {
@@ -53,7 +53,7 @@ const zhCN: AppResource = {
       install:
         '在“OAuth & Permissions”里点“Install to Workspace”（以后改了权限要点 Reinstall）。OAuth Tokens 里以 xoxb- 开头的令牌就是下面的 Bot Token，和 App-Level Token 一起填进去保存。',
       channel:
-        '在频道里邀请这个机器人并 @它说一句话。频道会出现在下面的列表里，给它绑定公司和默认联系人。',
+        '在频道里邀请这个机器人并 @它说一句话。频道会出现在“服务 > 渠道 > Slack 频道”里，给它绑定公司和默认联系人。',
     },
     whatsapp: {
       create:
@@ -75,7 +75,7 @@ const zhCN: AppResource = {
       save: '把 Token 填到下面，保存。',
       invite: '保存后，打开下方显示的邀请链接，把机器人加到服务器。',
       channel:
-        '在频道里 @机器人说一句话。频道会出现在下面的列表里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
+        '在频道里 @机器人说一句话。频道会出现在“服务 > 渠道 > Discord 频道”里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
     },
     teams: {
       create:
@@ -152,8 +152,11 @@ const zhCN: AppResource = {
     bot: '机器人：{{name}}',
     groups: '群',
     groupsHint:
-      '把机器人拉进群，群就会出现在这里；没订阅“机器人进群”事件的，要在群里 @它 说一句话。绑定公司后才会建工单，绑定前的消息会保留。',
+      '把机器人拉进群，群就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
+  },
+  channelSettings: {
+    open: '设置',
   },
   imChannel: {
     ackLine: '确认消息{{status}}',
@@ -191,6 +194,9 @@ const zhCN: AppResource = {
       messages: '待处理消息',
       actions: '操作',
     },
+    groupsElsewhere:
+      '在“服务 > 渠道 > {{entry}}”里管理：绑定公司、移除、重试处理失败的消息。',
+    openGroups: '打开{{entry}}',
     waiting: '{{count}} 条等待绑定',
     failed: '{{count}} 条处理失败',
     bind: '绑定',
@@ -512,7 +518,7 @@ const zhCN: AppResource = {
     bot: '机器人：{{name}}（{{team}}）',
     groups: '频道',
     groupsHint:
-      '把机器人邀请进频道，在频道里 @它 发一句话，频道就会出现在这里。绑定公司后才会建工单，绑定前的消息会保留。',
+      '把机器人邀请进频道并 @它，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   discord: {
@@ -541,7 +547,7 @@ const zhCN: AppResource = {
       '打开这个链接把机器人加入服务器，它需要的权限已经带上。机器人可以加入多个服务器，包括客户的服务器。',
     groups: '频道',
     groupsHint:
-      '把机器人加入服务器，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
+      '在频道里 @机器人，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   teams: {
@@ -577,7 +583,7 @@ const zhCN: AppResource = {
     download: '下载应用包',
     groups: '频道',
     groupsHint:
-      '把应用添加到团队，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
+      '在频道里 @机器人，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   codeBlock: { wrap: '自动换行', noWrap: '取消换行' },
@@ -1689,6 +1695,10 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     channels: '渠道',
+    feishuGroups: '飞书群聊',
+    slackGroups: 'Slack 频道',
+    discordGroups: 'Discord 频道',
+    teamsGroups: 'Teams 频道',
     integrations: '集成',
     agent: 'Agent',
     agentTeam: 'Agent 团队',
@@ -1821,6 +1831,7 @@ const zhCN: AppResource = {
     },
     settings: {
       apiClients: 'API 接入',
+      imGroups: '群聊',
       feishu: '飞书 / Lark',
       slack: 'Slack',
       github: 'GitHub',

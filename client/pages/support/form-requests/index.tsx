@@ -10,6 +10,7 @@ import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
+import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -63,10 +64,16 @@ export default function FormRequestsPage(): ReactElement {
           title={t('formRequests.title')}
           description={t('formRequests.description')}
           actions={
-            <Button variant='outline' onClick={request.reload}>
-              <RefreshCwIcon data-icon='inline-start' />
-              {t('formRequests.refresh')}
-            </Button>
+            <>
+              <Button variant='outline' onClick={request.reload}>
+                <RefreshCwIcon data-icon='inline-start' />
+                {t('formRequests.refresh')}
+              </Button>
+              <ChannelSettingsLink
+                to='/settings/web-form'
+                settings='support.webForm'
+              />
+            </>
           }
         />
         {request.error ? (

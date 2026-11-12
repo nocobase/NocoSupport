@@ -1,12 +1,11 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketImChannel } from '../../client/pages/support/im-channel/group-name.js';
 import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
-import SlackBindingPage from '../../client/pages/support/slack/binding.js';
 import SlackPage from '../../client/pages/support/slack/index.js';
 import {
   apiError,
@@ -48,9 +47,7 @@ const channel = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/slack' element={<SlackPage />}>
-        <Route path='groups/:groupId/binding' element={<SlackBindingPage />} />
-      </Route>
+      <Route path='/settings/slack' element={<SlackPage />} />
     </Routes>
   );
 }
@@ -124,38 +121,16 @@ it('keeps saved tokens unless new ones are typed, and says which one Slack refus
   ).toEqual({ enabled: true });
 });
 
-it('lists channels with what waits; only a manager may change anything', async () => {
+it('only a manager may change the connection; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(await screen.findByText('acme-support')).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Open Slack channels' }),
+  ).toBeTruthy();
   expect(screen.getByText('Channels')).toBeTruthy();
-  expect(screen.getByText('External')).toBeTruthy();
-  expect(screen.getByText('1 waiting for a binding')).toBeTruthy();
+  expect(screen.queryByText('acme-support')).toBeNull();
   expect(screen.getByLabelText(/Bot Token/)).toHaveProperty('disabled', true);
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'acme-support' })).toBeNull();
-});
-
-it('binds through Slack’s own endpoints, and asks for a company and a contact', async () => {
-  const user = userEvent.setup();
-  const api = await setup(
-    manager,
-    connected,
-    [channel],
-    undefined,
-    '/settings/slack/groups/group-1/binding',
-  );
-  const dialog = await screen.findByRole('dialog');
-  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(await screen.findByText('Choose an active company')).toBeTruthy();
-  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
-  await user.click(within(dialog).getByRole('combobox', { name: /Company/ }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) => call.path === 'supportSlack/companyOptions',
-      ),
-    ).toBe(true),
-  );
 });
 
 it('names the channel on a ticket’s panel, and its group at the ticket’s top', async () => {

@@ -38,6 +38,12 @@ export const WORKFLOWS_SETTINGS = 'support.workflows';
 export const API_CLIENTS_SETTINGS = 'support.apiClients';
 /** The Feishu channel: the connection, and which group is which company. */
 export const FEISHU_SETTINGS = 'support.feishu';
+/**
+ * The group chats of the group channels (Feishu groups, Slack, Discord and Teams channels), as daily work rather than
+ * configuration: listing them, binding each to a company, removing them and retrying what failed. A channel's own
+ * settings item still admits all of this; the connection itself stays with that item alone.
+ */
+export const IM_GROUPS_SETTINGS = 'support.imGroups';
 /** The Slack channel: the connection, and which channel is which company. */
 export const SLACK_SETTINGS = 'support.slack';
 export const GITHUB_SETTINGS = 'support.github';

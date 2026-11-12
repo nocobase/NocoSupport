@@ -1,10 +1,9 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import FeishuBindingPage from '../../client/pages/support/feishu/binding.js';
 import FeishuPage from '../../client/pages/support/feishu/index.js';
 import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
 import {
@@ -48,9 +47,7 @@ const waitingGroup = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/feishu' element={<FeishuPage />}>
-        <Route path='groups/:groupId/binding' element={<FeishuBindingPage />} />
-      </Route>
+      <Route path='/settings/feishu' element={<FeishuPage />} />
     </Routes>
   );
 }
@@ -131,72 +128,14 @@ it('keeps a saved secret unless a new one is typed, and says when Feishu refuses
   expect(put.json).not.toHaveProperty('appSecret');
 });
 
-it('shows a group’s waiting messages, and only a manager may change anything', async () => {
+it('only a manager may change the connection; the groups are on the group chats page', async () => {
   await setup(reader, connected, [waitingGroup]);
-  expect(await screen.findByText('客户群')).toBeTruthy();
-  expect(screen.getByText('External')).toBeTruthy();
-  expect(screen.getByText('Not bound')).toBeTruthy();
-  expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Open Feishu groups' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('客户群')).toBeNull();
   expect(screen.getByLabelText(/App ID/)).toHaveProperty('disabled', true);
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '客户群' })).toBeNull();
-});
-
-it('binds a group: the company is required, the default contact is not', async () => {
-  const user = userEvent.setup();
-  const api = await setup(
-    manager,
-    connected,
-    [waitingGroup],
-    (call) =>
-      call.method === 'PUT' &&
-      call.path === 'supportFeishu/groups/group-1/binding'
-        ? { data: { ...waitingGroup, waiting: 0 } }
-        : undefined,
-    '/settings/feishu/groups/group-1/binding',
-  );
-  const dialog = await screen.findByRole('dialog');
-  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(await screen.findByText('Choose an active company')).toBeTruthy();
-  // Each writer's tickets go under the contact they are: the default only stands in for the unnamed.
-  expect(screen.queryByText('Choose a contact of this company')).toBeNull();
-  expect(
-    within(dialog).getByText(
-      'Used only when the channel cannot say who wrote; may be left empty.',
-    ),
-  ).toBeTruthy();
-  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
-});
-
-it('closes after saving a changed binding without asking to discard it', async () => {
-  const user = userEvent.setup();
-  const bound = {
-    ...waitingGroup,
-    company: { id: 'company-1', name: 'Acme' },
-    contact: null,
-    waiting: 0,
-  };
-  const api = await setup(
-    manager,
-    connected,
-    [bound],
-    (call) =>
-      call.method === 'PUT' &&
-      call.path === 'supportFeishu/groups/group-1/binding'
-        ? { data: { ...bound, contact: { id: 'contact-1', name: 'Fay' } } }
-        : undefined,
-    '/settings/feishu/groups/group-1/binding',
-  );
-  const dialog = await screen.findByRole('dialog');
-  await user.click(
-    within(dialog).getByRole('combobox', { name: 'Default contact' }),
-  );
-  await user.click(await screen.findByRole('option', { name: 'Fay' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(screen.queryByRole('alertdialog')).toBeNull();
-  const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
-  expect(put.json).toEqual({ companyId: 'company-1', contactId: 'contact-1' });
 });
 
 it('sets what the bot says by itself, each text in the language picked, and turns the acknowledgement off', async () => {
@@ -260,33 +199,6 @@ it('sets what the bot says by itself, each text in the language picked, and turn
   )![0];
   expect(put.json).toMatchObject({ ackEnabled: false });
   expect((put.json as any).texts.ack['ja-JP']).toBe('ack ja-JP');
-});
-
-it('unbinds after confirming', async () => {
-  const user = userEvent.setup();
-  const bound = {
-    ...waitingGroup,
-    company: { id: 'company-1', name: 'Acme' },
-    contact: { id: 'contact-1', name: 'Fay' },
-    waiting: 0,
-  };
-  const api = await setup(manager, connected, [bound], (call) =>
-    call.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined,
-  );
-  await user.click(await screen.findByRole('button', { name: '客户群' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Unbind' }));
-  const confirm = await screen.findByRole('alertdialog');
-  expect(api.mock.calls.some(([call]) => call.method === 'DELETE')).toBe(false);
-  await user.click(within(confirm).getByRole('button', { name: 'Unbind' }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.method === 'DELETE' &&
-          call.path === 'supportFeishu/groups/group-1/binding',
-      ),
-    ).toBe(true),
-  );
 });
 
 it('shows a reply that did not get through, and sends it again only for who may handle the ticket', async () => {

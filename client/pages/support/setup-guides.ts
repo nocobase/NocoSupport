@@ -74,10 +74,19 @@ export function feishuSteps(
     },
     'publish',
   ]);
-  const group = steps(t, 'feishu', ['createGroup', 'group', 'bind', 'invite']);
   return [
     { title: t('setupGuide.feishu.appTitle'), steps: app },
-    { title: t('setupGuide.feishu.groupTitle'), steps: group },
+    ...feishuGroupSteps(t),
+  ];
+}
+
+/** Each customer's group: on the settings page after the app, and on the Feishu groups page on its own. */
+export function feishuGroupSteps(t: Translate): SetupGroup[] {
+  return [
+    {
+      title: t('setupGuide.feishu.groupTitle'),
+      steps: steps(t, 'feishu', ['createGroup', 'group', 'bind', 'invite']),
+    },
   ];
 }
 

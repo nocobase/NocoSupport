@@ -2,7 +2,6 @@ import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -25,8 +24,7 @@ import { SetupGuide } from '../setup-guide.js';
 import { slackSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -42,11 +40,6 @@ export default function SlackPage(): ReactElement {
     action: 'update',
   });
   const app = useListData<{ data: SlackApp }>('supportSlack');
-  const groups = useListData<{ data: ImGroup[] }>('supportSlack/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   return (
     <>
       <PageContainer>
@@ -75,20 +68,13 @@ export default function SlackPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportSlack'
-          title={t('slack.groups')}
-          hint={t('slack.groupsHint')}
-        />
+        <ImGroupsElsewhere provider='slack' title={t('slack.groups')} />
         <ImAutoRepliesSection
           base='supportSlack'
           channel='slack'
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

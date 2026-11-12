@@ -24,6 +24,7 @@ import {
   scriptLanguage,
   ticketLanguage,
 } from '../../support/im-auto-replies.js';
+import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import type { RefusedImFile } from './files.js';
@@ -448,15 +449,19 @@ export abstract class ImChannelService {
    * contact is the writer themself, so their words need no signature.
    */
   /**
-   * Tells whoever may bind this channel's groups (its settings' `update`, and the unrestricted administrators) that a
-   * group waits for a company: once for the group, however many messages wait in it.
+   * Tells whoever may bind this channel's groups that a group waits for a company: once for the group, however many
+   * messages wait in it. A group chat is bound on its channel's groups page, so it is those who hold `support.imGroups`
+   * `update`; a person channel's conversation in its settings, so those who hold its settings' `update`. The
+   * unrestricted administrators always.
    */
   private async tellUnbound(
     connection: DatabaseConnection,
     chatId: string,
     groupName: string,
   ): Promise<void> {
-    const settings = `support.${this.provider}`;
+    const settings = this.byPerson
+      ? IM_GROUPS_SETTINGS
+      : `support.${this.provider}`;
     const sets = await connection.query
       .selectFrom('authorizationPermissionSets')
       .select(['key', 'grants'])
@@ -496,7 +501,9 @@ export abstract class ImChannelService {
         type: 'channelGroupUnbound' as const,
         subject: null,
         data: { group: groupName, channel: this.provider },
-        targetPath: `/settings/${this.provider}`,
+        targetPath: this.byPerson
+          ? `/channel-groups/${this.provider}`
+          : `/settings/${this.provider}`,
         params: { label: groupName },
       })),
     );

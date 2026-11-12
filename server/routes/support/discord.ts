@@ -218,6 +218,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     imGroupRoutes({
       ...deps,
       base: 'supportDiscord',
+      groupChats: true,
       operation: 'SupportDiscord',
       settings: DISCORD_SETTINGS,
       service: discord,

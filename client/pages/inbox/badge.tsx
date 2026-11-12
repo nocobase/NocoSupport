@@ -8,6 +8,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import { AppNavigationBadgesContext } from '../../layouts/app-navigation-badges.js';
+import { useChannelGroupBadges } from '../support/channel-groups/channels.js';
 import { usePendingMailBadge } from '../support/mail/pending-count.js';
 import { useTaskMenuBadge } from '../support/tasks/menu-count.js';
 import { useTicketMenuBadges } from '../support/tickets/menu-counts.js';
@@ -15,7 +16,7 @@ import { SUPPORT_INBOX_TOPIC, useInboxBadge } from './decisions.js';
 
 /**
  * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar the Inbox entry's count of waiting
- * decisions (inbox design §3), the Pending mail entry's count, the tickets' counts and Tasks' count. The approval queue's topic `support:inbox` is watched here once, on every staff page,
+ * decisions (inbox design §3), the Pending mail entry's count, the tickets' counts, Tasks' count and each group channel's. The approval queue's topic `support:inbox` is watched here once, on every staff page,
  * and refreshes only the decisions; away from the inbox page the in-app plugin's refresh (its events, reconnect,
  * focus) is mounted here too, while on the inbox page the block mounts its own.
  */
@@ -27,9 +28,17 @@ export function InboxNavigationBadges(): ReactElement {
   const tickets = useTicketMenuBadges();
   // And Tasks' count of the viewer's tasks still to do.
   const tasks = useTaskMenuBadge();
+  // And each group channel's entry, the messages waiting for a binding or failed there.
+  const channelGroups = useChannelGroupBadges();
   const badges = useMemo(
-    () => ({ ...inbox, ...pendingMail, ...tickets, ...tasks }),
-    [inbox, pendingMail, tickets, tasks],
+    () => ({
+      ...inbox,
+      ...pendingMail,
+      ...tickets,
+      ...tasks,
+      ...channelGroups,
+    }),
+    [inbox, pendingMail, tickets, tasks, channelGroups],
   );
   const { pathname } = useLocation();
   const onInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');

@@ -403,12 +403,20 @@ export function overviewGroupNavigation(
 }
 
 /** What came in through a channel and waits for a person, in the order the Channels group lists it. */
-const INTAKE_ROUTES = ['pendingMail', 'formRequests'] as const;
+const INTAKE_ROUTES = [
+  'pendingMail',
+  'feishuGroups',
+  'slackGroups',
+  'discordGroups',
+  'teamsGroups',
+  'formRequests',
+] as const;
 
 /**
- * Pending mail and form requests under one Channels group: each is what a channel brought in that a person turns into a
- * ticket or sets aside. Their routes, paths and permissions stay as declared; the group follows All tickets, or without
- * it takes the place of the first of them the viewer may open, and goes when they may open neither.
+ * Pending mail, each group channel's groups and form requests under one Channels group: each is what a channel brought in that a
+ * person turns into a ticket, sets aside or says whose it is. Their routes, paths and permissions stay as declared; the
+ * group follows All tickets, or without it takes the place of the first of them the viewer may open, and goes when they
+ * may open none.
  */
 export function intakeNavigation(
   items: readonly RouteNavigationItem[],

@@ -496,7 +496,9 @@ test('a mention waits for a binding, then opens a ticket and a thread on that me
       .where('type', '=', 'channelGroupUnbound')
       .where('userId', '=', w.lead.user.id)
       .execute(),
-  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/discord' }]);
+  ).toEqual([
+    { userId: w.lead.user.id, targetPath: '/channel-groups/discord' },
+  ]);
   expect(posted.length).toBe(before);
   expect(started.length).toBe(threadsBefore);
   expect(await w.group()).toMatchObject({

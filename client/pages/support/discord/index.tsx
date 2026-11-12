@@ -2,7 +2,6 @@ import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -27,8 +26,7 @@ import { SetupGuide } from '../setup-guide.js';
 import { discordSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -45,11 +43,6 @@ export default function DiscordPage(): ReactElement {
     action: 'update',
   });
   const app = useListData<{ data: DiscordApp }>('supportDiscord');
-  const groups = useListData<{ data: ImGroup[] }>('supportDiscord/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   return (
     <>
       <PageContainer>
@@ -78,21 +71,13 @@ export default function DiscordPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportDiscord'
-          title={t('discord.groups')}
-          hint={t('discord.groupsHint')}
-          showKind={false}
-        />
+        <ImGroupsElsewhere provider='discord' title={t('discord.groups')} />
         <ImAutoRepliesSection
           base='supportDiscord'
           channel='discord'
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

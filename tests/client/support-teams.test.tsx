@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import TeamsBindingPage from '../../client/pages/support/teams/binding.js';
 import TeamsPage from '../../client/pages/support/teams/index.js';
 import {
   apiError,
@@ -53,9 +52,7 @@ const channel = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/teams' element={<TeamsPage />}>
-        <Route path='groups/:groupId/binding' element={<TeamsBindingPage />} />
-      </Route>
+      <Route path='/settings/teams' element={<TeamsPage />} />
     </Routes>
   );
 }
@@ -141,9 +138,11 @@ it('keeps the saved secret, shows the way to finish on Microsoft’s side, and s
   });
 });
 
-it('lists channels with what waits, without calling them internal or external; a reader changes nothing', async () => {
+it('a reader changes nothing; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(await screen.findByText('Acme team / support')).toBeTruthy();
-  expect(screen.queryByText('External')).toBeNull();
+  expect(
+    await screen.findByRole('button', { name: 'Open Teams channels' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Acme team / support')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
 });

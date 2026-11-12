@@ -29,8 +29,8 @@ const enUS = {
         keepFiles:
           'Keep the group’s images and files on the ticket (not for external groups)',
         receive: 'Receive messages',
-        botAdded: 'Show a group in the list below as soon as the bot is added',
-        disbanded: 'Take a disbanded group off the list below',
+        botAdded: 'Show a group in Feishu groups as soon as the bot is added',
+        disbanded: 'Take a disbanded group off Feishu groups',
       },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
@@ -42,7 +42,7 @@ const enUS = {
         'Create the customer’s group with only your own colleagues in it for now, choosing **Topic** as the group mode: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
         'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
-      bind: 'The group appears in the list below: bind it to a company, and optionally a default contact.',
+      bind: 'The group appears under Service > Channels > Feishu groups: bind it to a company, and optionally a default contact.',
       invite:
         'Once it is bound, invite the customer to the group: what they write from the start opens tickets.',
     },
@@ -59,7 +59,7 @@ const enUS = {
       install:
         'Under OAuth & Permissions, choose Install to Workspace (reinstall after changing scopes). The token starting with xoxb- under OAuth Tokens is the Bot Token below; enter it with the App-Level Token and save.',
       channel:
-        'Invite the bot to a channel and mention it. The channel then appears in the list below: bind it to a company and a default contact.',
+        'Invite the bot to a channel and mention it. The channel then appears under Service > Channels > Slack channels: bind it to a company and a default contact.',
     },
     whatsapp: {
       create:
@@ -82,7 +82,7 @@ const enUS = {
       invite:
         'After saving, open the invite link shown below to add the bot to a server.',
       channel:
-        'Mention the bot in a channel. The channel then appears in the list below: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
+        'Mention the bot in a channel. The channel then appears under Service > Channels > Discord channels: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
     },
     teams: {
       create:
@@ -162,8 +162,11 @@ const enUS = {
     bot: 'Bot: {{name}}',
     groups: 'Groups',
     groupsHint:
-      'Add the bot to a group and the group appears here; without the event for the bot joining, mention it in the group once. Tickets start once it is bound to a company, and messages from before that are kept.',
+      'Groups the bot is in appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
+  },
+  channelSettings: {
+    open: 'Settings',
   },
   imChannel: {
     ackLine: 'Confirmation {{status}}',
@@ -202,6 +205,9 @@ const enUS = {
       messages: 'Messages to deal with',
       actions: 'Actions',
     },
+    groupsElsewhere:
+      'Managed under Service > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
+    openGroups: 'Open {{entry}}',
     waiting: '{{count}} waiting for a binding',
     failed: '{{count}} failed',
     bind: 'Bind',
@@ -542,7 +548,7 @@ const enUS = {
     bot: 'Bot: {{name}} ({{team}})',
     groups: 'Channels',
     groupsHint:
-      'Invite the bot to a channel and mention it there: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   discord: {
@@ -573,7 +579,7 @@ const enUS = {
       'Open this to add the bot to a server, with the permissions it needs. The bot can be in any number of servers, your customers’ included.',
     groups: 'Channels',
     groupsHint:
-      'Add the bot to a server and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   teams: {
@@ -612,7 +618,7 @@ const enUS = {
     download: 'Download the app package',
     groups: 'Channels',
     groupsHint:
-      'Add the app to a team and mention it in a channel: the channel then appears here. Tickets start once it is bound to a company, and messages from before that are kept.',
+      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
@@ -1830,6 +1836,10 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
+    feishuGroups: 'Feishu groups',
+    slackGroups: 'Slack channels',
+    discordGroups: 'Discord channels',
+    teamsGroups: 'Teams channels',
     integrations: 'Integrations',
     agent: 'Agent',
     agentTeam: 'Agent team',
@@ -1974,6 +1984,7 @@ const enUS = {
       decide: 'Decide',
     },
     settings: {
+      imGroups: 'Group chats',
       agent: 'Agent',
       helpCenter: 'Help center',
       apiClients: 'API access',

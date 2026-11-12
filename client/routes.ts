@@ -53,12 +53,63 @@ import {
   type AppClientRoutePageDefinition,
 } from '@nocobase/app-client/plugins';
 
+import type { ReactElement } from 'react';
+
 import systemSettingsRoutes from './pages/settings/routes.js';
 import {
   JiraMark,
   NocoStudioMark,
   LinearMark,
 } from './pages/support/integrations/marks.js';
+import {
+  DiscordGroupsMark,
+  FeishuGroupsMark,
+  SlackGroupsMark,
+  TeamsGroupsMark,
+} from './pages/support/channel-groups/marks.js';
+
+/** One group channel's groups under Service > Channels: the page, a group's binding and a company drawer over it. */
+function channelGroupsRoute(
+  provider: 'feishu' | 'slack' | 'discord' | 'teams',
+  icon: NonNullable<AppClientRouteDefinition['navigation']>['icon'],
+  componentLoader: () => Promise<{ default: () => ReactElement }>,
+): AppClientRouteDefinition {
+  const name = `${provider}Groups`;
+  return {
+    parent: 'support',
+    name,
+    path: `/channel-groups/${provider}`,
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.imGroups' },
+      action: 'read',
+    },
+    navigation: { title: `navigation.${name}`, icon },
+    componentLoader,
+    children: [
+      {
+        name: `${name}Binding`,
+        path: 'groups/:groupId/binding',
+        authz: {
+          resource: { type: 'settings', id: 'support.imGroups' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'imChannel.bind' },
+        componentLoader: () =>
+          import('./pages/support/channel-groups/binding.js'),
+      },
+      // A group's company in a drawer over the page, showing what its page shows.
+      {
+        name: `${name}Company`,
+        path: 'companies/:companyId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/contacts/company-drawer.js'),
+        children: companyTabRoutes(`${name}Company`),
+      },
+    ],
+  };
+}
 
 /** A route the page builders below return: a page with its children, checked by the page above it. */
 type PageRoute = AppClientRoutePageDefinition & {
@@ -1046,27 +1097,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.feishu', icon: MessagesSquare },
         componentLoader: () => import('./pages/support/feishu/index.js'),
-        children: [
-          {
-            name: 'supportFeishuGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.feishu' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'feishu.bind' },
-            componentLoader: () => import('./pages/support/feishu/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportFeishuCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportFeishuCompany'),
-          },
-        ],
       },
       {
         // The Slack connection, and which channel is which company: /settings/slack.
@@ -1079,27 +1109,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.slack', icon: Slack },
         componentLoader: () => import('./pages/support/slack/index.js'),
-        children: [
-          {
-            name: 'supportSlackGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.slack' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'slack.bind' },
-            componentLoader: () => import('./pages/support/slack/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportSlackCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportSlackCompany'),
-          },
-        ],
       },
       {
         // The WhatsApp number, and which customer is which contact: /settings/whatsapp.
@@ -1146,27 +1155,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.discord', icon: MessagesSquare },
         componentLoader: () => import('./pages/support/discord/index.js'),
-        children: [
-          {
-            name: 'supportDiscordGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.discord' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'discord.bind' },
-            componentLoader: () => import('./pages/support/discord/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportDiscordCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportDiscordCompany'),
-          },
-        ],
       },
       {
         // The Teams bot, and which channel is which company: /settings/teams.
@@ -1179,27 +1167,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.teams', icon: MessagesSquare },
         componentLoader: () => import('./pages/support/teams/index.js'),
-        children: [
-          {
-            name: 'supportTeamsGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.teams' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'teams.bind' },
-            componentLoader: () => import('./pages/support/teams/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportTeamsCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportTeamsCompany'),
-          },
-        ],
       },
       {
         // The WeChat customer service connection, and which customer is which contact: /settings/wechat.
@@ -1373,6 +1340,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
     ],
   },
+  // Each group channel's groups (Feishu groups, Slack, Discord and Teams channels), one entry per channel under
+  // Service > Channels (`intakeNavigation`), the channel's mark as its icon; `ChannelGroupsMenu` leaves out a channel
+  // that is neither connected nor has a group. Daily work, while each channel's connection stays in its settings; their
+  // own item, `support.imGroups`, so binding groups can be given without the connection.
+  channelGroupsRoute(
+    'feishu',
+    FeishuGroupsMark,
+    () => import('./pages/support/channel-groups/feishu.js'),
+  ),
+  channelGroupsRoute(
+    'slack',
+    SlackGroupsMark,
+    () => import('./pages/support/channel-groups/slack.js'),
+  ),
+  channelGroupsRoute(
+    'discord',
+    DiscordGroupsMark,
+    () => import('./pages/support/channel-groups/discord.js'),
+  ),
+  channelGroupsRoute(
+    'teams',
+    TeamsGroupsMark,
+    () => import('./pages/support/channel-groups/teams.js'),
+  ),
   {
     // One entry for the systems whose items tasks follow (.agents/rules/shell.md), as Channels is for where tickets come from:
     // the overview at /settings/integrations and each system's page below it, under that page's own permission.

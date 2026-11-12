@@ -63,6 +63,7 @@ import { slackRoutes } from './slack.js';
 import { whatsappRoutes } from './whatsapp.js';
 import { discordRoutes } from './discord.js';
 import { teamsRoutes } from './teams.js';
+import { imGroupChannelRoutes } from './im-group-channels.js';
 import { wechatRoutes } from './wechat.js';
 import { integrationRoutes } from './integration.js';
 import {
@@ -141,6 +142,10 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       portalRoutes({ database, runtime, appName: app.appName, authenticate }),
+    );
+    router.route(
+      '/',
+      imGroupChannelRoutes({ database, authenticate, authorization }),
     );
     router.route(
       '/',

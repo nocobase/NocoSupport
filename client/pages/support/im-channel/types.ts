@@ -14,6 +14,22 @@ export interface ImGroup {
   readonly createdAt: string;
 }
 
+/** The channels whose groups are group chats, each with its groups page under Service > Channels. */
+export const IM_GROUP_PROVIDERS = [
+  'feishu',
+  'slack',
+  'discord',
+  'teams',
+] as const;
+export type ImGroupProvider = (typeof IM_GROUP_PROVIDERS)[number];
+/** Each one's path under the API. */
+export const IM_GROUP_BASES: Record<ImGroupProvider, string> = {
+  feishu: 'supportFeishu',
+  slack: 'supportSlack',
+  discord: 'supportDiscord',
+  teams: 'supportTeams',
+};
+
 export interface ImOutletContext {
   readonly reload: () => void;
   readonly groups: readonly ImGroup[] | undefined;

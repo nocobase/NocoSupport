@@ -27,7 +27,9 @@ import type { ImChannelService } from '../../providers/support-im/service.js';
 import type { SupportWechatService } from '../../providers/support-wechat/service.js';
 import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { toDate } from '../../support/ticket-rows.js';
+import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import {
+  requireAnySettings,
   requireSettings,
   Search,
   str,
@@ -204,6 +206,8 @@ export interface ImGroupRouteDeps {
   settings: string;
   service: () => ImChannelService;
   tag: string;
+  /** Whether its groups are group chats, managed on the group chats page under `support.imGroups` as well. */
+  groupChats?: boolean;
 }
 
 export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
@@ -213,6 +217,16 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const tags = [deps.tag];
   const provider = () => deps.service().provider;
+  // The groups themselves are daily work: the channel's settings item or the group chats item admits it. A channel whose
+  // "groups" are people (WhatsApp, WeChat) keeps them under its settings item alone, as their page does.
+  const requireGroups = (action: 'read' | 'update') =>
+    deps.groupChats
+      ? requireAnySettings([settings, IM_GROUPS_SETTINGS], action)
+      : requireSettings(settings, action);
+  const requires = (action: 'read' | 'update') =>
+    deps.groupChats
+      ? `Requires \`${settings}\` or \`${IM_GROUPS_SETTINGS}\` \`${action}\`.`
+      : `Requires \`${settings}\` \`${action}\`.`;
 
   const groupView = async (row: Row) => {
     const [company, contact, counts] = await Promise.all([
@@ -271,12 +285,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/groups`,
     authenticate,
     authorization,
-    requireSettings(settings, 'read'),
+    requireGroups('read'),
     describeRoute({
       tags,
       summary: 'List the groups the bot was mentioned in',
       operationId: `list${operation}Groups`,
-      description: `A group appears the first time someone mentions the bot in it. A bounded configuration list, newest first. Requires \`${settings}\` \`read\`.`,
+      description: `A group appears the first time someone mentions the bot in it. A bounded configuration list, newest first. ${requires('read')}`,
       responses: {
         '200': dataResponse(z.array(GroupView)),
         ...apiErrorResponses,
@@ -302,12 +316,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/companyOptions`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'List companies to bind a group to',
       operationId: `list${operation}CompanyOptions`,
-      description: `One short page of active companies, by name. Requires \`${settings}\` \`update\`.`,
+      description: `One short page of active companies, by name. ${requires('update')}`,
       responses: {
         '200': dataResponse(
           CompanySummary.pick({ id: true, name: true, logo: true }).array(),
@@ -341,12 +355,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/contactOptions`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'List a company’s contacts',
       operationId: `list${operation}ContactOptions`,
-      description: `One short page of the people who work there, by name. Requires \`${settings}\` \`update\`.`,
+      description: `One short page of the people who work there, by name. ${requires('update')}`,
       responses: {
         '200': dataResponse(
           z.array(z.object({ id: z.string(), name: z.string() })),
@@ -375,12 +389,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/groups/:groupId/binding`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'Bind a group to a company',
       operationId: `bind${operation}Group`,
-      description: `Tickets from this group belong to this company and this contact, and what waited for the binding is picked up. Requires \`${settings}\` \`update\`.`,
+      description: `Tickets from this group belong to this company and this contact, and what waited for the binding is picked up. ${requires('update')}`,
       responses: {
         '200': dataResponse(GroupView),
         ...apiErrorResponses,
@@ -500,12 +514,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/groups/:groupId`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'Remove a group',
       operationId: `remove${operation}Group`,
-      description: `For a group that is gone. What waits or failed in it and replies not yet sent there are dropped, and its tickets no longer reply into it; the tickets, their timelines and the replies already sent stay. Mentioned again, the group comes back unbound. Requires \`${settings}\` \`update\`.`,
+      description: `For a group that is gone. What waits or failed in it and replies not yet sent there are dropped, and its tickets no longer reply into it; the tickets, their timelines and the replies already sent stay. Mentioned again, the group comes back unbound. ${requires('update')}`,
       responses: {
         '204': emptyResponse('The group is removed.'),
         ...apiErrorResponses,
@@ -525,12 +539,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/groups/:groupId/binding`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'Unbind a group',
       operationId: `unbind${operation}Group`,
-      description: `New messages wait again; its tickets stay as they are, and replies on them still reach the group. Requires \`${settings}\` \`update\`.`,
+      description: `New messages wait again; its tickets stay as they are, and replies on them still reach the group. ${requires('update')}`,
       responses: {
         '204': emptyResponse('The group is unbound.'),
         ...apiErrorResponses,
@@ -554,12 +568,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     `/${base}/groups/:groupId/retry`,
     authenticate,
     authorization,
-    requireSettings(settings, 'update'),
+    requireGroups('update'),
     describeRoute({
       tags,
       summary: 'Try a group’s failed messages again',
       operationId: `retry${operation}Group`,
-      description: `Requires \`${settings}\` \`update\`.`,
+      description: `${requires('update')}`,
       responses: {
         '200': dataResponse(GroupView),
         ...apiErrorResponses,

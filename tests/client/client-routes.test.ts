@@ -281,6 +281,18 @@ describe('app client routes', () => {
       ...skipped(['formRequestDetail']),
       { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
+      // Service → Channels: each group channel's groups, under their own item rather than each channel's, with a
+      // group's company in a drawer over the page, as a company opens elsewhere.
+      ...['feishu', 'slack', 'discord', 'teams'].flatMap((channel) => [
+        ...[`${channel}Groups`, `${channel}GroupsBinding`].map((name) => ({
+          name,
+          authorizedAs: 'settings:support.imGroups',
+        })),
+        ...[
+          `${channel}GroupsCompany`,
+          ...companyTabs(`${channel}GroupsCompany`),
+        ].map((name) => ({ name, authorizedAs: null })),
+      ]),
       { name: 'knowledge', authorizedAs: 'knowledge' },
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
       { name: 'knowledgeSources', authorizedAs: 'knowledge' },
@@ -319,30 +331,25 @@ describe('app client routes', () => {
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
       // Settings → Channels: the overview shows what each channel's own grant allows, and asks for none itself.
       { name: 'supportChannelsOverview', authorizedAs: null },
-      ...['supportFeishu', 'supportFeishuGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.feishu',
-      })),
-      ...['supportSlack', 'supportSlackGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.slack',
-      })),
+      { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
+      { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
       ...['supportWhatsapp', 'supportWhatsappGroupBinding'].map((name) => ({
         name,
         authorizedAs: 'settings:support.whatsapp',
       })),
-      ...['supportDiscord', 'supportDiscordGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.discord',
-      })),
-      ...['supportTeams', 'supportTeamsGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.teams',
-      })),
+      ...[
+        'supportWhatsappCompany',
+        ...companyTabs('supportWhatsappCompany'),
+      ].map((name) => ({ name, authorizedAs: null })),
+      { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
+      { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
       ...['supportWechat', 'supportWechatGroupBinding'].map((name) => ({
         name,
         authorizedAs: 'settings:support.wechat',
       })),
+      ...['supportWechatCompany', ...companyTabs('supportWechatCompany')].map(
+        (name) => ({ name, authorizedAs: null }),
+      ),
       { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
       ...[
         'supportApiClients',

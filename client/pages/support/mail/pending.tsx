@@ -19,6 +19,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
+import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
 import { useIntakeChanged } from '../live.js';
 import { useRefreshPendingMailCount } from './pending-count.js';
@@ -304,6 +305,10 @@ export default function PendingMailPage(): ReactElement {
                   </Link>
                 ))}
               </nav>
+              <ChannelSettingsLink
+                to='/settings/support-mailboxes'
+                settings='support.mailboxes'
+              />
             </>
           }
         />

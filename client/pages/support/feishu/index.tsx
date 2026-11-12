@@ -2,7 +2,6 @@ import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -35,8 +34,7 @@ import { SetupGuide } from '../setup-guide.js';
 import { feishuSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import type { FeishuApp } from './types.js';
 
 const FORM_ID = 'feishu-app-form';
@@ -49,11 +47,6 @@ export default function FeishuPage(): ReactElement {
     action: 'update',
   });
   const app = useListData<{ data: FeishuApp }>('supportFeishu');
-  const groups = useListData<{ data: ImGroup[] }>('supportFeishu/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   return (
     <>
       <PageContainer>
@@ -82,20 +75,13 @@ export default function FeishuPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportFeishu'
-          title={t('feishu.groups')}
-          hint={t('feishu.groupsHint')}
-        />
+        <ImGroupsElsewhere provider='feishu' title={t('feishu.groups')} />
         <ImAutoRepliesSection
           base='supportFeishu'
           channel='feishu'
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

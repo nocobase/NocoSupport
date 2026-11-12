@@ -3,7 +3,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { DownloadIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -29,8 +28,7 @@ import { SetupGuide } from '../setup-guide.js';
 import { teamsSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -48,11 +46,6 @@ export default function TeamsPage(): ReactElement {
     action: 'update',
   });
   const app = useListData<{ data: TeamsApp }>('supportTeams');
-  const groups = useListData<{ data: ImGroup[] }>('supportTeams/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   return (
     <>
       <PageContainer>
@@ -84,21 +77,13 @@ export default function TeamsPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportTeams'
-          title={t('teams.groups')}
-          hint={t('teams.groupsHint')}
-          showKind={false}
-        />
+        <ImGroupsElsewhere provider='teams' title={t('teams.groups')} />
         <ImAutoRepliesSection
           base='supportTeams'
           channel='teams'
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

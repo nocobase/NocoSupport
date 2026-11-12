@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import DiscordBindingPage from '../../client/pages/support/discord/binding.js';
 import DiscordPage from '../../client/pages/support/discord/index.js';
 import {
   apiError,
@@ -49,12 +48,7 @@ const channel = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/discord' element={<DiscordPage />}>
-        <Route
-          path='groups/:groupId/binding'
-          element={<DiscordBindingPage />}
-        />
-      </Route>
+      <Route path='/settings/discord' element={<DiscordPage />} />
     </Routes>
   );
 }
@@ -144,10 +138,12 @@ it('says with what code Discord refused the token', async () => {
   ).toBeTruthy();
 });
 
-it('lists channels with what waits, without calling them internal or external; a reader changes nothing', async () => {
+it('a reader changes nothing; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(await screen.findByText('Acme #support')).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Open Discord channels' }),
+  ).toBeTruthy();
   expect(screen.getByText('Channels')).toBeTruthy();
-  expect(screen.queryByText('External')).toBeNull();
+  expect(screen.queryByText('Acme #support')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
 });

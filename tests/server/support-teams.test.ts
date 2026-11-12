@@ -521,7 +521,7 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
       .where('type', '=', 'channelGroupUnbound')
       .where('userId', '=', w.lead.user.id)
       .execute(),
-  ).toEqual([{ userId: w.lead.user.id, targetPath: '/settings/teams' }]);
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/teams' }]);
   expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
     name: 'Acme team / General',

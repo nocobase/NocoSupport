@@ -60,12 +60,17 @@ export function SetupGuide({
   steps,
   standalone = false,
   defaultOpen = false,
+  title,
+  hint,
 }: {
   readonly steps: readonly SetupStep[] | readonly SetupGroup[];
   /** A card of its own on a channel's page, above the connection, rather than folded into its form. */
   readonly standalone?: boolean;
   /** Open from the start, as before anything is connected. */
   readonly defaultOpen?: boolean;
+  /** What it is called, where it is not the channel's whole setup; then without the hint about a form below. */
+  readonly title?: string;
+  readonly hint?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const groups: readonly SetupGroup[] = steps.every(
@@ -86,7 +91,7 @@ export function SetupGuide({
       <CollapsibleTrigger
         className={cn(
           'group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium',
-          standalone && 'px-4 py-4 text-base sm:px-5',
+          standalone && 'px-4 py-2.5 text-base sm:px-5',
         )}
       >
         <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
@@ -96,10 +101,10 @@ export function SetupGuide({
             aria-hidden
           />
         ) : null}
-        {t('setupGuide.title')}
-        {standalone ? (
+        {title ?? t('setupGuide.title')}
+        {standalone && (title === undefined || hint) ? (
           <span className='ml-1 hidden text-sm font-normal text-muted-foreground sm:inline'>
-            {t('setupGuide.hint')}
+            {hint ?? t('setupGuide.hint')}
           </span>
         ) : null}
       </CollapsibleTrigger>
