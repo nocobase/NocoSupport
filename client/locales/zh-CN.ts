@@ -2662,7 +2662,7 @@ const zhCN: AppResource = {
       sources: {
         detected: '按客户消息识别',
         requested: '客户要求',
-        person: '手动指定',
+        person: '客服选择',
       },
       translate: '翻译成{{language}}',
       translated: '已翻译成{{language}}，发送前请检查译文。',

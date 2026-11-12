@@ -96,7 +96,7 @@ export function ReplyLanguageControls({
           full
             ? 'px-1.5'
             : // The arrow of the translate button, in its colour.
-              'rounded-l-none px-1 text-primary hover:bg-primary/10 hover:text-primary',
+              'rounded-l-none bg-primary/10 px-1 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/15 dark:hover:bg-primary/20 [&_svg]:text-primary',
         )}
       >
         {full ? (
@@ -149,8 +149,8 @@ export function ReplyLanguageControls({
           type='button'
           variant='ghost'
           size='sm'
-          // In the primary colour while the reply still waits to be translated: the step that is due.
-          className='h-7 gap-1 rounded-r-none px-1.5 text-xs text-primary hover:bg-primary/10 hover:text-primary'
+          // In the primary colour, on a tint of it, while the reply still waits to be translated: the step that is due.
+          className='h-7 gap-1 rounded-r-none bg-primary/10 px-1.5 text-xs text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/15 dark:hover:bg-primary/20'
           disabled={disabled || state.translating || !canTranslate}
           onClick={onTranslate}
         >
@@ -189,26 +189,29 @@ export function OriginalInBox({
   return (
     // A line of its own in the box's foot, above its buttons.
     <div className='order-first flex basis-full flex-col gap-1 border-t border-dashed px-1 pt-2 pb-1 text-sm'>
-      <p className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-        <SparklesIcon aria-hidden className='size-3.5' />
+      {/* One line: what follows is the original, and, at its end, that the box holds a translation and the way back. */}
+      <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
         <span>
-          {t('tickets.replyLanguage.translated', {
-            language: languageName(translatedTo),
-          })}
+          {t('tickets.original.label', { language: languageName(state.team) })}
         </span>
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          className='h-auto p-0 text-xs'
-          onClick={onRestore}
-        >
-          {t('tickets.replyLanguage.restore')}
-        </Button>
-      </p>
-      <span className='text-xs text-muted-foreground'>
-        {t('tickets.original.label', { language: languageName(state.team) })}
-      </span>
+        <span className='ml-auto inline-flex flex-wrap items-center gap-x-2'>
+          <SparklesIcon aria-hidden className='size-3.5' />
+          <span>
+            {t('tickets.replyLanguage.translated', {
+              language: languageName(translatedTo),
+            })}
+          </span>
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='h-auto p-0 text-xs'
+            onClick={onRestore}
+          >
+            {t('tickets.replyLanguage.restore')}
+          </Button>
+        </span>
+      </div>
       <LongText lines={3}>
         <p className='break-words whitespace-pre-wrap text-muted-foreground'>
           {original}
