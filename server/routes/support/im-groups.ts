@@ -56,7 +56,9 @@ const GroupView = z
     chatId: z.string(),
     name: z.string().nullable(),
     external: z.boolean(),
-    company: z.object({ id: z.string(), name: z.string() }).nullable(),
+    company: CompanySummary.pick({ id: true, name: true, logo: true })
+      .nullable()
+      .meta({ description: 'The bound company, with its logo.' }),
     contact: z.object({ id: z.string(), name: z.string() }).nullable(),
     waiting: z.number().int().meta({
       description: 'Messages kept until the group is bound.',
@@ -189,7 +191,7 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       row.companyId
         ? root()
             .query.selectFrom('companies')
-            .select(['id', 'name'])
+            .select(['id', 'name', 'logoFileId'])
             .where('id', '=', str(row.companyId))
             .executeTakeFirst()
         : undefined,
@@ -210,12 +212,15 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     ]);
     const named = (value: Row | undefined) =>
       value ? { id: str(value.id), name: str(value.name) } : null;
+    const logos = company ? await companyLogos(root(), [company]) : null;
     return {
       id: str(row.id),
       chatId: str(row.chatId),
       name: row.name ? str(row.name) : null,
       external: Boolean(row.external),
-      company: named(company),
+      company: company
+        ? { ...named(company)!, logo: logos?.get(str(company.id)) ?? null }
+        : null,
       contact: named(contact),
       waiting: counts.filter(({ state }) => state === 'waiting').length,
       failed: counts.filter(({ state }) => state === 'failed').length,

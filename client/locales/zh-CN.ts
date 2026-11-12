@@ -6,6 +6,7 @@ import systemZhCN from './system/zh-CN.js';
 const zhCN: AppResource = {
   setupGuide: {
     title: '设置步骤',
+    hint: '从这里开始：每一步要在平台上做什么，下面要填的内容去哪里拿',
     copy: '复制 {{value}}',
     feishu: {
       appTitle: '配置应用',
@@ -128,7 +129,7 @@ const zhCN: AppResource = {
   feishu: {
     title: '飞书 / Lark',
     description:
-      '客户在群里 @机器人 发起工单，在对应话题里继续沟通，客服在工单里回复。',
+      '客户在话题群里发新话题就能提交工单（普通群里要 @机器人），在话题里继续沟通，客服在工单里回复。',
     connection: '连接',
     appId: 'App ID',
     appSecret: 'App Secret',
@@ -195,12 +196,13 @@ const zhCN: AppResource = {
     contactHint: '只在识别不出是谁说话时使用，可以不填。',
     autoReplies: {
       title: '自动回复',
-      hint: '机器人自己对客户说的话。每段文字都存有 12 种语言，客户收到的是他所用语言的那一版，判断不出语言时用英文。',
+      hint: '机器人自动回复客户的消息。每段都有 12 种语言版本，按客户的语言发送，判断不出时用英文。',
       ackEnabled: '新工单建好后在话题里确认',
       ack: '建单确认',
       ackHint: '新工单建好后发送。{{number}} 会替换成工单编号。',
       finished: '工单已结束',
-      finishedHint: '客户在已结束的工单里说话时发送，那条消息不会记录。',
+      finishedHint:
+        '客户在已结束、过了重新打开期限的工单里说话时发送，这句话不会进工单。',
       unbound: '尚未确认身份',
       unboundHint: '第一次来信、还没绑定公司的人会收到。',
       filesNotSent: '附件未发出',
@@ -1626,7 +1628,8 @@ const zhCN: AppResource = {
       problem_other: '{{count}} 个同步异常。',
     },
     feishu: {
-      description: '在绑定公司的飞书或 Lark 群里 @机器人 就能提交工单。',
+      description:
+        '在绑定公司的飞书或 Lark 话题群里发新话题就能提交工单，普通群里要 @机器人。',
       summary_one: '{{count}} 个群已绑定公司。',
       summary_other: '{{count}} 个群已绑定公司。',
     },

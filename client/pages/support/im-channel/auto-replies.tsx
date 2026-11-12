@@ -16,6 +16,7 @@ import { useListData } from '#hooks/use-list-data';
 import { AckEditor, type AckTexts } from '../ack-editor.js';
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
 type ReplyText = 'ack' | 'finished' | 'unbound' | 'filesNotSent';
@@ -46,8 +47,8 @@ export function ImAutoRepliesSection({
   const { t } = useTranslation();
   const request = useListData<{ data: AutoReplies }>(`${base}/autoReplies`);
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
-      <div>
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
         <h2 className='text-base font-medium'>
           {t('imChannel.autoReplies.title')}
         </h2>
@@ -130,7 +131,7 @@ function AutoRepliesForm({
         if (!busy) void save();
       }}
     >
-      <FieldGroup>
+      <FieldGroup className={twoColumnFields}>
         <Field orientation='horizontal'>
           <Switch
             id={`${channel}-ack-enabled`}

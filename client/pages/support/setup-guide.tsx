@@ -1,7 +1,13 @@
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
+import {
+  ChevronRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  ListChecksIcon,
+} from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
+import { cn } from 'cn';
 
 import {
   Collapsible,
@@ -52,8 +58,14 @@ export interface SetupGroup {
  */
 export function SetupGuide({
   steps,
+  standalone = false,
+  defaultOpen = false,
 }: {
   readonly steps: readonly SetupStep[] | readonly SetupGroup[];
+  /** A card of its own on a channel's page, above the connection, rather than folded into its form. */
+  readonly standalone?: boolean;
+  /** Open from the start, as before anything is connected. */
+  readonly defaultOpen?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const groups: readonly SetupGroup[] = steps.every(
@@ -62,13 +74,42 @@ export function SetupGuide({
     ? steps
     : [{ title: '', steps }];
   return (
-    <Collapsible className='rounded-lg border bg-muted/30'>
-      <CollapsibleTrigger className='group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium'>
+    <Collapsible
+      defaultOpen={defaultOpen}
+      className={
+        standalone
+          ? // Tinted, so a page's first card reads as where to start.
+            'mb-6 rounded-xl border border-primary/30 bg-primary/5'
+          : 'rounded-lg border bg-muted/30'
+      }
+    >
+      <CollapsibleTrigger
+        className={cn(
+          'group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium',
+          standalone && 'px-4 py-4 text-base sm:px-5',
+        )}
+      >
         <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
+        {standalone ? (
+          <ListChecksIcon
+            className='size-4 shrink-0 text-primary'
+            aria-hidden
+          />
+        ) : null}
         {t('setupGuide.title')}
+        {standalone ? (
+          <span className='ml-1 hidden text-sm font-normal text-muted-foreground sm:inline'>
+            {t('setupGuide.hint')}
+          </span>
+        ) : null}
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className='flex flex-col gap-5 px-4 pb-4'>
+        <div
+          className={cn(
+            'flex flex-col gap-5 px-4 pb-4',
+            standalone && 'sm:px-5 sm:pb-5',
+          )}
+        >
           {groups.map((group) => (
             <section key={group.title} className='flex flex-col gap-3'>
               {group.title ? (

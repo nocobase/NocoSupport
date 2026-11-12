@@ -29,6 +29,7 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { whatsappSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -76,6 +77,13 @@ export default function WhatsappPage(): ReactElement {
           title={t('whatsapp.title')}
           description={t('whatsapp.description')}
         />
+        {app.data ? (
+          <SetupGuide
+            standalone
+            defaultOpen={!app.data.data.configured}
+            steps={whatsappSteps(t)}
+          />
+        ) : null}
         {app.error ? (
           <LoadError error={app.error} onRetry={app.reload} />
         ) : app.data ? (
@@ -199,7 +207,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('whatsapp.connection')}</h2>
         <ConnectionBadge state={app.connection.state} />
@@ -212,14 +220,12 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
-          <SetupGuide steps={whatsappSteps(t)} />
+        <FieldGroup className={twoColumnFields}>
           <Field data-invalid={Boolean(errors.phoneNumberId)}>
             <FieldLabel htmlFor={`${FORM_ID}-phone`}>
               {t('whatsapp.phoneNumberId')}
@@ -329,8 +335,8 @@ function WebhookSetup({
   const setup = request.data?.data;
   if (!setup) return null;
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
-      <div>
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
         <h2 className='text-base font-medium'>{t('whatsapp.webhook')}</h2>
         <p className='text-sm text-muted-foreground'>
           {t('whatsapp.webhookHint')}
@@ -455,9 +461,9 @@ function TemplatesSection({
   ];
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-start justify-between gap-2'>
-        <div>
+        <div className='flex flex-col gap-1.5'>
           <h2 className='text-base font-medium'>
             {t('whatsapp.templates.title')}
           </h2>

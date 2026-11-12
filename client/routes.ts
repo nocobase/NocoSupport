@@ -1057,6 +1057,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'feishu.bind' },
             componentLoader: () => import('./pages/support/feishu/binding.js'),
           },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportFeishuCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportFeishuCompany'),
+          },
         ],
       },
       {
@@ -1080,6 +1089,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             },
             breadcrumb: { title: 'slack.bind' },
             componentLoader: () => import('./pages/support/slack/binding.js'),
+          },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportSlackCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportSlackCompany'),
           },
         ],
       },
@@ -1106,6 +1124,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () =>
               import('./pages/support/whatsapp/binding.js'),
           },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportWhatsappCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportWhatsappCompany'),
+          },
         ],
       },
       {
@@ -1129,6 +1156,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             },
             breadcrumb: { title: 'discord.bind' },
             componentLoader: () => import('./pages/support/discord/binding.js'),
+          },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportDiscordCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportDiscordCompany'),
           },
         ],
       },
@@ -1154,6 +1190,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'teams.bind' },
             componentLoader: () => import('./pages/support/teams/binding.js'),
           },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportTeamsCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportTeamsCompany'),
+          },
         ],
       },
       {
@@ -1177,6 +1222,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             },
             breadcrumb: { title: 'wechat.bind' },
             componentLoader: () => import('./pages/support/wechat/binding.js'),
+          },
+          // A group's company in a drawer over the page, showing what its page shows.
+          {
+            name: 'supportWechatCompany',
+            path: 'companies/:companyId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/company-drawer.js'),
+            children: companyTabRoutes('supportWechatCompany'),
           },
         ],
       },

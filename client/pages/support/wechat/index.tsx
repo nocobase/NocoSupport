@@ -25,6 +25,7 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { wechatSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -66,6 +67,13 @@ export default function WechatPage(): ReactElement {
           title={t('wechat.title')}
           description={t('wechat.description')}
         />
+        {current ? (
+          <SetupGuide
+            standalone
+            defaultOpen={!current.configured}
+            steps={wechatSteps(t)}
+          />
+        ) : null}
         {app.error ? (
           <LoadError error={app.error} onRetry={app.reload} />
         ) : current ? (
@@ -171,7 +179,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('wechat.connection')}</h2>
         <ConnectionBadge state={app.connection.state} />
@@ -179,14 +187,12 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
-          <SetupGuide steps={wechatSteps(t)} />
+        <FieldGroup className={twoColumnFields}>
           <Field data-invalid={Boolean(errors.corpId)}>
             <FieldLabel htmlFor={`${FORM_ID}-corp`}>
               {t('wechat.corpId')}
@@ -269,7 +275,7 @@ function CallbackSetup({
   const setup = request.data?.data;
   if (!setup) return null;
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-col gap-1'>
         <h2 className='text-base font-medium'>{t('wechat.callback')}</h2>
         <p className='text-sm text-muted-foreground'>
@@ -320,7 +326,7 @@ function Accounts({ editable }: { readonly editable: boolean }): ReactElement {
 
   const accounts = request.data?.data;
   return (
-    <section className='mb-8 flex max-w-4xl flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-col gap-1'>
         <h2 className='text-base font-medium'>{t('wechat.accounts')}</h2>
         <p className='text-sm text-muted-foreground'>

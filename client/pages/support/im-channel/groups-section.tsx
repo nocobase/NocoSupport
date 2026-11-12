@@ -6,6 +6,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
@@ -27,7 +28,9 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
+import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
+import { settingsCard } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { ImGroup } from './types.js';
 
@@ -139,7 +142,19 @@ export function ImGroupsSection({
       header: t('imChannel.fields.company'),
       cell: ({ row }) =>
         row.original.company ? (
-          row.original.company.name
+          // The company opens in a drawer over the page, rather than the group's binding as the rest of the row does.
+          <RecordLink
+            to={`companies/${encodeURIComponent(row.original.company.id)}`}
+            className='inline-flex items-center gap-2 font-normal'
+            onClick={(event) => event.stopPropagation()}
+          >
+            <CompanyLogo
+              company={row.original.company}
+              size='sm'
+              className='size-5 [&_svg]:size-3'
+            />
+            {row.original.company.name}
+          </RecordLink>
         ) : (
           // Its messages wait until it is bound: something to do, so in the warning tone.
           <StatusBadge size='sm' tone='warning'>
@@ -249,8 +264,8 @@ export function ImGroupsSection({
   ];
 
   return (
-    <section className='flex flex-col gap-3'>
-      <div>
+    <section className={settingsCard}>
+      <div className='flex flex-col gap-1.5'>
         <h2 className='text-base font-medium'>{title}</h2>
         <p className='text-sm text-muted-foreground'>{hint}</p>
       </div>

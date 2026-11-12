@@ -26,6 +26,7 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { discordSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -58,6 +59,13 @@ export default function DiscordPage(): ReactElement {
           title={t('discord.title')}
           description={t('discord.description')}
         />
+        {app.data ? (
+          <SetupGuide
+            standalone
+            defaultOpen={!app.data.data.configured}
+            steps={discordSteps(t)}
+          />
+        ) : null}
         {app.error ? (
           <LoadError error={app.error} onRetry={app.reload} />
         ) : app.data ? (
@@ -168,7 +176,7 @@ function AppForm({
   }
 
   return (
-    <section className='mb-8 flex flex-col gap-3'>
+    <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('discord.connection')}</h2>
         <ConnectionBadge state={app.connection.state} />
@@ -181,14 +189,12 @@ function AppForm({
       <form
         id={FORM_ID}
         noValidate
-        className='max-w-4xl'
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <FieldGroup>
-          <SetupGuide steps={discordSteps(t)} />
+        <FieldGroup className={twoColumnFields}>
           <Field data-invalid={Boolean(errors.botToken)}>
             <FieldLabel htmlFor={`${FORM_ID}-token`}>
               {t('discord.token')}
@@ -256,7 +262,7 @@ function AppForm({
         </FieldGroup>
       </form>
       {app.inviteUrl ? (
-        <Field className='max-w-4xl'>
+        <Field>
           <FieldLabel>{t('discord.invite')}</FieldLabel>
           <SecretField value={app.inviteUrl} label={t('discord.invite')} />
           <FieldDescription>{t('discord.inviteHint')}</FieldDescription>

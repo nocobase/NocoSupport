@@ -9,6 +9,7 @@ import systemEnUS from './system/en-US.js';
 const enUS = {
   setupGuide: {
     title: 'Setup steps',
+    hint: 'Start here: what to do on the platform, and where to find what the form below asks for',
     copy: 'Copy {{value}}',
     feishu: {
       appTitle: 'Set up the app',
@@ -136,7 +137,7 @@ const enUS = {
   feishu: {
     title: 'Lark / Feishu',
     description:
-      'Customers mention the bot in a group to open a ticket and carry on in its thread; support replies from the ticket.',
+      'Customers open a ticket with a new topic in a topic group, or by mentioning the bot in an ordinary group, and carry on in its thread; support replies from the ticket.',
     connection: 'Connection',
     appId: 'App ID',
     appSecret: 'App Secret',
@@ -207,14 +208,14 @@ const enUS = {
       'Used only when the channel cannot say who wrote; may be left empty.',
     autoReplies: {
       title: 'Automatic replies',
-      hint: 'What the bot says to customers by itself. Each text is kept in twelve languages, and the customer gets the one in their language, English when it cannot be told.',
+      hint: 'Messages the bot sends customers automatically. Each comes in twelve languages and goes out in the customer’s, or in English when that cannot be told.',
       ackEnabled: 'Confirm a new ticket in its thread',
       ack: 'New ticket confirmation',
       ackHint:
         'Sent when a ticket is opened. {{number}} becomes the ticket number.',
       finished: 'Ticket finished',
       finishedHint:
-        'Sent when someone writes in a finished ticket; their message is not recorded.',
+        'Sent when a customer writes on a ticket finished past its reopen period; what they wrote does not reach the ticket.',
       unbound: 'Not yet recognised',
       unboundHint:
         'Sent to someone writing in for the first time, until they are bound to a company.',
@@ -1762,7 +1763,7 @@ const enUS = {
     },
     feishu: {
       description:
-        'Mention the bot in a Lark or Feishu group bound to a company to open a ticket.',
+        'Start a topic in a Lark or Feishu topic group bound to a company to open a ticket, or mention the bot in an ordinary group.',
       summary_one: '{{count}} group bound to a company.',
       summary_other: '{{count}} groups bound to a company.',
     },
