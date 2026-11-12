@@ -615,7 +615,8 @@ export function TicketList({
       options: TICKET_SOURCES.map((value) => ({
         value,
         label: t(`tickets.source.${value}`),
-        icon: <TicketChannelIcon source={value} />,
+        // Each channel in its own colours, as on the tickets themselves, so the eye finds it by its mark.
+        icon: <TicketChannelIcon source={value} colored />,
       })),
       value: source ?? null,
       onChange: (value) => changeParams({ source: value }),

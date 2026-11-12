@@ -296,7 +296,7 @@ export function TicketChannel({
 }): ReactElement {
   const { t } = useTranslation();
   // A ticket's channel is a fact about that ticket, at its top and on its row alike: in the channel's own colours, as
-  // tasks show their platforms' marks. Menus and filters keep the plain marks (`TicketChannelIcon`).
+  // tasks show their platforms' marks, and as the channel filter lists them.
   const mark = COLORED_CHANNEL_ICONS[source];
   const Icon = mark ?? CHANNEL_ICONS[source];
   const channel = t('tickets.sourceHint', {
