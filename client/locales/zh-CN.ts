@@ -552,6 +552,7 @@ const zhCN: AppResource = {
       '把应用添加到团队，在频道里 @ 它，这个频道就会出现在这里。绑定公司后才开始建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
+  codeBlock: { wrap: '自动换行' },
   supportAgents: { assistantSource: '工单助手' },
   knowledge: {
     space: '空间',

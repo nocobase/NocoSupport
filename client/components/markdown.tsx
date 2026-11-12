@@ -1,4 +1,14 @@
-import { type ReactElement, type ReactNode, useMemo } from 'react';
+import { useTranslation } from '@nocobase/i18n/client';
+import { WrapTextIcon } from 'lucide-react';
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import ReactMarkdown, {
   type Components,
   defaultUrlTransform,
@@ -6,6 +16,56 @@ import ReactMarkdown, {
 import remarkGfm from 'remark-gfm';
 
 import { cn } from 'cn';
+
+/**
+ * A code block: its lines as written, scrolled across when long, with a switch to wrap them instead while they are
+ * longer than the block or wrapped. `scrollbar-color: auto`: the page's scrolling area sets a colour, which is inherited
+ * and would make Chromium draw this block's bar as a grey bar on a white track; without it, the application's thin bar
+ * shown while scrolling.
+ */
+function CodeBlock(props: ComponentProps<'pre'>): ReactElement {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLPreElement>(null);
+  const [wrapped, setWrapped] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const block = ref.current;
+    if (!block || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void =>
+      setLong(block.scrollWidth > block.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(block);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className='group/code relative'>
+      <pre
+        {...props}
+        ref={ref}
+        className={cn(
+          'overflow-x-auto rounded-md bg-foreground/[0.06] p-3 font-mono text-xs [scrollbar-color:auto] [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]',
+          wrapped && 'whitespace-pre-wrap [overflow-wrap:anywhere]',
+        )}
+      />
+      {long || wrapped ? (
+        <button
+          type='button'
+          aria-pressed={wrapped}
+          aria-label={t('codeBlock.wrap')}
+          title={t('codeBlock.wrap')}
+          onClick={() => setWrapped((value) => !value)}
+          className={cn(
+            'absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+            wrapped && 'text-foreground opacity-100',
+          )}
+        >
+          <WrapTextIcon aria-hidden='true' className='size-3.5' />
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 // Markdown written by people (ticket descriptions and timeline entries): GitHub-flavoured, raw HTML ignored
 // (react-markdown never renders it without a rehype plugin), every element styled with the theme's tokens.
@@ -50,12 +110,7 @@ const components: Components = {
       )}
     />
   ),
-  pre: ({ node: _node, ...props }) => (
-    <pre
-      {...props}
-      className='overflow-x-auto rounded-md bg-foreground/[0.06] p-3 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]'
-    />
-  ),
+  pre: ({ node: _node, ...props }) => <CodeBlock {...props} />,
   // The sizes the rich text editor writes them in, so a heading reads after posting as it did while written.
   h1: ({ node: _node, ...props }) => (
     <p {...props} className='text-lg font-semibold' />

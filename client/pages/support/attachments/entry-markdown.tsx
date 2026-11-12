@@ -70,14 +70,7 @@ export function EntryMarkdown({
   }, [byId, download, openPreview]);
   return (
     <>
-      {/* A long log line wraps in a message's code block rather than scrolling the bubble sideways; an article keeps its
-          code on its lines. */}
-      <Markdown
-        attachment={attachment}
-        className='[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]'
-      >
-        {children}
-      </Markdown>
+      <Markdown attachment={attachment}>{children}</Markdown>
       {previewing.length > 0 ? preview.dialog : null}
     </>
   );
