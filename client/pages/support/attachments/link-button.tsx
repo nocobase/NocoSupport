@@ -1,9 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useTiptap, useTiptapState } from '@tiptap/react';
 import { LinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-editor';
+import { useTiptapEditor, useTiptapSelector } from '#hooks/use-tiptap-editor';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import {
@@ -20,9 +20,9 @@ import { linkAddress } from './link-address.js';
  */
 export function LinkButton(): ReactElement {
   const { t } = useTranslation();
-  const { editor } = useTiptap();
-  const { active, enabled } = useTiptapState(
-    ({ editor: current }) => ({
+  const editor = useTiptapEditor();
+  const { active, enabled } = useTiptapSelector(
+    (current) => ({
       active: current.isActive('link'),
       enabled: current.isEditable,
     }),

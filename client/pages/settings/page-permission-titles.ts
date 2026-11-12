@@ -12,4 +12,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // The Agents plugin's skill library: its covering pages for a new skill and for one skill.
   'skills-new': 'agentSettings.skills.newTitle',
   'skills-detail': 'agentSettings.skills.detailTitle',
+  // The template detail drawer shares the list page grant.
+  notificationTemplate: 'settings.notificationTemplates',
 };

@@ -1,16 +1,11 @@
 import type { AnyExtension, Editor } from '@tiptap/core';
-import {
-  EditorContent,
-  Tiptap,
-  useEditor,
-  useTiptap,
-  useTiptapState,
-} from '@tiptap/react';
+import { EditorContent, Tiptap, useEditor } from '@tiptap/react';
 import type {
   SuggestionKeyDownProps,
   SuggestionOptions,
   SuggestionProps,
 } from '@tiptap/suggestion';
+import { useTiptapEditor, useTiptapSelector } from '#hooks/use-tiptap-editor';
 import {
   BoldIcon,
   CheckIcon,
@@ -716,9 +711,9 @@ export function RichTextToolbarButton({
   isActive,
   isEnabled,
 }: RichTextToolbarButtonProps): ReactElement {
-  const { editor } = useTiptap();
-  const { pressed, enabled } = useTiptapState(
-    ({ editor: current }) => ({
+  const editor = useTiptapEditor();
+  const { pressed, enabled } = useTiptapSelector(
+    (current) => ({
       pressed: isActive?.(current) ?? false,
       enabled: current.isEditable && (isEnabled?.(current) ?? true),
     }),
@@ -859,10 +854,10 @@ export function RichTextHeadingMenu({
 }: {
   readonly labels?: RichTextLabels;
 }): ReactElement {
-  const { editor } = useTiptap();
+  const editor = useTiptapEditor();
   const text = labels.heading ?? defaultRichTextLabels.heading!;
-  const { level, enabled } = useTiptapState(
-    ({ editor: current }) => ({
+  const { level, enabled } = useTiptapSelector(
+    (current) => ({
       level:
         HEADING_LEVELS.find((item) =>
           current.isActive('heading', { level: item.level }),

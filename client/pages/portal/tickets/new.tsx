@@ -57,6 +57,7 @@ import {
 import { RequiredMark } from '../../support/required-mark.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
+import { OwnDiscardQuestion } from '#components/discard-guard';
 import { useDiscardGuard } from '../../support/tickets/use-discard-guard.js';
 import { UnknownOutcome } from '../../support/unknown-outcome.js';
 import {
@@ -117,6 +118,8 @@ export default function PortalNewTicketPage(): ReactElement {
           dirtyRef.current = false;
         }}
       />
+      {/* This form asks its own question and navigates once saved: the overlay leaves the question to it. */}
+      <OwnDiscardQuestion />
       <AlertDialog
         open={guard.dialog.open}
         onOpenChange={(next) => {

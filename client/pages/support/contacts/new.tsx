@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { OwnDiscardQuestion } from '#components/discard-guard';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -106,6 +107,9 @@ export default function NewContactPage(): ReactElement {
       beforeClose={() => !submittingRef.current}
       footer={<Footer submitting={submitting} />}
     >
+      {/* It closes after the issued password is acknowledged, after its save: the overlay's discard question would
+          stop that close, so it is left out here, as before the template added it. */}
+      <OwnDiscardQuestion />
       <NewContactForm onSubmittingChange={handleSubmittingChange} />
     </RouteDialog>
   );

@@ -14,7 +14,13 @@ export interface PageHeaderProps {
    * as the title alone, and centred on the title's line.
    */
   readonly media?: ReactNode;
+  /**
+   * A short line about the page. On a phone it shows at most two lines, so the first screen reaches the page's content
+   * (mobile.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
+   */
   readonly description?: ReactNode;
+  /** A small label above the title, such as the workspace or section. Shown from 640px up; phones leave it out. */
+  readonly eyebrow?: ReactNode;
   /**
    * Controls on the title's line at the header's right end, such as a record's More menu (application addition): kept
    * out of the `h1`, so the heading reads as the title alone.
@@ -35,7 +41,11 @@ export interface PageHeaderProps {
    * under `media` rather than under the title (application addition).
    */
   readonly compact?: boolean;
-  /** Page-level actions, aligned to the right of the title from the `sm` breakpoint up. */
+  /**
+   * Page-level actions, beside the title so a phone does not spend a row on them. On a phone the title keeps at least
+   * 12rem: one primary action fits beside it, while several actions wrap together onto one row under the title instead
+   * of squeezing it. Keep one primary action and put the rest in a menu.
+   */
   readonly actions?: ReactNode;
 }
 
@@ -45,6 +55,7 @@ export function PageHeader({
   back,
   compact = false,
   description,
+  eyebrow,
   media,
   overline,
   title,
@@ -62,13 +73,19 @@ export function PageHeader({
     </h1>
   );
   const describedBy = description ? (
-    <p className='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground'>
+    <p className='mt-1 line-clamp-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2 sm:line-clamp-none'>
       {description}
     </p>
   ) : null;
   const titled = (
-    // The heading takes the header's width, so title actions reach its right end.
-    <div className='min-w-0 flex-1'>
+    // The heading takes the header's width, so title actions reach its right end; on a phone it keeps at least 12rem,
+    // so actions wrap under it rather than squeeze it.
+    <div className='min-w-48 flex-1 sm:min-w-0'>
+      {eyebrow ? (
+        <div className='mb-1 hidden items-center gap-2 text-xs font-medium text-muted-foreground sm:flex'>
+          {eyebrow}
+        </div>
+      ) : null}
       {overline ? (
         <>
           <div className='flex h-8 min-w-0 items-center gap-2'>
@@ -103,7 +120,7 @@ export function PageHeader({
     </div>
   );
   const titledWithMedia = media ? (
-    <div className='flex min-w-0 items-start gap-3 sm:flex-1'>
+    <div className='flex min-w-48 flex-1 items-start gap-3 sm:min-w-0'>
       <div className='-my-1 flex shrink-0 items-center'>{media}</div>
       {titled}
     </div>
@@ -111,7 +128,7 @@ export function PageHeader({
     titled
   );
   const heading = compact ? (
-    <div className='min-w-0 flex-1'>
+    <div className='min-w-48 flex-1 sm:min-w-0'>
       {titledWithMedia}
       {describedBy}
     </div>
@@ -119,10 +136,11 @@ export function PageHeader({
     titledWithMedia
   );
   return (
-    <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
+    // A row on every width (template change): on a phone the actions sit beside the title, or wrap together under it.
+    <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:items-end sm:gap-4'>
       {back ? (
         // The button is as tall as the title's first line, so the two share a centre line.
-        <div className='flex min-w-0 items-start gap-2 sm:flex-1'>
+        <div className='flex min-w-48 flex-1 items-start gap-2 sm:min-w-0'>
           <div className='-ml-2 flex h-8 shrink-0 items-center'>{back}</div>
           {heading}
         </div>
@@ -130,7 +148,9 @@ export function PageHeader({
         heading
       )}
       {actions ? (
-        <div className='flex shrink-0 items-center gap-2'>{actions}</div>
+        <div className='flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap'>
+          {actions}
+        </div>
       ) : null}
     </header>
   );
