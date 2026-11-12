@@ -74,7 +74,7 @@ export function feishuSteps(
     },
     'publish',
   ]);
-  const group = steps(t, 'feishu', ['topicGroup', 'group', 'bind', 'invite']);
+  const group = steps(t, 'feishu', ['createGroup', 'group', 'bind', 'invite']);
   return [
     { title: t('setupGuide.feishu.appTitle'), steps: app },
     { title: t('setupGuide.feishu.groupTitle'), steps: group },

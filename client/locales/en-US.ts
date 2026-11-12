@@ -38,8 +38,8 @@ const enUS = {
         'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these three events.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
-      topicGroup:
-        'Create the customer’s group with only your own colleagues in it for now, as a **topic** group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
+      createGroup:
+        'Create the customer’s group with only your own colleagues in it for now, choosing **Topic** as the group mode: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
         'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
       bind: 'The group appears in the list below: bind it to a company, and optionally a default contact.',
