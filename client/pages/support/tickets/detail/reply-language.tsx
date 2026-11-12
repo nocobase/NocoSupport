@@ -3,6 +3,8 @@ import { SparklesIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { LongText } from '#components/long-text';
+import { Markdown } from '#components/markdown';
+import { useRichTextFullscreen } from '#components/rich-text-editor';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -186,8 +188,8 @@ export function ReplyLanguageControls({
 }
 
 /**
- * Inside the box, under the translation, once it holds one: that it does and to check it, the way back to what was
- * written, and what was written, to check the translation against.
+ * Beside the translation in the box, once it holds one (the editor's `aside`): that it does and to check it, the way
+ * back to what was written, and what was written, to check the translation against.
  */
 export function OriginalInBox({
   state,
@@ -202,9 +204,20 @@ export function OriginalInBox({
 }): ReactElement {
   const { t } = useTranslation();
   const languageName = useLanguageName();
+  // In full screen, a column of its own beside the translation, read whole; otherwise a few lines under it.
+  const wide = useRichTextFullscreen();
+  const text = (
+    <Markdown className='text-sm text-muted-foreground'>{original}</Markdown>
+  );
   return (
-    // A line of its own in the box's foot, above its buttons.
-    <div className='order-first flex basis-full flex-col gap-1 border-t border-dashed px-1 pt-2 pb-1 text-sm'>
+    <div
+      className={cn(
+        'flex flex-col text-sm',
+        wide
+          ? 'gap-3 bg-muted/30 px-4 py-6 md:min-h-full md:px-8'
+          : 'gap-1 border-t border-dashed px-1 pt-2 pb-1',
+      )}
+    >
       {/* One line: what follows is the original, and, at its end, that the box holds a translation and the way back. */}
       <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
         <span>
@@ -228,11 +241,7 @@ export function OriginalInBox({
           </Button>
         </span>
       </div>
-      <LongText lines={3}>
-        <p className='break-words whitespace-pre-wrap text-muted-foreground'>
-          {original}
-        </p>
-      </LongText>
+      {wide ? text : <LongText lines={3}>{text}</LongText>}
     </div>
   );
 }

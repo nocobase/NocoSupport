@@ -711,6 +711,21 @@ export function Composer({
               onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
               onEscape={closeBox}
               compact
+              // What was written, beside its translation: under it, or a column of its own in full screen.
+              aside={
+                mode === 'reply' && original ? (
+                  <OriginalInBox
+                    state={replyLanguage}
+                    original={original.content}
+                    translatedTo={original.translatedTo}
+                    onRestore={() => {
+                      changeText(original.content);
+                      setOriginal(null);
+                      requestAnimationFrame(() => focusBox());
+                    }}
+                  />
+                ) : undefined
+              }
               // The send button sits in the box, at the foot of what it sends.
               footer={
                 <>
@@ -726,18 +741,6 @@ export function Composer({
                     <span className='text-sm text-muted-foreground'>
                       {blockedReason}
                     </span>
-                  ) : null}
-                  {mode === 'reply' && original ? (
-                    <OriginalInBox
-                      state={replyLanguage}
-                      original={original.content}
-                      translatedTo={original.translatedTo}
-                      onRestore={() => {
-                        changeText(original.content);
-                        setOriginal(null);
-                        requestAnimationFrame(() => focusBox());
-                      }}
-                    />
                   ) : null}
                   {mode === 'reply' ? (
                     <ReplyLanguageControls

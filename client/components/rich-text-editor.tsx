@@ -181,6 +181,11 @@ export interface RichTextEditorProps {
   readonly contentClassName?: string;
   /** Inside the frame under the text, at its end: the send button of a message box, say. */
   readonly footer?: ReactNode;
+  /**
+   * Something to read beside the text, such as the original of a translation: under the text, above the footer; in full
+   * screen a column of its own beside the text, or under it on a narrow screen. `useRichTextFullscreen` tells it which.
+   */
+  readonly aside?: ReactNode;
   readonly ref?: Ref<RichTextHandle>;
 }
 
@@ -232,6 +237,7 @@ export function RichTextEditor({
   className,
   contentClassName,
   footer,
+  aside,
   ref,
 }: RichTextEditorProps): ReactElement {
   const listId = useId();
@@ -457,14 +463,28 @@ export function RichTextEditor({
       ) : typeof toolbar === 'function' ? (
         toolbar(editor)
       ) : null}
-      <div
-        className={cn(
-          fullscreen &&
-            'min-h-0 flex-1 overflow-y-auto [&_.ProseMirror]:mx-auto [&_.ProseMirror]:max-h-none [&_.ProseMirror]:min-h-full [&_.ProseMirror]:max-w-3xl [&_.ProseMirror]:overflow-visible [&_.ProseMirror]:py-6',
-        )}
-      >
-        <EditorContent editor={editor} />
-      </div>
+      {fullscreen && aside ? (
+        // Side by side from a tablet's width, each scrolling on its own; one above the other, scrolling together, on a
+        // phone's.
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden'>
+          <div className='md:min-h-0 md:flex-1 md:overflow-y-auto [&_.ProseMirror]:max-h-none [&_.ProseMirror]:overflow-visible [&_.ProseMirror]:px-4 [&_.ProseMirror]:py-6 md:[&_.ProseMirror]:min-h-full md:[&_.ProseMirror]:px-8'>
+            <EditorContent editor={editor} />
+          </div>
+          <div className='border-t border-border/60 md:min-h-0 md:w-1/2 md:overflow-y-auto md:border-t-0 md:border-l'>
+            {aside}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            fullscreen &&
+              'min-h-0 flex-1 overflow-y-auto [&_.ProseMirror]:mx-auto [&_.ProseMirror]:max-h-none [&_.ProseMirror]:min-h-full [&_.ProseMirror]:max-w-3xl [&_.ProseMirror]:overflow-visible [&_.ProseMirror]:py-6',
+          )}
+        >
+          <EditorContent editor={editor} />
+        </div>
+      )}
+      {!fullscreen && aside ? <div className='px-2'>{aside}</div> : null}
       {uploading > 0 ? (
         <p
           role='status'
@@ -478,8 +498,12 @@ export function RichTextEditor({
           data-slot='rich-text-editor-footer'
           className={cn(
             'flex flex-wrap items-center justify-end gap-2 px-2 pb-2',
-            // Under the readable column the text keeps in full screen.
-            fullscreen && 'mx-auto w-full max-w-3xl px-3 pb-4',
+            // Under the readable column the text keeps in full screen; across both columns, at the window's foot, when
+            // something is read beside it.
+            fullscreen &&
+              (aside
+                ? 'border-t border-border/60 px-4 pt-2 pb-4 md:px-8'
+                : 'mx-auto w-full max-w-3xl px-3 pb-4'),
           )}
         >
           {footer}
@@ -933,6 +957,11 @@ export function RichTextToolbarSeparator(): ReactElement {
  * At the toolbar's end: fills the window with the editor to write at length, and brings it back. Escape brings it back
  * too.
  */
+/** Whether the editor this is in fills the window, for what it shows (its `aside`, its footer) to lay itself out. */
+export function useRichTextFullscreen(): boolean {
+  return useContext(FullscreenContext)?.on ?? false;
+}
+
 export function RichTextFullscreenButton({
   labels = defaultRichTextLabels,
 }: {

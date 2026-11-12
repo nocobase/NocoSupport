@@ -129,6 +129,7 @@ export function DescriptionEditor({
   onMentionSearch,
   mentionPlacement,
   footer,
+  aside,
 }: {
   readonly id: string;
   readonly value: string;
@@ -159,6 +160,8 @@ export function DescriptionEditor({
   readonly mentionPlacement?: 'above' | 'below';
   /** Inside the editor's frame under the text, such as the send button of a message box. */
   readonly footer?: ReactNode;
+  /** Read beside the text: under it, or a column of its own in full screen (`RichTextEditor`'s `aside`). */
+  readonly aside?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -300,6 +303,7 @@ export function DescriptionEditor({
         onMentionSearch={onMentionSearch}
         mentionPlacement={mentionPlacement}
         footer={footer}
+        aside={aside}
         className={cn(className, invalid && 'border-destructive')}
         contentClassName={cn(
           compact

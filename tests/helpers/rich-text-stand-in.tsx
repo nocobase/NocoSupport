@@ -38,6 +38,7 @@ export function RichTextStandIn({
   disabled,
   'aria-label': label,
   footer,
+  aside,
   ref,
 }: {
   readonly value: string;
@@ -48,6 +49,8 @@ export function RichTextStandIn({
   readonly 'aria-label'?: string;
   /** What the editor holds under its text, such as a message box's send button. */
   readonly footer?: ReactNode;
+  /** What is read beside the text, such as a translation's original. */
+  readonly aside?: ReactNode;
   readonly ref?: Ref<RichTextHandle>;
 }): ReactElement {
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -101,6 +104,7 @@ export function RichTextStandIn({
           if (event.key === 'Escape') onEscape?.();
         }}
       />
+      {aside}
       {footer}
     </>
   );
