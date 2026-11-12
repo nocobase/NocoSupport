@@ -11,6 +11,12 @@ import {
 
 import { useCopyToast } from './use-assignee-options.js';
 
+/** A name to enter on the platform exactly as written, with what it is for when that is worth a word. */
+export interface SetupCopy {
+  readonly value: string;
+  readonly note?: string;
+}
+
 /** One step of setting a channel or an integration up on the other platform. */
 export interface SetupStep {
   /** What to do, said in full: where to go on the platform and what to choose there. */
@@ -18,7 +24,7 @@ export interface SetupStep {
   /** Where on the platform the step starts, opened in a tab of its own. */
   readonly link?: string;
   /** Names to enter there exactly as written (permissions, events), each copied with a click. */
-  readonly copy?: readonly string[];
+  readonly copy?: readonly SetupCopy[];
 }
 
 /**
@@ -59,9 +65,19 @@ export function SetupGuide({
                   </a>
                 ) : null}
                 {step.copy?.length ? (
-                  <ul className='flex flex-wrap gap-1.5'>
-                    {step.copy.map((value) => (
-                      <li key={value}>
+                  // Names with a note each take a line, the note beside the name; bare names flow on together.
+                  <ul
+                    className={
+                      step.copy.some(({ note }) => note)
+                        ? 'flex flex-col gap-1.5'
+                        : 'flex flex-wrap gap-1.5'
+                    }
+                  >
+                    {step.copy.map(({ value, note }) => (
+                      <li
+                        key={value}
+                        className='flex flex-wrap items-center gap-x-2 gap-y-1'
+                      >
                         <button
                           type='button'
                           className='inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 font-mono text-xs hover:bg-accent'
@@ -78,6 +94,9 @@ export function SetupGuide({
                             aria-hidden
                           />
                         </button>
+                        {note ? (
+                          <span className='text-muted-foreground'>{note}</span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

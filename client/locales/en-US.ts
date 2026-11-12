@@ -15,7 +15,17 @@ const enUS = {
         'Open the developer console and choose Create custom app, with a name and an icon.',
       bot: 'In the app, under Features → Add features, find Bot and add it.',
       scopes:
-        'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these six. im:message.group_msg is a sensitive scope that lets customers reply in a ticket’s thread without mentioning the bot: the app receives every message in its groups, and this application stores only those belonging to a ticket. The last two let images and files pass between the group and its ticket; Feishu does not hand over an external group’s files, so those stay in the group.',
+        'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these six.',
+      notes: {
+        mentions: 'Receive messages that mention the bot',
+        reply: 'Reply in the group as the bot',
+        groupName: 'Read the group’s name',
+        threads:
+          'Hear replies in a ticket’s thread without a mention (sensitive; only a ticket’s messages are kept)',
+        sendFiles: 'Send a reply’s attachments into the group',
+        keepFiles:
+          'Keep the group’s images and files on the ticket (not for external groups)',
+      },
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
@@ -23,7 +33,7 @@ const enUS = {
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       group:
-        'In a group’s settings, add the app under the group’s bots and mention it there. The group then appears in the list below: bind it to a company, and optionally a default contact. A topic group suits support best: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake. Choose topics when creating the group, or change its mode in the group’s settings.',
+        'Create the customer’s group as a topic group (or change an existing group’s mode in its settings): everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake. Then add the app under the group’s bots in its settings and mention it there. The group appears in the list below: bind it to a company, and optionally a default contact.',
     },
     slack: {
       create:

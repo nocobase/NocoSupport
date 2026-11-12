@@ -1,7 +1,8 @@
-import type { SetupStep } from './setup-guide.js';
+import type { SetupCopy, SetupStep } from './setup-guide.js';
 
 // The steps each channel and integration takes on the platform it connects to, in the order they are done there: the
-// words in the locale files (`setupGuide.<name>.<step>`), the console's address and the names to enter verbatim here.
+// words in the locale files (`setupGuide.<name>.<step>`), the console's address and the names to enter verbatim here. A
+// name given with a note key says what it is for, in `setupGuide.<name>.notes.<note>`.
 // Menu names follow each platform's console as it reads; docs/support-*.md say the same for administrators.
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -14,16 +15,26 @@ const steps = (
     | {
         readonly key: string;
         readonly link?: string;
-        readonly copy?: readonly string[];
+        readonly copy?: readonly (
+          string | { readonly value: string; readonly note: string }
+        )[];
       }
   )[],
 ): SetupStep[] =>
   list.map((item) => {
     const step = typeof item === 'string' ? { key: item } : item;
+    const copy = step.copy?.map((entry): SetupCopy =>
+      typeof entry === 'string'
+        ? { value: entry }
+        : {
+            value: entry.value,
+            note: t(`setupGuide.${name}.notes.${entry.note}`),
+          },
+    );
     return {
       text: t(`setupGuide.${name}.${step.key}`),
       ...(step.link ? { link: step.link } : {}),
-      ...(step.copy ? { copy: step.copy } : {}),
+      ...(copy ? { copy } : {}),
     };
   });
 
@@ -43,12 +54,12 @@ export function feishuSteps(
     {
       key: 'scopes',
       copy: [
-        'im:message.group_at_msg:readonly',
-        'im:message:send_as_bot',
-        'im:chat:readonly',
-        'im:message.group_msg',
-        'im:resource',
-        'im:message:readonly',
+        { value: 'im:message.group_at_msg:readonly', note: 'mentions' },
+        { value: 'im:message:send_as_bot', note: 'reply' },
+        { value: 'im:chat:readonly', note: 'groupName' },
+        { value: 'im:message.group_msg', note: 'threads' },
+        { value: 'im:resource', note: 'sendFiles' },
+        { value: 'im:message:readonly', note: 'keepFiles' },
       ],
     },
     'credentials',
