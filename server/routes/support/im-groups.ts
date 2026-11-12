@@ -109,6 +109,10 @@ const DeliveryView = z.object({
   error: z.string().nullable(),
   createdAt: z.string(),
   sentAt: z.string().nullable(),
+  text: z.string().nullable().meta({
+    description:
+      'What an acknowledgement said in the chat; null for a reply, whose text is its message.',
+  }),
 });
 const TicketThread = z
   .strictObject({
@@ -669,6 +673,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             'lastError',
             'createdAt',
             'sentAt',
+            'content',
           ])
           .where('ticketId', '=', ticketId)
           // The ticket's replies and the confirmation its creation was sent.
@@ -732,6 +737,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             error: row.lastError ? str(row.lastError) : null,
             createdAt: iso(row.createdAt) ?? '',
             sentAt: iso(row.sentAt),
+            text: row.kind === 'ack' && row.content ? str(row.content) : null,
           })),
           colleagues: said
             .filter((row) => row.type === 'reply' && row.entryId)

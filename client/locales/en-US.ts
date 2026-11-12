@@ -2911,6 +2911,7 @@ const enUS = {
       hide: 'Hide original',
       show: 'Show original',
     },
+    sentText: 'What was sent',
     translation: {
       label: 'Translation',
       from: 'Translated from {{language}}',

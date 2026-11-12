@@ -208,6 +208,10 @@ const DeliveryView = z.object({
   // Whom it went to and was copied to, once composed.
   to: z.array(MailAddressView).optional(),
   cc: z.array(MailAddressView).optional(),
+  text: z.string().nullable().optional().meta({
+    description:
+      'An acknowledgement’s text as it went, in the language it was sent in; absent for a reply, whose text is its message.',
+  }),
 });
 const ignoreInput = z.object({
   // Also ignore its sender from now on: its address, or every address at its domain.
@@ -241,6 +245,25 @@ const permission =
       .require({ resource: { type: 'settings', id }, action });
     return next();
   };
+/** What an acknowledgement said as it went: the composed mail's text, translated if it was, else what it was made from. */
+const acknowledgementText = (r: Record<string, unknown>): string | null => {
+  let compose: unknown = r.compose;
+  if (typeof compose === 'string')
+    try {
+      compose = JSON.parse(compose);
+    } catch {
+      compose = null;
+    }
+  const composed =
+    compose && typeof compose === 'object'
+      ? (compose as { text?: unknown }).text
+      : undefined;
+  return (
+    (typeof composed === 'string' && composed.trim() ? composed : null) ??
+    (str(r.text).trim() ? str(r.text) : null)
+  );
+};
+
 const readDelivery = (r: Record<string, unknown>) =>
   Object.fromEntries(
     [
@@ -1696,6 +1719,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             deliveries: deliveries.map((d) => ({
               ...readDelivery(d),
               ...sent.get(str(d.id)),
+              ...(d.entryId ? {} : { text: acknowledgementText(d) }),
             })),
             followers,
             mergedIntoId: ticket?.mergedIntoId ?? null,

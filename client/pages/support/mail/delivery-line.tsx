@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
+import { SentTextHover } from '../tickets/detail/sent-text-hover.js';
 import { MailFailure } from './shared.js';
 import { useTicketMail } from './ticket-mail.js';
 import type { Delivery } from './types.js';
@@ -141,7 +142,9 @@ function AcknowledgementLine({
             : 'text-muted-foreground'
         }
       >
-        {t('mail.ackSent', { status })}
+        <SentTextHover text={delivery.text}>
+          {t('mail.ackSent', { status })}
+        </SentTextHover>
       </span>
       <DeliveryProblem delivery={delivery} />
     </div>

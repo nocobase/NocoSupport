@@ -123,6 +123,8 @@ export interface Delivery {
   /** Whom it went to and was copied to, once composed. */
   to?: MailAddress[];
   cc?: MailAddress[];
+  /** An acknowledgement's text as it went. */
+  text?: string | null;
 }
 export interface TicketMail {
   deliveries: Delivery[];

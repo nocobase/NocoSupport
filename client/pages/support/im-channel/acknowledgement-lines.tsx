@@ -2,12 +2,15 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { TicketChannelIcon } from '../tickets/channel.js';
+import { SentTextHover } from '../tickets/detail/sent-text-hover.js';
 import type { TicketSource } from '../tickets/types.js';
 
 export interface AckDelivery {
   readonly id: string;
   readonly kind: string;
   readonly state: 'pending' | 'processing' | 'sent' | 'failed';
+  /** What it said in the chat. */
+  readonly text?: string | null;
 }
 
 /**
@@ -53,9 +56,11 @@ export function ImAcknowledgementRows({
                   : 'text-muted-foreground'
               }
             >
-              {t('imChannel.ackLine', {
-                status: t(`imChannel.ackStatus.${delivery.state}`),
-              })}
+              <SentTextHover text={delivery.text}>
+                {t('imChannel.ackLine', {
+                  status: t(`imChannel.ackStatus.${delivery.state}`),
+                })}
+              </SentTextHover>
             </span>
           </div>
         </div>

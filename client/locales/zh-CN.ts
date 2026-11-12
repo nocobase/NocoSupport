@@ -2706,6 +2706,7 @@ const zhCN: AppResource = {
       hide: '收起原文',
       show: '显示原文',
     },
+    sentText: '发出的内容',
     translation: {
       label: '译文',
       from: '译自{{language}}',
