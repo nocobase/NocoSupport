@@ -808,16 +808,21 @@ test('in an external group our own colleagues are not the customer', async ({
   const root = await w.open();
   const { ticketId } = await ticketOfMessage(connection, root);
   expect((await w.groupOf()).external).toBe(true);
+  const sentBefore = sent.length;
   await w.say('我们看一下', {
     rootId: root,
     senderTenantKey: OWN_TENANT,
     senderOpenId: 'ou_named',
   });
+  await w.service.drain();
   const entries = (await send(w.lead, 'GET', `/tickets/${ticketId}/entries`))
     .body.data as Body[];
   const note = entries.find((entry) => entry.content === '张三：我们看一下')!;
-  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  // The customer read it in their group: the reply it is, not sent there again.
+  expect(note).toMatchObject({ type: 'reply', customerVisible: true });
   expect(entries.some((entry) => entry.type === 'customerMessage')).toBe(false);
+  // Nothing is posted back: it is in the group already.
+  expect(sent.length).toBe(sentBefore);
 
   // A colleague asking in the group for the customer opens the ticket under the group's default contact, and is
   // never made one of the customer's contacts.

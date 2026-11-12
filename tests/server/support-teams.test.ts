@@ -608,7 +608,8 @@ test('a thread continues its ticket both ways, and our own people who are not gu
   const note = (await entries()).find((entry) =>
     String(entry.content).includes('checking this now'),
   )!;
-  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  // The customer read it in their group: the reply it is, not sent there again.
+  expect(note).toMatchObject({ type: 'reply', customerVisible: true });
   await w.say('a guest here', { thread: root, from: { id: GUEST } });
   expect(
     (await entries()).find((entry) =>

@@ -17,7 +17,7 @@ const enUS = {
       scopes:
         'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these three.',
       threadScope:
-        'So that customers can carry on in a thread without mentioning the bot, add this one too. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.',
+        'Add this one too: without it Feishu sends only messages that mention the bot, so a customer replying in a ticket’s thread is not heard unless they mention it. It is a sensitive scope that lets the app receive every message in its groups; this application stores only those belonging to a ticket.',
       fileScopes:
         'So that images and files pass between the group and its ticket, add these two: the first sends a reply’s attachments into the group, the second keeps the images and files posted there on the ticket. Without them only words pass, and each side is told a file stayed behind. Feishu does not hand over the files of an external group, so those stay in the group.',
       credentials:
@@ -38,7 +38,7 @@ const enUS = {
       events:
         'Under Event Subscriptions, turn events on and subscribe to this bot event.',
       threads:
-        'So that customers can carry on in a thread without mentioning the bot, also add these two scopes and two events. The app then receives every message in its channels; this application stores only those belonging to a ticket.',
+        'Add these two scopes and two events too: without them Slack sends only messages that mention the bot, so a customer replying in a ticket’s thread is not heard unless they mention it. The app then receives every message in its channels; this application stores only those belonging to a ticket.',
       install:
         'Under OAuth & Permissions, choose Install to Workspace (reinstall after changing scopes). The token starting with xoxb- under OAuth Tokens is the Bot Token below; enter it with the App-Level Token and save.',
       channel:

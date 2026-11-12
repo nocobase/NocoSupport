@@ -56,6 +56,8 @@ export async function writeTicketEntry(
     readonly payload?: unknown;
     /** What the mail thread is sent, when it differs from the content. */
     readonly mailContent?: string;
+    /** Said in the customer's group already, by a colleague there: recorded as the reply it is, not sent again. */
+    readonly inChannel?: boolean;
   },
   mail: ReplyMail | undefined,
   now: Date,
@@ -73,7 +75,7 @@ export async function writeTicketEntry(
     // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
     fileIds: entry.fileIds,
   });
-  if (entry.type === 'reply') {
+  if (entry.type === 'reply' && !entry.inChannel) {
     await queueImReply(connection, {
       ticketId,
       entryId: String(written.id),

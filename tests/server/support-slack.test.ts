@@ -453,7 +453,8 @@ test('a thread continues its ticket both ways, in Markdown, and our own colleagu
   const note = (await entries()).find(
     (entry) => entry.content === 'name-UOURS：we are on it',
   )!;
-  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  // The customer read it in their group: the reply it is, not sent there again.
+  expect(note).toMatchObject({ type: 'reply', customerVisible: true });
   expect(
     (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data.status,
   ).toBe('paused');

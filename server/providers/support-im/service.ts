@@ -5,6 +5,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { recordCustomerMessage } from '../../support/customer-message.js';
+import { writeTicketEntry } from '../../support/ticket-reply.js';
 import {
   imCopy,
   queueImDelivery,
@@ -20,7 +21,6 @@ import { parseJson } from '../../support/ticket-rows.js';
 import { titleOf } from './title.js';
 import {
   activeUsers,
-  appendEntry,
   createTicket,
   reopenWithinDays,
 } from '../../support/tickets.js';
@@ -881,16 +881,27 @@ export abstract class ImChannelService {
       await this.root().transaction(async (connection) => {
         let entryId: string;
         if (staffInExternalGroup) {
-          // A colleague answering in the group: staff can tell it was said, but it is no support reply of record.
-          const entry = await appendEntry(connection, {
-            ticketId,
-            at: new Date(),
-            type: 'note',
-            actorType: 'person',
-            actorId,
-            content: signed,
-            customerVisible: false,
-          });
+          // A colleague answering in the customer's group: the customer read it, so it is the reply it is, its
+          // response timers met as any reply's, named for who said it; it is in the group already, so not sent there.
+          const row = await connection
+            .repository('tickets')
+            .findOne({ filter: { id: ticketId } });
+          if (!row) throw new Error('The ticket is gone.');
+          const entry = await writeTicketEntry(
+            connection,
+            row,
+            {
+              type: 'reply',
+              actorType: 'person',
+              actorId,
+              content: signed,
+              inChannel: true,
+            },
+            undefined,
+            new Date(),
+          );
+          // Another write moved the ticket on meanwhile: the message is tried again.
+          if (!entry) throw new Error('The ticket changed while recording.');
           entryId = str(entry.id);
         } else {
           const contact = await person(connection);

@@ -627,7 +627,8 @@ test('a thread continues its ticket both ways, safely, and a colleague by role i
   const note = (await entries()).find((entry) =>
     String(entry.content).includes('checking this now'),
   )!;
-  expect(note).toMatchObject({ type: 'note', customerVisible: false });
+  // The customer read it in their group: the reply it is, not sent there again.
+  expect(note).toMatchObject({ type: 'reply', customerVisible: true });
 });
 
 test('a long reply goes out in pieces Discord takes, and a failure is retried or told at once', async ({
