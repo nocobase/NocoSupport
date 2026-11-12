@@ -850,6 +850,29 @@ test('mail the provider synchronization brings is taken in by the check that sta
   expect(row?.state).toBe('processed');
 });
 
+test('a long synchronization is not waited out: mail it has stored is taken in by the check', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  // A run that goes on, as IMAP copy verification does for tens of seconds, with a mail it stored already.
+  vi.mocked(w.mock.startSync).mockResolvedValueOnce({
+    id: 'sync-long',
+    status: 'running',
+  } as never);
+  vi.mocked(w.mock.getSyncRun).mockImplementation(
+    async () => ({ id: 'sync-long', status: 'running' }) as never,
+  );
+  const stored = w.message();
+  const started = Date.now();
+  await w.poll();
+  // Within the brief wait, not the run's length.
+  expect(Date.now() - started).toBeLessThan(9_000);
+  const [row] = await w.rows('supportMailMessages', {
+    messageId: stored.message.id,
+  });
+  expect(row?.state).toBe('processed');
+}, 20_000);
+
 test('a reply answers before the provider has taken its mail, which goes out after', async ({
   testApp,
 }) => {

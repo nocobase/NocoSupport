@@ -8,4 +8,4 @@ Tasks have a topic of their own, `support:tasks`, with the ids of the tasks chan
 
 On the client, `client/pages/support/live.ts` provides `useTicketsChanged` and `useIntakeChanged`, which coalesce bursts and call back again after a reconnect. The ticket page, the ticket lists, the mail and form request lists and the sidebar counts use them. Each keeps its minute refresh, because writes through `query` or raw SQL, and anything a lost connection missed before reconnecting, are not announced. A new page over these tables uses the same hooks rather than a shorter poll.
 
-Mail is checked every 15 seconds (`server/providers/support-mail.ts`): each check starts Mail's incremental synchronization and waits up to 45 seconds for it to finish, so what it fetched is taken in by the same check.
+Mail is checked every 15 seconds (`server/providers/support-mail.ts`): each check starts Mail's incremental synchronization and waits up to 5 seconds for it to finish, so what a fresh run lists first is taken in by the same check; a longer run (IMAP copy verification takes tens of seconds) is not waited for, and what it stores is taken in by the next check.

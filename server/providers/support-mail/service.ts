@@ -141,10 +141,12 @@ const dateOf = (value: string | undefined): Date | null => {
   return at && Number.isFinite(at.getTime()) ? at : null;
 };
 
-// A mailbox's check waits for the provider synchronization it started, so mail fetched now is taken in by this check
-// rather than the next one; a synchronization still going after this is left to finish on its own.
-const SYNC_WAIT_MS = 45_000;
-const SYNC_CHECK_MS = 2_000;
+// A mailbox's check waits briefly for the provider synchronization it started: a fresh run lists new mail first, within
+// about a second, so that mail is taken in by this check rather than the next one. A run still going after this, such
+// as one checking every copy over IMAP for tens of seconds, is left to finish on its own; the mail it has stored is
+// taken in now and the rest by the next check, rather than waiting for the whole run.
+const SYNC_WAIT_MS = 5_000;
+const SYNC_CHECK_MS = 1_000;
 /** Mail not gone into a ticket: waiting, or ignored other than a support mailbox's own sent copy. */
 function undecided(f: FilterBuilder): FilterNode {
   return f.or([
