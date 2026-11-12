@@ -119,7 +119,8 @@ export function ReplyRecipients(): ReactElement | null {
           <Button
             variant='link'
             size='sm'
-            className='h-auto p-0 text-xs text-muted-foreground hover:text-foreground'
+            // Under the pointer it changes colour, as a link in the side column does, without an underline.
+            className='h-auto p-0 text-xs text-muted-foreground no-underline hover:text-primary hover:no-underline'
             onClick={() => setEditing(true)}
           >
             {t('mail.recipients.addCc')}
