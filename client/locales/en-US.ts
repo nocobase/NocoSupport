@@ -2882,6 +2882,10 @@ const enUS = {
       unsentTitle: 'This reply is not in {{language}} yet',
       unsentDescription:
         'The customer reads {{language}}, and this reply is still in the language it was written in. Translate it to check before sending, or send it as it is if it is already in {{language}}.',
+      otherTitle:
+        'This reply is in {{translated}}, the customer reads {{language}}',
+      otherDescription:
+        'This reply was translated into {{translated}}, not the customer’s {{language}}. Translate it into {{language}} to check before sending, or send it as it is if {{translated}} is meant.',
       sendAnyway: 'Send as it is',
       customerLanguage: 'Customer’s language',
     },

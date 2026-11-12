@@ -253,12 +253,15 @@ export function OriginalInBox({
 export function UntranslatedReplyQuestion({
   open,
   customer,
+  translatedTo,
   onTranslate,
   onSend,
   onCancel,
 }: {
   readonly open: boolean;
   readonly customer: string;
+  /** The language the reply was translated into, when it is not the customer's (they changed it since); else null. */
+  readonly translatedTo: string | null;
   readonly onTranslate: () => void;
   readonly onSend: () => void;
   readonly onCancel: () => void;
@@ -266,6 +269,8 @@ export function UntranslatedReplyQuestion({
   const { t } = useTranslation();
   const languageName = useLanguageName();
   const language = languageName(customer);
+  // Translated, but into another language than the customer's: said as it is, not as untranslated.
+  const translated = translatedTo ? languageName(translatedTo) : null;
   return (
     <AlertDialog
       open={open}
@@ -276,10 +281,17 @@ export function UntranslatedReplyQuestion({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t('tickets.replyLanguage.unsentTitle', { language })}
+            {translated
+              ? t('tickets.replyLanguage.otherTitle', { language, translated })
+              : t('tickets.replyLanguage.unsentTitle', { language })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('tickets.replyLanguage.unsentDescription', { language })}
+            {translated
+              ? t('tickets.replyLanguage.otherDescription', {
+                  language,
+                  translated,
+                })
+              : t('tickets.replyLanguage.unsentDescription', { language })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

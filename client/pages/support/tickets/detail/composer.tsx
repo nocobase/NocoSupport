@@ -361,7 +361,7 @@ export function Composer({
     confirmed = false,
   ): Promise<void> {
     const andThen = replyAction !== 'reply';
-    if (sending) return;
+    if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
     if (!again && (pending.blocking || text.trim() === '')) return;
     // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
@@ -707,7 +707,9 @@ export function Composer({
               onChange={changeText}
               pending={pending}
               invalid={Boolean(shownError)}
-              disabled={sending}
+              // Not written in while it is translated: the translation replaces it, and what was typed meanwhile would
+              // be lost.
+              disabled={sending || replyLanguage.translating}
               onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
               onEscape={closeBox}
               compact
@@ -754,7 +756,12 @@ export function Composer({
                   <div className='flex items-stretch'>
                     <Button
                       size='sm'
-                      disabled={sending || empty || blockedReason !== null}
+                      disabled={
+                        sending ||
+                        empty ||
+                        blockedReason !== null ||
+                        replyLanguage.translating
+                      }
                       focusableWhenDisabled
                       aria-label={
                         mode === 'reply'
@@ -924,6 +931,7 @@ export function Composer({
         <UntranslatedReplyQuestion
           open={untranslated !== null}
           customer={replyLanguage.customer}
+          translatedTo={original?.translatedTo ?? null}
           onCancel={() => {
             setUntranslated(null);
             requestAnimationFrame(() => focusBox());

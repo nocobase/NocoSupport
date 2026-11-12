@@ -3250,6 +3250,22 @@ describe('ticket page', () => {
       await screen.findByRole('option', { name: /English/u }),
     );
     expect(putLanguage).toHaveBeenCalled();
+    // Sent now, it goes in Japanese to a customer who reads English: asked first, and said so.
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.reply,
+      }),
+    );
+    const question = await screen.findByRole('alertdialog');
+    expect(question).toHaveTextContent(
+      /This reply is in Japanese, the customer reads English/u,
+    );
+    await userEvent.click(
+      within(question).getByRole('button', { name: enUS.actions.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
     await userEvent.click(
       await within(composer).findByRole('button', { name: /English/u }),
     );
