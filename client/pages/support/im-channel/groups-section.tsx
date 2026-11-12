@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -30,6 +30,8 @@ import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { ImGroup } from './types.js';
+
+const GROUPS_READ_EVERY_MS = 10_000;
 
 /** The groups a channel's bot was mentioned in, and which company each is. A channel gives its own words for what it calls them. */
 export function ImGroupsSection({
@@ -61,6 +63,14 @@ export function ImGroupsSection({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const nameOf = (group: ImGroup) => group.name ?? t('imChannel.unnamed');
+  // A group appears, and its waiting count changes, without anyone on this page: read again while it is in view.
+  const { reload } = request;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, GROUPS_READ_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [reload]);
 
   async function confirm(
     group: ImGroup,
@@ -246,7 +256,7 @@ export function ImGroupsSection({
       </div>
       {request.error ? (
         <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.loading ? (
+      ) : request.loading && !request.data ? (
         <TableSkeleton />
       ) : (
         <DataTable

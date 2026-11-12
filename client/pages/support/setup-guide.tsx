@@ -1,7 +1,7 @@
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import {
   Collapsible,
@@ -25,6 +25,19 @@ export interface SetupStep {
   readonly link?: string;
   /** Names to enter there exactly as written (permissions, events), each copied with a click. */
   readonly copy?: readonly SetupCopy[];
+}
+
+/** A step's words with what is written between `**` in bold, the one emphasis a step's copy may carry. */
+function emphasized(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/\*\*(.+?)\*\*/gu)) {
+    parts.push(text.slice(last, match.index));
+    parts.push(<strong key={match.index}>{match[1]}</strong>);
+    last = match.index + match[0].length;
+  }
+  parts.push(text.slice(last));
+  return parts;
 }
 
 /** Steps that belong together under a heading of their own, numbered from one again. */
@@ -85,7 +98,7 @@ function StepList({
             {index + 1}
           </span>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-            <p className='leading-5 break-words'>{step.text}</p>
+            <p className='leading-5 break-words'>{emphasized(step.text)}</p>
             {step.link ? (
               <a
                 className='inline-flex w-fit items-center gap-1 text-primary hover:text-primary/80'
