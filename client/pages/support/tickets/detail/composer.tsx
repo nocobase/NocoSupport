@@ -36,7 +36,12 @@ import {
 } from '#components/ui/tooltip';
 
 import { AgentDraft } from './agent-draft.js';
-import { ReplyLanguage } from './reply-language.js';
+import {
+  ReplyLanguageControls,
+  TranslatedNotice,
+  UntranslatedReplyQuestion,
+} from './reply-language.js';
+import { useReplyLanguage } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -225,6 +230,9 @@ export function Composer({
     readonly language: string;
     readonly translatedTo: string;
   } | null>(null);
+  const replyLanguage = useReplyLanguage(ticket.id);
+  // A reply about to go untranslated, held for the question that asks whether it should.
+  const [untranslated, setUntranslated] = useState<ReplyAction | null>(null);
   const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
     readReplyAction(userId),
   );
@@ -324,14 +332,42 @@ export function Composer({
   }
 
   /** `again` repeats an attempt whose result is unknown, exactly as it was sent (same operation key). */
+  /** Puts what is written into the customer's language, keeping it to send beside the translation. */
+  async function translateReply(): Promise<void> {
+    const written = text.trim();
+    const translation = await replyLanguage.translate(written);
+    if (translation === null || !replyLanguage.customer) return;
+    const translatedTo = replyLanguage.customer;
+    // Translating a translation again keeps what was first written.
+    setOriginal((current) => ({
+      content: current?.content ?? written,
+      language: current?.language ?? replyLanguage.team,
+      translatedTo,
+    }));
+    changeText(translation);
+    requestAnimationFrame(() => focusBox());
+  }
+
   async function send(
     replyAction: ReplyAction,
     again?: EntryInput,
+    confirmed = false,
   ): Promise<void> {
     const andThen = replyAction !== 'reply';
     if (sending) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
     if (!again && (pending.blocking || text.trim() === '')) return;
+    // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
+    if (
+      !again &&
+      !confirmed &&
+      mode === 'reply' &&
+      replyLanguage.differs &&
+      original === null
+    ) {
+      setUntranslated(replyAction);
+      return;
+    }
     const content = text.trim();
     const invalid = again ? undefined : contentError(text);
     if (invalid) {
@@ -654,24 +690,13 @@ export function Composer({
               }}
             />
           ) : null}
-          {mode === 'reply' ? (
-            <ReplyLanguage
-              ticketId={ticket.id}
-              text={text}
-              translated={original?.translatedTo ?? null}
-              original={original?.content ?? null}
-              disabled={sending}
-              onTranslated={(translation, written, language) => {
-                // Translating a translation again keeps what was first written.
-                setOriginal((current) => ({
-                  ...(current ?? written),
-                  translatedTo: language,
-                }));
-                changeText(translation);
-                requestAnimationFrame(() => focusBox());
-              }}
+          {mode === 'reply' && original ? (
+            <TranslatedNotice
+              state={replyLanguage}
+              translatedTo={original.translatedTo}
+              original={original.content}
               onRestore={() => {
-                if (original) changeText(original.content);
+                changeText(original.content);
                 setOriginal(null);
                 requestAnimationFrame(() => focusBox());
               }}
@@ -706,6 +731,15 @@ export function Composer({
                     <span className='text-sm text-muted-foreground'>
                       {blockedReason}
                     </span>
+                  ) : null}
+                  {mode === 'reply' ? (
+                    <ReplyLanguageControls
+                      state={replyLanguage}
+                      canTranslate={!empty}
+                      translated={original !== null}
+                      disabled={sending}
+                      onTranslate={() => void translateReply()}
+                    />
                   ) : null}
                   <div className='flex items-stretch'>
                     <Button
@@ -876,6 +910,25 @@ export function Composer({
           setAsking(true);
         })}
       </div>
+      {replyLanguage.customer ? (
+        <UntranslatedReplyQuestion
+          open={untranslated !== null}
+          customer={replyLanguage.customer}
+          onCancel={() => {
+            setUntranslated(null);
+            requestAnimationFrame(() => focusBox());
+          }}
+          onSend={() => {
+            const action = untranslated ?? 'reply';
+            setUntranslated(null);
+            void send(action, undefined, true);
+          }}
+          onTranslate={() => {
+            setUntranslated(null);
+            void translateReply();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

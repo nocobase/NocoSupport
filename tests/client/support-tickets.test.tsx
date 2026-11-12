@@ -218,6 +218,8 @@ let mailRecipientsAnswer: () => unknown;
 let serviceOptions: unknown[] = [];
 let entriesAnswer: () => unknown;
 let postEntry: (call: ApiCall) => unknown;
+let translationsAnswer: () => unknown;
+let replyTranslation: (call: ApiCall) => unknown;
 let claimAnswer: (call: ApiCall) => unknown = () => apiError(500);
 let createTicket: (call: ApiCall) => unknown;
 let patchTicket: (call: ApiCall) => unknown;
@@ -240,6 +242,10 @@ const api = vi.fn((call: ApiCall) => {
     return entriesAnswer();
   if (call.method === 'POST' && call.path === 'tickets/t-1/entries')
     return postEntry(call);
+  if (call.method === 'GET' && call.path === 'tickets/t-1/translations')
+    return translationsAnswer();
+  if (call.method === 'POST' && call.path === 'tickets/t-1/replyTranslation')
+    return replyTranslation(call);
   if (call.method === 'POST' && call.path === 'tickets/t-1/claim')
     return claimAnswer(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1/serviceOptions')
@@ -337,6 +343,16 @@ beforeEach(() => {
   });
   entriesAnswer = () => entries;
   postEntry = () => apiError(500);
+  translationsAnswer = () => ({
+    data: [],
+    meta: {
+      enabled: false,
+      teamLanguage: 'zh-CN',
+      customerLanguage: null,
+      customerLanguageSource: null,
+    },
+  });
+  replyTranslation = () => apiError(500);
   createTicket = () => apiError(500);
   patchTicket = () => apiError(500);
   deleteTicket = () => apiError(500);
@@ -3024,6 +3040,82 @@ describe('ticket page', () => {
     expect(within(composer).getByRole('textbox')).toHaveValue('Called back');
     // Drafts outlive the page: not left for the next test.
     await userEvent.clear(within(composer).getByRole('textbox'));
+  });
+
+  it('asks before a reply goes untranslated to a customer who reads another language, and sends a translation with what was written', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'ja',
+        customerLanguageSource: 'detected',
+      },
+    });
+    replyTranslation = vi.fn(() => ({
+      data: { runId: 'run-1', text: '修正しました。' },
+    }));
+    postEntry = vi.fn((call: ApiCall) => ({
+      data: {
+        entries: [
+          {
+            id: 'e-2',
+            ticketId: 't-1',
+            at: '2026-10-29T09:30:00.000Z',
+            type: 'reply',
+            actorType: 'person',
+            actorId: agent.id,
+            actor: agent,
+            content: (call.json as { content: string }).content,
+            action: null,
+            changes: null,
+            customerVisible: true,
+          },
+        ],
+        ticket: detail,
+      },
+    }));
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
+    const box = within(composer).getByRole('textbox');
+    await userEvent.click(box);
+    await userEvent.type(box, 'Fixed');
+    const send = () =>
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.reply,
+      });
+    await waitFor(() =>
+      expect(
+        within(composer).getByRole('button', { name: /Japanese/u }),
+      ).toBeInTheDocument(),
+    );
+    // Forgotten: asked first, and nothing goes.
+    await userEvent.click(send());
+    const question = await screen.findByRole('alertdialog');
+    expect(postEntry).not.toHaveBeenCalled();
+    // Translated from the question: the box holds the translation, what was written in view beside it.
+    await userEvent.click(
+      within(question).getByRole('button', { name: /Japanese/u }),
+    );
+    await waitFor(() =>
+      expect(within(composer).getByRole('textbox')).toHaveTextContent(
+        '修正しました。',
+      ),
+    );
+    expect(within(composer).getByText('Fixed')).toBeInTheDocument();
+    // Translated: sent without asking, with what was written kept for the team.
+    await userEvent.click(send());
+    await waitFor(() =>
+      expect(postEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: expect.objectContaining({
+            content: '修正しました。',
+            original: { content: 'Fixed', language: 'zh-CN' },
+          }),
+        }),
+      ),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('keeps the send button grey while nothing is written, and sends nothing', async () => {

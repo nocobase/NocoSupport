@@ -2667,6 +2667,10 @@ const zhCN: AppResource = {
       failed: '没能翻译这条回复，请稍后再试',
       off: '翻译没有开启，请在 Agent 设置里开启',
       saveFailed: '没能保存回复语言',
+      unsentTitle: '回复还没有翻译成{{language}}',
+      unsentDescription:
+        '客户使用{{language}}，这条回复还是原来的语言。可以先翻译，检查后再发送；如果已经用{{language}}写好，直接发送即可。',
+      sendAnyway: '直接发送',
     },
     original: {
       label: '原文 · {{language}}',

@@ -2873,6 +2873,10 @@ const enUS = {
       failed: 'This reply could not be translated. Try again shortly.',
       off: 'Translating is off. Turn it on in the Agent settings.',
       saveFailed: 'The reply language could not be saved',
+      unsentTitle: 'This reply is not in {{language}} yet',
+      unsentDescription:
+        'The customer reads {{language}}, and this reply is still in the language it was written in. Translate it to check before sending, or send it as it is if it is already in {{language}}.',
+      sendAnyway: 'Send as it is',
     },
     original: {
       label: 'Original · {{language}}',
