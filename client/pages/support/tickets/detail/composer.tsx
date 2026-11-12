@@ -430,6 +430,8 @@ export function Composer({
       setChecking(false);
       setDraftRunId(undefined);
       setOriginal(null);
+      // The next reply starts from the customer's language again.
+      replyLanguage.reset();
       // Sent again after an unknown result: text edited meanwhile stays for its own send.
       if (!again || text.trim() === json.content) {
         setText('');

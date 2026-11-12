@@ -566,9 +566,10 @@ test('a reply is translated into the customer’s language for its writer to che
   await service.drain(later(1));
   const meta = async () =>
     (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body.meta;
+  // The reply box still starts from what the customer's messages say.
   expect(await meta()).toMatchObject({
-    customerLanguage: 'ja',
-    customerLanguageSource: 'person',
+    customerLanguage: 'en',
+    customerLanguageSource: 'detected',
   });
 
   // The reply, translated while they wait, on their word.

@@ -3249,7 +3249,8 @@ describe('ticket page', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: /English/u }),
     );
-    expect(putLanguage).toHaveBeenCalled();
+    // This reply's language only: nothing is kept on the ticket for the next.
+    expect(putLanguage).not.toHaveBeenCalled();
     // Sent now, it goes in Japanese to a customer who reads English: asked first, and said so.
     await userEvent.click(
       within(composer).getByRole('button', {

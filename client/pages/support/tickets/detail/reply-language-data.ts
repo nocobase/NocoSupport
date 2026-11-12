@@ -12,7 +12,7 @@ interface LanguageMeta {
   readonly enabled: boolean;
   readonly teamLanguage: string;
   readonly customerLanguage: string | null;
-  readonly customerLanguageSource: 'detected' | 'requested' | 'person' | null;
+  readonly customerLanguageSource: 'detected' | 'requested' | null;
 }
 
 /** What a tag is read as: its primary subtag, and for Chinese its script, Traditional and Simplified being apart. */
@@ -28,15 +28,17 @@ function writtenAs(tag: string): string {
 export const sameLanguage = (a: string, b: string): boolean =>
   writtenAs(a) === writtenAs(b);
 
-/** The choice that gives the language back to what the customer's messages say. */
+/** The choice that gives this reply's language back to what the customer's messages say. */
 export const FOUND = 'found';
 
 /** The reply box's languages: the team's, the customer's, and what changing and translating into it do. */
 export interface ReplyLanguageState {
   readonly enabled: boolean;
   readonly team: string;
+  /** The language this reply goes in: the customer's, or one a colleague chose for it. */
   readonly customer: string | null;
-  readonly source: LanguageMeta['customerLanguageSource'];
+  /** `person` once a colleague chose this reply's language. */
+  readonly source: LanguageMeta['customerLanguageSource'] | 'person';
   /** The customer reads another language than the team writes in: a reply is to be translated before it goes. */
   readonly differs: boolean;
   /** The languages offered, the customer's among them however it is written. */
@@ -45,12 +47,18 @@ export interface ReplyLanguageState {
   readonly shown: string;
   readonly saving: boolean;
   readonly translating: boolean;
+  /** This reply's language, not kept for the next: `FOUND` gives it back to the customer's. */
   readonly choose: (value: string) => Promise<void>;
+  /** Back to the customer's language, for the next reply. */
+  readonly reset: () => void;
   /** The text in the customer's language, or null when it could not be had (the person was told why). */
   readonly translate: (text: string) => Promise<string | null>;
 }
 
-/** The ticket's reply languages, read when the reply box opens and again after a person changes the customer's. */
+/**
+ * The ticket's reply languages, read when the reply box opens. A language a colleague chooses is this reply's alone: the
+ * next starts from the customer's again.
+ */
 export function useReplyLanguage(ticketId: string): ReplyLanguageState {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -58,11 +66,11 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
   const meta = useListData<{ meta: LanguageMeta }>(
     `tickets/${encodeURIComponent(ticketId)}/translations`,
   );
-  const [saving, setSaving] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const info = meta.data?.meta;
   const team = info?.teamLanguage ?? '';
-  const customer = info?.customerLanguage ?? null;
+  const customer = chosen ?? info?.customerLanguage ?? null;
   const languages: string[] = [...TEAM_LANGUAGES];
   if (customer && !languages.some((tag) => sameLanguage(tag, customer)))
     languages.push(customer);
@@ -73,31 +81,20 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
     enabled: Boolean(info?.enabled),
     team,
     customer,
-    source: info?.customerLanguageSource ?? null,
+    source: chosen ? 'person' : (info?.customerLanguageSource ?? null),
     differs: Boolean(
       info?.enabled && customer && team && !sameLanguage(customer, team),
     ),
     languages,
     shown,
-    saving,
+    saving: false,
     translating,
-    async choose(value) {
-      setSaving(true);
-      try {
-        await api.request({
-          path: `tickets/${encodeURIComponent(ticketId)}/customerLanguage`,
-          method: 'PUT',
-          json: { language: value === FOUND ? null : value },
-        });
-        meta.reload();
-      } catch {
-        toaster.show({
-          type: 'error',
-          title: t('tickets.replyLanguage.saveFailed'),
-        });
-      } finally {
-        setSaving(false);
-      }
+    choose(value) {
+      setChosen(value === FOUND ? null : value);
+      return Promise.resolve();
+    },
+    reset() {
+      setChosen(null);
     },
     async translate(text) {
       if (!customer || !text.trim()) return null;

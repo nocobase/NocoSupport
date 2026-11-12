@@ -1301,13 +1301,16 @@ export function agentRunRoutes(
               description: 'Whether translating is on.',
             }),
             teamLanguage: z.string(),
-            customerLanguage: z.string().nullable(),
+            customerLanguage: z.string().nullable().meta({
+              description:
+                'The language the reply box starts in: the one found in what the customer wrote, or asked for by them. A language a person chose for the ticket (`PUT …/customerLanguage`) is not it: the box starts from the customer each time, and a colleague chooses another for one reply there.',
+            }),
             customerLanguageSource: z
-              .enum(['detected', 'requested', 'person'])
+              .enum(['detected', 'requested'])
               .nullable()
               .meta({
                 description:
-                  'Whether the language to answer in was found in what the customer wrote, asked for by them, or chosen by a person.',
+                  'Whether that language was found in what the customer wrote or asked for by them.',
               }),
           }),
         ),
@@ -1377,18 +1380,21 @@ export function agentRunRoutes(
           });
       }
       const source = str(ticket.customerLanguageSource);
+      // What the customer's messages say, not what a person chose for the ticket: the reply box starts from the customer.
+      const found =
+        source === 'person'
+          ? await foundCustomerLanguage(root(), ticketId)
+          : {
+              customerLanguage: str(ticket.customerLanguage) || null,
+              customerLanguageSource:
+                source === 'detected' || source === 'requested' ? source : null,
+            };
       return c.json({
         data: [...items.values()],
         meta: {
           enabled: values.enabled && values.translate === 'on',
           teamLanguage: team,
-          customerLanguage: str(ticket.customerLanguage) || null,
-          customerLanguageSource:
-            source === 'detected' ||
-            source === 'requested' ||
-            source === 'person'
-              ? source
-              : null,
+          ...found,
         },
       });
     },
