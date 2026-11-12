@@ -22,6 +22,38 @@ import {
 } from '#components/ui/tooltip';
 import { cn } from 'cn';
 
+/** A node of the HTML tree Markdown becomes, as far as `trimAfterBreaks` reads it. */
+interface HtmlNode {
+  readonly type: string;
+  readonly tagName?: string;
+  value?: string;
+  readonly children?: HtmlNode[];
+}
+
+/**
+ * A line break written as one (two spaces, or a backslash, at a line's end, as mail and the editor write a signature's
+ * lines) keeps the newline after it in the text. Where a paragraph keeps its own line breaks (`LongText`), that newline
+ * would show as a second break, a blank line after every line; it goes, the break itself standing.
+ */
+function trimAfterBreaks() {
+  const walk = (node: HtmlNode): void => {
+    const children = node.children;
+    if (!children) return;
+    children.forEach((child, index) => {
+      const next = children[index + 1];
+      if (
+        child.type === 'element' &&
+        child.tagName === 'br' &&
+        next?.type === 'text' &&
+        next.value?.startsWith('\n')
+      )
+        next.value = next.value.slice(1);
+      walk(child);
+    });
+  };
+  return (tree: HtmlNode) => walk(tree);
+}
+
 /**
  * A code block: its lines as written, scrolled across when long, with a switch to wrap them instead while they are
  * longer than the block or wrapped. `scrollbar-color: auto`: the page's scrolling area sets a colour, which is inherited
@@ -202,6 +234,7 @@ export function Markdown({
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[trimAfterBreaks]}
         components={shown}
         // A text's own files and its mentions keep their address until they are found; everything else as the default
         // cleans it.
