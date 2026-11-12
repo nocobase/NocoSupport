@@ -19,7 +19,12 @@ export interface MailRecipient {
 }
 export interface MailRecipients {
   /** The mailbox replies go from; one not enabled sends what is written once it is enabled again. */
-  readonly mailbox: { readonly name: string; readonly enabled: boolean } | null;
+  readonly mailbox: {
+    readonly name: string;
+    /** Its address, which the customer wrote to. */
+    readonly address: string;
+    readonly enabled: boolean;
+  } | null;
   readonly to: MailRecipient | null;
   readonly cc: readonly MailRecipient[];
   /** Whether the Cc is, as by default, whom the customer's latest mail was copied to, rather than a person's choice. */

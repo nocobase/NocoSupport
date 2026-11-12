@@ -30,7 +30,11 @@ export interface MailRecipients {
    * The mailbox the replies go from, and whether it is enabled: one turned off keeps what is written and sends it once
    * it is enabled again.
    */
-  readonly mailbox: { readonly name: string; readonly enabled: boolean } | null;
+  readonly mailbox: {
+    readonly name: string;
+    readonly address: string;
+    readonly enabled: boolean;
+  } | null;
   readonly to: MailRecipient | null;
   readonly cc: readonly MailRecipient[];
   readonly fromLatestMail: boolean;
@@ -201,6 +205,7 @@ export async function readMailRecipients(
   const mailbox = box
     ? {
         name: text(box.displayName) || text(box.address),
+        address: text(box.address),
         enabled: Boolean(box.enabled),
       }
     : null;

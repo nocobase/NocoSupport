@@ -1,3 +1,5 @@
+import { TicketImChannel } from '../../im-channel/group-name.js';
+import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { TicketImPanel } from '../../im-channel/ticket-panel.js';
 import { TicketMailNotice } from '../../mail/delivery-line.js';
 import {
@@ -482,7 +484,16 @@ function TicketPageContent({
         ticket ? (
           <>
             <span className='tabular-nums'>{format.number(ticket.number)}</span>
-            <TicketChannel source={ticket.source} large />
+            {IM_SOURCES.has(ticket.source) ? (
+              <TicketImChannel ticketId={ticket.id} source={ticket.source} />
+            ) : (
+              <TicketChannel
+                source={ticket.source}
+                large
+                // A ticket by mail: the support mailbox it came to, which replies go from.
+                place={mailRecipients?.data.mailbox?.address}
+              />
+            )}
             {ticket.sla.status !== 'none' ? (
               <TicketSlaBadge
                 sla={ticket.sla}

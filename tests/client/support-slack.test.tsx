@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { TicketImChannel } from '../../client/pages/support/im-channel/group-name.js';
 import { TicketImPanel } from '../../client/pages/support/im-channel/ticket-panel.js';
 import SlackBindingPage from '../../client/pages/support/slack/binding.js';
 import SlackPage from '../../client/pages/support/slack/index.js';
@@ -157,16 +158,25 @@ it('binds through Slack’s own endpoints, and asks for a company and a contact'
   );
 });
 
-it('names the channel on a ticket’s panel', async () => {
+it('names the channel on a ticket’s panel, and its group at the ticket’s top', async () => {
   const api = vi.fn((call: ApiCall) =>
     call.path === 'tickets/ticket-1/imThread'
       ? { data: { group: { name: 'acme-support' }, deliveries: [] } }
       : new Response(null, { status: 404 }),
   );
   await renderSupport(
-    <TicketImPanel ticketId='ticket-1' source='slack' canHandle revision={0} />,
+    <>
+      <TicketImChannel ticketId='ticket-1' source='slack' />
+      <TicketImPanel
+        ticketId='ticket-1'
+        source='slack'
+        canHandle
+        revision={0}
+      />
+    </>,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText('From: acme-support')).toBeTruthy();
+  expect(await screen.findByText('acme-support')).toBeTruthy();
+  // Slack sends a reply's words alone, which the panel says.
   expect(screen.getByRole('heading', { name: 'Slack' })).toBeTruthy();
 });

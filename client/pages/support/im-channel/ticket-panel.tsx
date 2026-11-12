@@ -83,16 +83,13 @@ export function TicketImPanel({
 
   // Only what needs a look: sent replies are the normal case, and the timeline already shows them.
   const open = data.deliveries.filter(({ state }) => state !== 'sent');
+  // The group is named beside the channel at the ticket's top. Here only what asks for something: a send to try again,
+  // the time left to answer, a template to send, or that files do not go; on Feishu, where they do, often nothing.
+  if (!open.length && !data.replyWindowUntil && source === 'feishu')
+    return null;
   return (
     <section className='flex flex-col gap-2 rounded-lg border p-3 text-sm'>
       <h3 className='font-medium'>{t(`tickets.source.${source}`)}</h3>
-      {data.group ? (
-        <p className='text-muted-foreground'>
-          {t('imChannel.panel.group', {
-            name: data.group.name ?? t('imChannel.unnamed'),
-          })}
-        </p>
-      ) : null}
       {data.replyWindowUntil ? (
         <p
           className={

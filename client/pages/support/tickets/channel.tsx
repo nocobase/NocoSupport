@@ -80,7 +80,8 @@ function FeishuIcon(props: ChannelIconProps): ReactElement {
  */
 function FeishuColorIcon(props: ChannelIconProps): ReactElement {
   return (
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' {...props}>
+    // Framed to the bird itself, not the favicon's square around it, so it sits centred wherever it is drawn.
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='4 5.2 40 36' {...props}>
       <path
         fill='#00D6B9'
         d='M10.4 7.4H29.7C31.7 10 33.4 13.4 34.4 17C31 17.6 27.8 20.6 24.7 23.7C21.5 17.6 16 11.7 10.4 7.4Z'
@@ -285,27 +286,39 @@ export function TicketChannel({
   source,
   inLink,
   large,
+  place,
 }: {
   readonly source: TicketSource;
   readonly inLink?: boolean;
   readonly large?: boolean;
+  /** Where in the channel it came from, such as a group's name: written inside the mark, which widens to hold it. */
+  readonly place?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
   // A ticket's channel is a fact about that ticket, at its top and on its row alike: in the channel's own colours, as
   // tasks show their platforms' marks. Menus and filters keep the plain marks (`TicketChannelIcon`).
   const mark = COLORED_CHANNEL_ICONS[source];
   const Icon = mark ?? CHANNEL_ICONS[source];
-  const name = t('tickets.sourceHint', {
+  const channel = t('tickets.sourceHint', {
     name: t(`tickets.source.${source}`),
   });
+  const name = place ? `${channel} · ${place}` : channel;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <span
             className={cn(
-              'inline-flex shrink-0 items-center justify-center rounded-full border-[0.5px] text-muted-foreground',
-              large ? 'size-5.5' : 'size-4',
+              'inline-flex shrink-0 items-center justify-center text-muted-foreground',
+              place
+                ? // The place belongs to the channel, so it is written in the channel's mark, cut short where long: a
+                  // tag then, as the small badges beside it are, marked by its fill alone as they are.
+                  'min-h-5.5 max-w-72 min-w-0 shrink gap-1 rounded-md bg-muted px-1.5 text-foreground'
+                : // Squared off as a company's logo beside it is.
+                  cn(
+                    'border-[0.5px]',
+                    large ? 'size-5.5 rounded-md' : 'size-4 rounded-sm',
+                  ),
             )}
             role='img'
             aria-label={name}
@@ -322,6 +335,11 @@ export function TicketChannel({
             mark && 'text-foreground',
           )}
         />
+        {place ? (
+          <span aria-hidden='true' className='truncate text-xs'>
+            {place}
+          </span>
+        ) : null}
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>

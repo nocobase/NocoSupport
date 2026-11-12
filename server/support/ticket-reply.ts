@@ -58,6 +58,36 @@ async function replyMailboxDisabled(
   return Boolean(mailbox) && !mailbox!.enabled;
 }
 
+// The channels whose tickets are answered in the group or chat they came from.
+const IM_SOURCES: ReadonlySet<string> = new Set([
+  'feishu',
+  'slack',
+  'whatsapp',
+  'discord',
+  'teams',
+  'wechat',
+]);
+
+/**
+ * Whether a reply has nowhere to reach the customer because the group or chat it came from was removed (which forgets
+ * its threads), and no mail thread or portal reaches them instead.
+ */
+async function replyGroupRemoved(
+  connection: DatabaseConnection,
+  row: Row,
+): Promise<boolean> {
+  const ticketId = String(row.id);
+  if (!IM_SOURCES.has(String(row.source))) return false;
+  const thread = await connection.query
+    .selectFrom('supportImThreads')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .executeTakeFirst();
+  if (thread) return false;
+  if (await hasMailThread(connection, ticketId)) return false;
+  return (await portalAudienceOf(connection, row)) === null;
+}
+
 /**
  * Writes a reply or a note on `row`, the ticket as read in this transaction, and answers the entry, or null when the
  * ticket changed meanwhile. Mail is only recorded here: the caller submits it after the commit.
@@ -93,6 +123,18 @@ export async function writeTicketEntry(
       domain: 'support',
       reason: 'MAILBOX_DISABLED',
       message: 'The ticket’s support mailbox is turned off: it takes no reply.',
+    });
+  if (
+    entry.type === 'reply' &&
+    !entry.inChannel &&
+    (await replyGroupRemoved(connection, row))
+  )
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      domain: 'support',
+      reason: 'IM_GROUP_REMOVED',
+      message:
+        'The group or chat this ticket came from was removed: a reply has nowhere to go.',
     });
   const written = await appendEntry(connection, {
     ticketId,

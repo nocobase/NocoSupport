@@ -1213,6 +1213,7 @@ describe('ticket page', () => {
                   text: null,
                 },
               ],
+              bot: 'Support Bot',
               colleagues: [{ entryId: 'e-there', name: 'Zhang San' }],
               refusedFiles: [
                 {
@@ -1232,13 +1233,13 @@ describe('ticket page', () => {
     )!;
     expect(await within(there).findByText('Zhang San')).toBeVisible();
     expect(within(there).getByText('Replied in Feishu')).toBeVisible();
-    // Sent from here: that it went to the group, as the bot.
+    // Sent from here: that it went to the group, from which bot.
     const here = (
       await screen.findByText('Please restart the printer')
     ).closest('article')!;
     expect(
-      await within(here).findByLabelText(
-        `${enUS.imChannel.replyMark.sentBot.replace('{{channel}}', 'Feishu')} · ${enUS.imChannel.ackStatus.sent}`,
+      await within(here).findByText(
+        `Support Bot · ${enUS.imChannel.ackStatus.sent}`,
       ),
     ).toBeVisible();
     // A file the ticket did not take is named under its message, with why.
@@ -1248,6 +1249,45 @@ describe('ticket page', () => {
     expect(
       await within(files).findByText(/setup\.exe \(file type not allowed\)/u),
     ).toBeVisible();
+  });
+
+  it('takes no reply on a ticket whose group was removed, and says why', async () => {
+    detailAnswer = () => ({
+      data: { ...detail, source: 'feishu', portalVisible: false },
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'tickets/t-1/imThread'
+        ? {
+            data: {
+              group: null,
+              replyWindowUntil: null,
+              replyWindowOpen: null,
+              replyWindowHours: null,
+              replyMessagesLeft: null,
+              deliveries: [],
+              bot: null,
+              colleagues: [],
+              refusedFiles: [],
+            },
+          }
+        : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    await waitFor(() =>
+      expect(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toBeDisabled(),
+    );
+    // The channel's mark at the top says the group is gone.
+    expect(
+      await screen.findByText(enUS.imChannel.groupRemoved),
+    ).toBeInTheDocument();
   });
 
   it("shows a ticket made from a mail once, as the contact's message with its files", async () => {

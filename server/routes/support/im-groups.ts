@@ -132,6 +132,10 @@ const TicketThread = z
       description: 'Whether that time is still ahead. Null elsewhere.',
     }),
     deliveries: z.array(DeliveryView),
+    bot: z.string().nullable().meta({
+      description:
+        'The name the customer sees replies from: the channel’s bot, or WhatsApp’s business account. Null where the channel keeps none.',
+    }),
     colleagues: z
       .array(z.object({ entryId: z.string(), name: z.string().nullable() }))
       .meta({
@@ -574,6 +578,14 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   return routes;
 }
 
+// Where each channel keeps the name its bot or business account shows to customers; Teams and WeChat keep none.
+const BOT_NAMES = {
+  feishu: { table: 'supportFeishuApps', column: 'botName' },
+  slack: { table: 'supportSlackApps', column: 'botName' },
+  discord: { table: 'supportDiscordApps', column: 'botName' },
+  whatsapp: { table: 'supportWhatsappApps', column: 'displayName' },
+} as const;
+
 const REPLY_WINDOW_HOURS: Readonly<Record<string, number>> = {
   whatsapp: 24,
   wechat: 48,
@@ -700,6 +712,16 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
         .limit(200)
         .execute();
       // These let a business answer freely only for a while after the customer's last message.
+      const named = BOT_NAMES[str(thread?.provider) as keyof typeof BOT_NAMES];
+      const botRow = named
+        ? await root()
+            .query.selectFrom(named.table)
+            .select(named.column)
+            .executeTakeFirst()
+        : undefined;
+      const botName = botRow
+        ? (botRow as Record<string, unknown>)[named.column]
+        : null;
       const windowHours = REPLY_WINDOW_HOURS[str(thread?.provider)] ?? null;
       const lastInbound =
         windowHours !== null
@@ -720,6 +742,7 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
       return c.json({
         data: {
           replyWindowUntil: windowUntil?.toISOString() ?? null,
+          bot: typeof botName === 'string' && botName.trim() ? botName : null,
           replyWindowOpen: windowUntil ? windowUntil > new Date() : null,
           replyWindowHours: windowUntil ? windowHours : null,
           replyMessagesLeft:

@@ -14,19 +14,26 @@ const ACCOUNT_CHANNELS: ReadonlySet<TicketSource> = new Set([
 ]);
 
 /**
- * Beside a reply's time, where it went as a mail's goes: the channel's mark and how its send fared, saying on hover
- * that the customer sees it from the bot. A failed one is sent again from the channel's card on the right.
+ * Beside a reply's time, where it went as a mail's goes: the channel's mark, the bot that posted it, and how its send
+ * fared, saying on hover that the customer sees it from the bot. A failed one is sent again from the channel's card on
+ * the right.
  */
 export function ImSentMark({
   source,
   delivery,
+  bot,
 }: {
   readonly source: TicketSource;
   readonly delivery: AckDelivery;
+  /** The name the customer sees it under, where the channel keeps one: which bot posted it. */
+  readonly bot?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
   const channel = t(`imChannel.replyMark.channels.${source}`);
-  const status = t(`imChannel.ackStatus.${delivery.state}`);
+  const state = t(`imChannel.ackStatus.${delivery.state}`);
+  const status = bot
+    ? t('imChannel.replyMark.byBot', { bot, status: state })
+    : state;
   const hint = t(
     ACCOUNT_CHANNELS.has(source)
       ? 'imChannel.replyMark.sentAccount'

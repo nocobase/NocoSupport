@@ -330,8 +330,9 @@ it('shows a reply that did not get through, and sends it again only for who may 
     />,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText('From: 客户群')).toBeTruthy();
-  expect(screen.getByText('Failed')).toBeTruthy();
+  // The group is named at the ticket's top; here only the send that needs another try.
+  expect(await screen.findByText('Failed')).toBeTruthy();
+  expect(screen.queryByText(/客户群/u)).toBeNull();
   // A sent reply needs no line of its own.
   expect(screen.queryByText('Sent')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Send again' }));

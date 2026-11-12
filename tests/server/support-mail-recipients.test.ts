@@ -97,7 +97,11 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   const read = await send(w.admin, 'GET', path);
   expect(read.status).toBe(200);
   expect(read.body.data).toEqual({
-    mailbox: { name: w.config.displayName, enabled: true },
+    mailbox: {
+      name: w.config.displayName,
+      address: w.mailboxAddress,
+      enabled: true,
+    },
     to: {
       contactId: w.contact.id,
       name: w.contact.name,
@@ -270,7 +274,11 @@ test('a ticket whose mailbox is turned off takes no reply, only notes, and says 
   expect(
     (await send(w.admin, 'GET', `/tickets/${ticketId}/mailRecipients`)).body
       .data.mailbox,
-  ).toEqual({ name: w.config.displayName, enabled: false });
+  ).toEqual({
+    name: w.config.displayName,
+    address: w.mailboxAddress,
+    enabled: false,
+  });
   const refused = await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
     content: 'Fixed now.',

@@ -8,7 +8,7 @@ import type { TicketSource } from '../tickets/types.js';
 import type { AckDelivery } from './acknowledgement-lines.js';
 
 // The channels whose bot confirms a new ticket where the customer asked.
-const IM_SOURCES: ReadonlySet<string> = new Set([
+export const IM_SOURCES: ReadonlySet<string> = new Set([
   'feishu',
   'slack',
   'whatsapp',
@@ -23,6 +23,7 @@ interface ThreadDelivery extends AckDelivery {
 
 interface ImThreadData {
   readonly deliveries: readonly ThreadDelivery[];
+  readonly bot?: string | null;
   readonly colleagues?: readonly {
     readonly entryId: string;
     readonly name: string | null;
@@ -37,6 +38,8 @@ interface ImThreadData {
 export interface ImThreadFacts {
   /** The confirmations its creation was sent. */
   readonly acks: readonly AckDelivery[];
+  /** The name replies reach the customer under: the channel's bot, or WhatsApp's business account. */
+  readonly bot: string | null;
   /** How each reply sent from here fared in the group, by its entry. */
   readonly replies: ReadonlyMap<string, AckDelivery>;
   /** The replies a colleague wrote in the group itself, by entry, with the name the channel gives them. */
@@ -47,6 +50,7 @@ export interface ImThreadFacts {
 
 const NONE: ImThreadFacts = {
   acks: [],
+  bot: null,
   replies: new Map(),
   colleagues: new Map(),
   refusedFiles: new Map(),
@@ -86,6 +90,7 @@ export function useImThread(
     if (!data) return NONE;
     return {
       acks: data.deliveries.filter((delivery) => delivery.kind === 'ack'),
+      bot: data.bot ?? null,
       replies: new Map(
         data.deliveries.flatMap((delivery) =>
           delivery.kind === 'reply' && delivery.entryId

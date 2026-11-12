@@ -173,7 +173,9 @@ const enUS = {
       sent: 'sent',
       failed: 'not sent; send it again on the right',
     },
+    groupRemoved: 'Group removed',
     replyMark: {
+      byBot: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -246,7 +248,6 @@ const enUS = {
     contactPlaceholder: 'Choose a contact',
     contactRequired: 'Choose a contact of this company',
     panel: {
-      group: 'From: {{name}}',
       windowOpen: 'Replies reach them until {{time}}.',
       messagesLeft:
         '{{count}} more messages can reach them before they write again.',
@@ -2992,6 +2993,8 @@ const enUS = {
     composer: {
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
+      groupRemoved:
+        'The {{channel}} group this ticket came from was removed, so a reply cannot reach the customer. Record it in a note; once the bot is back in the group and it is bound again, new messages open new tickets.',
       mailboxDisabled:
         'The support mailbox “{{name}}” is turned off, so a reply cannot reach the customer. Write a note, or turn the mailbox on again in its settings.',
       label: 'Write a reply or note',

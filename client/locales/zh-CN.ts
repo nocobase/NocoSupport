@@ -163,7 +163,9 @@ const zhCN: AppResource = {
       sent: '已发出',
       failed: '发送失败，可在右侧重发',
     },
+    groupRemoved: '群已移除',
     replyMark: {
+      byBot: '{{bot}} · {{status}}',
       channels: {
         feishu: '飞书',
         slack: 'Slack',
@@ -231,7 +233,6 @@ const zhCN: AppResource = {
     contactPlaceholder: '选择联系人',
     contactRequired: '请选择这家公司的联系人',
     panel: {
-      group: '来自：{{name}}',
       windowOpen: '窗口开放到 {{time}}。',
       messagesLeft: '客户再次发消息前，还能发 {{count}} 条。',
       messagesUsed: '客户再次发消息前最多发 5 条，这条发不出去。',
@@ -2784,6 +2785,8 @@ const zhCN: AppResource = {
     },
     composer: {
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',
+      groupRemoved:
+        '这张工单来自的{{channel}}群已移除，回复无法送达客户。请用备注记录；机器人重新进群并绑定后，新消息会开新工单。',
       mailboxDisabled:
         '客服邮箱「{{name}}」已停用，回复无法送达客户。请用备注记录，或在邮箱设置里重新启用。',
       label: '写回复或备注',

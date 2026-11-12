@@ -1,5 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useListData } from '#hooks/use-list-data';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
@@ -56,6 +57,7 @@ import {
 } from '../../attachments/use-pending-files.js';
 import { reasonOf, statusOf, unattachableFiles } from '../../errors.js';
 import { useMailRecipients } from '../../mail/recipients.js';
+import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ReplyRecipients } from '../../mail/recipients-view.js';
 import { UnknownOutcome } from '../../unknown-outcome.js';
 import {
@@ -178,18 +180,23 @@ export function Composer({
   const replyMailbox = useMailRecipients()?.data.mailbox;
   const mailboxOff =
     ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
+  // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
+  const imSource = IM_SOURCES.has(ticket.source);
+  const imThread = useListData<{ data: { group: unknown } }>(
+    `tickets/${encodeURIComponent(ticket.id)}/imThread`,
+    { active: imSource },
+  );
+  const groupRemoved =
+    imSource &&
+    imThread.data !== undefined &&
+    imThread.data.data.group === null;
   // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
   const canReply =
     !mailboxOff &&
     (ticket.portalVisible ||
       ticket.hasMailThread ||
       ticket.source === 'api' ||
-      ticket.source === 'feishu' ||
-      ticket.source === 'slack' ||
-      ticket.source === 'whatsapp' ||
-      ticket.source === 'discord' ||
-      ticket.source === 'teams' ||
-      ticket.source === 'wechat') &&
+      (imSource && !groupRemoved)) &&
     !ticket.mergedIntoId;
   const api = useApiClient();
   const toaster = useToaster();
@@ -477,6 +484,13 @@ export function Composer({
         setFieldError(
           t('attachments.tooManyOnSend', {
             max: pending.policy?.maxFiles ?? pending.items.length,
+          }),
+        );
+      } else if (reasonOf(error) === 'IM_GROUP_REMOVED') {
+        // Removed since the page read it: nothing was written and the text stays, for a note.
+        setFieldError(
+          t('tickets.composer.groupRemoved', {
+            channel: t(`imChannel.replyMark.channels.${ticket.source}`),
           }),
         );
       } else if (reasonOf(error) === 'MAILBOX_DISABLED') {
@@ -911,7 +925,13 @@ export function Composer({
                     ? t('tickets.composer.mailboxDisabled', {
                         name: replyMailbox?.name ?? '',
                       })
-                    : t('tickets.composer.replyUnavailable')}
+                    : groupRemoved
+                      ? t('tickets.composer.groupRemoved', {
+                          channel: t(
+                            `imChannel.replyMark.channels.${ticket.source}`,
+                          ),
+                        })
+                      : t('tickets.composer.replyUnavailable')}
                 </TooltipContent>
               </Tooltip>
             ) : (

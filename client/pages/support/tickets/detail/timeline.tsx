@@ -539,7 +539,11 @@ function EntryItem({
           delivery ? (
             <DeliveryStatus delivery={delivery} />
           ) : imDelivery ? (
-            <ImSentMark source={ticket.source} delivery={imDelivery} />
+            <ImSentMark
+              source={ticket.source}
+              delivery={imDelivery}
+              bot={im.bot}
+            />
           ) : repliedThere ? (
             <ImRepliedThereMark source={ticket.source} />
           ) : undefined

@@ -34,7 +34,7 @@ const Recipient = z.object({
 });
 const RecipientsView = z.object({
   mailbox: z
-    .object({ name: z.string(), enabled: z.boolean() })
+    .object({ name: z.string(), address: z.string(), enabled: z.boolean() })
     .nullable()
     .meta({
       description:

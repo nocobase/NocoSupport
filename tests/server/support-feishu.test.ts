@@ -748,14 +748,14 @@ test('a thread continues its ticket both ways, and a finished ticket says so', a
   expect(sent.length).toBe(before + 1);
   const reply = sent.at(-1)!;
   expect(reply.messageId).toBe(root);
-  // The ticket says beside the reply that it went into the group.
+  // The ticket says beside the reply that it went into the group, and from which bot.
   const replyEntry = (replied.body.data.entries as Body[]).find(
     (entry) => entry.type === 'reply',
   )!;
-  expect(
-    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
-      .deliveries,
-  ).toContainEqual(
+  const thread = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`))
+    .body.data;
+  expect(thread.bot).toBe('Support Bot');
+  expect(thread.deliveries).toContainEqual(
     expect.objectContaining({
       kind: 'reply',
       entryId: replyEntry.id,
@@ -1159,8 +1159,8 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   ]);
   expect(await contentOf(post)).toMatch(/截图$/u);
   expect(await filesOf(post)).toEqual([]);
-  const left = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`))
-    .body.data.refusedFiles;
+  const left = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body
+    .data.refusedFiles;
   expect(left).toEqual([
     {
       entryId: await entryOf(program),
@@ -1414,13 +1414,28 @@ test('a group that is gone is removed by hand or when Feishu says it was disband
     'failed',
   );
 
-  // The ticket stays; a reply on it stays on the ticket, and the old thread no longer reaches it.
+  // The ticket stays, and says it has no group any more. A reply has nowhere to reach the customer, so it is refused
+  // and nothing is written; a note still is.
   expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .group,
+  ).toBeNull();
   const before = sent.length;
-  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+  const refused = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
     content: '还在吗',
   });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('IM_GROUP_REMOVED');
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'note',
+        content: '群没了',
+      })
+    ).status,
+  ).toBe(201);
   await w.service.drain();
   expect(sent.length).toBe(before);
   await w.say('补充', { rootId: root });
