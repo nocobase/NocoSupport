@@ -4,7 +4,7 @@ Customers open and follow tickets from a Feishu group, and support answers from 
 
 ## How it works
 
-- Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number. In a bound topic group a customer's new topic opens one without a mention; our own colleagues' new topics in an external group do not. A group switched to topics is noticed within ten minutes.
+- Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number. In a topic group a customer's new topic opens one without a mention, waiting like a mention until the group is bound; our own colleagues' new topics in an external group do not. A group switched to topics is noticed within ten minutes.
 - Whatever is written in that thread joins the ticket as a customer message, under the same rules as the portal: it resumes a paused ticket, reopens a finished one within the reopen period, and is refused with a note after it.
 - A support reply on the ticket goes back into the thread. Internal notes do not.
 - Other conversation in the group is dropped on arrival and never stored.

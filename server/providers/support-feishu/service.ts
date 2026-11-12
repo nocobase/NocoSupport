@@ -186,7 +186,7 @@ export class SupportFeishuService extends ImChannelService {
 
   /**
    * What the connection hands over. Answers fast and writes only what concerns a ticket: a mention of the bot, a message
-   * in a thread that is a ticket, or a customer's new topic in a bound topic group. Anything else said in the group is
+   * in a thread that is a ticket, or a customer's new topic in a topic group the bot knows. Anything else said in the group is
    * dropped here, unread and unstored.
    */
   async receive(event: FeishuMessageEvent): Promise<void> {
@@ -223,7 +223,8 @@ export class SupportFeishuService extends ImChannelService {
 
   /**
    * Whether a new topic opens a ticket without a mention: in a topic group a new topic is how a customer asks, so there
-   * it does, once the group is bound. Our own colleagues' topics in an external group are not a customer asking.
+   * it does, in any group the bot knows; before the binding it waits like a mention would. Our own colleagues' topics in
+   * an external group are not a customer asking.
    */
   private async opensTopic(
     app: Row,
@@ -232,11 +233,11 @@ export class SupportFeishuService extends ImChannelService {
   ): Promise<boolean> {
     const group = await this.root()
       .query.selectFrom('supportImGroups')
-      .select(['companyId', 'external'])
+      .select('external')
       .where('provider', '=', this.provider)
       .where('chatId', '=', chatId)
       .executeTakeFirst();
-    if (!group?.companyId || (group.external && fromOwnTenant)) return false;
+    if (!group || (group.external && fromOwnTenant)) return false;
     const cached = this.topics.get(chatId);
     if (cached && Date.now() - cached.at < NAMES_FOR_MS) return cached.topic;
     let topic: boolean;

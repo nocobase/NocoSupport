@@ -1194,7 +1194,7 @@ test('in a bound topic group a customer’s new topic opens a ticket without a m
       ),
     );
 
-  // Before the binding a new topic without a mention is not kept.
+  // In a group the bot does not know yet, a new topic without a mention is not kept.
   const early = await w.say('绑定前的话题');
   expect(await ticketsOf([early])).toEqual([undefined]);
   await w.say('先开通', { mention: true });
@@ -1235,8 +1235,10 @@ test('a group the bot is added to appears at once, and as a topic group needs no
     expect.objectContaining({ name: '新话题群', company: null, waiting: 0 }),
   ]);
 
-  await w.bind();
+  // A topic before the binding waits, counted on the group, and becomes a ticket once it is bound.
   const topic = await w.say('一上来就是一大段问题描述');
+  expect(await w.groupOf()).toMatchObject({ company: null, waiting: 1 });
+  await w.bind();
   const row = await connection.query
     .selectFrom('supportImMessages')
     .select('ticketId')
