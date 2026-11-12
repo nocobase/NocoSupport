@@ -27,7 +27,7 @@ const enUS = {
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       group:
-        'In a group’s settings, add the app under the group’s bots and mention it there. The group then appears in the list below: bind it to a company and a default contact.',
+        'In a group’s settings, add the app under the group’s bots and mention it there. The group then appears in the list below: bind it to a company, and optionally a default contact. A topic group suits support best: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake. Choose topics when creating the group, or change its mode in the group’s settings.',
     },
     slack: {
       create:
