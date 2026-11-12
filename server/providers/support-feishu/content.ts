@@ -3,6 +3,7 @@
 // dropped, and anything else (a sticker, a card) is said to exist too.
 
 import { imCopy } from '../../support/im-outbox.js';
+import { fileMarker } from '../support-im/files.js';
 
 export interface FeishuMention {
   readonly key: string;
@@ -71,10 +72,14 @@ function postNode(
         ? ''
         : `@${text(node.user_name)}`;
     case 'img':
-    case 'media':
-      // Downloaded, a file is kept with the message, and one that was not is listed under it with why; only words
-      // read without downloading say where one stood.
-      return missed ? '' : imCopy(locale, 'attachment');
+    case 'media': {
+      // Downloaded, a file kept stands where it was written, by a marker the message's change turns into the file once
+      // it is stored; one that was not is listed under the message with why. Words read without downloading say where
+      // one stood.
+      const key = text(node.tag === 'img' ? node.image_key : node.file_key);
+      if (!missed) return imCopy(locale, 'attachment');
+      return key && !missed.has(key) ? fileMarker(key) : '';
+    }
     default:
       return text(node.text);
   }

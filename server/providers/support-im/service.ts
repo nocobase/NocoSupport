@@ -27,7 +27,12 @@ import {
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import type { RefusedImFile } from './files.js';
+import {
+  placeFiles,
+  type RefusedImFile,
+  type StoredImFiles,
+  withoutFileMarkers,
+} from './files.js';
 import { titleOf } from './title.js';
 import {
   activeUsers,
@@ -206,6 +211,11 @@ export abstract class ImChannelService {
     return [];
   }
 
+  /** The files written into a message's words, by the key their marker there names (`fileMarker`); none by default. */
+  protected fileKeys(_message: Row): ReadonlyMap<File, string> {
+    return new Map();
+  }
+
   /**
    * Stores fetched files on what they belong to, in the transaction of the change, and answers those the upload policy
    * refused, each with why.
@@ -215,8 +225,8 @@ export abstract class ImChannelService {
     _app: Row,
     _files: readonly File[],
     _owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<readonly RefusedImFile[]> {
-    return Promise.resolve([]);
+  ): Promise<StoredImFiles> {
+    return Promise.resolve({ stored: [], refused: [] });
   }
 
   /** A message the service took for sending and later could not deliver: a person's to deal with. */
@@ -850,7 +860,7 @@ export abstract class ImChannelService {
           {
             // Files alone are named for them.
             title: titleOf(
-              words ||
+              withoutFileMarkers(words) ||
                 [
                   ...files.map((file) => file.name),
                   ...notFetched.map((file) => file.name),
@@ -884,13 +894,25 @@ export abstract class ImChannelService {
             createdAt: new Date(),
           })
           .execute();
-        const refused = [
-          ...notFetched,
-          ...(await this.storeFiles(connection, app, files, {
-            type: 'ticket',
-            id: created.id,
-          })),
-        ];
+        const kept = await this.storeFiles(connection, app, files, {
+          type: 'ticket',
+          id: created.id,
+        });
+        const refused = [...notFetched, ...kept.refused];
+        // Its files where they stood in what was asked, now that they are stored.
+        const description = contact.byName ? words : signed;
+        if (description.includes('\u2063'))
+          await connection.query
+            .updateTable('tickets')
+            .set({
+              description: placeFiles(
+                description,
+                kept.stored,
+                this.fileKeys(row),
+              ),
+            })
+            .where('id', '=', created.id)
+            .execute();
         // Recorded in English, and put in the customer's language as it is sent (`sendClaimed`).
         if ((await readImAutoReplies(connection, provider)).ackEnabled)
           await queueImDelivery(connection, {
@@ -1015,13 +1037,32 @@ export abstract class ImChannelService {
           });
           entryId = recorded.entryId;
         }
-        const refused = [
-          ...notFetched,
-          ...(await this.storeFiles(connection, app, files, {
-            type: 'ticketEntry',
-            id: entryId,
-          })),
-        ];
+        const kept = await this.storeFiles(connection, app, files, {
+          type: 'ticketEntry',
+          id: entryId,
+        });
+        const refused = [...notFetched, ...kept.refused];
+        // Its files where they stood in the message, now that they are stored.
+        const written = await connection.query
+          .selectFrom('ticketEntries')
+          .select('content')
+          .where('id', '=', entryId)
+          .executeTakeFirst();
+        if (
+          typeof written?.content === 'string' &&
+          written.content.includes('\u2063')
+        )
+          await connection.query
+            .updateTable('ticketEntries')
+            .set({
+              content: placeFiles(
+                written.content,
+                kept.stored,
+                this.fileKeys(row),
+              ),
+            })
+            .where('id', '=', entryId)
+            .execute();
         await connection.query
           .updateTable('supportImMessages')
           .set({

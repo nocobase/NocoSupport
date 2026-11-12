@@ -4,7 +4,7 @@ import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
 import { reopenWithinDays } from '../../support/tickets.js';
-import { type RefusedImFile, storeImFiles } from './files.js';
+import { type StoredImFiles, storeImFiles } from './files.js';
 import { ImChannelService, str, type ImLogger, type Row } from './service.js';
 
 // A channel where one customer talks to you alone, with no group and no thread: the customer stands as the group. A message
@@ -65,7 +65,7 @@ export abstract class PersonChannelService extends ImChannelService {
     app: Row,
     files: readonly File[],
     owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<RefusedImFile[]> {
+  ): Promise<StoredImFiles> {
     return storeImFiles(this.files, connection, app, files, owner);
   }
 }

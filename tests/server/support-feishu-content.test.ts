@@ -6,6 +6,11 @@ import {
   messageWords,
 } from '../../server/providers/support-feishu/content.js';
 import { titleOf } from '../../server/providers/support-im/title.js';
+import {
+  fileMarker,
+  placeFiles,
+  withoutFileMarkers,
+} from '../../server/providers/support-im/files.js';
 
 const BOT = 'ou_bot';
 
@@ -113,9 +118,14 @@ describe('what a Feishu message says', () => {
         locale: 'zh-CN',
         missed,
       });
-    // Downloaded, a file is kept with the message or listed under it with why: the words say nothing of it.
-    expect(words('post', post, new Set())).toBe('看图');
-    expect(words('post', post, new Set(['file_v']))).toBe('看图');
+    // Downloaded, a file kept in rich text is marked where it stood, to become the file once stored; one not kept is
+    // listed under the message with why, so the words say nothing of it. A message of a file alone has no words.
+    expect(words('post', post, new Set())).toBe(
+      `看图\n${fileMarker('img_a')}${fileMarker('file_v')}`,
+    );
+    expect(words('post', post, new Set(['file_v']))).toBe(
+      `看图\n${fileMarker('img_a')}`,
+    );
     const image = JSON.stringify({ image_key: 'img_a' });
     expect(words('image', image, new Set())).toBe('');
     expect(words('image', image, new Set(['img_a']))).toBe('');
@@ -123,9 +133,19 @@ describe('what a Feishu message says', () => {
       words(
         'post',
         JSON.stringify({ content: [[{ tag: 'img', image_key: 'img_a' }]] }),
-        new Set(),
+        new Set(['img_a']),
       ),
     ).toBe('');
+    // Stored, each marked file stands where it was; one not kept leaves nothing behind.
+    const shot = new File(['x'], 'shot.png', { type: 'image/png' });
+    expect(
+      placeFiles(
+        `看图\n${fileMarker('img_a')}\n后面的话${fileMarker('gone')}`,
+        [{ file: shot, id: 'f-1', mimeType: 'image/png' }],
+        new Map([[shot, 'img_a']]),
+      ),
+    ).toBe('看图\n![shot.png](attachment://f-1)\n后面的话');
+    expect(withoutFileMarkers(`看图${fileMarker('img_a')}`)).toBe('看图');
     // Read without downloading, the words still say where a file stood.
     expect(
       messageWords({

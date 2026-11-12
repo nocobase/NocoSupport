@@ -1299,6 +1299,30 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   ]);
   expect(await contentOf(post)).toMatch(/截图$/u);
   expect(await filesOf(post)).toEqual([]);
+  // An image between two lines of rich text stays where it was written.
+  const between = await w.say('', {
+    rootId: root,
+    messageType: 'post',
+    content: JSON.stringify({
+      content: [
+        [{ tag: 'text', text: '报错如下' }],
+        [{ tag: 'img', image_key: 'img_ok' }],
+        [{ tag: 'text', text: '图片看得到吗？' }],
+      ],
+    }),
+  });
+  const [placed] = (await connection.query
+    .selectFrom('supportFiles')
+    .select('id')
+    .where('ownerType', '=', 'ticketEntry')
+    .where('ownerId', '=', await entryOf(between))
+    .execute()) as { id: string }[];
+  expect(await contentOf(between)).toMatch(
+    new RegExp(
+      `^报错如下\\n!\\[image-[^\\]]+\\.png\\]\\(attachment://${placed!.id}\\)\\n图片看得到吗？$`,
+      'u',
+    ),
+  );
   const left = (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body
     .data.refusedFiles;
   expect(left).toEqual([

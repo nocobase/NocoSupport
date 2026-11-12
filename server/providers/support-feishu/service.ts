@@ -22,7 +22,11 @@ import {
 import { ackLanguageOf } from '../../support/acknowledgements.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import { type RefusedImFile, storeImFiles } from '../support-im/files.js';
+import {
+  type RefusedImFile,
+  type StoredImFiles,
+  storeImFiles,
+} from '../support-im/files.js';
 import {
   ImChannelService,
   str,
@@ -89,6 +93,8 @@ export class SupportFeishuService extends ImChannelService {
   private readonly downloaded = new WeakMap<Row, readonly File[]>();
   /** The files a message brought that were not downloaded, and why, until the message's change records them. */
   private readonly notDownloaded = new WeakMap<Row, readonly RefusedImFile[]>();
+  /** The downloaded files by their Feishu key, for those written into a rich text's words to stand where they were. */
+  private readonly keys = new WeakMap<Row, ReadonlyMap<File, string>>();
 
   constructor(
     database: DatabaseManager,
@@ -594,6 +600,7 @@ export class SupportFeishuService extends ImChannelService {
     if (refs.length) {
       const policy = (await readSetting(this.root(), 'uploads')).values;
       const kept: File[] = [];
+      const keys = new Map<File, string>();
       for (const [index, ref] of refs.entries()) {
         // One that came without a name is named as a downloaded one would be, without the type only its bytes tell.
         const named =
@@ -621,14 +628,14 @@ export class SupportFeishuService extends ImChannelService {
             refuse(ref.key, filename, 'FILE_TYPE_BLOCKED');
             continue;
           }
-          kept.push(
-            new File([new Uint8Array(bytes)], filename, {
-              type:
-                mimeType === 'application/octet-stream'
-                  ? servedMimeType(ext)
-                  : mimeType,
-            }),
-          );
+          const file = new File([new Uint8Array(bytes)], filename, {
+            type:
+              mimeType === 'application/octet-stream'
+                ? servedMimeType(ext)
+                : mimeType,
+          });
+          kept.push(file);
+          keys.set(file, ref.key);
         } catch (error) {
           refuse(ref.key, named, 'FILE_NOT_FETCHED');
           this.logger.warn(
@@ -641,6 +648,7 @@ export class SupportFeishuService extends ImChannelService {
         }
       }
       this.downloaded.set(message, kept);
+      this.keys.set(message, keys);
       this.notDownloaded.set(message, refused);
     }
     return messageWords({
@@ -660,6 +668,10 @@ export class SupportFeishuService extends ImChannelService {
     return Promise.resolve(this.downloaded.get(message) ?? []);
   }
 
+  protected override fileKeys(message: Row): ReadonlyMap<File, string> {
+    return this.keys.get(message) ?? new Map();
+  }
+
   protected override refusedOf(message: Row): readonly RefusedImFile[] {
     return this.notDownloaded.get(message) ?? [];
   }
@@ -669,7 +681,7 @@ export class SupportFeishuService extends ImChannelService {
     app: Row,
     files: readonly File[],
     owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<RefusedImFile[]> {
+  ): Promise<StoredImFiles> {
     return storeImFiles(this.files, connection, app, files, owner);
   }
 
