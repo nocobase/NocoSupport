@@ -31,7 +31,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { companyMark } from '../option-marks.js';
+import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { FormSkeleton } from '../skeletons.js';
 import type { Named } from '../types.js';
@@ -238,6 +238,7 @@ function Body({
                 <RemotePicker
                   id='form-request-contact'
                   path='ticketOptions/contacts'
+                  mark={personMark}
                   query={{ companyId: company?.id ?? '' }}
                   value={contact}
                   onChange={setContact}

@@ -24,7 +24,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import { companyMark } from '../option-marks.js';
+import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -211,6 +211,7 @@ function BindingForm({
             id={`${FORM_ID}-contact`}
             name='contactId'
             path={`${base}/contactOptions`}
+            mark={personMark}
             query={{ companyId: company?.id ?? '' }}
             disabled={!company}
             value={contact}
