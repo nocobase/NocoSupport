@@ -1067,7 +1067,7 @@ const enUS = {
     mailboxRequired: 'Choose a mailbox before opening the form',
     acknowledge: 'Acknowledgement',
     ackHint:
-      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. It is kept in 12 languages, and they are sent the one in their language; when their language cannot be told, the one in the team’s working language.',
+      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. It is kept in 12 languages, and they are sent the one in their language; when their language is none of the 12 or cannot be told, the English one.',
     sendAck: 'Send an acknowledgement once the ticket is made',
     ackContent: 'Message',
     address: 'Address of the form',
@@ -1336,7 +1336,7 @@ const enUS = {
       'One per line: a full address such as alerts@vendor.com, or @domain such as @newsletter.com for every address at that domain (not its subdomains).',
     ignoredSendersInvalid: 'Not an address or @domain: {{lines}}',
     ackHint:
-      'Optionally confirm receipt of a new mail with its ticket’s number. It is kept in 12 languages, and the customer is sent the one in the language they wrote in; when that cannot be told, the one in the team’s working language.',
+      'Optionally confirm receipt of a new mail with its ticket’s number. It is kept in 12 languages, and the customer is sent the one in the language they wrote in; when it is none of the 12 or cannot be told, the English one.',
     sendAck: 'Send an acknowledgement for new tickets',
     ackOn: 'Sent for new tickets',
     ackOff: 'Not sent',

@@ -1,10 +1,11 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '#components/ui/field';
+import { Label } from '#components/ui/label';
 import {
   Select,
   SelectContent,
@@ -107,30 +108,35 @@ export function AckEditor({
     <Field>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <Select
-          items={items}
-          value={language}
-          onValueChange={(value: string | null) => {
-            if (value) setLanguage(value);
-          }}
-        >
-          <SelectTrigger
-            size='sm'
-            className='w-40'
-            aria-label={t('acknowledgements.language')}
+        {/* Which language's text is shown, named beside it. */}
+        <div className='flex items-center gap-2'>
+          <Label
+            htmlFor={`${id}-language`}
+            className='font-normal text-muted-foreground'
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+            {t('acknowledgements.language')}
+          </Label>
+          <Select
+            items={items}
+            value={language}
+            onValueChange={(value: string | null) => {
+              if (value) setLanguage(value);
+            }}
+          >
+            <SelectTrigger id={`${id}-language`} size='sm' className='w-40'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {items.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <Textarea
         id={id}
@@ -165,7 +171,7 @@ export function AckEditor({
           {translating ? (
             <Spinner data-icon='inline-start' />
           ) : (
-            <LanguagesIcon data-icon='inline-start' />
+            <SparklesIcon data-icon='inline-start' />
           )}
           {t('acknowledgements.translateOthers', {
             language: languageName(language),

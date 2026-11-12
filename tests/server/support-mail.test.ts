@@ -142,9 +142,9 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]).toMatchObject({
     subject: `[#${ticket.number}] Help with login`,
-    // As shipped, in the team's working language, Chinese unless set: the customer's is not known here.
+    // As shipped, in English: the customer's language is not known here.
     text: expect.stringContaining(
-      `我们已收到您的邮件，并为此创建了工单 #${ticket.number}。`,
+      `We have received your message and opened ticket #${ticket.number} for it.`,
     ),
     inReplyToMessageId: mail.message.id,
     identityId: w.config.identityId,
@@ -898,7 +898,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
     w.admin,
     'PUT',
     `/supportMailboxes/${w.mailbox.id}`,
-    { ...w.config, acks: { 'zh-CN': '您的编号 #{{number}}' } },
+    { ...w.config, acks: { 'en-US': '您的编号 #{{number}}' } },
   );
   expect(saved.status).toBe(200);
   const message = w.message({
@@ -924,7 +924,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
   );
 });
 
-test('an acknowledgement goes as kept in the language the customer reads, and in the team’s when that is not known or none of the twelve', async ({
+test('an acknowledgement goes as kept in the language the customer reads, and in English when that is not known or none of the twelve', async ({
   testApp,
 }) => {
   const w = await world(testApp, { ack: true });
@@ -977,7 +977,13 @@ test('an acknowledgement goes as kept in the language the customer reads, and in
   await w.poll();
   expect(w.sent.at(-1)!.text).toMatch(/建立了工單 #\d+。/u);
 
-  // None of the twelve, none found, or a failure: the team's, Chinese here.
+  // Chinese reads the Chinese one.
+  language = 'zh';
+  w.message({ text: '导出失败。', subject: 'Chinese' });
+  await w.poll();
+  expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+
+  // None of the twelve, none found, or a failure: the English one.
   for (const [next, subject] of [
     ['sw', 'Swahili'],
     [null, 'Unknown'],
@@ -985,14 +991,14 @@ test('an acknowledgement goes as kept in the language the customer reads, and in
     language = next;
     w.message({ text: 'Another question.', subject });
     await w.poll();
-    expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+    expect(w.sent.at(-1)!.text).toMatch(/^Your ticket #\d+\n/u);
   }
   w.service.languageAcknowledgementsWith(() =>
     Promise.reject(new Error('down')),
   );
   w.message({ text: 'Once more.', subject: 'Failing' });
   await w.poll();
-  expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+  expect(w.sent.at(-1)!.text).toMatch(/^Your ticket #\d+\n/u);
   // What was kept is only what was changed, so a later release's texts reach the others.
   const [row] = await w.rows('supportMailboxes', { id: w.mailbox.id });
   expect(

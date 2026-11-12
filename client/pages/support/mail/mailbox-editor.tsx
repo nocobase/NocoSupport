@@ -654,7 +654,7 @@ function MailboxForm({
         </Section>
       </form>
       {connect.can && initial.id && accountServer ? (
-        <Section>
+        <Section ruled>
           <SectionHeader>
             <SectionTitle>{t('mail.server')}</SectionTitle>
             <SectionDescription>{t('mail.serverHint')}</SectionDescription>

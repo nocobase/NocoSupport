@@ -209,8 +209,8 @@ export class SupportMailService {
 
   /**
    * The language a ticket's customer reads, to send its acknowledgement in: the agents' (`SupportAgentService`), set by
-   * their provider, since they depend on this service and not the other way round. Absent, or null, it goes in the
-   * team's working language.
+   * their provider, since they depend on this service and not the other way round. Absent, or null, it goes in
+   * English.
    */
   private acknowledgementLanguage?: (
     ticketId: string,
@@ -234,22 +234,23 @@ export class SupportMailService {
     return completeAcks('webForm', values.acks, legacyAck(values.ack));
   }
 
-  /** The text an acknowledgement goes in until the customer's language is known: the team's working language's. */
-  private async teamAcknowledgement(
+  /**
+   * The text an acknowledgement goes in until the customer's language is known: the English one, as a customer whose
+   * language cannot be told is likelier to read English than the team's own.
+   */
+  private async fallbackAcknowledgement(
     connection: DatabaseConnection,
     form: boolean,
     mailbox: Row,
   ): Promise<string> {
-    const team: AckLanguage =
-      ackLanguageOf(
-        (await readSetting(connection, 'agent')).values.workingLanguage,
-      ) ?? 'en-US';
-    return (await this.acknowledgementTexts(connection, form, mailbox))[team];
+    return (await this.acknowledgementTexts(connection, form, mailbox))[
+      'en-US'
+    ];
   }
 
   /**
    * The acknowledgement in the customer's language, as kept for it, picked as the mail is put together: the text
-   * recorded with it (`fallback`, the team's) when that language is not known in time or is none of the twelve. Never
+   * recorded with it (`fallback`, the English one) when that language is not known in time or is none of the twelve. Never
    * translated as it is sent.
    */
   private async acknowledgementText(
@@ -1414,7 +1415,7 @@ export class SupportMailService {
       },
     });
     if (created && mailbox.acknowledge) {
-      const template = await this.teamAcknowledgement(
+      const template = await this.fallbackAcknowledgement(
         connection,
         false,
         mailbox,
@@ -1766,7 +1767,7 @@ export class SupportMailService {
       const { number } = (await connection
         .repository('tickets')
         .findOne({ filter: { id: ticketId } }))!;
-      const template = await this.teamAcknowledgement(
+      const template = await this.fallbackAcknowledgement(
         connection,
         true,
         mailbox,

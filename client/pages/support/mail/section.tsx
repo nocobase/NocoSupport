@@ -6,11 +6,20 @@ import type { ReactElement, ReactNode } from 'react';
 
 export function Section({
   children,
+  ruled = false,
 }: {
   readonly children: ReactNode;
+  /** Ruled even as the first of its kind, as a part after the form, outside it, is. */
+  readonly ruled?: boolean;
 }): ReactElement {
   return (
-    <section className='flex flex-col gap-4 not-first-of-type:border-t not-first-of-type:pt-6'>
+    <section
+      className={
+        ruled
+          ? 'flex flex-col gap-4 border-t pt-6'
+          : 'flex flex-col gap-4 not-first-of-type:border-t not-first-of-type:pt-6'
+      }
+    >
       {children}
     </section>
   );
