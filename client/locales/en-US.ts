@@ -1330,7 +1330,7 @@ const enUS = {
     editMailbox: 'Edit support mailbox',
     noMailboxes: 'No support mailboxes yet',
     activationHint:
-      'Once enabled, new mail to this mailbox becomes tickets or goes to pending mail; mail already in the mailbox before then is left alone. Turned off, it takes in no new mail and cannot reply to customers; turned on again, mail that came while it was off is not taken in.',
+      'Once on, new mail becomes tickets or waits in pending mail; turned off, no mail is taken in and its tickets take notes only. Mail from before it was on, or from while it was off, is never taken in.',
     sender: 'Mailbox and sender',
     senderHint:
       'Customers see this shared name, regardless of which colleague replies.',
@@ -2937,6 +2937,8 @@ const enUS = {
     composer: {
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
+      mailboxDisabled:
+        'The support mailbox “{{name}}” is turned off, so a reply cannot reach the customer. Write a note, or turn the mailbox on again in its settings.',
       label: 'Write a reply or note',
       close: 'Close',
       heading: {

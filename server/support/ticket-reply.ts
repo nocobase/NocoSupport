@@ -2,6 +2,7 @@
 // thread, and a reply (or a note where nothing can carry a public reply) meets the SLA's response. A person's reply and
 // an agent's go through here alike, so the SLA, channel delivery and webhooks stay one rule.
 
+import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { queueImReply } from './im-outbox.js';
@@ -39,6 +40,25 @@ const CHAT_SOURCES = new Set([
 ]);
 
 /**
+ * Whether the ticket's mail goes from a mailbox that is turned off: the first of its threads', which replies are sent
+ * from. Such a ticket takes no reply, as it could not reach the customer; notes it still takes.
+ */
+async function replyMailboxDisabled(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  const thread = await connection.repository('supportMailThreads').findOne({
+    filter: { ticketId },
+    sort: (s) => [s.field('id').asc()],
+  });
+  if (!thread) return false;
+  const mailbox = await connection
+    .repository('supportMailboxes')
+    .findOne({ filter: { id: thread.mailboxId as string } });
+  return Boolean(mailbox) && !mailbox!.enabled;
+}
+
+/**
  * Writes a reply or a note on `row`, the ticket as read in this transaction, and answers the entry, or null when the
  * ticket changed meanwhile. Mail is only recorded here: the caller submits it after the commit.
  */
@@ -63,6 +83,17 @@ export async function writeTicketEntry(
   now: Date,
 ): Promise<Row | null> {
   const ticketId = String(row.id);
+  if (
+    entry.type === 'reply' &&
+    !entry.inChannel &&
+    (await replyMailboxDisabled(connection, ticketId))
+  )
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      domain: 'support',
+      reason: 'MAILBOX_DISABLED',
+      message: 'The ticket’s support mailbox is turned off: it takes no reply.',
+    });
   const written = await appendEntry(connection, {
     ticketId,
     at: now,

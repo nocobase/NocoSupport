@@ -214,6 +214,7 @@ const handler: Grants = {
 
 let listAnswer: (call: ApiCall) => unknown;
 let detailAnswer: () => unknown;
+let mailRecipientsAnswer: () => unknown;
 let serviceOptions: unknown[] = [];
 let entriesAnswer: () => unknown;
 let postEntry: (call: ApiCall) => unknown;
@@ -227,6 +228,8 @@ const api = vi.fn((call: ApiCall) => {
     return createTicket(call);
   if (call.method === 'GET' && call.path === 'tickets/t-1/mail')
     return { data: { deliveries: [], followers: [], mergedIntoId: null } };
+  if (call.method === 'GET' && call.path === 'tickets/t-1/mailRecipients')
+    return mailRecipientsAnswer();
   if (call.method === 'GET' && call.path === 'tickets/t-1')
     return detailAnswer();
   if (call.method === 'DELETE' && call.path === 'tickets/t-1')
@@ -323,6 +326,15 @@ beforeEach(() => {
   keys = [];
   listAnswer = () => page([summary]);
   detailAnswer = () => ({ data: detail });
+  mailRecipientsAnswer = () => ({
+    data: {
+      mailbox: { name: 'Support', enabled: true },
+      to: null,
+      cc: [],
+      fromLatestMail: false,
+      options: [],
+    },
+  });
   entriesAnswer = () => entries;
   postEntry = () => apiError(500);
   createTicket = () => apiError(500);
@@ -2585,6 +2597,35 @@ describe('ticket page', () => {
         )
       )[0],
     ).toBeInTheDocument();
+  });
+
+  it('takes only notes on a ticket whose mailbox is turned off, saying why', async () => {
+    detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });
+    mailRecipientsAnswer = () => ({
+      data: {
+        mailbox: { name: 'Support', enabled: false },
+        to: null,
+        cc: [],
+        fromLatestMail: false,
+        options: [],
+      },
+    });
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    await waitFor(() =>
+      expect(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toBeDisabled(),
+    );
+    expect(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    ).toBeEnabled();
   });
 
   it('replies and waits for the customer in one request', async () => {

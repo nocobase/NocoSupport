@@ -1261,7 +1261,7 @@ const zhCN: AppResource = {
     editMailbox: '编辑客服邮箱',
     noMailboxes: '尚未配置客服邮箱',
     activationHint:
-      '启用后，这个邮箱新收到的邮件会自动转成工单，或进入待处理邮件；启用之前已经在邮箱里的邮件不会处理。停用后不再收取新邮件，也不能用它回复客户；再次启用时，停用期间收到的邮件不会补收。',
+      '启用后，新收到的邮件会转成工单或进入待处理；停用后不再收信，相关工单只能写备注。启用前和停用期间的邮件都不会处理。',
     sender: '邮箱与发件人',
     senderHint: '无论哪位客服回复，客户看到的都是统一名称。',
     serviceName: '客服邮箱服务账号',
@@ -2733,6 +2733,8 @@ const zhCN: AppResource = {
     },
     composer: {
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',
+      mailboxDisabled:
+        '客服邮箱「{{name}}」已停用，回复无法送达客户。请用备注记录，或在邮箱设置里重新启用。',
       label: '写回复或备注',
       close: '收起',
       heading: {

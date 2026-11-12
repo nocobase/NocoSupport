@@ -97,6 +97,7 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   const read = await send(w.admin, 'GET', path);
   expect(read.status).toBe(200);
   expect(read.body.data).toEqual({
+    mailbox: { name: w.config.displayName, enabled: true },
     to: {
       contactId: w.contact.id,
       name: w.contact.name,
@@ -246,4 +247,53 @@ test("a reply is copied to whom the customer's latest mail was, or whom a person
   expect(
     (await send(w.admin, 'PUT', `${path}/cc`, { cc: [] })).body.data.cc,
   ).toEqual([]);
+});
+
+test('a ticket whose mailbox is turned off takes no reply, only notes, and says so', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message();
+  await w.poll();
+  const [link] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(link!.ticketId);
+  expect(
+    (
+      await send(w.admin, 'PUT', `/supportMailboxes/${w.mailbox.id}`, {
+        ...w.config,
+        enabled: false,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${ticketId}/mailRecipients`)).body
+      .data.mailbox,
+  ).toEqual({ name: w.config.displayName, enabled: false });
+  const refused = await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'Fixed now.',
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('MAILBOX_DISABLED');
+  // Nothing was written, nor waits to be sent once it is on again.
+  expect(
+    (await w.rows('ticketEntries', { ticketId })).filter(
+      (entry) => entry.type === 'reply',
+    ),
+  ).toEqual([]);
+  expect(
+    (await w.rows('supportMailDeliveries', { ticketId })).filter(
+      (row) => row.entryId,
+    ),
+  ).toEqual([]);
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'note',
+        content: 'Mailbox is off; called them instead.',
+      })
+    ).status,
+  ).toBe(201);
 });

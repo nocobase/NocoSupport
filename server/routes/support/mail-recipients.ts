@@ -33,6 +33,13 @@ const Recipient = z.object({
   address: z.string(),
 });
 const RecipientsView = z.object({
+  mailbox: z
+    .object({ name: z.string(), enabled: z.boolean() })
+    .nullable()
+    .meta({
+      description:
+        'The mailbox replies go from; one not enabled keeps what is written and sends it once enabled again.',
+    }),
   to: Recipient.nullable(),
   cc: z.array(Recipient),
   options: z.array(Recipient),

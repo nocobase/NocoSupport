@@ -26,6 +26,11 @@ export interface MailRecipient {
  * and the other addresses the ticket's mail was copied to; any other address may be typed.
  */
 export interface MailRecipients {
+  /**
+   * The mailbox the replies go from, and whether it is enabled: one turned off keeps what is written and sends it once
+   * it is enabled again.
+   */
+  readonly mailbox: { readonly name: string; readonly enabled: boolean } | null;
   readonly to: MailRecipient | null;
   readonly cc: readonly MailRecipient[];
   readonly fromLatestMail: boolean;
@@ -83,7 +88,14 @@ export async function readMailRecipients(
   const ticket = await connection
     .repository('tickets')
     .findOne({ filter: { id: ticketId } });
-  if (!ticket) return { to: null, cc: [], fromLatestMail: false, options: [] };
+  if (!ticket)
+    return {
+      mailbox: null,
+      to: null,
+      cc: [],
+      fromLatestMail: false,
+      options: [],
+    };
   const asRecipient = (row: Row): MailRecipient => ({
     contactId: text(row.id),
     name: text(row.name),
@@ -174,7 +186,25 @@ export async function readMailRecipients(
   // Whom the ticket's mail was copied to, in the order it came.
   for (const message of messages)
     for (const item of envelopeCc(message.envelope)) await add(options, item);
-  return { to, cc, fromLatestMail, options };
+  // The first of its threads', as a reply is sent from (`recordReply`).
+  const [thread] = await connection.repository('supportMailThreads').findMany({
+    filter: { ticketId },
+    select: (s) => s.fields('mailboxId'),
+    sort: (s) => [s.field('id').asc()],
+    limit: 1,
+  });
+  const box = thread
+    ? await connection
+        .repository('supportMailboxes')
+        .findOne({ filter: { id: text(thread.mailboxId) } })
+    : undefined;
+  const mailbox = box
+    ? {
+        name: text(box.displayName) || text(box.address),
+        enabled: Boolean(box.enabled),
+      }
+    : null;
+  return { mailbox, to, cc, fromLatestMail, options };
 }
 
 /**
