@@ -842,13 +842,6 @@ const enUS = {
     acceptance: 'Acceptance',
     noDecisions: 'No data yet',
     skills: {
-      title: 'Skills',
-      hint: 'Each capability works by a skill in the skill library. Open one to read or change it; the next run follows what you save. Run the evaluation before changing one.',
-      assistant: 'Ticket assistant',
-      version: 'Version {{version}}',
-      edited: 'Edited',
-      shipped: 'As shipped',
-      notInLibrary: 'Not in the skill library: it runs as shipped',
       newTitle: 'New skill',
       detailTitle: 'Skill',
     },

@@ -802,13 +802,6 @@ const zhCN: AppResource = {
     acceptance: '接受率',
     noDecisions: '暂无数据',
     skills: {
-      title: '技能',
-      hint: '每个功能按技能库里的一份技能工作。点开可以查看和修改，保存后下一次运行就用新版本；改之前建议先跑一遍评测。',
-      assistant: '工单助手',
-      version: '第 {{version}} 版',
-      edited: '已修改',
-      shipped: '随系统发布',
-      notInLibrary: '不在技能库里，按随系统发布的版本运行',
       newTitle: '新建技能',
       detailTitle: '技能详情',
     },

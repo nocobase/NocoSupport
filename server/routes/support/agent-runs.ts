@@ -20,7 +20,6 @@ import {
   type NextStepKind,
 } from '../../providers/support-agents/next-step.js';
 import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
-import { SKILL_OF } from '../../providers/support-agents/skills.js';
 import {
   conversationOf,
   worthSummarizing,
@@ -790,51 +789,6 @@ export function agentRunRoutes(
         })),
       );
       return c.json({ data });
-    },
-  );
-
-  routes.get(
-    '/supportAgentSkills',
-    authenticate,
-    authorization,
-    readAgents,
-    describeRoute({
-      tags,
-      summary: 'The skills the agents follow',
-      operationId: 'listSupportAgentSkills',
-      description: `Each capability with the skill of the Agents plugin's library it follows, where people read and edit it. \`skillId\` is null when the library does not hold it, and the capability follows the skill as shipped. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
-      responses: {
-        '200': dataResponse(
-          z.array(
-            z.object({
-              capability: z.enum([...AGENT_CAPABILITIES, 'assistant']),
-              slug: z.string(),
-              skillId: z.string().nullable(),
-              version: z.number().int().nullable(),
-              edited: z.boolean().meta({
-                description:
-                  'Changed in the library from what NocoSupport put there, or someone’s own skill of that name.',
-              }),
-            }),
-          ),
-        ),
-        ...apiErrorResponses,
-      },
-    }),
-    async (c) => {
-      const skills = await service().librarySkills();
-      return c.json({
-        data: Object.entries(SKILL_OF).map(([capability, slug]) => {
-          const skill = skills.find((item) => item.slug === slug)!;
-          return {
-            capability: capability as keyof typeof SKILL_OF,
-            slug,
-            skillId: skill.skillId,
-            version: skill.version,
-            edited: skill.edited,
-          };
-        }),
-      });
     },
   );
 

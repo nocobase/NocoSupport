@@ -261,30 +261,3 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
     sha256(await shippedOf('reply-review')).slice(0, 12),
   );
 });
-
-test('the Agent settings name each capability’s skill, for those who may read them', async ({
-  testApp,
-  request,
-}) => {
-  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const lead = await person(testApp, admin, ['support-supervisor']);
-  const agent = await person(testApp, admin, ['support-agent']);
-
-  expect((await request('/supportAgentSkills')).status).toBe(401);
-  expect((await send(agent, 'GET', '/supportAgentSkills')).status).toBe(403);
-  const listed = await send(lead, 'GET', '/supportAgentSkills');
-  expect(listed.status).toBe(200);
-  expect(listed.body.data).toHaveLength(11);
-  // Untouched by the tests before: as it was put there.
-  expect(
-    listed.body.data.find((row: Body) => row.capability === 'insight'),
-  ).toMatchObject({
-    slug: 'weekly-insight',
-    skillId: expect.any(String),
-    version: 1,
-    edited: false,
-  });
-  expect(
-    listed.body.data.find((row: Body) => row.capability === 'assistant'),
-  ).toMatchObject({ slug: 'ticket-assistant', edited: false });
-});

@@ -77,7 +77,6 @@ import {
 } from './next-step.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import {
-  librarySkills,
   readSkill,
   type ShippedSkill,
   type Skill,
@@ -192,11 +191,6 @@ export class SupportAgentService {
     /** The skill library, where people edit the methods; absent, each run follows the skill as shipped. */
     private readonly skills: () => SkillLibrary | undefined = () => undefined,
   ) {}
-
-  /** Each shipped skill as the library holds it, for the Agent settings. */
-  librarySkills(): ReturnType<typeof librarySkills> {
-    return librarySkills(this.skills(), this.root());
-  }
 
   /** The version of a skill a run would follow now, to tell what an older one wrote. */
   async skillVersion(name: ShippedSkill): Promise<string> {

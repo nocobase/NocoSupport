@@ -39,21 +39,6 @@ export const SHIPPED_SKILLS = [
 ] as const;
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 
-/** Which skill each capability follows, the assistant's conversations included. */
-export const SKILL_OF = {
-  triage: 'ticket-triage',
-  summary: 'ticket-summary',
-  draft: 'reply-draft',
-  reply: 'customer-reply',
-  followUp: 'follow-up',
-  grouping: 'ticket-grouping',
-  review: 'reply-review',
-  insight: 'weekly-insight',
-  nextStep: 'next-step',
-  translate: 'message-translation',
-  assistant: 'ticket-assistant',
-} as const satisfies Record<string, ShippedSkill>;
-
 export type SkillLibrary = Pick<
   Agents['skills'],
   'list' | 'get' | 'create' | 'save'
@@ -211,43 +196,4 @@ export async function provisionSkills(
         error: error instanceof Error ? error.message : String(error),
       });
     }
-}
-
-/** Each shipped skill as the library holds it, for the Agent settings to name and link. */
-export async function librarySkills(
-  library: SkillLibrary | undefined,
-  connection: DatabaseConnection,
-): Promise<
-  {
-    readonly slug: ShippedSkill;
-    readonly skillId: string | null;
-    readonly version: number | null;
-    /** Changed in the library since NocoSupport last put it there, or someone's own. */
-    readonly edited: boolean;
-  }[]
-> {
-  const rows = await connection.query
-    .selectFrom('supportAgentSkills')
-    .selectAll()
-    .execute();
-  return Promise.all(
-    SHIPPED_SKILLS.map(async (slug) => {
-      const row = rows.find((item) => item.slug === slug);
-      if (!row || !library)
-        return { slug, skillId: null, version: null, edited: false };
-      try {
-        const current = await library.get(String(row.skillId));
-        return {
-          slug,
-          skillId: String(row.skillId),
-          version: current.version,
-          edited:
-            row.shippedHash === null ||
-            sha256(current.content) !== row.shippedHash,
-        };
-      } catch {
-        return { slug, skillId: null, version: null, edited: false };
-      }
-    }),
-  );
 }
