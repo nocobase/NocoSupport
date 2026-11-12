@@ -85,8 +85,10 @@ import {
 } from './skills.js';
 import { parseSummary, summaryRequest } from './summary.js';
 import {
-  acknowledgementRequest,
-  parseAcknowledgement,
+  acknowledgementLanguageRequest,
+  acknowledgementTextRequest,
+  parseAcknowledgementLanguage,
+  parseAcknowledgementText,
   parseReplyTranslation,
   parseTranslation,
   repeatedTranslation,
@@ -468,27 +470,25 @@ export class SupportAgentService {
   }
 
   /**
-   * The mailbox's acknowledgement of a new ticket in the customer's language, while translating is on: the language the
-   * ticket knows, else the one found in what they wrote. A run on the word of whoever turned the agents on, carried out
-   * at once and briefly, since the mail waits for it. Null, never a failure, when it cannot be had in time: the
-   * acknowledgement then goes as written.
+   * The language a new ticket's customer reads, to send its acknowledgement in the text kept for it: the one the ticket
+   * knows; else, while translating is on, the one found in what they wrote, by a run on the word of whoever turned the
+   * agents on, carried out at once and briefly, since the mail waits for it. Null, never a failure, when it cannot be
+   * had in time: the acknowledgement then goes in the team's language. Nothing is translated.
    */
-  async translateAcknowledgement(input: {
-    readonly ticketId: string;
-    readonly text: string;
-  }): Promise<string | null> {
+  async acknowledgementLanguage(ticketId: string): Promise<string | null> {
+    const ticket = await this.root()
+      .query.selectFrom('tickets')
+      .select(['title', 'description', 'customerLanguage'])
+      .where('id', '=', ticketId)
+      .executeTakeFirst();
+    if (!ticket) return null;
+    const known = str(ticket.customerLanguage) || null;
+    if (known) return known;
     const setting = await readSetting(this.root(), 'agent');
     const { values } = setting;
     if (!values.enabled || values.translate === 'off' || !values.model)
       return null;
-    const ticket = await this.root()
-      .query.selectFrom('tickets')
-      .select(['title', 'description', 'customerLanguage'])
-      .where('id', '=', input.ticketId)
-      .executeTakeFirst();
-    if (!ticket) return null;
-    const known = str(ticket.customerLanguage) || null;
-    const skill = await this.skill('reply-translation');
+    const skill = await this.skill('message-translation');
     const now = new Date();
     const id = sortableId();
     await this.root()
@@ -496,7 +496,7 @@ export class SupportAgentService {
       .values({
         id,
         capability: 'translateAck',
-        ticketId: input.ticketId,
+        ticketId,
         status: 'running' satisfies AgentRunStatus,
         settingVersion: setting.version,
         authorizedById: setting.updatedById,
@@ -512,20 +512,18 @@ export class SupportAgentService {
       .execute();
     try {
       const { text } = await this.gateway().generate({
-        ...acknowledgementRequest(
-          skill.text,
-          input.text,
-          { title: str(ticket.title), text: str(ticket.description) },
-          known,
-        ),
+        ...acknowledgementLanguageRequest(skill.text, {
+          title: str(ticket.title),
+          text: str(ticket.description),
+        }),
         model: values.model,
         source: 'nocosupport.translateAck',
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(ACKNOWLEDGEMENT_TIMEOUT_MS),
       });
-      const result = parseAcknowledgement(text);
-      await this.finish(id, 'succeeded', null, result);
-      return result.text;
+      const language = parseAcknowledgementLanguage(text);
+      await this.finish(id, 'succeeded', null, { language });
+      return language;
     } catch (error) {
       const code = failureCodeOf(error);
       this.logger.warn(
@@ -534,11 +532,59 @@ export class SupportAgentService {
           code,
           error: error instanceof Error ? error.message : String(error),
         },
-        'An acknowledgement could not be translated; it goes as written.',
+        "A new ticket's language could not be found; its acknowledgement goes in the team's language.",
       );
       await this.finish(id, 'failed', code);
       return null;
     }
+  }
+
+  /**
+   * An acknowledgement a person changed in one language, translated into each of `targets`, for them to check before
+   * saving: at once, while they wait, each language on its own so one that fails leaves the others. Changes nothing.
+   * No run is recorded, as there is no ticket to record it on. Needs the agents on and a model.
+   */
+  async translateAcknowledgementText(input: {
+    readonly text: string;
+    readonly targets: readonly string[];
+  }): Promise<{
+    readonly texts: Record<string, string>;
+    readonly failed: readonly string[];
+  }> {
+    const { values } = await readSetting(this.root(), 'agent');
+    if (!values.enabled) throw new ReplyTranslationFailed('agentDisabled');
+    if (!values.model) throw new ReplyTranslationFailed('config');
+    const model = values.model;
+    const skill = await this.skill('reply-translation');
+    const results = await Promise.all(
+      input.targets.map(async (target) => {
+        try {
+          const { text } = await this.gateway().generate({
+            ...acknowledgementTextRequest(skill.text, input.text, target),
+            model,
+            source: 'nocosupport.translateAck',
+            maxOutputTokens: MOST_OUTPUT_TOKENS,
+            signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+          });
+          return [target, parseAcknowledgementText(text, input.text)] as const;
+        } catch (error) {
+          this.logger.warn(
+            {
+              target,
+              error: error instanceof Error ? error.message : String(error),
+            },
+            'An acknowledgement could not be translated.',
+          );
+          return [target, null] as const;
+        }
+      }),
+    );
+    return {
+      texts: Object.fromEntries(
+        results.flatMap(([target, text]) => (text ? [[target, text]] : [])),
+      ),
+      failed: results.flatMap(([target, text]) => (text ? [] : [target])),
+    };
   }
 
   /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */

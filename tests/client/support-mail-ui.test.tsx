@@ -51,7 +51,12 @@ const mailbox = {
   priority: 'normal',
   tagIds: [],
   acknowledge: true,
-  ack: 'Received #{{number}}',
+  // As the server answers it: every language, these two changed, a third as shipped.
+  acks: {
+    'en-US': 'Received #{{number}}',
+    'zh-CN': '已收到 #{{number}}',
+    'ja-JP': '受け付けました #{{number}}',
+  },
   syncError: null,
 };
 const grants: Grants = {
@@ -177,13 +182,25 @@ it.each(['en-US', 'zh-CN'] as const)(
     const save = vi.fn((call: ApiCall) => ({
       data: { ...mailbox, ...(call.json as object) },
     }));
+    const translate = vi.fn((call: ApiCall) => ({
+      data: {
+        texts: {
+          'ja-JP': `翻訳 ${String((call.json as { text: string }).text)}`,
+        },
+        failed: ['ko-KR'],
+      },
+    }));
     const keys: (string | null)[] = [];
     await renderSupport(<Pages />, {
       route: '/mailboxes/box-1/edit',
       locale,
       grants,
       api: (call) =>
-        call.path === 'supportMailboxes/box-1' ? save(call) : answers(call),
+        call.path === 'supportMailboxes/box-1'
+          ? save(call)
+          : call.path === 'supportAcknowledgements/translate'
+            ? translate(call)
+            : answers(call),
       onRequest: (request) => {
         if (request.method === 'PUT')
           keys.push(request.headers.get('Idempotency-Key'));
@@ -195,18 +212,36 @@ it.each(['en-US', 'zh-CN'] as const)(
     const user = userEvent.setup();
     await user.clear(name);
     await user.type(name, 'Shared Service Desk');
-    // One message, sent as written: no language to choose.
+    // Kept per language, opened on the reader's.
+    const own = locale === 'en-US' ? 'en-US' : 'zh-CN';
+    const ack = screen.getByRole('textbox', { name: copy.mail.ackContent });
+    expect(ack).toHaveValue(mailbox.acks[own]);
     expect(
-      screen.getByRole('textbox', { name: copy.mail.ackContent }),
-    ).toHaveValue(mailbox.ack);
-    expect(
-      screen.queryByRole('combobox', { name: /language|语言/i }),
-    ).toBeNull();
+      screen.getByRole('combobox', { name: copy.acknowledgements.language }),
+    ).toBeInTheDocument();
+    // The others are translated from it only once it is changed here.
+    const translateOthers = () =>
+      screen.getByRole('button', {
+        name: new RegExp(copy.acknowledgements.translateOthers.split('{{')[0]!),
+      });
+    expect(translateOthers()).toBeDisabled();
+    await user.type(ack, ' ok');
+    await user.click(translateOthers());
+    await waitFor(() => expect(translate).toHaveBeenCalledOnce());
+    expect(translate.mock.calls[0]![0].json).toEqual({
+      kind: 'mail',
+      language: own,
+      text: `${mailbox.acks[own]} ok`,
+    });
     await user.click(screen.getByRole('button', { name: copy.actions.save }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    // Saved with the change and what was translated; a language that failed keeps what it said.
     expect(save.mock.calls[0]![0].json).toMatchObject({
       displayName: 'Shared Service Desk',
-      ack: mailbox.ack,
+      acks: {
+        [own]: `${mailbox.acks[own]} ok`,
+        'ja-JP': `翻訳 ${mailbox.acks[own]} ok`,
+      },
     });
     expect(keys[0]).toMatch(/^\d+\.[0-9a-f-]+$/);
     await waitFor(() =>

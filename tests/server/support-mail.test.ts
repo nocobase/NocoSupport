@@ -142,8 +142,9 @@ test('a known sender creates one email ticket; replay and an idle sweep do not w
   expect(w.sent).toHaveLength(1);
   expect(w.sent[0]).toMatchObject({
     subject: `[#${ticket.number}] Help with login`,
+    // As shipped, in the team's working language, Chinese unless set: the customer's is not known here.
     text: expect.stringContaining(
-      `We have received your message and opened ticket #${ticket.number} for it.`,
+      `我们已收到您的邮件，并为此创建了工单 #${ticket.number}。`,
     ),
     inReplyToMessageId: mail.message.id,
     identityId: w.config.identityId,
@@ -897,7 +898,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
     w.admin,
     'PUT',
     `/supportMailboxes/${w.mailbox.id}`,
-    { ...w.config, ack: '您的编号 #{{number}}' },
+    { ...w.config, acks: { 'zh-CN': '您的编号 #{{number}}' } },
   );
   expect(saved.status).toBe(200);
   const message = w.message({
@@ -923,7 +924,7 @@ test('HTML-only mail keeps its complete visible body as plain text', async ({
   );
 });
 
-test('an acknowledgement goes in the language the translator gives, and as written when it gives none or fails', async ({
+test('an acknowledgement goes as kept in the language the customer reads, and in the team’s when that is not known or none of the twelve', async ({
   testApp,
 }) => {
   const w = await world(testApp, { ack: true });
@@ -931,13 +932,26 @@ test('an acknowledgement goes in the language the translator gives, and as writt
     w.admin,
     'PUT',
     `/supportMailboxes/${w.mailbox.id}`,
-    { ...w.config, ack: '您的编号 #{{number}}' },
+    {
+      ...w.config,
+      acks: {
+        'zh-CN': '您的编号 #{{number}}',
+        'en-US': 'Your ticket #{{number}}',
+      },
+    },
   );
   expect(saved.status).toBe(200);
-  const asked: { ticketId: string; text: string }[] = [];
-  w.service.translateAcknowledgementsWith(async (input) => {
-    asked.push(input);
-    return input.text.replace('您的编号', 'Your ticket');
+  // Every language comes back: those changed as written, the others as shipped.
+  expect(Object.keys(saved.body.data.acks)).toHaveLength(12);
+  expect(saved.body.data.acks['en-US']).toBe('Your ticket #{{number}}');
+  expect(saved.body.data.acks['ja-JP']).toContain('#{{number}}');
+  expect(saved.body.data).not.toHaveProperty('ack');
+
+  const asked: string[] = [];
+  let language: string | null = 'en-GB';
+  w.service.languageAcknowledgementsWith((ticketId) => {
+    asked.push(ticketId);
+    return Promise.resolve(language);
   });
   const first = w.message({ text: 'Hello, the export fails.' });
   await w.poll();
@@ -945,20 +959,49 @@ test('an acknowledgement goes in the language the translator gives, and as writt
     messageId: first.message.id,
   });
   const [ticket] = await w.rows('tickets', { id: String(link!.ticketId) });
-  expect(asked).toEqual([
-    { ticketId: String(ticket!.id), text: `您的编号 #${ticket!.number}` },
-  ]);
+  expect(asked).toEqual([String(ticket!.id)]);
+  // British English reads the English one, as written: nothing is translated.
   expect(w.sent[0]!.text).toMatch(
     new RegExp(`^Your ticket #${ticket!.number}\\n`, 'u'),
   );
 
-  // No translation, or a translator that throws: the acknowledgement as written.
-  w.service.translateAcknowledgementsWith(() =>
+  // A language kept as shipped goes as shipped; Traditional Chinese by its script.
+  language = 'ja';
+  w.message({ text: 'エクスポートできません。', subject: 'Japanese' });
+  await w.poll();
+  expect(w.sent.at(-1)!.text).toMatch(
+    /^お世話になっております。\n\nお問い合わせ.+チケット #\d+ を作成しました。/u,
+  );
+  language = 'zh-Hant';
+  w.message({ text: '無法匯出。', subject: 'Traditional' });
+  await w.poll();
+  expect(w.sent.at(-1)!.text).toMatch(/建立了工單 #\d+。/u);
+
+  // None of the twelve, none found, or a failure: the team's, Chinese here.
+  for (const [next, subject] of [
+    ['sw', 'Swahili'],
+    [null, 'Unknown'],
+  ] as const) {
+    language = next;
+    w.message({ text: 'Another question.', subject });
+    await w.poll();
+    expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+  }
+  w.service.languageAcknowledgementsWith(() =>
     Promise.reject(new Error('down')),
   );
-  w.message({ text: 'Another question.', subject: 'Another' });
+  w.message({ text: 'Once more.', subject: 'Failing' });
   await w.poll();
   expect(w.sent.at(-1)!.text).toMatch(/^您的编号 #\d+\n/u);
+  // What was kept is only what was changed, so a later release's texts reach the others.
+  const [row] = await w.rows('supportMailboxes', { id: w.mailbox.id });
+  expect(
+    Object.keys(
+      typeof row!.acks === 'string'
+        ? (JSON.parse(row!.acks) as object)
+        : (row!.acks as object),
+    ).sort(),
+  ).toEqual(['en-US', 'zh-CN']);
 });
 
 test('a reply joins its ticket with what it newly says, the earlier mail it quotes hidden; a forwarded mail opening one keeps it all', async ({
@@ -1993,9 +2036,19 @@ test('mailbox administrators can create and choose dedicated service identities 
     id: created.body.data.id,
     name: 'Shared mail identity',
   });
-  expect(
-    (await send(w.admin, 'GET', '/supportMailboxes/defaults')).status,
-  ).toBe(200);
+  // The tags a new ticket may get, each with its colour, as the form draws them.
+  const tag = await send(w.admin, 'POST', '/tags', {
+    name: `Mail ${w.num}`,
+    color: 'teal',
+  });
+  expect(tag.status).toBe(201);
+  const defaults = await send(w.admin, 'GET', '/supportMailboxes/defaults');
+  expect(defaults.status).toBe(200);
+  expect(defaults.body.data.tags).toContainEqual({
+    id: tag.body.data.id,
+    name: `Mail ${w.num}`,
+    color: 'teal',
+  });
 });
 
 test('native message and attachment reads complete outside the business transaction when claiming', async ({

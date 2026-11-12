@@ -1039,6 +1039,20 @@ const enUS = {
       ticketGone: 'The ticket was deleted.',
     },
   },
+  acknowledgements: {
+    language: 'Language',
+    translateOthers: 'Translate the others from {{language}}',
+    translateOthersHint:
+      'Translates this text into the other 11 languages, replacing what they say now; saved with the form.',
+    translated:
+      'Translated the other languages from {{language}}. Save to keep them.',
+    partlyTranslated:
+      'These were not translated and keep what they said: {{languages}}',
+    unavailable:
+      'Turn the agents on and choose a model in the Agent settings to translate.',
+    failed: 'Could not translate. Try again later.',
+    separator: ', ',
+  },
   webForm: {
     title: 'Web form',
     description:
@@ -1053,12 +1067,9 @@ const enUS = {
     mailboxRequired: 'Choose a mailbox before opening the form',
     acknowledge: 'Acknowledgement',
     ackHint:
-      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. With customer messages translated, it is translated into their language before it is sent, and sent as written when that cannot be done.',
+      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. It is kept in 12 languages, and they are sent the one in their language; when their language cannot be told, the one in the team’s working language.',
     sendAck: 'Send an acknowledgement once the ticket is made',
     ackContent: 'Message',
-    ackRequired: 'Write the acknowledgement',
-    defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     address: 'Address of the form',
     addressHint:
       'Link to this from your website or a help page. It takes no attachments.',
@@ -1316,6 +1327,7 @@ const enUS = {
     companyService: 'Use the company’s service',
     priority: 'Priority',
     tags: 'Tags',
+    noTags: 'No tags',
     ignoredSenders: 'Ignored senders',
     ignoredSendersHint:
       'Mail from these senders goes straight to Ignored instead of pending mail. Mail from your contacts always comes through.',
@@ -1324,14 +1336,12 @@ const enUS = {
       'One per line: a full address such as alerts@vendor.com, or @domain such as @newsletter.com for every address at that domain (not its subdomains).',
     ignoredSendersInvalid: 'Not an address or @domain: {{lines}}',
     ackHint:
-      'Optionally confirm receipt of a new mail with its ticket’s number; the web form’s acknowledgement is set with the web form. With customer messages translated, it is translated into the language the customer wrote in before it is sent, and sent as written when that cannot be done.',
+      'Optionally confirm receipt of a new mail with its ticket’s number. It is kept in 12 languages, and the customer is sent the one in the language they wrote in; when that cannot be told, the one in the team’s working language.',
     sendAck: 'Send an acknowledgement for new tickets',
     ackOn: 'Sent for new tickets',
     ackOff: 'Not sent',
     ackContent: 'Message',
     numberHint: 'Use {{number}} for the ticket number.',
-    defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     connect: 'Connect mailbox',
     connectHint:
       'Connect the mailbox first, then set the sender name, ticket defaults and acknowledgement.',

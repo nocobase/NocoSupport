@@ -141,15 +141,17 @@ it('will not open the form without a mailbox, and sends the version it read', as
     await screen.findByText('Choose a mailbox before opening the form'),
   ).toBeTruthy();
 
-  await user.click(screen.getByRole('combobox'));
+  await user.click(
+    screen.getByRole('combobox', { name: enUS.webForm.mailbox }),
+  );
   await user.click(
     await screen.findByRole('option', { name: 'Help <help@acme.test>' }),
   );
   // The choice reads as the mailbox, not as its ID.
   expect(
-    await within(screen.getByRole('combobox')).findByText(
-      'Help <help@acme.test>',
-    ),
+    await within(
+      screen.getByRole('combobox', { name: enUS.webForm.mailbox }),
+    ).findByText('Help <help@acme.test>'),
   ).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
@@ -165,9 +167,9 @@ it('will not open the form without a mailbox, and sends the version it read', as
     values: {
       enabled: true,
       mailboxId: 'm1',
-      // Never written yet: off, with the suggested words to start from.
+      // Never written yet: off, with the texts as shipped, which the server answers.
       acknowledge: false,
-      ack: enUS.webForm.defaultAck,
+      acks: {},
     },
   });
 });

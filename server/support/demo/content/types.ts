@@ -2,6 +2,7 @@
 // tell the same story: the same keys, relations and timing, translated). Times are hours relative to the import, so
 // SLA timers, due dates and service terms look alive whenever it is imported.
 
+import type { AckLanguage } from '../../acknowledgements.js';
 import type { Priority, TagColor } from '../../values.js';
 
 export const DEMO_LANGUAGES = ['zh-CN'] as const;
@@ -158,8 +159,11 @@ export interface DemoTriage {
 export interface DemoMailbox {
   readonly address: string;
   readonly displayName: string;
-  /** The acknowledgement a new ticket from mail is sent; `{{number}}` is its number. */
-  readonly ack: string;
+  /**
+   * The acknowledgement a new ticket from mail is sent, in the languages the demo words its own; the others are as
+   * shipped. `{{number}}` is its number.
+   */
+  readonly acks: Readonly<Partial<Record<AckLanguage, string>>>;
   /** Senders whose mail goes straight to ignored mail: addresses, or `@domain`. */
   readonly ignoredSenders: readonly string[];
 }

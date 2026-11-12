@@ -30,16 +30,20 @@ import {
   FieldDescription,
   FieldError,
 } from '#components/ui/field';
-import { Checkbox } from '#components/ui/checkbox';
+import { PropertyMultiSelect } from '#components/property-fields';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 import { Spinner } from '#components/ui/spinner';
 import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
 import { useSettingsLeave } from '../../settings/hooks.js';
+import { AckEditor } from '../ack-editor.js';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
+import { PriorityMark, TagBadge } from '../badges.js';
+import type { TagRef } from '../tickets/types.js';
 import type { Named } from '../types.js';
+import { usePropertyLabels } from '../use-property-labels.js';
 import { PRIORITIES } from '../values.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
@@ -100,8 +104,8 @@ export default function MailboxEditor() {
               tagIds: [],
               ignoredSenders: [],
               acknowledge: true,
-              // In the administrator's language; whatever language it is changed to is what customers get.
-              ack: t('mail.defaultAck', { number: '{{number}}' }),
+              // As shipped in every language until someone changes one.
+              acks: {},
               syncError: null,
             }
           }
@@ -244,9 +248,26 @@ function MailboxForm({
     );
     return servers.data?.data.find((s) => s.key === account?.provider.name);
   })();
-  const defaults = useListData<{ data: { services: Named[]; tags: Named[] } }>(
-    'supportMailboxes/defaults',
-  );
+  const defaults = useListData<{
+    data: {
+      services: Named[];
+      tags: TagRef[];
+      acks: Readonly<Record<string, string>>;
+    };
+  }>('supportMailboxes/defaults');
+  const labels = usePropertyLabels();
+  // Each tag as tickets show it, its icon in its colour; one the mailbox keeps that is no longer offered still reads
+  // as its id, to be taken off.
+  const tagOptions = [
+    ...(defaults.data?.data.tags ?? []).map((tag) => ({
+      value: tag.id,
+      label: tag.name,
+      render: <TagBadge tag={tag} />,
+    })),
+    ...draft.tagIds
+      .filter((id) => !defaults.data?.data.tags.some((tag) => tag.id === id))
+      .map((id) => ({ value: id, label: id, disabled: true })),
+  ];
   const update = <K extends keyof Mailbox>(key: K, value: Mailbox[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
   async function save(again?: Mailbox) {
@@ -536,34 +557,27 @@ function MailboxForm({
                 options={PRIORITIES.map((p) => ({
                   value: p,
                   label: t(`services.priority.${p}`),
+                  icon: <PriorityMark priority={p} />,
                 }))}
                 onChange={(v) => update('priority', v as Mailbox['priority'])}
                 disabled={locked}
               />
+              {/* The tags as the ticket page picks them, a dropdown of the tags in their colours. */}
               <Field data-wide>
-                <FieldLabel>{t('mail.tags')}</FieldLabel>
-                <div className='flex flex-wrap gap-4'>
-                  {defaults.data?.data.tags.map((tag) => (
-                    <label
-                      key={tag.id}
-                      className='flex items-center gap-2 text-sm'
-                    >
-                      <Checkbox
-                        checked={draft.tagIds.includes(tag.id)}
-                        disabled={locked}
-                        onCheckedChange={(v) =>
-                          update(
-                            'tagIds',
-                            v
-                              ? [...draft.tagIds, tag.id]
-                              : draft.tagIds.filter((id) => id !== tag.id),
-                          )
-                        }
-                      />
-                      {tag.name}
-                    </label>
-                  ))}
-                </div>
+                <FieldLabel htmlFor='mail-default-tags'>
+                  {t('mail.tags')}
+                </FieldLabel>
+                <PropertyMultiSelect
+                  id='mail-default-tags'
+                  aria-label={t('mail.tags')}
+                  labels={labels}
+                  options={tagOptions}
+                  plain={false}
+                  placeholder={t('mail.noTags')}
+                  value={draft.tagIds}
+                  disabled={locked || !defaults.data}
+                  onChange={(value) => update('tagIds', value)}
+                />
               </Field>
             </FieldGroup>
           </div>
@@ -627,23 +641,14 @@ function MailboxForm({
                 />
                 <FieldLabel htmlFor='mail-ack'>{t('mail.sendAck')}</FieldLabel>
               </Field>
-              <Field>
-                <FieldLabel htmlFor='mail-ack-text'>
-                  {t('mail.ackContent')}
-                </FieldLabel>
-                <Textarea
-                  id='mail-ack-text'
-                  rows={3}
-                  required
-                  maxLength={10000}
-                  value={draft.ack}
-                  disabled={locked}
-                  onChange={(e) => update('ack', e.target.value)}
-                />
-                <FieldDescription>
-                  {t('mail.numberHint', { number: '{{number}}' })}
-                </FieldDescription>
-              </Field>
+              {/* The shipped texts under what this mailbox changed, so a new one starts from them. */}
+              <AckEditor
+                kind='mail'
+                label={t('mail.ackContent')}
+                texts={{ ...defaults.data?.data.acks, ...draft.acks }}
+                disabled={locked}
+                onChange={(acks) => update('acks', acks)}
+              />
             </FieldGroup>
           </div>
         </Section>

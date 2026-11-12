@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
+import { AckTexts } from './acknowledgements.js';
+
 import { parseJson, toDate } from './ticket-rows.js';
 import { PRIORITIES } from './values.js';
 
@@ -120,8 +122,10 @@ export const WebFormSettings = z.strictObject({
    * mailbox: the form's own, apart from the mailbox's for mail, which answers people who wrote rather than filled in.
    */
   acknowledge: z.boolean().default(false),
-  /** Its text, `{{number}}` the ticket's number; empty sends nothing. */
+  /** The one text kept before they were kept per language; read only until the form is saved again. */
   ack: z.string().max(10000).default(''),
+  /** Its texts by language, `{{number}}` the ticket's number; one left out is as shipped. */
+  acks: AckTexts.default({}),
 });
 export type WebFormSettings = z.infer<typeof WebFormSettings>;
 
@@ -225,6 +229,7 @@ export const SETTINGS = {
       mailboxId: null,
       acknowledge: false,
       ack: '',
+      acks: {},
     } satisfies WebFormSettings,
   },
   uploads: {

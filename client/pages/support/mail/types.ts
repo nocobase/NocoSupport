@@ -21,7 +21,8 @@ export interface Mailbox {
   /** Senders whose mail goes straight to ignored mail unless they are contacts: addresses, or `@domain`. */
   ignoredSenders: string[] | null;
   acknowledge: boolean;
-  ack: string;
+  /** The acknowledgement by language; the server answers every language, a new mailbox sends none. */
+  acks: Readonly<Record<string, string>>;
   syncError: string | null;
   /** The demo dataset's mailbox, which takes in and sends no mail. */
   demo?: boolean;

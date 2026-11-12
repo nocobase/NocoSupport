@@ -257,7 +257,7 @@ test('a person makes a ticket of it, answered by email, and the customer’s ans
   const w = await world(testApp, { ack: true });
   await openForm(w.admin, w.mailbox.id as string, {
     acknowledge: true,
-    ack: 'Form ticket #{{number}}',
+    acks: { 'zh-CN': 'Form ticket #{{number}}' },
   });
   const body = asking(w.customerEmail);
   await submit(request as Request, body);

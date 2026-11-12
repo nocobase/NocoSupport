@@ -35,6 +35,11 @@ import {
   type MailboxInput,
 } from '../../providers/support-mail/service.js';
 import { readSetting } from '../../support/settings.js';
+import {
+  AckTexts,
+  completeAcks,
+  legacyAck,
+} from '../../support/acknowledgements.js';
 import { sentRecipients } from '../../support/mail-recipients.js';
 import {
   MAILBOX_SETTINGS,
@@ -96,15 +101,18 @@ const Mailbox = z.object({
     .max(500)
     .default([]),
   acknowledge: z.boolean().default(false),
-  // Sent as written, in whatever language it is written in. The page fills it in the administrator's language.
-  ack: z
-    .string()
-    .min(1)
-    .max(10000)
-    .default(
-      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.',
-    ),
+  // The acknowledgement in each of the twelve languages, sent in the customer's as written; a language left out, or
+  // left empty, is as shipped. Returned with every language.
+  acks: AckTexts.default({}),
 });
+/**
+ * A mailbox as the API shows it: its acknowledgement in every language, the one text it kept before standing for its
+ * own until it is saved again, and not that text itself.
+ */
+function mailboxView(row: Record<string, unknown>): Record<string, unknown> {
+  const { ack, ...rest } = row;
+  return { ...rest, acks: completeAcks('mail', row.acks, legacyAck(ack)) };
+}
 const MailboxView = Mailbox.extend({
   id: Id,
   // The demo dataset's mailbox: no account behind it, so it takes in no mail and sends none.
@@ -381,7 +389,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ).map((row) => str(row.recordId)),
         );
         const data = rows.map((row) => ({
-          ...row,
+          ...mailboxView(row),
           demo: demo.has(str(row.id)),
         }));
         return c.json({ data, meta: { total: data.length } });
@@ -398,25 +406,37 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           '200': dataResponse(
             z.object({
               services: z.array(z.object({ id: Id, name: z.string() })),
-              tags: z.array(z.object({ id: Id, name: z.string() })),
+              tags: z.array(
+                z.object({ id: Id, name: z.string(), color: z.string() }),
+              ),
+              acks: AckTexts.meta({
+                description:
+                  'The acknowledgement NocoSupport ships, in each of the twelve languages, for a new mailbox.',
+              }),
             }),
           ),
           ...apiErrorResponses,
         },
       }),
       async (c) => {
+        // A tag with its colour, so the form draws it as tickets do.
         const [services, tags] = await Promise.all(
-          ['services', 'tags'].map((table) =>
+          [
+            ['services', ['id', 'name']],
+            ['tags', ['id', 'name', 'color']],
+          ].map(([table, fields]) =>
             root()
-              .repository(table)
+              .repository(table as string)
               .findMany({
                 filter: { enabled: true },
-                select: (s) => s.fields('id', 'name'),
+                select: (s) => s.fields(...(fields as string[])),
                 limit: 1000,
               }),
           ),
         );
-        return c.json({ data: { services, tags } });
+        return c.json({
+          data: { services, tags, acks: completeAcks('mail', null) },
+        });
       },
     );
     routes.get(
@@ -770,7 +790,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           });
           if (!result.replayed && result.data.enabled)
             await service().syncMailboxIdentity(str(result.data.id));
-          return c.json({ data: result.data });
+          return c.json({ data: mailboxView(result.data) });
         },
       );
     }

@@ -27,6 +27,13 @@ import {
   uploadRefusal,
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
+import {
+  ackLanguageOf,
+  type AckLanguage,
+  completeAcks,
+  legacyAck,
+  ownAcks,
+} from '../../support/acknowledgements.js';
 import { readMailRecipients } from '../../support/mail-recipients.js';
 import type { Priority } from '../../support/values.js';
 import { quotingMail, replyMail } from './mail-body.js';
@@ -186,7 +193,8 @@ export interface MailboxInput {
   priority: Priority;
   tagIds: string[];
   acknowledge: boolean;
-  ack: string;
+  /** The acknowledgement by language; a language left out is as shipped. */
+  acks: Partial<Record<AckLanguage, string>>;
   ignoredSenders: string[];
 }
 
@@ -200,35 +208,67 @@ export class SupportMailService {
   ) {}
 
   /**
-   * Puts an acknowledgement into the customer's language before it is sent: the agents' (`SupportAgentService`), set
-   * by their provider, since they depend on this service and not the other way round. Absent, or null, it goes as
-   * written.
+   * The language a ticket's customer reads, to send its acknowledgement in: the agents' (`SupportAgentService`), set by
+   * their provider, since they depend on this service and not the other way round. Absent, or null, it goes in the
+   * team's working language.
    */
-  private acknowledgementTranslator?: (input: {
-    readonly ticketId: string;
-    readonly text: string;
-  }) => Promise<string | null>;
+  private acknowledgementLanguage?: (
+    ticketId: string,
+  ) => Promise<string | null>;
 
-  translateAcknowledgementsWith(
-    translator: (input: {
-      readonly ticketId: string;
-      readonly text: string;
-    }) => Promise<string | null>,
+  languageAcknowledgementsWith(
+    language: (ticketId: string) => Promise<string | null>,
   ): void {
-    this.acknowledgementTranslator = translator;
+    this.acknowledgementLanguage = language;
   }
 
-  /** The acknowledgement in the customer's language when it can be had, else as written; never a failure. */
-  private async acknowledgementText(
-    ticketId: string,
-    text: string,
+  /** An acknowledgement's texts, by language: the web form's or a mailbox's. */
+  private async acknowledgementTexts(
+    connection: DatabaseConnection,
+    form: boolean,
+    mailbox: Row,
+  ) {
+    if (!form)
+      return completeAcks('mail', mailbox.acks, legacyAck(mailbox.ack));
+    const values = (await readSetting(connection, 'webForm')).values;
+    return completeAcks('webForm', values.acks, legacyAck(values.ack));
+  }
+
+  /** The text an acknowledgement goes in until the customer's language is known: the team's working language's. */
+  private async teamAcknowledgement(
+    connection: DatabaseConnection,
+    form: boolean,
+    mailbox: Row,
   ): Promise<string> {
-    if (!this.acknowledgementTranslator || !text.trim()) return text;
+    const team: AckLanguage =
+      ackLanguageOf(
+        (await readSetting(connection, 'agent')).values.workingLanguage,
+      ) ?? 'en-US';
+    return (await this.acknowledgementTexts(connection, form, mailbox))[team];
+  }
+
+  /**
+   * The acknowledgement in the customer's language, as kept for it, picked as the mail is put together: the text
+   * recorded with it (`fallback`, the team's) when that language is not known in time or is none of the twelve. Never
+   * translated as it is sent.
+   */
+  private async acknowledgementText(
+    ticket: Row,
+    form: boolean,
+    mailbox: Row,
+    fallback: string,
+  ): Promise<string> {
+    if (!this.acknowledgementLanguage) return fallback;
+    let tag: string | null;
     try {
-      return (await this.acknowledgementTranslator({ ticketId, text })) ?? text;
+      tag = await this.acknowledgementLanguage(str(ticket.id));
     } catch {
-      return text;
+      return fallback;
     }
+    const language = ackLanguageOf(tag);
+    if (!language) return fallback;
+    const texts = await this.acknowledgementTexts(this.root(), form, mailbox);
+    return texts[language].replaceAll('{{number}}', str(ticket.number));
   }
 
   async drain(): Promise<void> {
@@ -267,6 +307,7 @@ export class SupportMailService {
     if (previous && !input.enabled)
       return {
         ...input,
+        acks: ownAcks('mail', input.acks),
         address: str(previous.address),
         cursor: str(previous.cursor) || null,
         enabledAt: previous.enabledAt
@@ -307,6 +348,7 @@ export class SupportMailService {
     }
     return {
       ...input,
+      acks: ownAcks('mail', input.acks),
       ignoredSenders: [...new Set(input.ignoredSenders)],
       address: address(account.address),
       cursor,
@@ -1372,7 +1414,11 @@ export class SupportMailService {
       },
     });
     if (created && mailbox.acknowledge) {
-      const template = str(mailbox.ack);
+      const template = await this.teamAcknowledgement(
+        connection,
+        false,
+        mailbox,
+      );
       await this.recordDelivery(
         connection,
         ticketId,
@@ -1716,11 +1762,15 @@ export class SupportMailService {
     });
     // The form's own acknowledgement, set with the form rather than the mailbox, which only sends it.
     const form = (await readSetting(connection, 'webForm')).values;
-    if (form.acknowledge && form.ack.trim()) {
+    if (form.acknowledge) {
       const { number } = (await connection
         .repository('tickets')
         .findOne({ filter: { id: ticketId } }))!;
-      const template = form.ack;
+      const template = await this.teamAcknowledgement(
+        connection,
+        true,
+        mailbox,
+      );
       await this.recordDelivery(
         connection,
         ticketId,
@@ -1889,11 +1939,16 @@ export class SupportMailService {
             attachmentIds.push(uploaded.id);
           }
         }
-        // A reply was written in the reply box, in Markdown; an acknowledgement is the mailbox's plain text, put into the
-        // customer's language once, as the mail is put together, and kept so with it.
+        // A reply was written in the reply box, in Markdown; an acknowledgement is plain text, the one kept in the
+        // customer's language, picked once as the mail is put together and kept so with it.
         const body = key.startsWith('ack:')
           ? quotingMail(
-              await this.acknowledgementText(str(row.ticketId), str(row.text)),
+              await this.acknowledgementText(
+                ticket,
+                key.startsWith('ack:form:'),
+                mailbox,
+                str(row.text),
+              ),
               original && {
                 from: envelopeOf(original).from,
                 at: dateOf(original.receivedAt ?? original.sentAt),

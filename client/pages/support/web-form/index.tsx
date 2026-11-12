@@ -25,10 +25,10 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
-import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
+import { AckEditor } from '../ack-editor.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -39,7 +39,8 @@ interface Setting {
     readonly enabled: boolean;
     readonly mailboxId: string | null;
     readonly acknowledge?: boolean;
-    readonly ack?: string;
+    /** Every language's text, as the server answers it. */
+    readonly acks?: Readonly<Record<string, string>>;
   };
 }
 interface Mailbox {
@@ -114,21 +115,14 @@ function Form({
   const [acknowledge, setAcknowledge] = useState(
     setting.values.acknowledge ?? false,
   );
-  // Never written yet: the suggested words, in the reader's language, to start from.
-  const [ack, setAck] = useState(
-    () =>
-      setting.values.ack || t('webForm.defaultAck', { number: '{{number}}' }),
-  );
+  // Every language's text, as shipped until someone changes one.
+  const [acks, setAcks] = useState(setting.values.acks ?? {});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   async function save(): Promise<void> {
     if (enabled && !mailboxId) {
       setError(t('webForm.mailboxRequired'));
-      return;
-    }
-    if (acknowledge && !ack.trim()) {
-      setError(t('webForm.ackRequired'));
       return;
     }
     setError(undefined);
@@ -139,7 +133,7 @@ function Form({
         method: 'PUT',
         json: {
           version: setting.version,
-          values: { enabled, mailboxId, acknowledge, ack },
+          values: { enabled, mailboxId, acknowledge, acks },
         },
       });
       toaster.show({ type: 'success', title: t('webForm.saved') });
@@ -224,22 +218,13 @@ function Form({
           />
           <FieldLabel htmlFor='web-form-ack'>{t('webForm.sendAck')}</FieldLabel>
         </Field>
-        <Field>
-          <FieldLabel htmlFor='web-form-ack-text'>
-            {t('webForm.ackContent')}
-          </FieldLabel>
-          <Textarea
-            id='web-form-ack-text'
-            rows={6}
-            maxLength={10000}
-            value={ack}
-            disabled={!editable}
-            onChange={(event) => setAck(event.target.value)}
-          />
-          <FieldDescription>
-            {t('mail.numberHint', { number: '{{number}}' })}
-          </FieldDescription>
-        </Field>
+        <AckEditor
+          kind='webForm'
+          label={t('webForm.ackContent')}
+          texts={acks}
+          disabled={!editable}
+          onChange={setAcks}
+        />
         {error ? <FieldError errors={[{ message: error }]} /> : null}
         {editable ? (
           <div>

@@ -19,6 +19,8 @@ import {
   ReplyTranslationFailed,
 } from '../../providers/support-agents/service.js';
 import { foundCustomerLanguage } from '../../providers/support-agents/translate.js';
+import { MAILBOX_SETTINGS } from '../../providers/support-mail/contracts.js';
+import { ACK_LANGUAGES, AckTexts } from '../../support/acknowledgements.js';
 import {
   NEXT_STEP_KINDS,
   type NextStepKind,
@@ -46,6 +48,7 @@ import {
   AGENT_SETTINGS,
   TASKS_RESOURCE,
   TICKETS_RESOURCE,
+  WEB_FORM_SETTINGS,
 } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
@@ -1914,6 +1917,65 @@ export function agentRunRoutes(
           reason: 'TRANSLATION_FAILED',
           domain: SUPPORT_DOMAIN,
           message: 'The reply could not be translated.',
+        });
+      }
+    },
+  );
+
+  routes.post(
+    '/supportAcknowledgements/translate',
+    authenticate,
+    authorization,
+    describeRoute({
+      tags,
+      summary: 'Translate an acknowledgement into the other languages',
+      operationId: 'translateSupportAcknowledgement',
+      description: `A new ticket's acknowledgement as a person changed it in \`language\`, translated into each of the other languages it is kept in, for them to check before they save it; nothing is saved. A language the model did not translate is listed in \`failed\`. Requires \`${MAILBOX_SETTINGS}\` \`update\` for a mailbox's (\`kind\` \`mail\`), \`${WEB_FORM_SETTINGS}\` \`update\` for the web form's.`,
+      responses: {
+        '200': dataResponse(
+          z.object({
+            texts: AckTexts,
+            failed: z.array(z.enum(ACK_LANGUAGES)),
+          }),
+        ),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The agents are off (`AGENT_OFF`), or no model is chosen (`AGENT_MODEL_REQUIRED`).',
+        ),
+      },
+    }),
+    apiValidator(
+      'json',
+      z.strictObject({
+        kind: z.enum(['mail', 'webForm']),
+        language: z.enum(ACK_LANGUAGES),
+        text: z.string().trim().min(1).max(10000),
+      }),
+    ),
+    async (c) => {
+      const { kind, language, text } = c.req.valid('json');
+      await c.get('authz').require({
+        resource: {
+          type: 'settings',
+          id: kind === 'mail' ? MAILBOX_SETTINGS : WEB_FORM_SETTINGS,
+        },
+        action: 'update',
+      });
+      try {
+        const result = await service().translateAcknowledgementText({
+          text,
+          targets: ACK_LANGUAGES.filter((other) => other !== language),
+        });
+        return c.json({ data: result });
+      } catch (error) {
+        if (!(error instanceof ReplyTranslationFailed)) throw error;
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason:
+            error.code === 'config' ? 'AGENT_MODEL_REQUIRED' : 'AGENT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'Translating is not available.',
         });
       }
     },

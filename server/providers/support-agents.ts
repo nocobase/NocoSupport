@@ -57,11 +57,12 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       () => container.resolve(knowledgeToken),
       () => agents.skills,
     );
-    // An acknowledgement goes in the customer's language when translating is on (the mail depends on nothing here).
+    // An acknowledgement goes in the text kept for the customer's language, found here (the mail depends on nothing
+    // here).
     container
       .resolve(supportMailToken)
-      .translateAcknowledgementsWith((input) =>
-        container.resolve(supportAgentsToken).translateAcknowledgement(input),
+      .languageAcknowledgementsWith((ticketId) =>
+        container.resolve(supportAgentsToken).acknowledgementLanguage(ticketId),
       );
     return Promise.resolve();
   }

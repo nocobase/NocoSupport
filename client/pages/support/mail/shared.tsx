@@ -59,11 +59,21 @@ export function Choice({
 }: {
   label: string;
   value: string;
-  options: readonly { value: string; label: string }[];
+  /** `icon` is drawn before the label, in the field and in the list, as the priority's mark is. */
+  options: readonly { value: string; label: string; icon?: ReactNode }[];
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
   const id = useId();
+  const shown = (option: { label: string; icon?: ReactNode }) =>
+    option.icon ? (
+      <span className='flex min-w-0 items-center gap-2'>
+        {option.icon}
+        {option.label}
+      </span>
+    ) : (
+      option.label
+    );
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -76,13 +86,18 @@ export function Choice({
         disabled={disabled}
       >
         <SelectTrigger id={id} className='w-full'>
-          <SelectValue />
+          <SelectValue>
+            {(current: string) => {
+              const option = options.find((o) => o.value === current);
+              return option ? shown(option) : current;
+            }}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
             {options.map((o) => (
               <SelectItem key={o.value} value={o.value}>
-                {o.label}
+                {shown(o)}
               </SelectItem>
             ))}
           </SelectGroup>

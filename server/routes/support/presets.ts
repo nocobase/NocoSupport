@@ -53,6 +53,11 @@ import {
   settingHistory,
   type SettingKey,
 } from '../../support/settings.js';
+import {
+  completeAcks,
+  legacyAck,
+  ownAcks,
+} from '../../support/acknowledgements.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { activeUsers, userNames } from '../../support/tickets.js';
 import { PRIORITIES, RULE_NAME_MAX } from '../../support/values.js';
@@ -839,7 +844,17 @@ export function presetRoutes(
       : new Map<string, { id: string; name: string }>();
     return {
       key,
-      values: record.values,
+      // The web form's acknowledgement in every language, the one text it kept before standing for its own.
+      values:
+        key === 'webForm'
+          ? (() => {
+              const { ack, ...rest } = record.values as WebFormSettings;
+              return {
+                ...rest,
+                acks: completeAcks('webForm', rest.acks, legacyAck(ack)),
+              };
+            })()
+          : record.values,
       version: record.version,
       updatedAt: record.updatedAt,
       updatedBy: record.updatedById
@@ -979,10 +994,19 @@ export function presetRoutes(
             message: 'The web form needs an enabled mailbox to answer from.',
           });
       }
+      // The web form keeps the texts a person changed; the one text kept before is then read no more.
+      const values =
+        key === 'webForm'
+          ? {
+              ...(parsed.data as WebFormSettings),
+              ack: '',
+              acks: ownAcks('webForm', (parsed.data as WebFormSettings).acks),
+            }
+          : parsed.data;
       const outcome = await saveSetting(
         root(),
         key,
-        parsed.data as never,
+        values as never,
         input.version,
         userIdOf(c),
       );

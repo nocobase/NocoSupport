@@ -21,6 +21,7 @@ import type {
   DemoTicket,
   StaffKey,
 } from './content/index.js';
+import { completeAcks } from '../acknowledgements.js';
 import { track } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -60,7 +61,7 @@ export async function createDemoMailbox(
     tagIds: [],
     ignoredSenders: [...mailbox.ignoredSenders],
     acknowledge: true,
-    ack: mailbox.ack,
+    acks: { ...mailbox.acks },
     cursor: null,
     enabledAt: new Date(now.getTime() - 60 * 24 * HOUR),
     syncError: null,
@@ -196,7 +197,11 @@ export async function openedByMail(
     ticketId: input.ticketId,
     entryId: null,
     key: `ack:${rowId}`,
-    text: str(mailbox.ack).replaceAll('{{number}}', String(input.number)),
+    // In the demo's own language, as its customers write.
+    text: completeAcks('mail', mailbox.acks)['zh-CN'].replaceAll(
+      '{{number}}',
+      String(input.number),
+    ),
     at: new Date(input.at.getTime() + 60_000),
     to: input.contact,
   });

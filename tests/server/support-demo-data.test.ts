@@ -807,7 +807,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       priority: 'high',
       tagIds: [],
       acknowledge: true,
-      ack: demoMailbox.ack,
+      acks: demoMailbox.acks,
     },
   );
   expect(saved.status).toBe(200);

@@ -990,6 +990,17 @@ const zhCN: AppResource = {
       ticketGone: '工单已删除。',
     },
   },
+  acknowledgements: {
+    language: '语言',
+    translateOthers: '以{{language}}为准翻译其他语言',
+    translateOthersHint:
+      '把这份内容翻译成其他 11 种语言，替换它们现在的内容；保存后生效。',
+    translated: '已按{{language}}翻译其他语言，保存后生效。',
+    partlyTranslated: '以下语言没有翻译成功，保留原来的内容：{{languages}}',
+    unavailable: '需要先在 Agent 设置里开启 Agent 并选择模型，才能翻译。',
+    failed: '翻译失败，请稍后再试。',
+    separator: '、',
+  },
   webForm: {
     title: '网页表单',
     description:
@@ -1003,12 +1014,9 @@ const zhCN: AppResource = {
     mailboxRequired: '开放表单前请先选择邮箱',
     acknowledge: '确认邮件',
     ackHint:
-      '表单请求确认建单后，从上面选的邮箱给填写人发送带工单编号的确认邮件，和邮箱自己的确认邮件分开设置。开启“翻译客户消息”后，会翻译成填写人的语言再发送；翻译不成时按这里的原文发送。',
+      '表单请求确认建单后，从上面选的邮箱给填写人发送带工单编号的确认邮件，和邮箱自己的确认邮件分开设置。确认邮件预设了 12 种语言，按填写人的语言发送对应的一份；判断不出语言时，发送团队工作语言的那份。',
     sendAck: '建单后自动发送确认邮件',
     ackContent: '邮件内容',
-    ackRequired: '请填写确认邮件的内容',
-    defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     address: '表单地址',
     addressHint: '可以从官网或帮助页面链接到这里。表单不支持上传附件。',
     save: '保存',
@@ -1250,6 +1258,7 @@ const zhCN: AppResource = {
     companyService: '使用公司当前服务',
     priority: '优先级',
     tags: '标签',
+    noTags: '不加标签',
     ignoredSenders: '忽略的发件人',
     ignoredSendersHint:
       '这些发件人的邮件会直接进入“已忽略”，不再进入待处理。已有联系人发来的邮件不受影响。',
@@ -1258,14 +1267,12 @@ const zhCN: AppResource = {
       '每行一个：完整地址，如 alerts@vendor.com；或 @域名，如 @newsletter.com，表示该域名下的所有地址（不含子域名）。',
     ignoredSendersInvalid: '以下内容不是有效的地址或 @域名：{{lines}}',
     ackHint:
-      '收到新邮件并建单后，自动发送带工单编号的确认邮件；网页表单的确认邮件在网页表单设置里单独设置。开启“翻译客户消息”后，会翻译成客户来信的语言再发送；翻译不成时按这里的原文发送。',
+      '收到新邮件并建单后，自动发送带工单编号的确认邮件。确认邮件预设了 12 种语言，按客户来信的语言发送对应的一份；判断不出语言时，发送团队工作语言的那份。',
     sendAck: '新工单自动发送确认邮件',
     ackOn: '建单后自动发送',
     ackOff: '不发送',
     ackContent: '邮件内容',
     numberHint: '使用 {{number}} 插入工单编号。',
-    defaultAck:
-      'Hello,\n\nThank you for contacting us. We have received your message and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nBest regards,\nSupport Team\n\nThis is an automatic confirmation.',
     connect: '连接邮箱',
     connectHint: '先连接邮箱，再设置发件人名称、新工单默认值和确认邮件。',
     authorizeFailed: '登录授权没有完成，邮箱还没有连接，请重试。',

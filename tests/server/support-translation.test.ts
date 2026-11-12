@@ -148,7 +148,7 @@ async function world(testApp: TestApp) {
     });
     expect(saved.status).toBe(200);
   };
-  return { lead, agent, nobody, newTicket, turn };
+  return { admin, lead, agent, nobody, newTicket, turn };
 }
 
 const answer = (value: Record<string, unknown>) => ({
@@ -552,7 +552,7 @@ test('with translating off a reply is not translated', async ({ testApp }) => {
   expect(refused.body.error.reason).toBe('AGENT_OFF');
 });
 
-test('an acknowledgement goes in the customer’s language, and as written when it cannot be had', async ({
+test('a new ticket’s acknowledgement goes in the language its customer reads, found once when the ticket does not know it; nothing is translated', async ({
   app,
   testApp,
 }) => {
@@ -563,67 +563,38 @@ test('an acknowledgement goes in the customer’s language, and as written when 
     'Hi, the sign-in page keeps spinning.',
   );
   const service = app.container.resolve(supportAgentsToken);
-  const runs = () =>
+  const runs = (id: string) =>
     app.container
       .resolve(databaseManagerToken)
       .connection()
       .query.selectFrom('supportAgentRuns')
       .select(['status', 'failureCode'])
-      .where('ticketId', '=', ticketId)
+      .where('ticketId', '=', id)
       .where('capability', '=', 'translateAck')
       .orderBy('id')
       .execute();
 
-  // Its language not known yet: found in what the customer wrote.
+  // Its language not known yet: found in what the customer wrote, and only that is asked.
   model.requests.length = 0;
-  model.answer = {
-    text: JSON.stringify({
-      language: 'en',
-      text: 'Thank you. We have opened ticket #12.',
-    }),
-  };
-  expect(
-    await service.translateAcknowledgement({
-      ticketId,
-      text: '感谢来信，我们已创建工单 #12。',
-    }),
-  ).toBe('Thank you. We have opened ticket #12.');
-  expect(JSON.stringify(model.requests[0]?.messages)).toContain(
-    'the sign-in page keeps spinning',
-  );
+  model.answer = { text: JSON.stringify({ language: 'en' }) };
+  expect(await service.acknowledgementLanguage(ticketId)).toBe('en');
+  const asked = JSON.stringify(model.requests[0]?.messages);
+  expect(asked).toContain('the sign-in page keeps spinning');
+  expect(asked).not.toContain('acknowledgement');
 
-  // Once the ticket knows it, that language, and what the customer wrote is not asked again.
+  // Once the ticket knows it, that language, without asking.
   await send(agent, 'PUT', `/tickets/${ticketId}/customerLanguage`, {
     language: 'ja',
   });
   model.requests.length = 0;
-  model.answer = {
-    text: JSON.stringify({
-      language: 'ja',
-      text: 'チケット #12 を作成しました。',
-    }),
-  };
-  expect(
-    await service.translateAcknowledgement({
-      ticketId,
-      text: '感谢来信，我们已创建工单 #12。',
-    }),
-  ).toBe('チケット #12 を作成しました。');
-  const asked = JSON.stringify(model.requests[0]?.messages);
-  expect(asked).toContain('Japanese');
-  expect(asked).not.toContain('the sign-in page keeps spinning');
+  expect(await service.acknowledgementLanguage(ticketId)).toBe('ja');
+  expect(model.requests).toEqual([]);
 
-  // A model that answers nothing leaves it as written, the run saying why.
+  // A model that answers nothing gives none, the run saying why.
+  const other = await newTicket('Export', 'The export fails.');
   model.answer = { text: 'no json' };
-  expect(
-    await service.translateAcknowledgement({
-      ticketId,
-      text: '感谢来信，我们已创建工单 #12。',
-    }),
-  ).toBeNull();
-  expect(await runs()).toEqual([
-    { status: 'succeeded', failureCode: null },
-    { status: 'succeeded', failureCode: null },
+  expect(await service.acknowledgementLanguage(other)).toBeNull();
+  expect(await runs(other)).toEqual([
     { status: 'failed', failureCode: 'invalidOutput' },
   ]);
 
@@ -631,7 +602,60 @@ test('an acknowledgement goes in the customer’s language, and as written when 
   await turn({ translate: 'off' });
   model.requests.length = 0;
   expect(
-    await service.translateAcknowledgement({ ticketId, text: '感谢来信。' }),
+    await service.acknowledgementLanguage(await newTicket('Again', 'Hi.')),
   ).toBeNull();
   expect(model.requests).toEqual([]);
+});
+
+test('an acknowledgement a person changed is translated into the other languages for them to check, by who may change it', async ({
+  testApp,
+  request,
+}) => {
+  const { admin, agent, turn } = await world(testApp);
+  const body = {
+    kind: 'mail',
+    language: 'en-US',
+    text: 'Thanks, ticket #{{number}} is open.',
+  };
+  const path = '/supportAcknowledgements/translate';
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+  expect((await send(agent, 'POST', path, body)).status).toBe(403);
+
+  // The agents off: nothing to translate with.
+  await turn({ enabled: false });
+  const off = await send(admin, 'POST', path, body);
+  expect(off.status).toBe(400);
+  expect(off.body.error.reason).toBe('AGENT_OFF');
+
+  await turn();
+  model.requests.length = 0;
+  model.answer = {
+    text: JSON.stringify({ text: 'Merci, ticket #{{number}}.' }),
+  };
+  const translated = await send(admin, 'POST', path, body);
+  expect(translated.status).toBe(200);
+  // Each of the other eleven, on its own; the one it is from is left as it is.
+  expect(model.requests).toHaveLength(11);
+  expect(Object.keys(translated.body.data.texts).sort()).toEqual(
+    [
+      'zh-CN',
+      'zh-TW',
+      'ja-JP',
+      'es-ES',
+      'pt-BR',
+      'fr-FR',
+      'de-DE',
+      'vi-VN',
+      'id-ID',
+      'ko-KR',
+      'ru-RU',
+    ].sort(),
+  );
+  expect(translated.body.data.failed).toEqual([]);
+
+  // A translation that loses the ticket's number is none.
+  model.answer = { text: JSON.stringify({ text: 'Merci.' }) };
+  const lost = await send(admin, 'POST', path, body);
+  expect(lost.body.data.texts).toEqual({});
+  expect(lost.body.data.failed).toHaveLength(11);
 });
