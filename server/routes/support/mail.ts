@@ -15,6 +15,7 @@ import {
   apiErrorResponses,
   apiErrorResponse,
   dataResponse,
+  emptyResponse,
   listResponse,
   executeIdempotentMutation,
 } from '@nocobase/app-server/router';
@@ -821,6 +822,67 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         },
       );
     }
+    routes.delete(
+      '/supportMailboxes/:id',
+      permission(MAILBOX_SETTINGS, 'update'),
+      describeRoute({
+        tags,
+        summary:
+          'Remove a support mailbox that has never received or sent mail',
+        operationId: 'deleteSupportMailbox',
+        description:
+          "A mailbox that has taken in mail, carries a ticket's thread or sent a reply holds history and is only turned off (`MAILBOX_IN_USE`); one the web form answers from is refused too (`MAILBOX_WEB_FORM`). Its Mail account is disconnected with it.",
+        responses: {
+          '204': emptyResponse('The mailbox was removed.'),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const row = await root()
+          .repository('supportMailboxes')
+          .findOne({ filter: { id } });
+        if (!row) throw mailError('MAILBOX_NOT_FOUND', 'NOT_FOUND');
+        for (const table of [
+          'supportMailMessages',
+          'supportMailThreads',
+          'supportMailDeliveries',
+        ] as const) {
+          const used = await root()
+            .query.selectFrom(table)
+            .select('id')
+            .where('mailboxId', '=', id)
+            .limit(1)
+            .executeTakeFirst();
+          if (used) throw mailError('MAILBOX_IN_USE');
+        }
+        if ((await readSetting(root(), 'webForm')).values.mailboxId === id)
+          throw mailError('MAILBOX_WEB_FORM');
+        await root().transaction(async (transaction) => {
+          await transaction.query
+            .deleteFrom('supportDemoRecords')
+            .where('collection', '=', 'supportMailboxes')
+            .where('recordId', '=', id)
+            .execute();
+          await transaction.query
+            .deleteFrom('supportMailboxes')
+            .where('id', '=', id)
+            .execute();
+        });
+        // Mail's account goes with it, so it is no longer synchronized; connecting the address again makes a new one.
+        await app.container
+          .resolve(mailServiceToken)
+          .removeAccount(
+            { actorId: str(row.serviceUserId) },
+            str(row.accountId),
+          )
+          .catch(() => undefined);
+        return c.body(null, 204);
+      },
+    );
     routes.get(
       '/pendingMail',
       permission(PENDING_MAIL_SETTINGS, 'read'),

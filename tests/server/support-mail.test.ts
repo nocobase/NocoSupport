@@ -2088,6 +2088,57 @@ test('mailbox administrators can create and choose dedicated service identities 
   });
 });
 
+test('a mailbox that never received or sent mail can be deleted with its Mail account; one that has is only turned off', async ({
+  testApp,
+}) => {
+  const fresh = await world(testApp);
+  const removeAccount = vi.fn(async () => undefined);
+  Object.assign(fresh.mock, { removeAccount });
+  const path = `/supportMailboxes/${fresh.mailbox.id as string}`;
+  // Someone who may not configure mailboxes cannot delete one.
+  const username = `mailreader${fresh.num}${randomUUID().slice(0, 6)}`;
+  const password = 'Support-test-123!';
+  expect(
+    (
+      await send(fresh.admin, 'POST', '/users', {
+        username,
+        email: `${username}@example.test`,
+        name: username,
+        password,
+        roleScopes: { app: [] },
+      })
+    ).status,
+  ).toBe(201);
+  const outsider = await signIn(testApp, { username, password });
+  expect((await send(outsider, 'DELETE', path)).status).toBe(403);
+
+  const deleted = await send(fresh.admin, 'DELETE', path);
+  expect(deleted.status).toBe(204);
+  expect(
+    await fresh.rows('supportMailboxes', { id: fresh.mailbox.id }),
+  ).toEqual([]);
+  expect(removeAccount).toHaveBeenCalledWith(
+    { actorId: fresh.serviceUser.id },
+    fresh.config.accountId,
+  );
+  expect((await send(fresh.admin, 'DELETE', path)).status).toBe(404);
+
+  // Once mail came in, the mailbox holds its tickets' history and stays.
+  const used = await world(testApp);
+  used.message();
+  await used.poll();
+  const refused = await send(
+    used.admin,
+    'DELETE',
+    `/supportMailboxes/${used.mailbox.id as string}`,
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('MAILBOX_IN_USE');
+  expect(
+    await used.rows('supportMailboxes', { id: used.mailbox.id }),
+  ).toHaveLength(1);
+});
+
 test('native message and attachment reads complete outside the business transaction when claiming', async ({
   testApp,
 }) => {

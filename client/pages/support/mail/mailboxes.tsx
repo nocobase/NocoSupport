@@ -1,18 +1,31 @@
 import { useMailReason } from './use-mail-reason.js';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { PlusIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { DataTable } from '#components/data-table';
+import { RowActions } from '#components/row-actions';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 import { StatusBadge } from '#components/status-badge';
 import { useListData } from '#hooks/use-list-data';
 import { ChannelTile } from '../channels/channel-tile.js';
+import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { Mailbox } from './types.js';
@@ -25,6 +38,38 @@ export default function MailboxesPage() {
     action: 'update',
   });
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
+  const api = useApiClient();
+  const toaster = useToaster();
+  // The mailbox whose deletion is being confirmed, and why the server refused it, shown in the dialog.
+  const [deleting, setDeleting] = useState<Mailbox | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  async function remove(mailbox: Mailbox): Promise<void> {
+    setBusy(true);
+    setDeleteError(undefined);
+    try {
+      await api.request({
+        path: `supportMailboxes/${encodeURIComponent(mailbox.id)}`,
+        method: 'DELETE',
+      });
+      setDeleting(null);
+      toaster.show({ type: 'success', title: t('mail.deleted') });
+      request.reload();
+    } catch (error: unknown) {
+      const reason = reasonOf(error);
+      setDeleteError(
+        reason === 'MAILBOX_IN_USE'
+          ? t('mail.deleteInUse')
+          : reason === 'MAILBOX_WEB_FORM'
+            ? t('mail.deleteWebForm')
+            : statusOf(error) === 403
+              ? t('support.saveError.forbidden')
+              : t('mail.deleteFailed'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   // No refresh button: mail is checked every minute, so whether a mailbox's check failed is read again at that pace,
   // and at once when the page is looked at again.
   const { reload } = request;
@@ -91,6 +136,38 @@ export default function MailboxesPage() {
             ? mailReason(row.original.syncError)
             : t('mail.pollHint'),
     },
+    ...(can.can
+      ? [
+          {
+            id: 'actions',
+            meta: { className: 'w-px whitespace-nowrap' },
+            header: () => (
+              <span className='sr-only'>{t('support.actions.label')}</span>
+            ),
+            // Above the name's link, which is stretched over the row.
+            cell: ({ row }) => (
+              <div className='relative z-10 flex justify-end'>
+                <RowActions
+                  label={t('support.actions.more', {
+                    name: row.original.displayName,
+                  })}
+                  actions={[
+                    {
+                      key: 'delete',
+                      label: t('mail.deleteMailbox'),
+                      destructive: true,
+                      onClick: () => {
+                        setDeleteError(undefined);
+                        setDeleting(row.original);
+                      },
+                    },
+                  ]}
+                />
+              </div>
+            ),
+          } satisfies ColumnDef<Mailbox>,
+        ]
+      : []),
   ];
   return (
     <>
@@ -130,6 +207,44 @@ export default function MailboxesPage() {
           />
         )}
       </PageContainer>
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setDeleting(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('mail.deleteTitle', { name: deleting?.displayName ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('mail.deleteHint')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {deleteError}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
+            <Button
+              variant='destructive'
+              disabled={busy}
+              focusableWhenDisabled
+              onClick={() => {
+                if (deleting) void remove(deleting);
+              }}
+            >
+              {busy ? <Spinner data-icon='inline-start' /> : null}
+              {t('mail.deleteMailbox')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Outlet context={{ reload: request.reload }} />
     </>
   );

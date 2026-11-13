@@ -1298,6 +1298,15 @@ const zhCN: AppResource = {
     addMailbox: '添加客服邮箱',
     editMailbox: '编辑客服邮箱',
     noMailboxes: '尚未配置客服邮箱',
+    deleteMailbox: '删除',
+    deleteTitle: '删除客服邮箱“{{name}}”？',
+    deleteHint:
+      '它的邮件账号会一起断开。只有从没收发过邮件的邮箱可以删除，用过的请停用。',
+    deleted: '客服邮箱已删除',
+    deleteInUse:
+      '这个邮箱已经收发过邮件，删掉会让相关工单丢失邮件往来，只能停用。',
+    deleteWebForm: '网页表单正用这个邮箱回复，请先在网页表单设置里换一个邮箱。',
+    deleteFailed: '删除失败，请重试。',
     activationHint:
       '启用后，新收到的邮件会转成工单或进入待处理；停用后不再收信，相关工单只能写备注。启用前和停用期间的邮件都不会处理。',
     sender: '邮箱与发件人',

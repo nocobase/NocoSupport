@@ -1371,6 +1371,16 @@ const enUS = {
     addMailbox: 'Add support mailbox',
     editMailbox: 'Edit support mailbox',
     noMailboxes: 'No support mailboxes yet',
+    deleteMailbox: 'Delete',
+    deleteTitle: 'Delete the support mailbox “{{name}}”?',
+    deleteHint:
+      'Its mail account is disconnected with it. Only a mailbox that has never received or sent mail can be deleted; turn off one that has.',
+    deleted: 'Support mailbox deleted',
+    deleteInUse:
+      'This mailbox has received or sent mail, and its tickets would lose that history. Turn it off instead.',
+    deleteWebForm:
+      'The web form answers from this mailbox. Choose another one in the web form settings first.',
+    deleteFailed: 'Could not delete. Try again.',
     activationHint:
       'Once on, new mail becomes tickets or waits in pending mail; turned off, no mail is taken in and its tickets take notes only. Mail from before it was on, or from while it was off, is never taken in.',
     sender: 'Mailbox and sender',
