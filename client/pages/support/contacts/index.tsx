@@ -18,7 +18,6 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import {
   AppliedFiltersBar,
   type FilterDimension,
@@ -44,6 +43,7 @@ import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
+import { CustomersHeader } from '../customers-header.js';
 import { LoadError } from '../load-error.js';
 import { companyMark } from '../option-marks.js';
 import { ROW_STACK } from '../list-row-styles.js';
@@ -382,8 +382,9 @@ export default function ContactsPage(): ReactElement {
   };
   return (
     <PageContainer>
-      <PageHeader
-        title={t('contacts.title')}
+      {/* Customers, its contacts tab. */}
+      <CustomersHeader
+        current='contacts'
         actions={
           <>
             {loading && rows !== undefined ? (

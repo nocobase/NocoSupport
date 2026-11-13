@@ -142,7 +142,16 @@ describe('companies list', () => {
     expect(toggle.compareDocumentPosition(create)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(toggle.closest('header')).toContainElement(create);
+    // At the far end of the header, after the Customers tabs, the companies' among them.
+    const tabs = screen.getByRole('navigation', {
+      name: enUS.navigation.customers,
+    });
+    expect(tabs.compareDocumentPosition(toggle)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      within(tabs).getByRole('link', { name: /Companies/ }),
+    ).toHaveAttribute('aria-current', 'page');
     // The applied filters follow the toggle as chips, each removable.
     expect(
       screen.getByRole('button', {

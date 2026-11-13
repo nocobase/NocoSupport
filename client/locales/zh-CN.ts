@@ -1777,6 +1777,7 @@ const zhCN: AppResource = {
     support: '服务',
     companies: '公司',
     contacts: '联系人',
+    customers: '客户',
     services: '服务目录',
     myTickets: '我的工单',
     tickets: '所有工单',

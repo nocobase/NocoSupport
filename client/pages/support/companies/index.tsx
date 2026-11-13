@@ -17,7 +17,6 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import {
   AppliedFiltersBar,
   type FilterDimension,
@@ -51,6 +50,7 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { InitialAvatar } from '../initial-avatar.js';
+import { CustomersHeader } from '../customers-header.js';
 import { LoadError } from '../load-error.js';
 import type {
   CompanyListItem,
@@ -478,9 +478,9 @@ export default function CompaniesPage(): ReactElement {
   };
   return (
     <PageContainer>
-      <PageHeader
-        title={t('companies.title')}
-        // Beside the page's name in the header: create, then the filter toggle.
+      {/* Customers, its companies tab: create, then the filter toggle at the far end. */}
+      <CustomersHeader
+        current='companies'
         actions={
           <>
             {loading && rows !== undefined ? (

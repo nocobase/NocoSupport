@@ -1918,6 +1918,7 @@ const enUS = {
     support: 'Support',
     companies: 'Companies',
     contacts: 'Contacts',
+    customers: 'Customers',
     services: 'Service catalog',
     myTickets: 'My tickets',
     tickets: 'All tickets',

@@ -1,12 +1,15 @@
 import { groupFoundationNavigation } from '@nocobase/app-plugin-foundation/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { Waypoints } from 'lucide-react';
+import { UsersRound, Waypoints } from 'lucide-react';
 import {
   TICKET_STATUS_ICONS,
   TICKET_STATUSES,
 } from '../pages/support/tickets/ticket-statuses.js';
 import type { TicketView } from '../pages/support/tickets/types.js';
-import type { RouteNavigationItem } from '../routing/route-navigation.js';
+import {
+  routeKey,
+  type RouteNavigationItem,
+} from '../routing/route-navigation.js';
 
 /**
  * The settings route group: one sidebar entry opening its home page. Its direct child groups are categories on that
@@ -38,9 +41,10 @@ export function transformNavigation(
   items: RouteNavigationItem[],
   routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
-  // Application change: All tickets' views and the channels' intake are business navigation, outside System settings.
-  const organized = ticketViewNavigation(
-    intakeNavigation(organizeNavigation(items, routes)),
+  // Application change: All tickets' views and the channels' intake are business navigation, outside System settings;
+  // companies and contacts are one entry, Customers.
+  const organized = customersNavigation(
+    ticketViewNavigation(intakeNavigation(organizeNavigation(items, routes))),
   );
   const hasGuide = organized.some(
     (item) =>
@@ -412,6 +416,43 @@ const INTAKE_ROUTES = [
   'discordGroups',
   'teamsGroups',
 ] as const;
+
+/**
+ * Companies and contacts as one sidebar entry, Customers, whose pages switch between the two lists by tabs
+ * (`CustomersHeader`): the companies entry, renamed, standing for the contacts pages too; the contacts entry alone when
+ * the companies are not open to the person.
+ */
+export function customersNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const companies = items.find((item) => item.route.name === 'companies');
+  const contacts = items.find((item) => item.route.name === 'contacts');
+  const kept = companies ?? contacts;
+  if (!kept)
+    return items.map((item) => ({
+      ...item,
+      children: customersNavigation(item.children),
+    }));
+  const other = kept === companies ? contacts : undefined;
+  const merged: RouteNavigationItem = {
+    ...kept,
+    activeRouteKeys: [
+      ...(kept.activeRouteKeys ?? []),
+      ...(other ? [routeKey(other.route)] : []),
+    ],
+    route: {
+      ...kept.route,
+      navigation: {
+        ...kept.route.navigation,
+        title: 'navigation.customers',
+        icon: UsersRound,
+      },
+    },
+  };
+  return items.flatMap((item) =>
+    item === kept ? [merged] : item === other ? [] : [item],
+  );
+}
 
 /**
  * Pending mail, each group channel's groups and form requests under one Channels group: each is what a channel brought in that a
