@@ -28,7 +28,6 @@ import {
 
 import { BackButton } from '#components/back-button';
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { PropertyCard, PropertyRow } from '#components/property-fields';
@@ -72,6 +71,8 @@ import { useTicketLifecycle } from '../../tickets/options.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
+import { EntryMarkdown } from '../../attachments/entry-markdown.js';
+import { filesOutsideText } from '../../attachments/inline-files.js';
 import { useApprovalFormat } from '../format.js';
 import {
   soleApprover,
@@ -393,6 +394,10 @@ function ApprovalPageContent({
       </div>
     );
   } else {
+    const outsideText = filesOutsideText(
+      approval.files,
+      approval.description ?? '',
+    );
     body = (
       <div className='flex flex-col gap-4'>
         {request.error ? (
@@ -413,7 +418,9 @@ function ApprovalPageContent({
             <Section title={t('approvals.fields.description')}>
               {approval.description?.trim() ? (
                 <LongText lines={5}>
-                  <Markdown>{approval.description}</Markdown>
+                  <EntryMarkdown files={approval.files}>
+                    {approval.description}
+                  </EntryMarkdown>
                 </LongText>
               ) : (
                 <p className='text-sm text-muted-foreground'>
@@ -421,10 +428,11 @@ function ApprovalPageContent({
                 </p>
               )}
             </Section>
-            {approval.files?.length ? (
+            {/* The files the description does not show where it writes about them. */}
+            {outsideText?.length ? (
               <Section title={t('attachments.labels.title')}>
                 <div className='flex flex-col gap-2'>
-                  <EntryFiles files={approval.files} />
+                  <EntryFiles files={outsideText} />
                   {approval.status === 'draft' && approval.can.edit ? (
                     <p className='text-sm text-muted-foreground'>
                       {t('approvals.files.draftHint')}

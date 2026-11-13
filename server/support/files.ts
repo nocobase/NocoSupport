@@ -560,11 +560,12 @@ export async function storeCompanyLogo(
     .execute();
 }
 
+/** Copies one owner's files onto another, answering each copied file's new id by the id it was copied from. */
 export async function copyFiles(
   connection: DatabaseConnection,
   from: { ownerType: FileOwner; ownerId: string },
   to: { ownerType: FileOwner; ownerId: string; actorId: string },
-): Promise<number> {
+): Promise<ReadonlyMap<string, string>> {
   const rows = await connection.query
     .selectFrom(FILES_COLLECTION)
     .selectAll()
@@ -572,7 +573,8 @@ export async function copyFiles(
     .where('ownerId', '=', from.ownerId)
     .orderBy('createdAt', 'asc')
     .execute();
-  if (!rows.length) return 0;
+  const copied = new Map<string, string>();
+  if (!rows.length) return copied;
   const policy = (await readSetting(connection, 'uploads')).values;
   if (rows.length > policy.maxFiles)
     throw attachmentError(
@@ -585,6 +587,7 @@ export async function copyFiles(
   const now = new Date();
   for (const row of rows) {
     const id = randomUUID();
+    copied.set(str(row.id), id);
     const ext = str(row.ext);
     const key = `objects/${id}${ext ? `.${ext}` : ''}`;
     await disk.copy(str(row.key), key);
@@ -607,5 +610,5 @@ export async function copyFiles(
       })
       .execute();
   }
-  return rows.length;
+  return copied;
 }

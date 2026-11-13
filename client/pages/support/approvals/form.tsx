@@ -30,7 +30,6 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { Textarea } from '#components/ui/textarea';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
@@ -42,16 +41,14 @@ import {
   unattachableFiles,
   violatedFields,
 } from '../errors.js';
-import {
-  AttachFilesField,
-  DropHint,
-} from '../attachments/attach-files-field.js';
-import {
-  pasteFiles,
-  sendBlockedReason,
-  useFileDrop,
-} from '../attachments/drop.js';
+import { AttachFilesField } from '../attachments/attach-files-field.js';
+import { DescriptionEditor } from '../attachments/description-editor.js';
+import { sendBlockedReason } from '../attachments/drop.js';
 import { EntryFiles } from '../attachments/entry-files.js';
+import {
+  filesOutsideText,
+  inlineFileIds,
+} from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import { LoadError } from '../load-error.js';
 import { personMark } from '../option-marks.js';
@@ -60,6 +57,7 @@ import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
+import { ticketOption } from '../tasks/ticket-option.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import type { Named } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
@@ -125,8 +123,16 @@ interface ApproverChoice {
   readonly source: 'rule' | 'manual' | null;
 }
 
+/** A ticket as the picker shows it: its number before its title. */
+type TicketChoice = Named & { readonly number?: number };
+
+/** `GET /approvalTicketOptions`. */
+type TicketOptionRow = Parameters<typeof ticketOption>[0] & {
+  readonly number: number;
+};
+
 interface Values {
-  readonly ticket: Named | null;
+  readonly ticket: TicketChoice | null;
   readonly itemId: string | null;
   readonly amount: string;
   readonly description: string;
@@ -347,7 +353,6 @@ function ApprovalForm({
     keptInitial: true,
     onSessionExpired: () => setFailure('session'),
   });
-  const drop = useFileDrop(pending);
   const [filesError, setFilesError] = useState<string>();
   const { setLocked, reset: resetFiles } = pending;
   useEffect(() => {
@@ -761,13 +766,8 @@ function ApprovalForm({
         ]
       : []),
   ];
-  const fixedTicket =
-    mode.kind === 'new'
-      ? mode.ticket
-      : mode.kind === 'copy'
-        ? mode.source.ticket
-        : base?.ticket;
-  const ticketFixed = mode.kind !== 'new' || Boolean(mode.ticket);
+  // An approval keeps its ticket: started from a ticket's page, once saved, or copied for the same one.
+  const ticketLocked = mode.kind !== 'new' || Boolean(mode.ticket);
 
   // "Pick an approver" no longer applies once the rules give one: the preview answers after the field changed, so
   // the check on change (T3.3) cannot see it.
@@ -898,36 +898,36 @@ function ApprovalForm({
             <AlertDescription>{t('approvals.form.failed')}</AlertDescription>
           </Alert>
         ) : null}
-        <Field data-invalid={errors.ticket ? true : undefined}>
-          <FieldLabel htmlFor={ticketFixed ? undefined : fieldId('ticket')}>
+        {/* A row of its own: a ticket's title is long, and the item and the amount then share the next one. */}
+        <Field data-wide data-invalid={errors.ticket ? true : undefined}>
+          <FieldLabel htmlFor={fieldId('ticket')}>
             {t('approvals.fields.ticket')}
             <RequiredMark />
           </FieldLabel>
-          {ticketFixed ? (
-            <p className='text-sm break-words'>
-              {fixedTicket
-                ? `${format.ticketNumber(fixedTicket.number)} · ${fixedTicket.title}`
-                : '—'}
-            </p>
-          ) : (
-            <RemotePicker
-              id={fieldId('ticket')}
-              name='ticket'
-              path='approvalTicketOptions'
-              value={values.ticket}
-              onChange={(ticket) => set('ticket', ticket)}
-              invalid={Boolean(errors.ticket)}
-              placeholder={t('approvals.form.ticketPlaceholder')}
-              toOption={(row: {
-                id: string;
-                number: number;
-                title: string;
-              }) => ({
-                id: row.id,
-                name: `${format.ticketNumber(row.number)} · ${row.title}`,
-              })}
-            />
-          )}
+          {/* As a new task's linked tickets are picked: the number before the title, and fixed when opened from one. */}
+          <RemotePicker
+            id={fieldId('ticket')}
+            name='ticket'
+            path='approvalTicketOptions'
+            value={values.ticket}
+            onChange={(ticket) => set('ticket', ticket)}
+            invalid={Boolean(errors.ticket)}
+            disabled={ticketLocked}
+            placeholder={t('approvals.form.ticketPlaceholder')}
+            mark={(option) => {
+              const { number } = option as TicketChoice;
+              return number === undefined ? null : (
+                <span className='shrink-0 text-muted-foreground tabular-nums'>
+                  {format.ticketNumber(number)}
+                </span>
+              );
+            }}
+            // With its status after the title, as a new task's ticket options.
+            toOption={(row: TicketOptionRow) => ({
+              ...ticketOption(row, { number: format.ticketNumber }),
+              number: row.number,
+            })}
+          />
           {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
         </Field>
         <Field data-invalid={errors.item ? true : undefined}>
@@ -1000,7 +1000,6 @@ function ApprovalForm({
             aria-invalid={errors.amount ? true : undefined}
             onChange={(event) => set('amount', event.target.value)}
           />
-          <FieldDescription>{t('approvals.form.amountHint')}</FieldDescription>
           {errors.amount ? <FieldError>{errors.amount}</FieldError> : null}
         </Field>
         <Field data-invalid={errors.description ? true : undefined}>
@@ -1008,46 +1007,44 @@ function ApprovalForm({
             {t('approvals.fields.description')}
             <RequiredMark />
           </FieldLabel>
-          <Textarea
+          {/* Rich text, as a ticket's or a task's: a file pasted, dropped or added from its toolbar goes where it is
+              written about, and is one of the approval's files. */}
+          <DescriptionEditor
             id={fieldId('description')}
-            rows={6}
-            // The textarea sizes to its content; this keeps room to write (§12).
-            className='min-h-32'
+            label={t('approvals.fields.description')}
             value={values.description}
-            aria-invalid={errors.description ? true : undefined}
-            onChange={(event) => set('description', event.target.value)}
-            onPaste={pasteFiles(pending)}
+            pending={pending}
+            invalid={Boolean(errors.description)}
+            onChange={(next) => set('description', next)}
           />
-          <FieldDescription>
-            {t('approvals.form.requiredToSubmit')} ·{' '}
-            {t('approvals.form.markdownHint')}
-          </FieldDescription>
-          {errors.description ? (
-            <FieldError>{errors.description}</FieldError>
-          ) : null}
-        </Field>
-        <Field
-          {...drop.handlers}
-          data-wide
-          data-invalid={filesError ? true : undefined}
-          data-dragging={drop.dragging ? true : undefined}
-          className='rounded-lg data-dragging:outline-2 data-dragging:outline-primary data-dragging:outline-dashed'
-        >
-          <FieldLabel>{t('attachments.labels.title')}</FieldLabel>
+          {/* No field of its own for files: the editor adds them. Under it, what the text does not show: a copy's files
+              from the approval it copies, and one taken out of the text (or saved before files went in the text),
+              still the approval's until removed. */}
           {mode.kind === 'copy' && copiedIds.size > 0 ? (
             <>
-              <EntryFiles files={mode.source.files} />
+              <EntryFiles
+                files={filesOutsideText(
+                  mode.source.files,
+                  mode.source.description ?? '',
+                )}
+              />
               <FieldDescription>
                 {t('approvals.files.copyNote')}
               </FieldDescription>
             </>
           ) : null}
-          <AttachFilesField pending={pending} />
-          <DropHint dragging={drop.dragging} />
+          <AttachFilesField
+            pending={pending}
+            hideButton
+            shownElsewhere={inlineFileIds(values.description)}
+          />
           {sendBlockedReason(pending, t) ? (
             <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
           ) : null}
           {filesError ? <FieldError>{filesError}</FieldError> : null}
+          {errors.description ? (
+            <FieldError>{errors.description}</FieldError>
+          ) : null}
         </Field>
         <Field data-invalid={approverError ? true : undefined}>
           <FieldLabel htmlFor={fieldId('approver')}>
@@ -1074,12 +1071,11 @@ function ApprovalForm({
             invalid={Boolean(approverError)}
             placeholder={t('approvals.form.approverPlaceholder')}
           />
-          <div className='flex flex-col gap-1 text-sm text-muted-foreground'>
-            <span className='flex flex-col gap-1'>
-              <span>{t('approvals.form.requiredToSubmit')}</span>
+          {hint ? (
+            <div className='flex flex-col gap-1 text-sm text-muted-foreground'>
               {hint}
-            </span>
-          </div>
+            </div>
+          ) : null}
           {approverError ? <FieldError>{approverError}</FieldError> : null}
         </Field>
       </FieldGroup>
@@ -1087,13 +1083,19 @@ function ApprovalForm({
   );
 }
 
+function ticketChoice(ticket: {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+}): TicketChoice {
+  return { id: ticket.id, name: ticket.title, number: ticket.number };
+}
+
 function initialValues(mode: ApprovalFormMode): Values {
   if (mode.kind === 'copy') {
     const source = mode.source;
     return {
-      ticket: source.ticket
-        ? { id: source.ticket.id, name: source.ticket.title }
-        : null,
+      ticket: source.ticket ? ticketChoice(source.ticket) : null,
       // A disabled item is cleared by the dialog once the enabled items are known (design §3.6).
       itemId: source.item?.id ?? null,
       amount: amountInput(source.amount),
@@ -1106,9 +1108,7 @@ function initialValues(mode: ApprovalFormMode): Values {
   }
   if (mode.kind === 'new')
     return {
-      ticket: mode.ticket
-        ? { id: mode.ticket.id, name: mode.ticket.title }
-        : null,
+      ticket: mode.ticket ? ticketChoice(mode.ticket) : null,
       itemId: null,
       amount:
         mode.prefill?.amount === null || mode.prefill?.amount === undefined
@@ -1128,9 +1128,7 @@ function initialValues(mode: ApprovalFormMode): Values {
 
 function valuesOf(approval: ApprovalDetail): Values {
   return {
-    ticket: approval.ticket
-      ? { id: approval.ticket.id, name: approval.ticket.title }
-      : null,
+    ticket: approval.ticket ? ticketChoice(approval.ticket) : null,
     itemId: approval.item?.id ?? null,
     amount: amountInput(approval.amount),
     description: approval.description ?? '',

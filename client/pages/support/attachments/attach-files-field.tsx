@@ -21,6 +21,7 @@ export function AttachFilesField({
   visibility,
   hideButton = false,
   hideDone = false,
+  shownElsewhere,
   addButtonId,
   disabled = false,
 }: {
@@ -33,6 +34,8 @@ export function AttachFilesField({
   readonly hideButton?: boolean;
   /** Uploaded files show where they are used (a description's text): chips only while uploading or failed. */
   readonly hideDone?: boolean;
+  /** Uploaded files shown where they are used (a description's text), by id: no chip of their own. */
+  readonly shownElsewhere?: ReadonlySet<string>;
   readonly disabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
@@ -42,9 +45,11 @@ export function AttachFilesField({
   const addId = addButtonId ?? `${id}-add`;
   const listRef = useRef<HTMLDivElement>(null);
 
-  const listed = hideDone
-    ? pending.items.filter((item) => item.status !== 'done')
-    : pending.items;
+  const listed = pending.items.filter(
+    (item) =>
+      item.status !== 'done' ||
+      !(hideDone || (item.record && shownElsewhere?.has(item.record.id))),
+  );
   const chips = listed.map((item): PendingAttachment => ({
     key: item.key,
     name: item.name,

@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { Page, PageSize, Search } from './shared.js';
-import { AvailableTransition, FileIds, SupportFile } from './ticket-schemas.js';
+import {
+  AvailableTransition,
+  FileIds,
+  SubstatusRef,
+  SupportFile,
+} from './ticket-schemas.js';
 
 // Request and response schemas of the approvals feature's endpoints.
 
@@ -261,6 +266,7 @@ export const ApprovalTicketOption = z
     id: z.string(),
     number: z.number().int(),
     title: z.string(),
+    substatus: SubstatusRef.nullable(),
     company: Named.nullable(),
   })
   .meta({ ref: 'SupportApprovalTicketOption' });

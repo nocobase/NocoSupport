@@ -3828,7 +3828,7 @@ const enUS = {
       choose_other: 'Choose one of the {{count}} approvers set for this item.',
     },
     actions: {
-      submit: 'Submit',
+      submit: 'Submit for approval',
       approve: 'Approve',
       reject: 'Reject',
       withdraw: 'Withdraw',
@@ -3899,9 +3899,6 @@ const enUS = {
       approverNotConfigured: 'Choose one of the approvers set for this item',
       itemDisabled: 'This item is disabled; pick another',
       sourceItemDisabled: 'The original item is disabled; pick another',
-      requiredToSubmit: 'Required to submit',
-      amountHint: 'Leave empty when no amount is involved.',
-      markdownHint: 'Markdown is supported.',
       ticketPlaceholder: 'Search by ticket number or title…',
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',

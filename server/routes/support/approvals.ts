@@ -34,7 +34,7 @@ import {
   updateApprovalIf,
   type ApprovalDetailView,
 } from '../../support/approvals.js';
-import { activeUsers, byIds } from '../../support/tickets.js';
+import { activeUsers, byIds, substatusesById } from '../../support/tickets.js';
 import { attachFiles, copyFiles, detachFiles } from '../../support/files.js';
 import {
   ANY_APPROVAL_ACTION,
@@ -482,12 +482,19 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
           limit,
         });
-      const companies = await byIds(
-        root(),
-        'companies',
-        ['id', 'name'],
-        rows.map((row) => row.companyId),
-      );
+      // Each with its status, as a new task's ticket options are.
+      const [companies, substatuses] = await Promise.all([
+        byIds(
+          root(),
+          'companies',
+          ['id', 'name'],
+          rows.map((row) => row.companyId),
+        ),
+        substatusesById(
+          root(),
+          rows.map((row) => row.substatusId),
+        ),
+      ]);
       return c.json({
         data: rows.map((row) => {
           const company = companies.get(str(row.companyId));
@@ -495,6 +502,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             id: str(row.id),
             number: Number(row.number),
             title: str(row.title),
+            substatus: substatuses.get(str(row.substatusId)) ?? null,
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,
@@ -582,12 +590,28 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
               },
               me,
             );
-            if (input.copyFilesFrom)
-              await copyFiles(
+            if (input.copyFilesFrom) {
+              const copied = await copyFiles(
                 transaction,
                 { ownerType: 'approval', ownerId: input.copyFilesFrom },
                 { ownerType: 'approval', ownerId: created.id, actorId: me },
               );
+              // The copied description shows the source's files where they were written about: it now names the copies.
+              const description = input.description ?? '';
+              const renamed = description.replace(
+                /\]\(attachment:\/\/([^)\s]+)\)/gu,
+                (whole, id: string) => {
+                  const copy = copied.get(id);
+                  return copy ? `](attachment://${copy})` : whole;
+                },
+              );
+              if (renamed !== description)
+                await transaction.query
+                  .updateTable('approvals')
+                  .set({ description: renamed })
+                  .where('id', '=', created.id)
+                  .execute();
+            }
             await attachFiles(transaction, {
               fileIds: input.fileIds,
               ownerType: 'approval',

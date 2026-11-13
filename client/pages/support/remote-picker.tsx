@@ -282,7 +282,8 @@ export function RemotePicker({
             requestAnimationFrame(() => input.select());
           }}
           disabled={disabled}
-          showClear={value !== null}
+          // Nothing to clear in a field that cannot change.
+          showClear={value !== null && !disabled}
         >
           {value && mark ? (
             <InputGroupAddon align='inline-start'>

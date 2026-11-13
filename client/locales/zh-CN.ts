@@ -3574,7 +3574,7 @@ const zhCN: AppResource = {
       choose_other: '从这个事项设置的 {{count}} 位审批人中选择。',
     },
     actions: {
-      submit: '提交',
+      submit: '提交审批',
       approve: '通过',
       reject: '拒绝',
       withdraw: '撤回',
@@ -3644,9 +3644,6 @@ const zhCN: AppResource = {
       approverNotConfigured: '请从这个事项设置的审批人中选择',
       itemDisabled: '这个事项已停用，请重新选择',
       sourceItemDisabled: '原审批事项已停用，请重新选择',
-      requiredToSubmit: '提交时必填',
-      amountHint: '不填表示不涉及金额。',
-      markdownHint: '支持 Markdown。',
       ticketPlaceholder: '搜索工单编号或标题…',
       itemPlaceholder: '选择审批事项',
       approverPlaceholder: '搜索姓名…',

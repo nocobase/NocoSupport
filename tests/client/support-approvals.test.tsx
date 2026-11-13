@@ -19,6 +19,12 @@ import {
   type Grants,
 } from '../helpers/support-client.js';
 
+vi.mock('#components/rich-text-editor', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RichTextEditor: (await import('../helpers/rich-text-stand-in.js'))
+    .RichTextStandIn,
+}));
+
 // The approvals pages against the server contract (server/routes/support/approval-schemas.ts): the views as tabs, the
 // approval page with its lifecycle actions, the form, the ticket page's Approvals card and the two settings lists.
 
@@ -147,6 +153,8 @@ const api = vi.fn((call: ApiCall) => {
     return previewAnswer();
   if (call.method === 'GET' && call.path === 'approvalItems')
     return { data: items };
+  if (call.method === 'GET' && call.path === 'approvalTicketOptions')
+    return { data: [row.ticket] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/approvals')
     return { data: [{ ...row, canOpen: true }] };
   return apiError(404, 'NOT_HANDLED');
@@ -677,9 +685,11 @@ describe('new approval from a ticket', () => {
   async function fill() {
     await render('/tickets/t-1/new-approval');
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText('#1009 · Export fails'),
-    ).toBeInTheDocument();
+    // The ticket it is opened from, filled in and fixed: its number before its title.
+    const ticket = within(dialog).getByRole('combobox', { name: /Ticket/u });
+    expect(ticket).toHaveValue('Export fails');
+    expect(ticket).toBeDisabled();
+    expect(within(dialog).getByText('#1009')).toBeInTheDocument();
     await userEvent.click(
       within(dialog).getByRole('combobox', { name: /Item/u }),
     );
@@ -723,7 +733,7 @@ describe('new approval from a ticket', () => {
     );
   });
 
-  it('submits with 提交, and asks for a description first when it is empty', async () => {
+  it('submits with 提交审批, and asks for a description first when it is empty', async () => {
     createAnswer = () => ({ data: pending });
     const dialog = await fill();
     await userEvent.clear(within(dialog).getByLabelText(/Description/u));
