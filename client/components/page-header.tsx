@@ -75,7 +75,9 @@ export function PageHeader({
   const describedBy = description ? (
     <p
       className={cn(
-        'line-clamp-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:line-clamp-none',
+        // Application change: up to 4xl rather than 2xl, so a page whose parts span its width (settings cards, lists)
+        // does not have a description that stops at half of it.
+        'line-clamp-2 max-w-4xl text-sm leading-6 text-muted-foreground sm:line-clamp-none',
         // Beside a record's avatar or logo the description is the record's subtitle, set close under its name
         // (application change); a page's description keeps its distance.
         media && !compact ? 'mt-0.5' : 'mt-1 sm:mt-2',

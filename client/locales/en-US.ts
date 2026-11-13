@@ -893,6 +893,19 @@ const enUS = {
     title: 'Agent settings',
     description:
       'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It replies to customers by itself only if you let the customer agent send directly.',
+    // Each part of the page, as a card.
+    sections: {
+      basics: 'Basics',
+      team: 'Ticket assistant',
+      teamHint:
+        'Suggestions on tickets for the team, accepted or not by a person.',
+      customer: 'Customer agent',
+      reports: 'Review and insights',
+      reportsHint:
+        'Regular checks of reply quality and summaries of ticket trends, for the team only.',
+      acceptanceHint: 'How the team has answered each kind of suggestion.',
+    },
+    customerMode: 'Mode',
     enabled: 'Turn on the agent',
     enabledHint: "Ticket content is sent to the selected model's provider.",
     model: 'Model',

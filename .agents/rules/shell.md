@@ -86,7 +86,8 @@ This application departs from the template's guideline L6 at the user's request:
 - `client/routing/history-trail.ts` and its recorder `HistoryTrail` (`history-trail-tracker.tsx`, mounted once in `client/routing/app-router.tsx`) records where each history position leads, in session storage. `BackButton` goes back to the nearest earlier entry outside the current page, its tabs and its overlays, so switching tabs or opening a dialog on the page does not add stops. `RouteOverlay` marks its path with `markOverlayPath`, and the walk passes over an overlay of another page too: leaving a drawer for a record's full page, Back returns to the page beneath the drawer, without the drawer.
 - With no such entry known — the page opened directly, from a link or a new tab — it navigates to its `to` (the parent route with its remembered query by default) and replaces the history entry, as the template's button did.
 - From `sm` up, `PageHeader`'s `actions` sit on the title's line, centred on it (application change: the template sets them at the foot of the description, so a two-line description pushed them below the title); below an `overline` or `eyebrow` they move down to the title.
-- Keep the trail, the `back` slot and this placement when merging a newer template; the template's `BackButton` and `PageHeader` will not have them.
+- `PageHeader`'s description runs up to `max-w-4xl` (application change: the template stops it at `max-w-2xl`, half the width of a page whose cards or list span it).
+- Keep the trail, the `back` slot, this placement and the description's width when merging a newer template; the template's `BackButton` and `PageHeader` will not have them.
 
 The page's scrolling area in `client/layouts/app-layout.tsx` carries `app-scroll` (`client/styles.css`): a thin scrollbar whose track is `--background`, so the brand tint of `app-brand-surface` does not show through the track beside full-width bands such as the company list's pinned title row.
 

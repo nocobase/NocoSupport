@@ -225,7 +225,7 @@ it('offers sending directly only once the figures meet the bar, and says how far
 
   expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
   expect(screen.getByText(/20 went out as drafted \(67%\)/)).toBeTruthy();
-  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
   expect(
     (
       await screen.findByRole('option', { name: copy.customerLevels.auto })
@@ -236,7 +236,7 @@ it('offers sending directly only once the figures meet the bar, and says how far
   const met = settingsApi({ enabled: true, model }, { trustMet: true });
   renderSupport(<AgentSettingsPage />, { api: met, grants: lead });
   expect(await screen.findByText(copy.trust.met)).toBeTruthy();
-  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
+  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),
   );
@@ -247,6 +247,25 @@ it('offers sending directly only once the figures meet the bar, and says how far
       values: { customerAgent: 'auto', customerTrust: bar },
     });
   });
+});
+
+it('asks for the bar to send directly only once the customer agent works', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  renderSupport(<AgentSettingsPage />, {
+    api: settingsApi({ enabled: true, model }),
+    grants: lead,
+  });
+  const user = userEvent.setup();
+
+  // Off: how far the figures are is said, with nothing to set.
+  expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
+  expect(screen.queryByLabelText(copy.trust.sample)).toBeNull();
+  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
+  await user.click(
+    await screen.findByRole('option', { name: copy.customerLevels.test }),
+  );
+  expect(screen.getByLabelText(copy.trust.sample)).toBeTruthy();
+  expect(screen.getByLabelText(copy.trust.percent)).toBeTruthy();
 });
 
 it('says when sending was turned on but the figures have since fallen, and when the server refuses it', async () => {
@@ -268,7 +287,7 @@ it('says when sending was turned on but the figures have since fallen, and when 
   renderSupport(<AgentSettingsPage />, { api: refused, grants: lead });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('combobox', { name: copy.customerAgent }),
+    await screen.findByRole('combobox', { name: copy.customerMode }),
   );
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),

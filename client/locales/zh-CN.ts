@@ -847,6 +847,17 @@ const zhCN: AppResource = {
     title: 'Agent 设置',
     description:
       '开启后，Agent 会分析新工单并提出建议，由人决定是否采用。只有你允许客户 Agent 直接发送时，它才会自己回复客户。',
+    // Each part of the page, as a card.
+    sections: {
+      basics: '基础',
+      team: '工单助手',
+      teamHint: '在工单上给团队提建议，由人决定是否采用。',
+      customer: '客户 Agent',
+      reports: '质检与洞察',
+      reportsHint: '定期检查回复质量、汇总工单趋势，结果只给团队看。',
+      acceptanceHint: '团队对 Agent 每类建议的处理结果。',
+    },
+    customerMode: '工作方式',
     enabled: '开启 Agent',
     enabledHint: '工单内容会发给所选模型的服务商。',
     model: '模型',
