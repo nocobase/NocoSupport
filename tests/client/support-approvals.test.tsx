@@ -280,7 +280,7 @@ describe('approvals list', () => {
       expect(screen.getByTestId('location')).toHaveTextContent('status=all'),
     );
     expect(
-      await screen.findByRole('link', { name: 'A-12' }),
+      await screen.findByRole('link', { name: 'Refund' }),
     ).toBeInTheDocument();
     // The Filters menu then counts the status, shown as a chip that reads All statuses.
     expect(
@@ -293,7 +293,7 @@ describe('approvals list', () => {
 
   it('filters through the header menu by status and item, with no text search', async () => {
     await render('/approvals/all');
-    await screen.findByRole('link', { name: 'A-12' });
+    await screen.findByRole('link', { name: 'Refund' });
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     const filters = screen.getByRole('button', {
@@ -365,16 +365,74 @@ describe('approvals list', () => {
     ).toHaveLength(1);
   });
 
-  it('lists rows with the number as the link, item, amount and status in words', async () => {
+  it('lists rows as the tasks list does: the item opens the approval, with its number, amount and status in words', async () => {
     await render('/approvals/all');
-    const link = await screen.findByRole('link', { name: 'A-12' });
+    const link = await screen.findByRole('link', { name: 'Refund' });
     expect(link).toHaveAttribute('href', '/approvals/all/a-1');
-    const cells = link.closest('tr')!;
-    expect(within(cells).getByText('Refund')).toBeInTheDocument();
+    const cells = link.closest('li')!;
+    expect(within(cells).getByText('A-12')).toBeInTheDocument();
     expect(within(cells).getByText('1,200.00')).toBeInTheDocument();
+    // Its ticket opens the ticket.
     expect(
-      within(cells).getByText(enUS.approvals.status.pending),
+      within(cells).getByRole('link', { name: /Export fails/u }),
     ).toBeInTheDocument();
+    // Its status as the mark before its number, named for screen readers.
+    expect(
+      within(cells).getByRole('img', { name: enUS.approvals.status.pending }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens New approval at the head of the list, as New task, and saves a draft from there', async () => {
+    createAnswer = () => ({ data: draft });
+    await render('/approvals/all');
+    await screen.findByRole('link', { name: 'Refund' });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.approvals.new }),
+    );
+    const form = screen.getByRole('group', { name: enUS.approvals.new });
+    // Any ticket the person handles, picked by number or title.
+    await userEvent.type(
+      within(form).getByRole('combobox', { name: /Ticket/u }),
+      'Export',
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Export fails/u }),
+    );
+    await userEvent.click(
+      within(form).getByRole('combobox', { name: /Item/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Refund' }),
+    );
+    await userEvent.type(
+      within(form).getByLabelText(/Description/u),
+      'Refund the March fee.',
+    );
+    await userEvent.click(
+      within(form).getByRole('button', {
+        name: enUS.approvals.actions.saveDraft,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'approvals',
+          json: expect.objectContaining({
+            ticketId: 't-1',
+            itemId: 'i-refund',
+            description: 'Refund the March fee.',
+            submit: false,
+          }),
+        }),
+      ),
+    );
+    // Saved, it folds back into its row.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: enUS.approvals.new }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('explains that the viewer may open no view, and asks for nothing', async () => {

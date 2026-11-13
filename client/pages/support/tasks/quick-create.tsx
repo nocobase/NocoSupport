@@ -507,7 +507,8 @@ function QuickCreateForm({
               />
             </div>
           ) : null}
-          <div className='ml-auto flex shrink-0 items-center gap-2 self-end'>
+          {/* At the top of the row with the fields, beside the first line of the tickets as they grow. */}
+          <div className='ml-auto flex shrink-0 items-center gap-2 self-start'>
             <Button
               type='button'
               variant='ghost'

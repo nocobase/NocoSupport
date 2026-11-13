@@ -1,12 +1,14 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { StampIcon } from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 
 import { RouteDialog } from '#components/route-dialog';
@@ -83,6 +85,7 @@ import { NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, REQUEST_TEXT_MAX } from '../name-width.js';
 
 const FORM_ID = 'approval-form';
+const INLINE_FORM_ID = 'approval-inline-form';
 const SUBMIT = 'submit';
 
 export type ApprovalFormMode =
@@ -217,7 +220,7 @@ export function ApprovalFormDialog({
         <Footer state={state} submitting={submitting} blocked={blocked} />
       }
     >
-      <ApprovalForm
+      <DialogApprovalForm
         mode={mode}
         onState={setState}
         onBlocked={setBlocked}
@@ -245,6 +248,96 @@ export function ApprovalFormDialog({
         description={t('approvals.form.discardDescription')}
       />
     </RouteDialog>
+  );
+}
+
+/** The form inside its dialog, which it leaves by closing the dialog. */
+function DialogApprovalForm(
+  props: Omit<Parameters<typeof ApprovalForm>[0], 'formId' | 'close'>,
+): ReactElement {
+  const { close } = useRouteOverlay();
+  return <ApprovalForm {...props} formId={FORM_ID} close={close} />;
+}
+
+/**
+ * New approval at the head of the approvals list, as a new task is at the head of the tasks list: the same form and
+ * checks as the dialog's, its fields named by their placeholders, in rows, with Cancel, Save draft and Submit for
+ * approval at the end of the last. The ticket is any the person handles; saving folds it up.
+ */
+export function ApprovalInlineForm({
+  onCreated,
+  onClose,
+}: {
+  readonly onCreated: (approval: ApprovalDetail) => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [submitting, setSubmitting] = useState<'draft' | 'submit' | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const close = async () => onClose();
+  const disabled = submitting !== null || blocked;
+  return (
+    <div
+      role='group'
+      aria-label={t('approvals.new')}
+      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8 [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background [&_input[data-slot=input]]:bg-background'
+    >
+      <ApprovalForm
+        mode={{
+          kind: 'new',
+          onCreated: (approval, leave) => {
+            onCreated(approval);
+            void leave();
+          },
+        }}
+        formId={INLINE_FORM_ID}
+        close={close}
+        compact
+        onState={() => undefined}
+        onBlocked={setBlocked}
+        onSubmittingChange={setSubmitting}
+        onDirtyChange={() => undefined}
+        onDone={() => undefined}
+        actions={
+          <>
+            <Button
+              type='button'
+              variant='ghost'
+              disabled={submitting !== null}
+              onClick={onClose}
+            >
+              {t('actions.cancel')}
+            </Button>
+            {/* First in tree order: Enter in a field saves the draft, as in the dialog. */}
+            <Button
+              type='submit'
+              form={INLINE_FORM_ID}
+              variant='outline'
+              className='bg-background'
+              disabled={disabled}
+              focusableWhenDisabled
+            >
+              {submitting === 'draft' ? (
+                <Spinner data-icon='inline-start' />
+              ) : null}
+              {t('approvals.actions.saveDraft')}
+            </Button>
+            <Button
+              type='submit'
+              form={INLINE_FORM_ID}
+              value={SUBMIT}
+              disabled={disabled}
+              focusableWhenDisabled
+            >
+              {submitting === 'submit' ? (
+                <Spinner data-icon='inline-start' />
+              ) : null}
+              {t('approvals.actions.submit')}
+            </Button>
+          </>
+        }
+      />
+    </div>
   );
 }
 
@@ -309,6 +402,10 @@ function Footer({
 
 function ApprovalForm({
   mode,
+  formId,
+  close,
+  compact = false,
+  actions,
   onState,
   onBlocked,
   onSubmittingChange,
@@ -316,6 +413,14 @@ function ApprovalForm({
   onDone,
 }: {
   readonly mode: ApprovalFormMode;
+  /** The form's id, which its buttons and fields are named by. */
+  readonly formId: string;
+  /** Leaves the form: the dialog closes, the list's row folds up. */
+  readonly close: () => Promise<void>;
+  /** The list's inline form: fields named by their placeholders, in rows, the owner left to the approval's page. */
+  readonly compact?: boolean;
+  /** The inline form's buttons, at the end of its last row. */
+  readonly actions?: ReactNode;
   readonly onState: (state: State) => void;
   readonly onBlocked: (blocked: boolean) => void;
   readonly onSubmittingChange: (value: 'draft' | 'submit' | null) => void;
@@ -326,7 +431,6 @@ function ApprovalForm({
   const api = useApiClient();
   const toaster = useToaster();
   const format = useApprovalFormat();
-  const { close } = useRouteOverlay();
   const { session } = useAuthentication();
   const userId = session?.user.id;
   const editing = mode.kind === 'edit';
@@ -535,7 +639,7 @@ function ApprovalForm({
     'description',
     'approver',
   ] as const;
-  const fieldId = (name: (typeof order)[number]) => `${FORM_ID}-${name}`;
+  const fieldId = (name: (typeof order)[number]) => `${formId}-${name}`;
   function focusFirst(found: Errors): void {
     const first = order.find((name) => found[name]);
     if (first)
@@ -851,8 +955,15 @@ function ApprovalForm({
     );
 
   return (
-    <form id={FORM_ID} noValidate onSubmit={(event) => void submit(event)}>
-      <FieldGroup className={FIELD_GRID}>
+    <form id={formId} noValidate onSubmit={(event) => void submit(event)}>
+      <FieldGroup
+        className={
+          compact
+            ? // In rows as the tasks list's inline form: what is not a field, or its buttons, takes a row of its own.
+              'flex-row flex-wrap items-start gap-2 pl-7 [&>:not([data-slot=field]):not([data-actions])]:basis-full'
+            : FIELD_GRID
+        }
+      >
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => void send(input)}
@@ -907,8 +1018,19 @@ function ApprovalForm({
           </Alert>
         ) : null}
         {/* A row of its own: a ticket's title is long, and the item and the amount then share the next one. */}
-        <Field data-wide data-invalid={errors.ticket ? true : undefined}>
-          <FieldLabel htmlFor={fieldId('ticket')}>
+        <Field
+          data-wide
+          data-invalid={errors.ticket ? true : undefined}
+          className={
+            compact
+              ? 'order-3 w-full sm:w-auto sm:min-w-56 sm:flex-1'
+              : undefined
+          }
+        >
+          <FieldLabel
+            htmlFor={fieldId('ticket')}
+            className={compact ? 'sr-only' : undefined}
+          >
             {t('approvals.fields.ticket')}
             <RequiredMark />
           </FieldLabel>
@@ -939,8 +1061,14 @@ function ApprovalForm({
           />
           {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
         </Field>
-        <Field data-invalid={errors.item ? true : undefined}>
-          <FieldLabel htmlFor={fieldId('item')}>
+        <Field
+          data-invalid={errors.item ? true : undefined}
+          className={compact ? 'order-1 -ml-7 basis-full' : undefined}
+        >
+          <FieldLabel
+            htmlFor={fieldId('item')}
+            className={compact ? 'sr-only' : undefined}
+          >
             {t('approvals.fields.item')}
             <RequiredMark />
           </FieldLabel>
@@ -952,9 +1080,20 @@ function ApprovalForm({
           >
             <SelectTrigger
               id={fieldId('item')}
-              className='w-full'
+              // The inline form's first line, as a new task's title is: its mark, then the item, with no box.
+              className={
+                compact
+                  ? 'h-7 w-auto max-w-full gap-3 border-0 bg-transparent px-0 font-medium shadow-none hover:bg-transparent focus-visible:ring-0 dark:bg-transparent'
+                  : 'w-full'
+              }
               aria-invalid={errors.item ? true : undefined}
             >
+              {compact ? (
+                <StampIcon
+                  aria-hidden='true'
+                  className='size-4 shrink-0 text-primary'
+                />
+              ) : null}
               <SelectValue>
                 {(value: string | null) =>
                   !items ? (
@@ -997,34 +1136,50 @@ function ApprovalForm({
           ) : null}
           {errors.item ? <FieldError>{errors.item}</FieldError> : null}
         </Field>
-        <Field data-invalid={errors.amount ? true : undefined}>
-          <FieldLabel htmlFor={fieldId('amount')}>
+        <Field
+          data-invalid={errors.amount ? true : undefined}
+          className={compact ? 'order-4 w-full sm:w-32' : undefined}
+        >
+          <FieldLabel
+            htmlFor={fieldId('amount')}
+            className={compact ? 'sr-only' : undefined}
+          >
             {t('approvals.fields.amount')}
           </FieldLabel>
           <Input
             id={fieldId('amount')}
             inputMode='decimal'
             autoComplete='off'
+            placeholder={compact ? t('approvals.fields.amount') : undefined}
             value={values.amount}
             aria-invalid={errors.amount ? true : undefined}
             onChange={(event) => set('amount', event.target.value)}
           />
           {errors.amount ? <FieldError>{errors.amount}</FieldError> : null}
         </Field>
-        <Field data-invalid={errors.description ? true : undefined}>
-          <NameLabel
-            htmlFor={fieldId('description')}
-            max={REQUEST_TEXT_MAX}
-            value={values.description}
-          >
-            {t('approvals.fields.description')}
-            <RequiredMark />
-          </NameLabel>
+        <Field
+          data-invalid={errors.description ? true : undefined}
+          className={compact ? 'order-2 basis-full' : undefined}
+        >
+          {/* Named by its placeholder in the inline form, for screen readers still by its label. */}
+          <div className={compact ? 'sr-only' : 'contents'}>
+            <NameLabel
+              htmlFor={fieldId('description')}
+              max={REQUEST_TEXT_MAX}
+              value={values.description}
+            >
+              {t('approvals.fields.description')}
+              <RequiredMark />
+            </NameLabel>
+          </div>
           {/* Rich text, as a ticket's or a task's: a file pasted, dropped or added from its toolbar goes where it is
               written about, and is one of the approval's files. */}
           <DescriptionEditor
             id={fieldId('description')}
             label={t('approvals.fields.description')}
+            placeholder={
+              compact ? t('approvals.form.descriptionPlaceholder') : undefined
+            }
             value={values.description}
             pending={pending}
             invalid={Boolean(errors.description)}
@@ -1059,8 +1214,14 @@ function ApprovalForm({
             <FieldError>{errors.description}</FieldError>
           ) : null}
         </Field>
-        <Field data-invalid={approverError ? true : undefined}>
-          <FieldLabel htmlFor={fieldId('approver')}>
+        <Field
+          data-invalid={approverError ? true : undefined}
+          className={compact ? 'order-5 w-full sm:w-48' : undefined}
+        >
+          <FieldLabel
+            htmlFor={fieldId('approver')}
+            className={compact ? 'sr-only' : undefined}
+          >
             {t('approvals.fields.approver')}
             <RequiredMark />
           </FieldLabel>
@@ -1082,7 +1243,11 @@ function ApprovalForm({
               )
             }
             invalid={Boolean(approverError)}
-            placeholder={t('approvals.form.approverPlaceholder')}
+            placeholder={
+              compact
+                ? t('approvals.form.approverInline')
+                : t('approvals.form.approverPlaceholder')
+            }
           />
           {hint ? (
             <div className='flex flex-col gap-1 text-sm text-muted-foreground'>
@@ -1091,34 +1256,46 @@ function ApprovalForm({
           ) : null}
           {approverError ? <FieldError>{approverError}</FieldError> : null}
         </Field>
-        {/* The approval's owner is its ticket's: shown beside the approver, never chosen here. */}
-        <Field>
-          <FieldLabel htmlFor={`${FORM_ID}-owner`}>
-            {t('approvals.fields.owner')}
-          </FieldLabel>
-          {/* Locked, so the pointer is told why: a disabled field takes no hover of its own. */}
-          <Tooltip>
-            <TooltipTrigger render={<div />}>
-              <RemotePicker
-                id={`${FORM_ID}-owner`}
-                name='owner'
-                path='approvalApprovers'
-                value={values.ticket?.owner ?? null}
-                onChange={() => undefined}
-                disabled
-                mark={personMark}
-                placeholder={
-                  values.ticket
-                    ? t('approvals.form.noOwner')
-                    : t('approvals.form.ownerFromTicket')
-                }
-              />
-            </TooltipTrigger>
-            <TooltipContent className='max-w-64'>
-              {t('approvals.form.ownerLocked')}
-            </TooltipContent>
-          </Tooltip>
-        </Field>
+        {compact ? null : (
+          <>
+            {/* The approval's owner is its ticket's: shown beside the approver, never chosen here. */}
+            <Field>
+              <FieldLabel htmlFor={`${formId}-owner`}>
+                {t('approvals.fields.owner')}
+              </FieldLabel>
+              {/* Locked, so the pointer is told why: a disabled field takes no hover of its own. */}
+              <Tooltip>
+                <TooltipTrigger render={<div />}>
+                  <RemotePicker
+                    id={`${formId}-owner`}
+                    name='owner'
+                    path='approvalApprovers'
+                    value={values.ticket?.owner ?? null}
+                    onChange={() => undefined}
+                    disabled
+                    mark={personMark}
+                    placeholder={
+                      values.ticket
+                        ? t('approvals.form.noOwner')
+                        : t('approvals.form.ownerFromTicket')
+                    }
+                  />
+                </TooltipTrigger>
+                <TooltipContent className='max-w-64'>
+                  {t('approvals.form.ownerLocked')}
+                </TooltipContent>
+              </Tooltip>
+            </Field>
+          </>
+        )}
+        {actions ? (
+          <div
+            data-actions
+            className='order-6 ml-auto flex shrink-0 items-center gap-2 self-start'
+          >
+            {actions}
+          </div>
+        ) : null}
       </FieldGroup>
     </form>
   );

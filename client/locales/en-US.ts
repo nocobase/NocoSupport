@@ -3751,6 +3751,14 @@ const enUS = {
         'These files are copied to the new draft; remove any you don’t need in Edit after saving.',
     },
     numberLabel: 'A-{{number}}',
+    sorts: {
+      label: 'Sort',
+      'submittedAt:asc': 'Submitted first',
+      'submittedAt:desc': 'Submitted last',
+      'updatedAt:desc': 'Recently updated',
+      'number:desc': 'Newest',
+      'amount:desc': 'Amount, high to low',
+    },
     views: {
       label: 'Approval views',
       approver: 'Assigned to me',
@@ -3909,6 +3917,8 @@ const enUS = {
       ticketPlaceholder: 'Search by ticket number or title…',
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',
+      approverInline: 'Approver',
+      descriptionPlaceholder: 'Add a description…',
       noOwner: 'The ticket has no owner yet',
       ownerFromTicket: 'Shown once a ticket is chosen',
       ownerLocked: 'An approval’s owner is its ticket’s owner',

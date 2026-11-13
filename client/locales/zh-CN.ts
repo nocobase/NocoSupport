@@ -3501,6 +3501,14 @@ const zhCN: AppResource = {
       copyNote: '这些附件会复制到新审批；不需要的可以保存后在“编辑”里移除。',
     },
     numberLabel: 'A-{{number}}',
+    sorts: {
+      label: '排序',
+      'submittedAt:asc': '最早提交',
+      'submittedAt:desc': '最近提交',
+      'updatedAt:desc': '最近更新',
+      'number:desc': '最新创建',
+      'amount:desc': '金额从高到低',
+    },
     views: {
       label: '审批视图',
       approver: '我审批的',
@@ -3655,6 +3663,8 @@ const zhCN: AppResource = {
       ticketPlaceholder: '搜索工单编号或标题…',
       itemPlaceholder: '选择审批事项',
       approverPlaceholder: '搜索姓名…',
+      approverInline: '审批人',
+      descriptionPlaceholder: '添加说明…',
       noOwner: '工单还没有负责人',
       ownerFromTicket: '选择工单后显示',
       ownerLocked: '审批的负责人就是工单负责人',

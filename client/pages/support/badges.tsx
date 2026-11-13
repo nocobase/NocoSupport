@@ -3,7 +3,11 @@ import type { ReactElement } from 'react';
 import {
   ArchiveIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
   CircleDotDashedIcon,
+  CircleSlashIcon,
+  CircleXIcon,
+  ClockIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
   SignalHighIcon,
@@ -443,6 +447,37 @@ export function ApprovalStatusBadge({
     >
       {t(`approvals.status.${status}`)}
     </StatusBadge>
+  );
+}
+
+/** Each status's mark, in its badge's colour: a list row shows it before the number, as a task's row its circle. */
+const APPROVAL_STATE_MARK = {
+  draft: { icon: CircleDashedIcon, className: 'text-muted-foreground' },
+  pending: { icon: ClockIcon, className: 'text-primary' },
+  approved: { icon: CircleCheckIcon, className: 'text-(--status-success)' },
+  rejected: { icon: CircleXIcon, className: 'text-destructive' },
+  withdrawn: { icon: CircleSlashIcon, className: 'text-muted-foreground' },
+} as const satisfies Record<
+  ApprovalState,
+  { icon: LucideIcon; className: string }
+>;
+
+/** An approval's status as its mark alone, named for screen readers; the caller names it on hover. */
+export function ApprovalStatusMark({
+  status,
+  className,
+}: {
+  readonly status: ApprovalState;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { icon: Icon, className: tone } = APPROVAL_STATE_MARK[status];
+  return (
+    <Icon
+      role='img'
+      aria-label={t(`approvals.status.${status}`)}
+      className={cn('size-4 shrink-0', tone, className)}
+    />
   );
 }
 
