@@ -90,6 +90,8 @@ export default function FormRequestsPage(): ReactElement {
             onPaginationChange={setPagination}
             pageSizeOptions={[20, 50, 100]}
             emptyMessage={t('formRequests.empty')}
+            // The page's own list, ruled as the mail list and a channel's groups are.
+            variant='ruled'
           />
         )}
       </PageContainer>
