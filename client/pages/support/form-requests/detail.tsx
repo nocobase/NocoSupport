@@ -33,12 +33,19 @@ import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { ContactDetail, ReadOnlyField } from '../contact-fields.js';
 import type { Named } from '../types.js';
 import type { FormRequestDetail } from './types.js';
 
 /** Route `/form-requests/:id`: reading one request and deciding what becomes of it. */
 
 const CONVERT_FORM_ID = 'form-request-convert-form';
+/** A contact as the picker lists it, with what making the ticket may add to it. */
+type ContactChoice = Named & {
+  email: string | null;
+  phone: string | null;
+  jobTitle?: string | null;
+};
 // Labels beside their values, the pending mail drawer's columns, for the facts and the form alike; one column on a
 // phone. The form's rows are at least as tall as a field, their labels centred on it.
 const GRID =
@@ -106,8 +113,18 @@ function Body({
   const [company, setCompany] = useState<Named | null>(
     item.match?.company ?? null,
   );
-  const [contact, setContact] = useState<Named | null>(
-    item.match?.contact ?? null,
+  const [contact, setContact] = useState<ContactChoice | null>(
+    item.match
+      ? { ...item.match.contact, email: item.email, phone: null }
+      : null,
+  );
+  // What the new contact, or a chosen one that lacks them, is given: as claiming mail gives them.
+  const [phone, setPhone] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  // A chosen contact with another address is not the person who wrote: replies would go elsewhere.
+  const otherAddress = Boolean(
+    contact?.email &&
+    contact.email.trim().toLowerCase() !== item.email.trim().toLowerCase(),
   );
   const [create, setCreate] = useState(!item.match);
   const [name, setName] = useState(item.name.slice(0, 64));
@@ -262,8 +279,11 @@ function Body({
         <dd className='break-words'>{item.company ?? '—'}</dd>
         <dt className='font-medium'>{t('formRequests.fields.subject')}</dt>
         <dd className='break-words'>{item.title}</dd>
-        <dt className='font-medium'>{t('formRequests.fields.message')}</dt>
-        <dd>
+        {/* What they need, the longest of them: its label over it, across both columns. */}
+        <dt className='font-medium sm:col-span-2'>
+          {t('formRequests.fields.message')}
+        </dt>
+        <dd className='sm:col-span-2'>
           <div className='max-h-72 overflow-auto rounded-md border bg-muted/30 px-3 py-2 leading-relaxed break-words whitespace-pre-wrap'>
             {item.description}
           </div>
@@ -283,12 +303,13 @@ function Body({
           className='mt-3 flex flex-col gap-3 border-t pt-6'
           onSubmit={(event) => {
             event.preventDefault();
-            void act(
-              'convert',
-              create
+            void act('convert', {
+              ...(create
                 ? { companyId: company?.id, name: name.trim() }
-                : { contactId: contact?.id },
-            );
+                : { contactId: contact?.id }),
+              ...(phone.trim() ? { phone: phone.trim() } : {}),
+              ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}),
+            });
           }}
         >
           <h2 className='flex items-center gap-2 font-semibold'>
@@ -361,26 +382,60 @@ function Body({
                   mark={personMark}
                   query={{ companyId: company?.id ?? '' }}
                   value={contact}
-                  onChange={setContact}
+                  onChange={(value) => {
+                    setContact(value as ContactChoice | null);
+                    setPhone('');
+                    setJobTitle('');
+                  }}
                   placeholder={t('formRequests.chooseContact')}
                   disabled={!company || busy}
                 />
               </div>
             )}
-            <FieldLabel htmlFor='form-request-email'>
-              {t('mail.email')}
-            </FieldLabel>
-            <div className='flex min-w-0 flex-col gap-1.5'>
-              <Input
+            {/* The contact's address, phone and job title, as claiming mail shows them: what a chosen contact has, and a
+                box for what it or a new one lacks. */}
+            {create || contact ? (
+              <ReadOnlyField
                 id='form-request-email'
-                value={item.email}
-                readOnly
-                disabled
-              />
-              <p className='text-sm text-muted-foreground'>
-                {t('formRequests.decideHint', { email: item.email })}
-              </p>
-            </div>
+                label={t('mail.email')}
+                value={(!create && contact?.email) || item.email}
+              >
+                {otherAddress ? (
+                  <p className='text-sm text-destructive'>
+                    {t('mail.otherAddress', { sender: item.email })}
+                  </p>
+                ) : !create && contact && !contact.email ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('mail.addedOnClaim')}
+                  </p>
+                ) : (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('formRequests.decideHint', { email: item.email })}
+                  </p>
+                )}
+              </ReadOnlyField>
+            ) : null}
+            {create || (contact && !otherAddress) ? (
+              <>
+                <ContactDetail
+                  id='form-request-phone'
+                  label={t('mail.phone')}
+                  known={create ? null : (contact?.phone ?? null)}
+                  value={phone}
+                  onChange={setPhone}
+                  disabled={busy}
+                  type='tel'
+                />
+                <ContactDetail
+                  id='form-request-job'
+                  label={t('mail.jobTitle')}
+                  known={create ? null : (contact?.jobTitle ?? null)}
+                  value={jobTitle}
+                  onChange={setJobTitle}
+                  disabled={busy}
+                />
+              </>
+            ) : null}
             {/* Only when there is one: an empty cell would still take a row. */}
             {error ? (
               <div className='sm:col-span-2'>
@@ -391,7 +446,9 @@ function Body({
               <Button
                 type='submit'
                 disabled={
-                  busy || !company || (create ? !name.trim() : !contact)
+                  busy ||
+                  !company ||
+                  (create ? !name.trim() : !contact || otherAddress)
                 }
               >
                 {busy ? (

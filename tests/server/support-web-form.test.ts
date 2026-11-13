@@ -398,7 +398,12 @@ test('a new contact can be made for an unknown address, or the request set aside
     w.admin,
     'POST',
     `/formRequests/${id as string}/convert`,
-    { companyId: w.company.id, name: 'Sam Asker' },
+    {
+      companyId: w.company.id,
+      name: 'Sam Asker',
+      phone: '+86 138 0000 0000',
+      jobTitle: 'Plant IT',
+    },
   );
   expect(done.status).toBe(200);
   const ticket = (
@@ -407,6 +412,15 @@ test('a new contact can be made for an unknown address, or the request set aside
   expect(ticket).toMatchObject({
     company: { id: w.company.id },
     contact: { name: 'Sam Asker' },
+  });
+  // The new contact has the phone and job title given with it, as claiming mail gives them.
+  const made = (
+    await send(w.admin, 'GET', `/contacts/${ticket.contact.id as string}`)
+  ).body.data;
+  expect(made).toMatchObject({
+    email,
+    phone: '+86 138 0000 0000',
+    jobTitle: 'Plant IT',
   });
 
   const second = asking('spam@example.test');

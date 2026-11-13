@@ -1716,12 +1716,15 @@ export class SupportMailService {
       readonly contactId?: string;
       readonly companyId?: string;
       readonly name?: string;
+      readonly phone?: string;
+      readonly jobTitle?: string;
     },
   ): Promise<string> {
     const mailbox = await this.mailbox(input.mailboxId, connection);
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
     const email = str(request.email);
-    const contact = input.contactId
+    const details = { phone: input.phone, jobTitle: input.jobTitle };
+    let contact: Row | undefined = input.contactId
       ? await connection
           .repository('contacts')
           .findOne({ filter: { id: input.contactId } })
@@ -1730,8 +1733,17 @@ export class SupportMailService {
             companyId: input.companyId,
             name: input.name,
             email,
+            ...details,
           })
         : undefined;
+    // An existing contact gets what it lacks, as claiming mail gives it: this address when it has none, a phone or job
+    // title. One with another address is not this person.
+    if (
+      input.contactId &&
+      contact &&
+      (!str(contact.email) || address(str(contact.email)) === address(email))
+    )
+      contact = await this.complete(connection, contact, email, details);
     // Replies go to the contact's address, so it has to be the one who asked.
     if (!contact || address(str(contact.email)) !== address(email))
       throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');

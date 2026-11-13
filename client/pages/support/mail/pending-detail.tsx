@@ -14,7 +14,7 @@ import {
   RefreshCwIcon,
   TicketPlusIcon,
 } from 'lucide-react';
-import { Fragment, type ReactNode, useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { cn } from 'cn';
 import { FeedbackForm } from '#components/feedback-form';
@@ -57,6 +57,7 @@ import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import type { CompanyLogo, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
+import { ContactDetail, ReadOnlyField } from '../contact-fields.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail, RetryResult } from './types.js';
 import { mailText, mailTitle } from './body.js';
@@ -138,66 +139,6 @@ type ContactChoice = Named & {
   phone: string | null;
   jobTitle?: string | null;
 };
-
-/**
- * What the form shows but does not take: a field that cannot be edited, as the fields around it look, with a note under
- * it when there is one. Two grid cells.
- */
-function ReadOnlyField({
-  id,
-  label,
-  value,
-  children,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <Input id={id} value={value} readOnly disabled />
-        {children}
-      </div>
-    </>
-  );
-}
-
-/** A contact's detail: shown when it has one, otherwise a box to add it on claiming. Two grid cells. */
-function ContactDetail({
-  id,
-  label,
-  known,
-  value,
-  onChange,
-  disabled,
-  type = 'text',
-}: {
-  id: string;
-  label: string;
-  known: string | null;
-  value: string;
-  onChange: (value: string) => void;
-  disabled: boolean;
-  type?: string;
-}) {
-  return known ? (
-    <ReadOnlyField id={id} label={label} value={known} />
-  ) : (
-    <>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-      />
-    </>
-  );
-}
 
 export default function PendingMailDetail() {
   const { id = '' } = useParams();

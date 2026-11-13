@@ -79,6 +79,9 @@ const ConvertInput = z
     contactId: Id.optional(),
     companyId: Id.optional(),
     name: z.string().trim().min(1).max(64).optional(),
+    // As claiming mail takes them: a new contact's, or what an existing one lacks.
+    phone: z.string().trim().max(64).optional(),
+    jobTitle: z.string().trim().max(255).optional(),
   })
   .refine((v) => Boolean(v.contactId || (v.companyId && v.name)));
 const Named = z.object({ id: z.string(), name: z.string() });
