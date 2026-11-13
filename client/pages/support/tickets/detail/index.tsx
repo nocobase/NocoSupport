@@ -491,8 +491,13 @@ function TicketPageContent({
               <TicketChannel
                 source={ticket.source}
                 large
-                // A ticket by mail: the support mailbox it came to, which replies go from.
-                place={mailRecipients?.data.mailbox?.address}
+                // A ticket by mail: the support mailbox it came to, which replies go from. A web form's request names no
+                // mailbox: the form is where it came from, whichever mailbox answers it.
+                place={
+                  ticket.source === 'email'
+                    ? mailRecipients?.data.mailbox?.address
+                    : undefined
+                }
               />
             )}
             {ticket.sla.status !== 'none' ? (

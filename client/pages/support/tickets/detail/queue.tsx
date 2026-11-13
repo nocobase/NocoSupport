@@ -135,7 +135,8 @@ export function TicketQueue({
                   <span className='shrink-0 tabular-nums'>
                     {t('tickets.number', { number: ticket.number })}
                   </span>
-                  <span className='mr-1 ml-0.5 inline-flex shrink-0'>
+                  {/* Apart from the company's logo after it, so the two marks are not read as one. */}
+                  <span className='mx-1.5 inline-flex shrink-0'>
                     <TicketChannel source={ticket.source} inLink />
                   </span>
                   {ticket.company ? (

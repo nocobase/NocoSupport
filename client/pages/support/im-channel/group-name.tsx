@@ -7,7 +7,7 @@ import { TicketChannel } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
 
 /**
- * A group ticket's channel at its top, with the group or chat it came from written in the channel's mark, by the name
+ * A group ticket's channel at its top, with the group or chat it came from written after the channel's mark, by the name
  * the channel gives it, or that the group was removed; the mark alone until the ticket's thread is read.
  */
 export function TicketImChannel({

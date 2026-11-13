@@ -277,10 +277,9 @@ export function TicketChannelIcon({
 }
 
 /**
- * The channel a ticket came through: its icon alone, a fact about the ticket beside the labels of its states. Hovering
- * or focusing it says which, and a screen reader reads the same words. In a row that is a link, the link keeps the one
- * tab stop. In a row it is as tall as the company logo beside it; `large` is as tall as the badges at the top of a
- * ticket.
+ * The channel a ticket came through: its mark alone, unfilled, with the place in it it came from after it in muted
+ * words where there is one. Hovering or focusing it says which, and a screen reader reads the same words. In a row that
+ * is a link, the link keeps the one tab stop. `large` is sized to the line at the top of a ticket.
  */
 export function TicketChannel({
   source,
@@ -291,7 +290,7 @@ export function TicketChannel({
   readonly source: TicketSource;
   readonly inLink?: boolean;
   readonly large?: boolean;
-  /** Where in the channel it came from, such as a group's name: written inside the mark, which widens to hold it. */
+  /** Where in the channel it came from, such as a group's name or a mailbox: in muted words after the mark. */
   readonly place?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
@@ -308,17 +307,14 @@ export function TicketChannel({
       <TooltipTrigger
         render={
           <span
+            // Where a ticket came from is said quietly: the channel's mark alone, no fill, so it is not taken for the
+            // company's logo beside it on a row. With the place in it, such as a group's name, the two are held in a thin
+            // outline, one thing then, lighter than the SLA's filled badge beside it; the words cut short where long.
             className={cn(
-              'inline-flex shrink-0 items-center justify-center text-muted-foreground',
-              place
-                ? // The place belongs to the channel, so it is written in the channel's mark, cut short where long: a
-                  // tag then, as the small badges beside it are, marked by its fill alone as they are.
-                  'min-h-5.5 max-w-72 min-w-0 shrink gap-1 rounded-md bg-muted px-1.5 text-foreground'
-                : // Squared off as a company's logo beside it is.
-                  cn(
-                    'border-[0.5px]',
-                    large ? 'size-5.5 rounded-md' : 'size-4 rounded-sm',
-                  ),
+              'inline-flex shrink-0 items-center text-muted-foreground',
+              large ? 'text-sm' : 'text-xs',
+              place &&
+                'min-h-6 max-w-72 min-w-0 shrink gap-1.5 rounded-md border px-1.5',
             )}
             role='img'
             aria-label={name}
@@ -331,12 +327,13 @@ export function TicketChannel({
           aria-hidden='true'
           className={cn(
             'shrink-0',
-            large ? 'size-3.5' : 'size-3',
+            large ? 'size-4' : 'size-3.5',
+            // A mark of its own (ours is drawn in the current colour) keeps the text's full colour, not the muted words'.
             mark && 'text-foreground',
           )}
         />
         {place ? (
-          <span aria-hidden='true' className='truncate text-xs'>
+          <span aria-hidden='true' className='truncate'>
             {place}
           </span>
         ) : null}
