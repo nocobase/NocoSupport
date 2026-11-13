@@ -4,6 +4,8 @@ import { type ReactElement, useState } from 'react';
 
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 
+import { KnowledgeHeader } from '../knowledge-header.js';
+
 const SPACES = {
   help: { scope: 'help', scopeId: '' },
   internal: { scope: 'internal', scopeId: '' },
@@ -12,17 +14,20 @@ type Space = keyof typeof SPACES;
 
 /**
  * Route `/knowledge`: the two spaces of the knowledge base, one at a time. What is in Public goes to customers through the
- * help center and may back an answer to them; what is in Internal stays with the team.
+ * help center and may back an answer to them; what is in Internal stays with the team. The Articles tab of the
+ * knowledge base (`KnowledgeHeader`), at the page's padding, as the gaps and the external documents are, so the tabs
+ * keep their place while switching; the articles take the rest of the screen.
  */
 export default function KnowledgePage(): ReactElement {
   const { t } = useTranslation();
   const [space, setSpace] = useState<Space>('help');
   return (
-    <section className='h-[calc(100svh-4rem)] min-h-96 p-4 md:p-6'>
+    <section className='flex h-[calc(100svh-4rem)] min-h-96 flex-col gap-4 p-4 sm:gap-6 sm:p-6 md:p-8'>
+      <KnowledgeHeader current='articles' />
       <KnowledgeView
         key={space}
         space={SPACES[space]}
-        className='h-full'
+        className='min-h-0 flex-1'
         labels={{ spaceTitle: () => t(`knowledge.spaces.${space}`) }}
         title={
           <ToggleGroup

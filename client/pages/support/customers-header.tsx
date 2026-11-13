@@ -1,12 +1,11 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, Contact, type LucideIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
-import { Link } from 'react-router';
+import { type ReactElement, type ReactNode, useEffect } from 'react';
 
-import { PageHeader } from '#components/page-header';
-import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
+
+import { SectionHeader } from './section-header.js';
 
 type CustomerList = 'companies' | 'contacts';
 
@@ -26,9 +25,8 @@ const TABS: readonly {
 const lastCounts: Partial<Record<CustomerList, number>> = {};
 
 /**
- * The heading of the companies and the contacts lists, one sidebar entry, Customers (`customersNavigation`): its name,
- * then the two lists as tabs with how many each holds, as mail's views sit beside its name, and the list's own tools at
- * the far end. A list the person may not open is left out.
+ * The heading of the companies and the contacts lists, one sidebar entry, Customers (`customersNavigation`): the two
+ * lists as tabs with how many each holds (`SectionHeader`). A list the person may not open is left out.
  */
 export function CustomersHeader({
   current,
@@ -64,43 +62,28 @@ export function CustomersHeader({
     companies: companyCount.data?.meta.total,
     contacts: contactCount.data?.meta.total,
   };
-  for (const key of ['companies', 'contacts'] as const)
-    if (read[key] !== undefined) lastCounts[key] = read[key];
+  useEffect(() => {
+    if (read.companies !== undefined) lastCounts.companies = read.companies;
+    if (read.contacts !== undefined) lastCounts.contacts = read.contacts;
+  }, [read.companies, read.contacts]);
   const counts: Record<CustomerList, number | undefined> = {
     companies: read.companies ?? lastCounts.companies,
     contacts: read.contacts ?? lastCounts.contacts,
   };
   return (
-    <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
-      <PageHeader title={t('navigation.customers')} />
-      <nav
-        aria-label={t('navigation.customers')}
-        className='flex flex-wrap gap-1'
-      >
-        {TABS.filter((tab) => allowed[tab.key] || tab.key === current).map(
-          ({ key, to, icon: Icon }) => (
-            <Link
-              key={key}
-              aria-current={current === key ? 'page' : undefined}
-              className={tabLinkClassName('default', 'gap-2')}
-              to={to}
-            >
-              <Icon aria-hidden='true' className='size-4 shrink-0' />
-              {t(`navigation.${key}`)}
-              {counts[key] !== undefined ? (
-                <span className='font-normal text-muted-foreground tabular-nums'>
-                  {counts[key]}
-                </span>
-              ) : null}
-            </Link>
-          ),
-        )}
-      </nav>
-      {actions ? (
-        <div className='ml-auto flex flex-wrap items-center gap-1'>
-          {actions}
-        </div>
-      ) : null}
-    </div>
+    <SectionHeader
+      title={t('navigation.customers')}
+      current={current}
+      actions={actions}
+      tabs={TABS.filter((tab) => allowed[tab.key] || tab.key === current).map(
+        ({ key, to, icon }) => ({
+          key,
+          to,
+          icon,
+          label: t(`navigation.${key}`),
+          count: counts[key],
+        }),
+      )}
+    />
   );
 }

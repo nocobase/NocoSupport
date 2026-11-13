@@ -633,6 +633,7 @@ const enUS = {
   codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
   supportAgents: { assistantSource: 'Ticket assistant' },
   knowledge: {
+    tabs: { articles: 'Articles' },
     space: 'Space',
     spaces: { help: 'Public', internal: 'Internal' },
   },

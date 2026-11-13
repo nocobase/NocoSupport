@@ -1,7 +1,10 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
-import { customersNavigation } from '../../client/lib/navigation-transform.js';
+import {
+  customersNavigation,
+  knowledgeNavigation,
+} from '../../client/lib/navigation-transform.js';
 import {
   buildRouteNavigation,
   routeKey,
@@ -76,5 +79,59 @@ describe('companies and contacts in the sidebar', () => {
         item.route.navigation?.title,
       ]),
     ).toEqual([['/contacts', 'navigation.customers']]);
+  });
+});
+
+describe('the knowledge base in the sidebar', () => {
+  const knowledge = route({
+    name: 'knowledge',
+    path: '/knowledge',
+    componentLoader: page,
+    navigation: { title: 'navigation.knowledge' },
+  });
+  const gaps = route({
+    name: 'knowledgeGaps',
+    path: '/knowledge-gaps',
+    componentLoader: page,
+    navigation: { title: 'navigation.knowledgeGaps' },
+  });
+  const sources = route({
+    name: 'knowledgeSources',
+    path: '/knowledge-sources',
+    componentLoader: page,
+    navigation: { title: 'navigation.knowledgeSources' },
+    children: [
+      route({
+        name: 'knowledgeSourceNew',
+        path: '/knowledge-sources/new',
+        componentLoader: page,
+      }),
+    ],
+  });
+  const tree = [
+    route({
+      name: 'agents',
+      path: '/',
+      navigation: { title: 'navigation.agents' },
+      children: [knowledge, gaps, sources],
+    }),
+  ];
+
+  it('is one entry with its gaps and external documents, lit on all three and their drawers', () => {
+    const group = knowledgeNavigation(buildRouteNavigation(tree, new Set()))[0];
+    expect(group?.children.map((item) => item.route.name)).toEqual([
+      'knowledge',
+    ]);
+    for (const pathname of [
+      '/knowledge',
+      '/knowledge-gaps',
+      '/knowledge-sources',
+      '/knowledge-sources/new',
+    ])
+      expect(
+        selectedNavigationId(tree, pathname, new Set(), '', (items) =>
+          knowledgeNavigation(items),
+        ),
+      ).toBe(routeKey(knowledge));
   });
 });

@@ -42,9 +42,12 @@ export function transformNavigation(
   routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
   // Application change: All tickets' views and the channels' intake are business navigation, outside System settings;
-  // companies and contacts are one entry, Customers.
-  const organized = customersNavigation(
-    ticketViewNavigation(intakeNavigation(organizeNavigation(items, routes))),
+  // companies and contacts are one entry, Customers; the knowledge base, its gaps and its external documents one entry,
+  // Knowledge base.
+  const organized = knowledgeNavigation(
+    customersNavigation(
+      ticketViewNavigation(intakeNavigation(organizeNavigation(items, routes))),
+    ),
   );
   const hasGuide = organized.some(
     (item) =>
@@ -487,4 +490,33 @@ export function intakeNavigation(
     if (intake.includes(item)) return item === first && !tickets ? [group] : [];
     return item.route.name === 'tickets' ? [rest(item), group] : [rest(item)];
   });
+}
+
+/**
+ * The knowledge base, its gaps and its external documents as one sidebar entry, Knowledge base, whose pages switch
+ * between the three by tabs (`KnowledgeHeader`): the knowledge base's entry, lit on the other two and their drawers. The
+ * three share one page grant, so the other two are never shown without it.
+ */
+export function knowledgeNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const knowledge = items.find((item) => item.route.name === 'knowledge');
+  if (!knowledge)
+    return items.map((item) => ({
+      ...item,
+      children: knowledgeNavigation(item.children),
+    }));
+  const others = items.filter((item) =>
+    ['knowledgeGaps', 'knowledgeSources'].includes(item.route.name),
+  );
+  const merged: RouteNavigationItem = {
+    ...knowledge,
+    activeRouteKeys: [
+      ...(knowledge.activeRouteKeys ?? []),
+      ...others.map((item) => routeKey(item.route)),
+    ],
+  };
+  return items.flatMap((item) =>
+    item === knowledge ? [merged] : others.includes(item) ? [] : [item],
+  );
 }

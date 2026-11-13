@@ -598,6 +598,7 @@ const zhCN: AppResource = {
   codeBlock: { wrap: '自动换行', noWrap: '取消换行' },
   supportAgents: { assistantSource: '工单助手' },
   knowledge: {
+    tabs: { articles: '文章' },
     space: '空间',
     spaces: { help: '公开', internal: '内部' },
   },

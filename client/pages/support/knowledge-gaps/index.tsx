@@ -7,10 +7,11 @@ import { Link } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 
+import { KnowledgeHeader } from '../knowledge-header.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -27,7 +28,10 @@ interface KnowledgeGap {
   readonly createdAt: string;
 }
 
-/** Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down. */
+/**
+ * Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down; the
+ * Knowledge gaps tab of the knowledge base (`KnowledgeHeader`).
+ */
 export default function KnowledgeGapsPage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -51,6 +55,8 @@ export default function KnowledgeGapsPage(): ReactElement {
         method: 'POST',
       });
       request.reload();
+      // The Knowledge gaps tab counts what is still open.
+      announceDataChange({ scopes: ['knowledgeGaps'] });
     } catch {
       toaster.show({ type: 'error', title: t('knowledgeGaps.resolveFailed') });
     }
@@ -98,8 +104,8 @@ export default function KnowledgeGapsPage(): ReactElement {
   ];
   return (
     <PageContainer>
-      <PageHeader
-        title={t('knowledgeGaps.title')}
+      <KnowledgeHeader
+        current='gaps'
         description={t('knowledgeGaps.description')}
       />
       {request.error ? (

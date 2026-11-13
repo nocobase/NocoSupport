@@ -24,7 +24,6 @@ import { Outlet, useNavigate } from 'react-router';
 import { DataTable } from '#components/data-table';
 import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
@@ -69,6 +68,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { statusOf } from '../errors.js';
+import { KnowledgeHeader } from '../knowledge-header.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useKnowledgeSourcesChanged } from '../live.js';
@@ -114,7 +114,8 @@ function useErrorText(): (code: string | null) => string {
 
 /**
  * Route `/knowledge-sources`: sites whose pages the Public space keeps as articles, one folder per source, read again
- * daily or weekly. Anyone who reads the knowledge base sees them; changing them needs its `edit.all`.
+ * daily or weekly. Anyone who reads the knowledge base sees them; changing them needs its `edit.all`. The External docs
+ * tab of the knowledge base (`KnowledgeHeader`).
  */
 export default function KnowledgeSourcesPage(): ReactElement {
   const { t } = useTranslation();
@@ -405,12 +406,13 @@ export default function KnowledgeSourcesPage(): ReactElement {
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t('knowledgeSources.title')}
+      <KnowledgeHeader
+        current='sources'
         description={t('knowledgeSources.description')}
         actions={
           can.can ? (
-            <Button onClick={() => void navigate('new')}>
+            // Quiet, as the header's other tools are: the plus and its name in the text's colour, no fill.
+            <Button variant='ghost' onClick={() => void navigate('new')}>
               <PlusIcon data-icon='inline-start' />
               {t('knowledgeSources.add')}
             </Button>
