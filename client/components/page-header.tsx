@@ -144,7 +144,9 @@ export function PageHeader({
   );
   return (
     // A row on every width (template change): on a phone the actions sit beside the title, or wrap together under it.
-    <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:items-end sm:gap-4'>
+    // Application change: from sm up the actions sit on the title's line, as tall as it, rather than at the foot of a
+    // description that runs to two lines.
+    <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-4'>
       {back ? (
         // The button is as tall as the title's first line, so the two share a centre line.
         <div className='flex min-w-48 flex-1 items-start gap-2 sm:min-w-0'>
@@ -155,7 +157,13 @@ export function PageHeader({
         heading
       )}
       {actions ? (
-        <div className='flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap'>
+        <div
+          className={cn(
+            'flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap',
+            // Below a line above the title, level with the title itself.
+            overline ? 'sm:mt-8' : eyebrow ? 'sm:mt-5' : null,
+          )}
+        >
           {actions}
         </div>
       ) : null}

@@ -1118,7 +1118,7 @@ const zhCN: AppResource = {
   formRequests: {
     title: '网页表单',
     description:
-      '从网页表单提交的请求。邮箱是已有联系人的，直接建成那位联系人的工单；其他的填表人没有证明过身份，由客服决定如何处理。',
+      '来自已有联系人邮箱的请求会自动建成工单；其他人没有验证过身份，请求留在这里，确认后再新建工单或忽略。',
     view: '查看',
     views: {
       pending: '待处理',
@@ -1327,7 +1327,8 @@ const zhCN: AppResource = {
     mailboxes: '客服邮箱',
     description: '接收客户来信，并使用统一的客服邮箱回复。',
     pending: '邮件',
-    pendingHint: '确认陌生发件人及处理异常邮件，再转为工单。',
+    pendingHint:
+      '来自已有联系人的邮件会自动建成工单；陌生发件人和无法自动处理的邮件留在这里，确认后再新建工单或忽略。',
     displayName: '发件人显示名',
     address: '邮箱地址',
     status: '状态',
@@ -2815,7 +2816,7 @@ const zhCN: AppResource = {
     },
     activity: {
       pausedReason: '理由：{{reason}}',
-      created: '{{actor}} 创建了工单',
+      created: '{{actor}} 新建了工单',
       statusChanged: '{{actor}} 修改了状态：{{from}} → {{to}}',
       substatusChanged: '{{actor}} 修改了状态：{{from}} → {{to}}',
       priorityChanged: '{{actor}} 修改了优先级：{{from}} → {{to}}',

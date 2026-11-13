@@ -1179,7 +1179,7 @@ const enUS = {
   formRequests: {
     title: 'Web form',
     description:
-      'What came in through the web form. From a known contact’s address it becomes their ticket at once; anyone else has not proved who they are, so a person decides what becomes of it.',
+      'A request from a known contact’s address becomes a ticket by itself; anyone else has not proved who they are, so theirs waits here to be made a ticket or set aside.',
     view: 'View',
     views: {
       pending: 'Waiting',
@@ -1401,7 +1401,7 @@ const enUS = {
       'Receive customer email and reply from your shared support address.',
     pending: 'Mail',
     pendingHint:
-      'Review unfamiliar senders and messages that need attention before creating a ticket.',
+      'Mail from a known contact becomes a ticket by itself; mail from unfamiliar senders, or that could not be handled, waits here to be made a ticket or set aside.',
     displayName: 'Sender display name',
     address: 'Email address',
     status: 'Status',
