@@ -138,7 +138,7 @@ export function PendingMailRow({
             {mail.ticket ? (
               // Its own way to the ticket, over the row's link to the mail.
               <Link
-                to={`/tickets/all/${encodeURIComponent(mail.ticket.id)}`}
+                to={`/tickets/everything/${encodeURIComponent(mail.ticket.id)}`}
                 className='relative z-10 block truncate text-sm hover:text-primary'
                 title={`#${mail.ticket.number} ${mail.ticket.title}`}
               >

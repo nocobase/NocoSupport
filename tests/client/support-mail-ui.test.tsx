@@ -951,7 +951,7 @@ it('lists processed mail with the ticket it went into: the row opens the mail, t
     await screen.findByRole('link', { name: enUS.mail.processedTab }),
   );
   const ticket = await screen.findByRole('link', { name: '#1679 Login help' });
-  expect(ticket).toHaveAttribute('href', '/tickets/all/ticket-1');
+  expect(ticket).toHaveAttribute('href', '/tickets/everything/ticket-1');
   const mailLink = screen.getByRole('link', { name: pending.subject });
   expect(mailLink).toHaveAttribute(
     'href',

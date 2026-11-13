@@ -510,11 +510,10 @@ describe('tasks list', () => {
     const row = within(list).getByRole('listitem');
     expect(row).toHaveTextContent('T-1001');
     expect(row).toHaveTextContent('#1024');
-    // The ticket's chip opens the ticket, among every ticket since the row does not say its status, so the list beside
-    // it has it.
+    // The ticket's chip opens the ticket among All tickets, which lists every ticket, so the list beside it has it.
     expect(within(row).getByRole('link', { name: /#1024/u })).toHaveAttribute(
       'href',
-      '/tickets/all/t-1?status=all',
+      '/tickets/everything/t-1',
     );
     // One chip, the rest counted.
     expect(row).not.toHaveTextContent('Login fails');
@@ -1793,7 +1792,7 @@ describe('task page', () => {
     expect(header).not.toHaveTextContent(/Created/u);
     expect(
       screen.getByRole('link', { name: '#1024 Console shows a blank page' }),
-    ).toHaveAttribute('href', '/tickets/all/t-1');
+    ).toHaveAttribute('href', '/tickets/everything/t-1');
     // Its company by the short name, the full one on hover.
     expect(screen.getByText('Acme')).toHaveAttribute('title', 'Acme Robotics');
     expect(

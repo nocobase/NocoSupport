@@ -763,7 +763,7 @@ describe('approval page', () => {
     const link = await screen.findByRole('link', {
       name: `#1009 ${draft.ticket.title}`,
     });
-    expect(link).toHaveAttribute('href', '/tickets/all/t-1');
+    expect(link).toHaveAttribute('href', '/tickets/everything/t-1');
   });
 
   it('moves a draft to another ticket from a dialog opened on its Linked ticket card', async () => {

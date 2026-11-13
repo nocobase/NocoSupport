@@ -327,7 +327,7 @@ export function TaskBody({
                 <RecordLink
                   key={ticket.id}
                   className='break-words'
-                  to={`/tickets/all/${encodeURIComponent(ticket.id)}`}
+                  to={`/tickets/everything/${encodeURIComponent(ticket.id)}`}
                 >
                   {ticketFormat.number(ticket.number)} · {ticket.title}
                 </RecordLink>

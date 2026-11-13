@@ -215,7 +215,7 @@ export default function FormRequestsPage(): ReactElement {
                 {row.original.ticket ? (
                   <Link
                     className='truncate leading-snug hover:text-primary'
-                    to={`/tickets/all/${encodeURIComponent(row.original.ticket.id)}`}
+                    to={`/tickets/everything/${encodeURIComponent(row.original.ticket.id)}`}
                     onClick={(event) => event.stopPropagation()}
                   >
                     <span className='text-muted-foreground tabular-nums'>

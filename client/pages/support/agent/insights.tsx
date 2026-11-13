@@ -132,7 +132,7 @@ function Week({ week }: { readonly week: WeekInsight }): ReactElement {
                     <Link
                       key={ticket.id}
                       className='hover:text-primary'
-                      to={`/tickets/all/${ticket.id}`}
+                      to={`/tickets/everything/${ticket.id}`}
                       title={ticket.title}
                     >
                       {format.number(ticket.number)}

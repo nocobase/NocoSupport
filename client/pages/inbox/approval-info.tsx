@@ -36,7 +36,7 @@ export function ApprovalInfoCard({
           approval.ticket.canOpen ? (
             <RecordLink
               className='break-words'
-              to={`/tickets/all/${encodeURIComponent(approval.ticket.id)}`}
+              to={`/tickets/everything/${encodeURIComponent(approval.ticket.id)}`}
             >
               {format.ticketNumber(approval.ticket.number)} ·{' '}
               {approval.ticket.title}

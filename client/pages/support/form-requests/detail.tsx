@@ -259,7 +259,7 @@ function Body({
               {item.ticket ? (
                 <Link
                   className='hover:text-primary'
-                  to={`/tickets/all/${encodeURIComponent(item.ticket.id)}`}
+                  to={`/tickets/everything/${encodeURIComponent(item.ticket.id)}`}
                 >
                   <span className='text-muted-foreground tabular-nums'>
                     #{item.ticket.number}

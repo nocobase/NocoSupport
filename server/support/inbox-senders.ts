@@ -72,7 +72,7 @@ function ruleOf(changes: readonly Change[] | null | undefined): NoticeJson {
 export const myTicketPath = (ticketId: string): string =>
   `/my-tickets/${ticketId}`;
 export const allTicketsPath = (ticketId: string): string =>
-  `/tickets/all/${ticketId}`;
+  `/tickets/everything/${ticketId}`;
 export const taskPath = (taskId: string): string =>
   `/my-tickets/tasks/${taskId}`;
 export const myApprovalPath = (approvalId: string): string =>

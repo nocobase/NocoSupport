@@ -244,7 +244,7 @@ export default function AgentRunsPage(): ReactElement {
         return (
           <Link
             className='font-medium hover:text-primary'
-            to={`/tickets/all/${ticket.id}`}
+            to={`/tickets/everything/${ticket.id}`}
           >
             {format.number(ticket.number)} {ticket.title}
           </Link>
